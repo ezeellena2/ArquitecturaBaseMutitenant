@@ -279,6 +279,32 @@ public sealed class FormCatalogImportPolicyTests
         Assert.Equal(["N3"], replaced.Lists.Added.Select(row => row.Code));
     }
 
+    /// <summary>
+    /// Un campo único que corre sus valores: al agregar, la opción que no vino conserva el suyo y cada fila que lo quería choca con la
+    /// siguiente, de a una por vuelta. Las 8.999 filas de la cadena quedan con su error, cada una con la fila que conserva el valor, y
+    /// se decide en lo que tarda leer el archivo, sin recorrerlo entero por cada eslabón (antes, decenas de segundos por revisión).
+    /// </summary>
+    [Fact(Timeout = 10_000)]
+    public async Task A_unique_field_that_shifts_its_values_is_decided_without_walking_the_file_once_per_link()
+    {
+        var orden = Field("orden", "Orden interno", FormCatalogFieldType.Text, 0, unique: true);
+        var saved = Enumerable.Range(1, FormCatalogLimits.MaxItems).Select(option => Saved($"C{option:D5}", $"Opción {option:D5}", option - 1,
+            fields: $$"""{"orden":"{{option}}"}""")).ToArray();
+        var rows = Enumerable.Range(1, FormCatalogLimits.MaxItems).Where(option => option != 9_000)
+            .Select((option, index) => Row(index + 2, $"C{option:D5}", $"Opción {option:D5}", null,
+                (orden, Typed(orden, (option < 9_000 ? option + 1 : option).ToString(CultureInfo.InvariantCulture))))).ToArray();
+
+        var plan = await Task.Run(() => FormCatalogImportPolicy.Decide(FormCatalogValueType.Text, FormCatalogImportMode.Append,
+            FieldFile([orden], rows), saved, saved.Length, Fields([orden])), TestContext.Current.CancellationToken);
+
+        Assert.Equal(8_999, plan.ErrorRows);
+        Assert.All(plan.Lists.Errors, error => Assert.Equal(FormCatalogErrors.FieldValueDuplicateCode, error.Code));
+        // La fila de la opción 8.999 quiere el 9000, que conserva la opción que no vino; cada una de las anteriores, el de la siguiente.
+        Assert.Equal(new FormCatalogImportErrorRow(9_000, "Orden interno", FormCatalogErrors.FieldValueDuplicateCode, null, null), plan.Lists.Errors[^1]);
+        Assert.Equal(new FormCatalogImportErrorRow(2, "Orden interno", FormCatalogErrors.FieldValueDuplicateCode, null, 3), plan.Lists.Errors[0]);
+        Assert.Equal(FormCatalogLimits.MaxItems - 1 - 8_999, plan.Unchanged);
+    }
+
     private static FormCatalogField Field(string key, string name, FormCatalogFieldType type, int position, bool required = false,
         bool unique = false, Guid? source = null) =>
         new(Guid.CreateVersion7(), key, name, type, source, required, unique, null, null, null, position, true);

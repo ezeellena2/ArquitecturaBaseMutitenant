@@ -177,42 +177,18 @@ internal static class FormCatalogImportPolicy
     /// <summary>
     /// Un valor único no puede estar en dos opciones activas. Lo tienen las filas que se aplican, en el orden del archivo, y lo que
     /// queda como está: al agregar, las activas que no vinieron, y las de las filas con errores, que no se aplican. Una fila que
-    /// repite deja de aplicarse y conserva lo suyo, así que se vuelve a mirar hasta que ninguna cambie.
+    /// repite deja de aplicarse y conserva lo suyo, así que se vuelve a mirar hasta que ninguna cambie (<see cref="UniqueCheck"/>).
     /// </summary>
     private static void CheckUnique(FormCatalogImportFields fields, FormCatalogImportMode mode, IReadOnlyList<FormCatalogStoredItemRow> saved,
         IReadOnlyList<RowDecision> rows, HashSet<string> present)
     {
         var unique = fields.Active.Where(field => field.Unique).ToList();
         if (unique.Count == 0) return;
-        var kept = mode == FormCatalogImportMode.Append
-            ? saved.Where(item => item.IsActive && !present.Contains(item.CodeNormalized))
-                .Select(item => FormCatalogItem.FieldValuesFromJson(item.FieldValuesJson)).ToList()
-            : [];
-        bool repeated;
-        do
-        {
-            repeated = false;
-            foreach (var field in unique)
-            {
-                var applied = rows.Where(row => row.Errors.Count == 0 && row.Existing is not null).Select(row => row.Existing!.Id).ToHashSet();
-                var held = new Dictionary<string, int?>(StringComparer.Ordinal);
-                foreach (var values in kept)
-                    if (UniqueKey(values, field) is { } key) held.TryAdd(key, null);
-                foreach (var row in rows.Where(row => row.Errors.Count > 0 && row.Existing is { IsActive: true } && !applied.Contains(row.Existing.Id)))
-                    if (UniqueKey(row.Stored, field) is { } key) held.TryAdd(key, row.Row);
-                foreach (var row in rows.Where(row => row.Errors.Count == 0 && row.IsActive))
-                {
-                    if (UniqueKey(row.Values, field) is not { } key) continue;
-                    if (held.TryGetValue(key, out var other))
-                    {
-                        row.FailField(field, FormCatalogErrors.FieldValueDuplicateCode, otherRow: other);
-                        repeated = true;
-                    }
-                    else held[key] = row.Row;
-                }
-            }
-        }
-        while (repeated);
+        var check = new UniqueCheck(unique, rows);
+        if (mode == FormCatalogImportMode.Append)
+            foreach (var item in saved.Where(item => item.IsActive && !present.Contains(item.CodeNormalized)))
+                check.Keep(FormCatalogItem.FieldValuesFromJson(item.FieldValuesJson));
+        check.Run();
     }
 
     /// <summary>Lo que cambió, columna por columna y en el orden de la plantilla, con el antes y el después.</summary>
@@ -262,6 +238,154 @@ internal static class FormCatalogImportPolicy
         code == FormCatalogErrors.ValueRequiredCode ? FormCatalogImportErrors.CellRequiredCode : code;
 
     private static decimal Share(int part, int whole) => whole == 0 ? 0 : (decimal)part / whole;
+
+    /// <summary>
+    /// Las vueltas de <see cref="CheckUnique"/>, campo por campo y en el orden del archivo. Un valor lo tiene, primero, lo que queda
+    /// como está: una opción activa que no vino, o la fila con errores más arriba cuya opción no se aplica desde otra fila. Si no, la
+    /// primera fila que se aplica con él, y las siguientes que lo repiten dejan de aplicarse. Una fila que deja de aplicarse suelta los
+    /// valores nuevos y pasa a tener los suyos, que se miran en la vuelta siguiente, como antes. La primera vuelta recorre todas las
+    /// filas; las siguientes miran solo los valores que quedaron tomados desde la vuelta anterior de cada campo: una cadena de filas
+    /// que se corren de a una ya no recorre el archivo entero por cada eslabón.
+    /// </summary>
+    private sealed class UniqueCheck
+    {
+        private readonly IReadOnlyList<FormCatalogField> _fields;
+        private readonly IReadOnlyList<RowDecision> _rows;
+        /// <summary>Por campo, el valor y quién lo tiene de lo que queda como está: la fila con errores, o <c>null</c> si es una opción que no vino.</summary>
+        private readonly Dictionary<string, int?>[] _held;
+        /// <summary>Por campo, el valor y la fila que se aplica con él.</summary>
+        private readonly Dictionary<string, RowDecision>[] _applying;
+        /// <summary>Por campo, los valores que lo que queda tomó desde la última vez que se miró ese campo.</summary>
+        private readonly List<string>[] _newlyHeld;
+        /// <summary>Por opción guardada, cuántas filas sin errores la aplican.</summary>
+        private readonly Dictionary<Guid, int> _applied = [];
+        private readonly Dictionary<Guid, List<RowDecision>> _byExisting = [];
+        private readonly HashSet<RowDecision> _holding = [];
+        private readonly List<RowDecision> _failed = [];
+
+        public UniqueCheck(IReadOnlyList<FormCatalogField> fields, IReadOnlyList<RowDecision> rows)
+        {
+            _fields = fields;
+            _rows = rows;
+            _held = [.. fields.Select(_ => new Dictionary<string, int?>(StringComparer.Ordinal))];
+            _applying = [.. fields.Select(_ => new Dictionary<string, RowDecision>(StringComparer.Ordinal))];
+            _newlyHeld = [.. fields.Select(_ => new List<string>())];
+            foreach (var row in rows.Where(row => row.Existing is not null))
+            {
+                var id = row.Existing!.Id;
+                if (!_byExisting.TryGetValue(id, out var same)) _byExisting[id] = same = [];
+                same.Add(row);
+                if (row.Errors.Count == 0) _applied[id] = _applied.GetValueOrDefault(id) + 1;
+            }
+        }
+
+        /// <summary>Los valores de una opción activa que no vino: los tiene ella, antes que cualquier fila.</summary>
+        public void Keep(IReadOnlyDictionary<string, JsonElement> values)
+        {
+            for (var index = 0; index < _fields.Count; index++)
+                if (UniqueKey(values, _fields[index]) is { } key) _held[index][key] = null;
+        }
+
+        public void Run()
+        {
+            foreach (var row in _rows.Where(CanHold).ToList()) Hold(row);
+            var first = true;
+            bool repeated;
+            do
+            {
+                repeated = false;
+                for (var index = 0; index < _fields.Count; index++)
+                {
+                    repeated |= first ? ScanAll(index) : ScanNewlyHeld(index);
+                    Release();
+                }
+
+                first = false;
+            }
+            while (repeated);
+        }
+
+        /// <summary>La primera vuelta de un campo: cada fila que se aplica, en el orden del archivo.</summary>
+        private bool ScanAll(int index)
+        {
+            _newlyHeld[index].Clear();
+            var field = _fields[index];
+            var failed = false;
+            foreach (var row in _rows.Where(row => row.Errors.Count == 0 && row.IsActive))
+            {
+                if (UniqueKey(row.Values, field) is not { } key) continue;
+                if (_held[index].TryGetValue(key, out var other)) failed |= Fail(row, index, other);
+                else if (_applying[index].TryGetValue(key, out var holder)) failed |= Fail(row, index, holder.Row);
+                else _applying[index][key] = row;
+            }
+
+            return failed;
+        }
+
+        /// <summary>Una vuelta siguiente de un campo: solo la fila que se aplica con un valor que lo que queda tomó desde la anterior.</summary>
+        private bool ScanNewlyHeld(int index)
+        {
+            if (_newlyHeld[index].Count == 0) return false;
+            string[] keys = [.. _newlyHeld[index]];
+            _newlyHeld[index].Clear();
+            var failed = false;
+            foreach (var key in keys)
+                if (_applying[index].TryGetValue(key, out var row)) failed |= Fail(row, index, _held[index][key]);
+            return failed;
+        }
+
+        /// <summary>La fila deja de aplicarse y suelta sus valores nuevos; lo suyo lo toma después del campo que se está mirando.</summary>
+        private bool Fail(RowDecision row, int index, int? otherRow)
+        {
+            row.FailField(_fields[index], FormCatalogErrors.FieldValueDuplicateCode, otherRow: otherRow);
+            for (var other = 0; other < _fields.Count; other++)
+                if (UniqueKey(row.Values, _fields[other]) is { } key && _applying[other].TryGetValue(key, out var holder) && holder == row)
+                    _applying[other].Remove(key);
+            _failed.Add(row);
+            return true;
+        }
+
+        /// <summary>
+        /// Después de mirar un campo, cada fila que dejó de aplicarse tiene lo suyo si su opción ya no se aplica desde otra fila, y
+        /// también las demás filas con errores de esa opción.
+        /// </summary>
+        private void Release()
+        {
+            foreach (var row in _failed)
+            {
+                if (row.Existing is not { } existing) continue;
+                var left = _applied.GetValueOrDefault(existing.Id) - 1;
+                _applied[existing.Id] = left;
+                if (left > 0) continue;
+                foreach (var same in _byExisting[existing.Id].Where(CanHold).ToList()) Hold(same);
+            }
+
+            _failed.Clear();
+        }
+
+        /// <summary>Una fila con errores conserva lo suyo si su opción está activa y ninguna fila sin errores la aplica.</summary>
+        private bool CanHold(RowDecision row) =>
+            row.Errors.Count > 0 && row.Existing is { IsActive: true } existing && _applied.GetValueOrDefault(existing.Id) == 0
+            && !_holding.Contains(row);
+
+        /// <summary>Lo suyo pasa a estar tomado; si otra fila con errores ya lo tenía, lo tiene la que está más arriba en el archivo.</summary>
+        private void Hold(RowDecision row)
+        {
+            _holding.Add(row);
+            for (var index = 0; index < _fields.Count; index++)
+            {
+                if (UniqueKey(row.Stored, _fields[index]) is not { } key) continue;
+                if (!_held[index].TryGetValue(key, out var current))
+                {
+                    _held[index][key] = row.Row;
+                    _newlyHeld[index].Add(key);
+                }
+                else if (current is { } holder && row.Row < holder) _held[index][key] = row.Row;
+            }
+        }
+
+        public override string ToString() => nameof(UniqueCheck);
+    }
 
     /// <summary>
     /// Lo que se decide de una fila mientras se lee: sus errores, la opción guardada con su código, la que quedaría y los valores de
