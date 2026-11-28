@@ -61,13 +61,14 @@ internal static class OpenApiExtensions
                             : JsonSchemaType.String;
                     schema.Format = "date-time";
                 }
-                if (valueType == typeof(DateOnly))
+                // Fechas y horas civiles: texto con el formato fijo de DateOnlyConverter y TimeOnlyConverter.
+                if (valueType == typeof(DateOnly) || valueType == typeof(TimeOnly))
                 {
                     schema.Type = IsNullable(context.JsonPropertyInfo)
                         || Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) is not null
                             ? JsonSchemaType.String | JsonSchemaType.Null
                             : JsonSchemaType.String;
-                    schema.Format = "date";
+                    schema.Format = valueType == typeof(DateOnly) ? "date" : "time";
                 }
 
                 if (context.JsonTypeInfo.Kind == JsonTypeInfoKind.Object && schema.Required is not null)
