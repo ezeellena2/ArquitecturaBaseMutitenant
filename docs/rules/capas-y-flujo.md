@@ -7,7 +7,7 @@
 - DI explícita por capa y área: DependencyInjection/Registration, opciones validadas al arrancar; una inscripción por clase.
 - No cuentan ILogger, TimeProvider, IRequestValidator ni IUnitOfWork; IOptions y las demás dependencias sí. No partir en delegados vacíos.
 - El servicio público abre la UoW; helpers y adaptadores de puertos neutrales trabajan dentro sin otra UoW.
-- Un adaptador de Integrations registrado por un módulo toma nombre del contrato, conserva tope/registro y no es helper.
+- Un adaptador de Integrations registrado por un módulo toma nombre del contrato, conserva tope/registro y no es helper. Un `.xlsx` o un `.csv` se lee y se escribe con `Infrastructure/Spreadsheets/TabularSpreadsheet.cs`, que lee con tope (`SpreadsheetScanner`), toma las fórmulas por su valor guardado y protege lo que escribe (`SpreadsheetCellText`): el adaptador del módulo solo traduce filas y celdas, y ClosedXML no se usa fuera de `Infrastructure.Spreadsheets`.
 **Sufijos de los helpers** (lista cerrada).
 | Sufijo | Qué hace |
 |---|---|
@@ -54,7 +54,7 @@ Scheduler/Canceller/Processor/Activator son los pasos nominales de baja y activa
 - `Application/Services/Roles/RoleService.cs` y `Api/Controllers/Organization/RolesController.cs` (E4).
 
 ## Lo verifica
-- `LayerDependencyTests` (E0), `ProjectReferencesTests` (E0), `ApplicationPackagesTests` (E0), `ControllerServiceRepositoryTests` (E1), `ApplicationPublicApiTests` (E1), `ApplicationServicesTests` (E0), `ServiceDependencyCountTests` (E1), `MinimalApiRoutesTests` (E0), `IdentityAccessTests` (E0), `ForbiddenPackagesTests` (E12): ningún proyecto ni `Directory.Packages.props` trae AutoMapper, MediatR o Scrutor, `GenericRepositoryTests` (E12): ningún `IRepository<T>`, `Repository<T>` o `RepositoryBase`, ni una interfaz de repositorio con métodos genéricos, `CA1502` (E12): un método de `src` más complejo que el umbral de `CodeMetricsConfig.txt` rompe el build; `BuildConfigurationTests` (E12) frena que el umbral suba o que la regla se apague o se suprima, `ReaderRowNamesTests` (E12): lo que devuelve un lector
+- `LayerDependencyTests` (E0), `ProjectReferencesTests` (E0), `ApplicationPackagesTests` (E0), `ControllerServiceRepositoryTests` (E1), `ApplicationPublicApiTests` (E1), `ApplicationServicesTests` (E0), `ServiceDependencyCountTests` (E1), `MinimalApiRoutesTests` (E0), `IdentityAccessTests` (E0), `ForbiddenPackagesTests` (E12): ningún proyecto ni `Directory.Packages.props` trae AutoMapper, MediatR o Scrutor, `GenericRepositoryTests` (E12): ningún `IRepository<T>`, `Repository<T>` o `RepositoryBase`, ni una interfaz de repositorio con métodos genéricos, `CA1502` (E12): un método de `src` más complejo que el umbral de `CodeMetricsConfig.txt` rompe el build; `BuildConfigurationTests` (E12) frena que el umbral suba o que la regla se apague o se suprima, `ReaderRowNamesTests` (E12): lo que devuelve un lector, `SpreadsheetLibraryBoundaryTests` (E12, KAN-130): ClosedXML solo dentro de `Infrastructure.Spreadsheets`
 
 ## Detalle
 [Backend](../architecture/backend.md#3-capas-y-dependencias) y [ADR 0039](../decisions/0039-tope-de-dependencias-de-negocio.md).
