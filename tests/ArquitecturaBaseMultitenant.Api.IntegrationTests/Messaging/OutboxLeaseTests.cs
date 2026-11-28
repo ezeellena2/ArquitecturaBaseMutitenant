@@ -108,7 +108,7 @@ public sealed class OutboxLeaseTests(ApiFactory factory)
     private OutboxDispatchService Dispatch(IServiceProvider provider, params IOutboxDeliveryObserver[] observers) =>
         new(provider.GetRequiredService<IUnitOfWork>(), new OutboxDispatchStore(provider.GetRequiredService<ApplicationDbContext>(),
             _clock, Options.Create(new OutboxOptions()), provider.GetRequiredService<IAfterCommit>(),
-            provider.GetRequiredService<OutboxMetrics>()), observers, _clock, NullLogger<OutboxDispatchService>.Instance);
+            provider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()), observers, _clock, NullLogger<OutboxDispatchService>.Instance);
     private async Task<Guid> SeedAsync(string channel)
     {
         var row = OutboxMessage.Enqueue(channel, "encrypted-secret", _clock.GetUtcNow().UtcDateTime);

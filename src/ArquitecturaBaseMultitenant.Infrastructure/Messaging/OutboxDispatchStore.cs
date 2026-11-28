@@ -1,4 +1,3 @@
-using System.Data;
 using System.Data.Common;
 using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -19,8 +18,52 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 /// </summary>
 internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProvider clock,
     IOptions<OutboxOptions> options, IAfterCommit afterCommit, OutboxMetrics metrics,
-    OutboxFairnessCursor? fairness = null) : IOutboxDispatchStore
+    OutboxFairnessCursor fairness) : IOutboxDispatchStore
 {
+    private static readonly OutboxPriority[] ClaimOrder = [OutboxPriority.Reply, OutboxPriority.Notice];
+
+    /// <summary>Ninguna organización tiene este id (<see cref="OutboxMessage.Enqueue"/> lo rechaza): «después de él» son todas.</summary>
+    private static readonly Guid FromTheFirst = Guid.Empty;
+
+    /// <summary>
+    /// Lo que puede salir de una prioridad, en el orden de <c>IX_OutboxMessages_Rotation</c> (<c>Priority, TenantId,
+    /// NextAttemptAtUtc, Id</c>, solo lo que todavía puede salir: <c>NextAttemptAtUtc &lt;= @nowUtc</c> lo implica), para que la
+    /// lectura pare en la primera fila que pasa: nunca lee ni ordena toda la cola (KAN-113, <c>OutboxClaimVolumeTests</c>). Salta
+    /// un destino con algo anterior (por creación) que sigue pendiente o en curso: lo que ya terminó no lo frena, y lo que venció
+    /// su plazo tampoco, salvo que ya esté saliendo (tiene reserva: un envío en curso no se descarta). La reserva vencida se toma,
+    /// para dejarla «Sin confirmar».
+    /// </summary>
+    private const string Claimable = """
+        SELECT m."Id" FROM platform."OutboxMessages" m
+        WHERE m."Status" IN ('Pending', 'Failed') AND m."NextAttemptAtUtc" <= @nowUtc
+          AND (m."LeaseExpiresAtUtc" IS NULL OR m."LeaseExpiresAtUtc" <= @nowUtc)
+          AND m."Channel" = ANY(@channels)
+          AND NOT (m."Id" = ANY(@skipped))
+          AND (m."OrderingKey" IS NULL OR NOT EXISTS (
+            SELECT 1 FROM platform."OutboxMessages" e
+            WHERE e."OrderingKey" = m."OrderingKey" AND e."Status" IN ('Pending', 'Failed')
+              AND e."NextAttemptAtUtc" IS NOT NULL
+              AND (e."DiscardAfterUtc" IS NULL OR e."DiscardAfterUtc" > @nowUtc OR e."LeaseId" IS NOT NULL)
+              AND (e."CreatedAtUtc", e."Id") < (m."CreatedAtUtc", m."Id")))
+          AND m."Priority" = @priority
+        """;
+
+    private const string InIndexOrder = """
+
+        ORDER BY m."Priority", m."TenantId", m."NextAttemptAtUtc", m."Id"
+        LIMIT 1 FOR UPDATE OF m SKIP LOCKED
+        """;
+
+    /// <summary>El turno de las organizaciones que siguen a <c>@after</c>; con <see cref="Guid.Empty"/>, desde la primera.</summary>
+    private const string OrganizationsAfterSql = Claimable + """
+         AND m."TenantId" > @after
+        """ + InIndexOrder;
+
+    /// <summary>El turno compartido de lo que no tiene organización.</summary>
+    private const string WithoutOrganizationSql = Claimable + """
+         AND m."TenantId" IS NULL
+        """ + InIndexOrder;
+
     public async Task<OutboxDispatchClaim?> ClaimNextAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
     {
         context.RequireTransaction();
@@ -30,15 +73,14 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         var skipped = new List<Guid>();
         for (var scan = 0; scan < settings.BatchSize; scan++)
         {
-            var ids = await LockIdsAsync(channels.ToArray(), skipped.ToArray(), nowUtc, ct);
-            if (ids.Count == 0) return null;
-            var message = await context.OutboxMessages.SingleAsync(value => value.Id == ids[0], ct);
+            if (await LockNextIdAsync(channels.ToArray(), skipped.ToArray(), nowUtc, ct) is not { } id) return null;
+            var message = await context.OutboxMessages.SingleAsync(value => value.Id == id, ct);
             await context.Entry(message).ReloadAsync(ct);
             var claimed = message.TryClaim(Guid.CreateVersion7(), nowUtc, TimeSpan.FromSeconds(settings.LeaseSeconds),
                 settings.MaxAttemptsFor(message.Channel));
             if (claimed == OutboxClaimResult.Claimed)
             {
-                fairness?.Record(message.Priority, message.TenantId);
+                fairness.Record(message.Priority, message.TenantId);
                 return new OutboxDispatchClaim(message.Id, message.LeaseId!.Value, message.Channel, message.EncryptedPayload);
             }
             if (claimed == OutboxClaimResult.Expired)
@@ -77,64 +119,45 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
     }
 
     /// <summary>
-    /// El próximo que le toca, por prioridad, rotando entre organizaciones dentro de cada prioridad y por espera. Salta un
-    /// destino con algo anterior (por creación) que sigue pendiente o en curso: lo que ya terminó no lo frena, y lo que
-    /// venció su plazo tampoco, salvo que ya esté saliendo (tiene reserva: un envío en curso no se descarta). La reserva
-    /// vencida se toma, para dejarla «Sin confirmar».
+    /// El próximo que le toca: lo que contesta y después los avisos y, dentro de cada prioridad, el turno que sigue al último que
+    /// salió de esta copia (<see cref="Turns"/>). Cada turno es una lectura que para en su primera fila: en el caso común sale
+    /// en la primera, y con la cola vacía son a lo sumo seis lecturas que no encuentran nada.
     /// </summary>
-    private async Task<List<Guid>> LockIdsAsync(string[] channels, Guid[] skipped, DateTime nowUtc, CancellationToken ct)
+    private async Task<Guid?> LockNextIdAsync(string[] channels, Guid[] skipped, DateTime nowUtc, CancellationToken ct)
     {
-        var transaction = context.Database.CurrentTransaction!;
+        foreach (var priority in ClaimOrder)
+            foreach (var after in Turns(fairness.LastFor(priority)))
+                if (await LockFirstAsync(priority, after, channels, skipped, nowUtc, ct) is { } id) return id;
+        return null;
+    }
+
+    /// <summary>
+    /// Los turnos de una prioridad, en orden, después de <paramref name="last"/>, lo último que salió de esta copia: una
+    /// organización es «las que siguen a esa», <see cref="FromTheFirst"/> es «desde la primera» y <see langword="null"/> es el turno
+    /// compartido de lo que no tiene organización. Después de la última organización viene el turno compartido y después se vuelve
+    /// a empezar; sin nada anterior, o después del turno compartido, se empieza por la primera.
+    /// </summary>
+    private static Guid?[] Turns(Guid? last) => last is { } tenantId && tenantId != OutboxFairnessCursor.WithoutOrganization
+        ? [tenantId, null, FromTheFirst]
+        : [FromTheFirst, null];
+
+    private async Task<Guid?> LockFirstAsync(OutboxPriority priority, Guid? after, string[] channels, Guid[] skipped,
+        DateTime nowUtc, CancellationToken ct)
+    {
         await using var command = context.Database.GetDbConnection().CreateCommand();
-        command.Transaction = transaction.GetDbTransaction();
-        command.CommandText = """
-            SELECT m."Id" FROM platform."OutboxMessages" m
-            WHERE m."Status" IN ('Pending', 'Failed') AND m."NextAttemptAtUtc" <= @nowUtc
-              AND (m."LeaseExpiresAtUtc" IS NULL OR m."LeaseExpiresAtUtc" <= @nowUtc)
-              AND m."Channel" = ANY(@channels)
-              AND NOT (m."Id" = ANY(@skipped))
-              AND (m."OrderingKey" IS NULL OR NOT EXISTS (
-                SELECT 1 FROM platform."OutboxMessages" e
-                WHERE e."OrderingKey" = m."OrderingKey" AND e."Status" IN ('Pending', 'Failed')
-                  AND e."NextAttemptAtUtc" IS NOT NULL
-                  AND (e."DiscardAfterUtc" IS NULL OR e."DiscardAfterUtc" > @nowUtc OR e."LeaseId" IS NOT NULL)
-                  AND (e."CreatedAtUtc", e."Id") < (m."CreatedAtUtc", m."Id")))
-            ORDER BY m."Priority",
-              CASE
-                WHEN (CASE m."Priority" WHEN 0 THEN CAST(@lastReplyTenant AS uuid) ELSE CAST(@lastNoticeTenant AS uuid) END) IS NULL THEN 0
-                WHEN COALESCE(m."TenantId", '00000000-0000-0000-0000-000000000000'::uuid)
-                     > (CASE m."Priority" WHEN 0 THEN CAST(@lastReplyTenant AS uuid) ELSE CAST(@lastNoticeTenant AS uuid) END) THEN 0
-                ELSE 1
-              END,
-              CASE
-                WHEN (CASE m."Priority" WHEN 0 THEN CAST(@lastReplyTenant AS uuid) ELSE CAST(@lastNoticeTenant AS uuid) END) IS NULL THEN CAST(NULL AS uuid)
-                ELSE COALESCE(m."TenantId", '00000000-0000-0000-0000-000000000000'::uuid)
-              END,
-              m."NextAttemptAtUtc", m."Id"
-            LIMIT 1 FOR UPDATE OF m SKIP LOCKED
-            """;
-        AddParameter(command, "nowUtc", nowUtc); AddParameter(command, "channels", channels);
+        command.Transaction = context.Database.CurrentTransaction!.GetDbTransaction();
+        command.CommandText = after is null ? WithoutOrganizationSql : OrganizationsAfterSql;
+        AddParameter(command, "nowUtc", nowUtc);
+        AddParameter(command, "channels", channels);
         AddParameter(command, "skipped", skipped);
-        AddNullableGuidParameter(command, "lastReplyTenant", fairness?.LastFor(OutboxPriority.Reply));
-        AddNullableGuidParameter(command, "lastNoticeTenant", fairness?.LastFor(OutboxPriority.Notice));
-        var ids = new List<Guid>(1);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct)) ids.Add(reader.GetGuid(0));
-        return ids;
+        AddParameter(command, "priority", (short)priority);
+        if (after is { } organization) AddParameter(command, "after", organization);
+        return await command.ExecuteScalarAsync(ct) is Guid id ? id : null;
     }
 
     private static void AddParameter(DbCommand command, string name, object value)
     {
         var parameter = command.CreateParameter(); parameter.ParameterName = name; parameter.Value = value;
-        command.Parameters.Add(parameter);
-    }
-
-    private static void AddNullableGuidParameter(DbCommand command, string name, Guid? value)
-    {
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = name;
-        parameter.DbType = DbType.Guid;
-        parameter.Value = value is { } id ? id : DBNull.Value;
         command.Parameters.Add(parameter);
     }
 }

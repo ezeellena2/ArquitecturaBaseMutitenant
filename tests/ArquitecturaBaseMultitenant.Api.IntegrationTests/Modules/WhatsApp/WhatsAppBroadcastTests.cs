@@ -42,7 +42,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         var templates = new FakeTemplates();
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
         using var owner = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
         using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct)) Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
         var wabaId = "waba-" + phoneNumberId;
@@ -100,10 +100,10 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal("Sent", detail.GetProperty("broadcast").GetProperty("status").GetString());
         Assert.Equal([(anaId, "Sent"), (betoId, "Unsubscribed")], Recipients(detail).OrderBy(value => value.Item1 == betoId));
 
-        // Una difusión es un aviso: sale después de lo que contesta. Si la cola no sabe si salió, el destinatario dice
-        // «Sin confirmar» y no cuenta como enviado ni como «No llegó» (decisión 255).
+        // Una difusión es un aviso: sale después de lo que contesta, en el turno de su organización (KAN-113). Si la cola no
+        // sabe si salió, el destinatario dice «Sin confirmar» y no cuenta como enviado ni como «No llegó» (decisión 255).
         var queued = Assert.Single(await QueuedAsync(host), value => value.Message.TemplateName == "promo_de_la_semana");
-        Assert.Equal(OutboxPriority.Notice, queued.Row.Priority);
+        Assert.Equal((OutboxPriority.Notice, (Guid?)tenantId), (queued.Row.Priority, queued.Row.TenantId));
         await OutboxRows.SetStatusAsync(host.Services, queued.Row.Id, OutboxStatus.Uncertain, Ct);
         var unconfirmed = await DetailAsync(owner, nowId);
         Assert.Contains((anaId, "Uncertain"), Recipients(unconfirmed));
@@ -128,8 +128,9 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal("Unsubscribed", (await JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/contacts/{anaId}", Ct))).GetProperty("consent").GetString());
         var confirmation = Assert.Single(await QueuedAsync(host), value => value.Message.To == ana
             && value.Message.Body?.Contains("promociones", StringComparison.Ordinal) == true);
-        // La confirmación del bot contesta: va con prioridad y en el mismo chat que la difusión a Ana.
-        Assert.Equal((OutboxPriority.Reply, queued.Row.OrderingKey), (confirmation.Row.Priority, confirmation.Row.OrderingKey));
+        // La confirmación del bot contesta: va con prioridad, en el mismo chat que la difusión a Ana y en el turno de la organización.
+        Assert.Equal((OutboxPriority.Reply, queued.Row.OrderingKey, (Guid?)tenantId),
+            (confirmation.Row.Priority, confirmation.Row.OrderingKey, confirmation.Row.TenantId));
         var tab = Assert.Single((await JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/contacts/{anaId}/broadcasts", Ct))).GetProperty("items").EnumerateArray());
         Assert.Equal((nowId, "Unsubscribed"), (tab.GetProperty("broadcastId").GetGuid(), tab.GetProperty("status").GetString()));
         await ProblemAsync(WhatsAppAttentionJourney.PostAsync(owner, $"/api/organization/whatsapp/broadcasts/{nowId}/cancel",
@@ -153,6 +154,9 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         var message = await WhatsAppAttentionJourney.JsonAsync(withTemplate, Ct);
         Assert.Equal(("Template", "Tu turno es el lunes 20."), (message.GetProperty("kind").GetString(), message.GetProperty("text").GetString()));
         var toCaro = Assert.Single(await OutboxAsync(host), value => value.To == caro && value.TemplateName == "aviso_de_turno");
+        // Lo que manda quien atiende contesta, y desde la bandeja de la organización: en su turno.
+        var toCaroRow = Assert.Single(await QueuedAsync(host), value => value.Message.To == caro && value.Message.TemplateName == "aviso_de_turno").Row;
+        Assert.Equal((OutboxPriority.Reply, (Guid?)tenantId), (toCaroRow.Priority, toCaroRow.TenantId));
         Assert.Equal(["lunes 20"], toCaro.BodyParameters);
         Assert.Null(toCaro.QuickReplyPayload);
 

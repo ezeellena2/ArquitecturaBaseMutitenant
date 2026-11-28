@@ -99,4 +99,57 @@ public sealed class OutboxMigrationTests
         await migrator.MigrateAsync(current, ct);
         Assert.False(context.Database.HasPendingModelChanges());
     }
+
+    /// <summary>
+    /// KAN-113: el Up deja el índice de los turnos sin el historial (<c>NextAttemptAtUtc</c> nulo) y saca los dos que la reserva ya
+    /// no usa; el Down los deja como estaban. Va con <c>CONCURRENTLY</c>, fuera de una transacción, por el migrador de EF como el
+    /// bundle, y cada índice que queda es válido.
+    /// </summary>
+    [Fact]
+    public async Task The_rotation_index_goes_up_and_down_concurrently_and_leaves_valid_indexes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var context = new ApplicationDbContext(options.Options, new TenantContext());
+        var migrator = context.GetService<IMigrator>();
+        const string previous = "20261128120500_OutboxFairnessTenantId";
+        const string rotation = "IX_OutboxMessages_Rotation";
+        string[] replaced = ["IX_OutboxMessages_Due", "IX_OutboxMessages_Fairness"];
+
+        var up = await OutboxIndexesAsync(isolated, ct);
+        Assert.Contains("\"NextAttemptAtUtc\" IS NOT NULL", up[rotation], StringComparison.Ordinal);
+        Assert.All(replaced, name => Assert.DoesNotContain(name, up.Keys));
+
+        await migrator.MigrateAsync(previous, ct);
+        var down = await OutboxIndexesAsync(isolated, ct);
+        Assert.DoesNotContain(rotation, down.Keys);
+        Assert.All(replaced, name => Assert.Contains(name, down.Keys));
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.Equal(up, await OutboxIndexesAsync(isolated, ct));
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    /// <summary>Los índices de la cola, con su condición; uno inválido (un CONCURRENTLY que se cortó) hace fallar la prueba.</summary>
+    private static async Task<Dictionary<string, string>> OutboxIndexesAsync(ApiFactory factory, CancellationToken ct)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT named.relname, entry.indisvalid, coalesce(pg_get_expr(entry.indpred, entry.indrelid), '')
+            FROM pg_index entry JOIN pg_class named ON named.oid = entry.indexrelid
+            WHERE entry.indrelid = 'platform."OutboxMessages"'::regclass
+            """, connection);
+        var indexes = new Dictionary<string, string>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            Assert.True(reader.GetBoolean(1), $"{reader.GetString(0)} quedó inválido.");
+            indexes.Add(reader.GetString(0), reader.GetString(2));
+        }
+        return indexes;
+    }
 }

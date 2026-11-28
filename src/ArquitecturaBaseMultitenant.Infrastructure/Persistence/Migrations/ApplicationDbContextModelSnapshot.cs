@@ -2805,13 +2805,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_OutboxMessages_Ordering")
                         .HasFilter("\"Status\" IN ('Pending', 'Failed')");
 
-                    b.HasIndex("Priority", "NextAttemptAtUtc", "Id")
-                        .HasDatabaseName("IX_OutboxMessages_Due")
-                        .HasFilter("\"Status\" IN ('Pending', 'Failed')");
-
                     b.HasIndex("Priority", "TenantId", "NextAttemptAtUtc", "Id")
-                        .HasDatabaseName("IX_OutboxMessages_Fairness")
-                        .HasFilter("\"Status\" IN ('Pending', 'Failed')");
+                        .HasDatabaseName("IX_OutboxMessages_Rotation")
+                        .HasFilter("\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL");
 
                     b.HasIndex("Status", "NextAttemptAtUtc", "Id");
 
