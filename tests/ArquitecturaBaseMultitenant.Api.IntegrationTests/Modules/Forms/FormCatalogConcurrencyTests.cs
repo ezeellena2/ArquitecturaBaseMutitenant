@@ -148,6 +148,89 @@ public sealed class FormCatalogConcurrencyTests(ApiFactory factory)
         Assert.True(zonesResponse.StatusCode == HttpStatusCode.OK, await zonesResponse.Content.ReadAsStringAsync(Ct));
     }
 
+    /// <summary>
+    /// Lo que protege la E13 (B6), con dos personas a la vez: una guarda «Norte» como valor de un campo de Proveedores mientras otra
+    /// borra «Norte» de Zonas, y una le suma a Clientes un campo que toma sus valores de Rubros mientras otra da de baja Rubros. Cada
+    /// par toma el bloqueo de la fuente: la segunda espera a la primera y, al leer, encuentra lo que guardó, así queda el error
+    /// (<c>ItemInUse</c> con <c>uses: options</c>, y <c>SourceInUse</c>) y no un valor ni un campo que apunten a algo que ya no está.
+    /// </summary>
+    [Fact]
+    public async Task Removing_what_another_person_is_saving_waits_for_the_source_lock_and_ends_with_the_error()
+    {
+        var (first, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Exclusiones a la vez");
+        using var owner = first;
+        using var second = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.CatalogsManage);
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var zonesPath = $"{FormsTestData.Catalogs}/{zones.Id:D}";
+        var north = (await OptionsAsync(owner, zonesPath))[0].Id;
+        var catalog = Value(await RunAsync(tenantId, service => service.CreateAsync(new CreateFormCatalogRequest("Proveedores", null,
+            FormCatalogSource.Manual, null, [new FormCatalogItemInput(null, "p", "P1", "Uno", null, null, true)], null, null, null,
+            [new FormCatalogFieldInput(null, "zona", null, "Zona", FormCatalogFieldType.Catalog, zones.Id, false, false, null, null, null)]),
+            Ct))).Catalog;
+        var path = $"{FormsTestData.Catalogs}/{catalog.Id:D}";
+        var option = (await OptionsAsync(owner, path))[0].Id;
+        var zonesKey = AdvisoryLockKeys.For(tenantId, "forms-catalog", zones.Id);
+
+        // Primero llega el guardado de Norte y detrás el borrado: los dos esperan el bloqueo de Zonas, en ese orden.
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, zonesKey);
+        Task<HttpResponseMessage> saving, deleting;
+        await using (connection)
+        await using (transaction)
+        {
+            saving = owner.PutAsJsonAsync(path, SaveValue("Proveedores", catalog.Version, option, "P1", "Uno", catalog.Fields[0].Id, north), Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, zonesKey, 1);
+            deleting = second.PutAsJsonAsync(zonesPath, new { name = "Zonas", isActive = true, version = zones.Version, deleteItems = new[] { north } }, Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, zonesKey, 2);
+            Assert.False(saving.IsCompleted || deleting.IsCompleted, "Las dos esperan el bloqueo de Zonas.");
+            await transaction.CommitAsync(Ct);
+        }
+
+        using (var saved = await saving) Assert.True(saved.StatusCode == HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+        using (var rejected = await deleting)
+        {
+            var body = await rejected.Content.ReadAsStringAsync(Ct);
+            Assert.True(rejected.StatusCode == HttpStatusCode.Conflict, body);
+            using var problem = JsonDocument.Parse(body);
+            Assert.Equal(FormCatalogErrors.ItemInUseCode, problem.RootElement.GetProperty("code").GetString());
+            Assert.Equal([FormCatalogErrors.UsedByOptions], problem.RootElement.GetProperty("uses").EnumerateArray().Select(use => use.GetString()));
+        }
+
+        Assert.Equal(["N", "S"], (await OptionsAsync(owner, zonesPath)).Select(zone => zone.Code));
+
+        // Primero llega el campo nuevo de Clientes que toma sus valores de Rubros y detrás la baja de Rubros.
+        var sectors = await FormsTestData.CreateManualAsync(factory, tenantId, "Rubros", ("F", "Ferretería"));
+        var clients = await FormsTestData.CreateManualAsync(factory, tenantId, "Clientes", ("C1", "Uno"));
+        var sectorsKey = AdvisoryLockKeys.For(tenantId, "forms-catalog", sectors.Id);
+        (connection, transaction) = await FormsTestData.HoldLockAsync(factory, sectorsKey);
+        Task<HttpResponseMessage> adding, deactivating;
+        await using (connection)
+        await using (transaction)
+        {
+            adding = owner.PutAsJsonAsync($"{FormsTestData.Catalogs}/{clients.Id:D}", new
+            {
+                name = "Clientes", isActive = true, version = clients.Version,
+                fields = new[] { new { localId = "rubro", name = "Rubro", type = "Catalog", sourceCatalogId = sectors.Id, required = false, unique = false } },
+            }, Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, sectorsKey, 1);
+            deactivating = second.PutAsJsonAsync($"{FormsTestData.Catalogs}/{sectors.Id:D}",
+                new { name = "Rubros", isActive = false, version = sectors.Version }, Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, sectorsKey, 2);
+            Assert.False(adding.IsCompleted || deactivating.IsCompleted, "Las dos esperan el bloqueo de Rubros.");
+            await transaction.CommitAsync(Ct);
+        }
+
+        using (var added = await adding) Assert.True(added.StatusCode == HttpStatusCode.OK, await added.Content.ReadAsStringAsync(Ct));
+        using (var refused = await deactivating)
+        {
+            var body = await refused.Content.ReadAsStringAsync(Ct);
+            Assert.True(refused.StatusCode == HttpStatusCode.Conflict, body);
+            using var problem = JsonDocument.Parse(body);
+            Assert.Equal(FormCatalogErrors.SourceInUseCode, problem.RootElement.GetProperty("code").GetString());
+        }
+
+        Assert.True(Value(await RunAsync(tenantId, service => service.GetAsync(sectors.Id, Ct))).IsActive);
+    }
+
     private static object SaveValue(string name, uint version, Guid itemId, string code, string text, Guid fieldId, Guid value) => new
     {
         name, isActive = true, version,
