@@ -32,7 +32,7 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await members.ListRolesAsync(request, cancellationToken);
-            return Result.Success(Map(page, row => new FormCatalogReference(row.Id, row.Name)));
+            return Result.Success(page.Map(row => new FormCatalogReference(row.Id, row.Name)));
         });
     }
 
@@ -44,7 +44,7 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await members.ListCompaniesAsync(request, cancellationToken);
-            return Result.Success(Map(page, row => new FormCatalogReference(row.Id, row.Name)));
+            return Result.Success(page.Map(row => new FormCatalogReference(row.Id, row.Name)));
         });
     }
 
@@ -56,7 +56,7 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await contacts.ListTagsAsync(request, cancellationToken);
-            return Result.Success(Map(page, tag => new FormCatalogTagRow(tag.Name, tag.Contacts)));
+            return Result.Success(page.Map(tag => new FormCatalogTagRow(tag.Name, tag.Contacts)));
         });
     }
 
@@ -68,7 +68,7 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await members.ListSamplesAsync(request, cancellationToken);
-            return Result.Success(Map(page, row => new FormCatalogSampleMemberRow(row.MemberId, row.Name,
+            return Result.Success(page.Map(row => new FormCatalogSampleMemberRow(row.MemberId, row.Name,
                 [.. row.Companies.Take(FormCatalogLimits.MaxSampleMemberNames)], [.. row.Roles.Take(FormCatalogLimits.MaxSampleMemberNames)])));
         });
     }
@@ -81,7 +81,7 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await contacts.ListPageAsync(request, cancellationToken);
-            return Result.Success(Map(page, contact => new FormCatalogSampleContactRow(contact.Id, contact.Name)));
+            return Result.Success(page.Map(contact => new FormCatalogSampleContactRow(contact.Id, contact.Name)));
         });
     }
 
@@ -98,7 +98,4 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
             return await preview.BuildAsync(source, decided.Value, cancellationToken);
         });
     }
-
-    private static PagedResult<TOut> Map<TIn, TOut>(PagedResult<TIn> page, Func<TIn, TOut> map) =>
-        new([.. page.Items.Select(map)], page.Page, page.PageSize, page.TotalCount);
 }

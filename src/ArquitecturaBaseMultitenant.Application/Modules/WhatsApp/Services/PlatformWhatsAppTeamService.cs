@@ -29,8 +29,7 @@ internal sealed class PlatformWhatsAppTeamService(IPlatformWhatsAppTeamRepositor
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListPlatformAsync(request, cancellationToken);
-            return new PagedResult<WhatsAppTeamResponse>(await responses.RowsAsync(page.Items, platform: true, cancellationToken),
-                page.Page, page.PageSize, page.TotalCount);
+            return page.WithItems(await responses.RowsAsync(page.Items, platform: true, cancellationToken));
         });
 
     public Task<Result<WhatsAppTeamDetailResponse>> GetAsync(Guid id, CancellationToken cancellationToken) =>

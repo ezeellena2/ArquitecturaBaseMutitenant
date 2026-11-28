@@ -117,8 +117,14 @@ internal sealed partial class FormsCommand(FormsItemCapture capture, HttpClient 
             if (SequentialOnItems(root)) sequential++;
             largest = Math.Max(largest, root.GetProperty("Actual Rows").GetDouble());
         }
-        return new { reads = reads.Count, sequential, largestRows = largest, bounded = sequential == 0 && largest <= LargestRead,
-            itemUpdates };
+        return new
+        {
+            reads = reads.Count,
+            sequential,
+            largestRows = largest,
+            bounded = sequential == 0 && largest <= LargestRead,
+            itemUpdates
+        };
     }
 
     private static bool SequentialOnItems(JsonElement node) =>

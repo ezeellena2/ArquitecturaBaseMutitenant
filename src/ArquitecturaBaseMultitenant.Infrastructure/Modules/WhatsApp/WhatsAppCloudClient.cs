@@ -163,16 +163,12 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
 
     // { "messages": [ { "id": "wamid...." } ] }. Un id que no entra en la columna sale igual, sin poder seguirlo.
     private static string? MessageIdOf(JsonElement? body) =>
-        body is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("messages", out var messages)
-        && messages.ValueKind == JsonValueKind.Array && messages.GetArrayLength() > 0 && messages[0].ValueKind == JsonValueKind.Object
-        && messages[0].TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String
-        && id.GetString() is { } wamid && !string.IsNullOrWhiteSpace(wamid) ? wamid : null;
+        body is { } root && WhatsAppMetaJson.TryArray(root, "messages", out var messages) && messages.GetArrayLength() > 0
+        && WhatsAppMetaJson.Text(messages[0], "id") is { } wamid && !string.IsNullOrWhiteSpace(wamid) ? wamid : null;
 
     // { "error": { "code": 131047, ... } }. El mensaje y los detalles de Meta no se leen: pueden repetir lo que se mandó.
     private static int? ErrorCodeOf(JsonElement? body) =>
-        body is { ValueKind: JsonValueKind.Object } root && root.TryGetProperty("error", out var error)
-        && error.ValueKind == JsonValueKind.Object && error.TryGetProperty("code", out var value)
-        && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var code) ? code : null;
+        body is { } root ? WhatsAppMetaJson.ReadError(root).Code : null;
 
     internal static object BuildPayload(WhatsAppOutboundMessage message, bool argentinaWithoutNine = false)
     {

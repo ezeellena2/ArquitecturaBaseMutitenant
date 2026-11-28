@@ -21,8 +21,7 @@ internal sealed class PlatformRecoveryService(IAccountRecoveryReader reader, IRe
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
             var page = await reader.ListAsync(request, ct);
-            return new PagedResult<PlatformRecoveryResponse>([.. page.Items.Select(ToResponse)], page.Page,
-                page.PageSize, page.TotalCount);
+            return page.Map(ToResponse);
         });
 
     public Task<Result<PlatformRecoveryFilterCounts>> CountAsync(ListPlatformRecoveriesRequest request,

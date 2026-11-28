@@ -77,4 +77,51 @@ public sealed class PaginationContractsTests
         Assert.True(result.HasMore);
         Assert.Null(typeof(CursorResult<string>).GetProperty("TotalCount"));
     }
+
+    [Fact]
+    public void Map_and_WithItems_preserve_pagination_metadata()
+    {
+        var page = new PagedResult<int>([1, 2, 3], Page: 2, PageSize: 3, TotalCount: 10);
+
+        var mapped = page.Map(number => number * 10);
+        Assert.Equal([10, 20, 30], mapped.Items);
+        Assert.Equal((2, 3, 10, 4, true, true), (mapped.Page, mapped.PageSize, mapped.TotalCount, mapped.TotalPages, mapped.HasPrevious, mapped.HasNext));
+
+        var replaced = page.WithItems<string>(["a"]);
+        Assert.Equal(["a"], replaced.Items);
+        Assert.Equal((2, 3, 10), (replaced.Page, replaced.PageSize, replaced.TotalCount));
+    }
+
+    [Fact]
+    public void Empty_uses_request_page_and_size_with_zero_total()
+    {
+        var request = new SamplePagedRequest { Page = 3, PageSize = 25 };
+
+        var empty = PagedResult.Empty<string>(request);
+
+        Assert.Empty(empty.Items);
+        Assert.Equal((3, 25, 0, 0, true, false), (empty.Page, empty.PageSize, empty.TotalCount, empty.TotalPages, empty.HasPrevious, empty.HasNext));
+    }
+
+    [Fact]
+    public void Slice_paginates_in_memory_and_enforces_range_and_overflow_guards()
+    {
+        string[] source = ["a", "b", "c", "d", "e"];
+
+        var page1 = PagedResult.Slice(source, 1, 2);
+        Assert.Equal(["a", "b"], page1.Items);
+        Assert.Equal((1, 2, 5, true), (page1.Page, page1.PageSize, page1.TotalCount, page1.HasNext));
+
+        var page3 = PagedResult.Slice(source, new SamplePagedRequest { Page = 3, PageSize = 2 });
+        Assert.Equal(["e"], page3.Items);
+        Assert.Equal((3, 2, 5, false), (page3.Page, page3.PageSize, page3.TotalCount, page3.HasNext));
+
+        var outOfRange = PagedResult.Slice(source, 4, 2);
+        Assert.Empty(outOfRange.Items);
+        Assert.Equal((4, 2, 5), (outOfRange.Page, outOfRange.PageSize, outOfRange.TotalCount));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => PagedResult.Slice(source, 0, 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PagedResult.Slice(source, 1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PagedResult.Slice(source, int.MaxValue, 2));
+    }
 }

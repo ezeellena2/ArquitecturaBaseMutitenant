@@ -46,10 +46,10 @@ internal sealed class WhatsAppContactService(IWhatsAppContactReader reader, IWha
             if (await reader.FindAsync(id, cancellationToken) is null) return WhatsAppErrors.ContactNotFound;
             var page = await reader.ListConversationsAsync(id, request, cancellationToken);
             var people = await names.FindAsync([.. page.Items.Select(row => row.AssigneeUserId).OfType<Guid>().Distinct()], cancellationToken);
-            return new PagedResult<WhatsAppContactConversationResponse>([.. page.Items.Select(row => new WhatsAppContactConversationResponse(
+            return page.Map(row => new WhatsAppContactConversationResponse(
                 row.ConversationId, row.StartedAtUtc, row.TeamId is { } team ? new(team, row.TeamName ?? string.Empty) : null,
                 row.AssigneeUserId is { } taker ? new(row.AssigneeMemberId ?? taker, people.GetValueOrDefault(taker) ?? string.Empty) : null,
-                row.MessageCount, row.LastMessagePreview))], page.Page, page.PageSize, page.TotalCount);
+                row.MessageCount, row.LastMessagePreview));
         });
 
     /// <summary>Las difusiones que le salieron al contacto, la más nueva primero, con cómo le fue en cada una.</summary>
@@ -133,7 +133,7 @@ internal sealed class WhatsAppContactService(IWhatsAppContactReader reader, IWha
 
     /// <summary>Las primeras filas rechazadas, con el total real.</summary>
     private static PagedResult<WhatsAppImportRejectionResponse> Rejected(IReadOnlyList<WhatsAppImportRejectionResponse> rejected) =>
-        new([.. rejected.Take(RejectedPage)], PagedRequest.DefaultPage, RejectedPage, rejected.Count);
+        PagedResult.Slice(rejected, PagedRequest.DefaultPage, RejectedPage);
 
     private static string Text(string key) => WhatsAppTexts.Get(key);
 }

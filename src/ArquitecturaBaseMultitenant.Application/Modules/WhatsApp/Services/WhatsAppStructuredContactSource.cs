@@ -26,13 +26,13 @@ internal sealed class WhatsAppStructuredContactSource(IFeatureService features, 
     {
         ArgumentNullException.ThrowIfNull(request);
         return await IsAvailableAsync(ct) ? await contacts.ListStructuredPageAsync(request, ct)
-            : new PagedResult<StructuredContact>([], request.Page, request.PageSize, 0);
+            : PagedResult.Empty<StructuredContact>(request);
     }
 
     public async Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         return await IsAvailableAsync(ct) ? await contacts.ListTagCountsAsync(request, ct)
-            : new PagedResult<StructuredContactTag>([], request.Page, request.PageSize, 0);
+            : PagedResult.Empty<StructuredContactTag>(request);
     }
 }

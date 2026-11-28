@@ -40,8 +40,7 @@ internal sealed class OrganizationUserService(
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListAsync(request, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
-            return Result.Success(new PagedResult<OrganizationUserResponse>([.. page.Items.Select(ToResponse)],
-                page.Page, page.PageSize, page.TotalCount));
+            return Result.Success(page.Map(ToResponse));
         });
     }
 

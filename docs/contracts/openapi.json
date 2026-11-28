@@ -6024,7 +6024,7 @@
         "tags": [
           "WhatsApp Business inboxes"
         ],
-        "summary": "Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin idempotencia: no crea ni envía, y revisar dos\r\nveces devuelve la primera revisión.",
+        "summary": "Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin idempotencia: no crea ni envía, y revisar dos\nveces devuelve la primera revisión.",
         "description": "Atención por WhatsApp (ADR 0038). La organización sale del token y el número de Meta; nunca del cuerpo. Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin Idempotency-Key: no crea ni envía. 200 con el mensaje, que suma reviewedByName y reviewedAtUtc; revisar dos veces devuelve la primera revisión. Otro chat, otra organización o un mensaje que no es de ese chat: 404. Si no está «Sin confirmar»: 409 WhatsApp.Message.NotUncertain.",
         "parameters": [
           {
@@ -8861,7 +8861,7 @@
         "tags": [
           "WhatsApp Business inboxes"
         ],
-        "summary": "Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin idempotencia: no crea ni envía, y revisar dos\r\nveces devuelve la primera revisión.",
+        "summary": "Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin idempotencia: no crea ni envía, y revisar dos\nveces devuelve la primera revisión.",
         "description": "Atención por WhatsApp (ADR 0038). La organización sale del token y el número de Meta; nunca del cuerpo. Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin Idempotency-Key: no crea ni envía. 200 con el mensaje, que suma reviewedByName y reviewedAtUtc; revisar dos veces devuelve la primera revisión. Otro chat, otra organización o un mensaje que no es de ese chat: 404. Si no está «Sin confirmar»: 409 WhatsApp.Message.NotUncertain.",
         "parameters": [
           {
@@ -11698,7 +11698,7 @@
         "tags": [
           "WhatsApp Platform inquiries"
         ],
-        "summary": "Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin idempotencia: no crea ni envía, y revisar dos\r\nveces devuelve la primera revisión.",
+        "summary": "Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin idempotencia: no crea ni envía, y revisar dos\nveces devuelve la primera revisión.",
         "description": "Atención por WhatsApp (ADR 0038). La organización sale del token y el número de Meta; nunca del cuerpo. Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin Idempotency-Key: no crea ni envía. 200 con el mensaje, que suma reviewedByName y reviewedAtUtc; revisar dos veces devuelve la primera revisión. Otro chat, otra organización o un mensaje que no es de ese chat: 404. Si no está «Sin confirmar»: 409 WhatsApp.Message.NotUncertain.",
         "parameters": [
           {
@@ -30237,7 +30237,7 @@
         "tags": [
           "Assistant Business"
         ],
-        "summary": "La clave del intento de guardar (ADR 0068 §10). Sin `[Idempotent]`: es idempotente por naturaleza, porque repetirlo\r\ndevuelve la misma clave mientras ese intento no termine en 4xx, y responde 200 sin crear nada.",
+        "summary": "La clave del intento de guardar (ADR 0068 §10). Sin `[Idempotent]`: es idempotente por naturaleza, porque repetirlo\ndevuelve la misma clave mientras ese intento no termine en 4xx, y responde 200 sin crear nada.",
         "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Propuesta de una acción (ADR 0068), solo de quien pide: la de otra persona u organización es 404 Assistant.Proposal.NotFound. Devuelve la clave del intento de guardar ({idempotencyKey}) para el encabezado Idempotency-Key de la ruta que guarda; la misma mientras ese intento no termine en 4xx. Sin Idempotency-Key propia: repetirlo devuelve la misma clave. Con una clave de la propuesta que ya terminó en 2xx la marca aplicada y responde 409 Assistant.Proposal.AlreadyApplied con location; reemplazada, no disponible o sin confirmar, 409 Assistant.Proposal.Unavailable con su motivo.",
         "parameters": [
           {
@@ -30677,7 +30677,7 @@
         "tags": [
           "Assistant Business"
         ],
-        "summary": "La pantalla guardó: el servidor lo comprueba y la marca aplicada (ADR 0068 §10). Al editar, la versión del cuerpo es la\r\nnueva del registro, la que devuelve `target.version`.",
+        "summary": "La pantalla guardó: el servidor lo comprueba y la marca aplicada (ADR 0068 §10). Al editar, la versión del cuerpo es la\nnueva del registro, la que devuelve `target.version`.",
         "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Propuesta de una acción (ADR 0068), solo de quien pide: la de otra persona u organización es 404 Assistant.Proposal.NotFound. La pantalla guardó: el servidor lo comprueba (al crear, una clave de la propuesta terminó en 2xx para esa persona y esa ruta; al quitar o dar de baja, el destino ya no se resuelve; al editar, version es la de ahora y distinta de la propuesta) y responde la propuesta aplicada. Sin poder comprobarlo, 409 Assistant.Proposal.NotApplied; reemplazada, no disponible o sin confirmar, 409 Assistant.Proposal.Unavailable.",
         "parameters": [
           {
@@ -69648,7 +69648,7 @@
         "tags": [
           "Operadores de Plataforma"
         ],
-        "summary": "«Restablecer autenticador» (E9): con la versión de operador de la ficha y un motivo, revoca las sesiones, el\r\ndesafío, la clave y los códigos de otro operador; conserva sus permisos y su próximo ingreso exige el alta.",
+        "summary": "«Restablecer autenticador» (E9): con la versión de operador de la ficha y un motivo, revoca las sesiones, el\ndesafío, la clave y los códigos de otro operador; conserva sus permisos y su próximo ingreso exige el alta.",
         "description": "Access platform, permiso platform.operators.manage y prueba reciente; la falta de permiso se resuelve antes de pedir el código. version es el operatorVersion de la ficha de la cuenta y reason usa los límites del motivo de las acciones actuales. Bajo lock verifica la versión, que el destinatario sea un operador aceptado y distinto del autor y las restricciones de PlatformOperatorGuard. Revoca sesiones y autorizaciones, desafío, clave y códigos del destinatario, conserva sus permisos y su próximo ingreso exige el alta; audita autor, destino y motivo en la misma UoW y responde la nueva versión de operador.",
         "parameters": [
           {
@@ -96370,7 +96370,7 @@
             }
           }
         },
-        "description": "Recibe por HTTP la lista de documentos y versiones que la persona acepta. El controller la transforma en\r\nla solicitud del servicio de aceptación legal."
+        "description": "Recibe por HTTP la lista de documentos y versiones que la persona acepta. El controller la transforma en\nla solicitud del servicio de aceptación legal."
       },
       "Access": {
         "enum": [
@@ -96379,7 +96379,7 @@
           "platform"
         ],
         "type": "string",
-        "description": "Identifica con qué acceso opera la sesión: como persona, como empresa o como operador de plataforma. Las\r\nrutas y las reglas lo usan para separar las operaciones permitidas."
+        "description": "Identifica con qué acceso opera la sesión: como persona, como empresa o como operador de plataforma. Las\nrutas y las reglas lo usan para separar las operaciones permitidas."
       },
       "AccountDeletionResponse": {
         "required": [
@@ -97161,7 +97161,7 @@
             "$ref": "#/components/schemas/AssistantProposalState"
           }
         },
-        "description": "Lo que el mensaje del historial y del SSE dice de su propuesta, con su estado guardado (nueva, reemplazada o aplicada); lo\r\ndemás, también «no disponible» y «Sin confirmar», lo calcula el GET de la propuesta."
+        "description": "Lo que el mensaje del historial y del SSE dice de su propuesta, con su estado guardado (nueva, reemplazada o aplicada); lo\ndemás, también «no disponible» y «Sin confirmar», lo calcula el GET de la propuesta."
       },
       "AssistantMessageResponse": {
         "required": [
@@ -97750,7 +97750,7 @@
             ]
           }
         },
-        "description": "La propuesta de un turno (ADR 0068 §8 y §9), leída por id desde la pantalla que la confirma. El estado y los nombres se\r\ncalculan en cada lectura, con los permisos de ese momento y en la empresa de la acción; nunca se guardan. `BaseVersion`\r\nes la versión del registro cuando la IA preparó la propuesta: si difiere de `Target.Version`, cambió desde entonces."
+        "description": "La propuesta de un turno (ADR 0068 §8 y §9), leída por id desde la pantalla que la confirma. El estado y los nombres se\ncalculan en cada lectura, con los permisos de ese momento y en la empresa de la acción; nunca se guardan. `BaseVersion`\nes la versión del registro cuando la IA preparó la propuesta: si difiere de `Target.Version`, cambió desde entonces."
       },
       "AssistantProposalState": {
         "enum": [
@@ -98364,7 +98364,7 @@
             "type": "string"
           }
         },
-        "description": "El estado del asistente para quien pide. `DailyResetTimeZoneId` es la zona en que corta el cupo del día (271): la de la\r\norganización en el acceso de empresa y la del perfil fuera de una; la pantalla dice la hora de `DailyResetAtUtc` en ella."
+        "description": "El estado del asistente para quien pide. `DailyResetTimeZoneId` es la zona en que corta el cupo del día (271): la de la\norganización en el acceso de empresa y la del perfil fuera de una; la pantalla dice la hora de `DailyResetAtUtc` en ella."
       },
       "AssistantStreamHttpResponse": {
         "required": [
@@ -98911,7 +98911,7 @@
           "Closed"
         ],
         "type": "string",
-        "description": "Indica si el registro de empresas está abierto, requiere aprobación o está cerrado. Permite aplicar la\r\npolítica global del alta de organizaciones."
+        "description": "Indica si el registro de empresas está abierto, requiere aprobación o está cerrado. Permite aplicar la\npolítica global del alta de organizaciones."
       },
       "BusinessSignupResponse": {
         "required": [
@@ -98986,7 +98986,7 @@
             ]
           }
         },
-        "description": "Recibe la prueba que permite cancelar una baja pendiente y devuelve el retorno del ingreso. El ticket se\r\nconserva sin normalizar y se oculta en ToString."
+        "description": "Recibe la prueba que permite cancelar una baja pendiente y devuelve el retorno del ingreso. El ticket se\nconserva sin normalizar y se oculta en ToString."
       },
       "CancelAccountDeletionHttpResponse": {
         "required": [
@@ -99135,7 +99135,7 @@
             ]
           }
         },
-        "description": "Lo que ve quien suma a alguien a su empresa: el nombre y el correo tapado (`PersonalDataMask`), nunca el\r\ncompleto ni la cuenta. Sin nombre, el nombre es el correo tapado."
+        "description": "Lo que ve quien suma a alguien a su empresa: el nombre y el correo tapado (`PersonalDataMask`), nunca el\ncompleto ni la cuenta. Sin nombre, el nombre es el correo tapado."
       },
       "CompanyFilterCountsResponse": {
         "required": [
@@ -99269,7 +99269,7 @@
             "description": "invitationDelivery (0066 §4): el estado de entrega de la invitación pendiente, derivado de la cola al leer: Pending (en la cola), Sent (salió, o sin fila en la cola), Uncertain («Sin confirmar»: no se sabe si salió; reenviar pide revisar antes con la persona) o Failed (no salió). null sin invitación pendiente."
           }
         },
-        "description": "Un miembro de la empresa. `InvitationId` y `InvitationExpiresAtUtc` son de la invitación pendiente que\r\nincluye a esta empresa, la que se reenvía o revoca desde la ficha; si no hay, van en null."
+        "description": "Un miembro de la empresa. `InvitationId` y `InvitationExpiresAtUtc` son de la invitación pendiente que\nincluye a esta empresa, la que se reenvía o revoca desde la ficha; si no hay, van en null."
       },
       "CompanyMemberRoleResponse": {
         "required": [
@@ -99493,7 +99493,7 @@
             ]
           }
         },
-        "description": "Lo que devuelve el alta embebida de Meta: el código vive 30 segundos y nunca se registra. En coexistencia phoneNumberId\r\nes opcional: el FINISH de Meta trae solo wabaId y el back resuelve el número desde la cuenta."
+        "description": "Lo que devuelve el alta embebida de Meta: el código vive 30 segundos y nunca se registra. En coexistencia phoneNumberId\nes opcional: el FINISH de Meta trae solo wabaId y el back resuelve el número desde la cuenta."
       },
       "ConsumerInteractionResponse": {
         "required": [
@@ -99535,7 +99535,7 @@
           "Closed"
         ],
         "type": "string",
-        "description": "Indica si la plataforma admite nuevas cuentas personales. La regla de registro consulta este valor antes\r\nde crear una cuenta."
+        "description": "Indica si la plataforma admite nuevas cuentas personales. La regla de registro consulta este valor antes\nde crear una cuenta."
       },
       "CountryReferenceHttpResponse": {
         "required": [
@@ -99801,7 +99801,7 @@
             ]
           }
         },
-        "description": "El alta. Sin tipo, Text. Un catálogo a mano lleva sus opciones, con un id local cada una; uno de miembros o de contactos, sus\r\nfiltros y la persona (`sampleMemberId`) o el cliente (`sampleContactId`) de ejemplo, que se guarda en los filtros. Uno\r\na mano puede traer sus campos (E13), que nacen sin valores, y su presentación."
+        "description": "El alta. Sin tipo, Text. Un catálogo a mano lleva sus opciones, con un id local cada una; uno de miembros o de contactos, sus\nfiltros y la persona (`sampleMemberId`) o el cliente (`sampleContactId`) de ejemplo, que se guarda en los filtros. Uno\na mano puede traer sus campos (E13), que nacen sin valores, y su presentación."
       },
       "CreatePlatformTenantHttpRequest": {
         "type": "object",
@@ -100498,7 +100498,7 @@
             "format": "int32"
           }
         },
-        "description": "Un campo de las opciones (E13): su identidad, su clave fija, su nombre, su tipo y sus reglas. Guid? FormCatalogFieldDetail.SourceCatalogId y\r\nstring? FormCatalogFieldDetail.SourceCatalogName son el catálogo de «De un catálogo»; string? FormCatalogFieldDetail.Min y string? FormCatalogFieldDetail.Max, el límite de un\r\nnúmero (como texto, para no perder precisión) o de una fecha (`yyyy-MM-dd`); int FormCatalogFieldDetail.ValuesCount, las opciones con valor."
+        "description": "Un campo de las opciones (E13): su identidad, su clave fija, su nombre, su tipo y sus reglas. Guid? FormCatalogFieldDetail.SourceCatalogId y\nstring? FormCatalogFieldDetail.SourceCatalogName son el catálogo de «De un catálogo»; string? FormCatalogFieldDetail.Min y string? FormCatalogFieldDetail.Max, el límite de un\nnúmero (como texto, para no perder precisión) o de una fecha (`yyyy-MM-dd`); int FormCatalogFieldDetail.ValuesCount, las opciones con valor."
       },
       "FormCatalogFieldHttpInput": {
         "type": "object",
@@ -100582,7 +100582,7 @@
             ]
           }
         },
-        "description": "Un campo de las opciones (E13): uno guardado con `id` o uno nuevo con `localId`; la clave queda fija al guardar, y\r\n`min` y `max` van como texto canónico, un número o `yyyy-MM-dd`."
+        "description": "Un campo de las opciones (E13): uno guardado con `id` o uno nuevo con `localId`; la clave queda fija al guardar, y\n`min` y `max` van como texto canónico, un número o `yyyy-MM-dd`."
       },
       "FormCatalogFieldIdentity": {
         "required": [
@@ -100611,7 +100611,7 @@
           "Catalog"
         ],
         "type": "string",
-        "description": "El tipo de un campo de las opciones de un catálogo a mano (E13): texto, número entero o con decimales, fecha, sí/no o «De un\r\ncatálogo», que toma sus valores de las opciones de otro catálogo a mano activo de la misma organización."
+        "description": "El tipo de un campo de las opciones de un catálogo a mano (E13): texto, número entero o con decimales, fecha, sí/no o «De un\ncatálogo», que toma sus valores de las opciones de otro catálogo a mano activo de la misma organización."
       },
       "FormCatalogFilterCountsResponse": {
         "required": [
@@ -100927,7 +100927,7 @@
             "$ref": "#/components/schemas/PagedResultOfFormCatalogImportDeactivatedRow"
           }
         },
-        "description": "La revisión de pegar o importar (C7), sin escribir: la versión leída, el SHA-256 de lo revisado y las cuatro listas paginadas\r\ncon el page y el pageSize del pedido. Las proporciones son fracciones."
+        "description": "La revisión de pegar o importar (C7), sin escribir: la versión leída, el SHA-256 de lo revisado y las cuatro listas paginadas\ncon el page y el pageSize del pedido. Las proporciones son fracciones."
       },
       "FormCatalogItemCounts": {
         "required": [
@@ -101010,7 +101010,7 @@
             }
           }
         },
-        "description": "Una opción nueva (con `localId`) o cambiada (con `itemId`); el valor va como texto canónico (C6). `fields` es el\r\ndelta de los valores de sus campos (E13), por la identidad del campo: ausente se conserva y `null` limpia; un número va\r\ncomo texto, una fecha `yyyy-MM-dd`, sí/no como booleano y una fuente como la identidad de su opción."
+        "description": "Una opción nueva (con `localId`) o cambiada (con `itemId`); el valor va como texto canónico (C6). `fields` es el\ndelta de los valores de sus campos (E13), por la identidad del campo: ausente se conserva y `null` limpia; un número va\ncomo texto, una fecha `yyyy-MM-dd`, sí/no como booleano y una fuente como la identidad de su opción."
       },
       "FormCatalogItemIdentity": {
         "required": [
@@ -101093,7 +101093,7 @@
             ]
           }
         },
-        "description": "Una opción de un catálogo a mano, por posición. string? FormCatalogItemRow.Value es el texto canónico del valor en un catálogo tipado (C6),\r\ny bool FormCatalogItemRow.TextRepeated avisa que otra opción tiene el mismo texto, sin distinguir mayúsculas. Desde la E13,\r\nIReadOnlyDictionary&lt;Guid, JsonElement&gt; FormCatalogItemRow.Fields lleva el valor canónico de cada campo con valor, por la identidad del campo (un número como texto, una fecha\r\n`yyyy-MM-dd`, sí/no como booleano y una fuente como la identidad de su opción), y FormCatalogPresentationIssue? FormCatalogItemRow.PresentationIssue lo que no\r\nentra en WhatsApp."
+        "description": "Una opción de un catálogo a mano, por posición. string? FormCatalogItemRow.Value es el texto canónico del valor en un catálogo tipado (C6),\ny bool FormCatalogItemRow.TextRepeated avisa que otra opción tiene el mismo texto, sin distinguir mayúsculas. Desde la E13,\nIReadOnlyDictionary&lt;Guid, JsonElement&gt; FormCatalogItemRow.Fields lleva el valor canónico de cada campo con valor, por la identidad del campo (un número como texto, una fecha\n`yyyy-MM-dd`, sí/no como booleano y una fuente como la identidad de su opción), y FormCatalogPresentationIssue? FormCatalogItemRow.PresentationIssue lo que no\nentra en WhatsApp."
       },
       "FormCatalogItemSortHttpInput": {
         "type": "object",
@@ -101168,7 +101168,7 @@
             }
           }
         },
-        "description": "Qué arma el título y la descripción de cada opción en WhatsApp (E13): cada uno es una lista de lugares, unidos con « · »; un\r\nlugar es `text`, `code`, `value`, `detail` o `field:&lt;id&gt;`."
+        "description": "Qué arma el título y la descripción de cada opción en WhatsApp (E13): cada uno es una lista de lugares, unidos con « · »; un\nlugar es `text`, `code`, `value`, `detail` o `field:&lt;id&gt;`."
       },
       "FormCatalogPresentationExample": {
         "required": [
@@ -101326,7 +101326,7 @@
             "type": "boolean"
           }
         },
-        "description": "La vista previa de unos filtros sin guardar, con la persona o el cliente de ejemplo como destinatario. Trae hasta 200 opciones;\r\nint FormCatalogPreviewResponse.Total es la cantidad exacta y bool FormCatalogPreviewResponse.ExceedsLimit avisa que pasan el tope."
+        "description": "La vista previa de unos filtros sin guardar, con la persona o el cliente de ejemplo como destinatario. Trae hasta 200 opciones;\nint FormCatalogPreviewResponse.Total es la cantidad exacta y bool FormCatalogPreviewResponse.ExceedsLimit avisa que pasan el tope."
       },
       "FormCatalogReference": {
         "required": [
@@ -101472,7 +101472,7 @@
             "$ref": "#/components/schemas/FormCatalogPresentationIssues"
           }
         },
-        "description": "El detalle de un catálogo. IReadOnlyList&lt;FormCatalogReference&gt;? FormCatalogResponse.Roles y IReadOnlyList&lt;FormCatalogReference&gt;? FormCatalogResponse.Companies traen el nombre de cada id que usa el filtro, así\r\nquien solo lo ve lo lee sin pedir esas listas; un id que ya no existe no viene. FormCatalogSample? FormCatalogResponse.Sample es la persona o el\r\ncliente de ejemplo guardado en los filtros. Desde la E13, IReadOnlyList&lt;FormCatalogFieldDetail&gt; FormCatalogResponse.Fields son los campos de las opciones en su orden,\r\ntambién los quitados (vacío si no es a mano), FormCatalogPresentationDetail FormCatalogResponse.Presentation lo que arma el título y la descripción en WhatsApp, y\r\nFormCatalogPresentationIssues FormCatalogResponse.PresentationIssues las opciones activas que no entran."
+        "description": "El detalle de un catálogo. IReadOnlyList&lt;FormCatalogReference&gt;? FormCatalogResponse.Roles y IReadOnlyList&lt;FormCatalogReference&gt;? FormCatalogResponse.Companies traen el nombre de cada id que usa el filtro, así\nquien solo lo ve lo lee sin pedir esas listas; un id que ya no existe no viene. FormCatalogSample? FormCatalogResponse.Sample es la persona o el\ncliente de ejemplo guardado en los filtros. Desde la E13, IReadOnlyList&lt;FormCatalogFieldDetail&gt; FormCatalogResponse.Fields son los campos de las opciones en su orden,\ntambién los quitados (vacío si no es a mano), FormCatalogPresentationDetail FormCatalogResponse.Presentation lo que arma el título y la descripción en WhatsApp, y\nFormCatalogPresentationIssues FormCatalogResponse.PresentationIssues las opciones activas que no entran."
       },
       "FormCatalogRow": {
         "required": [
@@ -101528,7 +101528,7 @@
             ]
           }
         },
-        "description": "Una fila del listado. int? FormCatalogRow.OptionsCount: en uno a mano, todas sus opciones; en uno de miembros, los que cumplen los\r\nfiltros; en uno de contactos o que no se puede usar, `null`."
+        "description": "Una fila del listado. int? FormCatalogRow.OptionsCount: en uno a mano, todas sus opciones; en uno de miembros, los que cumplen los\nfiltros; en uno de contactos o que no se puede usar, `null`."
       },
       "FormCatalogSample": {
         "required": [
@@ -101756,7 +101756,7 @@
           "Date"
         ],
         "type": "string",
-        "description": "El tipo del valor de cada opción, fijo desde el alta; un catálogo con filtros es siempre FormCatalogValueType.Text (C6). Los números\r\nse llaman como los de las acciones del asistente (CA1720): FormCatalogValueType.WholeNumber es el Integer de la spec y\r\nFormCatalogValueType.DecimalNumber, su Decimal."
+        "description": "El tipo del valor de cada opción, fijo desde el alta; un catálogo con filtros es siempre FormCatalogValueType.Text (C6). Los números\nse llaman como los de las acciones del asistente (CA1720): FormCatalogValueType.WholeNumber es el Integer de la spec y\nFormCatalogValueType.DecimalNumber, su Decimal."
       },
       "GoogleChallengeResponse": {
         "required": [
@@ -101990,7 +101990,7 @@
             }
           }
         },
-        "description": "Inicio de la organización (ADR 0040). Quien tiene permisos de la organización ve las tarjetas de sus áreas; quien\r\nsolo tiene roles en empresas ve «Tus empresas». Debajo, «Para resolver»."
+        "description": "Inicio de la organización (ADR 0040). Quien tiene permisos de la organización ve las tarjetas de sus áreas; quien\nsolo tiene roles en empresas ve «Tus empresas». Debajo, «Para resolver»."
       },
       "HomeSettings": {
         "type": "object",
@@ -102239,7 +102239,7 @@
             "format": "int32"
           }
         },
-        "description": "Identifica el documento y la versión exacta que una persona acepta. El servicio los compara con la versión\r\nvigente antes de guardar la prueba de aceptación."
+        "description": "Identifica el documento y la versión exacta que una persona acepta. El servicio los compara con la versión\nvigente antes de guardar la prueba de aceptación."
       },
       "LegalDocumentContentHttpRequest": {
         "type": "object",
@@ -102265,7 +102265,7 @@
           "Privacy"
         ],
         "type": "string",
-        "description": "Distingue términos y condiciones de política de privacidad. Cada documento conserva sus propias\r\nversiones, textos y aceptaciones."
+        "description": "Distingue términos y condiciones de política de privacidad. Cada documento conserva sus propias\nversiones, textos y aceptaciones."
       },
       "LegalDocumentRow": {
         "required": [
@@ -102367,7 +102367,7 @@
             "format": "int32"
           }
         },
-        "description": "Devuelve el método al que se envió un código y cuánto hay que esperar para reenviarlo. Permite\r\nidentificar el destino y controlar el botón de reenvío."
+        "description": "Devuelve el método al que se envió un código y cuánto hay que esperar para reenviarlo. Permite\nidentificar el destino y controlar el botón de reenvío."
       },
       "LoginMethodsResponse": {
         "required": [
@@ -102391,7 +102391,7 @@
           "Google"
         ],
         "type": "string",
-        "description": "Identifica si un método de ingreso usa correo, teléfono o Google. El tipo determina cómo se interpreta\r\nsu valor y qué canal puede verificarlo."
+        "description": "Identifica si un método de ingreso usa correo, teléfono o Google. El tipo determina cómo se interpreta\nsu valor y qué canal puede verificarlo."
       },
       "MemberStatus": {
         "enum": [
@@ -102401,7 +102401,7 @@
           "Removed"
         ],
         "type": "string",
-        "description": "Indica si una membresía está invitada, activa, inactiva o retirada. Las reglas lo usan para decidir si\r\nla persona puede operar en ese espacio."
+        "description": "Indica si una membresía está invitada, activa, inactiva o retirada. Las reglas lo usan para decidir si\nla persona puede operar en ese espacio."
       },
       "MeResponse": {
         "required": [
@@ -102534,7 +102534,7 @@
             }
           }
         },
-        "description": "Cuenta, accesos y preferencias efectivas de la sesión actual. El correo es el del perfil activo: en una\r\norganización, el verificado que ella administra y, si no hay, el principal; en los demás perfiles, el principal."
+        "description": "Cuenta, accesos y preferencias efectivas de la sesión actual. El correo es el del perfil activo: en una\norganización, el verificado que ella administra y, si no hay, el principal; en los demás perfiles, el principal."
       },
       "ModuleCapabilityResponse": {
         "required": [
@@ -102615,7 +102615,7 @@
             "type": "boolean"
           }
         },
-        "description": "Un aviso. `Id` es estable y sale de la fuente: si el aviso cambia («3 por aprobar» pasa a 4), cambia de id y vuelve a\r\ncontar. `Kind` es una clave abierta que suma cada área; el front arma el texto con `Kind` y `Params`, en el\r\nidioma de quien mira. `Link` es la ruta del front donde se resuelve. La fuente lo entrega sin leer; el servicio marca\r\n`Read`."
+        "description": "Un aviso. `Id` es estable y sale de la fuente: si el aviso cambia («3 por aprobar» pasa a 4), cambia de id y vuelve a\ncontar. `Kind` es una clave abierta que suma cada área; el front arma el texto con `Kind` y `Params`, en el\nidioma de quien mira. `Link` es la ruta del front donde se resuelve. La fuente lo entrega sin leer; el servicio marca\n`Read`."
       },
       "NotificationListResponse": {
         "required": [
@@ -102636,7 +102636,7 @@
             "format": "int32"
           }
         },
-        "description": "La campana de quien mira, en los tres accesos: hasta 50 avisos, del más nuevo al más viejo. Los avisos se arman al leer,\r\ndesde las fuentes de cada área; solo se guarda cuáles abrió cada persona. `Unread` es el número de la campana:\r\ncuántos de `Items` están sin leer."
+        "description": "La campana de quien mira, en los tres accesos: hasta 50 avisos, del más nuevo al más viejo. Los avisos se arman al leer,\ndesde las fuentes de cada área; solo se guarda cuáles abrió cada persona. `Unread` es el número de la campana:\ncuántos de `Items` están sin leer."
       },
       "OrganizationAssistantSettingsResponse": {
         "required": [
@@ -105089,7 +105089,7 @@
             ]
           }
         },
-        "description": "Una fila de «Para resolver». `Area` y `Kind` son claves estables: el front arma el texto, el estado y la\r\nacción. `SinceUtc` ordena; `DueAtUtc` es la fecha del detalle (por ejemplo, cuándo se elimina).\r\n`CompanyId` y `CompanyName` vienen cuando el pendiente es de una empresa (Inicio-Miembro)."
+        "description": "Una fila de «Para resolver». `Area` y `Kind` son claves estables: el front arma el texto, el estado y la\nacción. `SinceUtc` ordena; `DueAtUtc` es la fecha del detalle (por ejemplo, cuándo se elimina).\n`CompanyId` y `CompanyName` vienen cuando el pendiente es de una empresa (Inicio-Miembro)."
       },
       "PendingLegalDocumentResponse": {
         "required": [
@@ -105111,7 +105111,7 @@
             "format": "int32"
           }
         },
-        "description": "Identifica un documento legal y su versión pendiente de aceptación. Permite que el front solicite la\r\naceptación de la versión exacta."
+        "description": "Identifica un documento legal y su versión pendiente de aceptación. Permite que el front solicite la\naceptación de la versión exacta."
       },
       "PermissionGroupResponse": {
         "required": [
@@ -105164,7 +105164,7 @@
             "type": "boolean"
           }
         },
-        "description": "Un permiso del catálogo: `Includes` son los códigos que incluye, de su misma área y su mismo catálogo (decisión 260),\r\ny `Grantable` dice si quien pide lo tiene, para dárselo a otro (decisión 269 y ADR 0061)."
+        "description": "Un permiso del catálogo: `Includes` son los códigos que incluye, de su misma área y su mismo catálogo (decisión 260),\ny `Grantable` dice si quien pide lo tiene, para dárselo a otro (decisión 269 y ADR 0061)."
       },
       "PersonalWhatsAppConversationDetailResponse": {
         "required": [
@@ -105675,7 +105675,7 @@
             "description": "invitationDelivery (0066 §4): el estado de entrega de la invitación pendiente, derivado de la cola al leer: Pending (en la cola), Sent (salió, o sin fila en la cola), Uncertain («Sin confirmar»: no se sabe si salió; reenviar pide revisar antes con la persona) o Failed (no salió). null sin invitación pendiente."
           }
         },
-        "description": "Fila del listado: el correo principal completo identifica la cuenta, como en el tablero Cuentas. Una invitación de\r\noperador sin aceptar lleva su vencimiento (ADR 0042)."
+        "description": "Fila del listado: el correo principal completo identifica la cuenta, como en el tablero Cuentas. Una invitación de\noperador sin aceptar lleva su vencimiento (ADR 0042)."
       },
       "PlatformAccountState": {
         "enum": [
@@ -105688,7 +105688,7 @@
           "InvitationExpired"
         ],
         "type": "string",
-        "description": "Estado que ve Plataforma. NeedsRecovery se deriva: cuenta Active sin ningún método que sirva para ingresar;\r\nlos demás estados de la cuenta tienen prioridad. Invited e InvitationExpired son la invitación de un operador\r\nsin aceptar, vigente o vencida (ADR 0042)."
+        "description": "Estado que ve Plataforma. NeedsRecovery se deriva: cuenta Active sin ningún método que sirva para ingresar;\nlos demás estados de la cuenta tienen prioridad. Invited e InvitationExpired son la invitación de un operador\nsin aceptar, vigente o vencida (ADR 0042)."
       },
       "PlatformAccountStateChangeResponse": {
         "required": [
@@ -105897,7 +105897,7 @@
             "format": "int32"
           }
         },
-        "description": "Una página de la auditoría, recorrida con cursor y sin totales, con los meses que se guardan los ingresos: los nombra la (i)\r\nde la pantalla (decisión 272)."
+        "description": "Una página de la auditoría, recorrida con cursor y sin totales, con los meses que se guardan los ingresos: los nombra la (i)\nde la pantalla (decisión 272)."
       },
       "PlatformAuditOrganizationResponse": {
         "required": [
@@ -106228,7 +106228,7 @@
             "format": "date-time"
           }
         },
-        "description": "La cuenta del operador invitado, que figura en Cuentas como «Invitación pendiente», y el vencimiento de la\r\ninvitación (ADR 0042)."
+        "description": "La cuenta del operador invitado, que figura en Cuentas como «Invitación pendiente», y el vencimiento de la\ninvitación (ADR 0042)."
       },
       "PlatformPermissionItem": {
         "required": [
@@ -106451,7 +106451,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "La prueba reciente quedó ligada a esta sesión de Plataforma hasta DateTime PlatformReauthenticationResponse.RecentUntilUtc (10 minutos, P1). Un\r\nreplay de la misma operación conserva el vencimiento original."
+        "description": "La prueba reciente quedó ligada a esta sesión de Plataforma hasta DateTime PlatformReauthenticationResponse.RecentUntilUtc (10 minutos, P1). Un\nreplay de la misma operación conserva el vencimiento original."
       },
       "PlatformRecoveryFilterCounts": {
         "required": [
@@ -106646,7 +106646,7 @@
             ]
           }
         },
-        "description": "La configuración de Plataforma. Los plazos de retención del núcleo (decisión 272) y el nombre, el remitente y el logo de\r\nlos correos (decisión 273) valen para todas las organizaciones; sin logo, `EmailLogoUrl` es null. `SenderAddress`\r\nes la dirección del «De», que fija la instalación y no se edita: la muestra «Así llega»; null si no está configurada."
+        "description": "La configuración de Plataforma. Los plazos de retención del núcleo (decisión 272) y el nombre, el remitente y el logo de\nlos correos (decisión 273) valen para todas las organizaciones; sin logo, `EmailLogoUrl` es null. `SenderAddress`\nes la dirección del «De», que fija la instalación y no se edita: la muestra «Así llega»; null si no está configurada."
       },
       "PlatformTenantDetailResponse": {
         "required": [
@@ -107099,7 +107099,7 @@
             "format": "uint32"
           }
         },
-        "description": "La configuración de WhatsApp de la plataforma (B18): los países que reciben códigos (al menos uno, de los habilitados y\r\nsin repetir), cuánto se guardan sus chats y el máximo que puede elegir una organización."
+        "description": "La configuración de WhatsApp de la plataforma (B18): los países que reciben códigos (al menos uno, de los habilitados y\nsin repetir), cuánto se guardan sus chats y el máximo que puede elegir una organización."
       },
       "PreviewAccountRecoveryHttpRequest": {
         "type": "object",
@@ -107598,7 +107598,7 @@
             }
           }
         },
-        "description": "Adapta los cinco catálogos de referencia al contrato JSON de la API. Cada FromModel copia explícitamente\r\nlos datos de Application para mantener separados los modelos internos y HTTP."
+        "description": "Adapta los cinco catálogos de referencia al contrato JSON de la API. Cada FromModel copia explícitamente\nlos datos de Application para mantener separados los modelos internos y HTTP."
       },
       "RegisterOrganizationDomainHttpRequest": {
         "type": "object",
@@ -107889,7 +107889,7 @@
             "default": true
           }
         },
-        "description": "Representación HTTP-independent de un rol; version conserva el xmin de PostgreSQL. `Grantable` dice si quien pide\r\npuede dar ese rol ahí (decisión 269 y ADR 0061)."
+        "description": "Representación HTTP-independent de un rol; version conserva el xmin de PostgreSQL. `Grantable` dice si quien pide\npuede dar ese rol ahí (decisión 269 y ADR 0061)."
       },
       "RoleScope": {
         "enum": [
@@ -108354,7 +108354,7 @@
           "Closed"
         ],
         "type": "string",
-        "description": "Describe el ciclo de vida de un espacio personal u organización, desde su preparación hasta el cierre.\r\nLas reglas de acceso consultan este estado antes de permitir operaciones."
+        "description": "Describe el ciclo de vida de un espacio personal u organización, desde su preparación hasta el cierre.\nLas reglas de acceso consultan este estado antes de permitir operaciones."
       },
       "TimeZoneReferenceHttpResponse": {
         "required": [
@@ -108395,7 +108395,7 @@
             "description": "La hora de su país en la cultura pedida («hora de Uruguay», 262); null en una zona sin país."
           }
         },
-        "description": "Expone una zona IANA y sus países para elegir y presentar la zona horaria, con la hora de su país («hora de Uruguay»,\r\ndecisión 262); null en una zona sin país."
+        "description": "Expone una zona IANA y sus países para elegir y presentar la zona horaria, con la hora de su país («hora de Uruguay»,\ndecisión 262); null en una zona sin país."
       },
       "TransferWhatsAppConversationHttpRequest": {
         "type": "object",
@@ -108735,7 +108735,7 @@
             }
           }
         },
-        "description": "Guardar todo junto (C3): `items` lleva solo lo nuevo o cambiado; `isActive` es obligatorio; `moves`,\r\n`sort` y `deleteItems` (hasta 500, sin repetir) no se combinan entre sí. Desde la E13, `fields` es la lista entera\r\nde los campos activos si cambió, en su orden; `confirmedFieldRemovals`, los campos con valores que se quitan, y\r\n`presentation`, qué va en WhatsApp."
+        "description": "Guardar todo junto (C3): `items` lleva solo lo nuevo o cambiado; `isActive` es obligatorio; `moves`,\n`sort` y `deleteItems` (hasta 500, sin repetir) no se combinan entre sí. Desde la E13, `fields` es la lista entera\nde los campos activos si cambió, en su orden; `confirmedFieldRemovals`, los campos con valores que se quitan, y\n`presentation`, qué va en WhatsApp."
       },
       "UpdateMeHttpRequest": {
         "type": "object",
@@ -109178,7 +109178,7 @@
             "description": "Vacío o una dirección https://; vacío quita el logo."
           }
         },
-        "description": "Sin `rateLimits` se conservan las cuotas guardadas; con ellas, van los doce perfiles completos (E9). Los plazos (272) y\r\nel nombre, el remitente y el logo de los correos (273) que faltan conservan lo guardado."
+        "description": "Sin `rateLimits` se conservan las cuotas guardadas; con ellas, van los doce perfiles completos (E9). Los plazos (272) y\nel nombre, el remitente y el logo de los correos (273) que faltan conservan lo guardado."
       },
       "UpdatePlatformWhatsAppBotHttpRequest": {
         "type": "object",
@@ -109614,7 +109614,7 @@
           "Deleted"
         ],
         "type": "string",
-        "description": "Describe el ciclo de vida de una cuenta: activa, suspendida, con baja pendiente o eliminada. Permite\r\ndecidir si puede ingresar y qué acciones siguen disponibles."
+        "description": "Describe el ciclo de vida de una cuenta: activa, suspendida, con baja pendiente o eliminada. Permite\ndecidir si puede ingresar y qué acciones siguen disponibles."
       },
       "VerifyLoginCodeHttpRequest": {
         "type": "object",
@@ -109724,7 +109724,7 @@
             "$ref": "#/components/schemas/LoginCodeNextStep"
           }
         },
-        "description": "Authorize original que el SPA vuelve a abrir después de crear la sesión. Con LoginCodeNextStep.PlatformFactor\r\nel SPA consulta el desafío pendiente en lugar de abrirlo."
+        "description": "Authorize original que el SPA vuelve a abrir después de crear la sesión. Con LoginCodeNextStep.PlatformFactor\nel SPA consulta el desafío pendiente en lugar de abrirlo."
       },
       "VerifyLoginMethodHttpRequest": {
         "type": "object",
@@ -109738,7 +109738,7 @@
             "description": "Dígitos ASCII; longitud configurada en Authentication:LoginCode (6 por defecto). No normalizar ni registrar."
           }
         },
-        "description": "Recibe el código usado para verificar un método de ingreso pendiente. Conserva el texto original para\r\nvalidarlo y oculta su valor en ToString."
+        "description": "Recibe el código usado para verificar un método de ingreso pendiente. Conserva el texto original para\nvalidarlo y oculta su valor en ToString."
       },
       "VerifyPlatformFactorAuthorizeResponse": {
         "required": [
@@ -110012,7 +110012,7 @@
             "format": "uint32"
           }
         },
-        "description": "La versión que quedó después de un guardado: el xmin que EF trae del mismo UPDATE (o INSERT) que escribió la fila o,\r\nen «Tus datos», la versión propia del perfil. El front la toma como base del próximo guardado, nunca la de una\r\nrelectura (docs/rules/concurrencia.md)."
+        "description": "La versión que quedó después de un guardado: el xmin que EF trae del mismo UPDATE (o INSERT) que escribió la fila o,\nen «Tus datos», la versión propia del perfil. El front la toma como base del próximo guardado, nunca la de una\nrelectura (docs/rules/concurrencia.md)."
       },
       "WhatsAppAudienceInput": {
         "type": "object",
@@ -110428,7 +110428,7 @@
             "format": "uint32"
           }
         },
-        "description": "variables son los valores con que se creó la difusión, para duplicarla. uncertain cuenta los destinatarios «Sin confirmar»\r\n(decisión 255): la cola no sabe si salieron, y no cuentan en delivered ni en failed."
+        "description": "variables son los valores con que se creó la difusión, para duplicarla. uncertain cuenta los destinatarios «Sin confirmar»\n(decisión 255): la cola no sabe si salieron, y no cuentan en delivered ni en failed."
       },
       "WhatsAppBroadcastStatus": {
         "enum": [
@@ -110525,7 +110525,7 @@
             "description": "true en un mensaje saliente que la organización mandó desde la app WhatsApp Business del celular, en coexistencia; false en los demás. Un saliente sin author y sin sentFromPhone es la respuesta del bot. Puede faltar en una versión anterior: se lee como false."
           }
         },
-        "description": "Un mensaje de la conversación. Las notas nunca salen a Meta; los archivos se informan sin descarga hasta la E14. Un\r\nmensaje saliente sin author es la respuesta automática del bot, salvo que tenga SentFromPhone."
+        "description": "Un mensaje de la conversación. Las notas nunca salen a Meta; los archivos se informan sin descarga hasta la E14. Un\nmensaje saliente sin author es la respuesta automática del bot, salvo que tenga SentFromPhone."
       },
       "WhatsAppChatMessageStatus": {
         "enum": [
@@ -110730,7 +110730,7 @@
             "format": "uuid"
           }
         },
-        "description": "Un contacto de la organización con su consentimiento de promociones y el origen de ese dato. displayNumber va en E.164 (el\r\nfront lo formatea); latestConversationId es la conversación más reciente, para «Ver chat»."
+        "description": "Un contacto de la organización con su consentimiento de promociones y el origen de ese dato. displayNumber va en E.164 (el\nfront lo formatea); latestConversationId es la conversación más reciente, para «Ver chat»."
       },
       "WhatsAppConversationChannelResponse": {
         "required": [
@@ -110774,7 +110774,7 @@
             "format": "int32"
           }
         },
-        "description": "Cuentan la bandeja entera y no dependen de search, state ni teamId (conversations.totalCount es solo para paginar).\r\nOrganización: customers e internal son el total de cada bandeja, con 0 en la que la persona no puede ver; untaken es de la\r\nbandeja de la ruta. Plataforma: customers son todas las consultas, internal es 0 y untaken, las consultas sin tomar."
+        "description": "Cuentan la bandeja entera y no dependen de search, state ni teamId (conversations.totalCount es solo para paginar).\nOrganización: customers e internal son el total de cada bandeja, con 0 en la que la persona no puede ver; untaken es de la\nbandeja de la ruta. Plataforma: customers son todas las consultas, internal es 0 y untaken, las consultas sin tomar."
       },
       "WhatsAppConversationFilter": {
         "enum": [
@@ -110936,7 +110936,7 @@
             "type": "boolean"
           }
         },
-        "description": "Una fila de la bandeja. displayNumber es el teléfono de la otra parte en E.164 (el front lo formatea); channel es el número\r\nque la recibió, con su estado; la ventana de 24 h se mide desde el último mensaje de la otra parte. assignedToMe lo\r\ncalcula el back con la sesión."
+        "description": "Una fila de la bandeja. displayNumber es el teléfono de la otra parte en E.164 (el front lo formatea); channel es el número\nque la recibió, con su estado; la ventana de 24 h se mide desde el último mensaje de la otra parte. assignedToMe lo\ncalcula el back con la sesión."
       },
       "WhatsAppImportPreviewResponse": {
         "required": [
@@ -111159,7 +111159,7 @@
             "format": "uint32"
           }
         },
-        "description": "La configuración de WhatsApp de la organización (B18): cuánto se guardan sus chats y el máximo que fija la plataforma, que\r\nla pantalla nombra en la (i) y en el error."
+        "description": "La configuración de WhatsApp de la organización (B18): cuánto se guardan sus chats y el máximo que fija la plataforma, que\nla pantalla nombra en la (i) y en el error."
       },
       "WhatsAppPhoneImportHttpRequest": {
         "type": "object",
@@ -111199,7 +111199,7 @@
             "description": "Obligatorio en true: quien carga confirma que la persona aceptó recibir mensajes por WhatsApp (decisión 179). Si falta o es false responde 400 WhatsApp.PhoneImport.ConsentRequired en consentConfirmed y no manda nada. La vista previa no lo pide."
           }
         },
-        "description": "«Vincular y mandar»: cada teléfono con el país elegido, y la casilla «La persona aceptó recibir mensajes por WhatsApp»\r\n(decisión 179). El back interpreta cada número y no revela si tiene cuenta."
+        "description": "«Vincular y mandar»: cada teléfono con el país elegido, y la casilla «La persona aceptó recibir mensajes por WhatsApp»\n(decisión 179). El back interpreta cada número y no revela si tiene cuenta."
       },
       "WhatsAppPhoneImportOutcome": {
         "enum": [
@@ -111448,7 +111448,7 @@
             "format": "uint32"
           }
         },
-        "description": "El equipo con todos sus integrantes, sin paginar (hasta 200): el PUT reemplaza la lista entera. En la organización cada\r\nintegrante es un miembro (memberId); en Plataforma, un operador (accountId)."
+        "description": "El equipo con todos sus integrantes, sin paginar (hasta 200): el PUT reemplaza la lista entera. En la organización cada\nintegrante es un miembro (memberId); en Plataforma, un operador (accountId)."
       },
       "WhatsAppTeamResponse": {
         "required": [
@@ -111494,7 +111494,7 @@
             "format": "uint32"
           }
         },
-        "description": "Un equipo: a quiénes les llegan los chats de una bandeja y cuándo se avisa por correo (null: no avisa). La vista previa\r\ntrae hasta tres nombres de integrantes."
+        "description": "Un equipo: a quiénes les llegan los chats de una bandeja y cuándo se avisa por correo (null: no avisa). La vista previa\ntrae hasta tres nombres de integrantes."
       },
       "WhatsAppTemplateCategory": {
         "enum": [
@@ -111667,7 +111667,7 @@
             ]
           }
         },
-        "description": "Una plantilla de Meta. languages son sus idiomas, el principal primero (hasta 10; las del sistema traen es y en), cada uno con\r\nsu categoría; category es la del primero. variables trae el nombre y el ejemplo de cada una, el mismo par del alta. title es\r\nel nombre visible de las del sistema y null en las demás."
+        "description": "Una plantilla de Meta. languages son sus idiomas, el principal primero (hasta 10; las del sistema traen es y en), cada uno con\nsu categoría; category es la del primero. variables trae el nombre y el ejemplo de cada una, el mismo par del alta. title es\nel nombre visible de las del sistema y null en las demás."
       },
       "WhatsAppTemplateStatus": {
         "enum": [

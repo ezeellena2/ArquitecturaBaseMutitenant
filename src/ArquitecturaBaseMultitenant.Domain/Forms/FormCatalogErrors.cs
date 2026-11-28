@@ -20,14 +20,16 @@ public static class FormCatalogErrors
     /// </summary>
     public static Error ItemInUse(int index, IReadOnlyList<string> uses) =>
         Field(ItemInUseCode, "It can't be deleted because it's in use.", $"deleteItems.{index}", ErrorType.Conflict)
-            with { Metadata = new Dictionary<string, object?> { ["uses"] = uses } };
+            with
+        { Metadata = new Dictionary<string, object?> { ["uses"] = uses } };
     /// <summary>El uso de <see cref="ItemInUse"/> por las opciones de otro catálogo, con su frase en el front (E13).</summary>
     public const string UsedByOptions = "options";
     public const string DuplicateCodeCode = "Forms.Catalog.DuplicateCode";
     /// <summary>El código ya existe en el catálogo: <c>n</c> es el número de la opción que ya lo tiene.</summary>
     public static Error DuplicateCode(int index, int optionNumber) =>
         Field(DuplicateCodeCode, "Another option already has that code.", $"items.{index}.code", ErrorType.Validation)
-            with { Metadata = new Dictionary<string, object?> { ["n"] = optionNumber } };
+            with
+        { Metadata = new Dictionary<string, object?> { ["n"] = optionNumber } };
     public const string TooManyItemsCode = "Forms.Catalog.TooManyItems";
     public static readonly Error TooManyItems = Error.Conflict(TooManyItemsCode, "The catalog reached its maximum number of options.");
     public const string ValueRequiredCode = "Forms.Catalog.ValueRequired";
@@ -81,12 +83,14 @@ public static class FormCatalogErrors
     /// <summary>Valores que no convierten al tipo nuevo: las primeras filas en orden de posición y cuántas son en total.</summary>
     public static Error FieldTypeNotConvertible(int index, string message, int invalidCount, IReadOnlyList<FormCatalogInvalidRow> invalidRows) =>
         Field(FieldTypeNotConvertibleCode, "Some values can't be converted to the new type.", $"fields.{index}.type", ErrorType.Validation, message)
-            with { Metadata = InvalidRows(invalidCount, invalidRows) };
+            with
+        { Metadata = InvalidRows(invalidCount, invalidRows) };
     public const string FieldValuesIncompatibleCode = "Forms.Catalog.FieldValuesIncompatible";
     /// <summary>Valores que no cumplen una regla nueva (único o el límite), con sus filas como en <see cref="FieldTypeNotConvertible"/>.</summary>
     public static Error FieldValuesIncompatible(int index, string message, int invalidCount, IReadOnlyList<FormCatalogInvalidRow> invalidRows) =>
         Field(FieldValuesIncompatibleCode, "Some values don't meet the new rule.", $"fields.{index}", ErrorType.Validation, message)
-            with { Metadata = InvalidRows(invalidCount, invalidRows) };
+            with
+        { Metadata = InvalidRows(invalidCount, invalidRows) };
     public const string FieldValuesMissingCode = "Forms.Catalog.FieldValuesMissing";
     /// <summary>Opciones activas sin valor al volver obligatorio un campo.</summary>
     public static Error FieldValuesMissing(int index, string message) =>

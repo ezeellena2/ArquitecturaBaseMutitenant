@@ -141,7 +141,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
         var sorted = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = current.Version, Sort = new FormCatalogItemSortInput(FormCatalogItemSortColumn.Text, Descending: true),
+            Version = current.Version,
+            Sort = new FormCatalogItemSortInput(FormCatalogItemSortColumn.Text, Descending: true),
         }, ct)));
 
         var after = await ItemsAsync(tenantId, catalog.Id, ct);
@@ -155,13 +156,15 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
         Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = sorted.Version, Sort = new FormCatalogItemSortInput(FormCatalogItemSortColumn.Code, Descending: false),
+            Version = sorted.Version,
+            Sort = new FormCatalogItemSortInput(FormCatalogItemSortColumn.Code, Descending: false),
         }, ct)));
         Assert.Equal(["T1", "T2", "T3"], (await ItemsAsync(tenantId, catalog.Id, ct)).TakeLast(3).Select(item => item.Code));
 
         var combined = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Sort = new FormCatalogItemSortInput(FormCatalogItemSortColumn.Text, false), DeleteItems = [deactivated.Id],
+            Sort = new FormCatalogItemSortInput(FormCatalogItemSortColumn.Text, false),
+            DeleteItems = [deactivated.Id],
         }, ct));
         Assert.Equal(["sort"], Assert.IsType<ValidationError>(combined.Error).Errors.Keys);
     }
@@ -176,7 +179,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
         var saved = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Items = [new FormCatalogItemInput(null, "nuevo", "a", "Otro uno", null, null, true)], DeleteItems = [items[0].Id],
+            Items = [new FormCatalogItemInput(null, "nuevo", "a", "Otro uno", null, null, true)],
+            DeleteItems = [items[0].Id],
         }, ct)));
         var created = Assert.Single(saved.ItemIdentityMap);
         Assert.Equal("nuevo", created.LocalId);
@@ -187,7 +191,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         // Un código repetido es un error de validación con el número de la opción que lo tiene, nunca un 500 en el commit.
         var repeated = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = saved.Version, Items = [new FormCatalogItemInput(after[0].Id, null, "C", "Dos", null, null, true)],
+            Version = saved.Version,
+            Items = [new FormCatalogItemInput(after[0].Id, null, "C", "Dos", null, null, true)],
         }, ct));
         Assert.Equal(FormCatalogErrors.DuplicateCodeCode, repeated.Error.Code);
         Assert.Equal(2, repeated.Error.Metadata!["n"]);
@@ -213,7 +218,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         var foreignItem = (await ItemsAsync(tenantId, other.Id, ct))[0].Id;
         var foreign = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = swapped.Version, DeleteItems = [foreignItem],
+            Version = swapped.Version,
+            DeleteItems = [foreignItem],
         }, ct));
         Assert.Equal(["deleteItems.0"], Assert.IsType<ValidationError>(foreign.Error).Errors.Keys);
         Assert.Equal(FormCatalogErrors.ItemNotFoundCode, foreign.Error.Code);
@@ -256,7 +262,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         // Solo el plazo, en null: lo demás queda.
         var second = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = first.Version, Items = [Edit(items[0], new() { [plazo] = null })],
+            Version = first.Version,
+            Items = [Edit(items[0], new() { [plazo] = null })],
         }, ct)));
         var kept = (await ItemsAsync(tenantId, catalog.Id, ct))[0].Fields;
         // Dos Guid v7 del mismo milisegundo no tienen un orden fijo: se comparan los dos ordenados.
@@ -268,7 +275,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         // Un valor único, con otras mayúsculas y espacios, ya lo tiene la opción 1.
         var repeated = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = second.Version, Items = [Edit(items[1], new() { [cuit] = Json(" 20-123 ") })],
+            Version = second.Version,
+            Items = [Edit(items[1], new() { [cuit] = Json(" 20-123 ") })],
         }, ct));
         Assert.Equal(FormCatalogErrors.FieldValueDuplicateCode, repeated.Error.Code);
         Assert.Equal([$"items.0.fields.{cuit}"], Assert.IsType<ValidationError>(repeated.Error).Errors.Keys);
@@ -280,12 +288,14 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         }, ct)));
         var third = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = second.Version, Items = [Edit(items[0] with { Text = "Uno editado" }, null)],
+            Version = second.Version,
+            Items = [Edit(items[0] with { Text = "Uno editado" }, null)],
         }, ct)));
         Assert.Equal(north.Id.ToString("D"), (await ItemsAsync(tenantId, catalog.Id, ct))[0].Fields[zona].GetString());
         var inactive = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = third.Version, Items = [Edit(items[1], new() { [zona] = Json(north.Id.ToString()) })],
+            Version = third.Version,
+            Items = [Edit(items[1], new() { [zona] = Json(north.Id.ToString()) })],
         }, ct));
         Assert.Equal([$"items.0.fields.{zona}"], Assert.IsType<ValidationError>(inactive.Error).Errors.Keys);
         Assert.Equal(FormCatalogErrors.FieldValueInvalidCode, inactive.Error.Code);
@@ -338,7 +348,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         Assert.Equal(modifiedBefore, await CountModifiedItemsAsync(tenantId, catalog.Id, ct));
         await Assert.ThrowsAsync<ConcurrencyConflictException>(() => RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = saved.Version, Fields = [NewField("otro", "Otro", FormCatalogFieldType.Date)],
+            Version = saved.Version,
+            Fields = [NewField("otro", "Otro", FormCatalogFieldType.Date)],
             Items = [Edit(items[1], new() { [plazo] = Json("no es un número") })],
         }, ct)));
     }
@@ -375,7 +386,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         {
             version = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
             {
-                Version = version, Sort = new FormCatalogItemSortInput(ids[key].ToString(), descending),
+                Version = version,
+                Sort = new FormCatalogItemSortInput(ids[key].ToString(), descending),
             }, ct))).Version;
             return [.. (await ItemsAsync(tenantId, catalog.Id, ct)).Select(item => item.Code)];
         }
@@ -393,13 +405,16 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
         var unknown = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = version, Sort = new FormCatalogItemSortInput(Guid.NewGuid().ToString(), false),
+            Version = version,
+            Sort = new FormCatalogItemSortInput(Guid.NewGuid().ToString(), false),
         }, ct));
         Assert.Equal(["sort.column"], Assert.IsType<ValidationError>(unknown.Error).Errors.Keys);
         var removed = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
             // Quitar un campo con valores se confirma (a3bbfae3): confirmado, el orden por ese campo es el que no sirve.
-            Version = version, Fields = [.. catalog.Fields.Skip(1).Select(Keep)], ConfirmedFieldRemovals = [ids["numero"]],
+            Version = version,
+            Fields = [.. catalog.Fields.Skip(1).Select(Keep)],
+            ConfirmedFieldRemovals = [ids["numero"]],
             Sort = new FormCatalogItemSortInput(ids["numero"].ToString(), false),
         }, ct));
         Assert.Equal(["sort.column"], Assert.IsType<ValidationError>(removed.Error).Errors.Keys);
@@ -430,7 +445,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         Assert.Equal(auditsBefore + 1, await CountCatalogItemAuditsAsync(tenantId, catalog.Id, ct));
         var repeated = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = saved.Version, Items = [Edit(other, new() { [cuit] = Json("30-7") })],
+            Version = saved.Version,
+            Items = [Edit(other, new() { [cuit] = Json("30-7") })],
         }, ct));
         Assert.Equal(FormCatalogErrors.FieldValueDuplicateCode, repeated.Error.Code);
     }
@@ -470,7 +486,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
         var failed = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = version, Fields = [Changed(0, FormCatalogFieldType.WholeNumber), Changed(1, FormCatalogFieldType.Text)],
+            Version = version,
+            Fields = [Changed(0, FormCatalogFieldType.WholeNumber), Changed(1, FormCatalogFieldType.Text)],
         }, ct));
         Assert.Equal(FormCatalogErrors.FieldTypeNotConvertibleCode, failed.Error.Code);
         Assert.Equal(["fields.0.type"], Assert.IsType<ValidationError>(failed.Error).Errors.Keys);
@@ -483,7 +500,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
         var converted = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = version, Fields = [Changed(0, FormCatalogFieldType.WholeNumber), Changed(1, FormCatalogFieldType.Text)],
+            Version = version,
+            Fields = [Changed(0, FormCatalogFieldType.WholeNumber), Changed(1, FormCatalogFieldType.Text)],
             Items = [Edit(items[1], new() { [plazo] = Json("45") })],
         }, ct)));
         var values = (await ItemsAsync(tenantId, catalog.Id, ct)).Select(item => item.Fields).ToList();
@@ -493,7 +511,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         detail = Value(await RunAsync(tenantId, service => service.GetAsync(catalog.Id, ct)));
         var unique = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = converted.Version, Fields = [Changed(0, FormCatalogFieldType.WholeNumber, unique: true), Changed(1, FormCatalogFieldType.Text)],
+            Version = converted.Version,
+            Fields = [Changed(0, FormCatalogFieldType.WholeNumber, unique: true), Changed(1, FormCatalogFieldType.Text)],
         }, ct)));
         detail = Value(await RunAsync(tenantId, service => service.GetAsync(catalog.Id, ct)));
         var missing = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
@@ -533,7 +552,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
         var unconfirmed = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = version, Fields = [Keep(detail.Fields[0]), Keep(detail.Fields[2])],
+            Version = version,
+            Fields = [Keep(detail.Fields[0]), Keep(detail.Fields[2])],
         }, ct));
         Assert.Equal(FormCatalogErrors.FieldRemovalNotConfirmedCode, unconfirmed.Error.Code);
         var errors = Assert.IsType<ValidationError>(unconfirmed.Error).Errors;
@@ -544,7 +564,9 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         // La nota no tiene valores: no hace falta confirmarla.
         var removed = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = version, Fields = [Keep(detail.Fields[0])], ConfirmedFieldRemovals = [cuit],
+            Version = version,
+            Fields = [Keep(detail.Fields[0])],
+            ConfirmedFieldRemovals = [cuit],
         }, ct)));
         var after = Value(await RunAsync(tenantId, service => service.GetAsync(catalog.Id, ct)));
         Assert.Equal([(plazo, true, 1), (cuit, false, 2), (nota, false, 0)],
@@ -555,7 +577,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
         var back = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = removed.Version, Fields = [Keep(after.Fields[0]), Keep(after.Fields[1])],
+            Version = removed.Version,
+            Fields = [Keep(after.Fields[0]), Keep(after.Fields[1])],
         }, ct));
         Assert.Equal(FormCatalogErrors.FieldInvalidCode, back.Error.Code);
     }
@@ -582,7 +605,9 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         var deactivated = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(zones) with { IsActive = false }, ct)));
         Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(zones) with
         {
-            Name = "Zonas viejas", IsActive = false, Version = deactivated.Version,
+            Name = "Zonas viejas",
+            IsActive = false,
+            Version = deactivated.Version,
         }, ct)));
         Assert.False(Value(await RunAsync(tenantId, service => service.GetAsync(zones.Id, ct))).IsActive);
     }
@@ -620,11 +645,14 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         }, ct)));
         Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = version, Fields = [], ConfirmedFieldRemovals = [zona],
+            Version = version,
+            Fields = [],
+            ConfirmedFieldRemovals = [zona],
         }, ct)));
         Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(zones) with
         {
-            Version = deactivated.Version, DeleteItems = [north.Id],
+            Version = deactivated.Version,
+            DeleteItems = [north.Id],
         }, ct)));
         Assert.Equal([south.Id, zoneItems[2].Id], (await ItemsAsync(tenantId, zones.Id, ct)).Select(item => item.Id));
     }
@@ -642,10 +670,13 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
 
     private static Dictionary<Guid, JsonElement?> Values(Dictionary<string, Guid> ids, string number, string date, bool? yes, string zone,
         string name) => new()
-    {
-        [ids["numero"]] = Json(number), [ids["fecha"]] = Json(date), [ids["activo"]] = yes is { } value ? Json(value) : null,
-        [ids["zona"]] = Json(zone), [ids["nombre"]] = Json(name),
-    };
+        {
+            [ids["numero"]] = Json(number),
+            [ids["fecha"]] = Json(date),
+            [ids["activo"]] = yes is { } value ? Json(value) : null,
+            [ids["zona"]] = Json(zone),
+            [ids["nombre"]] = Json(name),
+        };
 
     private async Task<FormCatalogResponse> CreateWithFieldsAsync(Guid tenantId, string name, List<(string Code, string Text)> items,
         List<FormCatalogFieldInput> fields, CancellationToken ct)

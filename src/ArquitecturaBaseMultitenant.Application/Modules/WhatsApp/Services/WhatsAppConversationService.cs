@@ -154,8 +154,7 @@ internal sealed class WhatsAppConversationService(IWhatsAppChatRepository chats,
             if (await responses.RowAsync(Box(inbox), id, cancellationToken) is null) return WhatsAppErrors.ConversationNotFound;
             var page = await teamReader.ListOrganizationAsync(Box(inbox), request, cancellationToken);
             var people = await teamPeople.PeopleAsync(page.Items.SelectMany(team => team.MemberIds), platform: false, cancellationToken);
-            return new PagedResult<WhatsAppTransferTeamResponse>([.. page.Items.Select(team =>
-                new WhatsAppTransferTeamResponse(team.Id, team.Name, team.MemberIds.Count(people.ContainsKey)))], page.Page, page.PageSize, page.TotalCount);
+            return page.Map(team => new WhatsAppTransferTeamResponse(team.Id, team.Name, team.MemberIds.Count(people.ContainsKey)));
         });
 
     public Task<Result<PagedResult<WhatsAppTransferPersonResponse>>> ListTransferPeopleAsync(WhatsAppInbox? inbox, Guid id,
@@ -182,8 +181,7 @@ internal sealed class WhatsAppConversationService(IWhatsAppChatRepository chats,
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await teamReader.ListOrganizationAsync(Box(inbox), request, cancellationToken);
-            return new PagedResult<WhatsAppReferenceResponse>([.. page.Items.Select(team => new WhatsAppReferenceResponse(team.Id, team.Name))],
-                page.Page, page.PageSize, page.TotalCount);
+            return page.Map(team => new WhatsAppReferenceResponse(team.Id, team.Name));
         });
 
     private Guid Me => user.UserId ?? throw new InvalidOperationException("An authenticated user is required.");

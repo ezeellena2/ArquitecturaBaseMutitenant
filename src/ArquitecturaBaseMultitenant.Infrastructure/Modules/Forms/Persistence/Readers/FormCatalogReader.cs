@@ -48,7 +48,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         var page = await Project(tenantId, catalogs)
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, catalog => catalog.Id)
             .ToPagedResultAsync(request, ct);
-        return new PagedResult<FormCatalogStoredRow>([.. page.Items.Select(ToSummary)], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(ToSummary);
     }
 
     public async Task<FormCatalogFilterCountsResponse> CountFiltersAsync(CancellationToken ct)
@@ -163,10 +163,9 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             .GroupBy(item => item.Text.ToLower()).Where(group => group.Count() > 1).Select(group => group.Key).ToListAsync(ct))
             .ToHashSet(StringComparer.Ordinal);
 #pragma warning restore CA1304, CA1311, CA1862
-        return new PagedResult<FormCatalogItemRow>([.. page.Items.Select(row => new FormCatalogItemRow(row.Id, row.Code, row.Text,
+        return page.Map(row => new FormCatalogItemRow(row.Id, row.Code, row.Text,
             row.Detail, FormCatalogValueText.Of(row.DateValue, row.NumberValue), row.Position, row.IsActive, repeated.Contains(row.LowerText),
-            FieldsOf(row.FieldValuesJson, fieldIds), null))],
-            page.Page, page.PageSize, page.TotalCount);
+            FieldsOf(row.FieldValuesJson, fieldIds), null));
     }
 
     /// <summary>Los valores de una opción por la identidad de su campo, sin los de los campos quitados.</summary>

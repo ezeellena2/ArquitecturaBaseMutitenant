@@ -140,7 +140,7 @@ internal sealed class OrganizationUserActionSource(
                 : OrganizationDelegationPolicy.CanGrantListedRole(held, role.Scope, role.CompanyId, role.Permissions, companyId: null))
             .Select(role => new AssistantActionChoiceRow(role.Id.ToString("D"), RoleTexts.Name(role.Name)))
             .ToArray();
-        return new PagedResult<AssistantActionChoiceRow>(rows, listed.Page, listed.PageSize, listed.TotalCount);
+        return listed.WithItems<AssistantActionChoiceRow>(rows);
     }
 
     public async Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken cancellationToken)

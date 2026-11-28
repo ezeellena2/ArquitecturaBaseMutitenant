@@ -94,7 +94,8 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
                 var checkedValue = field.Check(value ?? default);
                 if (checkedValue.Issue is { } issue) return values.ErrorOf(index, field, issue, culture ??= await values.CultureAsync(ct));
                 if (field.Type != FormCatalogFieldType.Catalog || checkedValue.Canonical is not { } canonical) continue;
-                optionValues.Add(new FormCatalogFieldOptionValue(field, Guid.Parse(canonical.GetString()!), StoredOption(before, field.Key)));
+                optionValues.Add(new FormCatalogFieldOptionValue(field, Guid.Parse(canonical.GetString()!),
+                    FormCatalogFieldValues.StoredOptionId(before, field.Key)));
                 owners.Add((index, field));
             }
 
@@ -134,7 +135,7 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         {
             var candidates = new List<(int Index, FormCatalogItem Item, string Value)>();
             foreach (var (index, item) in changed)
-                if (item.IsActive && item.ReadFieldValues().TryGetValue(field.Key, out var value) && UniqueKeyOf(value) is { } key)
+                if (item.IsActive && item.ReadFieldValues().TryGetValue(field.Key, out var value) && FormCatalogFieldValues.UniqueKeyOf(value) is { } key)
                     candidates.Add((index, item, key));
             if (candidates.Count == 0) continue;
 
@@ -142,7 +143,8 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
             var holders = await repository.ListActiveItemsByFieldValuesAsync(catalog.Id, field.Key,
                 [.. candidates.Select(candidate => candidate.Value).Distinct(StringComparer.Ordinal)], ct);
             foreach (var holder in holders.Where(holder => !released.Contains(holder.Id)).OrderBy(holder => holder.Position))
-                if (holder.ReadFieldValues().TryGetValue(field.Key, out var held) && UniqueKeyOf(held) is { } heldKey) taken.TryAdd(heldKey, holder);
+                if (holder.ReadFieldValues().TryGetValue(field.Key, out var held) && FormCatalogFieldValues.UniqueKeyOf(held) is { } heldKey)
+                    taken.TryAdd(heldKey, holder);
 
             foreach (var (index, item, value) in candidates)
             {
@@ -262,18 +264,4 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         if (!catalog.IsActive || catalog.Source != FormCatalogSource.Manual) return Result.Success();
         return await repository.IsFieldSourceAsync(catalog.Id, ct) ? FormCatalogErrors.SourceInUse : Result.Success();
     }
-
-    /// <summary>La opción que tenía guardada ese campo, si es una identidad.</summary>
-    private static Guid? StoredOption(IReadOnlyDictionary<string, JsonElement> before, string key) =>
-        before.TryGetValue(key, out var saved) && saved.ValueKind == JsonValueKind.String && Guid.TryParse(saved.GetString(), out var id)
-            ? id : null;
-
-    /// <summary>El valor como se compara para «Único»: el texto sin espacios en los extremos y en mayúsculas; vacío no cuenta.</summary>
-    internal static string? UniqueKeyOf(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.String when value.GetString()!.Trim() is { Length: > 0 } text => text.ToUpperInvariant(),
-        JsonValueKind.True => bool.TrueString.ToUpperInvariant(),
-        JsonValueKind.False => bool.FalseString.ToUpperInvariant(),
-        _ => null,
-    };
 }

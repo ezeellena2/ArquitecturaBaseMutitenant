@@ -1,0 +1,361 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using ClosedXML.Excel;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets;
+
+/// <summary>Encabezado de una planilla exportada, con nota opcional en la celda.</summary>
+internal sealed record TabularHeader(string Text, string? Note = null);
+
+/// <summary>
+/// Celda de una planilla tabular: texto, número o fecha. Al escribir, <see cref="Format"/> indica el formato de número de Excel;
+/// al leer en modo tipado, un número o una fecha conservan su valor sin depender de la cultura.
+/// </summary>
+internal sealed record TabularCell(string? Text, decimal? Number = null, DateOnly? Date = null, string? Format = null)
+{
+    public static TabularCell Blank { get; } = new((string?)null);
+
+    public bool IsBlank => Number is null && Date is null && string.IsNullOrWhiteSpace(Text);
+
+    public override string ToString() => nameof(TabularCell);
+}
+
+/// <summary>Fila leída de una planilla, con su número en el archivo (el encabezado es la 1).</summary>
+internal sealed record TabularRow(int Number, IReadOnlyList<TabularCell> Cells)
+{
+    public override string ToString() => nameof(TabularRow);
+}
+
+/// <summary>Topes técnicos de lectura para un archivo <c>.xlsx</c> o <c>.csv</c>.</summary>
+internal sealed record TabularReadLimits(
+    int MaxFileBytes,
+    int MaxColumns,
+    int MaxRows,
+    long MaxCells,
+    long MaxUncompressedBytes,
+    int MaxEntries,
+    int MaxSheets = SpreadsheetScanner.DefaultMaxSheets);
+
+/// <summary>
+/// Opciones de lectura de <see cref="TabularSpreadsheet"/> para adaptar las reglas de cada módulo sin duplicar la lectura
+/// acotada, el escaneo ZIP/XLSX ni el parser CSV.
+/// </summary>
+internal sealed record TabularReadOptions(
+    TabularReadLimits Limits,
+    bool PreserveTypedCells,
+    bool SkipBlankRows,
+    bool FailWhenRowsExceedMax,
+    bool RequireHeaderRow,
+    bool ComputeSha256 = false);
+
+internal enum TabularReadStatus
+{
+    Read,
+    Invalid,
+    OverLimits,
+}
+
+internal sealed record TabularReadResult(
+    TabularReadStatus Status,
+    string? SheetName,
+    IReadOnlyList<string> Headers,
+    IReadOnlyList<TabularRow> Rows,
+    string? Sha256 = null)
+{
+    public static TabularReadResult Invalid { get; } = new(TabularReadStatus.Invalid, null, [], []);
+    public static TabularReadResult OverLimits { get; } = new(TabularReadStatus.OverLimits, null, [], []);
+
+    public override string ToString() => nameof(TabularReadResult);
+}
+
+/// <summary>
+/// Lector y escritor tabular común para archivos <c>.xlsx</c> (ClosedXML) y <c>.csv</c> (UTF-8 estricto, separadores coma,
+/// punto y coma o tabulación, con comillas dobles y saltos de línea dentro de campos). Encapsula toda interacción con ClosedXML
+/// dentro de <c>Infrastructure.Spreadsheets</c>: lee el stream con tope vía <see cref="SpreadsheetScanner.ReadBoundedAsync"/>,
+/// escanea el paquete <c>.xlsx</c> con <see cref="SpreadsheetScanner.ScanXlsx"/> antes de abrir <see cref="XLWorkbook"/>,
+/// toma el valor guardado de las fórmulas sin evaluarlas y protege las celdas escritas con <see cref="SpreadsheetCellText"/>.
+/// </summary>
+internal static class TabularSpreadsheet
+{
+    private static readonly char[] CsvSeparators = [',', ';', '\t'];
+
+    /// <summary>
+    /// Escribe un libro <c>.xlsx</c> de una hoja con encabezados en negrita (y nota opcional), celdas tipadas y protección
+    /// contra inyección de fórmulas.
+    /// </summary>
+    internal static async Task<byte[]> WriteWorkbookAsync(
+        string sheetName,
+        IReadOnlyList<TabularHeader> headers,
+        IAsyncEnumerable<IReadOnlyList<TabularCell>> rows,
+        int? sizedRows,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sheetName);
+        ArgumentNullException.ThrowIfNull(headers);
+        ArgumentNullException.ThrowIfNull(rows);
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.AddWorksheet(sheetName);
+        for (var column = 0; column < headers.Count; column++)
+        {
+            var header = headers[column];
+            var cell = sheet.Cell(1, column + 1);
+            SpreadsheetCellText.Write(cell, header.Text);
+            if (header.Note is not null) cell.CreateComment().AddText(header.Note);
+        }
+        sheet.Row(1).Style.Font.Bold = true;
+
+        var number = 2;
+        await foreach (var row in rows.WithCancellation(ct))
+        {
+            for (var column = 0; column < row.Count; column++) WriteCell(sheet.Cell(number, column + 1), row[column]);
+            number++;
+        }
+
+        if (sizedRows is { } cap) sheet.Columns(1, Math.Max(1, headers.Count)).AdjustToContents(1, cap);
+        else sheet.Columns().AdjustToContents();
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Escribe un libro <c>.xlsx</c> simple de solo texto (como una plantilla descargable), con protección contra inyección de
+    /// fórmulas en encabezados y celdas.
+    /// </summary>
+    internal static byte[] WriteTextWorkbook(string sheetName, IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sheetName);
+        ArgumentNullException.ThrowIfNull(headers);
+        ArgumentNullException.ThrowIfNull(rows);
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.AddWorksheet(sheetName);
+        for (var column = 0; column < headers.Count; column++)
+            SpreadsheetCellText.Write(sheet.Cell(1, column + 1), headers[column]);
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        {
+            var row = rows[rowIndex];
+            for (var column = 0; column < headers.Count; column++)
+                SpreadsheetCellText.Write(sheet.Cell(rowIndex + 2, column + 1), column < row.Count ? row[column] : string.Empty);
+        }
+
+        sheet.Row(1).Style.Font.Bold = true;
+        sheet.Columns().AdjustToContents();
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Lee un <c>.xlsx</c> o <c>.csv</c> desde un stream acotándolo al tope de bytes antes de procesarlo.
+    /// </summary>
+    internal static async Task<TabularReadResult> ReadAsync(string? fileName, Stream content, TabularReadOptions options,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(options);
+
+        var extension = Path.GetExtension(fileName ?? string.Empty).ToUpperInvariant();
+        if (extension is not (".XLSX" or ".CSV")) return TabularReadResult.Invalid;
+
+        var bytes = await SpreadsheetScanner.ReadBoundedAsync(content, options.Limits.MaxFileBytes, ct);
+        if (bytes is null) return TabularReadResult.OverLimits;
+
+        var sha256 = options.ComputeSha256 ? Convert.ToHexStringLower(SHA256.HashData(bytes)) : null;
+        try
+        {
+            return extension == ".XLSX"
+                ? ReadWorkbook(bytes, options, sha256)
+                : ReadCsv(bytes, options, sha256);
+        }
+        catch (SpreadsheetOverLimitsException) { return TabularReadResult.OverLimits; }
+        catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return TabularReadResult.Invalid;
+        }
+    }
+
+    private static void WriteCell(IXLCell cell, TabularCell value)
+    {
+        if (value.Number is { } number)
+        {
+            cell.SetValue((double)number);
+            cell.Style.NumberFormat.Format = value.Format ?? "General";
+        }
+        else if (value.Date is { } date)
+        {
+            cell.SetValue(date.ToDateTime(TimeOnly.MinValue));
+            cell.Style.NumberFormat.Format = value.Format ?? "yyyy-mm-dd";
+        }
+        else if (value.Text is not null)
+        {
+            SpreadsheetCellText.Write(cell, value.Text);
+        }
+    }
+
+    private static TabularReadResult ReadWorkbook(byte[] content, TabularReadOptions options, string? sha256)
+    {
+        var limits = options.Limits;
+        using (var archive = new MemoryStream(content, writable: false))
+            SpreadsheetScanner.ScanXlsx(archive, new SpreadsheetScanLimits(limits.MaxUncompressedBytes, limits.MaxCells,
+                limits.MaxEntries, limits.MaxSheets));
+
+        using var stream = new MemoryStream(content, writable: false);
+        using var workbook = new XLWorkbook(stream);
+        var sheet = workbook.Worksheets.FirstOrDefault();
+        if (sheet is null) return TabularReadResult.Invalid;
+
+        var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 0;
+        var width = sheet.LastColumnUsed()?.ColumnNumber() ?? 0;
+        if (options.RequireHeaderRow && (lastRow == 0 || width == 0)) return TabularReadResult.Invalid;
+        if (width > limits.MaxColumns) return TabularReadResult.OverLimits;
+        if (options.FailWhenRowsExceedMax && lastRow - 1 > limits.MaxRows) return TabularReadResult.OverLimits;
+
+        var headers = Enumerable.Range(1, width)
+            .Select(column => ReadCell(sheet.Cell(1, column), options.PreserveTypedCells).Text ?? string.Empty)
+            .ToArray();
+        var rows = new List<TabularRow>();
+        for (var row = 2; row <= lastRow && (options.FailWhenRowsExceedMax || rows.Count <= limits.MaxRows); row++)
+        {
+            var cells = Enumerable.Range(1, width).Select(column => ReadCell(sheet.Cell(row, column), options.PreserveTypedCells)).ToArray();
+            if (!options.SkipBlankRows || !cells.All(cell => cell.IsBlank)) rows.Add(new TabularRow(row, cells));
+        }
+
+        return new TabularReadResult(TabularReadStatus.Read, sheet.Name, headers, rows, sha256);
+    }
+
+    /// <summary>Una fórmula cuenta por su valor guardado, sin evaluarse; en modo tipado, números y fechas conservan su valor.</summary>
+    private static TabularCell ReadCell(IXLCell cell, bool preserveTypedCells)
+    {
+        var value = cell.HasFormula ? cell.CachedValue : cell.Value;
+        if (!preserveTypedCells)
+        {
+            return value.Type switch
+            {
+                XLDataType.Blank => TabularCell.Blank,
+                XLDataType.Text => new TabularCell(value.GetText()),
+                _ => new TabularCell(value.ToString(CultureInfo.InvariantCulture)),
+            };
+        }
+
+        return value.Type switch
+        {
+            XLDataType.Blank => TabularCell.Blank,
+            XLDataType.Text => new TabularCell(value.GetText()),
+            XLDataType.Number when Math.Abs(value.GetNumber()) < 7.9e28 => new TabularCell(null, Number: (decimal)value.GetNumber()),
+            XLDataType.DateTime => new TabularCell(null, Date: DateOnly.FromDateTime(value.GetDateTime())),
+            _ => new TabularCell(value.ToString(CultureInfo.InvariantCulture)),
+        };
+    }
+
+    /// <summary>UTF-8 estricto sin NUL; soporta separadores coma, punto y coma o tabulación y campos multilínea entre comillas.</summary>
+    private static TabularReadResult ReadCsv(byte[] content, TabularReadOptions options, string? sha256)
+    {
+        var limits = options.Limits;
+        var text = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(content);
+        if (text.Length > 0 && text[0] == '\uFEFF') text = text[1..];
+        if (text.Contains('\0', StringComparison.Ordinal)) return TabularReadResult.Invalid;
+
+        // Una primera línea más larga que el tope no pasa como registro: alcanza con mirar hasta ahí para elegir el separador.
+        var head = text[..Math.Min(text.Length, SpreadsheetScanner.MaxCsvLineChars + 1)];
+        var firstLine = head.Split('\n', 2)[0];
+        var separator = CsvSeparators.MaxBy(candidate => firstLine.Count(character => character == candidate));
+
+        string[]? headers = null;
+        var rows = new List<TabularRow>();
+        var dataRowsSeen = 0;
+        var recordNumber = 0;
+        long cells = 0;
+
+        foreach (var record in ParseCsvRecords(text, separator, limits.MaxColumns))
+        {
+            recordNumber++;
+            if (headers is null)
+            {
+                cells += record.Length;
+                if (cells > limits.MaxCells) throw new SpreadsheetOverLimitsException();
+                headers = [.. record.Select(value => value ?? string.Empty)];
+                if (options.RequireHeaderRow && headers.All(string.IsNullOrWhiteSpace)) return TabularReadResult.Invalid;
+                continue;
+            }
+
+            if (options.FailWhenRowsExceedMax)
+            {
+                if (dataRowsSeen >= limits.MaxRows) throw new SpreadsheetOverLimitsException();
+            }
+            else if (rows.Count > limits.MaxRows)
+            {
+                break;
+            }
+
+            dataRowsSeen++;
+            cells += record.Length;
+            if (cells > limits.MaxCells) throw new SpreadsheetOverLimitsException();
+
+            var rowCells = record.Select(value => new TabularCell(value)).ToArray();
+            if (!options.SkipBlankRows || !rowCells.All(cell => cell.IsBlank))
+                rows.Add(new TabularRow(recordNumber, rowCells));
+        }
+
+        if (headers is null)
+            return options.RequireHeaderRow
+                ? TabularReadResult.Invalid
+                : new TabularReadResult(TabularReadStatus.Read, null, [], [], sha256);
+
+        return new TabularReadResult(TabularReadStatus.Read, null, headers, rows, sha256);
+    }
+
+    /// <summary>
+    /// Los registros de un CSV: un campo entre comillas puede llevar el separador, comillas dobladas y saltos de línea. Un registro
+    /// de más de <paramref name="maxColumns"/> columnas o de más de <see cref="SpreadsheetScanner.MaxCsvLineChars"/> caracteres
+    /// corta la lectura ahí mismo, sin armarlo entero.
+    /// </summary>
+    private static IEnumerable<string?[]> ParseCsvRecords(string text, char separator, int maxColumns)
+    {
+        var fields = new List<string?>();
+        var current = new StringBuilder();
+        var quoted = false;
+        var length = 0;
+        for (var index = 0; index < text.Length; index++)
+        {
+            var character = text[index];
+            if (!quoted && (character is '\r' or '\n'))
+            {
+                if (character == '\r' && index + 1 < text.Length && text[index + 1] == '\n') index++;
+                fields.Add(Field(current));
+                current.Clear();
+                yield return [.. fields];
+                fields.Clear();
+                length = 0;
+                continue;
+            }
+            if (++length > SpreadsheetScanner.MaxCsvLineChars) throw new SpreadsheetOverLimitsException();
+            if (quoted)
+            {
+                if (character == '"' && index + 1 < text.Length && text[index + 1] == '"') { current.Append('"'); index++; length++; }
+                else if (character == '"') quoted = false;
+                else current.Append(character);
+            }
+            else if (character == '"') quoted = true;
+            else if (character == separator)
+            {
+                // Después de este separador viene otro campo: con él, el registro pasaría de maxColumns.
+                if (fields.Count + 1 == maxColumns) throw new SpreadsheetOverLimitsException();
+                fields.Add(Field(current));
+                current.Clear();
+            }
+            else current.Append(character);
+        }
+        if (current.Length > 0 || fields.Count > 0)
+        {
+            fields.Add(Field(current));
+            yield return [.. fields];
+        }
+    }
+
+    private static string? Field(StringBuilder value) => value.Length == 0 ? null : value.ToString();
+}

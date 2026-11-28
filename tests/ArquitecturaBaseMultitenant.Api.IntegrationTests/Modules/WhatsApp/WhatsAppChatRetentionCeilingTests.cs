@@ -130,7 +130,10 @@ public sealed class WhatsAppChatRetentionCeilingTests
         var version = (await JsonAsync(platform.GetAsync(PlatformSettings, Ct))).GetProperty("version").GetUInt32();
         using var saved = await platform.PutAsJsonAsync(PlatformSettings, new
         {
-            allowedCountries = new[] { "AR" }, chatRetentionDays, maxOrganizationChatRetentionDays, version,
+            allowedCountries = new[] { "AR" },
+            chatRetentionDays,
+            maxOrganizationChatRetentionDays,
+            version,
         }, Ct);
         Assert.True(saved.StatusCode == HttpStatusCode.OK, $"{(int)saved.StatusCode}: {await saved.Content.ReadAsStringAsync(Ct)}");
     }

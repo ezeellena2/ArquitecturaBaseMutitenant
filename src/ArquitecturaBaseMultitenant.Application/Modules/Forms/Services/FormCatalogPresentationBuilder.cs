@@ -80,12 +80,9 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
         var culture = await values.CultureAsync(ct);
         var count = 0;
         var examples = new List<FormCatalogPresentationExample>(FormCatalogLimits.PresentationExamples);
-        int? after = null;
-        IReadOnlyList<FormCatalogStoredItemRow> batch;
-        do
+        await foreach (var batch in FormCatalogBatches.StreamAsync(BatchSize,
+            (after, size, token) => reader.ListActiveItemBatchAsync(catalog.Id, after, size, token), row => row.Position, ct))
         {
-            batch = await reader.ListActiveItemBatchAsync(catalog.Id, after, BatchSize, ct);
-            if (batch.Count == 0) break;
             var built = await BuildAsync(layout, batch, culture, ct);
             for (var index = 0; index < batch.Count; index++)
             {
@@ -95,10 +92,7 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
                     examples.Add(new FormCatalogPresentationExample(batch[index].Id,
                         built[index].Title.Length > 0 ? built[index].Title : batch[index].Text, issue));
             }
-
-            after = batch[^1].Position;
         }
-        while (batch.Count == BatchSize);
         return new FormCatalogPresentationIssues(count, examples);
     }
 
@@ -125,7 +119,7 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
 
         Presented[] options = [.. page.Items.Select(row => new Presented(row.Code, row.Text, row.Detail, row.Value, row.Fields))];
         var built = await BuildAsync(layout, options, await values.CultureAsync(ct), ct);
-        return page with { Items = [.. page.Items.Zip(built, (row, shown) => row with { PresentationIssue = shown.Issue })] };
+        return page.WithItems<FormCatalogItemRow>([.. page.Items.Zip(built, (row, shown) => row with { PresentationIssue = shown.Issue })]);
     }
 
     private async Task<IReadOnlyList<FormCatalogBuiltPresentation>> BuildAsync(FormCatalogPresentationLayout layout,
@@ -163,17 +157,14 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
         var texts = new Dictionary<(Guid Source, Guid Option), string>();
         var wanted = layout.Fields.Values
             .Where(field => field.Type == FormCatalogFieldType.Catalog && field.SourceCatalogId is not null)
-            .SelectMany(field => options.Select(option => OptionIdOf(option, field)).OfType<Guid>().Select(id => (Source: field.SourceCatalogId!.Value, Option: id)))
+            .SelectMany(field => options.Select(option => FormCatalogFieldValues.StoredOptionId(option.Fields, field.Id))
+                .OfType<Guid>().Select(id => (Source: field.SourceCatalogId!.Value, Option: id)))
             .GroupBy(pair => pair.Source, pair => pair.Option);
         foreach (var source in wanted)
             foreach (var row in await reader.ListOptionsByIdsAsync(source.Key, [.. source.Distinct()], ct))
                 texts[(source.Key, row.Id)] = row.Text;
         return texts;
     }
-
-    private static Guid? OptionIdOf(Presented option, FormCatalogField field) =>
-        option.Fields.TryGetValue(field.Id, out var value) && value.ValueKind == JsonValueKind.String
-        && Guid.TryParse(value.GetString(), out var id) ? id : null;
 
     private static IEnumerable<Guid> FieldIds(FormCatalogPresentation presentation) =>
         presentation.Title.Concat(presentation.Description).Select(FormCatalogPresentation.FieldIdOf).OfType<Guid>().Distinct();

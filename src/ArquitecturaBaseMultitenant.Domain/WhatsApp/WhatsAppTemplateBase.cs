@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Domain.Common;
 
@@ -73,15 +72,7 @@ public abstract partial class WhatsAppTemplateBase : Entity, IVersioned, IAudita
     /// <summary>El nombre para Meta (^[a-z0-9_]+$): null si no queda ninguna letra ni número.</summary>
     public static string? ToMetaName(string name)
     {
-        var builder = new StringBuilder(name.Length);
-        foreach (var character in name.Trim().Normalize(NormalizationForm.FormD))
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark) continue;
-            var lower = char.ToLowerInvariant(character);
-            if (char.IsAsciiLetterLower(lower) || char.IsAsciiDigit(lower)) builder.Append(lower);
-            else if (builder.Length > 0 && builder[^1] != '_') builder.Append('_');
-        }
-        var meta = builder.ToString().Trim('_');
+        var meta = IdentifierNormalizer.ToAsciiIdentifier(name);
         return meta.Length == 0 ? null : meta[..Math.Min(meta.Length, TextLimits.ShortName)];
     }
 

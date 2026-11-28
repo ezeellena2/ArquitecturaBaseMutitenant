@@ -50,8 +50,7 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
                 Search = request.Search,
                 Status = CompanyStatus.Active,
             }, cancellationToken);
-            return new PagedResult<WhatsAppReferenceResponse>([.. page.Items.Select(company => new WhatsAppReferenceResponse(company.Id, company.Name))],
-                page.Page, page.PageSize, page.TotalCount);
+            return page.Map(company => new WhatsAppReferenceResponse(company.Id, company.Name));
         });
 
     public Task<Result<WhatsAppNumberResponse>> ConnectAsync(ConnectWhatsAppNumberRequest request, CancellationToken cancellationToken) =>

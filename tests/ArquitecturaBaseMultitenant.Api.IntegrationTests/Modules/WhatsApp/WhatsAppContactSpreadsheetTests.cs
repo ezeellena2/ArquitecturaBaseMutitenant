@@ -212,6 +212,33 @@ public sealed partial class WhatsAppContactSpreadsheetTests
         Assert.Equal(example, row.Cells);
     }
 
+    [Fact]
+    public async Task A_csv_supports_tab_separators_quoted_multiline_fields_and_rejects_invalid_utf8_or_nul()
+    {
+        using (var tabbed = new MemoryStream(Encoding.UTF8.GetBytes("Nombre\tTeléfono\nAna\t+5491155551234\n"), writable: false))
+        {
+            var read = await Spreadsheet.ReadAsync("contactos.csv", tabbed, WhatsAppFeature.MaxImportRows, Ct);
+            Assert.NotNull(read);
+            Assert.Equal(["Nombre", "Teléfono"], read.Headers);
+            Assert.Equal(["Ana", "+5491155551234"], Assert.Single(read.Rows).Cells);
+        }
+
+        using (var multiline = new MemoryStream(Encoding.UTF8.GetBytes("Nombre;Teléfono\r\n\"Ana\r\n\"\"VIP\"\"\";+5491155551234\r\n"), writable: false))
+        {
+            var read = await Spreadsheet.ReadAsync("contactos.csv", multiline, WhatsAppFeature.MaxImportRows, Ct);
+            Assert.NotNull(read);
+            var row = Assert.Single(read.Rows);
+            Assert.Equal("Ana\r\n\"VIP\"", row.Cells[0]);
+            Assert.Equal("+5491155551234", row.Cells[1]);
+        }
+
+        using (var latin1 = new MemoryStream(Encoding.Latin1.GetBytes("Nombre;Teléfono\nCanción;+5491155551234\n"), writable: false))
+            Assert.Null(await Spreadsheet.ReadAsync("contactos.csv", latin1, WhatsAppFeature.MaxImportRows, Ct));
+
+        using (var withNul = new MemoryStream(Encoding.UTF8.GetBytes("Nombre;Teléfono\nAna\0;+5491155551234\n"), writable: false))
+            Assert.Null(await Spreadsheet.ReadAsync("contactos.csv", withNul, WhatsAppFeature.MaxImportRows, Ct));
+    }
+
     [Theory]
     [InlineData(nameof(OrganizationWhatsAppContactsController.PreviewImport))]
     [InlineData(nameof(OrganizationWhatsAppContactsController.Import))]

@@ -15,6 +15,7 @@
       .ToPagedResultAsync(request, ct);
   ```
 - **Respuesta:** `PagedResult<XRow>`. Una página fuera de rango devuelve `items` vacío con el `totalCount` real, sin error.
+  - Para pasar las filas a otra forma sin tocar `page`, `pageSize` ni `totalCount`: `page.Map(...)` o `page.WithItems(...)`. Una página vacía es `PagedResult.Empty<T>(request)`, y un catálogo cerrado que se pagina en memoria usa `PagedResult.Slice(...)`, con las guardas de `ToPagedResultAsync`.
 - **Filtros y conteos:** una sola función `ApplyXFilters`, que usan el listado y `GET …/filter-counts`.
 - **Búsqueda:** siempre `ApplySearch`. No distingue acentos ni mayúsculas y escapa `%` y `_`. Cada columna buscable lleva un índice GIN trigram sobre `f_unaccent(lower(col))`, en una migración con SQL (`IX_<Tabla>_Search_<Columna>`).
   - Para buscar entre varios valores de una fila (todos los correos verificados de una persona), cada tabla filtra con `ApplySearch` y las partes se combinan con `Contains`: `MemberSearch` lo hace para Usuarios y Miembros de empresa. Una columna con conversor (un `Email`) se busca con `EF.Property<string>`.
@@ -32,7 +33,7 @@
 - Devolver listas sin paginar.
 - Ordenar sin desempate (lo agrega `ApplySort`).
 - `Contains` o `ToLower` a mano para buscar.
-- `Skip`/`Take` fuera de `ToPagedResultAsync`.
+- `Skip`/`Take` fuera de `ToPagedResultAsync` y `PagedResult.Slice`, o armar a mano una página con `page.Page, page.PageSize, page.TotalCount`.
 - Contar sobre una tabla de solo crecimiento.
 
 ## Copiá de
@@ -41,6 +42,7 @@
 
 ## Lo verifica
 - `HarnessTests` (E0): formato y referencias de la ficha.
+- `PaginationContractsTests` (E1): `Map`, `WithItems`, `Empty` y `Slice` conservan la página y el total, y `Slice` rechaza una página o un tamaño fuera de rango y el desborde.
 - `SortIndexTests` (E2): cada campo de cada `SortMap` de los lectores tiene su índice en la base, y el de una tabla corre en PostgreSQL en los dos sentidos.
 - `WhatsAppBroadcastTests` (E11, 264): cada tabla de WhatsApp ordena por cada columna en los dos sentidos, el consentimiento y el estado por su circuito, y entregados vacíos al final.
 - `WhatsAppContactsTests` (E12, 264): las conversaciones y las difusiones de la ficha de un contacto ordenan por cada columna en los dos sentidos y, con el mismo valor, la conversación más nueva primero; el último mensaje y quien la atiende no ordenan.

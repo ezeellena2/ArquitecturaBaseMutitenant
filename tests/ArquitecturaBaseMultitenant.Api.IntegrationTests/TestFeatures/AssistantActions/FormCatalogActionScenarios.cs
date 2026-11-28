@@ -48,13 +48,16 @@ internal sealed class FormCatalogActionScenarios : IAssistantActionScenarioSourc
             // Con el valor del campo: Verde nace con stock y a Rojo se le cambia.
             Case(Colors, new { op = "add", row = new { code = "VER", text = "Verde", stock = 12 } },
                 new { op = "change", key = "ROJ", row = new { text = "Rojo oscuro", stock = 3 } },
-                new { op = "remove", key = "Azul marino" }) with { ShownLabel = "Rojo" },
+                new { op = "remove", key = "Azul marino" }) with
+            { ShownLabel = "Rojo" },
             // El código ya es de Rojo, sin distinguir mayúsculas.
             Case(Colors, new { op = "add", row = new { code = "roj", text = "Rojo claro" } })
-                with { RejectedPath = $"{FormCatalogActionSource.OptionsField}[0].{FormCatalogActionSource.CodeField}" },
+                with
+            { RejectedPath = $"{FormCatalogActionSource.OptionsField}[0].{FormCatalogActionSource.CodeField}" },
             // «azul» es Azul, y también se parece a Azul marino: queda con «Revisá».
             Case("colores", new { op = "change", key = "azul", row = new { detail = "El del cielo" } })
-                with { Doubtful = [FormCatalogActionSource.OptionsField], ShownLabel = Colors },
+                with
+            { Doubtful = [FormCatalogActionSource.OptionsField], ShownLabel = Colors },
             Case(HiddenCatalog, new { op = "change", key = "UNO", row = new { active = false } }) with { ShownLabel = HiddenCatalog },
             Case(ForeignCatalog, new { op = "change", key = "ROJ", row = new { text = "Rojo" } }) with { RejectedPath = "target" },
             (sender, review, _, token) => EditAsync(client, sender, review, token));

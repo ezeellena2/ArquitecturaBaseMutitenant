@@ -376,11 +376,14 @@ public sealed class AssistantProposalTests(ApiFactory factory)
         internal static readonly AssistantActionDefinition Create = Action("proposaltest.create", AssistantActionKind.Create,
             AssistantActionRequirement.Organization(Permissions.Roles.Manage), "POST api/roles");
         internal static readonly AssistantActionDefinition Edit = Action("proposaltest.edit", AssistantActionKind.Edit,
-            AssistantActionRequirement.Organization(Permissions.Roles.Manage), "PUT api/roles/{id}") with { Target = new("GET api/roles/{id}") };
+            AssistantActionRequirement.Organization(Permissions.Roles.Manage), "PUT api/roles/{id}") with
+        { Target = new("GET api/roles/{id}") };
         internal static readonly AssistantActionDefinition Remove = Action("proposaltest.remove", AssistantActionKind.Remove,
-            AssistantActionRequirement.Organization(Permissions.Roles.Manage), "DELETE api/roles/{id}") with { Target = new("GET api/roles/{id}") };
+            AssistantActionRequirement.Organization(Permissions.Roles.Manage), "DELETE api/roles/{id}") with
+        { Target = new("GET api/roles/{id}") };
         internal static readonly AssistantActionDefinition Module = Action("proposaltest.module", AssistantActionKind.Create,
-            AssistantActionRequirement.Organization(Permissions.Roles.Manage), "POST api/roles") with { Module = WhatsAppFeature.Key };
+            AssistantActionRequirement.Organization(Permissions.Roles.Manage), "POST api/roles") with
+        { Module = WhatsAppFeature.Key };
         internal static readonly AssistantActionDefinition Permission = Action("proposaltest.permission", AssistantActionKind.Create,
             AssistantActionRequirement.Organization("proposaltest.nobody-holds-it"), "POST api/roles");
 

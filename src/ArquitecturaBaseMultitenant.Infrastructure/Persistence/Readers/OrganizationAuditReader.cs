@@ -359,10 +359,9 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
         var ordered = SortDescriptor.Parse(page.Sort)?.Descending == true
             ? grouped.ThenByDescending(actor => actor.DisplayName) : grouped.ThenBy(actor => actor.DisplayName);
         var result = await ordered.ThenBy(actor => actor.ActorId).ToPagedResultAsync(page, cancellationToken);
-        return new PagedResult<OrganizationAuditActorRow>([.. result.Items.Select(actor => new OrganizationAuditActorRow(
+        return result.Map(actor => new OrganizationAuditActorRow(
             actor.ActorId, actor.Order == 0 ? AuditActorKind.User : actor.Order == 1 ? AuditActorKind.System : AuditActorKind.PlatformOperator,
-            actor.Order == 0 ? actor.DisplayName : null))],
-            result.Page, result.PageSize, result.TotalCount);
+            actor.Order == 0 ? actor.DisplayName : null));
     }
 
     private sealed class ActorOption
@@ -382,7 +381,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
             // La expresión de ApplySearch, con sus índices trigram (IX_AuditEntries_Search_* e IX_AspNetUsers_Search_DisplayName):
             // "Changes" es jsonb y ApplySearch no lo pasa a texto; los actores se buscan en SQL acotados a esta organización
             // sin traer usuarios de toda la plataforma a memoria. Lo controla SearchIndexTests.
-            var pattern = $"%{EscapeLike(request.Search.Trim())}%";
+            var pattern = $"%{QueryableExtensions.EscapeLike(request.Search.Trim())}%";
             entries = context.Set<AuditEntry>().FromSqlInterpolated($"""
                 SELECT * FROM tenant."AuditEntries"
                 WHERE "TenantId" = {tenantId}
@@ -414,11 +413,6 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
     private static string Masked(InvitationIdentity destination) => destination.Email is { } email
         ? PersonalDataMask.Email(email.DisplayValue)
         : PersonalDataMask.Phone(destination.Value);
-
-    private static string EscapeLike(string value) => value
-        .Replace("\\", "\\\\", StringComparison.Ordinal)
-        .Replace("%", "\\%", StringComparison.Ordinal)
-        .Replace("_", "\\_", StringComparison.Ordinal);
 
     private static Guid? ReadGuid(string changes, string propertyName)
     {

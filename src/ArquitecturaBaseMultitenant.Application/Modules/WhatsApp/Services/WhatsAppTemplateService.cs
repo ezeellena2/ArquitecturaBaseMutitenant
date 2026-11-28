@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
-using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -26,8 +25,8 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListAsync(false, request, cancellationToken);
-            return new WhatsAppTemplateListResponse(new PagedResult<WhatsAppTemplateResponse>([.. page.Items.Select(WhatsAppTemplateResponseBuilder.Response)],
-                page.Page, page.PageSize, page.TotalCount), await reader.CountAsync(false, WhatsAppTemplateStatus.Approved, cancellationToken), null, null);
+            return new WhatsAppTemplateListResponse(page.Map(WhatsAppTemplateResponseBuilder.Response),
+                await reader.CountAsync(false, WhatsAppTemplateStatus.Approved, cancellationToken), null, null);
         });
 
     public Task<Result<WhatsAppTemplateResponse>> GetAsync(Guid id, CancellationToken cancellationToken) =>

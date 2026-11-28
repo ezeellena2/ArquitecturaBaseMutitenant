@@ -30,7 +30,7 @@ internal sealed class OrganizationDomainService(ITenantDomainReader reader, IReq
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListPagedAsync(request, cancellationToken);
-            return new PagedResult<OrganizationDomainResponse>([.. page.Items.Select(OrganizationDomainResponseBuilder.Response)], page.Page, page.PageSize, page.TotalCount);
+            return page.Map(OrganizationDomainResponseBuilder.Response);
         });
 
     public Task<Result<OrganizationDomainResponse>> RegisterAsync(RegisterOrganizationDomainRequest request,

@@ -142,7 +142,8 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         {
             Content = JsonContent.Create(new
             {
-                name = "Clientes", source = "Manual",
+                name = "Clientes",
+                source = "Manual",
                 fields = new[] { new { localId = "zona", name = "Zona", type = "Catalog", sourceCatalogId = zones.Id, required = false, unique = false } },
             }),
         })

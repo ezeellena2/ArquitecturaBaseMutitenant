@@ -17,15 +17,9 @@ internal sealed class DisabledStructuredContactSource : IStructuredContactSource
 
     public Task<StructuredContact?> FindAsync(Guid contactId, CancellationToken ct) => Task.FromResult<StructuredContact?>(null);
 
-    public Task<PagedResult<StructuredContact>> ListPageAsync(PagedRequest request, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        return Task.FromResult(new PagedResult<StructuredContact>([], request.Page, request.PageSize, 0));
-    }
+    public Task<PagedResult<StructuredContact>> ListPageAsync(PagedRequest request, CancellationToken ct) =>
+        Task.FromResult(PagedResult.Empty<StructuredContact>(request));
 
-    public Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        return Task.FromResult(new PagedResult<StructuredContactTag>([], request.Page, request.PageSize, 0));
-    }
+    public Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct) =>
+        Task.FromResult(PagedResult.Empty<StructuredContactTag>(request));
 }
