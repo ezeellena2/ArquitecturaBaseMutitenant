@@ -1331,9 +1331,9 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "Llegó a 20 campos, el máximo de un catálogo.",
+        "detail": "Revisá los campos marcados.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Catalog.TooManyFields",
+        "code": "Validation.Failed",
         "errors": {
           "fields": [
             "Llegó a 20 campos, el máximo de un catálogo."
@@ -1778,9 +1778,9 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "Llegó a 20 campos, el máximo de un catálogo.",
+        "detail": "Revisá los campos marcados.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Catalog.TooManyFields",
+        "code": "Validation.Failed",
         "errors": {
           "fields": [
             "Llegó a 20 campos, el máximo de un catálogo."
