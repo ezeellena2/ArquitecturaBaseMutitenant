@@ -10,7 +10,8 @@
   - conserva ZWNJ (`U+200C`) y ZWJ (`U+200D`), necesarios para escritura y secuencias emoji legítimas;
   - conserva los espacios y saltos de línea internos: no colapsa globalmente los nombres ni las descripciones;
   - un texto que queda vacío pasa a `null`;
-  - una lista de textos (`IReadOnlyList<string>` o `IReadOnlyCollection<string>`, como las etiquetas o los valores de una condición) limpia cada uno con `NormalizedStringListJsonConverter`; ahí uno que queda vacío pasa a `""`, que la regla de la lista rechaza.
+  - una lista de textos (`IReadOnlyList<string>` o `IReadOnlyCollection<string>`, como las etiquetas o los valores de una condición) limpia cada uno con `NormalizedStringListJsonConverter`; ahí uno que queda vacío pasa a `""`, que la regla de la lista rechaza;
+  - un mapa de valores por identidad (`IReadOnlyDictionary<Guid, JsonElement?>`, como los valores de los campos de una opción, E13) limpia cada texto con `NormalizedJsonValuesJsonConverter`: uno que queda vacío pasa a `""` (un texto vacío, que «Obligatorio» no acepta) y un sí/no o un `null` quedan como vinieron. Las celdas de un archivo que se importa se limpian igual, con `TextNormalizer.Clean`.
   
   Excepción: una propiedad marcada `[RawText]` (tokens, códigos, contenido que se firma).
 - **Nivel 2, por tipo**, con constantes en `Domain/Common/TextLimits.cs`:
@@ -38,7 +39,7 @@
 - `Application/Common/Text/TextNormalizer.cs` y `Api/Json/NormalizedStringJsonConverter.cs` (E1).
 
 ## Lo verifica
-- `TextLimitsTests` (E1) · `NestedInputJsonTests` (E12): los `*HttpInput` y las listas de textos limpian sus textos como el pedido
+- `TextLimitsTests` (E1) · `NestedInputJsonTests` (E12): los `*HttpInput`, las listas de textos y, desde la E13, los valores de los campos de una opción limpian sus textos como el pedido · `FormCatalogSpreadsheetTests` (E13): las celdas de un archivo
 
 ## Detalle
 [backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas)
