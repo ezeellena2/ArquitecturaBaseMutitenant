@@ -24,6 +24,8 @@ Las migraciones productivas viven solo en `src/ArquitecturaBaseMultitenant.Infra
    ```
 
    El segundo comando debe indicar que el modelo coincide con la última migración. `MigrationsTests` comprueba lo mismo sin abrir conexión.
+
+   El script `--idempotent` de una migración con `CONCURRENTLY` sirve para leerla, pero no se puede ejecutar: envuelve cada sentencia en un `DO $EF$`, y ahí `CONCURRENTLY` falla. Se aplica con el bundle (`OutboxRotationIndex`).
 6. **Con `core.autocrlf`,** que Git para Windows trae prendido, el snapshot puede salir con `\r\n` escapado dentro de un CHECK. Volvelo a LF antes de commitear, y escribí cada CHECK en una sola línea: así no depende del fin de línea de quien genera la migración.
 7. **Lo que EF no modela va en SQL dentro de la migración generada,** con un comentario en la migración y otro en la configuración de la entidad. Por ejemplo, una clave única o foránea diferida, para guardar en un solo paso dos filas nuevas que se apuntan entre sí (las de los catálogos de la E12). EF no la ve, así que la migración que quita el módulo la suelta a mano en su `Up` y la recrea, también diferida, en su `Down`, y la guía de quitar el módulo lo nombra ([modulos](../rules/modulos.md)).
 
@@ -43,6 +45,8 @@ Lo comprobará `MigrationCoexistenceTests` (E10) en cada migración posterior a 
 ## Aplicación y controles
 
 En Development, `DatabaseBootstrapExtensions` prepara la base ICU `es-AR` y aplica las migraciones con `appdb-admin` antes del seed. En los demás ambientes, el despliegue aplica un migration bundle con el rol administrador antes de iniciar la Api. El runtime usa `mt_app` y nunca aplica migraciones.
+
+El bundle espera cada sentencia lo que diga el `Command Timeout` de su conexión, y sin él, los 30 s por defecto de Npgsql. Una migración con `CREATE INDEX CONCURRENTLY` sobre una tabla grande, como `OutboxRotationIndex` sobre `platform.OutboxMessages`, puede pasarlos: esa migración, y cada una que use `CONCURRENTLY`, pide un `Command Timeout` alto en la conexión del bundle (`--connection`), por ejemplo `Command Timeout=0`, que no corta. Si igual se corta, el índice queda inválido y la migración sin anotar, y volver a correr el bundle la termina (`OutboxMigrationTests`).
 
 La migración inicial crea los cinco esquemas, `unaccent`, `pg_trgm`, `public.f_unaccent`, las funciones de triggers, grants para `mt_app`, las once tablas de referencia, `platform.IdempotencyKeys` y `tenant.AuditEntries`. Las tablas `Widget`, `Poster` y `Deal` de aislamiento viven únicamente en el proyecto de tests: `IsolationSchema.ApplyAsync` las crea después de aplicar las migraciones reales.
 

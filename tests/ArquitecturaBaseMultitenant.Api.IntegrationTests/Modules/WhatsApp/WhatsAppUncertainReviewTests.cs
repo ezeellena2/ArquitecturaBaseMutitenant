@@ -455,7 +455,7 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
     private static OutboxDispatchService Dispatch(IServiceProvider provider, TimeProvider clock) =>
         new(provider.GetRequiredService<IUnitOfWork>(), new OutboxDispatchStore(provider.GetRequiredService<ApplicationDbContext>(),
             clock, Options.Create(new OutboxOptions()), provider.GetRequiredService<IAfterCommit>(),
-            provider.GetRequiredService<OutboxMetrics>()), [], clock, NullLogger<OutboxDispatchService>.Instance);
+            provider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()), [], clock, NullLogger<OutboxDispatchService>.Instance);
 
     private sealed class Sender(string key) : IChannelSender
     {
