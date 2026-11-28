@@ -30,6 +30,10 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
             .HasDatabaseName("IX_OutboxMessages_Rotation").HasFilter(StillToGo);
         builder.HasIndex(message => new { message.OrderingKey, message.CreatedAtUtc, message.Id })
             .HasDatabaseName("IX_OutboxMessages_Ordering").HasFilter(Claimable);
+        // Due ya no lo lee esta versión, sino la que convive con ella en el despliegue de KAN-113, que reserva en su orden
+        // (ADR 0060): se borra en una migración del despliegue siguiente (ADR 0066 §6, OutboxRotationIndex).
+        builder.HasIndex(message => new { message.Priority, message.NextAttemptAtUtc, message.Id })
+            .HasDatabaseName("IX_OutboxMessages_Due").HasFilter(Claimable);
     }
 
     private const string Claimable = "\"Status\" IN ('Pending', 'Failed')";

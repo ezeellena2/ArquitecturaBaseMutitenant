@@ -42,7 +42,7 @@ El outbox reclama un lease durable con `SKIP LOCKED` y lo confirma antes de desc
 ## Lo verifica
 - `TransactionBoundaryTests` (E0)
 - `EmailQuotaAdversarialTests` (E12): el aviso del tope de correo va después del commit, con la base real, y una reserva que se deshace no avisa
-- `OutboxClaimVolumeTests` (E13, KAN-113): con miles de avisos listos y el historial de cientos de organizaciones, el plan real de cada reserva lee `IX_OutboxMessages_Rotation` sin ordenar ni recorrer la cola ni el historial, y sigue rotando entre organizaciones
+- `OutboxClaimVolumeTests` (E13, KAN-113): con miles de avisos listos y el historial de cientos de organizaciones, el plan real de cada reserva lee `IX_OutboxMessages_Rotation` sin ordenar ni recorrer la cola ni el historial, y sigue rotando entre organizaciones; un chat trabado detrás de su reintento cuesta sus filas listas, no la cola ([ADR 0066 §6](../decisions/0066-lo-que-no-se-sabe-si-salio.md))
 
 ## Detalle
 [backend.md §5, "Repositorio, reader y UnitOfWork"](../architecture/backend.md#repositorio-reader-y-unitofwork) · ADR 0001
