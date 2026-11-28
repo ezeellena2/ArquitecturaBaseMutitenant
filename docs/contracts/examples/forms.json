@@ -1350,7 +1350,7 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "Ya la usa «{name}».",
+        "detail": "Ya la usa otro campo.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Catalog.FieldKeyDuplicate",
         "errors": {
@@ -1759,7 +1759,7 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "Ya lo tiene la opción {n}.",
+        "detail": "Ya lo tiene otra opción.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Catalog.FieldValueDuplicate",
         "errors": {
@@ -1797,7 +1797,7 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "Ya la usa «{name}».",
+        "detail": "Ya la usa otro campo.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Catalog.FieldKeyDuplicate",
         "errors": {
@@ -1854,7 +1854,7 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "{count} opciones tienen un valor que no es {type}.",
+        "detail": "Hay opciones con un valor que no es del tipo nuevo.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Catalog.FieldTypeNotConvertible",
         "errors": {
@@ -1888,7 +1888,7 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "{count} opciones no cumplen la regla nueva.",
+        "detail": "Hay opciones que no cumplen la regla nueva.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Catalog.FieldValuesIncompatible",
         "errors": {
@@ -1916,7 +1916,7 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "{count} opciones activas no tienen valor.",
+        "detail": "Hay opciones activas sin valor.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Catalog.FieldValuesMissing",
         "errors": {
@@ -1935,7 +1935,7 @@
         "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
         "title": "Datos inválidos",
         "status": 400,
-        "detail": "Confirmá que se quitan sus {count} valores.",
+        "detail": "Confirmá que se quitan sus valores.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Catalog.FieldRemovalNotConfirmed",
         "errors": {

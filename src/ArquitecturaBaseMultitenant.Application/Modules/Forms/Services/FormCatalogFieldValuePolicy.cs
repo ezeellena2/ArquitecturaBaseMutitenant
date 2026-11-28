@@ -168,7 +168,7 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IF
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(culture);
-        var message = FormsTexts.Get(FormCatalogErrors.FieldValueDuplicateCode, culture.Profile)
+        var message = FormsTexts.Get(FormCatalogErrors.FieldValueDuplicateCode + ".Option", culture.Profile)
             .Replace("{n}", formatter.FormatDecimal(optionNumber, 0, culture), StringComparison.Ordinal);
         return FormCatalogErrors.FieldValueDuplicate(index, field.Id, message);
     }
@@ -181,7 +181,7 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IF
     {
         ArgumentNullException.ThrowIfNull(culture);
         const string code = FormCatalogErrors.FieldRemovalNotConfirmedCode;
-        var message = FormsTexts.Get(count == 1 ? code + ".Singular" : code, culture.Profile)
+        var message = FormsTexts.Get(count == 1 ? code + ".Singular" : code + ".Plural", culture.Profile)
             .Replace("{count}", formatter.FormatDecimal(count, 0, culture), StringComparison.Ordinal);
         return FormCatalogErrors.FieldRemovalNotConfirmed(index, message);
     }
@@ -193,7 +193,7 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IF
     {
         ArgumentNullException.ThrowIfNull(otherName);
         ArgumentNullException.ThrowIfNull(culture);
-        return FormsTexts.Get(FormCatalogErrors.FieldKeyDuplicateCode, culture.Profile).Replace("{name}", otherName, StringComparison.Ordinal);
+        return FormsTexts.Get(FormCatalogErrors.FieldKeyDuplicateCode + ".Named", culture.Profile).Replace("{name}", otherName, StringComparison.Ordinal);
     }
 
     /// <summary>Un límite canónico como se lee en la cultura: el número con sus miles y sus decimales, y la fecha con su patrón.</summary>

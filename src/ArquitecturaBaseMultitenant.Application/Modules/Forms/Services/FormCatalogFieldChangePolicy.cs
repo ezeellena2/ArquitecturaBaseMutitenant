@@ -224,7 +224,7 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository reposi
     }
 
     private string CountMessage(string code, int count, DisplayFormatContext culture) =>
-        FormsTexts.Get(count == 1 ? code + ".Singular" : code, culture.Profile)
+        FormsTexts.Get(count == 1 ? code + ".Singular" : code + ".Plural", culture.Profile)
             .Replace("{count}", formatter.FormatDecimal(count, 0, culture), StringComparison.Ordinal);
 
     /// <summary>«{count} opciones tienen un valor que no es {type}.», con el tipo nuevo dicho en palabras.</summary>
