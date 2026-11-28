@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -84,8 +85,7 @@ internal sealed partial class WhatsAppChannelBootstrapService(IWhatsAppChannelRe
     internal static PhoneNumber? Display(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
-        var normalized = string.Concat(raw.Where(char.IsAsciiDigit));
-        var phone = PhoneNumber.Create("+" + normalized);
+        var phone = WhatsAppMetaPhone.Create(raw);
         return phone.IsSuccess ? phone.Value : null;
     }
 

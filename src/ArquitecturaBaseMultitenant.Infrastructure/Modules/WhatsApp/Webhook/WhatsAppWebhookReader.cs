@@ -59,7 +59,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 continue;
             }
             // Meta ya validó el número y admite líneas fijas con WhatsApp Business: aceptamos cualquier E.164 válido.
-            var sender = phones.Parse(null, from.StartsWith('+') ? from : "+" + from, PhoneUsage.Any);
+            var sender = phones.Parse(null, WhatsAppMetaPhone.Normalize(from), PhoneUsage.Any);
             if (sender.IsFailure)
             {
                 LogItemSkipped(logger, "messages", sender.Error.Code);
@@ -99,7 +99,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 LogItemSkipped(logger, "smb_message_echoes", "missing_required_fields");
                 continue;
             }
-            var recipient = phones.Parse(null, to.StartsWith('+') ? to : "+" + to, PhoneUsage.Any);
+            var recipient = phones.Parse(null, WhatsAppMetaPhone.Normalize(to), PhoneUsage.Any);
             if (recipient.IsFailure)
             {
                 LogItemSkipped(logger, "smb_message_echoes", recipient.Error.Code);

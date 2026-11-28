@@ -3,8 +3,8 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Options;
 
@@ -59,7 +59,7 @@ internal sealed class WhatsAppGraphClient(HttpClient client, IOptions<WhatsAppOp
         var phone = await SendAsync(HttpMethod.Get, Uri.EscapeDataString(phoneNumberId) + "?fields=display_phone_number,verified_name", token, null, ct);
         if (phone.IsFailure) return phone.Error;
         using var phoneData = phone.Value;
-        var display = PhoneNumber.Create("+" + string.Concat((Text(phoneData.RootElement, "display_phone_number") ?? string.Empty).Where(char.IsAsciiDigit)));
+        var display = WhatsAppMetaPhone.Create(Text(phoneData.RootElement, "display_phone_number"));
         if (display.IsFailure) return WhatsAppErrors.NumberMetaRejected("display_phone_number");
         var payment = await HasPaymentAsync(input.WabaId, token, ct);
         if (payment.IsFailure) return payment.Error;
