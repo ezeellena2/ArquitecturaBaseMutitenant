@@ -30,8 +30,7 @@ public sealed class CompanyMembersController(ICompanyMembershipService service) 
     public async Task<IActionResult> List([FromRoute] Guid companyId, [FromQuery] CompanyMemberListHttpQuery query,
         CancellationToken cancellationToken) =>
         (await service.ListAsync(companyId, query.ToModel(), cancellationToken))
-            .ToActionResult(this, page => new PagedResult<CompanyMemberHttpResponse>(
-                [.. page.Items.Select(item => item.ToHttpResponse())], page.Page, page.PageSize, page.TotalCount));
+            .ToActionResult(this, page => page.Map(item => item.ToHttpResponse()));
 
     [HttpGet("filter-counts")]
     [HasCompanyPermission(Permissions.Company.Members.Read)]
