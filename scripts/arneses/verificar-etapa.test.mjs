@@ -180,8 +180,8 @@ test('verificar: cada paso pesado toma la fila por su cuenta, de a un comando, y
   }
   assert.match(promptDe(llamadas, 'paso · E2E real'), /fila --dir C:\/e2e-prueba\/ArquitecturaBaseMutitenantFront "npm run test:e2e:real"/);
   assert.match(promptDe(llamadas, 'paso · Galería'), /"node scripts\/capturar-etapa\.mjs --casos scripts\/capturas\/etapa-12\.json"/);
-  assert.match(promptDe(llamadas, 'paso · Recorrido a 1440'), /"node scripts\/recorrido-usuario\.mjs --no-build --width=1440"/);
-  assert.match(promptDe(llamadas, 'paso · Recorrido a 390'), /"node scripts\/recorrido-usuario\.mjs --no-build --width=390"/);
+  assert.match(promptDe(llamadas, 'paso · Recorrido a 1440'), /"node scripts\/recorrido-usuario\.mjs --no-build --width=1440 --etapa=prueba"/);
+  assert.match(promptDe(llamadas, 'paso · Recorrido a 390'), /"node scripts\/recorrido-usuario\.mjs --no-build --width=390 --etapa=prueba"/);
 });
 
 test('verificar: los pasos van de a uno, y las pantallas contra el tablero corren a la vez que el recorrido', async () => {

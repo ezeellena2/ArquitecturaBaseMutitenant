@@ -1,6 +1,6 @@
 export const meta = {
   name: 'verificar-etapa',
-  description: 'Verifica una etapa con el código listo (el segundo hito), sobre copias de su corte y sin worktrees ni ramas, mientras la siguiente se programa en main: a) prepara: lee su sección de verificación, escribe en main los casos del E2E, los pasos del recorrido y el JSON de la galería, y arma las copias; b) compila la copia y corre el contrato, el E2E real, la galería con las pantallas contra el tablero y el recorrido a 1440 y 390, cada paso entero una vez y de a uno por la fila pesada; c) arregla en main, por dueño; d) repite solo lo que tocan los arreglos; e) cierra: «verificada» o «verificación con fallos», con lo que falta',
+  description: 'Verifica una etapa con el código listo (el segundo hito), sobre copias de su corte y sin worktrees ni ramas, mientras la siguiente se programa en main: a) prepara: lee su sección de verificación, escribe en main los casos del E2E, los pasos del recorrido y el JSON de la galería, y arma las copias; b) compila la copia y corre el contrato, el E2E real, la galería con las pantallas contra el tablero y el recorrido de los pasos de la etapa a 1440 y 390, cada paso entero una vez y de a uno por la fila pesada; c) arregla en main, por dueño; d) repite solo lo que tocan los arreglos; e) cierra: «verificada» o «verificación con fallos», con lo que falta',
   whenToUse: 'Cuando una etapa llegó a «Código listo» con el conductor (etapa.js) y hay que verificarla, a la vez que se programa la siguiente. args: { plan | clave, corte?: { back, front }, topeCupo?: 85 }. Guía: docs/guides/conducir-una-etapa.md, «La verificación»',
   phases: [
     { title: 'Preparar', detail: 'la sección de verificación, sus casos escritos en main y las copias del corte' },
@@ -92,14 +92,14 @@ const PASOS = [
   {
     id: 'recorrido-1440',
     titulo: 'Recorrido a 1440',
-    corre: () => fila(COPIAS.front, 'node scripts/recorrido-usuario.mjs --no-build --width=1440'),
-    pasaSi: 'todas las comprobaciones están en verde (skill /recorrido). Lo que el script no automatiza, como el ingreso con Google o un WhatsApp real, va en aMano',
+    corre: () => fila(COPIAS.front, `node scripts/recorrido-usuario.mjs --no-build --width=1440 --etapa=${CLAVE}`),
+    pasaSi: 'todas las comprobaciones de los pasos de la etapa están en verde (skill /recorrido). Lo que el script no automatiza, como el ingreso con Google o un WhatsApp real, va en aMano',
   },
   {
     id: 'recorrido-390',
     titulo: 'Recorrido a 390',
-    corre: () => fila(COPIAS.front, 'node scripts/recorrido-usuario.mjs --no-build --width=390'),
-    pasaSi: 'todas las comprobaciones están en verde (skill /recorrido). Lo que el script no automatiza va en aMano',
+    corre: () => fila(COPIAS.front, `node scripts/recorrido-usuario.mjs --no-build --width=390 --etapa=${CLAVE}`),
+    pasaSi: 'todas las comprobaciones de los pasos de la etapa están en verde (skill /recorrido). Lo que el script no automatiza va en aMano',
   },
   {
     id: 'quitar-modulo',
@@ -280,7 +280,7 @@ ${L.seccion}
 
 De ahí escribís, en el front (${FRONT}), solo en scripts/ y con sus tests, sin tocar src/ (lo está programando la etapa siguiente):
 - los casos del E2E real: su script y su enganche en scripts/test-e2e-real.test.mjs, como los de Acciones del asistente (scripts/test-e2e-real-acciones.mjs);
-- los pasos del recorrido: su script y su enganche en scripts/recorrido-usuario.mjs, con su test, como scripts/recorrido-usuario-acciones.mjs;
+- los pasos del recorrido: su script y su enganche en scripts/recorrido-usuario.mjs, con su test, como scripts/recorrido-usuario-acciones.mjs. Sumá además la clave ${CLAVE} a stageJourneys, en el mismo archivo, con sus pasos y lo que necesitan antes si es más que la Dueña con su organización y el operador en Plataforma: la verificación corre solo los pasos de la etapa (--etapa=${CLAVE}), y el recorrido entero queda para la prueba integral del cierre del bloque (pedido del usuario del 2026-11-28);
 - el JSON de la galería${L.galeria ? ` (${L.galeria})` : ''}: los tableros que nombra la sección, como scripts/capturas/etapa-acciones-del-asistente.json. Un estado que necesita algo nuevo en src/ va a pending, con su reason.
 Si un caso del E2E necesita su preparación en el back, va solo en tools/ArquitecturaBaseMultitenant.RealE2ESetup. Lo que ya escribieron las tareas de la etapa o una verificación anterior se completa, sin rehacerlo: mirá git log --grep "Tarea: ${CLAVE}/" -- scripts/ en el front. Lo que pide un proveedor real, un teléfono o al usuario no se escribe: va en aMano.
 
@@ -383,7 +383,7 @@ ${arreglos.map((a) => `- ${a.repo}: ${a.commits.join(', ')}`).join('\n')}
 
 Traelos a las copias de la verificación (back ${COPIAS.back}, front ${COPIAS.front}) con git -C <copia> fetch -q origin y git -C <copia> cherry-pick <commits> de su repo, en orden y sin ramas: la copia sigue en detached HEAD. No traigas el HEAD de main: trae lo de la etapa siguiente. Si un cherry-pick choca, git cherry-pick --abort y decilo en motivo. Si un arreglo tocó el back, la copia del back se vuelve a compilar: ${fila(COPIAS.back, 'dotnet build ArquitecturaBaseMultitenant.slnx')}.
 
-Corré solo los pasos que esos arreglos tocan, según la skill .agents/skills/puerta/SKILL.md: un paso con fallos que un arreglo tocó se repite siempre; en el E2E y el recorrido, solo sus casos si el script lo permite; si un arreglo cambió una pantalla, sus casos de la galería (capturar-etapa.mjs --id <ids>) y nada más de ella. La suite completa de un repo se repite solo si un arreglo tocó autenticación, persistencia base o la composición de la app. Lo que no tocan los arreglos no se repite.
+Corré solo los pasos que esos arreglos tocan, según la skill .agents/skills/puerta/SKILL.md: un paso con fallos que un arreglo tocó se repite siempre; en el E2E, solo sus casos si el script lo permite; el recorrido, con el mismo --etapa=${CLAVE}, que ya corre solo los pasos de la etapa; si un arreglo cambió una pantalla, sus casos de la galería (capturar-etapa.mjs --id <ids>) y nada más de ella. La suite completa de un repo se repite solo si un arreglo tocó autenticación, persistencia base o la composición de la app. Lo que no tocan los arreglos no se repite.
 
 ${FILA}
 

@@ -48,7 +48,7 @@ Va con `clave` o con `plan` (su ruta, aunque ya esté retirado), y con `corte: {
    | Documentación | back | `node scripts/arneses/arnes.mjs realinear-docs --detectar` | auto, modelo y humano en 0, en los dos repos |
    | Estado de los documentos | back | `node scripts/arneses/arnes.mjs estado-docs --detectar` | auto, modelo y humano en 0 |
    | Galería (etapa) | front | `node scripts/capturar-etapa.mjs --casos scripts/capturas/etapa-<etapa>.json`, con la app en `http://localtest.me:5192` | solo las pantallas nuevas o cambiadas, cada una al lado de su tablero en `docs/design/capturas/etapa-<etapa>/`, comparadas contra él (puntos 10 y 13), y el usuario la mira |
-   | Recorrido de usuario (etapa) | front | `node scripts/recorrido-usuario.mjs --no-build --width=1440` y `--width=390` (ver la skill `/recorrido`) | todas las comprobaciones en verde |
+   | Recorrido de usuario (etapa) | front | en la verificación de una etapa, `node scripts/recorrido-usuario.mjs --no-build --width=1440 --etapa=<clave>` y `--width=390`, solo sus pasos; en la prueba integral del bloque, sin `--etapa`, entero (ver la skill `/recorrido`) | todas las comprobaciones en verde |
    | Quitar el módulo (etapa) | copia descartable | solo si la etapa trajo un módulo quitable nuevo, una sola vez y con la base vacía, según su guía (por ejemplo `docs/guides/quitar-formularios.md`) | núcleo, build, tests e ingreso en verde |
    | Commits que se pisan | los dos | contra el código del corte, que ningún commit del bloque haya deshecho lo de otro (en ArquitecturaBase uno armado sobre una copia vieja deshizo 34 archivos) | lo de cada tarea sigue en el código |
 
