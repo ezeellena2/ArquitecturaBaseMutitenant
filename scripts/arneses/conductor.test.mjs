@@ -156,6 +156,9 @@ test('conductor: una tarea con riesgo commitea como una sin riesgo, sin revisió
     assert.doesNotMatch(prompt, /NO commitees|lleva revisión adversarial/);
     assert.match(prompt, /la revisión adversarial antes del commit: eso cambió el 2026-11-26 y no se hace/, 'lo que el plan pide por tarea quedó sin efecto');
     assert.match(prompt, /Tampoco corrés el E2E real, la galería ni el recorrido/);
+    assert.match(prompt, /Antes de cada commit, revisá lo que programaste con las listas de los tres cazadores/, 'quien programa se revisa con los cazadores');
+    for (const lista of ['Lo que se rompe al usarlo', 'Entradas hostiles e ingreso', 'Volumen y escala']) assert.match(prompt, new RegExp(`«${lista}»:`));
+    assert.match(prompt, /El doble clic y los envíos repetidos/);
   }
   assert.equal(estadoDe(resultado, 'B1').estado, 'hecha');
   assert.deepEqual(estadoDe(resultado, 'B1').commits, ['c-B1']);

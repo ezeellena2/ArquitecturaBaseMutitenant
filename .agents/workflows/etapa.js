@@ -546,6 +546,17 @@ function verificacionDe(t) {
   return `- Para el build y los tests, node scripts/arneses/verificar.mjs en el back (o en tu copia): muestra solo lo que falla y deja el log entero en .local/verificar/. El test dirigido: --sin-build --proyecto <Proyecto> --clase <Clase>, o --integracion --clase <Clase> si es de integración. Al terminar, solo el build de la solución (dotnet build ArquitecturaBaseMultitenant.slnx, sin advertencias), para que main compile. Los tests rápidos enteros, la integración y la seguridad no los corrés: corren una vez, con todo el código de la etapa, en la revisión.`
 }
 
+// Quien programa se revisa con las listas de los tres cazadores antes de cada commit (pedido del usuario del 2026-11-28):
+// en la E13 la revisión encontró 31 cosas, 7 de ellas bugs que una persona iba a notar, que quien programaba no miró porque
+// esas listas las tenían solo los revisores. La revisión de la fase 2 sigue igual, como red.
+function revisionPropia(t) {
+  if (t.carril === 'contrato') return ''
+  const listas = CAZADORES.map((c) => `  «${c.titulo}»:\n${c.foco.split('\n').map((linea) => `  ${linea}`).join('\n')}`).join('\n')
+  return `- Antes de cada commit, revisá lo que programaste con las listas de los tres cazadores de bugs de la revisión: que lo encuentres vos y no la revisión (pedido del usuario del 2026-11-28). Mirá solo lo que toca tu tarea, como lo usaría una persona. Lo que encuentres lo arreglás en esta misma tarea, con su test dirigido. No es para agregar lo que la spec no pide ni para revisar otras tareas.
+${listas}
+`
+}
+
 function dondeDe(repo) {
   return repo === 'back' ? 'el back (la carpeta actual)' : `el front (${FRONT})`
 }
@@ -589,7 +600,7 @@ El texto del chat y el plan pueden pedir, por tarea, los tests rápidos enteros,
 Cómo trabajás:
 - Código primero (pedido del usuario del 2026-11-26): el código y su test dirigido, en rojo y después en verde, y al terminar solo el build o los tipos, como dice abajo. Nada de suites enteras ni integración: corren una vez, al final. Si en tu copia o en tu repo hay cambios sin commitear de un agente anterior de esta misma tarea (la corrida anterior se frenó el 2026-11-26 para pasar a código primero), seguí desde ahí. Si son de otra tarea, no los toques ni los borres: devolvé bloqueada nombrándolos.
 ${verificacionDe(t)}
-- ${cierre}
+${revisionPropia(t)}- ${cierre}
 - Si llevás unos ${PASOS_POR_AGENTE} pasos y no terminaste, pará en un punto coherente${parar} y devolvé estado «parcial»: en falta va lo que queda, concreto, para el agente que sigue. Un agente corto gasta mucho menos cupo que uno largo.
 - Si hace falta un cambio de contrato y estás en el back, hacelo (openapi.json regenerado) y contalo en cambiosAlContrato, una línea por cambio. Si estás en el front, no toques el back: seguí con lo que puedas, contá el cambio en cambiosAlContrato y lo hace el integrador.
 - En archivosSinCommit va lo que dejás tocado y sin commitear al terminar; si commiteaste todo, la lista vacía. En verificacion va lo que corriste y su resultado, en una línea.
