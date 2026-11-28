@@ -249,6 +249,8 @@ internal sealed class FormsContractContributor : IHttpContractContributor
             saved.AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Boolean };
         if (Property(schemas, "FormCatalogItemHttpInput", "fields") is { } delta)
         {
+            // Lo lee NormalizedJsonValuesJsonConverter, que limpia sus textos: el tipo se dice acá y no depende del conversor.
+            delta.Type = JsonSchemaType.Object | JsonSchemaType.Null;
             delta.AdditionalProperties = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Boolean | JsonSchemaType.Null };
             delta.MaxProperties = FormCatalogLimits.MaxStoredFields;
         }

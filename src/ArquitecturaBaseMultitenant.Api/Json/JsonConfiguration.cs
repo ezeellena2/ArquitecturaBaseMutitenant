@@ -40,13 +40,15 @@ public static class JsonConfiguration
                     continue;
                 }
 
-                // Una lista de textos (etiquetas, valores de una condición) limpia cada uno como un texto suelto.
+                // Una lista de textos (etiquetas, valores de una condición) limpia cada uno como un texto suelto, y un mapa de valores
+                // por identidad (los de los campos de una opción, E13), cada texto que trae.
                 property.CustomConverter = property.PropertyType switch
                 {
                     var type when type == typeof(string) => new NormalizedStringJsonConverter(),
                     var type when type == typeof(IReadOnlyList<string>) => new NormalizedStringListJsonConverter<IReadOnlyList<string>>(),
                     var type when type == typeof(IReadOnlyCollection<string>) =>
                         new NormalizedStringListJsonConverter<IReadOnlyCollection<string>>(),
+                    var type when type == typeof(IReadOnlyDictionary<Guid, JsonElement?>) => new NormalizedJsonValuesJsonConverter(),
                     _ => null,
                 };
             }

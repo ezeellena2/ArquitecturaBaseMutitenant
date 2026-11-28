@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -160,10 +161,10 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
     /// </summary>
     private static FormCatalogFileFieldCell FieldCell(FormCatalogField field, FormCatalogCell? cell, CultureProfile culture)
     {
-        if (cell is null || cell.IsBlank) return FormCatalogFileFieldCell.Blank;
-        var raw = TextOf(cell)!;
+        // Una celda que solo trae invisibles queda vacía, como una en blanco.
+        if (TextOf(cell) is not { } raw) return FormCatalogFileFieldCell.Blank;
         if (field.Type == FormCatalogFieldType.Catalog) return new FormCatalogFileFieldCell(raw, null);
-        if (cell.Number is null && cell.Date is null) return new FormCatalogFileFieldCell(raw, FormCatalogFieldValuePolicy.Read(field, cell.Text!, culture));
+        if (cell!.Number is null && cell.Date is null) return new FormCatalogFileFieldCell(raw, FormCatalogFieldValuePolicy.Read(field, raw, culture));
         // Un número o una fecha de Excel ya tienen su valor: sirven en un campo de su tipo o de texto, que guarda su texto canónico.
         var fits = field.Type == FormCatalogFieldType.Text
             || (cell.Number is not null && field.Type is FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber)
@@ -172,13 +173,17 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
             : FormCatalogFieldValue.Failed(FormCatalogFieldValueIssue.Invalid));
     }
 
-    /// <summary>El texto de una celda de código, texto o detalle: un número o una fecha de un XLSX, como su texto canónico.</summary>
+    /// <summary>
+    /// El texto de una celda: un número o una fecha de un XLSX, como su texto canónico, y un texto limpio como el que entra por la API
+    /// (<see cref="TextNormalizer.Clean"/>: sin espacios a los lados, en NFC y sin controles ni invisibles peligrosos), así un valor
+    /// copiado de una página con un zero-width space se compara igual que el escrito. <c>null</c> si queda vacía.
+    /// </summary>
     private static string? TextOf(FormCatalogCell? cell)
     {
         if (cell is null || cell.IsBlank) return null;
         if (cell.Number is { } number) return FormCatalogValueText.Number(number);
         if (cell.Date is { } date) return FormCatalogValueText.Date(date);
-        return cell.Text!.Trim();
+        return TextNormalizer.Clean(cell.Text);
     }
 
     private static FormCatalogFileValue CellValue(FormCatalogCell cell, FormCatalogValueType valueType, CultureCatalogEntry culture)

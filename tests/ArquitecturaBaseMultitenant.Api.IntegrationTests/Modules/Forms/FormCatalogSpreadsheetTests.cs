@@ -424,6 +424,32 @@ public sealed partial class FormCatalogSpreadsheetTests
         Assert.Equal("Nota", row.Fields[fields[5].Id].Value!.Canonical!.Value.GetString());
     }
 
+    /// <summary>
+    /// Una celda se limpia como un texto que entra por la API: un CUIT pegado con un zero-width space se lee igual que el escrito (así
+    /// «Único» lo compara), una que solo trae invisibles queda vacía, también en el código, y un control como el BEL se descarta.
+    /// </summary>
+    [Fact]
+    public async Task A_cell_is_cleaned_like_a_text_that_comes_through_the_api()
+    {
+        using var scope = new CultureScope("es-AR");
+        FormCatalogField[] fields = [Field("cuit", "CUIT", FormCatalogFieldType.Text, 0), Field("notas", "Notas", FormCatalogFieldType.Text, 1)];
+        var csv = Encoding.UTF8.GetBytes("Code;Text;CUIT;Notas\r\n"
+            + "A\u200B;Acme;20-12345678-9\u200B;\u200B\r\n"
+            + "\u200B;Cafe\u0301;a\u0007b;Nota");
+
+        var file = await new FormCatalogFileResolver(Spreadsheet, new JsonReferenceDataCatalog()).ResolveAsync("pegado.csv",
+            new MemoryStream(csv), FormCatalogValueType.Text, fields, Ct);
+
+        Assert.True(file.IsSuccess, file.IsFailure ? file.Error.Code : null);
+        var (first, second) = (file.Value.Rows[0], file.Value.Rows[1]);
+        Assert.Equal("A", first.Code);
+        Assert.Equal("20-12345678-9", first.Fields![fields[0].Id].Value!.Canonical!.Value.GetString());
+        Assert.Same(FormCatalogFileFieldCell.Blank, first.Fields[fields[1].Id]);
+        Assert.Null(second.Code);
+        Assert.Equal("Café".Normalize(), second.Text);
+        Assert.Equal("ab", second.Fields![fields[0].Id].Value!.Canonical!.Value.GetString());
+    }
+
     private static FormCatalogField Field(string key, string name, FormCatalogFieldType type, int position, Guid? source = null) =>
         new(Guid.CreateVersion7(), key, name, type, source, false, false, null, null, null, position, true);
 
