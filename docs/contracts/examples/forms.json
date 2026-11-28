@@ -1510,6 +1510,209 @@
       }
     },
     {
+      "name": "Guardar el título de WhatsApp con un campo",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}",
+      "status": 200,
+      "body": {
+        "version": 11,
+        "itemIdentityMap": [],
+        "fieldIdentityMap": []
+      }
+    },
+    {
+      "name": "Detalle con campos",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "name": "Proveedores",
+        "description": null,
+        "source": "Manual",
+        "valueType": "Text",
+        "filters": null,
+        "roles": null,
+        "companies": null,
+        "sample": null,
+        "isActive": true,
+        "usable": true,
+        "unusableReason": null,
+        "canManage": true,
+        "itemCounts": {
+          "total": 2,
+          "active": 2
+        },
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 11,
+        "fields": [
+          {
+            "id": "00000000-0000-4000-8000-000000000016",
+            "key": "cuit",
+            "name": "CUIT",
+            "type": "Text",
+            "sourceCatalogId": null,
+            "sourceCatalogName": null,
+            "required": true,
+            "unique": true,
+            "maxLength": null,
+            "min": null,
+            "max": null,
+            "isActive": true,
+            "valuesCount": 2
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000017",
+            "key": "plazo_de_pago",
+            "name": "Plazo de pago",
+            "type": "WholeNumber",
+            "sourceCatalogId": null,
+            "sourceCatalogName": null,
+            "required": false,
+            "unique": false,
+            "maxLength": null,
+            "min": null,
+            "max": null,
+            "isActive": true,
+            "valuesCount": 1
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "key": "zona",
+            "name": "Zona",
+            "type": "Text",
+            "sourceCatalogId": null,
+            "sourceCatalogName": null,
+            "required": false,
+            "unique": false,
+            "maxLength": null,
+            "min": null,
+            "max": null,
+            "isActive": true,
+            "valuesCount": 0
+          }
+        ],
+        "presentation": {
+          "title": [
+            "field:00000000-0000-4000-8000-000000000020"
+          ],
+          "description": [
+            "text"
+          ]
+        },
+        "presentationIssues": {
+          "count": 2,
+          "examples": [
+            {
+              "itemId": "00000000-0000-4000-8000-000000000018",
+              "text": "Acme",
+              "issue": "TitleEmpty"
+            },
+            {
+              "itemId": "00000000-0000-4000-8000-000000000019",
+              "text": "Delta",
+              "issue": "TitleEmpty"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Opciones con campos",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}/items",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000018",
+            "code": "P1",
+            "text": "Acme",
+            "detail": null,
+            "value": null,
+            "position": 0,
+            "isActive": true,
+            "textRepeated": false,
+            "fields": {
+              "00000000-0000-4000-8000-000000000016": "20-12345678-6",
+              "00000000-0000-4000-8000-000000000017": "30"
+            },
+            "presentationIssue": "TitleEmpty"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000019",
+            "code": "P2",
+            "text": "Delta",
+            "detail": null,
+            "value": null,
+            "position": 1,
+            "isActive": true,
+            "textRepeated": false,
+            "fields": {
+              "00000000-0000-4000-8000-000000000016": "30-71234567-1"
+            },
+            "presentationIssue": "TitleEmpty"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Opciones nombradas por su identidad",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}/items",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000019",
+            "code": "P2",
+            "text": "Delta",
+            "detail": null,
+            "value": null,
+            "position": 1,
+            "isActive": true,
+            "textRepeated": false,
+            "fields": {
+              "00000000-0000-4000-8000-000000000016": "30-71234567-1"
+            },
+            "presentationIssue": "TitleEmpty"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Opciones con más de 100 identidades",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}/items",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "ids": [
+            "Son demasiados de una vez. Guardá en partes."
+          ]
+        }
+      }
+    },
+    {
       "name": "Guardar un valor que no es del tipo del campo",
       "method": "PUT",
       "path": "/api/organization/forms/catalogs/{id}",
@@ -2366,7 +2569,7 @@
       "path": "/api/organization/forms/catalogs/{id}/imports",
       "status": 200,
       "body": {
-        "version": 11
+        "version": 12
       }
     },
     {

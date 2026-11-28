@@ -9,8 +9,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// <summary>
 /// Graba las respuestas de una corrida real en <c>docs/contracts/examples/&lt;archivo&gt;</c> (api-http, desde la E12), con la forma que
 /// valida el front con zod estricto: <c>{ "examples": [{ name, method, path, status, body? }] }</c>, con la ruta como la escribe
-/// openapi.json. Lo que cambia entre corridas queda fijo para que dos corridas graben lo mismo: cada id (también el que va en una clave)
-/// pasa a uno numerado por orden de aparición, cada fecha a una sola, cada <c>version</c> a un número por orden de aparición y el <c>traceId</c> a uno fijo.
+/// openapi.json. Lo que cambia entre corridas queda fijo para que dos corridas graben lo mismo: cada id (también el que va en una clave
+/// o dentro de un texto) pasa a uno numerado por orden de aparición, cada fecha a una sola, cada <c>version</c> a un número por orden de aparición y el <c>traceId</c> a uno fijo.
 /// </summary>
 internal sealed partial class ContractExampleRecorder(string fileName)
 {
@@ -90,6 +90,8 @@ internal sealed partial class ContractExampleRecorder(string fileName)
                 if (property == "traceId") return FixedTraceId;
                 if (Guid.TryParseExact(text, "D", out var id)) return Stable(id).ToString("D");
                 if (DateTimeShape().IsMatch(text)) return FixedDate;
+                // Un id dentro de un texto, como field:{id} de la presentación de un catálogo, sigue al mismo id estable.
+                text = GuidInText().Replace(text, match => Stable(Guid.ParseExact(match.Value, "D")).ToString("D"));
                 return _texts.Aggregate(text, (current, pair) => current.Replace(pair.From, pair.To, StringComparison.Ordinal));
             case JsonValue value when property == "version" && value.TryGetValue<long>(out var version):
                 if (!_versions.TryGetValue(version, out var stable)) _versions[version] = stable = _versions.Count + 1;

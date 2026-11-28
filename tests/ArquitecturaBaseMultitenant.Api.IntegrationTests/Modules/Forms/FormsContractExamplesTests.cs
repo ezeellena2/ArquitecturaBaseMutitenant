@@ -240,6 +240,17 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         var withZone = await PutAsync("Guardar un campo obligatorio y uno nuevo", suppliersId, SaveSuppliers(fields: KeptAnd(NewField("zona", "Zona", "Text"))));
         supplierVersion = withZone.GetProperty("version").GetUInt32();
         var zona = withZone.GetProperty("fieldIdentityMap")[0].GetProperty("fieldId").GetGuid();
+        // El detalle y las opciones con sus campos (B9): con solo la zona en el título de WhatsApp, el de las dos opciones queda
+        // vacío; e ids nombra las opciones que se quieren, como el combo de una fuente.
+        supplierVersion = (await PutAsync("Guardar el título de WhatsApp con un campo", suppliersId, SaveSuppliers(presentation: new
+        {
+            title = new[] { "field:" + zona.ToString("D") }, description = new[] { "text" },
+        }))).GetProperty("version").GetUInt32();
+        await GetAsync("Detalle con campos", WithId, $"{Root}/{suppliersId}");
+        await GetAsync("Opciones con campos", WithId + "/items", $"{Root}/{suppliersId}/items");
+        await GetAsync("Opciones nombradas por su identidad", WithId + "/items", $"{Root}/{suppliersId}/items?ids={supplierItems[1]:D}");
+        await GetAsync("Opciones con más de 100 identidades", WithId + "/items", $"{Root}/{suppliersId}/items?"
+            + string.Join('&', Enumerable.Range(0, FormCatalogLimits.MaxItemIds + 1).Select(_ => $"ids={Guid.NewGuid():D}")));
         await PutAsync("Guardar un valor que no es del tipo del campo", suppliersId,
             SaveSuppliers(items: new[] { Supplier(0, new() { [plazo.ToString()] = "treinta" }) }));
         await PutAsync("Guardar sin el valor de un campo obligatorio", suppliersId,

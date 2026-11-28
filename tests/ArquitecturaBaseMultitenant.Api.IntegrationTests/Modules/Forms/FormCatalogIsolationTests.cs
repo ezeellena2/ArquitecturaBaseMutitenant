@@ -104,6 +104,40 @@ public sealed class FormCatalogIsolationTests(ApiFactory factory)
         Assert.Empty(await MatchesAsync(null));
     }
 
+    /// <summary>
+    /// Lo de otra organización no existe en esta (E13): un campo con un catálogo ajeno como fuente se rechaza igual que uno con un
+    /// catálogo inventado, con <c>FieldInvalid</c> en el mismo campo, y <c>ids</c> que nombra opciones ajenas no trae ninguna.
+    /// </summary>
+    [Fact]
+    public async Task A_source_or_options_of_another_organization_are_rejected_as_missing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, tenantA) = await OrganizationAsync(ct);
+        var (_, tenantB) = await OrganizationAsync(ct);
+        await FormsTestData.EnableAsync(factory, tenantA);
+        await FormsTestData.EnableAsync(factory, tenantB);
+        var foreign = await FormsTestData.CreateManualAsync(factory, tenantB, "Zonas ajenas", ("N", "Norte"));
+        var own = await FormsTestData.CreateManualAsync(factory, tenantA, "Clientes", ("C", "Kiosco"));
+        var foreignItems = Value(await RunCatalogsAsync(tenantB, service => service.ListItemsAsync(foreign.Id,
+            new ListFormCatalogItemsRequest { Page = 1, PageSize = 10 }, ct)));
+
+        Task<Result<FormCatalogCreatedResponse>> CreateWithSource(Guid sourceId) => RunCatalogsAsync(tenantA, service => service.CreateAsync(
+            new CreateFormCatalogRequest("Con zona", null, FormCatalogSource.Manual, null, [], null, null, null,
+                [new FormCatalogFieldInput(null, "zona", null, "Zona", FormCatalogFieldType.Catalog, sourceId, false, false, null, null, null)]), ct));
+        var withForeign = await CreateWithSource(foreign.Id);
+        var withMissing = await CreateWithSource(Guid.NewGuid());
+        Assert.True(withForeign.IsFailure && withMissing.IsFailure);
+        Assert.Equal(FormCatalogErrors.FieldInvalidCode, withForeign.Error.Code);
+        Assert.Equal((withMissing.Error.Code, withMissing.Error.Type, withMissing.Error.Description), (withForeign.Error.Code, withForeign.Error.Type,
+            withForeign.Error.Description));
+        Assert.Equal(withMissing.Error.Metadata, withForeign.Error.Metadata);
+
+        var named = Value(await RunCatalogsAsync(tenantA, service => service.ListItemsAsync(own.Id,
+            new ListFormCatalogItemsRequest { Page = 1, PageSize = 10, Ids = [.. foreignItems.Items.Select(item => item.Id)] }, ct)));
+        Assert.Equal(0, named.TotalCount);
+        Assert.Empty(named.Items);
+    }
+
     [Fact]
     public async Task Contacts_come_from_the_channel_without_numbers_with_the_exact_total_past_200_and_their_tags_as_detail()
     {
