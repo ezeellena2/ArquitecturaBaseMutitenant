@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
@@ -8,6 +9,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// y cada error de negocio que documenta openapi.json en <c>x-error-codes</c> tienen su ejemplo en
 /// <c>docs/contracts/examples/forms.json</c>, que graba <c>FormsContractExamplesTests</c> y el front valida con zod estricto. Los
 /// errores del núcleo que dan todas las rutas igual (401, 403, el 404 del módulo apagado, la idempotencia y el 500) no piden ejemplo.
+/// Un error declarado con su campo que corta el validador (más de 20 campos, KAN-163) llega como <c>Validation.Failed</c> con su
+/// texto en ese campo: ese ejemplo también cuenta como el suyo.
 /// </summary>
 public sealed class FormsContractExamplesCoverageTests
 {
@@ -69,16 +72,48 @@ public sealed class FormsContractExamplesCoverageTests
         Assert.Empty(Missing(openApi.RootElement, both.RootElement));
     }
 
+    [Fact]
+    public void Guard_accepts_a_field_error_inside_a_validation_example_only_with_its_text_in_its_field()
+    {
+        using var openApi = JsonDocument.Parse("""
+            {"paths":{"/api/organization/forms/catalogs/{id}":{"put":{
+              "responses":{"400":{"content":{"application/problem+json":{}}}},
+              "x-error-codes":[
+                {"status":400,"code":"Forms.Catalog.TooManyFields","field":"fields","es":"Llegó a 20 campos.","en":"It reached 20 fields."},
+                {"status":400,"code":"Forms.Catalog.DuplicateCode","field":"items.{i}.code","es":"Ese código ya está.","en":"That code is taken."}]}}}}
+            """);
+        static JsonDocument Validation(string errors) => JsonDocument.Parse("""
+            {"examples":[{"method":"PUT","path":"/api/organization/forms/catalogs/{id}","status":400,
+              "body":{"code":"Validation.Failed","errors":
+            """ + errors + "}}]}");
+        const string TooMany = "PUT /api/organization/forms/catalogs/{id} 400 Forms.Catalog.TooManyFields";
+        const string Duplicate = "PUT /api/organization/forms/catalogs/{id} 400 Forms.Catalog.DuplicateCode";
+
+        using var both = Validation("""{"fields":["Llegó a 20 campos."],"items.3.code":["That code is taken."]}""");
+        using var otherText = Validation("""{"fields":["Revisá los campos marcados."],"items.3.code":["Ese código ya está."]}""");
+        using var otherField = Validation("""{"name":["Llegó a 20 campos."],"items.3.text":["Ese código ya está."]}""");
+
+        Assert.Empty(Missing(openApi.RootElement, both.RootElement));
+        Assert.Equal([TooMany], Missing(openApi.RootElement, otherText.RootElement));
+        Assert.Equal([TooMany, Duplicate], Missing(openApi.RootElement, otherField.RootElement));
+    }
+
     private static string[] Missing(JsonElement openApi, JsonElement examples)
     {
         var recorded = new HashSet<string>(StringComparer.Ordinal);
+        var validationTexts = new List<(string Response, string Field, string Text)>();
         foreach (var example in examples.GetProperty("examples").EnumerateArray())
         {
             var response = Key(example.GetProperty("method").GetString()!, example.GetProperty("path").GetString()!,
                 example.GetProperty("status").GetInt32(), null);
             recorded.Add(response);
-            if (example.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.Object && body.TryGetProperty("code", out var code))
-                recorded.Add(response + " " + code.GetString());
+            if (!example.TryGetProperty("body", out var body) || body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("code", out var code))
+                continue;
+            recorded.Add(response + " " + code.GetString());
+            if (code.GetString() == "Validation.Failed" && body.TryGetProperty("errors", out var fieldErrors) && fieldErrors.ValueKind == JsonValueKind.Object)
+                foreach (var field in fieldErrors.EnumerateObject().Where(field => field.Value.ValueKind == JsonValueKind.Array))
+                    validationTexts.AddRange(field.Value.EnumerateArray().Where(text => text.ValueKind == JsonValueKind.String)
+                        .Select(text => (response, field.Name, text.GetString()!)));
         }
         var missing = new List<string>();
         foreach (var path in openApi.GetProperty("paths").EnumerateObject().Where(path => path.Name.StartsWith(Prefix, StringComparison.Ordinal)))
@@ -98,10 +133,24 @@ public sealed class FormsContractExamplesCoverageTests
                     var code = error.GetProperty("code").GetString()!;
                     var key = Key(method, path.Name, error.GetProperty("status").GetInt32(), code);
                     if (!IsBusiness(code) || NotReachableYet.ContainsKey(code) || NotReachableYet.ContainsKey(key)) continue;
-                    if (!recorded.Contains(key) && !missing.Contains(key, StringComparer.Ordinal)) missing.Add(key);
+                    if (!recorded.Contains(key) && !InValidation(error, Key(method, path.Name, error.GetProperty("status").GetInt32(), null), validationTexts)
+                        && !missing.Contains(key, StringComparer.Ordinal)) missing.Add(key);
                 }
             }
         return [.. missing];
+    }
+
+    /// <summary>
+    /// Un error declarado con su campo está grabado si un <c>Validation.Failed</c> de esa ruta y ese status trae, en ese campo, el
+    /// texto declarado en es o en. Un <c>{i}</c> o <c>{fieldId}</c> del campo vale por cualquier segmento.
+    /// </summary>
+    private static bool InValidation(JsonElement error, string response, List<(string Response, string Field, string Text)> validationTexts)
+    {
+        if (!error.TryGetProperty("field", out var declared) || declared.ValueKind != JsonValueKind.String) return false;
+        var field = new Regex("^" + string.Join(@"\.", declared.GetString()!.Split('.')
+            .Select(part => part.StartsWith('{') && part.EndsWith('}') ? "[^.]+" : Regex.Escape(part))) + "$", RegexOptions.CultureInvariant);
+        string?[] texts = [error.TryGetProperty("es", out var es) ? es.GetString() : null, error.TryGetProperty("en", out var en) ? en.GetString() : null];
+        return validationTexts.Any(entry => entry.Response == response && field.IsMatch(entry.Field) && texts.Contains(entry.Text));
     }
 
     private static bool IsBusiness(string code) =>
