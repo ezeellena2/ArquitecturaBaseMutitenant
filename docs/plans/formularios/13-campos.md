@@ -1,6 +1,6 @@
 # E13 · Campos de los catálogos (spec)
 
-**Estado:** cerrado · se cerró el 2026-11-28 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-13-campos). Era la etapa 13 del bloque (decisiones 34, 78, 105, 111, 125 y 130): la parte de catálogo de lo que ArquitecturaBase llama E2, con los campos, sus valores, las columnas al importar y qué se ve en WhatsApp, con la vista previa del catálogo. Lo que vale hoy está en [Formularios](../../features/formularios.md#campos-de-un-catálogo); su plan se retiró al cerrar y queda en la historia de git.
+**Estado:** cerrado · código listo y verificada el 2026-11-28 ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)). Era la etapa 13 del bloque (decisiones 34, 78, 105, 111, 125 y 130): la parte de catálogo de lo que ArquitecturaBase llama E2, con los campos, sus valores, las columnas al importar y qué se ve en WhatsApp, con la vista previa del catálogo. Lo que vale hoy está en [Formularios](../../features/formularios.md#campos-de-un-catálogo); su plan se retiró al cerrar y queda en la historia de git.
 
 ## Qué leer
 
@@ -218,7 +218,7 @@ Cada punto lleva su test, escrito durante la etapa:
 
 ## Cómo se cierra
 
-Código listo el 2026-11-28, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Falta la verificación: el contrato, el E2E real, la galería y el recorrido, con lo que dice la [sección del backlog](../../backlog.md#verificación-de-la-etapa-13-campos). No hay prueba con Meta, porque la etapa no manda nada por WhatsApp. El recorrido prueba:
+Código listo el 2026-11-28, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). La verificación, el mismo día, está en la segunda tabla de abajo; lo que quedó, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-13-campos). No hay prueba con Meta, porque la etapa no manda nada por WhatsApp. El recorrido prueba:
 1. un catálogo «Proveedores» con CUIT, Zona (elegir del catálogo «Zonas») y Plazo de pago, cargados importando una planilla, y exportado de nuevo sin diferencias;
 2. la presentación con el CUIT en la descripción, vista en el teléfono al costado;
 3. dar de baja una zona: «Proveedores» se sigue guardando, importando y exportando, con el valor que tenía.
@@ -234,6 +234,16 @@ Código listo el 2026-11-28, con el conductor ([conducir una etapa](../../guides
 | Última revisión | sin hallazgos que arreglar ni que mandar al backlog |
 
 La revisión no dejó nada para el backlog.
+
+La verificación, el mismo día, sobre una copia del corte (`44b203e7` y `a474e1c9`):
+
+| Paso | Resultado |
+| --- | --- |
+| Build y contrato | verde |
+| E2E real | 49 de 49; los tres casos de arriba, también después de los arreglos |
+| Galería | 92 pantallas al lado de su tablero; un error real (el teléfono se rompía con un campo de fecha con valor) y 7 diferencias, arreglados en `4e929f77`, `b1c74dfd` y `767e95ad`; «Ordenar las opciones» a 320, en `eb7dcf92` |
+| Recorrido a 1440 | 139 de 139, después de arreglar E11-09 (`3eef4e4e`, de KAN-30) |
+| Recorrido a 390 | no llegó a los pasos de la etapa: se cortó en E11-09 y, después del arreglo, en B12B-12, que no es de esta etapa. El usuario la dio por cerrada con el código y los tests en verde |
 
 ### Lo que deja
 

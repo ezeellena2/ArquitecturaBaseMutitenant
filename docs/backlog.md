@@ -264,10 +264,8 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - **A mano:** un eco real desde la app del celular, cuando haya un número en coexistencia (la I1 de la 10). El ingreso con Google lo cubren los tests de integración.
 - **Para la I1 de la 10:** el eco real de la B10; los ajustes de despliegue están en la B7 de su [plan](plans/2026-10-16-etapa-10-despliegue.md).
 
-## Verificación de la etapa 13-campos
+## Para después de la etapa 13-campos
 
-Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). Viene del plan, que se retiró con el código listo del 2026-11-28; la spec es la [de la E13](plans/formularios/13-campos.md).
-
-- **E2E real:** los casos de «Cómo se cierra» de la spec, sumados a `F/scripts/test-e2e-real-forms.mjs` [E12].
-- **Recorrido:** `campos-de-un-catalogo`, sumado a `F/scripts/recorrido-usuario-forms.mjs` [E12].
-- **Galería** (`F/scripts/capturas/etapa-13.json`), a 1440, 390 y 320: los ocho tableros de la etapa y el diálogo de importar con las columnas de los campos al lado de `FRM-Catalogo-Importar`.
+- **Para probar en la prueba integral del bloque:** los tres pasos de Catálogos (FRM-01 a FRM-03) a 390 no corrieron en la verificación: el recorrido entero se cortó antes, en E11-09 y después en B12B-12. Con el recorrido por etapa alcanza `node scripts/recorrido-usuario.mjs --no-build --width=390 --etapa=13-campos`.
+- **B12B-12 a 390 («Una invitación en cada estado de entrega»):** se pasó de tiempo en un clic (`locator.click`, 30 s) en la repetición del 2026-11-28; a 1440 pasa. Mirarlo en la prueba integral del bloque, que corre el recorrido entero. Dónde: `F/scripts/recorrido-usuario-base12b.mjs`.
+- **Para probar a mano:** la entrega por Meta Cloud (estado delivered) de WhatsApp, y el CUIT en la descripción de WhatsApp (FRM-07) en un teléfono real. El E2E lo comprueba con el canal privado de Testing y el teléfono de la fixture.
