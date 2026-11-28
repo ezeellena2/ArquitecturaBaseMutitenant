@@ -213,7 +213,7 @@ public sealed class FormCatalogImportPolicyTests
         var centerOne = SourceOption("C1", "Centro");
         var centerTwo = SourceOption("C2", "Centro");
         var zona = Field("zona", "Zona", FormCatalogFieldType.Catalog, 0, source: Guid.CreateVersion7());
-        var options = new FormCatalogFieldOptions(new Dictionary<Guid, IReadOnlyList<FormCatalogStoredItemRow>>
+        var options = new FormCatalogFieldOptions(new Dictionary<Guid, IReadOnlyList<FormCatalogOptionRow>>
         {
             [zona.SourceCatalogId!.Value] = [north, south, centerOne, centerTwo],
         });
@@ -289,8 +289,8 @@ public sealed class FormCatalogImportPolicyTests
     private static FormCatalogFileFieldCell Typed(FormCatalogField field, string canonical) =>
         new(canonical, field.Check(JsonSerializer.SerializeToElement(canonical)));
 
-    private static FormCatalogStoredItemRow SourceOption(string code, string text, bool isActive = true) =>
-        new(Guid.CreateVersion7(), code, FormCatalogItem.NormalizeCode(code), text, null, null, 0, isActive);
+    private static FormCatalogOptionRow SourceOption(string code, string text, bool isActive = true) =>
+        new(Guid.CreateVersion7(), code, FormCatalogItem.NormalizeCode(code), text, 0, isActive);
 
     private static FormCatalogFileRow Row(int row, string? code, string? text, string? detail,
         params (FormCatalogField Field, FormCatalogFileFieldCell Cell)[] cells) =>

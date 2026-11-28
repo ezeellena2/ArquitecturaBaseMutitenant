@@ -35,7 +35,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormCatalogActionSource(
     IFormCatalogReader catalogs,
     IEnumerable<IValidator<UpdateFormCatalogRequest>> updateValidators,
-    FormCatalogFieldValuePolicy fieldValues) : IAssistantActionSource
+    FormCatalogFieldOptionPolicy fieldOptions) : IAssistantActionSource
 {
     internal const string OptionsField = "options";
     internal const string CodeField = "code";
@@ -230,7 +230,7 @@ internal sealed class FormCatalogActionSource(
             }
         }
         if (options.Count == 0) return Result.Success();
-        var accepted = await fieldValues.CheckOptionsAsync([.. options.Select(option => option.Value)], cancellationToken);
+        var accepted = await fieldOptions.CheckAsync([.. options.Select(option => option.Value)], cancellationToken);
         for (var index = 0; index < options.Count; index++)
             if (!accepted[index]) return Invalid(options[index].Path, FormCatalogErrors.FieldValueInvalidCode);
         return Result.Success();

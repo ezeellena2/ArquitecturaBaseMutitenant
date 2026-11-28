@@ -17,8 +17,9 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 /// <summary>
 /// Cambiar el tipo o las reglas de un campo guardado (E13, B5): las conversiones (a texto, el texto que se ve: el de la opción fuente,
 /// aunque esté dada de baja, «Sí» o «No», y el número y la fecha en la cultura; desde texto, leído con la cultura del pedido, sin lo
-/// que se lee de dos formas); lo que no entra, con las primeras 50 opciones en orden de posición e <c>invalidCount</c>, sin escribir
-/// ninguna; y obligatorio y único sobre las opciones activas, con lo que manda el mismo guardado.
+/// que se lee de dos formas); lo que no entra, con las primeras 50 opciones en orden de posición e <c>invalidCount</c>; y obligatorio y
+/// único sobre las opciones activas, con lo que manda el mismo guardado. La política decide sin escribir: devuelve lo convertido, que
+/// la prueba deja en las opciones como lo hace <see cref="FormCatalogFieldEditor"/>.
 /// </summary>
 public sealed class FormCatalogFieldChangePolicyTests
 {
@@ -150,6 +151,23 @@ public sealed class FormCatalogFieldChangePolicyTests
         Assert.Equal(($"items.1.fields.{setup.FieldId}", "Ya lo tiene la opción 3."), Single(duplicate.Error));
     }
 
+    /// <summary>Es una política: decide sin tocar ninguna opción, y lo convertido, solo de las que cambian, lo escribe el editor.</summary>
+    [Fact]
+    public async Task Deciding_a_conversion_writes_no_option_and_returns_only_the_values_that_change()
+    {
+        var setup = Catalog(FormCatalogFieldType.Text, Json("1500"), Json("27/09/2026"), Json(""), null);
+
+        var decided = await setup.DecideAsync("es-AR", Field(setup, FormCatalogFieldType.Date),
+            changes: new([setup.Edit(0, Json("2026-01-02"))], [], null, []));
+
+        Assert.True(decided.IsSuccess, decided.IsFailure ? decided.Error.Code : null);
+        Assert.Equal(0, setup.Writes);
+        // La que trae su valor en el pedido no se convierte, y la que no tiene valor no cambia.
+        Assert.Equal(new[] { setup.Items[1].Id, setup.Items[2].Id }.Order(), decided.Value.ByItem.Keys.Order());
+        Assert.Equal("2026-09-27", decided.Value.ByItem[setup.Items[1].Id]["dato"]?.GetString());
+        Assert.Null(decided.Value.ByItem[setup.Items[2].Id]["dato"]);
+    }
+
     [Fact]
     public async Task A_change_that_every_option_admits_writes_only_the_options_whose_value_changes()
     {
@@ -231,8 +249,19 @@ public sealed class FormCatalogFieldChangePolicyTests
         /// <summary>La opción dada de baja en el pedido, sin tocar sus valores.</summary>
         public FormCatalogItemInput Deactivate(int index) => new(items[index].Id, null, items[index].Code, items[index].Text, null, null, false);
 
-        /// <summary>Cambia el campo en el catálogo como lo hace el editor y le pasa a la política lo que había antes.</summary>
+        /// <summary>Cambia el campo, le pide la decisión a la política y deja lo convertido en las opciones, como el editor.</summary>
         public async Task<Result> ChangeAsync(string culture, FormCatalogFieldDraft field, FormCatalogItemChanges? changes = null)
+        {
+            var decided = await DecideAsync(culture, field, changes);
+            if (decided.IsFailure) return decided.Error;
+            foreach (var item in items.Where(item => decided.Value.ByItem.ContainsKey(item.Id)))
+                item.ReplaceFieldValues(decided.Value.ByItem[item.Id]);
+            return Result.Success();
+        }
+
+        /// <summary>Cambia el campo en el catálogo como lo hace el editor y le pasa a la política lo que había antes.</summary>
+        public async Task<Result<FormCatalogFieldConversions>> DecideAsync(string culture, FormCatalogFieldDraft field,
+            FormCatalogItemChanges? changes = null)
         {
             var before = catalog.ReadFields();
             var changed = catalog.ChangeFields([field], name => name);
@@ -242,8 +271,9 @@ public sealed class FormCatalogFieldChangePolicyTests
             try
             {
                 var formatter = Formatter();
-                var policy = new FormCatalogFieldChangePolicy(_store, _store, new FormCatalogFieldValuePolicy(formatter, _store), formatter);
-                return await policy.ApplyAsync(catalog, before, changes ?? NoItems, Ct);
+                var policy = new FormCatalogFieldChangePolicy(_store, new FormCatalogFieldValuePolicy(formatter),
+                    new FormCatalogFieldOptionPolicy(_store), formatter);
+                return await policy.DecideAsync(catalog, before, changes ?? NoItems, Ct);
             }
             finally
             {
@@ -255,13 +285,13 @@ public sealed class FormCatalogFieldChangePolicyTests
         }
     }
 
-    /// <summary>Las opciones del catálogo y de las fuentes («Zonas», con Norte activa y Sur dada de baja, y «Otro»), como las leen el lector y el repositorio.</summary>
-    private sealed class Store(FormCatalog catalog, List<FormCatalogItem> items) : IFormCatalogReader, IFormCatalogRepository
+    /// <summary>Las opciones del catálogo y de las fuentes («Zonas», con Norte activa y Sur dada de baja, y «Otro»), como las lee el lector.</summary>
+    private sealed class Store(FormCatalog catalog, List<FormCatalogItem> items) : IFormCatalogReader
     {
-        private readonly FormCatalogStoredItemRow[] _zones =
+        private readonly FormCatalogOptionRow[] _zones =
         [
-            new(North, "NOR", "NOR", "Norte", null, null, 0, true),
-            new(South, "SUR", "SUR", "Sur", null, null, 1, false),
+            new(North, "NOR", "NOR", "Norte", 0, true),
+            new(South, "SUR", "SUR", "Sur", 1, false),
         ];
 
         public int BatchReads { get; private set; }
@@ -278,11 +308,13 @@ public sealed class FormCatalogFieldChangePolicyTests
                     item.IsActive, item.FieldValuesJson))]);
         }
 
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>(catalogId == Zones ? [.. _zones.Where(row => itemIds.Contains(row.Id))] : []);
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FormCatalogOptionRow>>(catalogId == Zones ? [.. _zones.Where(row => optionIds.Contains(row.Id))] : []);
 
-        public Task<IReadOnlyList<FormCatalogItem>> ListItemsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<FormCatalogItem>>([.. items.Where(item => itemIds.Contains(item.Id))]);
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<FormCatalogFilterCountsResponse> CountFiltersAsync(CancellationToken ct) => throw new NotSupportedException();
@@ -301,22 +333,5 @@ public sealed class FormCatalogFieldChangePolicyTests
             CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<FormCatalogItemCandidateRow>> ListItemCandidatesAsync(Guid catalogId, IReadOnlyCollection<string> searches,
             int perSearch, CancellationToken ct) => throw new NotSupportedException();
-        public Task LockAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task<FormCatalog?> GetByIdAsync(Guid catalogId, uint expectedVersion, CancellationToken ct) => throw new NotSupportedException();
-        Task<IReadOnlyList<FormCatalogItem>> IFormCatalogRepository.ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,
-            CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItem>> ListActiveItemsByFieldValuesAsync(Guid catalogId, string key, IReadOnlyCollection<string> upperValues,
-            CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> IsFieldSourceAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<Guid>> ListItemsUsedByOptionsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItem>> ListAllItemsAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> CountItemsAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int?> FindLastPositionAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public void Add(FormCatalog catalog) => throw new NotSupportedException();
-        public void Add(FormCatalogItem item) => throw new NotSupportedException();
-        public void MarkUpdated(FormCatalog catalog) => throw new NotSupportedException();
-        public void Remove(FormCatalogItem item) => throw new NotSupportedException();
     }
 }

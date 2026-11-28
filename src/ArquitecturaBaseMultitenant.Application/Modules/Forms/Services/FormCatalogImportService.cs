@@ -193,9 +193,12 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
         return catalog;
     }
 
-    /// <summary>Los campos activos del catálogo, en su orden: los que suman columnas al importar, a la plantilla y a la exportación.</summary>
+    /// <summary>
+    /// Los campos activos del catálogo, en su orden: los que suman columnas al importar, a la plantilla y a la exportación. Se leen sin
+    /// contar los valores de cada clave, que recorrería todas las opciones para tirar la cuenta.
+    /// </summary>
     private async Task<IReadOnlyList<FormCatalogField>> ActiveFieldsAsync(Guid catalogId, CancellationToken ct) =>
-        await reader.FindFieldsAsync(catalogId, ct) is { } stored ? ActiveFields(FormCatalogField.ListFromJson(stored.FieldsJson)) : [];
+        await reader.FindPresentationAsync(catalogId, ct) is { } stored ? ActiveFields(FormCatalogField.ListFromJson(stored.FieldsJson)) : [];
 
     private static List<FormCatalogField> ActiveFields(IEnumerable<FormCatalogField> fields) =>
         [.. fields.Where(field => field.IsActive).OrderBy(field => field.Position)];
@@ -218,14 +221,31 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
             (field, value) => values.TextOf(field, value, culture, optionId => options.TextOf(field.SourceCatalogId, optionId)));
     }
 
-    /// <summary>Todas las opciones de cada fuente de los campos «De un catálogo», activas y dadas de baja, leídas en lotes.</summary>
+    /// <summary>
+    /// Todas las opciones de cada fuente de los campos «De un catálogo», activas y dadas de baja, leídas en lotes y sin los valores de
+    /// sus propios campos: para resolver o exportar una celda alcanzan su identidad, su código, su texto y su estado.
+    /// </summary>
     private async Task<FormCatalogFieldOptions> OptionsAsync(IReadOnlyList<FormCatalogField> fields, CancellationToken ct)
     {
         var sources = fields.Where(field => field.Type == FormCatalogFieldType.Catalog).Select(field => field.SourceCatalogId)
             .OfType<Guid>().Distinct().ToList();
         if (sources.Count == 0) return FormCatalogFieldOptions.None;
-        var options = new Dictionary<Guid, IReadOnlyList<FormCatalogStoredItemRow>>();
-        foreach (var sourceId in sources) options[sourceId] = await ReadAllAsync(sourceId, ct);
+        var options = new Dictionary<Guid, IReadOnlyList<FormCatalogOptionRow>>();
+        foreach (var sourceId in sources)
+        {
+            var all = new List<FormCatalogOptionRow>();
+            int? after = null;
+            while (true)
+            {
+                var batch = await reader.ListOptionBatchAsync(sourceId, after, BatchSize, ct);
+                all.AddRange(batch);
+                if (batch.Count < BatchSize) break;
+                after = batch[^1].Position;
+            }
+
+            options[sourceId] = all;
+        }
+
         return new FormCatalogFieldOptions(options);
     }
 

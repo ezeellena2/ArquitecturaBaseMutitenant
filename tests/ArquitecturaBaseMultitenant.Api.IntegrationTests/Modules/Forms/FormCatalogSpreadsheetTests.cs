@@ -346,7 +346,7 @@ public sealed partial class FormCatalogSpreadsheetTests
         var profile = await new CultureProfiles(cultures).LoadAsync(culture, Ct);
         var sourceId = Guid.CreateVersion7();
         var (north, south, centerOne, centerTwo) = (Option("N", "Norte", false), Option("S", "Sur"), Option("C1", "Centro"), Option("C2", "Centro"));
-        var options = new FormCatalogFieldOptions(new Dictionary<Guid, IReadOnlyList<FormCatalogStoredItemRow>>
+        var options = new FormCatalogFieldOptions(new Dictionary<Guid, IReadOnlyList<FormCatalogOptionRow>>
         {
             [sourceId] = [north, south, centerOne, centerTwo],
         });
@@ -453,8 +453,8 @@ public sealed partial class FormCatalogSpreadsheetTests
     private static FormCatalogField Field(string key, string name, FormCatalogFieldType type, int position, Guid? source = null) =>
         new(Guid.CreateVersion7(), key, name, type, source, false, false, null, null, null, position, true);
 
-    private static FormCatalogStoredItemRow Option(string code, string text, bool isActive = true) =>
-        new(Guid.CreateVersion7(), code, FormCatalogItem.NormalizeCode(code), text, null, null, 0, isActive);
+    private static FormCatalogOptionRow Option(string code, string text, bool isActive = true) =>
+        new(Guid.CreateVersion7(), code, FormCatalogItem.NormalizeCode(code), text, 0, isActive);
 
     private static FormCatalogStoredItemRow Item(string code, string text, int position, string? value, string fields) =>
         new(Guid.CreateVersion7(), code, FormCatalogItem.NormalizeCode(code), text, null, value, position, true, fields);

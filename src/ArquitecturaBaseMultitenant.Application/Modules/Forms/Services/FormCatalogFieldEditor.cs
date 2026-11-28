@@ -14,14 +14,18 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// presentación si vinieron, y el delta de valores de cada opción nueva o cambiada, por la identidad del campo (ausente conserva y
 /// <c>null</c> limpia). La regla de cada valor es <see cref="FormCatalogField.Check"/>, con el mensaje de
 /// <see cref="FormCatalogFieldValuePolicy"/>; una fuente nueva tiene que ser un catálogo a mano activo de la organización, y un valor
-/// único se compara con las opciones activas que quedan. Cambiar el tipo, la fuente o una regla de un campo guardado lo comprueba
-/// contra todas las opciones <see cref="FormCatalogFieldChangePolicy"/>. Quitar un campo con valores pide su confirmación, y protege
+/// único se compara con las opciones activas que quedan. Cambiar el tipo, la fuente o una regla de un campo guardado lo decide contra
+/// todas las opciones <see cref="FormCatalogFieldChangePolicy"/>, y este editor escribe lo convertido. Quitar un campo con valores pide
+/// su confirmación, y protege
 /// lo que usan otros catálogos: una opción que es valor de un campo activo de otro no se borra, y un catálogo que es fuente de campos
 /// activos no se da de baja. Un error de cualquier paso revierte todo el guardado.
 /// </summary>
 internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, IFormCatalogReader reader, FormCatalogFieldValuePolicy values,
-    FormCatalogFieldChangePolicy changes)
+    FormCatalogFieldOptionPolicy options, FormCatalogFieldChangePolicy changes)
 {
+    /// <summary>Las opciones que se cargan juntas para escribir lo convertido.</summary>
+    internal const int ItemsPerWrite = 500;
+
     private static readonly IReadOnlyDictionary<Guid, JsonElement?> NoDelta = new Dictionary<Guid, JsonElement?>();
 
     /// <summary>Los catálogos que nombra el pedido como fuente de un campo: se bloquean junto con el catálogo.</summary>
@@ -77,7 +81,7 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         if (active.Count == 0 && changed.All(entry => inputs[entry.Index].Fields is not { Count: > 0 })) return Result.Success();
 
         DisplayFormatContext? culture = null;
-        var options = new List<FormCatalogFieldOptionValue>();
+        var optionValues = new List<FormCatalogFieldOptionValue>();
         var owners = new List<(int Index, FormCatalogField Field)>();
         foreach (var (index, item) in changed)
         {
@@ -90,7 +94,7 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
                 var checkedValue = field.Check(value ?? default);
                 if (checkedValue.Issue is { } issue) return values.ErrorOf(index, field, issue, culture ??= await values.CultureAsync(ct));
                 if (field.Type != FormCatalogFieldType.Catalog || checkedValue.Canonical is not { } canonical) continue;
-                options.Add(new FormCatalogFieldOptionValue(field, Guid.Parse(canonical.GetString()!), StoredOption(before, field.Key)));
+                optionValues.Add(new FormCatalogFieldOptionValue(field, Guid.Parse(canonical.GetString()!), StoredOption(before, field.Key)));
                 owners.Add((index, field));
             }
 
@@ -98,8 +102,8 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
             if (set.IsFailure) return set.Error;
         }
 
-        if (options.Count == 0) return Result.Success();
-        var accepted = await values.CheckOptionsAsync(options, ct);
+        if (optionValues.Count == 0) return Result.Success();
+        var accepted = await options.CheckAsync(optionValues, ct);
         for (var position = 0; position < accepted.Count; position++)
         {
             if (accepted[position]) continue;
@@ -190,12 +194,21 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         if (active.IsFailure) return active.Error;
         var removals = await CheckRemovalsAsync(catalog.Id, before, fields, confirmedRemovals, culture, ct);
         if (removals.IsFailure) return removals.Error;
-        var converted = await changes.ApplyAsync(catalog, before, items, ct);
+        var converted = await changes.DecideAsync(catalog, before, items, ct);
         if (converted.IsFailure) return converted.Error;
+        await WriteConversionsAsync(catalog.Id, converted.Value, ct);
         var identities = new List<FormCatalogFieldIdentity>();
         for (var index = 0; index < fields.Count; index++)
             if (fields[index].Id is null) identities.Add(new FormCatalogFieldIdentity(fields[index].LocalId!, active.Value[index].Id));
         return Result.Success<IReadOnlyList<FormCatalogFieldIdentity>>(identities);
+    }
+
+    /// <summary>Deja los valores convertidos en las opciones que cambian, cargándolas en lotes; las demás no se tocan ni se auditan.</summary>
+    private async Task WriteConversionsAsync(Guid catalogId, FormCatalogFieldConversions conversions, CancellationToken ct)
+    {
+        foreach (var ids in conversions.ByItem.Keys.Chunk(ItemsPerWrite))
+            foreach (var item in await repository.ListItemsAsync(catalogId, ids, ct))
+                item.ReplaceFieldValues(conversions.ByItem[item.Id]);
     }
 
     /// <summary>

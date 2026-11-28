@@ -50,6 +50,18 @@ public interface IFormCatalogReader
     /// <summary>Las opciones del catálogo con esos ids, sin las de otro: lo que vuelve a leer una propuesta guardada (ADR 0068 §9).</summary>
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
 
+    /// <summary>
+    /// Las opciones de una fuente con esos ids, activas y dadas de baja, sin su detalle ni los valores de sus campos: lo que resuelve,
+    /// muestra u ordena el valor de un campo «De un catálogo» (E13).
+    /// </summary>
+    Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds, CancellationToken ct);
+
+    /// <summary>
+    /// Un lote de las opciones de una fuente, activas y dadas de baja, por posición y después de <paramref name="afterPosition"/>, sin
+    /// su detalle ni los valores de sus campos: lo que importa y exporta un campo «De un catálogo» (E13).
+    /// </summary>
+    Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct);
+
     /// <summary>Las opciones del catálogo que tienen guardado alguno de esos códigos normalizados: lo que revisa lo pegado.</summary>
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,
         CancellationToken ct);

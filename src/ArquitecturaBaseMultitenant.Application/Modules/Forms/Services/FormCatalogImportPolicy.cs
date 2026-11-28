@@ -334,13 +334,13 @@ internal sealed class FormCatalogFieldOptions
 {
     private readonly Dictionary<Guid, Source> _sources;
 
-    public FormCatalogFieldOptions(IReadOnlyDictionary<Guid, IReadOnlyList<FormCatalogStoredItemRow>> optionsBySource)
+    public FormCatalogFieldOptions(IReadOnlyDictionary<Guid, IReadOnlyList<FormCatalogOptionRow>> optionsBySource)
     {
         ArgumentNullException.ThrowIfNull(optionsBySource);
         _sources = optionsBySource.ToDictionary(entry => entry.Key, entry => new Source(entry.Value));
     }
 
-    public static FormCatalogFieldOptions None { get; } = new(new Dictionary<Guid, IReadOnlyList<FormCatalogStoredItemRow>>());
+    public static FormCatalogFieldOptions None { get; } = new(new Dictionary<Guid, IReadOnlyList<FormCatalogOptionRow>>());
 
     /// <summary>La opción que nombra <paramref name="raw"/> en la fuente del campo, como valor canónico, o por qué no sirve.</summary>
     /// <param name="field">Un campo «De un catálogo».</param>
@@ -378,17 +378,17 @@ internal sealed class FormCatalogFieldOptions
 
     public override string ToString() => nameof(FormCatalogFieldOptions);
 
-    private sealed class Source(IReadOnlyList<FormCatalogStoredItemRow> options)
+    private sealed class Source(IReadOnlyList<FormCatalogOptionRow> options)
     {
-        public Dictionary<Guid, FormCatalogStoredItemRow> ById { get; } = options.ToDictionary(option => option.Id);
-        private Dictionary<string, FormCatalogStoredItemRow> ByCode { get; } =
+        public Dictionary<Guid, FormCatalogOptionRow> ById { get; } = options.ToDictionary(option => option.Id);
+        private Dictionary<string, FormCatalogOptionRow> ByCode { get; } =
             options.GroupBy(option => option.CodeNormalized, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-        private Dictionary<string, List<FormCatalogStoredItemRow>> ByText { get; } =
+        private Dictionary<string, List<FormCatalogOptionRow>> ByText { get; } =
             options.GroupBy(option => FormCatalogItem.NormalizeCode(option.Text), StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal);
 
         /// <summary>Si el texto nombra esa opción: su identidad, su código o su texto.</summary>
-        public static bool Names(FormCatalogStoredItemRow option, string text, Guid? id)
+        public static bool Names(FormCatalogOptionRow option, string text, Guid? id)
         {
             if (id == option.Id) return true;
             var key = FormCatalogItem.NormalizeCode(text);
@@ -396,7 +396,7 @@ internal sealed class FormCatalogFieldOptions
         }
 
         /// <summary>La opción que nombra el texto: por su identidad, por su código o por un texto que tiene una sola activa.</summary>
-        public FormCatalogStoredItemRow? Find(string text, Guid? id)
+        public FormCatalogOptionRow? Find(string text, Guid? id)
         {
             if (id is { } optionId && ById.TryGetValue(optionId, out var byId)) return byId;
             var key = FormCatalogItem.NormalizeCode(text);
@@ -406,7 +406,7 @@ internal sealed class FormCatalogFieldOptions
         }
 
         /// <summary>Si otra opción activa tiene el mismo texto.</summary>
-        public bool TextIsShared(FormCatalogStoredItemRow option) =>
+        public bool TextIsShared(FormCatalogOptionRow option) =>
             ByText.GetValueOrDefault(FormCatalogItem.NormalizeCode(option.Text))?.Any(other => other.Id != option.Id && other.IsActive) == true;
     }
 

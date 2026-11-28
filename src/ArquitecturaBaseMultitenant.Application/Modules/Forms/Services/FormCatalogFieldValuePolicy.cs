@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -15,17 +14,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <list type="bullet">
 /// <item>lo que escribe una persona (una celda, o el texto guardado que cambia de tipo) se lee con la cultura del pedido, como el
 /// valor de la E12 (C9): lo que se lee de dos formas, como «1.500» en español, no se lee;</item>
-/// <item>un valor nuevo de «De un catálogo» pide una opción activa de su fuente, y el guardado que apunta a una dada de baja se
-/// conserva sin volver a leerlo (lección 1);</item>
+/// <item>lo que se ve de un valor guardado, también el número y la fecha canónicos de un catálogo tipado y de los límites de un campo,
+/// en la cultura del pedido (<see cref="NumberOrDateText"/>, la única pieza que los convierte);</item>
 /// <item>el mensaje de un valor que no sirve: el de su tipo, como en la E12, o su largo o su rango, en la cultura del pedido.</item>
 /// </list>
-/// Que un valor único no se repita lo decide quien guarda, con todas las opciones activas.
+/// Si un valor de «De un catálogo» es una opción activa de su fuente lo decide <see cref="FormCatalogFieldOptionPolicy"/>, y que un
+/// valor único no se repita, quien guarda, con todas las opciones activas.
 /// </summary>
-internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IFormCatalogReader catalogs)
+internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter)
 {
-    /// <summary>Las opciones de una fuente que se leen por consulta.</summary>
-    private const int OptionsPerRead = 1_000;
-
     /// <summary>La cultura del pedido, una vez por pedido: con ella se lee lo que escribe una persona y se arma el mensaje.</summary>
     public Task<DisplayFormatContext> CultureAsync(CancellationToken ct) =>
         formatter.CreateForCurrentCultureAsync(TimeZoneInfo.Utc.Id, ct);
@@ -54,13 +51,7 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IF
         switch (field.Type)
         {
             case FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber or FormCatalogFieldType.Date:
-                var valueType = field.Type switch
-                {
-                    FormCatalogFieldType.WholeNumber => FormCatalogValueType.WholeNumber,
-                    FormCatalogFieldType.DecimalNumber => FormCatalogValueType.DecimalNumber,
-                    _ => FormCatalogValueType.Date,
-                };
-                var read = FormCatalogFileResolver.ReadValue(trimmed, valueType, culture.Entry);
+                var read = FormCatalogFileResolver.ReadValue(trimmed, ValueTypeOf(field.Type), culture.Entry);
                 if (read.Canonical is { } canonical) return field.Check(JsonSerializer.SerializeToElement(canonical));
                 return FormCatalogFieldValue.Failed(read.ErrorCode == FormCatalogImportErrors.ValueAmbiguousCode
                     ? FormCatalogFieldValueIssue.Ambiguous : FormCatalogFieldValueIssue.Invalid);
@@ -70,35 +61,6 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IF
             default:
                 return field.Check(JsonSerializer.SerializeToElement(trimmed));
         }
-    }
-
-    /// <summary>
-    /// Si cada valor de «De un catálogo» sirve, en el mismo orden: el que ya estaba guardado se conserva aunque su opción esté dada
-    /// de baja, y uno nuevo tiene que ser una opción activa de la fuente de su campo. Las opciones se leen de una vez por fuente.
-    /// </summary>
-    public async Task<IReadOnlyList<bool>> CheckOptionsAsync(IReadOnlyList<FormCatalogFieldOptionValue> values, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(values);
-        var accepted = new bool[values.Count];
-        var pending = new List<int>();
-        for (var index = 0; index < values.Count; index++)
-        {
-            var value = values[index];
-            if (value.Field.Type != FormCatalogFieldType.Catalog || value.Field.SourceCatalogId is null)
-                throw new InvalidOperationException("The field doesn't take its values from a catalog.");
-            if (value.OptionId == value.StoredOptionId) accepted[index] = true;
-            else pending.Add(index);
-        }
-
-        foreach (var source in pending.GroupBy(index => values[index].Field.SourceCatalogId!.Value))
-        {
-            var active = new HashSet<Guid>();
-            foreach (var ids in source.Select(index => values[index].OptionId).Distinct().Chunk(OptionsPerRead))
-                active.UnionWith((await catalogs.ListItemsByIdsAsync(source.Key, ids, ct)).Where(option => option.IsActive).Select(option => option.Id));
-            foreach (var index in source) accepted[index] = active.Contains(values[index].OptionId);
-        }
-
-        return accepted;
     }
 
     /// <summary>
@@ -117,18 +79,32 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IF
                 return value.GetString();
             case FormCatalogFieldType.YesNo when value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 return YesOrNoText(value.GetBoolean(), culture);
-            case FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber when value.ValueKind == JsonValueKind.String
-                && decimal.TryParse(value.GetString(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number):
-                var canonical = value.GetString()!;
-                var point = canonical.IndexOf('.', StringComparison.Ordinal);
-                return formatter.FormatDecimal(number, point < 0 ? 0 : canonical.Length - point - 1, culture);
-            case FormCatalogFieldType.Date when value.ValueKind == JsonValueKind.String && FormCatalogValueText.TryParseDate(value.GetString()!, out var date):
-                return formatter.FormatDate(date, culture);
+            case FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber or FormCatalogFieldType.Date
+                when value.ValueKind == JsonValueKind.String:
+                return NumberOrDateText(value.GetString()!, ValueTypeOf(field.Type), culture);
             case FormCatalogFieldType.Catalog when value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out var optionId):
                 return optionText(optionId);
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// Un número o una fecha canónicos (C6) como se leen en la cultura del pedido: el número con sus miles y los decimales que trae, y
+    /// la fecha con su patrón. Es la única conversión: la usan el valor de un campo, sus límites en un mensaje y el valor de un catálogo
+    /// tipado en WhatsApp, así el título, su aviso y el mensaje dicen lo mismo. <c>null</c> si no es de ese tipo o no se puede leer.
+    /// </summary>
+    public string? NumberOrDateText(string canonical, FormCatalogValueType type, DisplayFormatContext culture)
+    {
+        ArgumentNullException.ThrowIfNull(canonical);
+        ArgumentNullException.ThrowIfNull(culture);
+        if (type == FormCatalogValueType.Date)
+            return FormCatalogValueText.TryParseDate(canonical, out var date) ? formatter.FormatDate(date, culture) : null;
+        if (type is not (FormCatalogValueType.WholeNumber or FormCatalogValueType.DecimalNumber)
+            || !decimal.TryParse(canonical, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number))
+            return null;
+        var point = canonical.IndexOf('.', StringComparison.Ordinal);
+        return formatter.FormatDecimal(number, point < 0 ? 0 : canonical.Length - point - 1, culture);
     }
 
     /// <summary>«Sí» o «No» en la cultura del pedido: lo que se ve, y se vuelve a leer, de un valor sí/no.</summary>
@@ -197,14 +173,17 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IF
     }
 
     /// <summary>Un límite canónico como se lee en la cultura: el número con sus miles y sus decimales, y la fecha con su patrón.</summary>
-    private string Limit(FormCatalogField field, string canonical, DisplayFormatContext culture)
+    private string Limit(FormCatalogField field, string canonical, DisplayFormatContext culture) =>
+        NumberOrDateText(canonical, ValueTypeOf(field.Type), culture) ?? canonical;
+
+    /// <summary>El tipo de valor de un campo de número o de fecha, el mismo que el de un catálogo tipado; texto en los demás.</summary>
+    private static FormCatalogValueType ValueTypeOf(FormCatalogFieldType type) => type switch
     {
-        if (field.Type == FormCatalogFieldType.Date && FormCatalogValueText.TryParseDate(canonical, out var date))
-            return formatter.FormatDate(date, culture);
-        var point = canonical.IndexOf('.', StringComparison.Ordinal);
-        var number = decimal.Parse(canonical, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
-        return formatter.FormatDecimal(number, point < 0 ? 0 : canonical.Length - point - 1, culture);
-    }
+        FormCatalogFieldType.WholeNumber => FormCatalogValueType.WholeNumber,
+        FormCatalogFieldType.DecimalNumber => FormCatalogValueType.DecimalNumber,
+        FormCatalogFieldType.Date => FormCatalogValueType.Date,
+        _ => FormCatalogValueType.Text,
+    };
 
     /// <summary>Sí o no con las palabras de la cultura, sin mirar mayúsculas ni acentos («si» es «Sí»), o su forma canónica.</summary>
     private static bool? YesOrNo(string text, CultureProfile profile)
@@ -215,8 +194,3 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter, IF
         return null;
     }
 }
-
-/// <summary>
-/// Un valor de «De un catálogo» que se va a guardar: la opción que nombra y la que tenía guardada esa opción en ese campo, si tenía.
-/// </summary>
-internal sealed record FormCatalogFieldOptionValue(FormCatalogField Field, Guid OptionId, Guid? StoredOptionId);

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -12,12 +11,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// Lo que se ve de cada opción de un catálogo a mano en WhatsApp (E13): el título y la descripción que arma su presentación, con
 /// los lugares que tienen contenido unidos con « · », y lo que no entra (<see cref="FormCatalogPresentationIssue"/>): el título
 /// vacío, de más de 30 caracteres, o la descripción de más de 300, los topes del texto y del detalle de una opción. Cada lugar se
-/// lee en la cultura del pedido, con <see cref="DisplayFormatter"/>: el número con sus miles y sus decimales, la fecha con su
-/// patrón, «Sí» o «No», y en «De un catálogo» el texto de la opción de la fuente, también si está dada de baja. Un lugar de un campo
+/// lee en la cultura del pedido, con <see cref="FormCatalogFieldValuePolicy"/>, la misma conversión que el mensaje de un valor: el
+/// número con sus miles y sus decimales, la fecha con su patrón, «Sí» o «No», y en «De un catálogo» el texto de la opción de la
+/// fuente, también si está dada de baja, leída sin los valores de sus propios campos. Un lugar de un campo
 /// quitado sale de la presentación, y si el título se queda sin ninguno, vuelve al texto (<see cref="FormCatalogPresentation.WithoutFields"/>).
 /// Lo arma igual el front, en «Por ejemplo» y en el teléfono (<c>buildPresentation</c>).
 /// </summary>
-internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, FormCatalogFieldValuePolicy values, DisplayFormatter formatter)
+internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, FormCatalogFieldValuePolicy values)
 {
     /// <summary>Lo que une los lugares de un título o de una descripción.</summary>
     public const string Separator = " · ";
@@ -150,17 +150,8 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
         });
 
     /// <summary>El valor de un catálogo tipado como se lee: el número con sus miles y sus decimales, y la fecha con su patrón.</summary>
-    private string? ValueText(string? canonical, FormCatalogValueType valueType, DisplayFormatContext culture)
-    {
-        if (canonical is null) return null;
-        if (valueType == FormCatalogValueType.Date)
-            return FormCatalogValueText.TryParseDate(canonical, out var date) ? formatter.FormatDate(date, culture) : canonical;
-        if (valueType is not (FormCatalogValueType.WholeNumber or FormCatalogValueType.DecimalNumber)
-            || !decimal.TryParse(canonical, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number))
-            return canonical;
-        var point = canonical.IndexOf('.', StringComparison.Ordinal);
-        return formatter.FormatDecimal(number, point < 0 ? 0 : canonical.Length - point - 1, culture);
-    }
+    private string? ValueText(string? canonical, FormCatalogValueType valueType, DisplayFormatContext culture) =>
+        canonical is null ? null : values.NumberOrDateText(canonical, valueType, culture) ?? canonical;
 
     /// <summary>
     /// Los textos de las opciones de otro catálogo que son valor de un campo «De un catálogo» de la presentación, activas o dadas de
@@ -175,7 +166,7 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
             .SelectMany(field => options.Select(option => OptionIdOf(option, field)).OfType<Guid>().Select(id => (Source: field.SourceCatalogId!.Value, Option: id)))
             .GroupBy(pair => pair.Source, pair => pair.Option);
         foreach (var source in wanted)
-            foreach (var row in await reader.ListItemsByIdsAsync(source.Key, [.. source.Distinct()], ct))
+            foreach (var row in await reader.ListOptionsByIdsAsync(source.Key, [.. source.Distinct()], ct))
                 texts[(source.Key, row.Id)] = row.Text;
         return texts;
     }

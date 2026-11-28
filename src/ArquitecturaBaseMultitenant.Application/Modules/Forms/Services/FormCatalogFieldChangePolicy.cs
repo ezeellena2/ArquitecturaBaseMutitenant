@@ -9,9 +9,9 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
-/// Cambiar el tipo, la fuente o una regla de un campo guardado (E13, B5), dentro de la transacción del guardado y bajo el bloqueo del
-/// catálogo y de sus fuentes. Lee todas las opciones en lotes y no escribe ninguna hasta saber que todas admiten el cambio, así un
-/// error revierte todo:
+/// Si cambiar el tipo, la fuente o una regla de un campo guardado entra en las opciones (E13, B5), dentro de la transacción del guardado
+/// y bajo el bloqueo del catálogo y de sus fuentes. Decide sin escribir: lee todas las opciones en lotes y, si todas admiten el cambio,
+/// devuelve los valores convertidos, que escribe <see cref="FormCatalogFieldEditor"/>; si no, el error, y no se escribe nada:
 /// <list type="bullet">
 /// <item>al convertir a número, a fecha o a sí o no, el texto guardado se lee con la cultura del pedido, y lo que se lee de dos formas
 /// («1.500», «12.345») no convierte; a texto, queda el texto que se ve: el número y la fecha como se leen en la cultura, «Sí» o «No», y
@@ -26,10 +26,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// trae su delta para el campo ya llega en el tipo nuevo y lo valida <see cref="FormCatalogFieldEditor.ApplyValuesAsync"/>; si repite
 /// el de una opción guardada, es <see cref="FormCatalogErrors.FieldValueDuplicate"/> de esa opción.
 /// </summary>
-internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository repository, IFormCatalogReader reader,
-    FormCatalogFieldValuePolicy values, DisplayFormatter formatter)
+internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, FormCatalogFieldValuePolicy values,
+    FormCatalogFieldOptionPolicy options, DisplayFormatter formatter)
 {
-    /// <summary>Las opciones que se leen por consulta, y las que se cargan juntas para escribir lo convertido.</summary>
+    /// <summary>Las opciones que se leen por consulta.</summary>
     internal const int ItemsPerBatch = 500;
 
     /// <summary>
@@ -49,19 +49,20 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository reposi
     }
 
     /// <summary>
-    /// Comprueba cada campo que cambió contra todas las opciones y, si todas lo admiten, deja convertidos los valores guardados.
+    /// Comprueba cada campo que cambió contra todas las opciones y, si todas lo admiten, devuelve los valores guardados que cambian con
+    /// la conversión, por opción; las demás no aparecen. No toca ninguna opción.
     /// </summary>
     /// <param name="catalog">El catálogo, bloqueado y con los campos de este guardado.</param>
     /// <param name="before">Los campos como estaban guardados, antes de este guardado.</param>
     /// <param name="items">Los cambios de las opciones del mismo guardado.</param>
     /// <param name="ct">El token del pedido.</param>
-    public async Task<Result> ApplyAsync(FormCatalog catalog, IReadOnlyList<FormCatalogField> before, FormCatalogItemChanges items,
-        CancellationToken ct)
+    public async Task<Result<FormCatalogFieldConversions>> DecideAsync(FormCatalog catalog, IReadOnlyList<FormCatalogField> before,
+        FormCatalogItemChanges items, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(items);
         var changes = ChangesOf(before, catalog.ReadFields());
-        if (changes.Count == 0) return Result.Success();
+        if (changes.Count == 0) return FormCatalogFieldConversions.None;
 
         var request = new RequestedItems(items);
         var culture = await values.CultureAsync(ct);
@@ -80,8 +81,7 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository reposi
         foreach (var review in reviews)
             if (Decide(review, request, culture) is { } error) return error;
 
-        await WriteAsync(catalog.Id, reviews, ct);
-        return Result.Success();
+        return ConversionsOf(reviews);
     }
 
     /// <summary>Un lote de opciones contra un campo: lo convierte, junta lo que no entra y lo que hace falta para obligatorio y único.</summary>
@@ -152,7 +152,7 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository reposi
             return new Dictionary<Guid, string>();
         Guid[] ids = [.. stored.OfType<JsonElement>().Select(OptionOf).OfType<Guid>().Distinct()];
         if (ids.Length == 0) return new Dictionary<Guid, string>();
-        return (await reader.ListItemsByIdsAsync(sourceId, ids, ct)).ToDictionary(option => option.Id, option => option.Text);
+        return (await reader.ListOptionsByIdsAsync(sourceId, ids, ct)).ToDictionary(option => option.Id, option => option.Text);
     }
 
     /// <summary>Al pasar a «De un catálogo» o cambiar la fuente, cada valor tiene que ser una opción activa de la fuente nueva.</summary>
@@ -160,16 +160,16 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository reposi
     {
         if (!change.Converts || change.Next.Type != FormCatalogFieldType.Catalog) return;
         var pending = new List<int>();
-        var options = new List<FormCatalogFieldOptionValue>();
+        var optionValues = new List<FormCatalogFieldOptionValue>();
         for (var index = 0; index < converted.Length; index++)
         {
             if (converted[index].Canonical is not { } canonical || OptionOf(canonical) is not { } optionId) continue;
             pending.Add(index);
-            options.Add(new FormCatalogFieldOptionValue(change.Next, optionId, StoredOptionId: null));
+            optionValues.Add(new FormCatalogFieldOptionValue(change.Next, optionId, StoredOptionId: null));
         }
 
-        if (options.Count == 0) return;
-        var accepted = await values.CheckOptionsAsync(options, ct);
+        if (optionValues.Count == 0) return;
+        var accepted = await options.CheckAsync(optionValues, ct);
         for (var position = 0; position < pending.Count; position++)
             if (!accepted[position]) converted[pending[position]] = FormCatalogFieldValue.Failed(FormCatalogFieldValueIssue.Invalid);
     }
@@ -207,8 +207,8 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository reposi
         return null;
     }
 
-    /// <summary>Deja los valores convertidos en las opciones que cambian, cargándolas en lotes; las demás no se tocan ni se auditan.</summary>
-    private async Task WriteAsync(Guid catalogId, IReadOnlyList<FieldReview> reviews, CancellationToken ct)
+    /// <summary>Los valores convertidos de cada opción que cambia, juntando los de todos los campos; las demás no aparecen.</summary>
+    private static FormCatalogFieldConversions ConversionsOf(IReadOnlyList<FieldReview> reviews)
     {
         var byItem = new Dictionary<Guid, Dictionary<string, JsonElement?>>();
         foreach (var review in reviews)
@@ -218,9 +218,7 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository reposi
                 converted[review.Change.Next.Key] = value;
             }
 
-        foreach (var ids in byItem.Keys.Chunk(ItemsPerBatch))
-            foreach (var item in await repository.ListItemsAsync(catalogId, ids, ct))
-                item.ReplaceFieldValues(byItem[item.Id]);
+        return new FormCatalogFieldConversions(byItem.ToDictionary(entry => entry.Key, entry => (IReadOnlyDictionary<string, JsonElement?>)entry.Value));
     }
 
     private string CountMessage(string code, int count, DisplayFormatContext culture) =>
@@ -321,6 +319,17 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogRepository reposi
                 _repeatedRows.Add(new FormCatalogInvalidRow(row.Position, row.Id, row.Text, FormCatalogInvalidRow.Invalid));
         }
     }
+}
+
+/// <summary>
+/// Los valores guardados que cambian con un cambio de tipo o de fuente (E13), por opción: la clave del campo y su valor convertido
+/// (<c>null</c> lo quita). Lo decide <see cref="FormCatalogFieldChangePolicy"/> y lo escribe <see cref="FormCatalogFieldEditor"/>.
+/// </summary>
+internal sealed record FormCatalogFieldConversions(IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, JsonElement?>> ByItem)
+{
+    public static FormCatalogFieldConversions None { get; } = new(new Dictionary<Guid, IReadOnlyDictionary<string, JsonElement?>>());
+
+    public override string ToString() => nameof(FormCatalogFieldConversions);
 }
 
 /// <summary>

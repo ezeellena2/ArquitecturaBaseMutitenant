@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -8,10 +7,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Infrastructure.Phones;
-using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
-using ArquitecturaBaseMultitenant.Infrastructure.Time;
-using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
@@ -160,14 +155,7 @@ public sealed class FormCatalogActionSourceTests
         new(Guid.NewGuid(), "active", "Activo", FormCatalogFieldType.YesNo, null, false, false, null, null, null, 8, true),
     ];
 
-    private static FormCatalogActionSource Source(CatalogReader reader)
-    {
-        var catalog = new JsonReferenceDataCatalog();
-        var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-11-28T15:00:00Z", CultureInfo.InvariantCulture));
-        var formatter = new DisplayFormatter(catalog, catalog, catalog, catalog, catalog, new LibPhoneNumberDisplayFormatter(),
-            new TimeZoneService(clock), clock);
-        return new FormCatalogActionSource(reader, [], new FormCatalogFieldValuePolicy(formatter, reader));
-    }
+    private static FormCatalogActionSource Source(CatalogReader reader) => new(reader, [], new FormCatalogFieldOptionPolicy(reader));
 
     private sealed class CatalogReader(IReadOnlyList<FormCatalogItemCandidateRow> items, IReadOnlyList<FormCatalogField>? fields = null)
         : IFormCatalogReader
@@ -225,6 +213,12 @@ public sealed class FormCatalogActionSourceTests
             CancellationToken ct) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
             CancellationToken ct) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,

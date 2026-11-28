@@ -205,6 +205,23 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         return await Stored(Items(catalogId).Where(item => itemIds.Contains(item.Id)).OrderBy(item => item.Position)).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(optionIds);
+        if (optionIds.Count == 0) return [];
+        return await Options(Items(catalogId).Where(item => optionIds.Contains(item.Id)).OrderBy(item => item.Position)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
+        CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
+        var items = Items(catalogId);
+        if (afterPosition is { } after) items = items.Where(item => item.Position > after);
+        return await Options(items.OrderBy(item => item.Position).Take(take)).ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId,
         IReadOnlyCollection<string> normalizedCodes, CancellationToken ct)
     {
@@ -252,6 +269,10 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
     private static IQueryable<FormCatalogStoredItemRow> Stored(IQueryable<FormCatalogItem> items) =>
         items.Select(item => new FormCatalogStoredItemRow(item.Id, item.Code, item.CodeNormalized, item.Text, item.Detail,
             FormCatalogValueText.Of(item.DateValue, item.NumberValue), item.Position, item.IsActive, item.FieldValuesJson));
+
+    // Una opción de la fuente de un campo «De un catálogo» (E13): sin el detalle, el valor ni el jsonb de los valores de sus campos.
+    private static IQueryable<FormCatalogOptionRow> Options(IQueryable<FormCatalogItem> items) =>
+        items.Select(item => new FormCatalogOptionRow(item.Id, item.Code, item.CodeNormalized, item.Text, item.Position, item.IsActive));
 
     private IQueryable<CatalogProjection> Project(Guid tenantId, IQueryable<FormCatalog> catalogs) =>
         catalogs.Select(catalog => new CatalogProjection

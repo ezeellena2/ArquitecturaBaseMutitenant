@@ -153,7 +153,7 @@ internal sealed class FormCatalogPositionEditor(IFormCatalogRepository repositor
         var texts = new Dictionary<Guid, string>();
         var ids = optionIds.Select(text => Guid.TryParse(text, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).Distinct();
         foreach (var chunk in ids.Chunk(OptionsPerRead))
-            foreach (var option in await reader.ListItemsByIdsAsync(sourceCatalogId, chunk, ct)) texts[option.Id] = option.Text;
+            foreach (var option in await reader.ListOptionsByIdsAsync(sourceCatalogId, chunk, ct)) texts[option.Id] = option.Text;
         return texts;
     }
 

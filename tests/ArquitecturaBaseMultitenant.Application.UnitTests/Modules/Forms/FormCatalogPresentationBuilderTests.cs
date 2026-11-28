@@ -207,8 +207,7 @@ public sealed class FormCatalogPresentationBuilderTests
 
     private static FormCatalogPresentationBuilder Builder(Store store)
     {
-        var formatter = Formatter();
-        return new FormCatalogPresentationBuilder(store, new FormCatalogFieldValuePolicy(formatter, store), formatter);
+        return new FormCatalogPresentationBuilder(store, new FormCatalogFieldValuePolicy(Formatter()));
     }
 
     /// <summary>Un catálogo a mano con sus opciones, y «Zonas», la fuente del campo «zona», con «Sur» dada de baja.</summary>
@@ -236,15 +235,21 @@ public sealed class FormCatalogPresentationBuilderTests
                 .OrderBy(item => item.Position).Take(take)]);
         }
 
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds,
             CancellationToken ct)
         {
             SourceReads++;
-            FormCatalogStoredItemRow[] zones = catalogId == ZonesId
-                ? [new(North, "NOR", "NOR", "Norte", null, null, 0, true), new(South, "SUR", "SUR", "Sur", null, null, 1, false)]
+            FormCatalogOptionRow[] zones = catalogId == ZonesId
+                ? [new(North, "NOR", "NOR", "Norte", 0, true), new(South, "SUR", "SUR", "Sur", 1, false)]
                 : [];
-            return Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. zones.Where(zone => itemIds.Contains(zone.Id))]);
+            return Task.FromResult<IReadOnlyList<FormCatalogOptionRow>>([.. zones.Where(zone => optionIds.Contains(zone.Id))]);
         }
+
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
+            CancellationToken ct) => throw new NotSupportedException();
 
         public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, CancellationToken ct) =>
             throw new NotSupportedException();

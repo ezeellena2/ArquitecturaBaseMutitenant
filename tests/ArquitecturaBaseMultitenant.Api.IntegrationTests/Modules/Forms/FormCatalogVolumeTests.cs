@@ -96,7 +96,8 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
     /// que no entra en una de cada cien. Importar el archivo entero revisa de a tandas y aplica con un índice sin leer más que las
     /// opciones del catálogo: reemplazar es atómico y decide sobre todas. Exportar lee de a tandas y subir lo exportado no da
     /// diferencias. Importar con una celda cambiada y guardar una opción escriben y auditan solo esa (C3), y el detalle cuenta lo que
-    /// no entra y los valores de cada campo sin traer más de una tanda por lectura.
+    /// no entra y los valores de cada campo sin traer más de una tanda por lectura. Importar y exportar leen los campos sin contar los
+    /// valores de cada clave, y de la fuente de un campo «De un catálogo» nunca traen los valores de sus propios campos.
     /// </summary>
     [Fact]
     public async Task Importing_exporting_saving_and_the_detail_of_ten_thousand_options_with_twenty_fields_never_read_them_all_at_once()
@@ -130,6 +131,7 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         var preview = await PreviewAsync(client, catalog.Id, file, "proveedores.csv", version);
         Assert.Equal((Options, 0, Options * Fields, 0, 0, 0), CountsOf(preview));
         await AssertBoundedAsync(tenantId, capture.Reads(), "revisar el archivo");
+        AssertOnlyWhatIsUsed(capture.Reads(), source.Id, "revisar el archivo");
         capture.Clear();
         version = await ApplyAsync(client, catalog.Id, file, "proveedores.csv", version, preview.GetProperty("sha256").GetString()!);
         Assert.Equal(Options, capture.Writes().Count(IsItemUpdate));
@@ -146,6 +148,7 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         }
         Assert.True(capture.Reads().Count >= Options / LargestRead, "Exportar lee las opciones de a tandas.");
         await AssertBoundedAsync(tenantId, capture.Reads(), "exportar con campos");
+        AssertOnlyWhatIsUsed(capture.Reads(), source.Id, "exportar con campos");
         capture.Clear();
         Assert.Equal((Options, Options, 0, 0, 0, 0), CountsOf(await PreviewAsync(client, catalog.Id, exported, "Proveedores.xlsx", version)));
         await AssertBoundedAsync(tenantId, capture.Reads(), "revisar lo exportado");
@@ -156,6 +159,7 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         var reviewed = await PreviewAsync(client, catalog.Id, oneChanged, "proveedores.csv", version);
         Assert.Equal((Options, Options - 1, 1, 0, 0, 0), CountsOf(reviewed));
         await AssertBoundedAsync(tenantId, capture.Reads(), "revisar una celda cambiada");
+        AssertOnlyWhatIsUsed(capture.Reads(), source.Id, "revisar una celda cambiada");
         var auditsBefore = await ItemAuditsAsync(tenantId, catalog.Id);
         capture.Clear();
         version = await ApplyAsync(client, catalog.Id, oneChanged, "proveedores.csv", version, reviewed.GetProperty("sha256").GetString()!);
@@ -198,6 +202,7 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         Assert.All(detail.GetProperty("fields").EnumerateArray(), field => Assert.Equal(Options, field.GetProperty("valuesCount").GetInt32()));
         Assert.True(capture.Reads().Count >= Options / LargestRead, "El detalle lee las opciones activas de a tandas.");
         await AssertBoundedAsync(tenantId, capture.Reads(), "el detalle con presentationIssues");
+        Assert.DoesNotContain(capture.Reads(), read => ReadsValuesOf(read, source.Id));
     }
 
     /// <summary>Seis de texto (el primero, único), cuatro enteros, tres decimales, tres fechas, dos de sí o no y dos de un catálogo.</summary>
@@ -326,6 +331,21 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
             Assert.True(root.GetProperty("Actual Rows").GetDouble() <= largest, $"{step}: trae más de {largest} filas\n{read.Sql}");
         }
     }
+
+    /// <summary>
+    /// Importar y exportar no cuentan los valores de cada clave (un <c>jsonb_each_text</c> sobre todas las opciones, para tirar la
+    /// cuenta) ni traen el jsonb de los valores de las opciones de la fuente: de ella alcanzan la identidad, el código, el texto y el
+    /// estado.
+    /// </summary>
+    private static void AssertOnlyWhatIsUsed(IReadOnlyList<CapturedCommand> reads, Guid sourceId, string step)
+    {
+        Assert.False(reads.Any(read => read.Sql.Contains("jsonb_each_text", StringComparison.Ordinal)), $"{step}: cuenta los valores de los campos");
+        Assert.False(reads.Any(read => ReadsValuesOf(read, sourceId)), $"{step}: trae los valores de los campos de la fuente");
+    }
+
+    private static bool ReadsValuesOf(CapturedCommand read, Guid catalogId) =>
+        read.Sql.Contains("FieldValuesJson", StringComparison.Ordinal)
+        && read.Parameters.Any(parameter => parameter.Value is Guid id && id == catalogId);
 
     private static bool SequentialOnItems(JsonElement node) =>
         node.GetProperty("Node Type").GetString() == "Seq Scan" && node.TryGetProperty("Relation Name", out var relation)

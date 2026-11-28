@@ -133,11 +133,12 @@ public sealed class FormCatalogFieldValuePolicyTests
     public async Task A_new_value_needs_an_active_option_of_its_source_and_a_saved_deactivated_one_is_kept(string culture, string rejected)
     {
         var reader = new Options();
-        var policy = Policy(reader);
+        var policy = Policy();
+        var options = new FormCatalogFieldOptionPolicy(reader);
         var zone = Field(FormCatalogFieldType.Catalog);
 
-        var kept = await policy.CheckOptionsAsync([new(zone, South, South)], Ct);
-        var accepted = await policy.CheckOptionsAsync([
+        var kept = await options.CheckAsync([new(zone, South, South)], Ct);
+        var accepted = await options.CheckAsync([
             new(zone, North, null),
             new(zone, South, null),
             new(zone, South, South),
@@ -183,7 +184,7 @@ public sealed class FormCatalogFieldValuePolicyTests
 
     private static Task<DisplayFormatContext> CultureAsync(string culture) => Formatter().CreateAsync(culture, TimeZoneInfo.Utc.Id, Ct);
 
-    private static FormCatalogFieldValuePolicy Policy(Options? reader = null) => new(Formatter(), reader ?? new Options());
+    private static FormCatalogFieldValuePolicy Policy() => new(Formatter());
 
     /// <summary>El mensaje como lo lee la persona: un código se traduce como lo hace el ProblemDetails; un texto ya viene armado.</summary>
     private static string Message(Error error, string culture)
@@ -197,15 +198,21 @@ public sealed class FormCatalogFieldValuePolicyTests
     {
         public int Reads { get; private set; }
 
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds,
             CancellationToken ct)
         {
             Reads++;
-            FormCatalogStoredItemRow[] rows = catalogId == Zones
-                ? [Row(North, "NOR", "Norte", true), Row(South, "SUR", "Sur", false)]
-                : catalogId == Other ? [Row(Foreign, "AFU", "Afuera", true)] : [];
-            return Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. rows.Where(row => itemIds.Contains(row.Id))]);
+            FormCatalogOptionRow[] rows = catalogId == Zones
+                ? [new(North, "NOR", "NOR", "Norte", 0, true), new(South, "SUR", "SUR", "Sur", 1, false)]
+                : catalogId == Other ? [new(Foreign, "AFU", "AFU", "Afuera", 0, true)] : [];
+            return Task.FromResult<IReadOnlyList<FormCatalogOptionRow>>([.. rows.Where(row => optionIds.Contains(row.Id))]);
         }
+
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
+            CancellationToken ct) => throw new NotSupportedException();
 
         public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, CancellationToken ct) =>
             throw new NotSupportedException();
