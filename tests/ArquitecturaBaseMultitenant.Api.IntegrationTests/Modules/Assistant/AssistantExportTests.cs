@@ -29,6 +29,32 @@ public sealed class AssistantExportTests(ApiFactory factory)
     }
 
     [Fact]
+    public void Markdown_export_neutralizes_links_images_backticks_and_html_in_message_text()
+    {
+        var now = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc);
+        var conversation = new AssistantConversationSummaryResponse(Guid.NewGuid(), "Título ![x](https://example.test/t.png)", false, 1, now, now);
+        var body = "Ver [sitio](https://example.test/link), ![pixel](https://example.test/p.png), \\[truco](https://example.test/b), `code` y <img src=\"x\">";
+        var messages = new[]
+        {
+            new AssistantMessageResponse(Guid.NewGuid(), AssistantMessageRole.Assistant, body, AssistantMessageStatus.Complete, now, 1,
+                [new AssistantAttachmentSummaryResponse(Guid.NewGuid(), "nota_[a](https://example.test).pdf", "application/pdf", 12, 1)], [], null),
+        };
+        var rendered = new AssistantExportRenderer().Render(conversation, messages, AssistantExportFormat.Markdown);
+        string markdown;
+        using (rendered.Content)
+        using (var reader = new StreamReader(rendered.Content)) markdown = reader.ReadToEnd();
+
+        Assert.Contains(@"\!\[pixel\]\(https://example.test/p.png\)", markdown, StringComparison.Ordinal);
+        Assert.Contains(@"\[sitio\]\(https://example.test/link\)", markdown, StringComparison.Ordinal);
+        Assert.Contains(@"\\\[truco\]\(https://example.test/b\)", markdown, StringComparison.Ordinal);
+        Assert.Contains(@"\`code\`", markdown, StringComparison.Ordinal);
+        Assert.Contains("&lt;img src=\"x\"&gt;", markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("![", markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("](", markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("<img", markdown, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Export_reads_only_owned_history_without_provider_or_quota_and_is_a_private_download()
     {
         using var client = AssistantTestData.Client(factory);

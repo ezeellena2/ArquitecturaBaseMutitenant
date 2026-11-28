@@ -17,11 +17,11 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
         var title = conversation.Title ?? AssistantTexts.Get("Export.Title");
         if (format == AssistantExportFormat.Markdown)
         {
-            var text = new StringBuilder().Append("# ").AppendLine(Escape(title)).AppendLine();
+            var text = new StringBuilder().Append("# ").AppendLine(EscapeInline(title)).AppendLine();
             foreach (var message in messages)
             {
-                text.Append("## ").AppendLine(Role(message.Role)).AppendLine().AppendLine(message.Text.Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal)).AppendLine();
-                foreach (var attachment in message.Attachments) text.Append("- ").AppendLine(Escape(attachment.FileName));
+                text.Append("## ").AppendLine(Role(message.Role)).AppendLine().AppendLine(EscapeMarkdown(message.Text)).AppendLine();
+                foreach (var attachment in message.Attachments) text.Append("- ").AppendLine(EscapeInline(attachment.FileName));
             }
             return new AssistantFileResponse(new MemoryStream(Encoding.UTF8.GetBytes(text.ToString()), writable: false), "text/markdown; charset=utf-8", "conversation.md");
         }
@@ -57,8 +57,21 @@ internal sealed class AssistantExportRenderer : IAssistantExportRenderer
     }
 
     private static string Role(AssistantMessageRole role) => AssistantTexts.Get(role == AssistantMessageRole.User ? "Export.User" : "Export.Assistant");
-    private static string Escape(string value) => value.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal)
-        .Replace("[", "\\[", StringComparison.Ordinal).Replace("]", "\\]", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal);
+
+    private static string EscapeInline(string value) =>
+        EscapeMarkdown(value.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal));
+
+    /// <summary>Neutraliza sintaxis Markdown y HTML activa (links, imágenes, backticks y etiquetas) preservando saltos de línea.</summary>
+    private static string EscapeMarkdown(string value) => value
+        .Replace("\\", "\\\\", StringComparison.Ordinal)
+        .Replace("!", "\\!", StringComparison.Ordinal)
+        .Replace("[", "\\[", StringComparison.Ordinal)
+        .Replace("]", "\\]", StringComparison.Ordinal)
+        .Replace("(", "\\(", StringComparison.Ordinal)
+        .Replace(")", "\\)", StringComparison.Ordinal)
+        .Replace("`", "\\`", StringComparison.Ordinal)
+        .Replace("<", "&lt;", StringComparison.Ordinal)
+        .Replace(">", "&gt;", StringComparison.Ordinal);
 }
 
 internal sealed class AssistantFontResolver : IFontResolver
