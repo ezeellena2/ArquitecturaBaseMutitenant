@@ -30,6 +30,7 @@ public static class FormsModule
         services.AddScoped<FormCatalogFieldChangePolicy>();
         services.AddScoped<FormCatalogPreviewBuilder>();
         services.AddScoped<FormCatalogPresentationBuilder>();
+        services.AddScoped<FormCatalogResponseBuilder>();
         services.AddScoped<IFormCatalogImportService, FormCatalogImportService>();
         services.AddScoped<FormCatalogFileResolver>();
         services.AddScoped<IAssistantActionSource, FormCatalogActionSource>();

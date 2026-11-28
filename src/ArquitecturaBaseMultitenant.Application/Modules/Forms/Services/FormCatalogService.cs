@@ -2,18 +2,13 @@ using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
-using CatalogFilters = ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogFilters;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
@@ -21,15 +16,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// Los catálogos de la organización (E12). Cada escritura valida afuera y usa una sola UoW: el alta, y guardar todo junto con la
 /// versión del catálogo (C3), que toma su bloqueo, cambia solo las opciones que vienen y toca siempre la fila del catálogo, así
 /// un guardado sin cambios compara la versión (409 común) sin tocar ni auditar opciones. Los filtros de uno de miembros o de
-/// contactos se validan contra su fuente, y el estado «No se puede usar» se calcula al leer con la regla del dominio y lo que dan
-/// las fuentes (<see cref="FormCatalogFiltersPolicy"/>). Desde la E13, uno a mano guarda también sus campos, su presentación y los
-/// valores de sus opciones (<see cref="FormCatalogFieldEditor"/>), bajo el bloqueo del catálogo y de las fuentes de sus campos, y lo
-/// que no entra en WhatsApp se calcula al leer (<see cref="FormCatalogPresentationBuilder"/>).
+/// contactos se validan contra su fuente (<see cref="FormCatalogFiltersPolicy"/>). Desde la E13, uno a mano guarda también sus
+/// campos, su presentación y los valores de sus opciones (<see cref="FormCatalogFieldEditor"/>), bajo el bloqueo del catálogo y de
+/// las fuentes de sus campos; el armado de las respuestas de lectura, su estado «No se puede usar» y los avisos de WhatsApp viven
+/// en <see cref="FormCatalogResponseBuilder"/>.
 /// </summary>
 internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalogRepository repository, FormCatalogItemEditor editor,
-    FormCatalogFieldEditor fieldEditor, FormCatalogPresentationBuilder presentations, FormCatalogFiltersPolicy filters,
-    IUserDisplayNameReader names, IPermissionService permissions, ICurrentUser user, IRequestValidator validator, IUnitOfWork unitOfWork,
-    TimeProvider clock, ILogger<FormCatalogService> logger) : IFormCatalogService
+    FormCatalogFieldEditor fieldEditor, FormCatalogFiltersPolicy filters, FormCatalogResponseBuilder responses,
+    IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<FormCatalogService> logger) : IFormCatalogService
 {
     public Task<Result<PagedResult<FormCatalogRow>>> ListAsync(ListFormCatalogsRequest request, CancellationToken cancellationToken)
     {
@@ -38,8 +32,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListAsync(request, cancellationToken);
-            var states = await filters.DecideStatesAsync(page.Items, cancellationToken);
-            return Result.Success(new PagedResult<FormCatalogRow>([.. page.Items.Select(catalog => ToRow(catalog, states[catalog.Id].Reason))],
+            return Result.Success(new PagedResult<FormCatalogRow>(await responses.RowsAsync(page.Items, cancellationToken),
                 page.Page, page.PageSize, page.TotalCount));
         });
     }
@@ -53,7 +46,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         {
             var catalog = await reader.FindAsync(catalogId, cancellationToken);
             if (catalog is null) return FormCatalogErrors.NotFound;
-            return await BuildAsync(catalog, cancellationToken);
+            return await responses.DetailAsync(catalog, cancellationToken);
         });
 
     public Task<Result<PagedResult<FormCatalogItemRow>>> ListItemsAsync(Guid catalogId, ListFormCatalogItemsRequest request,
@@ -64,7 +57,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (await reader.FindAsync(catalogId, cancellationToken) is not { } catalog) return FormCatalogErrors.NotFound;
-            return await presentations.WithIssuesAsync(catalog, await reader.ListItemsAsync(catalogId, request, cancellationToken),
+            return await responses.ItemsWithIssuesAsync(catalog, await reader.ListItemsAsync(catalogId, request, cancellationToken),
                 cancellationToken);
         });
     }
@@ -82,7 +75,8 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
             // La versión es la que trajo el INSERT, nunca la de una relectura (concurrencia.md).
             var summary = await reader.FindAsync(catalog.Id, cancellationToken)
                 ?? throw new InvalidOperationException("The catalog that was just created can't be read.");
-            return new FormCatalogCreatedResponse(await BuildAsync(summary with { Version = catalog.Version }, cancellationToken), identities);
+            return new FormCatalogCreatedResponse(await responses.DetailAsync(summary with { Version = catalog.Version }, cancellationToken),
+                identities);
         });
     }
 
@@ -196,49 +190,4 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
             ? FormCatalog.CreateMembers(request.Name!, request.Description, decided.Value)
             : FormCatalog.CreateContacts(request.Name!, request.Description, decided.Value);
     }
-
-    private static FormCatalogRow ToRow(FormCatalogStoredRow catalog, FormCatalogUnusableReason? reason) =>
-        new FormCatalogRow(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
-            catalog.Source == FormCatalogSource.Manual ? catalog.TotalItems : null, catalog.IsActive, catalog.IsActive && reason is null,
-            reason);
-
-    private async Task<FormCatalogResponse> BuildAsync(FormCatalogStoredRow catalog, CancellationToken ct)
-    {
-        var state = (await filters.DecideStatesAsync([catalog], ct))[catalog.Id];
-        var reason = state.Reason;
-        var sample = catalog.Filters?.SampleId is { } sampleId ? await filters.FindSampleAsync(catalog.Source, sampleId, ct) : null;
-        string? modifiedBy = null;
-        if (catalog.ModifiedBy is { } modifierId) modifiedBy = (await names.FindAsync([modifierId], ct)).GetValueOrDefault(modifierId);
-        var canManage = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.CatalogsManage, ct);
-        var (fields, presentation, issues) = await FieldsOfAsync(catalog, ct);
-        return new FormCatalogResponse(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
-            ToResponse(catalog.Filters), state.Roles, state.Companies, sample, catalog.IsActive, catalog.IsActive && reason is null,
-            reason, canManage, new FormCatalogItemCounts(catalog.TotalItems, catalog.ActiveItems), catalog.ModifiedAtUtc, modifiedBy,
-            catalog.Version, fields, presentation, issues);
-    }
-
-    /// <summary>
-    /// Los campos del detalle en su orden, primero los activos y después los quitados, con el nombre de su fuente y cuántas opciones
-    /// tienen un valor; lo que arma el título y la descripción en WhatsApp, y cuántas opciones activas no entran.
-    /// </summary>
-    private async Task<(IReadOnlyList<FormCatalogFieldDetail> Fields, FormCatalogPresentationDetail Presentation,
-        FormCatalogPresentationIssues Issues)> FieldsOfAsync(FormCatalogStoredRow catalog, CancellationToken ct)
-    {
-        var stored = await reader.FindFieldsAsync(catalog.Id, ct);
-        if (stored is null) return ([], FormCatalogPresentationDetail.Default, FormCatalogPresentationIssues.None);
-        var fields = FormCatalogField.ListFromJson(stored.FieldsJson).OrderBy(field => field.Position).ToList();
-        var presentation = FormCatalogPresentation.FromJson(stored.Presentation);
-        Guid[] sourceIds = [.. fields.Select(field => field.SourceCatalogId).OfType<Guid>().Distinct()];
-        var sources = (await reader.ListFieldSourcesAsync(sourceIds, ct)).ToDictionary(source => source.Id, source => source.Name);
-        return ([.. fields.Select(field => new FormCatalogFieldDetail(field.Id, field.Key, field.Name, field.Type, field.SourceCatalogId,
-                field.SourceCatalogId is { } sourceId ? sources.GetValueOrDefault(sourceId) : null, field.Required, field.Unique,
-                field.MaxLength, field.Min, field.Max, field.IsActive, stored.ValuesCount.GetValueOrDefault(field.Key)))],
-            new FormCatalogPresentationDetail(presentation.Title, presentation.Description),
-            await presentations.IssuesAsync(catalog, presentation, fields, ct));
-    }
-
-    private static Models.FormCatalogFilters? ToResponse(CatalogFilters? saved) => saved is null ? null : new(saved.SourceVersion,
-        [.. saved.Conditions.Select(condition => new Models.FormCatalogCondition(condition.Column, condition.Operator, condition.Values))],
-        saved.ExcludeRecipient, saved.Detail,
-        saved.Sort is null ? null : new Models.FormCatalogFilterSort(saved.Sort.Column, saved.Sort.Descending));
 }
