@@ -24,8 +24,7 @@ internal sealed class InviteOrganizationUserRequestValidator : AbstractValidator
 {
     public InviteOrganizationUserRequestValidator()
     {
-        RuleFor(request => request.Email).NotNull()
-            .WithMessage(_ => ValidationTexts.Required);
+        RuleFor(request => request.Email).ValidEmail();
         RuleFor(request => request.RoleIds).NotNull().WithMessage(_ => ValidationTexts.Required);
         RuleForEach(request => request.RoleIds).NotEmpty().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Companies).NotNull().WithMessage(_ => ValidationTexts.Required);

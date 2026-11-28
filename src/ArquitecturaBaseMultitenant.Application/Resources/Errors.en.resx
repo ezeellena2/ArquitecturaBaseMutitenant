@@ -215,7 +215,6 @@
   <data name="Auth.TwoFactor.InvalidState" xml:space="preserve"><value>Go back to the current step to continue.</value></data>
   <data name="Auth.Platform.ReauthenticationRequired" xml:space="preserve"><value>Confirm it's you to continue.</value></data>
   <data name="Security.RateLimit.Exceeded" xml:space="preserve"><value>You made too many requests in a row. Wait a moment and try again.</value></data>
-  <data name="Auth.Contact.ExactlyOne" xml:space="preserve"><value>Enter either an email or a phone number, only one.</value></data>
   <data name="Auth.LoginMethod.ChannelUnavailable" xml:space="preserve"><value>That sign-in method is unavailable.</value></data>
   <data name="Auth.LoginCode.PhoneAccountNotFound" xml:space="preserve"><value>There is no account with that number.</value></data>
   <data name="Auth.Signup.PhoneTaken" xml:space="preserve"><value>You already have an account with that number.</value></data>

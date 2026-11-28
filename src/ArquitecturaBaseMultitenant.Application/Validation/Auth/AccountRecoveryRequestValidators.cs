@@ -1,7 +1,9 @@
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using FluentValidation;
 using Microsoft.Extensions.Options;
 
@@ -9,12 +11,9 @@ namespace ArquitecturaBaseMultitenant.Application.Validation.Auth;
 
 internal sealed class PreviewAccountRecoveryRequestValidator : AbstractValidator<PreviewAccountRecoveryRequest>
 {
-    public PreviewAccountRecoveryRequestValidator()
-    {
-        RuleFor(request => request.PreviousEmail)
-            .Must((request, previous) => (previous is null) != (request.PreviousPhone is null))
-            .WithMessage(_ => ValidationTexts.EmailOrPhone);
-    }
+    public PreviewAccountRecoveryRequestValidator() =>
+        this.ContactEmailOrPhone(request => request.PreviousEmail, request => request.PreviousPhone,
+            request => request.PreviousPhone is not null);
 }
 
 /// <summary>Exige un destino nuevo y un nonce con forma de token antes de emitir el código de recuperación.</summary>
@@ -22,8 +21,7 @@ internal sealed class RequestRecoveryCodeRequestValidator : AbstractValidator<Re
 {
     public RequestRecoveryCodeRequestValidator()
     {
-        RuleFor(request => request.Email).Must((request, email) => (email is null) != (request.Phone is null))
-            .WithMessage(_ => ValidationTexts.EmailOrPhone);
+        this.ContactEmailOrPhone(request => request.Email, request => request.Phone, request => request.Phone is not null);
         RuleFor(request => request.Nonce).RecoveryNonce();
     }
 }
@@ -36,8 +34,7 @@ internal sealed class VerifyRecoveryCodeRequestValidator : AbstractValidator<Ver
         ArgumentNullException.ThrowIfNull(options);
         var length = options.Value.Length;
 
-        RuleFor(request => request.Email).Must((request, email) => (email is null) != (request.Phone is null))
-            .WithMessage(_ => ValidationTexts.EmailOrPhone);
+        this.ContactEmailOrPhone(request => request.Email, request => request.Phone, request => request.Phone is not null);
         RuleFor(request => request.Nonce).RecoveryNonce();
         RuleFor(request => request.Code)
             .Cascade(CascadeMode.Stop)
@@ -52,21 +49,20 @@ internal sealed class SubmitAccountRecoveryRequestValidator : AbstractValidator<
 {
     public SubmitAccountRecoveryRequestValidator()
     {
-        RuleFor(request => request.Email).Must((request, email) => (email is null) != (request.Phone is null))
-            .WithMessage(_ => ValidationTexts.EmailOrPhone);
+        this.ContactEmailOrPhone(request => request.Email, request => request.Phone, request => request.Phone is not null);
         RuleFor(request => request.Nonce).RecoveryNonce();
+        this.ContactEmailOrPhone(request => request.PreviousEmail, request => request.PreviousPhone,
+            request => request.PreviousPhone is not null);
         RuleFor(request => request.PreviousEmail)
-            .Cascade(CascadeMode.Stop)
-            .Must((request, previous) => previous is not null || HasPhone(request))
-            .WithMessage(_ => ValidationTexts.Required)
-            .Must((request, previous) => previous is null || !HasPhone(request))
-            .WithMessage(_ => ValidationTexts.EmailOrPhone)
-            .Must((request, previous) => previous is null || previous != request.Email)
+            .Must((request, previous) => !SameNormalizedEmail(previous, request.Email))
+            .When(request => request.Phone is null && request.PreviousPhone is null)
             .WithMessage(_ => ValidationTexts.RecoveryMethodRepeated);
     }
 
-    private static bool HasPhone(SubmitAccountRecoveryRequest request) =>
-        !string.IsNullOrWhiteSpace(request.PreviousPhoneNumber);
+    private static bool SameNormalizedEmail(string? left, string? right) =>
+        Email.Create(left) is { IsSuccess: true } a
+        && Email.Create(right) is { IsSuccess: true } b
+        && a.Value == b.Value;
 }
 
 internal static class RecoveryNonceRules

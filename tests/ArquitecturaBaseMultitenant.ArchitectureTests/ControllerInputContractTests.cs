@@ -1,4 +1,9 @@
 using System.Reflection;
+using ArquitecturaBaseMultitenant.Api.Controllers.Auth;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
@@ -105,6 +110,103 @@ public sealed class ControllerInputContractTests
         Assert.Equal(
             ["ProbeOffsetController.Read(at)"],
             OffsetParameterViolations(typeof(ProbeOffsetController)).ToArray());
+    }
+
+    [Fact]
+    public void Http_contracts_and_controllers_do_not_validate_emails_build_errors_or_validate_antiforgery_manually()
+    {
+        var checkedOwners = ApiAssembly.GetTypes()
+            .Where(type => IsController(type) || IsContractType(type))
+            .Select(type => type.FullName!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var violations = FindValidationErrorAndAntiforgeryViolations(ApiAssembly, checkedOwners)
+            .Concat(ApiAssembly.GetTypes().Where(IsController).SelectMany(InvalidAntiforgeryActionParameters))
+            .ToArray();
+
+        Assert.True(
+            violations.Length == 0,
+            "Move email/contact validation to Application validators, use domain Error definitions, and use [ValidateAntiforgeryProblem]: "
+            + string.Join(", ", violations));
+    }
+
+    [Fact]
+    public void Validation_error_and_antiforgery_guard_detects_forbidden_calls_and_action_parameters()
+    {
+        var probeAssembly = typeof(ControllerInputContractTests).Assembly;
+        var probeOwners = new HashSet<string>(StringComparer.Ordinal)
+        {
+            typeof(ProbeValidatingHttpContract).FullName!,
+            typeof(ProbeManualErrorController).FullName!,
+        };
+
+        var violations = FindValidationErrorAndAntiforgeryViolations(probeAssembly, probeOwners)
+            .Concat(InvalidAntiforgeryActionParameters(typeof(ProbeManualErrorController)))
+            .ToArray();
+
+        Assert.Contains(violations, item => item.Contains(nameof(ProbeValidatingHttpContract), StringComparison.Ordinal)
+            && item.Contains("Email.Create", StringComparison.Ordinal));
+        Assert.Contains(violations, item => item.Contains(nameof(ProbeValidatingHttpContract), StringComparison.Ordinal)
+            && item.Contains(nameof(ValidationError), StringComparison.Ordinal));
+        Assert.Contains(violations, item => item.Contains(nameof(ProbeManualErrorController), StringComparison.Ordinal)
+            && item.Contains("Error.Unauthorized", StringComparison.Ordinal));
+        Assert.Contains(violations, item => item.Contains(nameof(ProbeManualErrorController), StringComparison.Ordinal)
+            && item.Contains(nameof(IAntiforgery.IsRequestValidAsync), StringComparison.Ordinal));
+        Assert.Contains(violations, item => item.Contains($"{nameof(ProbeManualErrorController)}.Submit", StringComparison.Ordinal)
+            && item.Contains(nameof(IAntiforgery), StringComparison.Ordinal));
+    }
+
+    private static readonly HashSet<string> ErrorFactoryMethods =
+        [.. typeof(Error).GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(method => !method.IsSpecialName && method.ReturnType == typeof(Error))
+            .Select(method => method.Name), ".ctor"];
+
+    private static IEnumerable<string> FindValidationErrorAndAntiforgeryViolations(
+        Assembly assembly,
+        HashSet<string> checkedOwners)
+    {
+        var emailType = typeof(Email).FullName!;
+        var errorType = typeof(Error).FullName!;
+        var validationErrorType = typeof(ValidationError).FullName!;
+        var antiforgeryType = typeof(IAntiforgery).FullName!;
+
+        var callViolations = CallSites.Calls(assembly)
+            .Where(call => checkedOwners.Contains(call.Owner))
+            .Where(call =>
+                (call.DeclaringType == emailType && call.Method == nameof(Email.Create))
+                || (call.DeclaringType == errorType && ErrorFactoryMethods.Contains(call.Method))
+                || (call.DeclaringType == antiforgeryType
+                    && call.Method is nameof(IAntiforgery.IsRequestValidAsync) or nameof(IAntiforgery.ValidateRequestAsync)))
+            .Select(call => $"{call.Owner} -> {ShortName(call.DeclaringType)}.{call.Method}");
+
+        var validationErrorUses = CallSites.TypeUses(assembly)
+            .Where(use => checkedOwners.Contains(use.Owner) && use.Type == validationErrorType)
+            .Select(use => $"{use.Owner} -> {nameof(ValidationError)}");
+
+        return callViolations.Concat(validationErrorUses).Distinct(StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<string> InvalidAntiforgeryActionParameters(Type controller) =>
+        controller.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Where(method => method.DeclaringType != typeof(object) && !method.IsSpecialName
+                && !method.IsDefined(typeof(NonActionAttribute), inherit: true))
+            // GoogleSignupAntiforgery (GET) solo emite el token antiforgery; validar tokens usa [ValidateAntiforgeryProblem].
+            .Where(method => !(controller == typeof(ExternalLoginController)
+                && method.Name == nameof(ExternalLoginController.GoogleSignupAntiforgery)))
+            .SelectMany(method => method.GetParameters()
+                .Where(parameter => parameter.ParameterType == typeof(IAntiforgery))
+                .Select(parameter => $"{controller.Name}.{method.Name}({parameter.ParameterType.Name} {parameter.Name})"));
+
+    private static bool IsContractType(Type type) =>
+        type.Assembly == ApiAssembly
+        && (IsInNamespace(type, ContractsNamespace)
+            || System.Text.RegularExpressions.Regex.IsMatch(type.Namespace ?? "",
+                @"^ArquitecturaBaseMultitenant\.Api\.Modules\.[A-Za-z][A-Za-z0-9]*\.Contracts(?:\.|$)"));
+
+    private static string ShortName(string fullName)
+    {
+        var lastDot = fullName.LastIndexOf('.');
+        return lastDot >= 0 ? fullName[(lastDot + 1)..] : fullName;
     }
 
     private static IEnumerable<string> OffsetPropertyViolations(Type type) =>
@@ -221,3 +323,27 @@ public sealed class ControllerInputContractTests
             Ok(new { query, page, phone, header });
     }
 }
+
+#pragma warning disable CA1812 // IL-inspection probes for ControllerInputContractTests.
+internal sealed class ProbeValidatingHttpContract
+{
+    public static Result<Email> Parse(string? raw)
+    {
+        var email = Email.Create(raw);
+        return email.IsSuccess
+            ? email
+            : new ValidationError(new Dictionary<string, string[]> { ["email"] = ["invalid"] });
+    }
+}
+
+internal sealed class ProbeManualErrorController : ControllerBase
+{
+    [HttpPost]
+    public async Task<IActionResult> Submit([FromServices] IAntiforgery antiforgery)
+    {
+        if (!await antiforgery.IsRequestValidAsync(HttpContext))
+            return BadRequest(Error.Unauthorized("Probe.Manual.Unauthorized", "Manual error."));
+        return Ok();
+    }
+}
+#pragma warning restore CA1812

@@ -10,8 +10,6 @@ using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Controllers.Platform;
@@ -30,14 +28,9 @@ public sealed class PlatformTenantsController(ITenantAdministrationService servi
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Create([FromBody] CreatePlatformTenantHttpRequest request, CancellationToken ct)
-    {
-        if (!Guid.TryParse(Request.Headers["Idempotency-Key"], out var id) || id == Guid.Empty)
-            return Result.Failure(TenantErrors.ProvisioningConflict).ToActionResult(this);
-        var parsed = request.ToModel();
-        if (parsed.IsFailure) return Result.Failure(parsed.Error).ToActionResult(this);
-        return (await service.CreateAsync(id, parsed.Value, ct)).ToCreatedResult(this, nameof(Find), value => new { id = value.Id });
-    }
+    public async Task<IActionResult> Create([FromBody] CreatePlatformTenantHttpRequest request, CancellationToken ct) =>
+        (await service.CreateAsync(this.GetIdempotencyKey(), request.ToModel(), ct))
+            .ToCreatedResult(this, nameof(Find), value => new { id = value.Id });
 
     [HttpPost("{id:guid}/approve")]
     [Idempotent]

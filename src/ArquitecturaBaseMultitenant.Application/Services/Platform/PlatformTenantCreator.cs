@@ -1,6 +1,8 @@
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -9,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
@@ -19,6 +22,8 @@ internal sealed class PlatformTenantCreator(ITenantRepository tenants, ICompanyR
     internal async Task<Result<CreatedPlatformTenantResponse>> CreateAsync(Guid id, Guid operatorId,
         CreatePlatformTenantRequest request, TenantSettings settings, string reason, CancellationToken ct)
     {
+        var ownerEmail = Email.Create(request.OwnerEmail);
+        if (ownerEmail.IsFailure) return FieldErrors.Validation("ownerEmail", ValidationTexts.EmailInvalid);
         if (await tenants.GetByIdAsync(id, ct) is not null) return TenantErrors.ProvisioningConflict;
         var allocated = await slugs.AllocateAsync(request.Name!.Trim(), id, ct);
         if (allocated.IsFailure) return allocated.Error;
@@ -35,10 +40,10 @@ internal sealed class PlatformTenantCreator(ITenantRepository tenants, ICompanyR
         companies.Add(company.Value);
         // Como una invitación común, el correo lista Empresa y Roles: Dueño y Administrador de la primera empresa.
         var grant = new InvitationGrantRow([], [company.Value.Name], [SystemRoles.TenantAdmin, SystemRoles.CompanyAdmin]);
-        var issued = await invitations.IssueWithMemberAsync(new IssueInvitationRequest(request.OwnerEmail,
+        var issued = await invitations.IssueWithMemberAsync(new IssueInvitationRequest(ownerEmail.Value,
             operatorId, InvitationChannel.Email), ct, settings, grant);
         if (issued.IsFailure) return issued.Error;
-        pendingOwners.Add(id, issued.Value.InvitationId, request.OwnerEmail);
+        pendingOwners.Add(id, issued.Value.InvitationId, ownerEmail.Value);
         var prepared = await provisioner.StageBusinessOwnerAsync(tenant, settings, issued.Value.Member, ct, company.Value.Id);
         if (prepared.IsFailure) return prepared.Error;
         var changes = new SecurityEventChanges();

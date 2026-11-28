@@ -24,6 +24,8 @@ public sealed class RequestValidatorTests
 
     private sealed record TextRequest(string? Person, string? Organization, string? Short, string? Description, string? Long, string? Email);
 
+    private sealed record ContactRequest(string? Email, string? OptionalEmail, string? Phone);
+
     [Fact]
     public async Task One_request_validator_runs_every_registered_validator_and_uses_json_field_names()
     {
@@ -138,6 +140,27 @@ public sealed class RequestValidatorTests
         Assert.Contains(failures, failure => failure.PropertyName == "Description");
         Assert.Contains(failures, failure => failure.PropertyName == "Long");
         Assert.Contains(failures, failure => failure.PropertyName == "Email" && failure.ErrorMessage == ValidationTexts.EmailInvalid);
+    }
+
+    [Fact]
+    public void Optional_email_and_contact_email_or_phone_rules_share_messages_and_report_both_fields()
+    {
+        var validator = new InlineValidator<ContactRequest>();
+        validator.RuleFor(request => request.OptionalEmail).OptionalValidEmail();
+        validator.ContactEmailOrPhone(request => request.Email, request => request.Phone,
+            request => !string.IsNullOrWhiteSpace(request.Phone));
+
+        Assert.True(validator.Validate(new ContactRequest("ana@example.com", null, null)).IsValid);
+        Assert.True(validator.Validate(new ContactRequest("ana@example.com", "   ", null)).IsValid);
+        Assert.True(validator.Validate(new ContactRequest(null, "contacto@example.com", "+5491123456789")).IsValid);
+
+        var bothInvalid = validator.Validate(new ContactRequest("ana@example.com", "mal", "+5491123456789")).Errors;
+        Assert.Contains(bothInvalid, failure => failure.PropertyName == "OptionalEmail" && failure.ErrorMessage == ValidationTexts.EmailInvalid);
+        Assert.Contains(bothInvalid, failure => failure.PropertyName == "Email" && failure.ErrorMessage == ValidationTexts.EmailOrPhone);
+        Assert.Contains(bothInvalid, failure => failure.PropertyName == "Phone" && failure.ErrorMessage == ValidationTexts.EmailOrPhone);
+
+        var missingContact = validator.Validate(new ContactRequest(null, null, null)).Errors;
+        Assert.Contains(missingContact, failure => failure.PropertyName == "Email" && failure.ErrorMessage == ValidationTexts.Required);
     }
 
     private sealed class ScopedDependency;

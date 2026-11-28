@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Phones;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -15,9 +16,15 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 internal sealed class AccountRecoveryGuard(IUserLookup lookup, ILoginMethodRepository methods,
     LoginMethodLinker linker, LoginCodeIssuer codes, LoginDestinationResolver destinations, IPhoneNumberParser phones)
 {
-    internal Result<(LoginMethodType Type, string Value)> Previous(Email? email, PhoneInputRequest? phone)
+    internal Result<(LoginMethodType Type, string Value)> Previous(string? email, PhoneInputRequest? phone)
     {
-        if (email is not null) return Result.Success((LoginMethodType.Email, email.Value));
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var parsedEmail = Email.Create(email);
+            return parsedEmail.IsFailure
+                ? FieldErrors.Validation("previousEmail", ValidationTexts.EmailInvalid)
+                : Result.Success((LoginMethodType.Email, parsedEmail.Value.Value));
+        }
         var parsed = phones.Parse(phone?.Country, phone?.Number, PhoneUsage.Mobile);
         return parsed.IsFailure ? FieldErrors.On(parsed.Error, "previousPhone")
             : Result.Success((LoginMethodType.Phone, parsed.Value.Value));

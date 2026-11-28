@@ -48,9 +48,12 @@ internal sealed class ValidationContractContributor(IServiceProvider services) :
                     }
                 }
             }
-            // Los correos tipados se validan al adaptar HTTP, antes del validador del modelo.
-            foreach (var member in model.GetProperties().Where(property => property.PropertyType == typeof(Email)))
-                if (FindProperty(schema, member.Name, schemas) is { } email) email.MaxLength = Email.MaxLength;
+            // Los correos de entrada se validan con Email.Create (hasta 254 bytes UTF-8) y no declaran ILengthValidator.
+            foreach (var member in model.GetProperties().Where(property =>
+                property.PropertyType == typeof(Email)
+                || (property.PropertyType == typeof(string) && property.Name.EndsWith("Email", StringComparison.Ordinal))))
+                if (FindProperty(schema, member.Name, schemas) is { } email && email.MaxLength is null)
+                    email.MaxLength = Email.MaxLength;
         }
         // El enum del filtro también alimenta las opciones generadas del cliente.
         document.Extensions ??= new Dictionary<string, IOpenApiExtension>();

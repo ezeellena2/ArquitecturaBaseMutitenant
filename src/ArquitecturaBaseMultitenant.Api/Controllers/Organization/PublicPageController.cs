@@ -23,11 +23,8 @@ public sealed class PublicPageController(IPublicPageService service) : Controlle
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Get(CancellationToken cancellationToken)
-    {
-        var result = await service.GetAsync(cancellationToken);
-        return result.IsFailure ? result.ToActionResult(this) : Ok(result.Value.ToHttpResponse());
-    }
+    public async Task<IActionResult> Get(CancellationToken cancellationToken) =>
+        (await service.GetAsync(cancellationToken)).ToActionResult(this, value => value.ToHttpResponse());
 
     [HttpPut]
     [HasPermission(Permissions.PublicPage.Manage)]
@@ -38,12 +35,8 @@ public sealed class PublicPageController(IPublicPageService service) : Controlle
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update([FromBody] UpdatePublicPageHttpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var model = request.ToModel();
-        if (model.IsFailure) return model.ToActionResult(this);
-        return (await service.UpdateAsync(model.Value, cancellationToken)).ToActionResult(this);
-    }
+        CancellationToken cancellationToken) =>
+        (await service.UpdateAsync(request.ToModel(), cancellationToken)).ToActionResult(this);
 
     [HttpPost("publish")]
     [HasPermission(Permissions.PublicPage.Manage)]

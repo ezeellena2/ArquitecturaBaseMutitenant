@@ -57,8 +57,11 @@ public sealed record OrganizationUserFilterCountsResponse(int All, int Active, i
     int Invited, int Expired, int Inactive, int? CompanyAll = null, int? WithoutCompany = null,
     IReadOnlyDictionary<Guid, int>? Companies = null);
 
-public sealed record InviteOrganizationUserRequest(Email? Email, IReadOnlyCollection<Guid>? RoleIds,
-    IReadOnlyCollection<InviteCompanyRolesRequest>? Companies);
+public sealed record InviteOrganizationUserRequest(string? Email, IReadOnlyCollection<Guid>? RoleIds,
+    IReadOnlyCollection<InviteCompanyRolesRequest>? Companies)
+{
+    public override string ToString() => nameof(InviteOrganizationUserRequest);
+}
 
 public sealed record InviteCompanyRolesRequest(Guid CompanyId, IReadOnlyCollection<Guid>? RoleIds);
 

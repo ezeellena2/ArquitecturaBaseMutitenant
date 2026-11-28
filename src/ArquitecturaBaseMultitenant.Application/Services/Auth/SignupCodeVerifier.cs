@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -15,7 +14,7 @@ internal sealed class SignupCodeVerifier(LoginCodeAttemptVerifier verifier, Sign
     SignupExistingMethodVerifier existingMethods, ILoginAuditRepository audits,
     ISignInService signIn, TimeProvider timeProvider, LoginDestinationResolver destinations)
 {
-    internal Result<LoginCodeDestination> Resolve(Email? email,
+    internal Result<LoginCodeDestination> Resolve(string? email,
         PhoneInputRequest? phone, string? channel) => destinations.Resolve(email, phone, channel);
 
     internal async Task<Result<Guid>> VerifyAsync(VerifySignupRequest request, LoginCodeDestination destination, PersonalSpaceDraft draft,

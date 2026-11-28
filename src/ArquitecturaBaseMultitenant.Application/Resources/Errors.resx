@@ -215,7 +215,6 @@
   <data name="Auth.TwoFactor.InvalidState" xml:space="preserve"><value>Volvé al paso actual para continuar.</value></data>
   <data name="Auth.Platform.ReauthenticationRequired" xml:space="preserve"><value>Confirmá que sos vos para continuar.</value></data>
   <data name="Security.RateLimit.Exceeded" xml:space="preserve"><value>Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.</value></data>
-  <data name="Auth.Contact.ExactlyOne" xml:space="preserve"><value>Ingresá un correo o un número, solo uno.</value></data>
   <data name="Auth.LoginMethod.ChannelUnavailable" xml:space="preserve"><value>Ese método de ingreso no está disponible.</value></data>
   <data name="Auth.LoginCode.PhoneAccountNotFound" xml:space="preserve"><value>No hay una cuenta con ese número.</value></data>
   <data name="Auth.Signup.PhoneTaken" xml:space="preserve"><value>Ya tenés una cuenta con ese número.</value></data>

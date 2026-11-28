@@ -17,7 +17,7 @@ internal sealed class PublicPageEditor(IPublicPageRepository pages, ITenantRepos
     private static readonly string[] AuditedFields = ["slug", "name", "description", "logo", "contact"];
 
     internal async Task<Result<PublicPage>> UpdateAsync(UpdatePublicPageRequest request, TenantSlug slug,
-        byte[]? logo, PhoneNumber? contactPhone, CancellationToken ct)
+        byte[]? logo, Email? contactEmail, PhoneNumber? contactPhone, CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
         var tenant = await tenants.GetByIdAsync(tenantId, ct);
@@ -35,7 +35,7 @@ internal sealed class PublicPageEditor(IPublicPageRepository pages, ITenantRepos
         if (page is null && request.Version.Value != 0) throw new ConcurrencyConflictException();
         var isNew = page is null;
         page ??= PublicPage.Create();
-        var updated = page.UpdateContent(request.Name, request.Description, request.ContactEmail,
+        var updated = page.UpdateContent(request.Name, request.Description, contactEmail,
             contactPhone, request.Address, request.Website);
         if (updated.IsFailure) return updated.Error;
         if (request.RemoveLogo || request.LogoBase64 is not null)

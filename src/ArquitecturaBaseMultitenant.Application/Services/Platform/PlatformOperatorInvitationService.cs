@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
@@ -49,7 +50,9 @@ internal sealed class PlatformOperatorInvitationService(
             if (permissions.IsFailure) return permissions.Error;
             // Lo pedido más lo que incluye (260): la invitación guarda lo que el operador va a poder hacer.
             var granted = Domain.Authorization.PlatformPermissions.Inclusions.WithIncluded(request.Permissions!);
-            var email = request.Email!;
+            var parsedEmail = Email.Create(request.Email);
+            if (parsedEmail.IsFailure) return FieldErrors.Validation("email", ValidationTexts.EmailInvalid);
+            var email = parsedEmail.Value;
             return await unitOfWork.ExecuteInTransactionAsync<Result<PlatformOperatorInvitationResponse>>(async work =>
             {
                 // El mismo lock que el ingreso y el registro con ese correo: nadie crea la cuenta en el medio.

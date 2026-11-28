@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Api.Authorization;
-using ArquitecturaBaseMultitenant.Api.Contracts.Auth;
 using ArquitecturaBaseMultitenant.Api.Contracts.Platform;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
@@ -9,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 
@@ -32,15 +30,9 @@ public sealed class PlatformOperatorsController(IPlatformOperatorInvitationServi
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Invite([FromBody] InvitePlatformOperatorHttpRequest request, CancellationToken ct)
-    {
-        var email = AuthEmailMapping.Parse(request.Email);
-        if (email.IsFailure) return Result.Failure(email.Error).ToActionResult(this);
-        var invited = await invitations.InviteAsync(new InvitePlatformOperatorRequest(email.Value, request.Permissions), ct);
-        return invited.IsFailure
-            ? Result.Failure(invited.Error).ToActionResult(this)
-            : Created($"/api/platform/accounts/{invited.Value.Id:D}", invited.Value);
-    }
+    public async Task<IActionResult> Invite([FromBody] InvitePlatformOperatorHttpRequest request, CancellationToken ct) =>
+        (await invitations.InviteAsync(new InvitePlatformOperatorRequest(request.Email, request.Permissions), ct))
+            .ToCreatedResult(this, value => $"/api/platform/accounts/{value.Id:D}");
 
     /// <summary>«Reenviar invitación»: renueva los 7 días de una invitación sin aceptar y manda el correo de nuevo.</summary>
     [HttpPost("api/platform/operators/{id:guid}/invitation/resend")]

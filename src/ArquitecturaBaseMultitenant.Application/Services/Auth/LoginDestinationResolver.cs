@@ -12,15 +12,18 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 /// <summary>Normaliza el contacto y resuelve su canal sin conocer módulos; la política de alta pertenece al canal.</summary>
 internal sealed class LoginDestinationResolver(IPhoneNumberParser phones, IEnumerable<ILoginCodeChannel> channels)
 {
-    internal Result<LoginCodeDestination> Resolve(Email? email, PhoneInputRequest? phone, string? channel)
+    internal Result<LoginCodeDestination> Resolve(string? email, PhoneInputRequest? phone, string? channel)
     {
-        if ((email is null) == (phone is null))
+        var hasEmail = !string.IsNullOrWhiteSpace(email);
+        if (hasEmail == (phone is not null))
             return FieldErrors.Validation(("email", ValidationTexts.EmailOrPhone), ("phone", ValidationTexts.EmailOrPhone));
         if (phone is null)
         {
+            var parsedEmail = Email.Create(email);
+            if (parsedEmail.IsFailure) return FieldErrors.Validation("email", ValidationTexts.EmailInvalid);
             if (channel is not null && channel != LoginCodeChannel.Email) return LoginChannelErrors.Unavailable;
             return channels.Any(value => value.Key == LoginCodeChannel.Email && value.IsAvailable)
-                ? LoginCodeDestination.ForEmail(email!) : LoginChannelErrors.Unavailable;
+                ? LoginCodeDestination.ForEmail(parsedEmail.Value) : LoginChannelErrors.Unavailable;
         }
         if (!channels.Any(value => value.Key == channel && value.SupportedMethodType == LoginMethodType.Phone && value.IsAvailable))
             return LoginChannelErrors.Unavailable;
@@ -32,7 +35,7 @@ internal sealed class LoginDestinationResolver(IPhoneNumberParser phones, IEnume
 
     internal Result<LoginCodeDestination> FromContact(LoginMethodType type, string value)
     {
-        if (type == LoginMethodType.Email) return Resolve(Email.Create(value).Value, null, null);
+        if (type == LoginMethodType.Email) return Resolve(value, null, null);
         var channel = channels.FirstOrDefault(channel => channel.SupportedMethodType == type && channel.IsAvailable);
         return channel is null ? LoginChannelErrors.Unavailable
             : LoginCodeDestination.ForPhone(PhoneNumber.Create(value).Value, channel.Key);

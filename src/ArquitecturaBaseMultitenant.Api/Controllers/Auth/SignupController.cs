@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.RateLimiting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -27,13 +26,9 @@ public sealed class SignupController(IAccountService service) : ControllerBase
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> RequestCode([FromBody] SignupHttpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var email = AuthContactMapping.Map(request.Email, request.Phone, request.Channel);
-        if (email.IsFailure) return Result.Failure(email.Error).ToActionResult(this);
-        return (await service.RequestSignupCodeAsync(new SignupRequest(email.Value, request.AcceptedTerms,
+        CancellationToken cancellationToken) =>
+        (await service.RequestSignupCodeAsync(new SignupRequest(request.Email, request.AcceptedTerms,
             request.Culture, request.TimeZoneId, request.Phone is null ? null : new PhoneInputRequest(request.Phone.Country, request.Phone.Number), request.Channel), cancellationToken)).ToAcceptedResult(this);
-    }
 
     [HttpPost("verify")]
     [Idempotent]
@@ -42,11 +37,7 @@ public sealed class SignupController(IAccountService service) : ControllerBase
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Verify([FromBody] VerifySignupHttpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var email = AuthContactMapping.Map(request.Email, request.Phone, request.Channel);
-        if (email.IsFailure) return Result.Failure(email.Error).ToActionResult(this);
-        return (await service.VerifySignupAsync(new VerifySignupRequest(email.Value, request.Code,
+        CancellationToken cancellationToken) =>
+        (await service.VerifySignupAsync(new VerifySignupRequest(request.Email, request.Code,
             request.AcceptedTerms, request.Culture, request.TimeZoneId, request.Phone is null ? null : new PhoneInputRequest(request.Phone.Country, request.Phone.Number), request.Channel), cancellationToken)).ToActionResult(this);
-    }
 }

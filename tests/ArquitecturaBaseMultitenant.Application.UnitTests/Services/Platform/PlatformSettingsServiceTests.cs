@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Models.Settings;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Platform;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Application.Validation.Platform;
@@ -19,8 +20,8 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Platform;
 
 public sealed class PlatformSettingsServiceTests
 {
-    private static readonly Email Sales = Email.Create("ventas@example.com").Value;
-    private static readonly Email Support = Email.Create("soporte@example.com").Value;
+    private const string Sales = "ventas@example.com";
+    private const string Support = "soporte@example.com";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -54,7 +55,7 @@ public sealed class PlatformSettingsServiceTests
         Assert.True(changes.RootElement.GetProperty("salesEmailChanged").GetProperty("after").GetBoolean());
         Assert.True(changes.RootElement.GetProperty("supportEmailChanged").GetProperty("after").GetBoolean());
         Assert.DoesNotContain("example.com", securityEvent.Changes);
-        Assert.Equal(Support, repository.Settings.SupportEmail);
+        Assert.Equal(Email.Create(Support).Value, repository.Settings.SupportEmail);
         Assert.Equal("Open", changes.RootElement.GetProperty("consumerSignup").GetProperty("before").GetString());
         Assert.Equal("Closed", changes.RootElement.GetProperty("consumerSignup").GetProperty("after").GetString());
         Assert.Equal(1, changes.RootElement.GetProperty("maxOwnedOrganizations").GetProperty("before").GetInt32());
@@ -73,6 +74,26 @@ public sealed class PlatformSettingsServiceTests
         var service = Create(fixture, new StubRepository(), audit, unitOfWork);
 
         Assert.True((await service.UpdateAsync(new(ConsumerSignupMode.Open, BusinessSignupMode.Open, limit, Sales, Support, 1, reason), Ct)).IsFailure);
+        Assert.Equal(0, unitOfWork.Transactions);
+        Assert.Empty(audit.Items);
+    }
+
+    [Fact]
+    public async Task Invalid_contact_emails_and_other_fields_are_reported_together_without_a_transaction()
+    {
+        using var fixture = new ServiceFixture<PlatformSettingsService>(new UpdatePlatformSettingsRequestValidator());
+        var unitOfWork = new FakeUnitOfWork();
+        var audit = new StubEvents();
+        var service = Create(fixture, new StubRepository(), audit, unitOfWork);
+
+        var result = await service.UpdateAsync(
+            new(ConsumerSignupMode.Open, BusinessSignupMode.Open, 0, "no-es-un-correo", "", 1, " "), Ct);
+
+        var error = Assert.IsType<ValidationError>(result.Error);
+        Assert.Equal([ValidationTexts.EmailInvalid], error.Errors["salesEmail"]);
+        Assert.Equal([ValidationTexts.EmailInvalid], error.Errors["supportEmail"]);
+        Assert.True(error.Errors.ContainsKey("maxOwnedOrganizations"));
+        Assert.True(error.Errors.ContainsKey("reason"));
         Assert.Equal(0, unitOfWork.Transactions);
         Assert.Empty(audit.Items);
     }

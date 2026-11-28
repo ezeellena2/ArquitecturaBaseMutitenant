@@ -20,12 +20,8 @@ public sealed class PublicSiteController(IPublicSiteService service) : Controlle
     [HttpGet]
     [ProducesResponseType<PublicSiteHttpResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Get(CancellationToken cancellationToken)
-    {
-        var result = await service.GetAsync(cancellationToken);
-        if (result.IsFailure) return result.ToActionResult(this);
-        return Ok(PublicSiteHttpResponse.FromModel(result.Value));
-    }
+    public async Task<IActionResult> Get(CancellationToken cancellationToken) =>
+        (await service.GetAsync(cancellationToken)).ToActionResult(this, PublicSiteHttpResponse.FromModel);
 
     [HttpGet("logo")]
     [ProducesResponseType<byte[]>(StatusCodes.Status200OK, "image/png", "image/jpeg", "image/webp")]

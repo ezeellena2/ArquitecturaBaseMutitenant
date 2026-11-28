@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -49,6 +50,34 @@ public static class ValidationRules
         ruleBuilder.Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage(_ => ValidationTexts.Required)
             .Must(email => Email.Create(email).IsSuccess).WithMessage(_ => ValidationTexts.EmailInvalid);
+
+    public static IRuleBuilderOptions<T, string?> OptionalValidEmail<T>(this IRuleBuilderInitial<T, string?> ruleBuilder) =>
+        ruleBuilder.Must(email => string.IsNullOrWhiteSpace(email) || Email.Create(email).IsSuccess)
+            .WithMessage(_ => ValidationTexts.EmailInvalid);
+
+    /// <summary>Exige exactamente un medio de contacto: correo válido o teléfono, nunca ambos.</summary>
+    public static void ContactEmailOrPhone<T, TPhone>(
+        this AbstractValidator<T> validator,
+        Expression<Func<T, string?>> email,
+        Expression<Func<T, TPhone>> phone,
+        Func<T, bool> hasPhone)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        ArgumentNullException.ThrowIfNull(email);
+        ArgumentNullException.ThrowIfNull(phone);
+        ArgumentNullException.ThrowIfNull(hasPhone);
+
+        var readEmail = email.Compile();
+        validator.RuleFor(email).ValidEmail().When(request => !hasPhone(request));
+        validator.RuleFor(email)
+            .Must(value => string.IsNullOrWhiteSpace(value))
+            .When(hasPhone)
+            .WithMessage(_ => ValidationTexts.EmailOrPhone);
+        validator.RuleFor(phone)
+            .Must((request, _) => string.IsNullOrWhiteSpace(readEmail(request)))
+            .When(hasPhone)
+            .WithMessage(_ => ValidationTexts.EmailOrPhone);
+    }
 
     public static IRuleBuilderOptions<T, string?> ValidCurrency<T>(
         this IRuleBuilder<T, string?> ruleBuilder, ICurrencyCatalog catalog)

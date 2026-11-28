@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.RateLimiting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -26,13 +25,10 @@ public sealed class LoginCodeController(ILoginCodeService service) : ControllerB
     [ProducesResponseType<RequestLoginCodeResponse>(StatusCodes.Status202Accepted)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> RequestLoginCode([FromBody] RequestLoginCodeHttpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var email = AuthContactMapping.Map(request.Email, request.Phone, request.Channel);
-        if (email.IsFailure) return Result.Failure(email.Error).ToActionResult(this);
-        return (await service.RequestLoginCodeAsync(new RequestLoginCodeRequest(email.Value, request.Phone is null ? null : new PhoneInputRequest(request.Phone.Country, request.Phone.Number), request.Channel), cancellationToken))
-            .ToAcceptedResult(this);
-    }
+        CancellationToken cancellationToken) =>
+        (await service.RequestLoginCodeAsync(new RequestLoginCodeRequest(request.Email,
+            request.Phone is null ? null : new PhoneInputRequest(request.Phone.Country, request.Phone.Number),
+            request.Channel), cancellationToken)).ToAcceptedResult(this);
 
     [HttpPost("verify")]
     [Idempotent]
@@ -41,12 +37,8 @@ public sealed class LoginCodeController(ILoginCodeService service) : ControllerB
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> VerifyLoginCode([FromBody] VerifyLoginCodeHttpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var email = AuthContactMapping.Map(request.Email, request.Phone, request.Channel);
-        if (email.IsFailure) return Result.Failure(email.Error).ToActionResult(this);
-        return (await service.VerifyLoginCodeAsync(
-            new VerifyLoginCodeRequest(email.Value, request.Code, request.ReturnUrl, request.Phone is null ? null : new PhoneInputRequest(request.Phone.Country, request.Phone.Number), request.Channel, request.Access), cancellationToken))
-            .ToActionResult(this);
-    }
+        CancellationToken cancellationToken) =>
+        (await service.VerifyLoginCodeAsync(new VerifyLoginCodeRequest(request.Email, request.Code, request.ReturnUrl,
+            request.Phone is null ? null : new PhoneInputRequest(request.Phone.Country, request.Phone.Number),
+            request.Channel, request.Access), cancellationToken)).ToActionResult(this);
 }

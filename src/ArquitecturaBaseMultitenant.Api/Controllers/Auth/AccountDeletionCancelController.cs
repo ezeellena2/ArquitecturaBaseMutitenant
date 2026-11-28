@@ -27,9 +27,8 @@ public sealed class AccountDeletionCancelController(PendingDeletionCookie pendin
     {
         Response.Headers.CacheControl = "no-store";
         var result = await service.CancelAsync(new CancelAccountDeletionRequest(request.CancelTicket), ct);
-        if (result.IsFailure) return result.ToActionResult(this);
-        pendingCookie.Clear(HttpContext);
-        return Ok(new CancelAccountDeletionHttpResponse(result.Value.ReturnUrl));
+        if (result.IsSuccess) pendingCookie.Clear(HttpContext);
+        return result.ToActionResult(this, value => new CancelAccountDeletionHttpResponse(value.ReturnUrl));
     }
 
     [HttpPost("pending")]

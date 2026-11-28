@@ -3,7 +3,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 namespace ArquitecturaBaseMultitenant.Application.Models.Platform;
 
 /// <summary>Invitar un operador: un correo sin cuenta y sus permisos, elegidos uno por uno.</summary>
-public sealed record InvitePlatformOperatorRequest(Email? Email, IReadOnlyList<string>? Permissions)
+public sealed record InvitePlatformOperatorRequest(string? Email, IReadOnlyList<string>? Permissions)
 {
     public override string ToString() => nameof(InvitePlatformOperatorRequest);
 }

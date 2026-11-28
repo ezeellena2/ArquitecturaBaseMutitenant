@@ -14,7 +14,7 @@
 - **Pedido de código:** `LoginCodeRequester` busca la cuenta verificada bajo el lock del destino. Si no existe, devuelve `Auth.LoginCode.AccountNotFound` en el campo `email`, sin emitir, renderizar ni encolar (ADR 0043). En una cuenta existente conserva la emisión y las guardas de estado; la condición de operador no se informa antes de probar su identidad.
 - **Lo que sale por correo** (un código o una invitación) cuenta en los topes diarios de la plataforma, porque el cupo es de la cuenta que manda ([ADR 0063](../decisions/0063-topes-de-correo-de-la-plataforma.md), sin programar; [cuotas](cuotas.md)).
 - **Copia de Identity:** `ApplicationUser.Email` y `ApplicationUser.NormalizedEmail` (en `Infrastructure/Identity`, heredadas de `IdentityUser`) son solo copias del correo principal, sin índice único. Las mantiene el servicio de métodos de ingreso, y nunca se leen para buscar ni para verificar si un correo ya existe.
-- **Contratos:** el `*HttpRequest` recibe `string`. El servicio o el validador lo convierte con `Email.Create`. Los modelos de Application usan `Email`, no `string`.
+- **Contratos:** el `*HttpRequest` y el `*Request` de entrada de Application reciben `string?`. El validador de Application valida con `ValidationRules.ValidEmail()` / `OptionalValidEmail()` / `ContactEmailOrPhone(...)` y el servicio crea `Email` con `Email.Create`. Las entidades, `*Row`, `*Response` y modelos internos de Application usan `Email`, no `string`.
 - **EF:** un conversor de valor por convención para todo `Email`.
 - **Front:** `z.string().trim().toLowerCase().email()` como guía, con los mismos casos. Decide el back.
 

@@ -18,6 +18,7 @@ internal sealed class UpdatePublicPageRequestValidator : AbstractValidator<Updat
             .WithMessage(_ => ValidationTexts.SlugInvalid);
         RuleFor(request => request.Name).OrganizationName();
         RuleFor(request => request.Description).Description();
+        RuleFor(request => request.ContactEmail).OptionalValidEmail();
         RuleFor(request => request.ContactPhoneNumber).MaxLength(TextLimits.PhoneNumber);
         RuleFor(request => request.Address).MaxLength(TextLimits.Description);
         RuleFor(request => request.Website).Cascade(CascadeMode.Stop)

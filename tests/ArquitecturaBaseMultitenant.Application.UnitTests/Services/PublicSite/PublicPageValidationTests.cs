@@ -23,6 +23,7 @@ public sealed class PublicPageValidationTests
         {
             Slug = "grupo delta",
             Name = " ",
+            ContactEmail = "no-es-un-correo",
             Website = "ftp://delta.example.test",
             LogoBase64 = "no es base64",
             LogoContentType = "image/gif",
@@ -32,6 +33,7 @@ public sealed class PublicPageValidationTests
 
         Assert.Equal([ValidationTexts.SlugInvalid], errors["slug"]);
         Assert.Equal([ValidationTexts.Required], errors["name"]);
+        Assert.Equal([ValidationTexts.EmailInvalid], errors["contactEmail"]);
         Assert.Equal([ValidationTexts.WebsiteInvalid], errors["website"]);
         Assert.Equal([ValidationTexts.LogoInvalid], errors["logoBase64"]);
         Assert.Equal([ValidationTexts.LogoInvalid], errors["logoContentType"]);

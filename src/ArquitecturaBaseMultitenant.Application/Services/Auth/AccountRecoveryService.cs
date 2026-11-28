@@ -4,7 +4,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
-using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -94,8 +93,7 @@ internal sealed class AccountRecoveryService(
         {
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var previous = guard.Previous(request.PreviousEmail,
-                string.IsNullOrWhiteSpace(request.PreviousPhoneNumber) ? null : new PhoneInputRequest(request.PreviousPhoneCountry, request.PreviousPhoneNumber));
+            var previous = guard.Previous(request.PreviousEmail, request.PreviousPhone);
             if (previous.IsFailure) return previous.Error;
             var resolved = destinations.Resolve(request.Email, request.Phone, request.Channel);
             if (resolved.IsFailure) return resolved.Error;
@@ -121,7 +119,7 @@ internal sealed class AccountRecoveryService(
                 if (valid.IsFailure) return valid.Error;
                 var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
                 recoveries.Add(LoginDestinationResolver.Type(destination) == LoginMethodType.Email
-                    ? AccountRecoveryRequest.Submit(code.Id, type, value, request.Email!, userId, nowUtc)
+                    ? AccountRecoveryRequest.Submit(code.Id, type, value, Domain.ValueObjects.Email.Create(destination.Value).Value, userId, nowUtc)
                     : AccountRecoveryRequest.Submit(code.Id, type, value,
                         Domain.ValueObjects.PhoneNumber.Create(destination.Value).Value, userId, nowUtc));
                 // El aviso a la cuenta encontrada sale después, con AccountRecoveryNoticeService.

@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -25,7 +24,7 @@ internal sealed class LoginVerifier(
     IConnectService connect,
     LoginInvitationAcceptanceWriter invitations)
 {
-    internal Result<LoginCodeDestination> Resolve(Email? email,
+    internal Result<LoginCodeDestination> Resolve(string? email,
         PhoneInputRequest? phone, string? channel) => accounts.Resolve(email, phone, channel);
 
     internal async Task<Result<LoginVerification>> VerifyAsync(

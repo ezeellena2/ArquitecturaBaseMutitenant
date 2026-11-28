@@ -5,9 +5,11 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
@@ -45,6 +47,10 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
         return OperationLog.RunAsync<VersionResponse>(logger, timeProvider, "UpdatePlatformSettings", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            var salesEmail = Email.Create(request.SalesEmail);
+            if (salesEmail.IsFailure) return FieldErrors.Validation("salesEmail", ValidationTexts.EmailInvalid);
+            var supportEmail = Email.Create(request.SupportEmail);
+            if (supportEmail.IsFailure) return FieldErrors.Validation("supportEmail", ValidationTexts.EmailInvalid);
             var result = await unitOfWork.ExecuteInTransactionAsync<Result<PlatformSettings>>(async ct =>
             {
                 var settings = await repository.GetForUpdateAsync(request.Version!.Value, ct);
@@ -54,14 +60,14 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                 changes.AddEnum("businessSignup", settings.BusinessSignup, request.BusinessSignup!.Value);
                 changes.AddCount("maxOwnedOrganizations", settings.MaxOwnedOrganizations, request.MaxOwnedOrganizations);
                 // Los correos son datos de contacto: el diff solo dice que cambiaron.
-                if (settings.SalesEmail != request.SalesEmail) changes.AddBoolean("salesEmailChanged", false, true);
-                if (settings.SupportEmail != request.SupportEmail) changes.AddBoolean("supportEmailChanged", false, true);
+                if (settings.SalesEmail != salesEmail.Value) changes.AddBoolean("salesEmailChanged", false, true);
+                if (settings.SupportEmail != supportEmail.Value) changes.AddBoolean("supportEmailChanged", false, true);
                 // Sin rateLimits se conservan las cuotas; con ellas, el diff nombra cada valor que cambió.
                 var rateLimits = request.RateLimits?.ToLimits();
                 if (rateLimits is not null) AddRateLimitChanges(changes, settings.RateLimits, rateLimits);
                 AddRuleChanges(changes, settings, request);
                 var changed = settings.Update(request.ConsumerSignup!.Value, request.BusinessSignup!.Value,
-                    request.MaxOwnedOrganizations!.Value, request.SalesEmail!, request.SupportEmail!, rateLimits);
+                    request.MaxOwnedOrganizations!.Value, salesEmail.Value, supportEmail.Value, rateLimits);
                 if (changed.IsFailure) return changed.Error;
                 changed = settings.UpdateRules(request.LoginAuditRetentionMonths, request.LoginCodeRetentionDays,
                     request.ClosedInvitationRetentionDays, request.AppName, request.SenderName, request.EmailLogoUrl);

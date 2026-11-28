@@ -30,7 +30,7 @@ internal sealed class CreatePlatformTenantRequestValidator : AbstractValidator<C
     {
         RuleFor(r => r.Name).OrganizationName();
         RuleFor(r => r.FirstCompanyName).OrganizationName();
-        RuleFor(r => r.OwnerEmail).NotNull().WithMessage(_ => ValidationTexts.Required);
+        RuleFor(r => r.OwnerEmail).ValidEmail();
         RuleFor(r => r.Culture).Required().ValidCulture(cultures);
         RuleFor(r => r.TimeZoneId).Required().ValidTimeZone(timeZones);
     }

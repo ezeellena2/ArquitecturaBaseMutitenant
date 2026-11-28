@@ -33,7 +33,7 @@ public sealed class LoginMethodsCapabilitiesTests
     {
         var resolver = new LoginDestinationResolver(new UnusedPhoneParser(), []);
         var missing = Assert.IsType<ValidationError>(resolver.Resolve(null, null, null).Error);
-        var both = Assert.IsType<ValidationError>(resolver.Resolve(Email.Create("audit@example.test").Value,
+        var both = Assert.IsType<ValidationError>(resolver.Resolve("audit@example.test",
             new ArquitecturaBaseMultitenant.Application.Models.Common.PhoneInputRequest("AR", "1123456789"), "email").Error);
 
         Assert.Equal(["email", "phone"], missing.Errors.Keys.Order(StringComparer.Ordinal));

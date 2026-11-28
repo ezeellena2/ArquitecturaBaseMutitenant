@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.PublicSite;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.PublicSite;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -44,12 +45,14 @@ internal sealed class PublicPageService(IPublicPageReader reader, ITenantReader 
             if (slug.IsFailure) return slug.Error;
             var logo = DecodeLogo(request);
             if (logo.IsFailure) return logo.Error;
+            var contactEmail = ParseContactEmail(request);
+            if (contactEmail.IsFailure) return contactEmail.Error;
             var contactPhone = ParseContactPhone(request);
             if (contactPhone.IsFailure) return contactPhone.Error;
             try
             {
                 return VersionResponse.Of(await unitOfWork.ExecuteInTransactionAsync(
-                    ct => editor.UpdateAsync(request, slug.Value, logo.Value, contactPhone.Value, ct),
+                    ct => editor.UpdateAsync(request, slug.Value, logo.Value, contactEmail.Value, contactPhone.Value, ct),
                     CommitPolicy.OnSuccess, cancellationToken));
             }
             catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == UniqueKeys.TenantSlug)
@@ -95,6 +98,13 @@ internal sealed class PublicPageService(IPublicPageReader reader, ITenantReader 
         {
             return PublicPageErrors.InvalidLogo;
         }
+    }
+
+    private static Result<Email?> ParseContactEmail(UpdatePublicPageRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.ContactEmail)) return Result.Success<Email?>(null);
+        var email = Email.Create(request.ContactEmail);
+        return email.IsFailure ? FieldErrors.Validation("contactEmail", ValidationTexts.EmailInvalid) : email.Value;
     }
 
     private Result<PhoneNumber?> ParseContactPhone(UpdatePublicPageRequest request)

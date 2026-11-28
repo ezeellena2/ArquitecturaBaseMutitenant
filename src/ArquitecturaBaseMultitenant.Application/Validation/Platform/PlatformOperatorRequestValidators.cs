@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Validation.Platform;
 internal sealed class InvitePlatformOperatorRequestValidator : AbstractValidator<InvitePlatformOperatorRequest>
 {
     public InvitePlatformOperatorRequestValidator() =>
-        RuleFor(r => r.Email).NotNull().WithMessage(_ => ValidationTexts.Required);
+        RuleFor(r => r.Email).ValidEmail();
 }
 
 /// <summary>Exige versión y motivo; los permisos los valida el dominio.</summary>

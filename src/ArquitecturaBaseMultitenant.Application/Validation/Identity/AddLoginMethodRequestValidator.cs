@@ -1,10 +1,10 @@
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using FluentValidation;
 namespace ArquitecturaBaseMultitenant.Application.Validation.Identity;
 
 internal sealed class AddLoginMethodRequestValidator : AbstractValidator<AddLoginMethodRequest>
 {
-    public AddLoginMethodRequestValidator() => RuleFor(request => request.Email).NotNull()
-        .When(request => request.Phone is null).WithMessage(_ => ValidationTexts.Required);
+    public AddLoginMethodRequestValidator() =>
+        this.ContactEmailOrPhone(request => request.Email, request => request.Phone, request => request.Phone is not null);
 }

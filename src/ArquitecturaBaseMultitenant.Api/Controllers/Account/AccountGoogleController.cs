@@ -1,12 +1,10 @@
+using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
-using ArquitecturaBaseMultitenant.Application.Resources;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Mvc;
@@ -19,22 +17,19 @@ namespace ArquitecturaBaseMultitenant.Api.Controllers.Account;
 [Access(Access.Consumer, Access.Business, Access.Platform)]
 [OwnProtocol]
 [Tags("Account")]
-public sealed class AccountGoogleController(IAccountGoogleService service, IAuthenticationSchemeProvider schemes,
-    IAntiforgery antiforgery) : ControllerBase
+public sealed class AccountGoogleController(IAccountGoogleService service, IAuthenticationSchemeProvider schemes) : ControllerBase
 {
     [HttpPost]
     [Consumes("application/json")]
+    [ValidateAntiforgeryProblem]
     [ProducesResponseType<GoogleChallengeResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> LinkGoogle(CancellationToken cancellationToken)
     {
-        if (!await antiforgery.IsRequestValidAsync(HttpContext))
-            return Result.Failure(new ValidationError(new Dictionary<string, string[]>
-            { ["requestVerificationToken"] = [ValidationTexts.Required] })).ToActionResult(this);
         var identity = await service.GetLinkUserIdAsync(cancellationToken);
-        if (identity.IsFailure) return Result.Failure(identity.Error).ToActionResult(this);
+        if (identity.IsFailure) return identity.ToActionResult(this);
         if (await schemes.GetSchemeAsync(GoogleDefaults.AuthenticationScheme) is null) return NotFound();
         var properties = new AuthenticationProperties { RedirectUri = GoogleAccountLinkState.CallbackPath };
         properties.Items["LoginProvider"] = GoogleDefaults.AuthenticationScheme;

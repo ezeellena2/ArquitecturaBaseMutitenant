@@ -407,9 +407,9 @@ internal sealed class OrganizationUserActionSource(
     private static bool CanGrant(PermissionsByPlace held, RoleRow role, Guid? companyId) =>
         OrganizationDelegationPolicy.CanGrantRole(held, role.Permissions, role.Scope == RoleScope.Organization ? null : companyId ?? role.CompanyId);
 
-    private static Email? EmailOf(AssistantActionResolution resolution) =>
+    private static string? EmailOf(AssistantActionResolution resolution) =>
         AssistantActionInputs.ResolvedOf(resolution, EmailField) is { ValueKind: JsonValueKind.String } email
-        && Email.Create(email.GetString()) is { IsSuccess: true } created ? created.Value : null;
+            ? email.GetString() : null;
 
     private static IEnumerable<(Guid RoleId, Guid? CompanyId)> Assignments(OrganizationUserRow? row) => row is null ? []
         : row.Roles.Select(role => (role.Id, (Guid?)null))

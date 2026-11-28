@@ -28,14 +28,10 @@ public sealed class CompanyMembersController(ICompanyMembershipService service) 
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> List([FromRoute] Guid companyId, [FromQuery] CompanyMemberListHttpQuery query,
-        CancellationToken cancellationToken)
-    {
-        var result = await service.ListAsync(companyId, query.ToModel(), cancellationToken);
-        if (result.IsFailure) return result.ToActionResult(this);
-        var page = result.Value;
-        return Ok(new PagedResult<CompanyMemberHttpResponse>([.. page.Items.Select(item => item.ToHttpResponse())],
-            page.Page, page.PageSize, page.TotalCount));
-    }
+        CancellationToken cancellationToken) =>
+        (await service.ListAsync(companyId, query.ToModel(), cancellationToken))
+            .ToActionResult(this, page => new PagedResult<CompanyMemberHttpResponse>(
+                [.. page.Items.Select(item => item.ToHttpResponse())], page.Page, page.PageSize, page.TotalCount));
 
     [HttpGet("filter-counts")]
     [HasCompanyPermission(Permissions.Company.Members.Read)]

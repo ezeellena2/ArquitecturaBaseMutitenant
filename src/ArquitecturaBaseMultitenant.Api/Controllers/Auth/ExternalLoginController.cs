@@ -5,10 +5,8 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using System.Security.Claims;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Api.Authentication;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Google;
@@ -65,16 +63,12 @@ public sealed class ExternalLoginController(
 
     [HttpPost("google")]
     [Consumes("application/x-www-form-urlencoded")]
+    [ValidateAntiforgeryProblem]
     [ProducesResponseType(StatusCodes.Status302Found)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GoogleSignup(
-        [FromForm] ExternalLoginQuery query, [FromServices] IAntiforgery antiforgery)
-    {
-        if (!await antiforgery.IsRequestValidAsync(HttpContext))
-            return Invalid("requestVerificationToken", ValidationTexts.Required);
-        return await StartGoogleChallengeAsync(query, true);
-    }
+    public Task<IActionResult> GoogleSignup([FromForm] ExternalLoginQuery query) =>
+        StartGoogleChallengeAsync(query, true);
 
     private async Task<IActionResult> StartGoogleChallengeAsync(ExternalLoginQuery query, bool signupEndpoint)
     {
@@ -159,10 +153,6 @@ public sealed class ExternalLoginController(
         if (returnUrl is not null) parameters["returnUrl"] = returnUrl;
         return LocalRedirect(path + QueryString.Create(parameters));
     }
-
-    private IActionResult Invalid(string field, string message) =>
-        Result.Failure(new ValidationError(new Dictionary<string, string[]> { [field] = [message] }))
-            .ToActionResult(this);
 
     private static string? Value(IDictionary<string, string?> state, string key) =>
         state.TryGetValue(key, out var value) ? value : null;

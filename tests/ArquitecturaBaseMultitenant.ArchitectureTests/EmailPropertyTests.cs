@@ -41,6 +41,15 @@ public sealed class EmailPropertyTests
             property => property.Name == nameof(BareEmailFixture.ContactEmail));
     }
 
+    [Fact]
+    public void Application_input_requests_and_queries_may_accept_raw_email_strings_while_models_and_responses_cannot()
+    {
+        Assert.False(IsCheckedApplicationModel("ArquitecturaBaseMultitenant.Application.Models.Auth.SignupRequest", "SignupRequest"));
+        Assert.False(IsCheckedApplicationModel("ArquitecturaBaseMultitenant.Application.Models.Auth.LookupQuery", "LookupQuery"));
+        Assert.True(IsCheckedApplicationModel("ArquitecturaBaseMultitenant.Application.Models.Auth.SignupResponse", "SignupResponse"));
+        Assert.True(IsCheckedApplicationModel("ArquitecturaBaseMultitenant.Application.Models.PublicSite.PublicPageRow", "PublicPageRow"));
+    }
+
     private static IEnumerable<PropertyInfo> BareEmailProperties(Type type) =>
         type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(IsBareEmailProperty)
@@ -50,9 +59,16 @@ public sealed class EmailPropertyTests
     {
         var fullName = type.FullName ?? string.Empty;
         return fullName.StartsWith("ArquitecturaBaseMultitenant.Domain.", StringComparison.Ordinal)
-            || fullName.StartsWith("ArquitecturaBaseMultitenant.Application.Models.", StringComparison.Ordinal)
+            || IsCheckedApplicationModel(fullName, type.Name)
             || fullName.StartsWith("ArquitecturaBaseMultitenant.Infrastructure.Identity.", StringComparison.Ordinal);
     }
+
+    // Los *Request y *Query de Application son entradas sin validar (validadas por FluentValidation antes de crear Email).
+    // Entidades, *Row, *Response y modelos internos siguen exigiendo el value object Email.
+    private static bool IsCheckedApplicationModel(string fullName, string typeName) =>
+        fullName.StartsWith("ArquitecturaBaseMultitenant.Application.Models.", StringComparison.Ordinal)
+        && !typeName.EndsWith("Request", StringComparison.Ordinal)
+        && !typeName.EndsWith("Query", StringComparison.Ordinal);
 
     private static bool IsBareEmailProperty(PropertyInfo property) =>
         property.PropertyType == typeof(string)

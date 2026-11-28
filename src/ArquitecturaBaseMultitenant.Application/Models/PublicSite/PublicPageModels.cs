@@ -2,10 +2,13 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.PublicSite;
 
-/// <summary>El teléfono llega como país y lo escrito; el servicio lo interpreta y guarda E.164 (telefonos.md).</summary>
+/// <summary>El correo y el teléfono llegan como texto; el validador y el servicio los normalizan en Application.</summary>
 public sealed record UpdatePublicPageRequest(string? Slug, string? Name, string? Description,
-    Email? ContactEmail, string? ContactPhoneCountry, string? ContactPhoneNumber, string? Address, string? Website,
-    string? LogoBase64, string? LogoContentType, bool RemoveLogo, uint? Version);
+    string? ContactEmail, string? ContactPhoneCountry, string? ContactPhoneNumber, string? Address, string? Website,
+    string? LogoBase64, string? LogoContentType, bool RemoveLogo, uint? Version)
+{
+    public override string ToString() => nameof(UpdatePublicPageRequest);
+}
 
 public sealed record SetPublicPagePublicationRequest(uint? Version);
 

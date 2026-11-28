@@ -20,6 +20,8 @@ public sealed class IdempotencyFilter(
     ITenantContext tenantContext,
     IPublicSiteContext publicSiteContext) : IAsyncResourceFilter, IAsyncResultFilter
 {
+    internal const string KeyItemName = "Idempotency.Key";
+
     public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -33,6 +35,7 @@ public sealed class IdempotencyFilter(
                 ApiErrorCodes.IdempotencyKeyRequired, StatusCodes.Status400BadRequest);
             return;
         }
+        httpContext.Items[KeyItemName] = key;
 
         if (context.ActionDescriptor.EndpointMetadata.OfType<IdempotentAttribute>().SingleOrDefault()?.Mode
             is IdempotencyMode.DurableReference or IdempotencyMode.DurableStream)
@@ -286,5 +289,18 @@ public sealed class IdempotencyFilter(
         var result = new ObjectResult(details) { StatusCode = statusCode };
         result.ContentTypes.Add("application/problem+json");
         return result;
+    }
+}
+
+/// <summary>Lee la clave <c>Idempotency-Key</c> ya validada por <see cref="IdempotencyFilter"/>.</summary>
+public static class IdempotencyControllerExtensions
+{
+    public static Guid GetIdempotencyKey(this ControllerBase controller)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        return controller.HttpContext.Items.TryGetValue(IdempotencyFilter.KeyItemName, out var value)
+            && value is Guid key
+            ? key
+            : Guid.Empty;
     }
 }

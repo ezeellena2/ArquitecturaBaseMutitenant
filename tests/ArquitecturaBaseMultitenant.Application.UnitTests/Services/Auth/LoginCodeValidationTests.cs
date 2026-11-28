@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Validation.Auth;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Options;
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Auth;
 public sealed class LoginCodeValidationTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly Email ValidEmail = Email.Create(" ANA@Example.com ").Value;
+    private const string ValidEmail = " ANA@Example.com ";
 
     [Fact]
     public async Task Request_needs_a_validated_email_and_response_does_not_identify_the_account()
@@ -21,8 +22,9 @@ public sealed class LoginCodeValidationTests
         var validator = new RequestLoginCodeRequestValidator();
 
         Assert.False((await validator.ValidateAsync(new RequestLoginCodeRequest(null), Ct)).IsValid);
+        Assert.False((await validator.ValidateAsync(new RequestLoginCodeRequest("invalido"), Ct)).IsValid);
         Assert.True((await validator.ValidateAsync(new RequestLoginCodeRequest(ValidEmail), Ct)).IsValid);
-        Assert.Equal("ana@example.com", ValidEmail.Value);
+        Assert.Equal("ana@example.com", Email.Create(ValidEmail).Value.Value);
         Assert.DoesNotContain(typeof(RequestLoginCodeResponse).GetProperties(),
             property => property.Name.Contains("Email", StringComparison.Ordinal));
     }
@@ -58,6 +60,12 @@ public sealed class LoginCodeValidationTests
 
         Assert.Contains(result.Errors, error => error.PropertyName == "Email");
         Assert.Contains(result.Errors, error => error.PropertyName == "Code");
+
+        var invalidEmailAndCode = await validator.ValidateAsync(
+            new VerifyLoginCodeRequest("invalido", "12ab", "/connect/authorize"), Ct);
+
+        Assert.Contains(invalidEmailAndCode.Errors, error => error.PropertyName == "Email" && error.ErrorMessage == ValidationTexts.EmailInvalid);
+        Assert.Contains(invalidEmailAndCode.Errors, error => error.PropertyName == "Code");
     }
 
     [Theory]

@@ -81,7 +81,7 @@ public sealed class LoginMethodsTests(ApiFactory factory)
         var lookup = services.GetRequiredService<IUserLookup>();
 
         await AddSourceMethodAsync(services, user.Id);
-        var added = await service.AddEmailAsync(new AddLoginEmailRequest(email), Ct);
+        var added = await service.AddEmailAsync(new AddLoginEmailRequest(email.Value), Ct);
         Assert.True(added.IsSuccess);
         Assert.Null(await lookup.FindVerifiedUserIdAsync(LoginMethodType.Email, email.Value, Ct));
         var code = await PickupCodeReader.ReadAsync(services, email.Value, Ct);
@@ -127,7 +127,7 @@ public sealed class LoginMethodsTests(ApiFactory factory)
             new TestCurrentUser(other.Id, services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
 
         await AddSourceMethodAsync(services, other.Id);
-        var added = await service.AddEmailAsync(new AddLoginEmailRequest(email), Ct);
+        var added = await service.AddEmailAsync(new AddLoginEmailRequest(email.Value), Ct);
         Assert.True(added.IsSuccess);
         var methods = services.GetRequiredService<ILoginMethodReader>();
         Assert.Equal(method.Id, Assert.Single(await methods.ListByUserIdAsync(owner.Id, Ct)).Id);

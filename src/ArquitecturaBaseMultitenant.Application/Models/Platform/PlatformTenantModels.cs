@@ -73,7 +73,7 @@ public sealed record PlatformTenantStateRequest(uint? Version, string? Reason)
 
 public enum PlatformTenantAction { Reject, Suspend, Reactivate, Close }
 
-public sealed record CreatePlatformTenantRequest(string? Name, string? FirstCompanyName, Email OwnerEmail,
+public sealed record CreatePlatformTenantRequest(string? Name, string? FirstCompanyName, string? OwnerEmail,
     string? Culture, string? TimeZoneId)
 {
     public override string ToString() => nameof(CreatePlatformTenantRequest);

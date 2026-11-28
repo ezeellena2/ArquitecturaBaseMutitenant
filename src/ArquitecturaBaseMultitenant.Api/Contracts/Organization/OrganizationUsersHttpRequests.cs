@@ -1,8 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
-using ArquitecturaBaseMultitenant.Api.Contracts.Auth;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using OrganizationUserModelResponse = ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers.OrganizationUserResponse;
 
 namespace ArquitecturaBaseMultitenant.Api.Contracts.Organization;
@@ -43,13 +41,9 @@ public static class OrganizationUserHttpMappings
         WithoutCompany = request.WithoutCompany ?? false,
     };
 
-    public static Result<InviteOrganizationUserRequest> ToModel(this InviteOrganizationUserHttpRequest request)
-    {
-        var email = AuthEmailMapping.Parse(request.Email);
-        if (email.IsFailure) return email.Error;
-        return new InviteOrganizationUserRequest(email.Value, request.RoleIds, request.Companies?.Select(company =>
+    public static InviteOrganizationUserRequest ToModel(this InviteOrganizationUserHttpRequest request) =>
+        new(request.Email, request.RoleIds, request.Companies?.Select(company =>
             new InviteCompanyRolesRequest(company.CompanyId, company.RoleIds)).ToArray());
-    }
 
     public static UpdateOrganizationUserRequest ToModel(this UpdateOrganizationUserHttpRequest request,
         Guid memberId) => new(memberId, request.RoleIds, request.Companies?.Select(company =>

@@ -1,8 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.Contracts.Common;
 using ArquitecturaBaseMultitenant.Application.Models.PublicSite;
-using ArquitecturaBaseMultitenant.Application.Resources;
-using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using PublicPageModelResponse = ArquitecturaBaseMultitenant.Application.Models.PublicSite.PublicPageResponse;
 
 namespace ArquitecturaBaseMultitenant.Api.Contracts.Organization;
@@ -26,24 +23,10 @@ public sealed record PublicPageHttpResponse(string? Slug, string Name, string? D
 
 public static class PublicPageHttpMappings
 {
-    public static Result<UpdatePublicPageRequest> ToModel(this UpdatePublicPageHttpRequest request)
-    {
-        Email? contactEmail = null;
-        if (!string.IsNullOrWhiteSpace(request.ContactEmail))
-        {
-            var parsed = Email.Create(request.ContactEmail);
-            if (parsed.IsFailure)
-                return new ValidationError(new Dictionary<string, string[]>
-                {
-                    ["contactEmail"] = [ValidationTexts.EmailInvalid],
-                });
-            contactEmail = parsed.Value;
-        }
-
-        return new UpdatePublicPageRequest(request.Slug, request.Name, request.Description, contactEmail,
-            request.ContactPhone?.Country, request.ContactPhone?.Number, request.Address, request.Website, request.LogoBase64, request.LogoContentType,
-            request.RemoveLogo, request.Version);
-    }
+    public static UpdatePublicPageRequest ToModel(this UpdatePublicPageHttpRequest request) =>
+        new(request.Slug, request.Name, request.Description, request.ContactEmail,
+            request.ContactPhone?.Country, request.ContactPhone?.Number, request.Address, request.Website,
+            request.LogoBase64, request.LogoContentType, request.RemoveLogo, request.Version);
 
     public static SetPublicPagePublicationRequest ToModel(this SetPublicPagePublicationHttpRequest request) =>
         new(request.Version);

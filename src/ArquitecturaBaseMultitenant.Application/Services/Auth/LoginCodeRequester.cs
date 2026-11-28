@@ -19,7 +19,7 @@ internal sealed class LoginCodeRequester(
     TimeProvider clock, LoginDestinationResolver destinations, LoginMethodLinker linker,
     ILoginMethodRepository methods)
 {
-    internal Result<LoginCodeDestination> Resolve(Email? email,
+    internal Result<LoginCodeDestination> Resolve(string? email,
         PhoneInputRequest? phone, string? channel) => destinations.Resolve(email, phone, channel);
 
     internal async Task<Result<RequestLoginCodeResponse>> RequestAsync(
@@ -27,14 +27,15 @@ internal sealed class LoginCodeRequester(
     {
         await linker.LockDestinationAsync(destination, cancellationToken);
         var pending = await invitations.ListPendingAsync(LoginDestinationResolver.Identity(destination), clock.GetUtcNow().UtcDateTime, cancellationToken);
-        var userId = await FindOwnerAsync(destination, request.Email, pending.Count > 0, cancellationToken);
+        var email = LoginDestinationResolver.Type(destination) == LoginMethodType.Email ? Email.Create(destination.Value).Value : null;
+        var userId = await FindOwnerAsync(destination, email, pending.Count > 0, cancellationToken);
         if (userId is null && pending.Count == 0)
-            return FieldErrors.On(request.Email is null ? LoginCodeErrors.PhoneAccountNotFound : LoginCodeErrors.AccountNotFound, LoginDestinationResolver.Field(destination));
+            return FieldErrors.On(email is null ? LoginCodeErrors.PhoneAccountNotFound : LoginCodeErrors.AccountNotFound, LoginDestinationResolver.Field(destination));
         if (userId is { } knownUserId)
         {
             await methods.LockUserAsync(knownUserId, cancellationToken);
-            if (await FindOwnerAsync(destination, request.Email, pending.Count > 0, cancellationToken) != knownUserId)
-                return FieldErrors.On(request.Email is null ? LoginCodeErrors.PhoneAccountNotFound : LoginCodeErrors.AccountNotFound, LoginDestinationResolver.Field(destination));
+            if (await FindOwnerAsync(destination, email, pending.Count > 0, cancellationToken) != knownUserId)
+                return FieldErrors.On(email is null ? LoginCodeErrors.PhoneAccountNotFound : LoginCodeErrors.AccountNotFound, LoginDestinationResolver.Field(destination));
         }
 
         var ownerId = LoginDestinationResolver.Type(destination) == LoginMethodType.Phone ? userId : null;

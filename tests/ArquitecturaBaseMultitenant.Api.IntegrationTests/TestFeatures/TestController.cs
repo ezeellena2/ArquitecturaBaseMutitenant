@@ -107,25 +107,25 @@ public sealed class TestController : ControllerBase
     [HttpPost("auth/request-code")]
     public async Task<IActionResult> RequestCode([FromBody] TestRequestCode body,
         [FromServices] ILoginCodeService loginCodes, CancellationToken cancellationToken) =>
-        (await loginCodes.RequestLoginCodeAsync(new RequestLoginCodeRequest(Email.Create(body.Email).Value),
+        (await loginCodes.RequestLoginCodeAsync(new RequestLoginCodeRequest(body.Email),
             cancellationToken)).ToActionResult(this);
 
     [HttpPost("auth/verify-code")]
     public async Task<IActionResult> VerifyCode([FromBody] TestVerifyCode body,
         [FromServices] ILoginCodeService loginCodes, CancellationToken cancellationToken) =>
-        (await loginCodes.VerifyLoginCodeAsync(new VerifyLoginCodeRequest(Email.Create(body.Email).Value,
+        (await loginCodes.VerifyLoginCodeAsync(new VerifyLoginCodeRequest(body.Email,
             body.Code, body.ReturnUrl), cancellationToken)).ToActionResult(this);
 
     [HttpPost("auth/signup")]
     public async Task<IActionResult> Signup([FromBody] TestSignup body,
         [FromServices] IAccountService accounts, CancellationToken cancellationToken) =>
-        (await accounts.RequestSignupCodeAsync(new SignupRequest(Email.Create(body.Email).Value,
+        (await accounts.RequestSignupCodeAsync(new SignupRequest(body.Email,
             body.AcceptedTerms, body.Culture, body.TimeZoneId), cancellationToken)).ToAcceptedResult(this);
 
     [HttpPost("auth/signup/verify")]
     public async Task<IActionResult> VerifySignup([FromBody] TestVerifySignup body,
         [FromServices] IAccountService accounts, CancellationToken cancellationToken) =>
-        (await accounts.VerifySignupAsync(new VerifySignupRequest(Email.Create(body.Email).Value,
+        (await accounts.VerifySignupAsync(new VerifySignupRequest(body.Email,
             body.Code, body.AcceptedTerms, body.Culture, body.TimeZoneId), cancellationToken)).ToActionResult(this);
 
     [HttpPost("auth/external-ticket")]

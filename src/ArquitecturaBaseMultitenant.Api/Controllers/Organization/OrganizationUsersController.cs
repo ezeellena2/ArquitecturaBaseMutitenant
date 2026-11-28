@@ -27,14 +27,10 @@ public sealed class OrganizationUsersController(IOrganizationUserService service
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> List([FromQuery] OrganizationUserListHttpQuery query,
-        CancellationToken cancellationToken)
-    {
-        var result = await service.ListAsync(query.ToModel(), cancellationToken);
-        if (result.IsFailure) return result.ToActionResult(this);
-        var page = result.Value;
-        return Ok(new PagedResult<OrganizationUserHttpResponse>([.. page.Items.Select(item => item.ToHttpResponse())],
-            page.Page, page.PageSize, page.TotalCount));
-    }
+        CancellationToken cancellationToken) =>
+        (await service.ListAsync(query.ToModel(), cancellationToken))
+            .ToActionResult(this, page => new PagedResult<OrganizationUserHttpResponse>(
+                [.. page.Items.Select(item => item.ToHttpResponse())], page.Page, page.PageSize, page.TotalCount));
 
     [HttpGet("filter-counts")]
     [HasPermission(Permissions.Users.Read)]
@@ -52,11 +48,9 @@ public sealed class OrganizationUsersController(IOrganizationUserService service
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Get([FromRoute] Guid memberId, CancellationToken cancellationToken)
-    {
-        var result = await service.GetAsync(memberId, cancellationToken);
-        return result.IsFailure ? result.ToActionResult(this) : Ok(result.Value.ToHttpResponse());
-    }
+    public async Task<IActionResult> Get([FromRoute] Guid memberId, CancellationToken cancellationToken) =>
+        (await service.GetAsync(memberId, cancellationToken))
+            .ToActionResult(this, value => value.ToHttpResponse());
 
     [HttpPost("invitations")]
     [HasPermission(Permissions.Users.Invite)]
@@ -67,14 +61,8 @@ public sealed class OrganizationUsersController(IOrganizationUserService service
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Invite([FromBody] InviteOrganizationUserHttpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var model = request.ToModel();
-        if (model.IsFailure) return model.ToActionResult(this);
-        var result = await service.InviteAsync(model.Value, cancellationToken);
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value)
-            : result.ToActionResult(this);
-    }
+        CancellationToken cancellationToken) =>
+        (await service.InviteAsync(request.ToModel(), cancellationToken)).ToCreatedResult(this);
 
     [HttpPost("invitations/{invitationId:guid}/resend")]
     [HasPermission(Permissions.Users.Invite)]

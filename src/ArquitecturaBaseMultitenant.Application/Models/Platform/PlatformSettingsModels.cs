@@ -18,7 +18,7 @@ public sealed record PlatformSettingsResponse(ConsumerSignupMode ConsumerSignup,
 /// nombre, el remitente y el logo, si faltan, conservan lo guardado; un logo vacío lo quita.
 /// </summary>
 public sealed record UpdatePlatformSettingsRequest(ConsumerSignupMode? ConsumerSignup, BusinessSignupMode? BusinessSignup,
-    int? MaxOwnedOrganizations, Email? SalesEmail, Email? SupportEmail, uint? Version, string? Reason,
+    int? MaxOwnedOrganizations, string? SalesEmail, string? SupportEmail, uint? Version, string? Reason,
     PlatformRateLimitsInput? RateLimits = null)
 {
     public int? LoginAuditRetentionMonths { get; init; }

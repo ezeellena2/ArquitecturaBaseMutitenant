@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Settings;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using FluentValidation;
 
 namespace ArquitecturaBaseMultitenant.Application.Validation.Platform;
@@ -16,8 +17,10 @@ internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator
             .Must(mode => mode is null || Enum.IsDefined(mode.Value)).WithMessage(_ => ValidationTexts.RegistrationModeInvalid);
         RuleFor(request => request.MaxOwnedOrganizations).NotNull().WithMessage(_ => ValidationTexts.Required)
             .InclusiveBetween(1, 50).WithMessage(_ => ValidationTexts.OwnedOrganizationsRange);
-        RuleFor(request => request.SalesEmail).NotNull().WithMessage(_ => ValidationTexts.EmailInvalid);
-        RuleFor(request => request.SupportEmail).NotNull().WithMessage(_ => ValidationTexts.EmailInvalid);
+        RuleFor(request => request.SalesEmail).Must(email => Email.Create(email).IsSuccess)
+            .WithMessage(_ => ValidationTexts.EmailInvalid);
+        RuleFor(request => request.SupportEmail).Must(email => Email.Create(email).IsSuccess)
+            .WithMessage(_ => ValidationTexts.EmailInvalid);
         RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Reason).Required().Description();
         // Plazos (272) y nombre de los correos (273): si faltan se conserva lo guardado; si llegan, dentro de sus cotas.

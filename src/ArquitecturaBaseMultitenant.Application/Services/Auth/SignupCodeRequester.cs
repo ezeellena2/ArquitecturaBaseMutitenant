@@ -15,7 +15,7 @@ internal sealed class SignupCodeRequester(SignupPolicy policy, LoginCodeIssuer i
     ILoginCodeRepository codes, UserCultureResolver userCultures, IEnumerable<ILoginCodeChannel> channels,
     IUserLookup users, LoginDestinationResolver destinations, SignupExistingMethodVerifier existing)
 {
-    internal Result<LoginCodeDestination> Resolve(Email? email,
+    internal Result<LoginCodeDestination> Resolve(string? email,
         PhoneInputRequest? phone, string? channel) => destinations.Resolve(email, phone, channel);
 
     internal async Task<Result<RequestLoginCodeResponse>> RequestAsync(SignupRequest request, LoginCodeDestination destination,
@@ -25,8 +25,9 @@ internal sealed class SignupCodeRequester(SignupPolicy policy, LoginCodeIssuer i
         await codes.LockDestinationAsync(destination, cancellationToken);
         var allowed = await policy.CanRegisterAsync(cancellationToken);
         if (allowed.IsFailure) return allowed.Error;
-        if (owner is { VerifiedAtUtc: not null } || request.Email is not null && (await users.FindVerifiedUsersByEmailAsync(request.Email, cancellationToken)).Count > 0)
-            return FieldErrors.On(request.Email is null ? SignupErrors.PhoneTaken : SignupErrors.EmailTaken, LoginDestinationResolver.Field(destination));
+        var email = LoginDestinationResolver.Type(destination) == LoginMethodType.Email ? Email.Create(destination.Value).Value : null;
+        if (owner is { VerifiedAtUtc: not null } || email is not null && (await users.FindVerifiedUsersByEmailAsync(email, cancellationToken)).Count > 0)
+            return FieldErrors.On(email is null ? SignupErrors.PhoneTaken : SignupErrors.EmailTaken, LoginDestinationResolver.Field(destination));
         var validNew = await destinations.ValidateNewAsync(destination, cancellationToken);
         if (validNew.IsFailure) return validNew.Error;
 

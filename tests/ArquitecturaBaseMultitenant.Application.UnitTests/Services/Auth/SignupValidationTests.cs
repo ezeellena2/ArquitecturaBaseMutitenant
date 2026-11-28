@@ -1,7 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Validation.Auth;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Auth;
@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Auth;
 public sealed class SignupValidationTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-    private static readonly Email ValidEmail = Email.Create(" ana@EXAMPLE.com ").Value;
+    private const string ValidEmail = " ana@EXAMPLE.com ";
 
     [Fact]
     public async Task Both_steps_require_the_terms_checkbox_and_bind_the_error_to_acceptedTerms()
@@ -26,6 +26,29 @@ public sealed class SignupValidationTests
 
         Assert.Contains(first.Errors, error => error.PropertyName == "AcceptedTerms");
         Assert.Contains(second.Errors, error => error.PropertyName == "AcceptedTerms");
+    }
+
+    [Fact]
+    public async Task Invalid_email_and_missing_terms_are_reported_together()
+    {
+        var validator = new SignupRequestValidator();
+
+        var invalid = await validator.ValidateAsync(new SignupRequest("no-es-correo", false), Ct);
+
+        Assert.Contains(invalid.Errors, error => error.PropertyName == "Email" && error.ErrorMessage == ValidationTexts.EmailInvalid);
+        Assert.Contains(invalid.Errors, error => error.PropertyName == "AcceptedTerms");
+    }
+
+    [Fact]
+    public async Task Email_and_phone_together_report_on_both_fields()
+    {
+        var validator = new SignupRequestValidator();
+
+        var invalid = await validator.ValidateAsync(
+            new SignupRequest("ana@example.com", true, Phone: new("AR", "11 2345-6789"), Channel: "whatsapp"), Ct);
+
+        Assert.Contains(invalid.Errors, error => error.PropertyName == "Email" && error.ErrorMessage == ValidationTexts.EmailOrPhone);
+        Assert.Contains(invalid.Errors, error => error.PropertyName == "Phone" && error.ErrorMessage == ValidationTexts.EmailOrPhone);
     }
 
     [Fact]

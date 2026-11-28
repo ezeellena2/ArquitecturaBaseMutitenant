@@ -1,13 +1,11 @@
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Api.Contracts.Account;
-using ArquitecturaBaseMultitenant.Api.Contracts.Auth;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 
@@ -30,12 +28,10 @@ public sealed class AccountLoginMethodsController(ILoginMethodManagementService 
     [ProducesResponseType<LoginMethodCodeResponse>(StatusCodes.Status202Accepted)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> Add([FromBody] AddLoginMethodHttpRequest request, CancellationToken ct)
-    {
-        var email = AuthContactMapping.Map(request.Email, request.Phone, request.Channel);
-        if (email.IsFailure) return Result.Failure(email.Error).ToActionResult(this);
-        return (await service.AddAsync(new AddLoginMethodRequest(email.Value, request.Phone is null ? null : new PhoneInputRequest(request.Phone.Country, request.Phone.Number), request.Channel), ct)).ToAcceptedResult(this);
-    }
+    public async Task<IActionResult> Add([FromBody] AddLoginMethodHttpRequest request, CancellationToken ct) =>
+        (await service.AddAsync(new AddLoginMethodRequest(request.Email,
+            request.Phone is null ? null : new PhoneInputRequest(request.Phone.Country, request.Phone.Number),
+            request.Channel), ct)).ToAcceptedResult(this);
 
     [HttpPost("{methodId:guid}/code")]
     [Idempotent]
