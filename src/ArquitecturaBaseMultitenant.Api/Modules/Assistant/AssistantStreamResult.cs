@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
 
-internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : IActionResult, IIdempotentStreamResult
+internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : IActionResult, IIdempotentReferencedResult
 {
     public IdempotentReference Reference => admission.Reference;
     public async Task ExecuteResultAsync(ActionContext context)

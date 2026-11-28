@@ -13,8 +13,6 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed partial class ApplicationServicesTests
 {
-    private const string ServicesNamespace = "ArquitecturaBaseMultitenant.Application.Services";
-    private const string ServiceInterfacesNamespace = "ArquitecturaBaseMultitenant.Application.Interfaces.Services";
     private const string SuffixesHeading = "**Sufijos de los helpers**";
 
     private static readonly Assembly ApplicationAssembly = Assembly.Load("ArquitecturaBaseMultitenant.Application");
@@ -178,10 +176,6 @@ public sealed partial class ApplicationServicesTests
 
     private static bool HasServiceContract(Type service) =>
         service.GetInterfaces().Any(ApplicationNamespaceShape.IsServiceContract);
-
-    private static bool IsInNamespace(Type type, string @namespace) =>
-        type.Namespace == @namespace
-        || type.Namespace?.StartsWith(@namespace + ".", StringComparison.Ordinal) == true;
 
     [GeneratedRegex(@"^\|\s*`(?<suffix>[A-Za-z]+)`\s*\|", RegexOptions.CultureInvariant)]
     private static partial Regex SuffixRow();

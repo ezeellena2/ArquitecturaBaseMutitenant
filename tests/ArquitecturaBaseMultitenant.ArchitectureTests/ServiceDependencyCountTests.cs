@@ -12,7 +12,6 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed class ServiceDependencyCountTests
 {
-    private const string ServicesNamespace = "ArquitecturaBaseMultitenant.Application.Services";
     private const int MaximumDependencies = 8;
 
     private static readonly Assembly ApplicationAssembly = Assembly.Load("ArquitecturaBaseMultitenant.Application");
@@ -55,10 +54,6 @@ public sealed class ServiceDependencyCountTests
     private static bool IsGenerated(Type type) =>
         type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
         || (type.DeclaringType is { } declaring && IsGenerated(declaring));
-
-    private static bool IsInNamespace(Type type, string @namespace) =>
-        type.Namespace == @namespace
-        || type.Namespace?.StartsWith(@namespace + ".", StringComparison.Ordinal) == true;
 
 #pragma warning disable CA1812, CS9113 // Signature-only test probes.
     private sealed class InfrastructureOnly(ILogger<InfrastructureOnly> logger, TimeProvider clock,
