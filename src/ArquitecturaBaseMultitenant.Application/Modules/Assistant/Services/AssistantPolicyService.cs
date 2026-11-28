@@ -30,6 +30,8 @@ internal sealed class AssistantPolicyService(IAssistantSettingsReader reader, IA
         OperationLog.RunAsync<VersionResponse>(logger, clock, "AssistantPolicyUpdate", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            var tenant = await tenants.FindByIdAsync(tenantId, cancellationToken);
+            if (tenant is not { Kind: TenantKind.Business }) return TenantErrors.NotFound;
             var entered = await guard.EnterAsync(tenantId, request.Reason!, cancellationToken);
             if (entered.IsFailure) return entered.Error;
             using var lease = entered.Value;

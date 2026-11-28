@@ -130,6 +130,33 @@ public sealed class PlatformFeatureAdministrationTests
         Assert.Equal(HttpStatusCode.OK, supportRead.StatusCode);
     }
 
+    [Fact]
+    public async Task Platform_feature_update_rejects_personal_and_missing_tenants_without_recording_security_events()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()))));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(isolated, client, Ct);
+        using var personalMe = await client.GetFromJsonAsync<JsonDocument>("/api/me", Ct);
+        var personalId = personalMe!.RootElement.GetProperty("activeTenantId").GetGuid();
+        await GrantAsync(host.Services, account.UserId, PlatformOperators.All);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+        var missingId = Guid.CreateVersion7();
+
+        foreach (var targetId in new[] { personalId, missingId })
+        {
+            using var response = await client.PutAsJsonAsync($"/api/platform/tenants/{targetId:D}/features/test-business", new
+            { enabled = true, source = "Manual", version = 0u, reason = "Verificación de tenant inexistente o personal" }, Ct);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(0, await context.SecurityEvents.CountAsync(row => row.TargetTenantId == personalId || row.TargetTenantId == missingId, Ct));
+    }
+
     /// <summary>La primera alta: toma el lock del módulo como el writer, suma su fila y espera para confirmar.</summary>
     private static async Task HoldFirstCreationAsync(IServiceProvider provider, Guid tenantId, string key, TaskCompletionSource held,
         Task release)

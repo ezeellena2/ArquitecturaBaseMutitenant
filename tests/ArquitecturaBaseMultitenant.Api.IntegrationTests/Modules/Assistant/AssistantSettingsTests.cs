@@ -523,6 +523,31 @@ public sealed class AssistantSettingsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, blockedLimits.StatusCode);
     }
 
+    [Fact]
+    public async Task Platform_policy_update_rejects_personal_and_missing_tenants_without_recording_security_events()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var person = await AccountJourney.RegisterAsync(isolated, client, AssistantTestData.Ct);
+        using var personalMe = await ReadAsync(client, "/api/me");
+        var personalId = personalMe.RootElement.GetProperty("activeTenantId").GetGuid();
+        await PlatformOperators.GrantAsync(isolated.Services, person.UserId, PlatformOperators.All, AssistantTestData.Ct);
+        await AccountJourney.AuthorizeAsync(client, "platform", AssistantTestData.Ct);
+        var missingId = Guid.CreateVersion7();
+
+        foreach (var targetId in new[] { personalId, missingId })
+        {
+            using var response = await client.PutAsJsonAsync($"/api/platform/tenants/{targetId:D}/assistant/policy",
+                new { allowOwnKey = true, version = 0u, reason = "Verificación de política sobre tenant no empresa" }, AssistantTestData.Ct);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+
+        await using var scope = isolated.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(0, await db.SecurityEvents.CountAsync(row => row.TargetTenantId == personalId || row.TargetTenantId == missingId, AssistantTestData.Ct));
+    }
+
     private static async Task<JsonDocument> ReadAsync(HttpClient client, string path)
     {
         using var response = await client.GetAsync(path, AssistantTestData.Ct);
