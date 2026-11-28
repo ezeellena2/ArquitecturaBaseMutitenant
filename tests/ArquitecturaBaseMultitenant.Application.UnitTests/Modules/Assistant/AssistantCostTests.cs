@@ -104,4 +104,35 @@ public sealed class AssistantCostTests
         Assert.Equal(10, AssistantLimitGuard.Describe(40, 0, 50, reset).Remaining);
         Assert.Equal(reset, AssistantLimitGuard.Describe(40, 0, 50, reset).ResetAtUtc);
     }
+
+    [Fact]
+    public void Provider_usage_above_limits_or_inconsistent_is_clamped_marked_estimated_and_accepted_by_financial_call()
+    {
+        var price = Price();
+        var overInput = AssistantCostPolicy.Calculate(price,
+            new(AssistantTechnicalLimits.MaxInputTokens + 5_000, AssistantTechnicalLimits.MaxOutputTokens + 500,
+                AssistantTechnicalLimits.MaxInputTokens + 1_000, 1_000, 500, 200, AssistantTechnicalLimits.MaxOutputTokens + 900, true), false);
+
+        Assert.Equal(AssistantTechnicalLimits.MaxInputTokens, overInput.InputTokens);
+        Assert.Equal(AssistantTechnicalLimits.MaxOutputTokens, overInput.OutputTokens);
+        Assert.Equal(AssistantTechnicalLimits.MaxOutputTokens, overInput.ReasoningTokens);
+        Assert.Equal(AssistantTechnicalLimits.MaxInputTokens,
+            overInput.CacheReadTokens + overInput.CacheWrite5MinutesTokens + overInput.CacheWrite1HourTokens + overInput.CacheWriteUnknownTokens);
+        Assert.True(overInput.IsEstimated);
+        Assert.Equal(AssistantCostPolicy.ReserveCall(price, false).Amount, overInput.Cost.Amount);
+
+        var call = AssistantFinancialCall.Create(Guid.CreateVersion7(), 1, false, price,
+            AssistantTechnicalLimits.MaxInputTokens, AssistantTechnicalLimits.MaxOutputTokens, AssistantCostPolicy.ReserveCall(price, false));
+        call.ReplaceUsage(overInput.InputTokens, overInput.OutputTokens, overInput.CacheReadTokens,
+            overInput.CacheWrite5MinutesTokens, overInput.CacheWrite1HourTokens, overInput.CacheWriteUnknownTokens,
+            overInput.ReasoningTokens, overInput.IsEstimated, overInput.Cost);
+        Assert.True(call.IsEstimated);
+        Assert.Equal(AssistantTechnicalLimits.MaxInputTokens, call.InputTokens);
+
+        var overTitle = AssistantCostPolicy.Calculate(price,
+            new(1_000, AssistantTechnicalLimits.TitleMaxOutputTokens + 100, 0, 0, 0, 0, -5, true), true);
+        Assert.Equal(AssistantTechnicalLimits.TitleMaxOutputTokens, overTitle.OutputTokens);
+        Assert.Equal(0, overTitle.ReasoningTokens);
+        Assert.True(overTitle.IsEstimated);
+    }
 }
