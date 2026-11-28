@@ -3,6 +3,7 @@ using System.Resources;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.OpenApi;
@@ -255,7 +256,7 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         if (Property(schemas, "FormCatalogFieldHttpInput", "maxLength") is { } length)
         {
             length.Minimum = "1";
-            length.Maximum = FormsTextLimits.FieldTextLength.ToString(CultureInfo.InvariantCulture);
+            length.Maximum = VersionWireFormatter.Format(FormsTextLimits.FieldTextLength);
         }
     }
 

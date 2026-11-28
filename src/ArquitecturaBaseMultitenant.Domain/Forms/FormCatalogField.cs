@@ -68,7 +68,7 @@ public sealed record FormCatalogField(Guid Id, string Key, string Name, FormCata
         if (!ReservedKeys.Contains(key) && !taken.Contains(key)) return key;
         for (var number = 2; ; number++)
         {
-            var candidate = Fit(key, "_" + number.ToString(CultureInfo.InvariantCulture));
+            var candidate = Fit(key, "_" + FormCatalogValueText.Number(number));
             if (!ReservedKeys.Contains(candidate) && !taken.Contains(candidate)) return candidate;
         }
     }
