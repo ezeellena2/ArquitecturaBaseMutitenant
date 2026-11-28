@@ -82,7 +82,7 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter)
             case FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber or FormCatalogFieldType.Date
                 when value.ValueKind == JsonValueKind.String:
                 return NumberOrDateText(value.GetString()!, ValueTypeOf(field.Type), culture);
-            case FormCatalogFieldType.Catalog when value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out var optionId):
+            case FormCatalogFieldType.Catalog when FormCatalogFieldValues.OptionIdOf(value) is { } optionId:
                 return optionText(optionId);
             default:
                 return null;

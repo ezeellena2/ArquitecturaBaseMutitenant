@@ -1,5 +1,3 @@
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
@@ -38,18 +36,20 @@ internal sealed class WhatsAppTemplateClient(HttpClient client, IOptions<WhatsAp
             ["parameter_format"] = "positional",
             ["components"] = components,
         };
-        var created = await SendAsync(HttpMethod.Post, Uri.EscapeDataString(wabaId) + "/message_templates", token, payload, ct);
+        var created = await WhatsAppMetaGraphClient.SendAsync(client, options.Value.GraphApiVersion, HttpMethod.Post,
+            Uri.EscapeDataString(wabaId) + "/message_templates", token, payload, MapError, ct);
         if (created.IsFailure) return created.Error;
         using var document = created.Value;
         var root = document.RootElement;
         return new WhatsAppMetaTemplate(Identifier(root), submission.MetaName, submission.MetaLanguage,
-            WhatsAppMetaTemplateValues.Status(Text(root, "status")) ?? WhatsAppTemplateStatus.Pending,
-            WhatsAppMetaTemplateValues.Category(Text(root, "category")) ?? submission.Category, null);
+            WhatsAppMetaTemplateValues.Status(WhatsAppMetaJson.Text(root, "status")) ?? WhatsAppTemplateStatus.Pending,
+            WhatsAppMetaTemplateValues.Category(WhatsAppMetaJson.Text(root, "category")) ?? submission.Category, null);
     }
 
     public async Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct)
     {
-        var deleted = await SendAsync(HttpMethod.Delete, Uri.EscapeDataString(wabaId) + "/message_templates?name=" + Uri.EscapeDataString(metaName), token, null, ct);
+        var deleted = await WhatsAppMetaGraphClient.SendAsync(client, options.Value.GraphApiVersion, HttpMethod.Delete,
+            Uri.EscapeDataString(wabaId) + "/message_templates?name=" + Uri.EscapeDataString(metaName), token, null, MapError, ct);
         if (deleted.IsFailure) return deleted.Error;
         deleted.Value.Dispose();
         return Result.Success();
@@ -61,18 +61,24 @@ internal sealed class WhatsAppTemplateClient(HttpClient client, IOptions<WhatsAp
         string? after = null;
         for (var page = 0; page < MaxPages; page++)
         {
-            var listed = await SendAsync(HttpMethod.Get, Uri.EscapeDataString(wabaId) + "/message_templates?fields=id,name,language,status,category,rejected_reason&limit=100"
-                + (after is null ? string.Empty : "&after=" + Uri.EscapeDataString(after)), token, null, ct);
+            var listed = await WhatsAppMetaGraphClient.SendAsync(client, options.Value.GraphApiVersion, HttpMethod.Get,
+                Uri.EscapeDataString(wabaId) + "/message_templates?fields=id,name,language,status,category,rejected_reason&limit=100"
+                + (after is null ? string.Empty : "&after=" + Uri.EscapeDataString(after)), token, null, MapError, ct);
             if (listed.IsFailure) return listed.Error;
             using var document = listed.Value;
             var root = document.RootElement;
-            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array)
+            if (WhatsAppMetaJson.TryArray(root, "data", out var data))
                 foreach (var item in data.EnumerateArray())
-                    if (Text(item, "name") is { Length: > 0 and <= TextLimits.ShortName } name && Text(item, "language") is { Length: > 0 and <= TextLimits.ShortCode } language)
-                        templates.Add(new WhatsAppMetaTemplate(Identifier(item), name, language, WhatsAppMetaTemplateValues.Status(Text(item, "status")),
-                            WhatsAppMetaTemplateValues.Category(Text(item, "category")), WhatsAppMetaTemplateValues.Reason(Text(item, "rejected_reason"))));
-            after = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("paging", out var paging) && paging.ValueKind == JsonValueKind.Object
-                && paging.TryGetProperty("next", out _) && paging.TryGetProperty("cursors", out var cursors) ? Text(cursors, "after") : null;
+                    if (WhatsAppMetaJson.Text(item, "name") is { Length: > 0 and <= TextLimits.ShortName } name
+                        && WhatsAppMetaJson.Text(item, "language") is { Length: > 0 and <= TextLimits.ShortCode } language)
+                        templates.Add(new WhatsAppMetaTemplate(Identifier(item), name, language,
+                            WhatsAppMetaTemplateValues.Status(WhatsAppMetaJson.Text(item, "status")),
+                            WhatsAppMetaTemplateValues.Category(WhatsAppMetaJson.Text(item, "category")),
+                            WhatsAppMetaTemplateValues.Reason(WhatsAppMetaJson.Text(item, "rejected_reason"))));
+            after = WhatsAppMetaJson.TryProperty(root, "paging", out var paging) && paging.ValueKind == JsonValueKind.Object
+                && WhatsAppMetaJson.TryProperty(paging, "next", out _)
+                && WhatsAppMetaJson.TryProperty(paging, "cursors", out var cursors)
+                ? WhatsAppMetaJson.Text(cursors, "after") : null;
             if (after is null) return templates;
         }
         return templates;
@@ -80,10 +86,11 @@ internal sealed class WhatsAppTemplateClient(HttpClient client, IOptions<WhatsAp
 
     public async Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct)
     {
-        var read = await SendAsync(HttpMethod.Get, Uri.EscapeDataString(phoneNumberId) + "?fields=whatsapp_business_manager_messaging_limit", token, null, ct);
+        var read = await WhatsAppMetaGraphClient.SendAsync(client, options.Value.GraphApiVersion, HttpMethod.Get,
+            Uri.EscapeDataString(phoneNumberId) + "?fields=whatsapp_business_manager_messaging_limit", token, null, MapError, ct);
         if (read.IsFailure) return read.Error;
         using var document = read.Value;
-        return Text(document.RootElement, "whatsapp_business_manager_messaging_limit") switch
+        return WhatsAppMetaJson.Text(document.RootElement, "whatsapp_business_manager_messaging_limit") switch
         {
             "TIER_UNLIMITED" => (int?)null,
             "TIER_100K" => 100_000,
@@ -95,36 +102,10 @@ internal sealed class WhatsAppTemplateClient(HttpClient client, IOptions<WhatsAp
         };
     }
 
-    private async Task<Result<JsonDocument>> SendAsync(HttpMethod method, string path, string token, JsonObject? body, CancellationToken ct)
-    {
-        using var request = new HttpRequestMessage(method, options.Value.GraphApiVersion + "/" + path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (body is not null) request.Content = JsonContent.Create(body);
-        try
-        {
-            using var response = await client.SendAsync(request, ct);
-            JsonDocument document;
-            try { document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct); }
-            catch (JsonException) { return WhatsAppErrors.NumberMetaRejected("invalid_response"); }
-            if (response.IsSuccessStatusCode) return document;
-            using (document)
-            {
-                var root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("error", out var error) || error.ValueKind != JsonValueKind.Object)
-                    return WhatsAppErrors.NumberMetaRejected("http");
-                if (error.TryGetProperty("error_subcode", out var subcode) && subcode.TryGetInt32(out var sub) && sub == AlreadyExists)
-                    return WhatsAppErrors.TemplateNameTaken;
-                return WhatsAppErrors.NumberMetaRejected(error.TryGetProperty("code", out var code) && code.TryGetInt32(out _) ? code.GetRawText() : "http");
-            }
-        }
-        catch (HttpRequestException) { return WhatsAppErrors.NumberMetaRejected("network"); }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return WhatsAppErrors.NumberMetaRejected("timeout"); }
-    }
+    private static Error? MapError(WhatsAppMetaError error) =>
+        error.Subcode == AlreadyExists ? WhatsAppErrors.TemplateNameTaken : null;
 
     private static string? Identifier(JsonElement element) =>
-        Text(element, "id") is { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier } id && id.All(char.IsAsciiDigit) ? id : null;
-
-    private static string? Text(JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() : null;
+        WhatsAppMetaJson.Text(element, "id") is { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier } id && id.All(char.IsAsciiDigit)
+            ? id : null;
 }

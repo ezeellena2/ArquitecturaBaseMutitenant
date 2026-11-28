@@ -75,10 +75,9 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
             : query.ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, row => row.MemberId);
         var page = await sorted.ToPagedResultAsync(request, cancellationToken);
         if (page.Items.Count == 0)
-            return new PagedResult<OrganizationUserRow>([], page.Page, page.PageSize, page.TotalCount);
+            return page.WithItems<OrganizationUserRow>([]);
 
-        return new PagedResult<OrganizationUserRow>(await HydrateAsync(tenantId, page.Items, cancellationToken),
-            page.Page, page.PageSize, page.TotalCount);
+        return page.WithItems(await HydrateAsync(tenantId, page.Items, cancellationToken));
     }
 
     public async Task<OrganizationUserFilterCountsResponse> CountFiltersAsync(

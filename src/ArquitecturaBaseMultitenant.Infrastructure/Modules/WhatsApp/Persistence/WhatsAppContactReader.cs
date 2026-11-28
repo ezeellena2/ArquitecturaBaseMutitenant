@@ -43,7 +43,7 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
         var page = await Project(customers.ApplySearch(request.Search, customer => customer.Name, customer => customer.WaId)
                 .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, customer => customer.Id))
             .ToPagedResultAsync(request, ct);
-        return new PagedResult<WhatsAppContactResponse>([.. page.Items.Select(Response)], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(Response);
     }
 
     public async Task<WhatsAppContactResponse?> FindAsync(Guid id, CancellationToken ct) =>
@@ -144,7 +144,7 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
                 : customers.OrderBy(customer => customer.Name).ThenBy(customer => customer.Id))
             .Select(customer => new StructuredRow { Id = customer.Id, Name = customer.Name!, Tags = customer.Tags })
             .ToPagedResultAsync(request, ct);
-        return new PagedResult<StructuredContact>([.. page.Items.Select(Structured)], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(Structured);
     }
 
     public Task<PagedResult<StructuredContactTag>> ListTagCountsAsync(PagedRequest request, CancellationToken ct)

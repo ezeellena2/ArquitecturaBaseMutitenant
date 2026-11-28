@@ -28,8 +28,7 @@ internal sealed class PersonalWhatsAppService(IWhatsAppConversationLinkReader re
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListAsync(request, cancellationToken);
-            return new PagedResult<PersonalWhatsAppConversationResponse>([.. page.Items.Select(row => row.Response())], page.Page, page.PageSize,
-                page.TotalCount);
+            return page.Map(row => row.Response());
         });
 
     public Task<Result<PersonalWhatsAppConversationDetailResponse>> GetAsync(Guid id, WhatsAppConversationMessagesRequest request,

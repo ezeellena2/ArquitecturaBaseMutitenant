@@ -36,12 +36,12 @@ internal sealed class PlatformWhatsAppTemplateService(IWhatsAppTemplateReader re
                 var shown = SortSystem(system.Where(template => (request.Status is null || template.Status == request.Status) && (string.IsNullOrEmpty(search)
                     || template.Title!.Contains(search, StringComparison.CurrentCultureIgnoreCase) || template.Name.Contains(search, StringComparison.OrdinalIgnoreCase))),
                     SortDescriptor.Parse(request.Sort)).ToList();
-                return new WhatsAppTemplateListResponse(new PagedResult<WhatsAppTemplateResponse>([.. shown.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)],
-                    request.Page, request.PageSize, shown.Count), system.Count(template => template.Status == WhatsAppTemplateStatus.Approved), consultations, system.Count);
+                return new WhatsAppTemplateListResponse(PagedResult.Slice(shown, request),
+                    system.Count(template => template.Status == WhatsAppTemplateStatus.Approved), consultations, system.Count);
             }
             var page = await reader.ListAsync(true, request, cancellationToken);
-            return new WhatsAppTemplateListResponse(new PagedResult<WhatsAppTemplateResponse>([.. page.Items.Select(WhatsAppTemplateResponseBuilder.Response)],
-                page.Page, page.PageSize, page.TotalCount), await reader.CountAsync(true, WhatsAppTemplateStatus.Approved, cancellationToken),
+            return new WhatsAppTemplateListResponse(page.Map(WhatsAppTemplateResponseBuilder.Response),
+                await reader.CountAsync(true, WhatsAppTemplateStatus.Approved, cancellationToken),
                 consultations, system.Count);
         });
 

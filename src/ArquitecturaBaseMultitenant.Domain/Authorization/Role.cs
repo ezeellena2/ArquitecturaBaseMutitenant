@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using System.Text;
 using PermissionCatalog = ArquitecturaBaseMultitenant.Domain.Authorization.Permissions;
 
 namespace ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -126,9 +125,5 @@ public sealed class Role : Entity, ITenantOwned, IAuditable, IVersioned
         return Result.Success();
     }
 
-    public static string NormalizeName(string name)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return name.Trim().Normalize(NormalizationForm.FormC).ToUpperInvariant().Normalize(NormalizationForm.FormC);
-    }
+    public static string NormalizeName(string name) => IdentifierNormalizer.NormalizeKey(name);
 }

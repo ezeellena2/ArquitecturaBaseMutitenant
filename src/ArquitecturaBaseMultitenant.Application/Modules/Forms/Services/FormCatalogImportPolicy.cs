@@ -141,7 +141,7 @@ internal static class FormCatalogImportPolicy
         foreach (var field in fields.Active)
         {
             if (!row.Fields.TryGetValue(field.Id, out var cell)) continue;
-            var read = cell.Value ?? fields.Options.Resolve(field, cell.Raw!, StoredOption(decision.Stored, field.Key));
+            var read = cell.Value ?? fields.Options.Resolve(field, cell.Raw!, FormCatalogFieldValues.StoredOptionId(decision.Stored, field.Key));
             if (read.Issue is { } issue)
             {
                 var ambiguous = issue == FormCatalogFieldValueIssue.Ambiguous;
@@ -150,7 +150,7 @@ internal static class FormCatalogImportPolicy
                 continue;
             }
 
-            var had = decision.Stored.TryGetValue(field.Key, out var before) && !IsBlank(before);
+            var had = decision.Stored.TryGetValue(field.Key, out var before) && !FormCatalogFieldValues.IsBlank(before);
             if (read.Canonical is { } canonical)
             {
                 if (had && string.Equals(before.GetRawText(), canonical.GetRawText(), StringComparison.Ordinal)) continue;
@@ -170,7 +170,7 @@ internal static class FormCatalogImportPolicy
     {
         if (!decision.IsActive) return;
         foreach (var field in fields.Active.Where(field => field.Required && !decision.FailedFields.Contains(field.Id)))
-            if (!decision.Values.TryGetValue(field.Key, out var value) || IsBlank(value))
+            if (!decision.Values.TryGetValue(field.Key, out var value) || FormCatalogFieldValues.IsBlank(value))
                 decision.FailField(field, FormCatalogErrors.FieldValueRequiredCode);
     }
 
@@ -217,15 +217,8 @@ internal static class FormCatalogImportPolicy
         return differences;
     }
 
-    /// <summary>La opción que tenía guardada ese campo, si es una identidad.</summary>
-    private static Guid? StoredOption(IReadOnlyDictionary<string, JsonElement> stored, string key) =>
-        stored.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out var id)
-            ? id : null;
-
     private static string? UniqueKey(IReadOnlyDictionary<string, JsonElement> values, FormCatalogField field) =>
-        values.TryGetValue(field.Key, out var value) ? FormCatalogFieldEditor.UniqueKeyOf(value) : null;
-
-    private static bool IsBlank(JsonElement value) => value.ValueKind == JsonValueKind.String && value.GetString()!.Trim().Length == 0;
+        values.TryGetValue(field.Key, out var value) ? FormCatalogFieldValues.UniqueKeyOf(value) : null;
 
     private static string DomainColumn(string code) => code switch
     {
@@ -552,11 +545,10 @@ internal sealed record FormCatalogImportPlan(int RowsRead, int Unchanged, int Er
     public FormCatalogImportPreviewResponse ToPreview(uint version, string sha256, string? sheetName, int page, int pageSize) =>
         new(version, sha256, sheetName, RowsRead, Unchanged, Math.Round(DeactivationShare, 4, MidpointRounding.AwayFromZero),
             Math.Round(ErrorShare, 4, MidpointRounding.AwayFromZero), ConfirmDeactivations, ConfirmErrors,
-            Page(Lists.Errors, page, pageSize), Page(Lists.Added, page, pageSize), Page(Lists.Changed, page, pageSize),
-            Page(Lists.Deactivated, page, pageSize));
-
-    private static PagedResult<T> Page<T>(IReadOnlyList<T> items, int page, int pageSize) =>
-        new([.. items.Skip((page - 1) * pageSize).Take(pageSize)], page, pageSize, items.Count);
+            PagedResult.Slice(Lists.Errors, page, pageSize),
+            PagedResult.Slice(Lists.Added, page, pageSize),
+            PagedResult.Slice(Lists.Changed, page, pageSize),
+            PagedResult.Slice(Lists.Deactivated, page, pageSize));
 
     public override string ToString() => nameof(FormCatalogImportPlan);
 }

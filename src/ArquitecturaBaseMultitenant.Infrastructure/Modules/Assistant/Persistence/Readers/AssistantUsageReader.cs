@@ -72,7 +72,7 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
         var current = await periods.AnyAsync(value => value.StartUtc <= nowUtc && nowUtc < value.EndUtc, cancellationToken);
         return new(Amount(summary?.Cost ?? 0m), summary?.PlatformCount > 0 ? Amount(summary.PlatformCost) : null,
             budget, summary?.Queries ?? 0, summary?.People ?? 0, null, current,
-            new(items, paged.Page, paged.PageSize, paged.TotalCount));
+            paged.WithItems(items));
     }
 
     public async Task<AssistantUsageReadPage> ListPlatformAsync(DateOnly month, int page, int pageSize, CancellationToken cancellationToken)
@@ -135,7 +135,7 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
             Budget(value.Row.Budget), null, value.Row.Funding == AssistantKeyFunding.OwnKey ? AssistantMode.OwnKey : AssistantMode.PlatformKey)).ToArray();
         return new(Amount(summary?.Cost ?? 0m), Amount(summary?.PlatformCost ?? 0m), null,
             summary?.Queries ?? 0, summary?.People ?? 0, summary?.Organizations ?? 0, false,
-            new(items, paged.Page, paged.PageSize, paged.TotalCount));
+            paged.WithItems(items));
     }
 
     public async Task<IReadOnlyList<AssistantPersonDailyUsageRow>> ListDailyAsync(IReadOnlyCollection<Guid> userIds,

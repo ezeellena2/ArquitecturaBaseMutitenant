@@ -31,7 +31,7 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         };
         var page = await rows.ApplySearch(request.Search, row => row.ContactName, row => row.WaId)
             .OrderByDescending(row => row.LastMessageAtUtc).ThenByDescending(row => row.Id).ToPagedResultAsync(request, ct);
-        return new PagedResult<WhatsAppConversationRow>([.. page.Items.Select(Row)], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(Row);
     }
 
     public async Task<WhatsAppConversationRow?> FindAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
@@ -50,7 +50,7 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         CancellationToken ct)
     {
         var page = await (inbox is null ? Project(PlatformMessages(chatId)) : Project(OrganizationMessages(chatId))).ToPagedResultAsync(request, ct);
-        return new PagedResult<WhatsAppChatMessageResponse>([.. page.Items.Select(Message)], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(Message);
     }
 
     public async Task<WhatsAppChatMessageResponse?> FindMessageAsync(WhatsAppInbox? inbox, Guid chatId, Guid messageId, CancellationToken ct)

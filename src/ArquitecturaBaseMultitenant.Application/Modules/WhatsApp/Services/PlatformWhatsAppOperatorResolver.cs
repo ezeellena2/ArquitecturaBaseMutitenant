@@ -21,8 +21,7 @@ internal sealed class PlatformWhatsAppOperatorResolver(IPlatformAccountReader ac
             Kind = PlatformAccountKind.Operator,
             State = PlatformAccountState.Active,
         }, availability.SignInTypes(), clock.GetUtcNow().UtcDateTime, ct);
-        return new PagedResult<WhatsAppReferenceResponse>([.. page.Items.Select(account => new WhatsAppReferenceResponse(account.Id,
-            Label(account.DisplayName, account.PrimaryEmail)))], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(account => new WhatsAppReferenceResponse(account.Id, Label(account.DisplayName, account.PrimaryEmail)));
     }
 
     internal static string Label(string? displayName, Email? email) =>

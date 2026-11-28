@@ -24,7 +24,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     internal async Task<WhatsAppConversationListResponse> ListAsync(WhatsAppInbox? inbox, WhatsAppConversationListRequest request, CancellationToken ct)
     {
         var page = await reader.ListAsync(inbox, request, Me, ct);
-        return new(new PagedResult<WhatsAppConversationRowResponse>(await RowsAsync(page.Items, ct), page.Page, page.PageSize, page.TotalCount),
+        return new(page.WithItems(await RowsAsync(page.Items, ct)),
             await CountsAsync(inbox, ct));
     }
 
@@ -53,7 +53,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
         : WhatsAppTexts.Find("Send.Failure." + code.Replace("WhatsApp.Send.", "", StringComparison.Ordinal)) ?? WhatsAppTexts.Get("Send.Failure.Other");
 
     internal static PagedResult<WhatsAppChatMessageResponse> WithFailureTexts(PagedResult<WhatsAppChatMessageResponse> page) =>
-        page with { Items = [.. page.Items.Select(message => message with { FailureReason = FailureText(message.FailureReason) })] };
+        page.Map(message => message with { FailureReason = FailureText(message.FailureReason) });
 
     /// <summary>
     /// Las personas a las que se puede pasar el chat, con los que ya tienen tomados en la bandeja. Son pocas (las de los
@@ -67,9 +67,8 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
         var matches = people.Where(pair => string.IsNullOrEmpty(search) || CultureInfo.InvariantCulture.CompareInfo.IndexOf(pair.Value.Name, search,
                 CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)
             .OrderBy(pair => pair.Value.Name, StringComparer.CurrentCulture).ThenBy(pair => pair.Key).ToArray();
-        return new PagedResult<WhatsAppTransferPersonResponse>([.. matches.Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
-            .Select(pair => new WhatsAppTransferPersonResponse(pair.Key, pair.Value.Name, taken.GetValueOrDefault(pair.Value.UserId)))],
-            request.Page, request.PageSize, matches.Length);
+        return PagedResult.Slice(matches, request)
+            .Map(pair => new WhatsAppTransferPersonResponse(pair.Key, pair.Value.Name, taken.GetValueOrDefault(pair.Value.UserId)));
     }
 
     /// <summary>Los sin tomar de cada bandeja que la persona puede ver; null en la otra (CC09).</summary>
@@ -100,8 +99,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
         var units = new Dictionary<WhatsAppTemplateCategory, ArquitecturaBaseMultitenant.Domain.ValueObjects.Money>();
         foreach (var category in page.Items.Select(template => template.Category).Distinct())
             units[category] = await costs.UnitAsync(row.WaId, category, ct);
-        return new PagedResult<WhatsAppTemplateOptionResponse>([.. page.Items.Select(template => WhatsAppTemplateResponseBuilder.Option(template, units[template.Category]))],
-            page.Page, page.PageSize, page.TotalCount);
+        return page.Map(template => WhatsAppTemplateResponseBuilder.Option(template, units[template.Category]));
     }
 
     private async Task<WhatsAppConversationCountsResponse> CountsAsync(WhatsAppInbox? inbox, CancellationToken ct)

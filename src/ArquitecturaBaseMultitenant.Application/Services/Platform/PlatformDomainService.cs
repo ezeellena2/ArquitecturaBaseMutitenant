@@ -47,7 +47,7 @@ internal sealed class PlatformDomainService(ITenantReader tenants, ITenantDomain
             if (entered.IsFailure) return entered.Error;
             using var lease = entered.Value;
             var page = await domains.ListPagedAsync(request, cancellationToken);
-            return new PagedResult<OrganizationDomainResponse>([.. page.Items.Select(OrganizationDomainResponseBuilder.Response)], page.Page, page.PageSize, page.TotalCount);
+            return page.Map(OrganizationDomainResponseBuilder.Response);
         });
 
     public Task<Result<VersionResponse>> VerifyAsync(Guid tenantId, string domain, PlatformTenantStateRequest request, CancellationToken cancellationToken) =>

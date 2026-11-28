@@ -19,10 +19,10 @@ internal sealed class WhatsAppConsumerInteractionSource(IWhatsAppConversationLin
 
     public async Task<Result<PagedResult<ConsumerInteractionResponse>>> ListAsync(ListConsumerInteractionsRequest request, CancellationToken cancellationToken)
     {
-        if (tenant.TenantKind != TenantKind.Personal) return new PagedResult<ConsumerInteractionResponse>([], request.Page, request.PageSize, 0);
+        if (tenant.TenantKind != TenantKind.Personal) return PagedResult.Empty<ConsumerInteractionResponse>(request);
         var page = await reader.ListAsync(request, cancellationToken);
-        return new PagedResult<ConsumerInteractionResponse>([.. page.Items.Select(conversation => new ConsumerInteractionResponse(conversation.Id,
+        return page.Map(conversation => new ConsumerInteractionResponse(conversation.Id,
             Key, conversation.OrganizationId, conversation.OrganizationName, conversation.LastMessagePreview ?? string.Empty,
-            conversation.LastMessageAtUtc ?? conversation.LinkedAtUtc))], page.Page, page.PageSize, page.TotalCount);
+            conversation.LastMessageAtUtc ?? conversation.LinkedAtUtc));
     }
 }

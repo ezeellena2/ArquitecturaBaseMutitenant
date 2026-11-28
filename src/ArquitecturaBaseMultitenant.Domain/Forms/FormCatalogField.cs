@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -44,16 +44,7 @@ public sealed record FormCatalogField(Guid Id, string Key, string Name, FormCata
     public static string KeyFromName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        var builder = new StringBuilder(name.Length);
-        foreach (var character in name.Trim().Normalize(NormalizationForm.FormD))
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark) continue;
-            var lower = char.ToLowerInvariant(character);
-            if (char.IsAsciiLetterLower(lower) || char.IsAsciiDigit(lower)) builder.Append(lower);
-            else if (builder.Length > 0 && builder[^1] != '_') builder.Append('_');
-        }
-
-        var key = builder.ToString().Trim('_');
+        var key = IdentifierNormalizer.ToAsciiIdentifier(name);
         if (key.Length == 0) return KeyFallback;
         if (!char.IsAsciiLetterLower(key[0])) key = KeyFallback + "_" + key;
         return Fit(key, string.Empty);

@@ -32,10 +32,16 @@ public sealed partial class FormCatalogSpreadsheetTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private static async Task<FormCatalogSheetRead> ReadAsync(string? fileName, byte[] content, FormCatalogFileLimits limits)
+    {
+        using var stream = new MemoryStream(content, writable: false);
+        return await Spreadsheet.ReadAsync(fileName, stream, limits, Ct);
+    }
+
     [Theory]
     [InlineData("xl/styles.xml")]
     [InlineData("xl/sharedStrings.xml")]
-    public void A_workbook_whose_styles_or_shared_strings_inflate_past_the_limit_is_over_limits(string part)
+    public async Task A_workbook_whose_styles_or_shared_strings_inflate_past_the_limit_is_over_limits(string part)
     {
         var workbook = Workbook(sheet =>
         {
@@ -43,17 +49,17 @@ public sealed partial class FormCatalogSpreadsheetTests
             sheet.Cell(2, 1).SetValue("A");
             sheet.Cell(2, 2).SetValue("Uno");
         });
-        Assert.Single(Spreadsheet.Read("catalogo.xlsx", workbook, Limits).Rows);
+        Assert.Single((await ReadAsync("catalogo.xlsx", workbook, Limits)).Rows);
 
         var inflated = Inflate(workbook, part, Limits.MaxUncompressedBytes);
 
         // Comprimido sigue chico: lo que lo frena es lo que ocupa descomprimido.
         Assert.True(inflated.Length < FormCatalogLimits.MaxFileBytes);
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", inflated, Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", inflated, Limits)).Status);
     }
 
     [Fact]
-    public void A_sheet_outside_the_worksheets_folder_counts_its_cells_and_too_many_parts_are_over_limits()
+    public async Task A_sheet_outside_the_worksheets_folder_counts_its_cells_and_too_many_parts_are_over_limits()
     {
         var workbook = Workbook(sheet =>
         {
@@ -64,13 +70,13 @@ public sealed partial class FormCatalogSpreadsheetTests
         // La misma hoja en otra carpeta, declarada en [Content_Types].xml y en las relaciones del libro: ClosedXML la carga igual.
         var moved = Rename(workbook, "xl/worksheets/sheet1.xml", "xl/hojas/datos.xml",
             ("/xl/worksheets/sheet1.xml", "/xl/hojas/datos.xml"), ("worksheets/sheet1.xml", "hojas/datos.xml"));
-        Assert.Single(Spreadsheet.Read("catalogo.xlsx", moved, Limits).Rows);
+        Assert.Single((await ReadAsync("catalogo.xlsx", moved, Limits)).Rows);
 
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", moved, Limits with { MaxCells = 3 }).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", moved, Limits with { MaxCells = 3 })).Status);
         using (var archive = new ZipArchive(new MemoryStream(workbook), ZipArchiveMode.Read))
         {
             Assert.Equal(FormCatalogSheetStatus.OverLimits,
-                Spreadsheet.Read("catalogo.xlsx", workbook, Limits with { MaxEntries = archive.Entries.Count - 1 }).Status);
+                (await ReadAsync("catalogo.xlsx", workbook, Limits with { MaxEntries = archive.Entries.Count - 1 })).Status);
         }
     }
 
@@ -105,7 +111,7 @@ public sealed partial class FormCatalogSpreadsheetTests
             }
         }
 
-        var read = Spreadsheet.Read("catalogo.xlsx", bytes, Limits);
+        var read = await ReadAsync("catalogo.xlsx", bytes, Limits);
         Assert.Equal(FormCatalogSheetStatus.Read, read.Status);
         Assert.Equal("=Encabezado", read.Headers[1]);
         for (var index = 0; index < dangerous.Length; index++)
@@ -114,7 +120,7 @@ public sealed partial class FormCatalogSpreadsheetTests
     }
 
     [Fact]
-    public void Empty_cells_with_a_format_count_against_the_cells_although_only_the_header_has_content()
+    public async Task Empty_cells_with_a_format_count_against_the_cells_although_only_the_header_has_content()
     {
         var workbook = Workbook(sheet =>
         {
@@ -122,14 +128,14 @@ public sealed partial class FormCatalogSpreadsheetTests
             sheet.Range("A2:B40").Style.Fill.BackgroundColor = XLColor.Yellow;
         });
 
-        var read = Spreadsheet.Read("catalogo.xlsx", workbook, Limits);
+        var read = await ReadAsync("catalogo.xlsx", workbook, Limits);
         Assert.Equal(FormCatalogSheetStatus.Read, read.Status);
         Assert.Empty(read.Rows);
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", workbook, Limits with { MaxCells = 50 }).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", workbook, Limits with { MaxCells = 50 })).Status);
     }
 
     [Fact]
-    public void An_array_formula_counts_its_whole_area_although_it_is_written_in_one_cell()
+    public async Task An_array_formula_counts_its_whole_area_although_it_is_written_in_one_cell()
     {
         var workbook = ReplaceSheet(Workbook(Header), xml => FirstRowEnd().Replace(xml, match =>
         {
@@ -137,7 +143,7 @@ public sealed partial class FormCatalogSpreadsheetTests
             return $"""<{prefix}c r="C1"><{prefix}f t="array" ref="C1:C400">1</{prefix}f><{prefix}v>1</{prefix}v></{prefix}c>{match.Value}""";
         }, 1));
 
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", workbook, Limits with { MaxCells = 100 }).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", workbook, Limits with { MaxCells = 100 })).Status);
 
         var hugeArray = ReplaceSheet(Workbook(Header), xml => FirstRowEnd().Replace(xml, match =>
         {
@@ -145,11 +151,11 @@ public sealed partial class FormCatalogSpreadsheetTests
             return $"""<{prefix}c r="C1"><{prefix}f t="array" ref="A1:ZZ100000">1</{prefix}f><{prefix}v>1</{prefix}v></{prefix}c>{match.Value}""";
         }, 1));
 
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", hugeArray, Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", hugeArray, Limits)).Status);
     }
 
     [Fact]
-    public void A_sheet_outside_worksheets_declared_by_workbook_relationships_is_rejected_without_opening_the_workbook()
+    public async Task A_sheet_outside_worksheets_declared_by_workbook_relationships_is_rejected_without_opening_the_workbook()
     {
         var moved = Rename(Workbook(Header), "xl/worksheets/sheet1.xml", "xl/hojas/datos.xml",
             ("/xl/worksheets/sheet1.xml", "/xl/hojas/datos.xml"), ("worksheets/sheet1.xml", "hojas/datos.xml"));
@@ -161,13 +167,13 @@ public sealed partial class FormCatalogSpreadsheetTests
         var hiddenFromContentTypes = ReplacePart(withHugeArray, "[Content_Types].xml",
             xml => xml.Replace("application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml", "application/xml", StringComparison.OrdinalIgnoreCase));
 
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", withHugeArray, Limits).Status);
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", hiddenFromContentTypes, Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", withHugeArray, Limits)).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", hiddenFromContentTypes, Limits)).Status);
     }
 
     /// <summary>ClosedXML carga una hoja por cada <c>&lt;sheet&gt;</c>, aunque dos apunten a la misma parte: no pasa ninguno de los dos.</summary>
     [Fact]
-    public void Two_sheets_pointing_to_the_same_part_or_more_sheets_than_the_cap_are_over_limits()
+    public async Task Two_sheets_pointing_to_the_same_part_or_more_sheets_than_the_cap_are_over_limits()
     {
         static void Options(IXLWorksheet sheet)
         {
@@ -176,25 +182,25 @@ public sealed partial class FormCatalogSpreadsheetTests
             sheet.Cell(2, 2).SetValue("Uno");
         }
         var twoSheets = Workbook(Options, extraSheets: 1);
-        Assert.Single(Spreadsheet.Read("catalogo.xlsx", twoSheets, Limits).Rows);
+        Assert.Single((await ReadAsync("catalogo.xlsx", twoSheets, Limits)).Rows);
 
         var repeated = ReplacePart(Workbook(Options), "xl/workbook.xml", xml => SheetElement().Replace(xml, match =>
             string.Concat(Enumerable.Range(1, 2).Select(index =>
                 $"""<{match.Groups["prefix"].Value}sheet name="H{index}" sheetId="{index}" {match.Groups["attr"].Value}="{match.Groups["id"].Value}"/>""")), 1));
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", repeated, Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", repeated, Limits)).Status);
 
         var tooMany = Workbook(Options, extraSheets: SpreadsheetScanner.DefaultMaxSheets);
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", tooMany, Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", tooMany, Limits)).Status);
     }
 
     [Fact]
     public async Task A_zip_with_twenty_thousand_parts_and_a_twelve_mib_file_are_rejected_without_opening_the_workbook()
     {
         var zipWithTooManyParts = ZipWithEntries(20_000);
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", zipWithTooManyParts, Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", zipWithTooManyParts, Limits)).Status);
 
         var twelveMiBBytes = new byte[12 * 1024 * 1024];
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", twelveMiBBytes, Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", twelveMiBBytes, Limits)).Status);
 
         using var twelveMiBStream = new BoundedReadStream(12L * 1024 * 1024);
         var resolved = await new FormCatalogFileResolver(Spreadsheet, new JsonReferenceDataCatalog())
@@ -221,20 +227,20 @@ public sealed partial class FormCatalogSpreadsheetTests
     }
 
     [Fact]
-    public void A_csv_that_is_not_utf8_is_invalid()
+    public async Task A_csv_that_is_not_utf8_is_invalid()
     {
         var latin1 = Encoding.Latin1.GetBytes("Código;Texto\nA;Canción\n");
 
-        Assert.Equal(FormCatalogSheetStatus.Invalid, Spreadsheet.Read("pegado.csv", latin1, Limits).Status);
-        Assert.Equal(FormCatalogSheetStatus.Read, Spreadsheet.Read("pegado.csv", Encoding.UTF8.GetBytes("Código;Texto\nA;Canción\n"), Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.Invalid, (await ReadAsync("pegado.csv", latin1, Limits)).Status);
+        Assert.Equal(FormCatalogSheetStatus.Read, (await ReadAsync("pegado.csv", Encoding.UTF8.GetBytes("Código;Texto\nA;Canción\n"), Limits)).Status);
     }
 
     [Fact]
-    public void A_csv_separated_by_semicolons_reads_a_quoted_field_with_the_separator_doubled_quotes_and_a_line_break()
+    public async Task A_csv_separated_by_semicolons_reads_a_quoted_field_with_the_separator_doubled_quotes_and_a_line_break()
     {
         var csv = Encoding.UTF8.GetBytes("﻿Código;Texto;Detalle\r\nA;\"Uno; dos\";\"Primera línea\r\nsegunda \"\"línea\"\"\"\r\n\r\nB;Dos;\r\n");
 
-        var read = Spreadsheet.Read("pegado.csv", csv, Limits);
+        var read = await ReadAsync("pegado.csv", csv, Limits);
 
         Assert.Equal(FormCatalogSheetStatus.Read, read.Status);
         Assert.Equal(["Código", "Texto", "Detalle"], read.Headers);
@@ -244,7 +250,7 @@ public sealed partial class FormCatalogSpreadsheetTests
     }
 
     [Fact]
-    public void More_than_64_columns_is_over_limits_in_a_csv_and_in_a_workbook()
+    public async Task More_than_64_columns_is_over_limits_in_a_csv_and_in_a_workbook()
     {
         static byte[] Csv(int columns) => Encoding.UTF8.GetBytes(string.Join(',', Enumerable.Range(1, columns).Select(i => "C" + i)) + "\nA\n");
         static byte[] Xlsx(int columns) => Workbook(sheet =>
@@ -252,27 +258,27 @@ public sealed partial class FormCatalogSpreadsheetTests
             for (var column = 1; column <= columns; column++) sheet.Cell(1, column).SetValue("C" + column);
         });
 
-        Assert.Equal(FormCatalogSheetStatus.Read, Spreadsheet.Read("pegado.csv", Csv(64), Limits).Status);
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("pegado.csv", Csv(65), Limits).Status);
-        Assert.Equal(FormCatalogSheetStatus.Read, Spreadsheet.Read("catalogo.xlsx", Xlsx(64), Limits).Status);
-        Assert.Equal(FormCatalogSheetStatus.OverLimits, Spreadsheet.Read("catalogo.xlsx", Xlsx(65), Limits).Status);
+        Assert.Equal(FormCatalogSheetStatus.Read, (await ReadAsync("pegado.csv", Csv(64), Limits)).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("pegado.csv", Csv(65), Limits)).Status);
+        Assert.Equal(FormCatalogSheetStatus.Read, (await ReadAsync("catalogo.xlsx", Xlsx(64), Limits)).Status);
+        Assert.Equal(FormCatalogSheetStatus.OverLimits, (await ReadAsync("catalogo.xlsx", Xlsx(65), Limits)).Status);
     }
 
     [Fact]
-    public void A_csv_record_longer_than_the_line_cap_is_over_limits_also_inside_quotes()
+    public async Task A_csv_record_longer_than_the_line_cap_is_over_limits_also_inside_quotes()
     {
         var cap = SpreadsheetScanner.MaxCsvLineChars;
         Assert.Equal(FormCatalogSheetStatus.Read,
-            Spreadsheet.Read("pegado.csv", Encoding.UTF8.GetBytes("Código;Texto\nA;" + new string('x', cap - 2) + "\n"), Limits).Status);
+            (await ReadAsync("pegado.csv", Encoding.UTF8.GetBytes("Código;Texto\nA;" + new string('x', cap - 2) + "\n"), Limits)).Status);
 
         Assert.Equal(FormCatalogSheetStatus.OverLimits,
-            Spreadsheet.Read("pegado.csv", Encoding.UTF8.GetBytes("Código;Texto\nA;" + new string('x', cap) + "\n"), Limits).Status);
+            (await ReadAsync("pegado.csv", Encoding.UTF8.GetBytes("Código;Texto\nA;" + new string('x', cap) + "\n"), Limits)).Status);
         // Un campo entre comillas con saltos de línea es un solo registro: el tope cuenta el registro entero.
         var quotedLines = string.Join("\n", Enumerable.Repeat(new string('x', 1_000), cap / 1_000 + 1));
         Assert.Equal(FormCatalogSheetStatus.OverLimits,
-            Spreadsheet.Read("pegado.csv", Encoding.UTF8.GetBytes($"Código;Texto\nA;\"{quotedLines}\"\n"), Limits).Status);
+            (await ReadAsync("pegado.csv", Encoding.UTF8.GetBytes($"Código;Texto\nA;\"{quotedLines}\"\n"), Limits)).Status);
         Assert.Equal(FormCatalogSheetStatus.OverLimits,
-            Spreadsheet.Read("pegado.csv", Encoding.UTF8.GetBytes(new string(';', 10_000_000)), Limits).Status);
+            (await ReadAsync("pegado.csv", Encoding.UTF8.GetBytes(new string(';', 10_000_000)), Limits)).Status);
     }
 
     [Theory]
@@ -294,7 +300,7 @@ public sealed partial class FormCatalogSpreadsheetTests
         var content = await Spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(valueType, withNotes: false),
             Rows(saved, valueType, profile), Ct);
 
-        var sheet = Spreadsheet.Read("Talles.xlsx", content, Limits);
+        var sheet = await ReadAsync("Talles.xlsx", content, Limits);
         Assert.Equal(FormCatalogSheetStatus.Read, sheet.Status);
         Assert.Equal(saved.Length, sheet.Rows.Count);
         if (valueType != FormCatalogValueType.Text)
@@ -351,9 +357,9 @@ public sealed partial class FormCatalogSpreadsheetTests
         var export = await Spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(valueType, withNotes: false),
             Rows(Saved(valueType), valueType, profile), Ct);
 
-        var templateSheet = Spreadsheet.Read("plantilla.xlsx", template, Limits);
+        var templateSheet = await ReadAsync("plantilla.xlsx", template, Limits);
         Assert.Equal(FormCatalogSheetStatus.Read, templateSheet.Status);
-        Assert.Equal(Spreadsheet.Read("Talles.xlsx", export, Limits).Headers, templateSheet.Headers);
+        Assert.Equal((await ReadAsync("Talles.xlsx", export, Limits)).Headers, templateSheet.Headers);
         Assert.Single(templateSheet.Rows);
 
         var file = await new FormCatalogFileResolver(Spreadsheet, cultures).ResolveAsync("plantilla.xlsx", new MemoryStream(template),
@@ -408,7 +414,7 @@ public sealed partial class FormCatalogSpreadsheetTests
         var content = await Spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(valueType, withNotes: false, fields),
             Rows(saved.Select(item => FormCatalogExportBuilder.Row(item, valueType, profile, export))), Ct);
 
-        var sheet = Spreadsheet.Read("Proveedores.xlsx", content, Limits);
+        var sheet = await ReadAsync("Proveedores.xlsx", content, Limits);
         var first = valueType == FormCatalogValueType.Text ? 2 : 3;
         Assert.Equal(["CUIT", "Plazo de pago", "Límite", "Alta", "Activo", "Zona", "Detalle"], sheet.Headers.Skip(first).Take(fields.Length));
         Assert.Equal([FormattingTexts.Get("Boolean.True", profile), "Norte", "Hasta 40"],
