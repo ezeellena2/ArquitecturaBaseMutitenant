@@ -1,6 +1,6 @@
 # Base de la 12 (spec)
 
-**Estado:** pendiente · spec de lo que va antes de la E12, con el [formato](plantilla.md) de las etapas. Es lo que el usuario decidió el 25 y el 26/10 viendo la maqueta, lo que era la F5 de la 10 y lo que el traspaso 10 cambia en la app ya programada: reglas de todo el sistema, que el código de hoy todavía no cumple. Es lo primero del bloque, sin esperar a la E10 (123), y `/plan-etapa` la contrasta con el código real.
+**Estado:** cerrado · se cerró el 2026-11-24 ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)). Fue la spec de lo previo a la E12 (decisiones 160 a 180 y 187 a 190); lo que vale hoy está en las fichas de [Identidad](../../features/identidad.md) y [WhatsApp](../../features/whatsapp.md) y su plan se retiró al cerrar.
 
 **Partes.** Los pasos, con sus archivos y sus tests, siguen en la [parte de pasos](base-de-la-12-parte-pasos.md); lo demás está acá.
 

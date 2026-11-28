@@ -16,7 +16,7 @@
 
 ```csharp
 public Task<Result> UpdateAsync(UpdateRoleRequest request, CancellationToken ct) =>
-    OperationLog.RunAsync(logger, "UpdateRole", async () =>
+    OperationLog.RunAsync(logger, timeProvider, "UpdateRole", async () =>
     {
         if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
         return await unitOfWork.ExecuteInTransactionAsync(c => UpdateCoreAsync(request, c), CommitPolicy.OnSuccess, ct);

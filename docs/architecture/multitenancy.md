@@ -198,7 +198,7 @@ Los tests usan las entidades de `TestFeatures` (`Widget` privado, `Poster` públ
 
 | Test | Qué garantiza |
 |---|---|
-| `Consumer_cannot_create_organization` | con acceso B2C, crear una empresa da 403 |
+| `AccessTests`, `BusinessSignupTests` (`Tenancy.Access.ConsumerCannotCreateBusiness`) | con acceso B2C o de operador no se crea una empresa por rutas de acceso incompatible (403); el código del dominio es `AccessErrors.ConsumerCannotCreateBusiness` (`Tenancy.Access.ConsumerCannotCreateBusiness`) |
 | `Access_views_do_not_mix` | Kevin como persona no ve lo privado de la Empresa A, y como empresa no ve su espacio personal |
 | `Shared_rows_visible_only_to_parties` | un `Deal` entre Kevin (persona) y la Empresa A solo lo ven esas dos partes; no Carla ni la Empresa B |
 | `Business_sees_only_what_was_shared` | la Empresa A ve lo copiado en el `Deal`, no la cuenta de Kevin |

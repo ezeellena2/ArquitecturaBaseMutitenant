@@ -16,7 +16,7 @@
 4. **La admisión.** `IRateLimitService.AdmitAsync` lee las cuotas guardadas desde la caché compartida; mientras no hay configuración, usa las de arranque. Un solo script de Redis admite el pedido y suma únicamente si todas sus cuotas tienen lugar, así un rechazo no gasta las demás.
    - Las ventanas son fijas UTC.
    - La clave es `<prefijo>{rl}:<perfil>:<ventana>:<inicio>:<partición>`.
-   - La IP entra como HMAC, nunca completa. Una IPv6 se agrupa por su /64 antes del HMAC (N20 de ArquitecturaBase, sin programar): hoy `RateLimitIpHasher` y `WhatsAppQuotaIpHasher` hashean la dirección entera, y quien tiene un /64 cambia de dirección para saltear la cuota.
+   - La IP entra como HMAC, nunca completa. Una IPv6 se agrupa por su /64 antes del HMAC (`IpAddressKey`, N20), y lo usan `RateLimitIpHasher`, `WhatsAppQuotaIpHasher` y `MessageQuotaKeyHasher` para que cambiar los últimos 64 bits no saltee la cuota.
 5. **Sin Redis.** Cuenta en `platform."RateLimitCounters"`, con la unidad de trabajo del servicio de cuotas, antes del negocio y sin anidar su transacción.
    - Al caer Redis, el contador sigue desde lo último que la instancia vio en Redis.
    - Al volver, Redis sigue desde lo que contó PostgreSQL. Ninguna caída reinicia una cuota.

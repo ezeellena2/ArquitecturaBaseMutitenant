@@ -58,7 +58,6 @@ El [panorama vigente](architecture/backend.md) describe la arquitectura; los pen
 - **20.** react/jsx-no-literals con la configuración por defecto no frena textos en llaves ni en atributos
 - **21.** Nadie verifica «sin any ni @ts-ignore», aunque la ficha dice que lo hacen tsc y oxlint
 - **29.** Punto 17 incompleto: el contrato no tiene el caso 0.082/«8,2 %» con parseInput y el lector del front no lo lee
-- **30.** El bloque de código de la ficha de guardado no compila (le falta TimeProvider a OperationLog.RunAsync)
 - **31.** El script de importación pasa cada secreto como argumento de línea de comandos
 - **32.** Respuesta pública que cambia según Accept-Language sin `Vary`, y el If-None-Match no admite listas ni ETag débiles
 - **33.** El handler global loguea la excepción completa (mensaje incluido) que OperationLog evita loguear a propósito
@@ -179,7 +178,6 @@ Las observaciones de su prueba integral, del 19 al 23/11 (traspaso 16, `05-prueb
 
 ## Para después de la etapa 12-catalogos
 
-- **El «Estado» de `docs/plans/formularios/base-de-la-12.md` dice «pendiente», pero la hoja de ruta la da por cerrada el 2026-11-24.** Puede confundir a quien lea la spec de la E12, que la nombra como requisito. Dónde: línea 3; lo detecta `estado-docs` (K0).
 - **Pasar `identity.json` al formato de respuestas grabadas, o dejarlo fuera de `examples/`, y sacar la excepción `fragmentExamples` de `check-contracts.mjs`.** Son trozos de pedidos, no respuestas de una corrida real. Dónde: `docs/contracts/examples/identity.json`, `IdentityContractContributor.cs` y `F/scripts/check-contracts.mjs` (F2).
 - **Escribir en la regla el formato de los archivos de ejemplos.** Hoy está solo en el comentario de `check-contracts.mjs`. Dónde: `docs/rules/api-http.md`, viñeta «Ejemplos de una corrida real» (F2).
 - **Extender a los readers de WhatsApp y del Asistente el control de índices trigram (`ModuleSearches`).** Sus `ApplySearch` no tienen control de índice. Dónde: `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Persistence/SearchIndexTests.cs` (B2).

@@ -79,7 +79,7 @@ Lo decidió el dueño del producto con los datos de Meta verificados ese día ([
 - **Pago:** desde el 01/10/2026 Meta cobra por mensaje y da 1.000 mensajes de servicio entregados gratis por número y por mes. Sin medio de pago, el número **responde hasta esos 1.000** y no manda plantillas ni difusiones (reemplaza «no puede ni responder»). La pantalla de números muestra siempre «N de 1.000 gratis este mes».
 - **Vínculo con la cuenta:** se confirma con un botón del bot, que solo se ofrece si el número es un teléfono verificado de una cuenta. «Mensajes» muestra la conversación desde que se vinculó; un número reciclado nunca muestra mensajes del dueño anterior.
 - **Permisos:** son de organización, no por empresa. Solo el Dueño los recibe de entrada. «Atender clientes» incluye ver, editar e importar contactos y cambiar el consentimiento a mano.
-- **Retención:** el texto de los chats se guarda mientras exista el contacto (en Plataforma, la conversación) y se borra con él. Apagar el módulo no borra.
+- **Retención:** el texto de los chats se guarda mientras exista el contacto (en Plataforma, la conversación) y se borra con él. Apagar el módulo no borra. *(Enmendada el 2026-11-23 por la decisión 272: ver abajo y [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad).)*
 - **Aviso por correo:** uno por equipo cuando el chat más viejo sin tomar pasa el tiempo elegido; no se repite hasta que la bandeja se vacía y vuelve a llenarse. Se puede elegir «No avisar».
 - **Bot:** no se apaga; con un número conectado siempre responde.
 - **Archivos de los clientes:** en la Etapa 11 se ve «Mandó una foto/audio/documento», sin descarga, que llega con la Etapa 14. Desconectar un número deja sus chats para leer, sin responder.
@@ -87,8 +87,12 @@ Lo decidió el dueño del producto con los datos de Meta verificados ese día ([
 ### Precisión del 2026-11-18 (traspaso 15)
 
 - **Contenido cifrado:** todo lo que se escribe en el chat se guarda cifrado, con la clave de la instalación atada a cada organización; quedan en claro el nombre y el número del contacto ([0065](0065-contenido-del-chat-cifrado.md)).
-- **Retención:** sigue la de 2026-10-13. El usuario la reconfirmó frente a los 90 días de ArquitecturaBase; solo se vacían antes la ubicación y el texto de un envío de formulario.
+- **Retención:** sigue la de 2026-10-13. El usuario la reconfirmó frente a los 90 días de ArquitecturaBase; solo se vacían antes la ubicación y el texto de un envío de formulario. *(Cambiada el 2026-11-23 por la decisión 272: ver enmienda siguiente.)*
 - **Lo que no se sabe si salió** queda «Sin confirmar» y lo revisa una persona ([0066](0066-lo-que-no-se-sabe-si-salio.md); decisión 240, que cambia la 80).
+
+### Enmienda del 2026-11-23 (decisión 272)
+
+- **Retención:** el texto de los mensajes de los chats pasa a guardarse **90 días por defecto** desde su creación, con plazo configurable por organización (de 1 día al máximo que fija Plataforma, 3.650 por defecto) y aparte para el número de Plataforma; un mensaje vencido queda como hecho sin contenido y se purga por lotes (`TenantJobRunner`, programado en la B18 de la segunda parte de la base; ver [WhatsApp](../features/whatsapp.md#vínculos-y-privacidad)). Apagar el módulo sigue sin borrar datos.
 
 ## Alternativas descartadas
 

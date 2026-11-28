@@ -1,5 +1,15 @@
 [
   {
+    "id": "estados|back|docs/plans/formularios/base-de-la-12.md|por-retirar|retiro",
+    "motivo": "La spec cerrada de la base de la 12 se queda como referencia de lo que trajo la etapa (cerrada el 2026-11-24): la enlazan la fila de la hoja de ruta y el índice de formularios (KAN-74).",
+    "fecha": "2026-11-28"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/base-de-la-12-parte-pasos.md|por-retirar|retiro",
+    "motivo": "Parte de la spec cerrada de la base de la 12: se queda con ella como referencia (KAN-74).",
+    "fecha": "2026-11-28"
+  },
+  {
     "id": "estados|back|docs/plans/formularios/base-de-la-12-segunda-parte.md|por-retirar|retiro",
     "motivo": "La spec cerrada de la base 2 se queda como referencia de lo que trajo la etapa: al retirar su plan, la enlazan en su lugar la fila de la hoja de ruta, las ADR 0061, 0063, 0065 y 0066, la configuración y el backlog (cierre del 2026-11-26).",
     "fecha": "2026-11-26"

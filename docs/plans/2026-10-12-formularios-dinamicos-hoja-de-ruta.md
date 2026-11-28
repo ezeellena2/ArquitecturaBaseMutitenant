@@ -951,7 +951,7 @@ Repo `C:\Users\ezequ\source\repos\ArquitecturaBase` y su front `ArquitecturaBase
 
 ## 7. Decisiones pendientes
 
-Ninguna.
+- **El monto negativo de un débito (O47, E25):** en una transferencia el monto es siempre positivo y un negativo resta en el tablero; queda por confirmar si la validación fija `Amount` exige monto positivo para dejar un negativo marcado y sin carga automática ([plan E25](2026-11-08-etapa-25-documentos.md#para-decidir), [spec E25](formularios/25-documentos.md)).
 
 Las de los traspasos 16 y 17, del 2026-11-23, pasaron a la §5 como decisiones 260 a 269, las de la tanda 1 del traspaso 18, del mismo día, como 270 a 273, las de su tanda 2 como 274 y 275, la de su tanda 3 como 276, las de su tanda 4 como 277 y 278, y la de su tanda 5, de ARCA, como 279, en su hoja de ruta.
 

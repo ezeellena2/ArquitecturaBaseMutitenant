@@ -1,6 +1,6 @@
 # ArquitecturaBaseMultitenant
 
-Plantilla multitenant **B2B + B2C**: una persona tiene una sola cuenta con dos accesos que no se mezclan, **como persona** y **como empresa**, y cada organización puede tener su página pública en un subdominio. Trae los accesos y la mecánica; no trae módulos de negocio. Usa .NET 10, Aspire 13.5 y PostgreSQL. El front vive en `../ArquitecturaBaseMutitenantFront`.
+Plantilla multitenant **B2B + B2C**: una persona tiene una sola cuenta con dos accesos que no se mezclan, **como persona** y **como empresa**, y cada organización puede tener su página pública en un subdominio. Trae los accesos y la mecánica; no trae módulos de negocio. Usa .NET 10, Aspire 13.6 y PostgreSQL. El front vive en `../ArquitecturaBaseMutitenantFront`.
 
 ## Documentación
 

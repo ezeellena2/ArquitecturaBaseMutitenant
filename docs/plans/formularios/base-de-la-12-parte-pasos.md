@@ -1,6 +1,6 @@
 # Base de la 12: pasos (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la base de la 12](base-de-la-12.md), que dice qué leer, qué se construye y cómo se cierra.
+**Estado:** cerrado · parte de la [spec cerrada de la base de la 12](base-de-la-12.md), cerrada el 2026-11-24.
 
 ## Pasos
 

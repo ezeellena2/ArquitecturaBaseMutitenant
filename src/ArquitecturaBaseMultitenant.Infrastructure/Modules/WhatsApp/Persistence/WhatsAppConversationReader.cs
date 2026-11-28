@@ -200,8 +200,9 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
             };
 
     /// <summary>
-    /// Lo que salió toma el estado más avanzado que se conoce; un rechazo del outbox lleva su código seguro. Mientras Meta no
-    /// avise nada, lo que la cola dejó «Sin confirmar» se lee así, sin motivo: un aviso de Meta manda.
+    /// Lo que salió toma el estado más avanzado que se conoce; un rechazo del outbox lleva su código seguro. Si la cola dejó
+    /// «Sin confirmar» sin <c>wamid</c> (sin fila <c>accepted</c>), ningún webhook posterior lo empareja y pide revisión manual
+    /// (ADR 0066); solo si existe fila <c>accepted</c>, el estado informado por Meta manda.
     /// </summary>
     private static WhatsAppChatMessageResponse Message(MessageProjection row)
     {
