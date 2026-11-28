@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
@@ -67,7 +68,7 @@ internal sealed class PlatformWhatsAppConversationService(IPlatformWhatsAppChatR
                     issued.Value, null, nowUtc);
                 chats.Add(message);
                 chat.RecordOutbound(nowUtc, text);
-                return WhatsAppConversationService.Response(message);
+                return WhatsAppConversationResponseBuilder.Response(message);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
@@ -81,7 +82,7 @@ internal sealed class PlatformWhatsAppConversationService(IPlatformWhatsAppChatR
                 if (await chats.GetForUpdateAsync(id, null, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
                 var note = PlatformWhatsAppChatMessage.Note(chat.Id, Me, await MyNameAsync(ct), request.Text!.Trim(), clock.GetUtcNow().UtcDateTime);
                 chats.Add(note);
-                return WhatsAppConversationService.Response(note);
+                return WhatsAppConversationResponseBuilder.Response(note);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
@@ -92,7 +93,7 @@ internal sealed class PlatformWhatsAppConversationService(IPlatformWhatsAppChatR
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             // En Plataforma la persona es una cuenta de operador.
             if (request.MemberId is { } accountId && !await operators.AreOperatorsAsync([accountId], cancellationToken))
-                return WhatsAppTeamService.Invalid("memberId", "WhatsApp.Validation.SelectionInvalid");
+                return FieldErrors.Validation("memberId", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 if (await chats.GetForUpdateAsync(id, request.Version, ct) is not { } chat) return Result.Failure(WhatsAppErrors.ConversationNotFound);
@@ -130,7 +131,7 @@ internal sealed class PlatformWhatsAppConversationService(IPlatformWhatsAppChatR
                     issued.Value.OutboxMessageId, issued.Value.TemplateId, nowUtc);
                 chats.Add(message);
                 chat.RecordOutbound(nowUtc, issued.Value.Text);
-                return WhatsAppConversationService.Response(message);
+                return WhatsAppConversationResponseBuilder.Response(message);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 

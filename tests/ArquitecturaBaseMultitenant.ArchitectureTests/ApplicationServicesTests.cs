@@ -46,6 +46,40 @@ public sealed partial class ApplicationServicesTests
         Assert.False(HasServiceContract(typeof(UncontractedService)));
 
     [Fact]
+    public void Services_do_not_call_other_service_classes()
+    {
+        // Los *Service son fachadas de caso de uso hacia los controllers, nunca bibliotecas estáticas para otros
+        // servicios ni helpers: lo compartido vive en Common/, Domain/ o un *Builder/*Policy/*Resolver dedicado.
+        var concreteServiceTypes = ApplicationAssembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false }
+                && ApplicationNamespaceShape.IsServices(type)
+                && type.Name.EndsWith("Service", StringComparison.Ordinal)
+                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            .Select(type => type.FullName!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.NotEmpty(concreteServiceTypes);
+        var violations = CrossServiceCallViolations(ArchitectureIl.Calls(ApplicationAssembly), concreteServiceTypes);
+        Assert.True(violations.Length == 0, "Llamadas cruzadas hacia clases concretas *Service:" + Environment.NewLine
+            + string.Join(Environment.NewLine, violations));
+    }
+
+    [Fact]
+    public void Detector_rejects_cross_service_calls()
+    {
+        HashSet<string> concreteServiceTypes = [typeof(ProbeTargetService).FullName!];
+        var violations = CrossServiceCallViolations(ArchitectureIl.Calls(typeof(ApplicationServicesTests).Assembly),
+            concreteServiceTypes);
+
+        string[] expected =
+        [
+            $"{typeof(ProbeCallerHelper).FullName} -> {typeof(ProbeTargetService).FullName}.{nameof(ProbeTargetService.Helper)}",
+            $"{typeof(ProbeCallerService).FullName} -> {typeof(ProbeTargetService).FullName}.{nameof(ProbeTargetService.Helper)}",
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), violations);
+    }
+
+    [Fact]
     public void Every_helper_ends_with_a_suffix_of_the_closed_list()
     {
         var suffixes = ClosedHelperSuffixes();
@@ -130,6 +164,15 @@ public sealed partial class ApplicationServicesTests
         ];
     }
 
+    private static string[] CrossServiceCallViolations(IEnumerable<ArchitectureIl.Call> calls,
+        HashSet<string> concreteServiceTypes) =>
+        [.. calls
+            .Where(call => concreteServiceTypes.Contains(call.DeclaringType)
+                && call.Owner != call.DeclaringType)
+            .Select(call => $"{call.Owner} -> {call.DeclaringType}.{call.Method}")
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
     private static bool HasClosedSuffix(Type helper, IEnumerable<string> suffixes) =>
         suffixes.Any(suffix => helper.Name.EndsWith(suffix, StringComparison.Ordinal));
 
@@ -149,3 +192,21 @@ public sealed partial class ApplicationServicesTests
     private sealed class PaymentCoordinator;
 #pragma warning restore CA1812
 }
+
+#pragma warning disable CA1812 // Sondas de IL usadas por Detector_rejects_cross_service_calls.
+file sealed class ProbeTargetService
+{
+    internal static string Helper() => "probe";
+    internal static string Self() => Helper();
+}
+
+file sealed class ProbeCallerService
+{
+    internal static string Call() => ProbeTargetService.Helper();
+}
+
+file sealed class ProbeCallerHelper
+{
+    internal static string Call() => ProbeTargetService.Helper();
+}
+#pragma warning restore CA1812

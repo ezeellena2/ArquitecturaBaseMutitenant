@@ -1,8 +1,10 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -44,7 +46,7 @@ internal sealed class WhatsAppReplyIssuer(IWhatsAppChannelRepository channels, I
         var marketing = template.Category == WhatsAppTemplateCategory.Marketing;
         if (marketing && (chat is not WhatsAppChat { CustomerId: { } customerId }
             || (await customers.GetAsync(customerId, null, ct))?.Consent != WhatsAppConsent.Accepted)) return WhatsAppErrors.TemplateNotApproved;
-        if (variables.Count != template.Variables.Count) return WhatsAppTeamService.Invalid("variables", "WhatsApp.Validation.VariablesInvalid");
+        if (variables.Count != template.Variables.Count) return FieldErrors.Validation("variables", WhatsAppTexts.Get("WhatsApp.Validation.VariablesInvalid"));
         // Las plantillas siempre exigen medio de pago (error 131042 de Meta).
         if (channel.Status == WhatsAppNumberStatus.PaymentMissing) return WhatsAppErrors.ConversationPaymentRequired;
         var message = new WhatsAppOutboundMessage(channel.PhoneNumberId, chat.WaId, template.MetaName, template.MetaLanguage, variables,

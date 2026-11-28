@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -74,12 +75,12 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             // Programada, tiene que ser para más adelante; sin fecha, sale enseguida.
-            if (request.ScheduledAtUtc < clock.GetUtcNow().UtcDateTime) return WhatsAppTeamService.Invalid("scheduledAtUtc", "WhatsApp.Validation.ScheduleInPast");
+            if (request.ScheduledAtUtc < clock.GetUtcNow().UtcDateTime) return FieldErrors.Validation("scheduledAtUtc", WhatsAppTexts.Get("WhatsApp.Validation.ScheduleInPast"));
             var audience = await AudienceAsync(request.TemplateId!.Value, request.Audience!.Tag, cancellationToken);
             if (audience.IsFailure) return audience.Error;
             var (template, members) = audience.Value;
             var variables = request.Variables?.Select(value => value.Trim()).ToList() ?? [];
-            if (variables.Count != template.Variables.Count) return WhatsAppTeamService.Invalid("variables", "WhatsApp.Validation.VariablesInvalid");
+            if (variables.Count != template.Variables.Count) return FieldErrors.Validation("variables", WhatsAppTexts.Get("WhatsApp.Validation.VariablesInvalid"));
             var estimate = await costs.EstimateAsync([.. members.Select(member => member.WaId)], WhatsAppTemplateCategory.Marketing, cancellationToken);
             var broadcast = WhatsAppBroadcast.Create(request.Name!, template.Id, template.Name, variables, request.Audience.Kind!.Value, request.Audience.Tag,
                 request.ScheduledAtUtc, members.Count, estimate.Cost);

@@ -101,11 +101,11 @@ internal sealed class AccountRecoveryService(
             if (resolved.IsFailure) return resolved.Error;
             var destination = resolved.Value;
             if (previous.Value.Type == LoginDestinationResolver.Type(destination) && previous.Value.Value == destination.Value)
-                return new ValidationError(new Dictionary<string, string[]>
-                {
-                    [previous.Value.Type == LoginMethodType.Phone ? "previousPhone" : "previousEmail"] =
-                        [previous.Value.Type == LoginMethodType.Phone ? ValidationTexts.RecoveryPhoneRepeated : ValidationTexts.RecoveryMethodRepeated],
-                });
+            {
+                var isPhone = previous.Value.Type == LoginMethodType.Phone;
+                return FieldErrors.Validation(isPhone ? "previousPhone" : "previousEmail",
+                    isPhone ? ValidationTexts.RecoveryPhoneRepeated : ValidationTexts.RecoveryMethodRepeated);
+            }
             var nonceHash = secrets.Hash(request.Nonce!);
             return await unitOfWork.ExecuteInTransactionAsync<Result>(async ct =>
             {

@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
@@ -31,7 +32,7 @@ internal sealed class PlatformWhatsAppNumberService(IWhatsAppChannelReader reade
         OperationLog.RunAsync<PlatformWhatsAppNumberResponse>(logger, clock, "PlatformWhatsAppNumberConnect", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var input = new WhatsAppSignupInput(request.Code!, WhatsAppNumberService.NullIfEmpty(request.PhoneNumberId), request.WabaId!.Trim(), request.Coexistence ?? false);
+            var input = new WhatsAppSignupInput(request.Code!, TextNormalizer.Clean(request.PhoneNumberId), request.WabaId!.Trim(), request.Coexistence ?? false);
             if (input.PhoneNumberId is { } known && await reader.IsActiveAsync(known, cancellationToken)
                 && (await reader.FindPlatformStateAsync(cancellationToken))?.PhoneNumberId != known)
                 return WhatsAppErrors.NumberAlreadyConnected;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -99,7 +100,7 @@ internal sealed class FormCatalogPositionEditor(IFormCatalogRepository repositor
 
         var field = catalog.ReadFields().FirstOrDefault(candidate => candidate.Id == sort.FieldId && candidate.IsActive);
         if (field is null)
-            return new ValidationError(new Dictionary<string, string[]> { ["sort.column"] = [ValidationTexts.Required] });
+            return FieldErrors.Validation("sort.column", ValidationTexts.Required);
 
         var values = new Dictionary<Guid, JsonElement>(order.Count);
         foreach (var item in order)

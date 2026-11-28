@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
@@ -68,7 +69,7 @@ internal sealed class WhatsAppConversationService(IWhatsAppChatRepository chats,
                 chats.Add(message);
                 chat.RecordOutbound(nowUtc, text);
                 await links.CopyAsync(chat.Id, WhatsAppMessageDirection.Outbound, text, null, nowUtc, null, ct);
-                return Response(message);
+                return WhatsAppConversationResponseBuilder.Response(message);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
@@ -82,7 +83,7 @@ internal sealed class WhatsAppConversationService(IWhatsAppChatRepository chats,
                 if (await chats.GetForUpdateAsync(id, Box(inbox), null, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
                 var note = WhatsAppChatMessage.Note(chat.Id, Me, await MyNameAsync(ct), request.Text!.Trim(), clock.GetUtcNow().UtcDateTime);
                 chats.Add(note);
-                return Response(note);
+                return WhatsAppConversationResponseBuilder.Response(note);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
@@ -103,7 +104,7 @@ internal sealed class WhatsAppConversationService(IWhatsAppChatRepository chats,
                     return Result.Failure(WhatsAppErrors.ConversationNotFound);
                 // Solo quien sigue activa y puede atender esta bandeja, leído después del lock.
                 if (request.MemberId is not null && (member is null || !await responses.CanAttendAsync(member.UserId, chat.Inbox, ct)))
-                    return Result.Failure(WhatsAppTeamService.Invalid("memberId", "WhatsApp.Validation.SelectionInvalid"));
+                    return Result.Failure(FieldErrors.Validation("memberId", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid")));
                 // Un equipo de la otra bandeja no existe para esta conversación.
                 if (request.TeamId is { } teamId && (await teams.ListAsync([teamId], ct)).SingleOrDefault()?.Inbox != chat.Inbox)
                     return Result.Failure(WhatsAppErrors.TeamNotFound);
@@ -141,7 +142,7 @@ internal sealed class WhatsAppConversationService(IWhatsAppChatRepository chats,
                 chats.Add(message);
                 chat.RecordOutbound(nowUtc, issued.Value.Text);
                 await links.CopyAsync(chat.Id, WhatsAppMessageDirection.Outbound, issued.Value.Text, null, nowUtc, null, ct);
-                return Response(message);
+                return WhatsAppConversationResponseBuilder.Response(message);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
@@ -201,12 +202,6 @@ internal sealed class WhatsAppConversationService(IWhatsAppChatRepository chats,
 
     private async Task<Result<WhatsAppConversationRowResponse>> RowAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
         await responses.RowAsync(Box(inbox), id, ct) is { } row ? row : WhatsAppErrors.ConversationNotFound;
-
-    internal static WhatsAppChatMessageResponse Response(WhatsAppChatMessageBase message) => new(message.Id, message.Kind, message.Direction,
-        message.AuthorName, message.Text, message.MediaKind, message.Status, WhatsAppConversationResponseBuilder.FailureText(message.FailureReason), message.CreatedAtUtc)
-    {
-        SentFromPhone = message.SentFromPhone,
-    };
 
     /// <summary>
     /// Marca como revisado un envío «Sin confirmar» (ADR 0066 §2), con quién y cuándo, bajo el lock de la conversación: lo hace

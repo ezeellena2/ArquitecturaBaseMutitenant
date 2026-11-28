@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -27,7 +26,7 @@ internal sealed class PlatformWhatsAppBotService(IWhatsAppBotReader reader, IPla
 
     public Task<Result<PlatformWhatsAppBotResponse>> GetAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync<PlatformWhatsAppBotResponse>(logger, clock, "PlatformWhatsAppBotGet", async () =>
-            Response(await reader.FindPlatformAsync(cancellationToken) ?? await resolver.PlatformAsync(cancellationToken)));
+            WhatsAppBotResponseBuilder.PlatformResponse(await reader.FindPlatformAsync(cancellationToken) ?? await resolver.PlatformAsync(cancellationToken)));
 
     public Task<Result<PlatformWhatsAppBotResponse>> UpdateAsync(UpdatePlatformWhatsAppBotRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<PlatformWhatsAppBotResponse>(logger, clock, "PlatformWhatsAppBotUpdate", async () =>
@@ -37,13 +36,13 @@ internal sealed class PlatformWhatsAppBotService(IWhatsAppBotReader reader, IPla
             {
                 var bot = await bots.GetAsync(request.Version, ct);
                 if (bot is null && request.Version != 0) throw new ConcurrencyConflictException();
-                var menu = WhatsAppBotService.Options([.. request.Menu!.Where(option => option.Id != PlatformWhatsAppBot.SignInOptionId)], bot);
+                var menu = WhatsAppBotResponseBuilder.Options([.. request.Menu!.Where(option => option.Id != PlatformWhatsAppBot.SignInOptionId)], bot);
                 var teamIds = menu.Select(option => option.TeamId).OfType<Guid>().Distinct().ToArray();
                 if (teamIds.Length > 0 && (await teams.ListAsync(teamIds, ct)).Count != teamIds.Length) return Result.Failure(WhatsAppErrors.TeamNotFound);
                 var before = bot?.Options.Count;
                 if (bot is null) { bot = PlatformWhatsAppBot.Create(); bots.Add(bot); }
                 var updated = bot.Update(request.Welcome!, request.OutOfHours!, request.Schedule!.TimeZoneId!,
-                    WhatsAppBotService.Hours(request.Schedule), menu);
+                    WhatsAppBotResponseBuilder.Hours(request.Schedule), menu);
                 if (updated.IsFailure) return updated;
                 var changes = new SecurityEventChanges();
                 changes.AddCount("whatsappBotOptions", before, bot.Options.Count);
@@ -52,11 +51,6 @@ internal sealed class PlatformWhatsAppBotService(IWhatsAppBotReader reader, IPla
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;
-            return Response((await reader.FindPlatformAsync(cancellationToken))!);
+            return WhatsAppBotResponseBuilder.PlatformResponse((await reader.FindPlatformAsync(cancellationToken))!);
         });
-
-    private static PlatformWhatsAppBotResponse Response(PlatformWhatsAppBot bot) =>
-        new(bot.Welcome, bot.OutOfHours, WhatsAppBotService.Schedule(bot),
-            [new WhatsAppBotMenuOption(PlatformWhatsAppBot.SignInOptionId, WhatsAppTexts.Get("Bot.SignInOption"), WhatsAppBotAction.Reply, null, null, true),
-                .. WhatsAppBotService.Menu(bot)], bot.Version);
 }

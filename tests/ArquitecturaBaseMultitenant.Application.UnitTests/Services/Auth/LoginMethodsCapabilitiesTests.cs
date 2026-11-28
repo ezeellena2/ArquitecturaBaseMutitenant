@@ -29,6 +29,18 @@ public sealed class LoginMethodsCapabilitiesTests
     }
 
     [Fact]
+    public void Destination_resolver_requires_exactly_one_contact_via_field_errors()
+    {
+        var resolver = new LoginDestinationResolver(new UnusedPhoneParser(), []);
+        var missing = Assert.IsType<ValidationError>(resolver.Resolve(null, null, null).Error);
+        var both = Assert.IsType<ValidationError>(resolver.Resolve(Email.Create("audit@example.test").Value,
+            new ArquitecturaBaseMultitenant.Application.Models.Common.PhoneInputRequest("AR", "1123456789"), "email").Error);
+
+        Assert.Equal(["email", "phone"], missing.Errors.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["email", "phone"], both.Errors.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task Capabilities_come_from_available_registered_channels_without_a_specific_phone_key()
     {
         var service = new LoginMethodsService([

@@ -20,8 +20,6 @@ internal sealed partial class WhatsAppChannelBootstrapService(IWhatsAppChannelRe
     : IWhatsAppChannelBootstrapService
 {
     private const string Reason = "WhatsApp platform number from configuration";
-    /// <summary>Plataforma no tiene zona propia: su cupo se corta en UTC.</summary>
-    internal static string PlatformUsageTimeZoneId => TimeZoneInfo.Utc.Id;
 
     public Task<Result> EnsurePlatformAsync(WhatsAppPlatformConfiguration configuration, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "WhatsAppPlatformBootstrap", async () =>
@@ -68,7 +66,7 @@ internal sealed partial class WhatsAppChannelBootstrapService(IWhatsAppChannelRe
             audit.Record(current, Reason, WhatsAppChannelAuditWriter.Status(before, current.Status), bySystem: true);
         }
         var channel = WhatsAppChannel.Connect(null, null, phoneNumberId, wabaId, display, verifiedName: null, coexistence: false,
-            hasPayment: true, WhatsAppChannelSource.Configuration, PlatformUsageTimeZoneId, nowUtc);
+            hasPayment: true, WhatsAppChannelSource.Configuration, WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc);
         channel.ProtectSecrets(protector.Protect(channel.Id, token), null);
         channels.Add(channel);
         audit.Record(channel, Reason, WhatsAppChannelAuditWriter.Status(null, channel.Status), bySystem: true);

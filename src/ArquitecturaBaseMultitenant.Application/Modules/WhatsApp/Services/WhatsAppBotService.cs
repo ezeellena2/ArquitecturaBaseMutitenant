@@ -24,7 +24,7 @@ internal sealed class WhatsAppBotService(IWhatsAppChannelReader numbers, IWhatsA
         {
             if (await numbers.FindOrganizationAsync(numberId, clock.GetUtcNow().UtcDateTime, cancellationToken) is null)
                 return WhatsAppErrors.NumberNotFound;
-            return Response(await reader.FindAsync(numberId, cancellationToken) ?? await resolver.OrganizationAsync(numberId, cancellationToken));
+            return WhatsAppBotResponseBuilder.Response(await reader.FindAsync(numberId, cancellationToken) ?? await resolver.OrganizationAsync(numberId, cancellationToken));
         });
 
     public Task<Result<WhatsAppBotResponse>> UpdateAsync(Guid numberId, UpdateWhatsAppBotRequest request, CancellationToken cancellationToken) =>
@@ -38,14 +38,14 @@ internal sealed class WhatsAppBotService(IWhatsAppChannelReader numbers, IWhatsA
                 var bot = await bots.GetAsync(numberId, request.Version, ct);
                 // Sin fila, el número responde con los valores iniciales, que se leyeron con versión 0.
                 if (bot is null && request.Version != 0) throw new ConcurrencyConflictException();
-                var menu = Options(request.Menu!, bot);
+                var menu = WhatsAppBotResponseBuilder.Options(request.Menu!, bot);
                 if (!await TeamsExistAsync(menu, request.EmployeesTeamId, ct)) return Result.Failure(WhatsAppErrors.TeamNotFound);
                 if (bot is null) { bot = WhatsAppBot.Create(numberId); bots.Add(bot); }
-                return bot.Update(request.Welcome!, request.OutOfHours!, request.Schedule!.TimeZoneId!, Hours(request.Schedule), menu,
+                return bot.Update(request.Welcome!, request.OutOfHours!, request.Schedule!.TimeZoneId!, WhatsAppBotResponseBuilder.Hours(request.Schedule), menu,
                     request.AskPromotions ?? false, request.OfferAccountLink ?? false, request.EmployeesTeamId);
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;
-            return Response((await reader.FindAsync(numberId, cancellationToken))!);
+            return WhatsAppBotResponseBuilder.Response((await reader.FindAsync(numberId, cancellationToken))!);
         });
 
     private async Task<bool> TeamsExistAsync(IReadOnlyList<WhatsAppBotOption> menu, Guid? employeesTeamId, CancellationToken ct)
@@ -56,23 +56,4 @@ internal sealed class WhatsAppBotService(IWhatsAppChannelReader numbers, IWhatsA
         bool Serves(Guid? team, WhatsAppInbox inbox) => team is not { } id || found.TryGetValue(id, out var current) && current == inbox;
         return menu.All(option => Serves(option.TeamId, WhatsAppInbox.Customers)) && Serves(employeesTeamId, WhatsAppInbox.Internal);
     }
-
-    /// <summary>Las opciones pedidas; una que ya existía conserva su identificador, que es el de su fila en WhatsApp.</summary>
-    internal static IReadOnlyList<WhatsAppBotOption> Options(IReadOnlyList<WhatsAppBotMenuOptionInput> menu, WhatsAppBotBase? current) =>
-        [.. menu.Select(option => new WhatsAppBotOption(
-            option.Id is { } id && current?.FindOption(id) is not null ? id : Guid.CreateVersion7(), option.Label!.Trim(), option.Action!.Value,
-            option.Action == WhatsAppBotAction.Team ? option.TeamId : null, option.Action == WhatsAppBotAction.Reply ? option.Reply!.Trim() : null))];
-
-    internal static IEnumerable<WhatsAppBotHours> Hours(WhatsAppBotScheduleInput schedule) =>
-        schedule.Days!.Select(day => new WhatsAppBotHours(day.Day!.Value, day.From!.Value, day.To!.Value));
-
-    internal static WhatsAppBotSchedule Schedule(WhatsAppBotBase bot) =>
-        new(bot.TimeZoneId, [.. bot.Hours.Select(day => new WhatsAppBotScheduleDay(day.Day, day.From, day.To))]);
-
-    internal static IEnumerable<WhatsAppBotMenuOption> Menu(WhatsAppBotBase bot) =>
-        bot.Options.Select(option => new WhatsAppBotMenuOption(option.Id, option.Label, option.Action, option.TeamId, option.Reply, false));
-
-    private static WhatsAppBotResponse Response(WhatsAppBot bot) =>
-        new(bot.ChannelId, bot.Welcome, bot.OutOfHours, Schedule(bot), [.. Menu(bot)], bot.AskPromotions, bot.OfferAccountLink,
-            bot.EmployeesTeamId, bot.Version);
 }

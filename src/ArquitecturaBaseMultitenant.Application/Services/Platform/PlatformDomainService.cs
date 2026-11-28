@@ -34,7 +34,7 @@ internal sealed class PlatformDomainService(ITenantReader tenants, ITenantDomain
             if (entered.IsFailure) return entered.Error;
             using var lease = entered.Value;
             var page = await domains.ListPagedAsync(new ListOrganizationDomainsRequest(), cancellationToken);
-            return page.Items.Select(OrganizationDomainService.ToResponse).ToArray();
+            return page.Items.Select(OrganizationDomainResponseBuilder.Response).ToArray();
         });
 
     public Task<Result<PagedResult<OrganizationDomainResponse>>> ListPagedAsync(Guid tenantId, ListOrganizationDomainsRequest request, CancellationToken cancellationToken) =>
@@ -47,7 +47,7 @@ internal sealed class PlatformDomainService(ITenantReader tenants, ITenantDomain
             if (entered.IsFailure) return entered.Error;
             using var lease = entered.Value;
             var page = await domains.ListPagedAsync(request, cancellationToken);
-            return new PagedResult<OrganizationDomainResponse>([.. page.Items.Select(OrganizationDomainService.ToResponse)], page.Page, page.PageSize, page.TotalCount);
+            return new PagedResult<OrganizationDomainResponse>([.. page.Items.Select(OrganizationDomainResponseBuilder.Response)], page.Page, page.PageSize, page.TotalCount);
         });
 
     public Task<Result<VersionResponse>> VerifyAsync(Guid tenantId, string domain, PlatformTenantStateRequest request, CancellationToken cancellationToken) =>

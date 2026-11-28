@@ -39,6 +39,12 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     internal async Task<WhatsAppChatMessageResponse?> MessageAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
         await reader.FindMessageAsync(inbox, id, messageId, ct) is { } message ? message with { FailureReason = FailureText(message.FailureReason) } : null;
 
+    internal static WhatsAppChatMessageResponse Response(WhatsAppChatMessageBase message) => new(message.Id, message.Kind, message.Direction,
+        message.AuthorName, message.Text, message.MediaKind, message.Status, FailureText(message.FailureReason), message.CreatedAtUtc)
+    {
+        SentFromPhone = message.SentFromPhone,
+    };
+
     /// <summary>
     /// El motivo de lo que no salió, con su texto para quien lo lee: el envío guarda el código (`WhatsApp.Send.*`), como el
     /// motivo de rechazo de una plantilla. Un código que no tiene texto dice que no se sabe por qué.

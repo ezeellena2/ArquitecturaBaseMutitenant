@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -42,7 +43,7 @@ internal sealed class PlatformWhatsAppTeamService(IPlatformWhatsAppTeamRepositor
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (!await operators.AreOperatorsAsync(request.MemberIds!, cancellationToken))
-                return WhatsAppTeamService.Invalid("memberIds", "WhatsApp.Validation.SelectionInvalid");
+                return FieldErrors.Validation("memberIds", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
             var team = PlatformWhatsAppTeam.Create(request.Name!, request.NotifyAfterMinutes, request.MemberIds!);
             var saved = await SaveAsync(ct =>
             {
@@ -58,7 +59,7 @@ internal sealed class PlatformWhatsAppTeamService(IPlatformWhatsAppTeamRepositor
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (!await operators.AreOperatorsAsync(request.MemberIds!, cancellationToken))
-                return WhatsAppTeamService.Invalid("memberIds", "WhatsApp.Validation.SelectionInvalid");
+                return FieldErrors.Validation("memberIds", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
             var saved = await SaveAsync(async ct =>
             {
                 if (await teams.GetAsync(id, request.Version, ct) is not { } team) return Result.Failure(WhatsAppErrors.TeamNotFound);

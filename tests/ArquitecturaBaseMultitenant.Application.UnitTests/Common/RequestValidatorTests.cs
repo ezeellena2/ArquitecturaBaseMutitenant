@@ -95,6 +95,22 @@ public sealed class RequestValidatorTests
     }
 
     [Fact]
+    public void Field_errors_validation_supports_multiple_normalized_fields_and_deduplicates_messages()
+    {
+        var error = FieldErrors.Validation(
+            ("Email", ValidationTexts.EmailOrPhone),
+            ("Phone", ValidationTexts.EmailOrPhone),
+            ("email", ValidationTexts.EmailOrPhone),
+            ("Sort.Column", ValidationTexts.Required));
+
+        Assert.Equal(ValidationError.ErrorCode, error.Code);
+        Assert.Equal([ValidationTexts.EmailOrPhone], error.Errors["email"]);
+        Assert.Equal([ValidationTexts.EmailOrPhone], error.Errors["phone"]);
+        Assert.Equal([ValidationTexts.Required], error.Errors["sort.column"]);
+        Assert.Throws<ArgumentException>(() => FieldErrors.Validation());
+    }
+
+    [Fact]
     public void Typed_text_rules_use_shared_limits_and_email_value_object()
     {
         var validator = new InlineValidator<TextRequest>();

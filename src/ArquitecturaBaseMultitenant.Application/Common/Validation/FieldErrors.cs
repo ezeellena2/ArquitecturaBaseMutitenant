@@ -31,13 +31,34 @@ internal static class FieldErrors
             });
     }
 
-    public static ValidationError Validation(string field, string message)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(field);
+    public static ValidationError Validation(string field, string message) => Validation((field, message));
 
-        return new ValidationError(new Dictionary<string, string[]>(StringComparer.Ordinal)
+    public static ValidationError Validation(params (string Field, string Message)[] fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        if (fields.Length == 0)
         {
-            [RequestValidator.ToFieldName(field)] = [message],
-        });
+            throw new ArgumentException("At least one field error is required.", nameof(fields));
+        }
+
+        var errors = new Dictionary<string, List<string>>(fields.Length, StringComparer.Ordinal);
+        foreach (var (field, message) in fields)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(field);
+            ArgumentException.ThrowIfNullOrWhiteSpace(message);
+            var name = RequestValidator.ToFieldName(field);
+            if (!errors.TryGetValue(name, out var messages))
+            {
+                messages = [];
+                errors[name] = messages;
+            }
+
+            if (!messages.Contains(message, StringComparer.Ordinal))
+            {
+                messages.Add(message);
+            }
+        }
+
+        return new ValidationError(errors.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.Ordinal));
     }
 }

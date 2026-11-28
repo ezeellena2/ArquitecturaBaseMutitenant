@@ -41,8 +41,8 @@ internal sealed class WhatsAppTeamService(IWhatsAppTeamRepository teams, IWhatsA
         OperationLog.RunAsync<WhatsAppTeamResponse>(logger, clock, "WhatsAppTeamCreate", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            if (request.Inbox is not { } inbox) return Invalid("inbox", "WhatsApp.Validation.Required");
-            if (!await MembersAreActiveAsync(request.MemberIds!, cancellationToken)) return Invalid("memberIds", "WhatsApp.Validation.SelectionInvalid");
+            if (request.Inbox is not { } inbox) return FieldErrors.Validation("inbox", WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+            if (!await MembersAreActiveAsync(request.MemberIds!, cancellationToken)) return FieldErrors.Validation("memberIds", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
             var team = WhatsAppTeam.Create(request.Name!, inbox, request.NotifyAfterMinutes, request.MemberIds!);
             var saved = await SaveAsync(ct => { teams.Add(team); return Task.FromResult(Result.Success()); }, cancellationToken);
             return saved.IsFailure ? saved.Error : await ResponseAsync(team.Id, cancellationToken);
@@ -52,7 +52,7 @@ internal sealed class WhatsAppTeamService(IWhatsAppTeamRepository teams, IWhatsA
         OperationLog.RunAsync<WhatsAppTeamResponse>(logger, clock, "WhatsAppTeamUpdate", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            if (!await MembersAreActiveAsync(request.MemberIds!, cancellationToken)) return Invalid("memberIds", "WhatsApp.Validation.SelectionInvalid");
+            if (!await MembersAreActiveAsync(request.MemberIds!, cancellationToken)) return FieldErrors.Validation("memberIds", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
             var saved = await SaveAsync(async ct =>
             {
                 if (await teams.GetAsync(id, request.Version, ct) is not { } team) return Result.Failure(WhatsAppErrors.TeamNotFound);
@@ -104,7 +104,4 @@ internal sealed class WhatsAppTeamService(IWhatsAppTeamRepository teams, IWhatsA
 
     private async Task<Result<WhatsAppTeamResponse>> ResponseAsync(Guid id, CancellationToken ct) =>
         await reader.FindOrganizationAsync(id, ct) is { } row ? (await responses.RowsAsync([row], platform: false, ct))[0] : WhatsAppErrors.TeamNotFound;
-
-    /// <summary>Un dato que el validador no puede ver (la bandeja la exige solo la organización; los integrantes, activos).</summary>
-    internal static ValidationError Invalid(string field, string key) => new(new Dictionary<string, string[]> { [field] = [WhatsAppTexts.Get(key)] });
 }

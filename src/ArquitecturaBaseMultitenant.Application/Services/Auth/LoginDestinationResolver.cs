@@ -15,7 +15,7 @@ internal sealed class LoginDestinationResolver(IPhoneNumberParser phones, IEnume
     internal Result<LoginCodeDestination> Resolve(Email? email, PhoneInputRequest? phone, string? channel)
     {
         if ((email is null) == (phone is null))
-            return new ValidationError(new Dictionary<string, string[]> { ["email"] = [ValidationTexts.EmailOrPhone], ["phone"] = [ValidationTexts.EmailOrPhone] });
+            return FieldErrors.Validation(("email", ValidationTexts.EmailOrPhone), ("phone", ValidationTexts.EmailOrPhone));
         if (phone is null)
         {
             if (channel is not null && channel != LoginCodeChannel.Email) return LoginChannelErrors.Unavailable;

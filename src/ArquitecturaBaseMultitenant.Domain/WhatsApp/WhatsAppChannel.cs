@@ -129,6 +129,9 @@ public sealed class WhatsAppChannel : Entity, IGlobalSecurityAudited, IVersioned
         EncryptedPin = null;
     }
 
+    /// <summary>Plataforma no tiene zona propia: su cupo se corta en UTC.</summary>
+    public static string PlatformUsageTimeZoneId => TimeZoneInfo.Utc.Id;
+
     /// <summary>El primer día del mes del cupo, con la fecha local del número.</summary>
     public static DateOnly UsageMonth(DateTime local) => new(local.Year, local.Month, 1);
 }

@@ -22,7 +22,7 @@ internal sealed class WhatsAppChannelCreator(IWhatsAppChannelRepository channels
         var organizationId = tenant.RequiredTenantId;
         await channels.LockNumberAsync(signup.PhoneNumberId, ct);
         if (await channels.GetActiveAsync(signup.PhoneNumberId, ct) is not null) return WhatsAppErrors.NumberAlreadyConnected;
-        var zone = (await settings.FindCurrentAsync(ct))?.DefaultTimeZoneId ?? WhatsAppChannelBootstrapService.PlatformUsageTimeZoneId;
+        var zone = (await settings.FindCurrentAsync(ct))?.DefaultTimeZoneId ?? WhatsAppChannel.PlatformUsageTimeZoneId;
         return Add(WhatsAppChannel.Connect(organizationId, companyId, signup.PhoneNumberId, input.WabaId, signup.DisplayNumber,
             signup.VerifiedName, input.Coexistence, signup.HasPayment, WhatsAppChannelSource.Signup, zone, clock.GetUtcNow().UtcDateTime), signup);
     }
@@ -42,7 +42,7 @@ internal sealed class WhatsAppChannelCreator(IWhatsAppChannelRepository channels
             audit.Record(current, Reason, WhatsAppChannelAuditWriter.Status(before, current.Status));
         }
         return Add(WhatsAppChannel.Connect(null, null, signup.PhoneNumberId, input.WabaId, signup.DisplayNumber, signup.VerifiedName,
-            input.Coexistence, signup.HasPayment, WhatsAppChannelSource.Signup, WhatsAppChannelBootstrapService.PlatformUsageTimeZoneId, nowUtc), signup);
+            input.Coexistence, signup.HasPayment, WhatsAppChannelSource.Signup, WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc), signup);
     }
 
     private WhatsAppChannel Add(WhatsAppChannel channel, WhatsAppSignupResult signup)

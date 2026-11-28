@@ -22,7 +22,7 @@ internal sealed class OrganizationDomainService(ITenantDomainReader reader, IReq
             "ListOrganizationDomains", async () =>
             {
                 var page = await reader.ListPagedAsync(new ListOrganizationDomainsRequest(), cancellationToken);
-                return page.Items.Select(ToResponse).ToArray();
+                return page.Items.Select(OrganizationDomainResponseBuilder.Response).ToArray();
             });
 
     public Task<Result<PagedResult<OrganizationDomainResponse>>> ListPagedAsync(ListOrganizationDomainsRequest request, CancellationToken cancellationToken) =>
@@ -30,7 +30,7 @@ internal sealed class OrganizationDomainService(ITenantDomainReader reader, IReq
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListPagedAsync(request, cancellationToken);
-            return new PagedResult<OrganizationDomainResponse>([.. page.Items.Select(ToResponse)], page.Page, page.PageSize, page.TotalCount);
+            return new PagedResult<OrganizationDomainResponse>([.. page.Items.Select(OrganizationDomainResponseBuilder.Response)], page.Page, page.PageSize, page.TotalCount);
         });
 
     public Task<Result<OrganizationDomainResponse>> RegisterAsync(RegisterOrganizationDomainRequest request,
@@ -80,10 +80,4 @@ internal sealed class OrganizationDomainService(ITenantDomainReader reader, IReq
                 request.Version!.Value, ct), CommitPolicy.OnSuccess, cancellationToken);
         });
     }
-
-    internal static OrganizationDomainResponse ToResponse(OrganizationDomainRow domain) =>
-        new(domain.Id, domain.Domain, domain.Status,
-            domain.Status == TenantDomainStatus.Pending ? domain.Domain : null,
-            domain.Status == TenantDomainStatus.Pending ? TenantDomain.TxtRecordPrefix + domain.VerificationToken : null,
-            domain.CreatedAtUtc, domain.VerifiedAtUtc, domain.Version, domain.ManagedEmailCount);
 }
