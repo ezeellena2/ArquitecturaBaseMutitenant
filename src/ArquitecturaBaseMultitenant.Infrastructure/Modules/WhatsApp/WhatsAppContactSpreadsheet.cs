@@ -27,8 +27,8 @@ internal sealed class WhatsAppContactSpreadsheet : IWhatsAppContactSpreadsheet
         var sheet = workbook.AddWorksheet(sheetName);
         for (var column = 0; column < headers.Count; column++)
         {
-            sheet.Cell(1, column + 1).SetValue(headers[column]);
-            sheet.Cell(2, column + 1).SetValue(column < example.Count ? example[column] : string.Empty);
+            SpreadsheetCellText.Write(sheet.Cell(1, column + 1), headers[column]);
+            SpreadsheetCellText.Write(sheet.Cell(2, column + 1), column < example.Count ? example[column] : string.Empty);
         }
         sheet.Row(1).Style.Font.Bold = true;
         sheet.Columns().AdjustToContents();

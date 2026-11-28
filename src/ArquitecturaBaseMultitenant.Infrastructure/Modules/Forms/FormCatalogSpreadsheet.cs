@@ -28,7 +28,7 @@ internal sealed class FormCatalogSpreadsheet : IFormCatalogSpreadsheet
         {
             var header = layout.Headers[column];
             var cell = sheet.Cell(1, column + 1);
-            cell.SetValue(header.Text);
+            SpreadsheetCellText.Write(cell, header.Text);
             if (header.Note is not null) cell.CreateComment().AddText(header.Note);
         }
         sheet.Row(1).Style.Font.Bold = true;
@@ -79,7 +79,7 @@ internal sealed class FormCatalogSpreadsheet : IFormCatalogSpreadsheet
             cell.SetValue(date.ToDateTime(TimeOnly.MinValue));
             cell.Style.NumberFormat.Format = value.Format ?? "yyyy-mm-dd";
         }
-        else if (value.Text is not null) cell.SetValue(value.Text);
+        else if (value.Text is not null) SpreadsheetCellText.Write(cell, value.Text);
     }
 
     private static FormCatalogSheetRead ReadWorkbook(byte[] content, FormCatalogFileLimits limits)

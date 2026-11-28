@@ -75,6 +75,45 @@ public sealed partial class FormCatalogSpreadsheetTests
     }
 
     [Fact]
+    public async Task Exported_texts_starting_with_formula_characters_carry_quote_prefix_and_roundtrip_unchanged()
+    {
+        string[] dangerous = ["=1+1", "+SUMA(A1)", "-2+3", "@SUM(A1)", "\tcon tab", "\rcon retorno"];
+        var layout = new FormCatalogSheetLayout("Opciones",
+            [new("Código", null), new("=Encabezado", null), new("Texto normal", null)]);
+        IReadOnlyList<FormCatalogCell>[] rows =
+        [
+            .. dangerous.Select((text, index) => (IReadOnlyList<FormCatalogCell>)
+            [
+                new($"C{index + 1}"), new(text), new("Normal"),
+            ]),
+        ];
+
+        var bytes = await Spreadsheet.WriteAsync(layout, Rows(rows), Ct);
+
+        using (var workbook = new XLWorkbook(new MemoryStream(bytes, writable: false)))
+        {
+            var sheet = workbook.Worksheets.First();
+            Assert.False(sheet.Cell(1, 1).Style.IncludeQuotePrefix);
+            Assert.True(sheet.Cell(1, 2).Style.IncludeQuotePrefix);
+            Assert.False(sheet.Cell(1, 3).Style.IncludeQuotePrefix);
+            for (var index = 0; index < dangerous.Length; index++)
+            {
+                var rowNumber = index + 2;
+                Assert.False(sheet.Cell(rowNumber, 1).Style.IncludeQuotePrefix);
+                Assert.True(sheet.Cell(rowNumber, 2).Style.IncludeQuotePrefix);
+                Assert.False(sheet.Cell(rowNumber, 3).Style.IncludeQuotePrefix);
+            }
+        }
+
+        var read = Spreadsheet.Read("catalogo.xlsx", bytes, Limits);
+        Assert.Equal(FormCatalogSheetStatus.Read, read.Status);
+        Assert.Equal("=Encabezado", read.Headers[1]);
+        for (var index = 0; index < dangerous.Length; index++)
+            Assert.Equal(dangerous[index].Replace("\r", "\n", StringComparison.Ordinal),
+                read.Rows[index].Cells[1].Text?.Replace("\r", "\n", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Empty_cells_with_a_format_count_against_the_cells_although_only_the_header_has_content()
     {
         var workbook = Workbook(sheet =>
