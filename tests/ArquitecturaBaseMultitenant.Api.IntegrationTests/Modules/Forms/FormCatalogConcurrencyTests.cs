@@ -208,7 +208,9 @@ public sealed class FormCatalogConcurrencyTests(ApiFactory factory)
         {
             adding = owner.PutAsJsonAsync($"{FormsTestData.Catalogs}/{clients.Id:D}", new
             {
-                name = "Clientes", isActive = true, version = clients.Version,
+                name = "Clientes",
+                isActive = true,
+                version = clients.Version,
                 fields = new[] { new { localId = "rubro", name = "Rubro", type = "Catalog", sourceCatalogId = sectors.Id, required = false, unique = false } },
             }, Ct);
             await FormsTestData.WaitForLockWaitersAsync(factory, sectorsKey, 1);
@@ -233,7 +235,9 @@ public sealed class FormCatalogConcurrencyTests(ApiFactory factory)
 
     private static object SaveValue(string name, uint version, Guid itemId, string code, string text, Guid fieldId, Guid value) => new
     {
-        name, isActive = true, version,
+        name,
+        isActive = true,
+        version,
         items = new[] { new { itemId, code, text, isActive = true, fields = new Dictionary<string, string> { [fieldId.ToString()] = value.ToString() } } },
     };
 

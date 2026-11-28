@@ -60,7 +60,9 @@ public sealed class EmailQuotaGuardTests
     {
         var f = new Fixture(new EmailQuotaOptions
         {
-            DailyLimit = 3, DailyInvitationReserve = 1, DailyCodeLimitPerAccount = 1,
+            DailyLimit = 3,
+            DailyInvitationReserve = 1,
+            DailyCodeLimitPerAccount = 1,
         });
         var account = Guid.NewGuid();
 
@@ -112,7 +114,9 @@ public sealed class EmailQuotaGuardTests
     {
         var f = new Fixture(new EmailQuotaOptions
         {
-            DailyLimit = 5, DailyInvitationReserve = 0, DailyInvitationLimitPerInviter = 3,
+            DailyLimit = 5,
+            DailyInvitationReserve = 0,
+            DailyInvitationLimitPerInviter = 3,
             DailyInvitationLimitPerOrganization = 2,
         });
         var (first, second, inviter) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());

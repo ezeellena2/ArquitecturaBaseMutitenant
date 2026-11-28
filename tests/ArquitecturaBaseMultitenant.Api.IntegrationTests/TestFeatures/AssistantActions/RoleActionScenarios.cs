@@ -46,27 +46,34 @@ internal sealed class RoleActionScenarios : IAssistantActionScenarioSource
             "roles.create@1" => new(action, owner, client, tenantId, otherTenantId,
                 Case(null, (RoleActionSource.NameField, "Cobranzas"), (RoleActionSource.DescriptionField, "Cobra a los clientes"),
                     (RoleActionSource.ScopeField, SpecificCompany), (RoleActionSource.CompanyField, "Delta"),
-                    (RoleActionSource.PermissionsField, new[] { "Ver miembros" })) with { ShownLabel = "Ver miembros" },
+                    (RoleActionSource.PermissionsField, new[] { "Ver miembros" })) with
+                { ShownLabel = "Ver miembros" },
                 Case(null, (RoleActionSource.NameField, "Cobranzas"), (RoleActionSource.ScopeField, Organization),
-                    (RoleActionSource.PermissionsField, new[] { "Facturar" })) with { RejectedPath = "permissions[0]" },
+                    (RoleActionSource.PermissionsField, new[] { "Facturar" })) with
+                { RejectedPath = "permissions[0]" },
                 Case(null, (RoleActionSource.NameField, "Cobranzas"), (RoleActionSource.ScopeField, Organization),
                     (RoleActionSource.PermissionsField, new[] { "usuarios" }))
-                    with { Doubtful = [RoleActionSource.PermissionsField], ShownLabel = "Administrar usuarios" },
+                    with
+                { Doubtful = [RoleActionSource.PermissionsField], ShownLabel = "Administrar usuarios" },
                 Case(null, (RoleActionSource.NameField, HiddenRole + " 2"), (RoleActionSource.ScopeField, Organization),
-                    (RoleActionSource.PermissionsField, new[] { "Ver la auditoría" })) with { ShownLabel = "Ver la auditoría" },
+                    (RoleActionSource.PermissionsField, new[] { "Ver la auditoría" })) with
+                { ShownLabel = "Ver la auditoría" },
                 Case(null, (RoleActionSource.NameField, "Cobranzas"), (RoleActionSource.ScopeField, SpecificCompany),
                     (RoleActionSource.CompanyField, ForeignCompany), (RoleActionSource.PermissionsField, new[] { "Ver miembros" }))
-                    with { RejectedPath = RoleActionSource.CompanyField },
+                    with
+                { RejectedPath = RoleActionSource.CompanyField },
                 (sender, review, key, token) => CreateAsync(sender, review, key, token)),
             "roles.edit@1" => new(action, owner, client, tenantId, otherTenantId,
                 Case("Ventas", (RoleActionSource.PermissionsField, new object[]
                 {
                     new { op = "add", value = "Ver la configuración" }, new { op = "remove", value = "Ver la auditoría" },
-                })) with { ShownLabel = "Ver la configuración" },
+                })) with
+                { ShownLabel = "Ver la configuración" },
                 // Un permiso de empresa no es del catálogo de un rol de la organización.
                 Case("Ventas", (RoleActionSource.PermissionsField, new[] { "Ver miembros" })) with { RejectedPath = "permissions[0]" },
                 Case("ventas", (RoleActionSource.PermissionsField, new[] { "configuración" }))
-                    with { Doubtful = [RoleActionSource.PermissionsField], ShownLabel = "Ventas" },
+                    with
+                { Doubtful = [RoleActionSource.PermissionsField], ShownLabel = "Ventas" },
                 Case(HiddenRole, (RoleActionSource.PermissionsField, new[] { "Ver la auditoría" })) with { ShownLabel = HiddenRole },
                 Case(ForeignRole, (RoleActionSource.PermissionsField, new[] { "Ver la auditoría" })) with { RejectedPath = "target" },
                 (sender, review, _, token) => EditAsync(client, sender, review, token)),

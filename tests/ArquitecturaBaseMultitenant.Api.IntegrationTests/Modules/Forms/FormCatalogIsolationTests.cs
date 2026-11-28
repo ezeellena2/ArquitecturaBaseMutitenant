@@ -349,7 +349,8 @@ public sealed class FormCatalogIsolationTests(ApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var actor = services.GetRequiredService<IExecutionActorScope>().Enter(new ExecutionActor(ownerUserId, Access.Business, tenantId,
-            "es-AR", "America/Argentina/Buenos_Aires") { TenantKind = TenantKind.Business });
+            "es-AR", "America/Argentina/Buenos_Aires")
+        { TenantKind = TenantKind.Business });
         return await run(services.GetRequiredService<TService>());
     }
 }

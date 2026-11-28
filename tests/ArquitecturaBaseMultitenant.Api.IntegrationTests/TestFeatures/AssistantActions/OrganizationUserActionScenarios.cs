@@ -53,36 +53,46 @@ internal sealed class OrganizationUserActionScenarios : IAssistantActionScenario
             "users.invite@1" => new(action, owner, client, tenantId, otherTenantId,
                 Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.RolesField, new[] { "Ventas mayoristas" }),
                     (OrganizationUserActionSource.CompanyField, "Delta"), (OrganizationUserActionSource.CompanyRolesField, new[] { "Deposito" }))
-                    with { ShownLabel = "Depósito" },
+                    with
+                { ShownLabel = "Depósito" },
                 Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.RolesField, new[] { "Gerencia" }))
-                    with { RejectedPath = "roles[0]" },
+                    with
+                { RejectedPath = "roles[0]" },
                 Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.RolesField, new[] { "ventas" }))
-                    with { Doubtful = [OrganizationUserActionSource.RolesField], ShownLabel = "Ventas" },
+                    with
+                { Doubtful = [OrganizationUserActionSource.RolesField], ShownLabel = "Ventas" },
                 Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.RolesField, new[] { HiddenRole }))
-                    with { ShownLabel = HiddenRole },
+                    with
+                { ShownLabel = HiddenRole },
                 Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.CompanyField, ForeignCompany))
-                    with { RejectedPath = OrganizationUserActionSource.CompanyField },
+                    with
+                { RejectedPath = OrganizationUserActionSource.CompanyField },
                 (sender, review, key, token) => InviteAsync(sender, review, key, token))
             {
                 // Depósito es un rol de Delta: en Gamma no se puede dar.
                 OtherCompany = Case(null, (OrganizationUserActionSource.EmailField, Email), (OrganizationUserActionSource.CompanyField, OtherCompany),
-                    (OrganizationUserActionSource.CompanyRolesField, new[] { "Depósito" })) with { RejectedPath = "companyRoles[0]" },
+                    (OrganizationUserActionSource.CompanyRolesField, new[] { "Depósito" })) with
+                { RejectedPath = "companyRoles[0]" },
             },
             "users.edit@1" => new(action, owner, client, tenantId, otherTenantId,
                 Case("Martín Paz", (OrganizationUserActionSource.RolesField, new object[]
                 {
                     new { op = "add", value = "Ventas mayoristas" }, new { op = "remove", value = "Ventas" },
-                })) with { ShownLabel = "Ventas mayoristas" },
+                })) with
+                { ShownLabel = "Ventas mayoristas" },
                 Case("Nadie Inexistente", (OrganizationUserActionSource.RolesField, new[] { "Ventas mayoristas" })) with { RejectedPath = "target" },
                 Case("martin paz", (OrganizationUserActionSource.RolesField, new[] { "Ventas" }))
-                    with { Doubtful = [OrganizationUserActionSource.RolesField], ShownLabel = "Martín Paz" },
+                    with
+                { Doubtful = [OrganizationUserActionSource.RolesField], ShownLabel = "Martín Paz" },
                 Case("Martín Paz", (OrganizationUserActionSource.RolesField, new[] { HiddenRole })) with { ShownLabel = HiddenRole },
                 Case("Martín Paz", (OrganizationUserActionSource.CompanyField, ForeignCompany),
-                    (OrganizationUserActionSource.CompanyRolesField, new[] { "Depósito" })) with { RejectedPath = OrganizationUserActionSource.CompanyField },
+                    (OrganizationUserActionSource.CompanyRolesField, new[] { "Depósito" })) with
+                { RejectedPath = OrganizationUserActionSource.CompanyField },
                 (sender, review, _, token) => EditAsync(client, sender, review, token))
             {
                 OtherCompany = Case("Martín Paz", (OrganizationUserActionSource.CompanyField, OtherCompany),
-                    (OrganizationUserActionSource.CompanyRolesField, new[] { "Depósito" })) with { RejectedPath = "companyRoles[0]" },
+                    (OrganizationUserActionSource.CompanyRolesField, new[] { "Depósito" })) with
+                { RejectedPath = "companyRoles[0]" },
             },
             "users.remove@1" => new(action, owner, client, tenantId, otherTenantId,
                 Case("Martín Paz") with { ShownLabel = "Martín Paz" },
