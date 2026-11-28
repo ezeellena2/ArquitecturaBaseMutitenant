@@ -22460,12 +22460,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Ya la usa «{name}».",
+                      "detail": "Ya la usa otro campo.",
                       "code": "Forms.Catalog.FieldKeyDuplicate",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}.key": [
-                          "Ya la usa «{name}»."
+                          "Ya la usa otro campo."
                         ]
                       }
                     }
@@ -22475,12 +22475,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "\"{name}\" already uses it.",
+                      "detail": "Another field already uses it.",
                       "code": "Forms.Catalog.FieldKeyDuplicate",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}.key": [
-                          "\"{name}\" already uses it."
+                          "Another field already uses it."
                         ]
                       }
                     }
@@ -23001,8 +23001,8 @@
             "status": 400,
             "code": "Forms.Catalog.FieldKeyDuplicate",
             "field": "fields.{i}.key",
-            "es": "Ya la usa «{name}».",
-            "en": "\"{name}\" already uses it."
+            "es": "Ya la usa otro campo.",
+            "en": "Another field already uses it."
           },
           {
             "status": 400,
@@ -23979,12 +23979,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Ya la usa «{name}».",
+                      "detail": "Ya la usa otro campo.",
                       "code": "Forms.Catalog.FieldKeyDuplicate",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}.key": [
-                          "Ya la usa «{name}»."
+                          "Ya la usa otro campo."
                         ]
                       }
                     }
@@ -23994,12 +23994,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "\"{name}\" already uses it.",
+                      "detail": "Another field already uses it.",
                       "code": "Forms.Catalog.FieldKeyDuplicate",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}.key": [
-                          "\"{name}\" already uses it."
+                          "Another field already uses it."
                         ]
                       }
                     }
@@ -24069,12 +24069,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Confirmá que se quitan sus {count} valores.",
+                      "detail": "Confirmá que se quitan sus valores.",
                       "code": "Forms.Catalog.FieldRemovalNotConfirmed",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}": [
-                          "Confirmá que se quitan sus {count} valores."
+                          "Confirmá que se quitan sus valores."
                         ]
                       }
                     }
@@ -24084,12 +24084,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Confirm that its {count} values are removed.",
+                      "detail": "Confirm that its values are removed.",
                       "code": "Forms.Catalog.FieldRemovalNotConfirmed",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}": [
-                          "Confirm that its {count} values are removed."
+                          "Confirm that its values are removed."
                         ]
                       }
                     }
@@ -24099,12 +24099,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "{count} opciones tienen un valor que no es {type}.",
+                      "detail": "Hay opciones con un valor que no es del tipo nuevo.",
                       "code": "Forms.Catalog.FieldTypeNotConvertible",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}.type": [
-                          "{count} opciones tienen un valor que no es {type}."
+                          "Hay opciones con un valor que no es del tipo nuevo."
                         ]
                       }
                     }
@@ -24114,12 +24114,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "{count} options have a value that isn't {type}.",
+                      "detail": "Some options have a value that isn't of the new type.",
                       "code": "Forms.Catalog.FieldTypeNotConvertible",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}.type": [
-                          "{count} options have a value that isn't {type}."
+                          "Some options have a value that isn't of the new type."
                         ]
                       }
                     }
@@ -24129,12 +24129,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "{count} opciones no cumplen la regla nueva.",
+                      "detail": "Hay opciones que no cumplen la regla nueva.",
                       "code": "Forms.Catalog.FieldValuesIncompatible",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}": [
-                          "{count} opciones no cumplen la regla nueva."
+                          "Hay opciones que no cumplen la regla nueva."
                         ]
                       }
                     }
@@ -24144,12 +24144,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "{count} options don't meet the new rule.",
+                      "detail": "Some options don't meet the new rule.",
                       "code": "Forms.Catalog.FieldValuesIncompatible",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}": [
-                          "{count} options don't meet the new rule."
+                          "Some options don't meet the new rule."
                         ]
                       }
                     }
@@ -24159,12 +24159,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "{count} opciones activas no tienen valor.",
+                      "detail": "Hay opciones activas sin valor.",
                       "code": "Forms.Catalog.FieldValuesMissing",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}.required": [
-                          "{count} opciones activas no tienen valor."
+                          "Hay opciones activas sin valor."
                         ]
                       }
                     }
@@ -24174,12 +24174,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "{count} active options have no value.",
+                      "detail": "Some active options have no value.",
                       "code": "Forms.Catalog.FieldValuesMissing",
                       "traceId": "example-trace-id",
                       "errors": {
                         "fields.{i}.required": [
-                          "{count} active options have no value."
+                          "Some active options have no value."
                         ]
                       }
                     }
@@ -24249,12 +24249,12 @@
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 400,
-                      "detail": "Ya lo tiene la opción {n}.",
+                      "detail": "Ya lo tiene otra opción.",
                       "code": "Forms.Catalog.FieldValueDuplicate",
                       "traceId": "example-trace-id",
                       "errors": {
                         "items.{i}.fields.{fieldId}": [
-                          "Ya lo tiene la opción {n}."
+                          "Ya lo tiene otra opción."
                         ]
                       }
                     }
@@ -24264,12 +24264,12 @@
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 400,
-                      "detail": "Option {n} already has it.",
+                      "detail": "Another option already has it.",
                       "code": "Forms.Catalog.FieldValueDuplicate",
                       "traceId": "example-trace-id",
                       "errors": {
                         "items.{i}.fields.{fieldId}": [
-                          "Option {n} already has it."
+                          "Another option already has it."
                         ]
                       }
                     }
@@ -24841,8 +24841,8 @@
             "status": 400,
             "code": "Forms.Catalog.FieldKeyDuplicate",
             "field": "fields.{i}.key",
-            "es": "Ya la usa «{name}».",
-            "en": "\"{name}\" already uses it."
+            "es": "Ya la usa otro campo.",
+            "en": "Another field already uses it."
           },
           {
             "status": 400,
@@ -24890,29 +24890,29 @@
             "status": 400,
             "code": "Forms.Catalog.FieldRemovalNotConfirmed",
             "field": "fields.{i}",
-            "es": "Confirmá que se quitan sus {count} valores.",
-            "en": "Confirm that its {count} values are removed."
+            "es": "Confirmá que se quitan sus valores.",
+            "en": "Confirm that its values are removed."
           },
           {
             "status": 400,
             "code": "Forms.Catalog.FieldTypeNotConvertible",
             "field": "fields.{i}.type",
-            "es": "{count} opciones tienen un valor que no es {type}.",
-            "en": "{count} options have a value that isn't {type}."
+            "es": "Hay opciones con un valor que no es del tipo nuevo.",
+            "en": "Some options have a value that isn't of the new type."
           },
           {
             "status": 400,
             "code": "Forms.Catalog.FieldValuesIncompatible",
             "field": "fields.{i}",
-            "es": "{count} opciones no cumplen la regla nueva.",
-            "en": "{count} options don't meet the new rule."
+            "es": "Hay opciones que no cumplen la regla nueva.",
+            "en": "Some options don't meet the new rule."
           },
           {
             "status": 400,
             "code": "Forms.Catalog.FieldValuesMissing",
             "field": "fields.{i}.required",
-            "es": "{count} opciones activas no tienen valor.",
-            "en": "{count} active options have no value."
+            "es": "Hay opciones activas sin valor.",
+            "en": "Some active options have no value."
           },
           {
             "status": 400,
@@ -24932,8 +24932,8 @@
             "status": 400,
             "code": "Forms.Catalog.FieldValueDuplicate",
             "field": "items.{i}.fields.{fieldId}",
-            "es": "Ya lo tiene la opción {n}.",
-            "en": "Option {n} already has it."
+            "es": "Ya lo tiene otra opción.",
+            "en": "Another option already has it."
           },
           {
             "status": 409,
