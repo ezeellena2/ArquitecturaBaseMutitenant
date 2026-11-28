@@ -157,9 +157,7 @@ internal static class AssistantActionInputs
     {
         var found = catalog.Where(row => string.IsNullOrWhiteSpace(search) || Contains(row.Name, search)).ToArray();
         var current = Math.Max(PagedRequest.DefaultPage, page);
-        return new PagedResult<AssistantActionChoiceRow>(
-            [.. found.Skip((current - 1) * AssistantActionLimits.ChoicesPerPage).Take(AssistantActionLimits.ChoicesPerPage)],
-            current, AssistantActionLimits.ChoicesPerPage, found.Length);
+        return PagedResult.Slice(found, current, AssistantActionLimits.ChoicesPerPage);
     }
 }
 

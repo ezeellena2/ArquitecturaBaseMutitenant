@@ -21,7 +21,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
             .ApplySearch(request.Search, value => value.DisplayNumber, value => value.VerifiedName)
             .OrderBy(value => value.DisplayNumber).ThenBy(value => value.Id)
             .ToPagedResultAsync(request, ct);
-        return new PagedResult<WhatsAppNumberResponse>(await ProjectAsync(page.Items, nowUtc, ct), page.Page, page.PageSize, page.TotalCount);
+        return page.WithItems(await ProjectAsync(page.Items, nowUtc, ct));
     }
 
     public async Task<WhatsAppNumberResponse?> FindOrganizationAsync(Guid id, DateTime nowUtc, CancellationToken ct)

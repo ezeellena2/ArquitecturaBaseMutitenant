@@ -113,14 +113,13 @@ internal sealed class CompanyReader(ApplicationDbContext context, ITenantContext
     {
         var page = await companies.ToPagedResultAsync(request, cancellationToken);
         if (page.Items.Count == 0)
-            return new PagedResult<CompanyRow>([], page.Page, page.PageSize, page.TotalCount);
+            return page.WithItems<CompanyRow>([]);
 
         var companyIds = page.Items.ToArray();
         var rows = await Project(context.Companies.AsNoTracking().Where(company => company.TenantId == tenantId
                 && companyIds.Contains(company.Id)))
             .ToDictionaryAsync(company => company.Id, cancellationToken);
-        return new PagedResult<CompanyRow>([.. page.Items.Select(companyId => rows[companyId])],
-            page.Page, page.PageSize, page.TotalCount);
+        return page.Map(companyId => rows[companyId]);
     }
 
     /// <summary>Una empresa con lo que se ordena: sus datos y cuántos miembros activos tiene, la cuenta de su fila.</summary>

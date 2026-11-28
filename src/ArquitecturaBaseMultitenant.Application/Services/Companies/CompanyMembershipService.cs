@@ -48,9 +48,7 @@ internal sealed class CompanyMembershipService(
             {
                 OnlyCompanyInvitations = request.State == CompanyMemberState.Expired && !canInvite,
             }, cancellationToken);
-            return Result.Success(new PagedResult<CompanyMemberResponse>(
-                [.. page.Items.Select(member => ToResponse(member, canInvite))], page.Page, page.PageSize,
-                page.TotalCount));
+            return Result.Success(page.Map(member => ToResponse(member, canInvite)));
         });
     }
 
@@ -75,8 +73,7 @@ internal sealed class CompanyMembershipService(
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (await companies.FindByIdAsync(companyId, cancellationToken) is null) return CompanyErrors.NotFound;
             var page = await reader.ListCandidatesAsync(companyId, request, cancellationToken);
-            return Result.Success(new PagedResult<CompanyCandidateResponse>([.. page.Items.Select(ToResponse)],
-                page.Page, page.PageSize, page.TotalCount));
+            return Result.Success(page.Map(ToResponse));
         });
     }
 

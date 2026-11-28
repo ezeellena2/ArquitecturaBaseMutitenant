@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -166,11 +165,7 @@ public sealed class FormCatalogItem : Entity, ITenantOwned, IAuditable
     }
 
     /// <summary>La clave del código único por catálogo, sin distinguir mayúsculas ni la forma de escribir un acento.</summary>
-    public static string NormalizeCode(string code)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        return code.Trim().Normalize(NormalizationForm.FormC).ToUpperInvariant().Normalize(NormalizationForm.FormC);
-    }
+    public static string NormalizeCode(string code) => IdentifierNormalizer.NormalizeKey(code);
 
     private Result Apply(FormCatalogValueType valueType, int index, string code, string text, string? detail, string? value)
     {

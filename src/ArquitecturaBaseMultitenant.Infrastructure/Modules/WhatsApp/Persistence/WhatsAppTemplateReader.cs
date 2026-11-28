@@ -33,7 +33,7 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
         if (request.Status is { } status) rows = rows.Where(row => row.Status == status);
         var page = await rows.ApplySearch(request.Search, row => row.Name)
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, row => row.Id).ToPagedResultAsync(request, ct);
-        return new PagedResult<WhatsAppTemplateRow>([.. page.Items.Select(Row)], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(Row);
     }
 
     public Task<int> CountAsync(bool platform, WhatsAppTemplateStatus? status, CancellationToken ct) =>
@@ -54,7 +54,7 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
             rows = rows.Where(row => approved.Any(state => state.MetaName == row.MetaName && state.MetaLanguage == row.MetaLanguage));
         }
         var page = await rows.ApplySearch(request.Search, row => row.Name).OrderBy(row => row.Name).ThenBy(row => row.Id).ToPagedResultAsync(request, ct);
-        return new PagedResult<WhatsAppTemplateRow>([.. page.Items.Select(Row)], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(Row);
     }
 
     public Task<bool> IsApprovedInAsync(string wabaId, string metaName, string metaLanguage, CancellationToken ct) =>

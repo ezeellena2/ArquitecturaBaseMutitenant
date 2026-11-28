@@ -105,7 +105,7 @@ public sealed class PlatformFeatureAdministrationTests
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Assert.Equal(2, await context.SecurityEvents.CountAsync(row => row.Type == SecurityEventType.TenantFeaturesChanged && row.TargetTenantId == tenantId, Ct));
             Assert.Equal(1, await context.TenantFeatures.CountAsync(row => row.TenantId == tenantId && row.FeatureKey == "test-emergency", Ct));
-            var feature =await context.TenantFeatures.AsNoTracking().SingleAsync(row => row.TenantId == tenantId && row.FeatureKey == "test-business", Ct);
+            var feature = await context.TenantFeatures.AsNoTracking().SingleAsync(row => row.TenantId == tenantId && row.FeatureKey == "test-business", Ct);
             Assert.True(feature.Enabled);
             Assert.Equal(expires, feature.ExpiresAtUtc);
             var events = await context.SecurityEvents.AsNoTracking().Where(row => row.Type == SecurityEventType.TenantFeaturesChanged

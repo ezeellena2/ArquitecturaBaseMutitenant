@@ -203,8 +203,12 @@ public sealed class PlatformSettingsServiceTests
         Assert.True((await service.UpdateAsync(new(ConsumerSignupMode.Open, BusinessSignupMode.Open, 1, Sales, Support, 1,
             "Plazos y correos")
         {
-            LoginAuditRetentionMonths = 120, LoginCodeRetentionDays = 1, ClosedInvitationRetentionDays = 7,
-            AppName = " Mi App ", SenderName = "Equipo", EmailLogoUrl = "https://cdn.example.test/logo.png",
+            LoginAuditRetentionMonths = 120,
+            LoginCodeRetentionDays = 1,
+            ClosedInvitationRetentionDays = 7,
+            AppName = " Mi App ",
+            SenderName = "Equipo",
+            EmailLogoUrl = "https://cdn.example.test/logo.png",
         }, Ct)).IsSuccess);
 
         var saved = repository.Settings!;
@@ -218,7 +222,8 @@ public sealed class PlatformSettingsServiceTests
         }
 
         Assert.True((await service.UpdateAsync(new(ConsumerSignupMode.Open, BusinessSignupMode.Open, 1, Sales, Support, 2,
-            "Sin cambios de reglas") { EmailLogoUrl = "" }, Ct)).IsSuccess);
+            "Sin cambios de reglas")
+        { EmailLogoUrl = "" }, Ct)).IsSuccess);
 
         Assert.Equal(new IdentityRetentionPeriods(120, 1, 7), saved.RetentionPeriods);
         // El logo quitado queda vacío, no null: así no vuelve el de arranque (Email:LogoUrl).
@@ -241,7 +246,9 @@ public sealed class PlatformSettingsServiceTests
         var result = await service.UpdateAsync(new(ConsumerSignupMode.Open, BusinessSignupMode.Open, 1, Sales, Support, 1,
             "Fuera de rango")
         {
-            LoginAuditRetentionMonths = months, LoginCodeRetentionDays = codeDays, ClosedInvitationRetentionDays = invitationDays,
+            LoginAuditRetentionMonths = months,
+            LoginCodeRetentionDays = codeDays,
+            ClosedInvitationRetentionDays = invitationDays,
         }, Ct);
 
         Assert.IsType<ValidationError>(result.Error);

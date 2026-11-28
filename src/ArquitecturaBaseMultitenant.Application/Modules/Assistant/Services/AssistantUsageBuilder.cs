@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
-using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
@@ -67,7 +66,7 @@ internal sealed class AssistantUsageBuilder(IAssistantUsageReader reader, IAssis
                 value.PeopleCount, value.FundingMode, business ? null : Progress(value.Cost, value.MonthlyBudget));
         }).ToArray();
         return new(month, page.Cost, page.PlatformKeyCost, page.Budget, page.TotalQueries, page.PeopleCount,
-            new PagedResult<AssistantUsageRowResponse>(items, page.Rows.Page, page.Rows.PageSize, page.Rows.TotalCount),
+            page.Rows.WithItems<AssistantUsageRowResponse>(items),
             Progress(page.Cost, page.Budget), page.OrganizationCount);
     }
 

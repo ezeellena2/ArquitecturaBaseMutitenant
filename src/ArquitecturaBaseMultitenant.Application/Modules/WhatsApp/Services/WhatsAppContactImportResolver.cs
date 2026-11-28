@@ -1,6 +1,4 @@
-using System.Globalization;
-using System.Text;
-using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Phones;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
@@ -33,7 +31,7 @@ internal sealed class WhatsAppContactImportResolver(IWhatsAppContactSpreadsheet 
         if (sheet is null) return WhatsAppErrors.ImportInvalidFile;
         if (sheet.Rows.Count > WhatsAppFeature.MaxImportRows) return WhatsAppErrors.ImportTooManyRows;
         var words = await WordsAsync(ct);
-        var headers = sheet.Headers.Select(Normalize).ToArray();
+        var headers = sheet.Headers.Select(SpreadsheetHeaderNormalizer.Normalize).ToArray();
         int Column(string key) => Array.FindIndex(headers, header => words[key].Contains(header));
         var (name, phone, tag, accepts) = (Column(NameHeader), Column(PhoneHeader), Column(TagHeader), Column(AcceptsHeader));
         if (phone < 0) return WhatsAppErrors.ImportInvalidFile;
@@ -54,32 +52,16 @@ internal sealed class WhatsAppContactImportResolver(IWhatsAppContactSpreadsheet 
             var contactName = Cell(name);
             if (contactName?.Length > TextLimits.PersonDisplayName || tags.Any(value => value.Length > WhatsAppTextLimits.Tag))
             { rejected.Add(new(row.Number, WhatsAppTexts.Get("WhatsApp.Import.Reason.TooLong"))); continue; }
-            rows.Add(new(parsed.Value, contactName, tags, Cell(accepts) is { } answer && words["Import.Yes"].Contains(Normalize(answer))));
+            rows.Add(new(parsed.Value, contactName, tags,
+                Cell(accepts) is { } answer && words["Import.Yes"].Contains(SpreadsheetHeaderNormalizer.Normalize(answer))));
         }
         return new Plan(sheet.Rows.Count, rows, rejected);
     }
 
-    /// <summary>Los encabezados y el «Sí» de cada cultura habilitada, sin acentos ni mayúsculas.</summary>
-    private async Task<IReadOnlyDictionary<string, HashSet<string>>> WordsAsync(CancellationToken ct)
-    {
-        var words = new[] { NameHeader, PhoneHeader, TagHeader, AcceptsHeader, "Import.Yes" }
-            .ToDictionary(key => key, _ => new HashSet<string>(StringComparer.Ordinal));
-        foreach (var entry in (await cultures.ListAsync(ct)).Where(entry => entry.IsEnabled))
-        {
-            var profile = await new CultureProfiles(cultures).LoadAsync(entry.Code, ct);
-            foreach (var (key, values) in words) values.Add(Normalize(WhatsAppTexts.Get(key, profile)));
-        }
-        return words;
-    }
-
-    private static string Normalize(string? value)
-    {
-        var decomposed = (value ?? string.Empty).Trim().Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
-            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark) builder.Append(char.ToLowerInvariant(character));
-        return builder.ToString();
-    }
+    /// <summary>Los encabezados y el «Sí» de cada cultura habilitada, sin acentos, sin mayúsculas ni espacios repetidos.</summary>
+    private Task<IReadOnlyDictionary<string, HashSet<string>>> WordsAsync(CancellationToken ct) =>
+        SpreadsheetHeaderNormalizer.LoadWordsAsync(cultures, [NameHeader, PhoneHeader, TagHeader, AcceptsHeader, "Import.Yes"],
+            WhatsAppTexts.Get, ct);
 
     /// <summary>Lo que haría la importación: las filas válidas y las rechazadas, con la cantidad de filas leídas.</summary>
     internal sealed record Plan(int Rows, IReadOnlyList<Row> Valid, IReadOnlyList<WhatsAppImportRejectionResponse> Rejected);

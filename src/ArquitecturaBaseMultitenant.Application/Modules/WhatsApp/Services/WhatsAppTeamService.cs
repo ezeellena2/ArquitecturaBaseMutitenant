@@ -28,8 +28,7 @@ internal sealed class WhatsAppTeamService(IWhatsAppTeamRepository teams, IWhatsA
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListOrganizationAsync(null, request, cancellationToken);
-            return new PagedResult<WhatsAppTeamResponse>(await responses.RowsAsync(page.Items, platform: false, cancellationToken),
-                page.Page, page.PageSize, page.TotalCount);
+            return page.WithItems(await responses.RowsAsync(page.Items, platform: false, cancellationToken));
         });
 
     public Task<Result<WhatsAppTeamDetailResponse>> GetAsync(Guid id, CancellationToken cancellationToken) =>
@@ -88,8 +87,7 @@ internal sealed class WhatsAppTeamService(IWhatsAppTeamRepository teams, IWhatsA
                 Search = request.Search,
                 State = OrganizationUserState.Active,
             }, clock.GetUtcNow().UtcDateTime, cancellationToken);
-            return new PagedResult<WhatsAppReferenceResponse>([.. page.Items.Select(user => new WhatsAppReferenceResponse(user.MemberId, user.DisplayName))],
-                page.Page, page.PageSize, page.TotalCount);
+            return page.Map(user => new WhatsAppReferenceResponse(user.MemberId, user.DisplayName));
         });
 
     private async Task<bool> MembersAreActiveAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct) =>

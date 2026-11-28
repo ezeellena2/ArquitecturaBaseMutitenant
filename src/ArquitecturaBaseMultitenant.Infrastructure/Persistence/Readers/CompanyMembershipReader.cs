@@ -71,7 +71,7 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, row => row.MemberId)
             .ToPagedResultAsync(request, cancellationToken);
         if (page.Items.Count == 0)
-            return new PagedResult<CompanyMemberRow>([], page.Page, page.PageSize, page.TotalCount);
+            return page.WithItems<CompanyMemberRow>([]);
 
         var memberIds = page.Items.Select(row => row.MemberId).ToArray();
         var pageRows = await ProjectAsync(tenantId, companyId, memberIds, cancellationToken);
@@ -122,7 +122,7 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
                 item.Includes && !sharedInvitations.Contains(item.Member.MemberId),
                 item.Includes ? InvitationDeliveryProjection.FromOutbox(item.Invitation!.OutboxStatus) : null))
             .ToArray();
-        return new PagedResult<CompanyMemberRow>(mapped, page.Page, page.PageSize, page.TotalCount);
+        return page.WithItems<CompanyMemberRow>(mapped);
     }
 
     public async Task<CompanyMemberFilterCountsResponse> CountFiltersAsync(Guid companyId,
@@ -230,9 +230,7 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
         })
             .ApplySort(SortDescriptor.Parse(request.Sort), CandidateSort, DefaultSort, row => row.MemberId)
             .ToPagedResultAsync(request, cancellationToken);
-        return new PagedResult<CompanyCandidateRow>([.. page.Items.Select(row => new CompanyCandidateRow(
-            row.MemberId, row.DisplayName ?? string.Empty, ToEmail(row.Email)))], page.Page, page.PageSize,
-            page.TotalCount);
+        return page.Map(row => new CompanyCandidateRow(row.MemberId, row.DisplayName ?? string.Empty, ToEmail(row.Email)));
     }
 
     /// <summary>

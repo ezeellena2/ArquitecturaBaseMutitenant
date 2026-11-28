@@ -103,45 +103,45 @@ internal sealed class PlatformAccountReader(ApplicationDbContext context) : IPla
         var phone = signInTypes.Contains(LoginMethodType.Phone);
         // La entrega de la invitación, con la regla de InvitationDeliveryProjection también en SQL, para filtrar y ordenar.
         return InvitationDeliveryProjection.InSql(from user in context.Users.AsNoTracking()
-                   // Una invitación de operador revocada no es una cuenta: queda eliminada con su vencimiento como marca.
-               where user.Status != UserStatus.Deleted || user.OperatorInvitationExpiresAtUtc == null
-               let usable = context.LoginMethods.Any(method => method.UserId == user.Id && method.VerifiedAtUtc != null
-                   && ((method.Type == LoginMethodType.Email && email) || (method.Type == LoginMethodType.Google && google)
-                       || (method.Type == LoginMethodType.Phone && phone))
-                   && (method.ManagedByTenantId == null || context.UserTenantAccesses.Any(access => access.UserId == user.Id
-                       && access.TenantId == method.ManagedByTenantId && access.Status == MemberStatus.Active
-                       && context.Tenants.Any(tenant => tenant.Id == access.TenantId && tenant.Status == TenantStatus.Active))))
-               // Una invitación de operador pendiente, vigente o vencida: Invited o InvitationExpired.
-               let invitation = user.Status == UserStatus.Active && user.OperatorInvitationExpiresAtUtc != null
-               let outboxStatus = context.OutboxMessages.Where(outbox => outbox.Id == user.OperatorInvitationOutboxMessageId)
-                   .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()
-               select new AccountProjection
-               {
-                   Id = user.Id,
-                   DisplayName = user.DisplayName,
-                   Email = user.Email,
-                   IsOperator = user.IsPlatformOperator,
-                   InvitationExpiresAtUtc = user.OperatorInvitationExpiresAtUtc,
-                   InvitationOutboxMessageId = user.OperatorInvitationOutboxMessageId,
-                   State = user.Status == UserStatus.Active
-                       ? (user.OperatorInvitationExpiresAtUtc != null
-                           ? (user.OperatorInvitationExpiresAtUtc > nowUtc
-                               ? PlatformAccountState.Invited : PlatformAccountState.InvitationExpired)
-                           : usable ? PlatformAccountState.Active : PlatformAccountState.NeedsRecovery)
-                       : user.Status == UserStatus.Suspended ? PlatformAccountState.Suspended
-                       : user.Status == UserStatus.PendingDeletion ? PlatformAccountState.PendingDeletion
-                       : PlatformAccountState.Deleted,
-                   // Lo que muestran las columnas que ordenan (264): el teléfono principal o el correo, el último ingreso
-                   // (una invitación dice «Nunca») y la entrega de la invitación.
-                   Contact = (user.Status == UserStatus.Deleted ? null : context.LoginMethods
-                       .Where(method => method.UserId == user.Id && method.Type == LoginMethodType.Phone
-                           && method.IsPrimary && method.VerifiedAtUtc != null)
-                       .Select(method => method.Value).FirstOrDefault()) ?? user.Email,
-                   LastSignInAtUtc = invitation ? null : context.LoginAudits
-                       .Where(audit => audit.UserId == user.Id && audit.Succeeded)
-                       .Max(audit => (DateTime?)audit.OccurredAtUtc),
-                   InvitationDelivery = !invitation ? null : InvitationDeliveryProjection.FromOutbox(outboxStatus),
-               });
+                                                      // Una invitación de operador revocada no es una cuenta: queda eliminada con su vencimiento como marca.
+                                                  where user.Status != UserStatus.Deleted || user.OperatorInvitationExpiresAtUtc == null
+                                                  let usable = context.LoginMethods.Any(method => method.UserId == user.Id && method.VerifiedAtUtc != null
+                                                      && ((method.Type == LoginMethodType.Email && email) || (method.Type == LoginMethodType.Google && google)
+                                                          || (method.Type == LoginMethodType.Phone && phone))
+                                                      && (method.ManagedByTenantId == null || context.UserTenantAccesses.Any(access => access.UserId == user.Id
+                                                          && access.TenantId == method.ManagedByTenantId && access.Status == MemberStatus.Active
+                                                          && context.Tenants.Any(tenant => tenant.Id == access.TenantId && tenant.Status == TenantStatus.Active))))
+                                                  // Una invitación de operador pendiente, vigente o vencida: Invited o InvitationExpired.
+                                                  let invitation = user.Status == UserStatus.Active && user.OperatorInvitationExpiresAtUtc != null
+                                                  let outboxStatus = context.OutboxMessages.Where(outbox => outbox.Id == user.OperatorInvitationOutboxMessageId)
+                                                      .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault()
+                                                  select new AccountProjection
+                                                  {
+                                                      Id = user.Id,
+                                                      DisplayName = user.DisplayName,
+                                                      Email = user.Email,
+                                                      IsOperator = user.IsPlatformOperator,
+                                                      InvitationExpiresAtUtc = user.OperatorInvitationExpiresAtUtc,
+                                                      InvitationOutboxMessageId = user.OperatorInvitationOutboxMessageId,
+                                                      State = user.Status == UserStatus.Active
+                                                          ? (user.OperatorInvitationExpiresAtUtc != null
+                                                              ? (user.OperatorInvitationExpiresAtUtc > nowUtc
+                                                                  ? PlatformAccountState.Invited : PlatformAccountState.InvitationExpired)
+                                                              : usable ? PlatformAccountState.Active : PlatformAccountState.NeedsRecovery)
+                                                          : user.Status == UserStatus.Suspended ? PlatformAccountState.Suspended
+                                                          : user.Status == UserStatus.PendingDeletion ? PlatformAccountState.PendingDeletion
+                                                          : PlatformAccountState.Deleted,
+                                                      // Lo que muestran las columnas que ordenan (264): el teléfono principal o el correo, el último ingreso
+                                                      // (una invitación dice «Nunca») y la entrega de la invitación.
+                                                      Contact = (user.Status == UserStatus.Deleted ? null : context.LoginMethods
+                                                          .Where(method => method.UserId == user.Id && method.Type == LoginMethodType.Phone
+                                                              && method.IsPrimary && method.VerifiedAtUtc != null)
+                                                          .Select(method => method.Value).FirstOrDefault()) ?? user.Email,
+                                                      LastSignInAtUtc = invitation ? null : context.LoginAudits
+                                                          .Where(audit => audit.UserId == user.Id && audit.Succeeded)
+                                                          .Max(audit => (DateTime?)audit.OccurredAtUtc),
+                                                      InvitationDelivery = !invitation ? null : InvitationDeliveryProjection.FromOutbox(outboxStatus),
+                                                  });
     }
 
     private IQueryable<AccountProjection> Filter(IQueryable<AccountProjection> query, ListPlatformAccountsRequest request)

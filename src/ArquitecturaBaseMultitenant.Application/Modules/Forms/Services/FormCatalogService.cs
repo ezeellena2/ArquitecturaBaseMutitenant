@@ -32,8 +32,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListAsync(request, cancellationToken);
-            return Result.Success(new PagedResult<FormCatalogRow>(await responses.RowsAsync(page.Items, cancellationToken),
-                page.Page, page.PageSize, page.TotalCount));
+            return Result.Success(page.WithItems(await responses.RowsAsync(page.Items, cancellationToken)));
         });
     }
 

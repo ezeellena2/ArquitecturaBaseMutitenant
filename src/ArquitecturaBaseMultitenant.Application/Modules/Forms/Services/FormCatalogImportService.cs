@@ -233,19 +233,8 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
         if (sources.Count == 0) return FormCatalogFieldOptions.None;
         var options = new Dictionary<Guid, IReadOnlyList<FormCatalogOptionRow>>();
         foreach (var sourceId in sources)
-        {
-            var all = new List<FormCatalogOptionRow>();
-            int? after = null;
-            while (true)
-            {
-                var batch = await reader.ListOptionBatchAsync(sourceId, after, BatchSize, ct);
-                all.AddRange(batch);
-                if (batch.Count < BatchSize) break;
-                after = batch[^1].Position;
-            }
-
-            options[sourceId] = all;
-        }
+            options[sourceId] = await FormCatalogBatches.ReadAllAsync(BatchSize,
+                (after, size, token) => reader.ListOptionBatchAsync(sourceId, after, size, token), row => row.Position, ct);
 
         return new FormCatalogFieldOptions(options);
     }
@@ -272,18 +261,9 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
         return found;
     }
 
-    private async IAsyncEnumerable<IReadOnlyList<FormCatalogStoredItemRow>> BatchesAsync(Guid catalogId,
-        [EnumeratorCancellation] CancellationToken ct)
-    {
-        int? after = null;
-        while (true)
-        {
-            var batch = await reader.ListItemBatchAsync(catalogId, after, BatchSize, ct);
-            if (batch.Count > 0) yield return batch;
-            if (batch.Count < BatchSize) yield break;
-            after = batch[^1].Position;
-        }
-    }
+    private IAsyncEnumerable<IReadOnlyList<FormCatalogStoredItemRow>> BatchesAsync(Guid catalogId, CancellationToken ct) =>
+        FormCatalogBatches.StreamAsync(BatchSize,
+            (after, size, token) => reader.ListItemBatchAsync(catalogId, after, size, token), row => row.Position, ct);
 
     private async IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> ExportRowsAsync(FormCatalogStoredRow catalog, CultureProfile profile,
         FormCatalogExportFields fields, [EnumeratorCancellation] CancellationToken ct)

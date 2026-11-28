@@ -31,8 +31,7 @@ internal sealed class CompanyService(
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await reader.ListAsync(request, cancellationToken);
-            return Result.Success(new PagedResult<CompanyResponse>([.. page.Items.Select(ToResponse)],
-                page.Page, page.PageSize, page.TotalCount));
+            return Result.Success(page.Map(ToResponse));
         });
     }
 

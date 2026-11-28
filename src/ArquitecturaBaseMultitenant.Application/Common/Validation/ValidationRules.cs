@@ -57,8 +57,12 @@ public static class ValidationRules
         ruleBuilder.Must(email => string.IsNullOrWhiteSpace(email) || Email.Create(email).IsSuccess)
             .WithMessage(_ => ValidationTexts.EmailInvalid);
 
-    /// <summary>Exige exactamente un medio de contacto: correo válido o teléfono, nunca ambos.</summary>
-    public static void ContactEmailOrPhone<T, TPhone>(
+    /// <summary>
+    /// Exige exactamente un medio de contacto: correo válido o teléfono, nunca ambos. Es <c>internal</c> porque recibe
+    /// <c>Expression</c>, que ninguna firma pública de Application expone (<c>ApplicationPublicApiTests</c>); la usan los
+    /// validadores de Application.
+    /// </summary>
+    internal static void ContactEmailOrPhone<T, TPhone>(
         this AbstractValidator<T> validator,
         Expression<Func<T, string?>> email,
         Expression<Func<T, TPhone>> phone,

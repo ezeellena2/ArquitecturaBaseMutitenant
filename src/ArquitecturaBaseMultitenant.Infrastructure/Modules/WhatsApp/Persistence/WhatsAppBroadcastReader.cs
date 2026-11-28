@@ -74,7 +74,7 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, row => row.Broadcast.Id)
             .Select(row => row.Broadcast)
             .ToPagedResultAsync(request, ct);
-        return new PagedResult<WhatsAppBroadcastResponse>(await ResponsesAsync(page.Items, ct), page.Page, page.PageSize, page.TotalCount);
+        return page.WithItems(await ResponsesAsync(page.Items, ct));
     }
 
     public Task<int> CountScheduledAsync(CancellationToken ct) =>
@@ -90,8 +90,8 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         var page = await recipients.ApplySearch(request.Search, recipient => recipient.ContactName, recipient => recipient.WaId)
             .ApplySort(SortDescriptor.Parse(request.Sort), RecipientSort, DefaultRecipientSort, recipient => recipient.Id)
             .ToPagedResultAsync(request, ct);
-        return new PagedResult<WhatsAppRecipientResponse>([.. page.Items.Select(recipient => new WhatsAppRecipientResponse(recipient.ContactId,
-            recipient.ContactName, recipient.WaId, recipient.Status, recipient.FailureReason, recipient.ChangedAtUtc))], page.Page, page.PageSize, page.TotalCount);
+        return page.Map(recipient => new WhatsAppRecipientResponse(recipient.ContactId,
+            recipient.ContactName, recipient.WaId, recipient.Status, recipient.FailureReason, recipient.ChangedAtUtc));
     }
 
     public Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId, WhatsAppContactBroadcastListRequest request,

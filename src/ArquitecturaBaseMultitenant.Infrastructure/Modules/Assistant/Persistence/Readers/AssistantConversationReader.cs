@@ -40,8 +40,12 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
             return context.Set<PlatformAssistantConversation>().AsNoTracking().Where(value => value.OwnerUserId == ownerUserId && (saved == null || value.IsSaved == saved))
                 .Select(value => new ConversationRow
                 {
-                    Id = value.Id, Title = value.ManualTitle ?? value.Activity.AutomaticTitle, IsSaved = value.IsSaved, Version = value.Version,
-                    CreatedAtUtc = value.CreatedAtUtc, LastActivityAtUtc = value.Activity.LastActivityAtUtc,
+                    Id = value.Id,
+                    Title = value.ManualTitle ?? value.Activity.AutomaticTitle,
+                    IsSaved = value.IsSaved,
+                    Version = value.Version,
+                    CreatedAtUtc = value.CreatedAtUtc,
+                    LastActivityAtUtc = value.Activity.LastActivityAtUtc,
                     Available = !context.Set<PlatformAssistantMessage>().Any(message => message.ConversationId == value.Id
                         && (!KnownRoles.Contains(message.Role) || !KnownStatuses.Contains(message.Status))),
                 });
@@ -49,8 +53,12 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         return context.Set<AssistantConversation>().AsNoTracking().Where(value => value.TenantId == tenantId && value.OwnerUserId == ownerUserId && value.Access == access && (saved == null || value.IsSaved == saved))
             .Select(value => new ConversationRow
             {
-                Id = value.Id, Title = value.ManualTitle ?? value.Activity.AutomaticTitle, IsSaved = value.IsSaved, Version = value.Version,
-                CreatedAtUtc = value.CreatedAtUtc, LastActivityAtUtc = value.Activity.LastActivityAtUtc,
+                Id = value.Id,
+                Title = value.ManualTitle ?? value.Activity.AutomaticTitle,
+                IsSaved = value.IsSaved,
+                Version = value.Version,
+                CreatedAtUtc = value.CreatedAtUtc,
+                LastActivityAtUtc = value.Activity.LastActivityAtUtc,
                 Available = !context.Set<AssistantMessage>().Any(message => message.TenantId == value.TenantId && message.ConversationId == value.Id
                     && (!KnownRoles.Contains(message.Role) || !KnownStatuses.Contains(message.Status))),
             });

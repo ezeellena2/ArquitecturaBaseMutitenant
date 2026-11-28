@@ -29,8 +29,7 @@ public sealed class OrganizationUsersController(IOrganizationUserService service
     public async Task<IActionResult> List([FromQuery] OrganizationUserListHttpQuery query,
         CancellationToken cancellationToken) =>
         (await service.ListAsync(query.ToModel(), cancellationToken))
-            .ToActionResult(this, page => new PagedResult<OrganizationUserHttpResponse>(
-                [.. page.Items.Select(item => item.ToHttpResponse())], page.Page, page.PageSize, page.TotalCount));
+            .ToActionResult(this, page => page.Map(item => item.ToHttpResponse()));
 
     [HttpGet("filter-counts")]
     [HasPermission(Permissions.Users.Read)]

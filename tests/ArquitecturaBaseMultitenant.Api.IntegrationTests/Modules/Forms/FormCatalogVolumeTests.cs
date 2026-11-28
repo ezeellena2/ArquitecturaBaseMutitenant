@@ -68,7 +68,9 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         capture.Clear();
         using (var saved = await client.PutAsJsonAsync($"{Catalogs}/{catalog.Id}", new
         {
-            name = catalog.Name, isActive = true, version = catalog.Version,
+            name = catalog.Name,
+            isActive = true,
+            version = catalog.Version,
             items = new[] { new { itemId, code = "C09876", text = "Opción cambiada", isActive = true } },
         }, Ct))
         {
@@ -120,7 +122,9 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         string Place(int field) => "field:" + FieldId(field).ToString("D");
         var version = await PutAsync(client, catalog.Id, new
         {
-            name = catalog.Name, isActive = true, version = catalog.Version,
+            name = catalog.Name,
+            isActive = true,
+            version = catalog.Version,
             presentation = new { title = new[] { "text", Place(1) }, description = new[] { Place(19), Place(14) } },
         });
         await AnalyzeAsync();
@@ -174,7 +178,9 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         capture.Clear();
         await PutAsync(client, catalog.Id, new
         {
-            name = catalog.Name, isActive = true, version,
+            name = catalog.Name,
+            isActive = true,
+            version,
             items = new[]
             {
                 new

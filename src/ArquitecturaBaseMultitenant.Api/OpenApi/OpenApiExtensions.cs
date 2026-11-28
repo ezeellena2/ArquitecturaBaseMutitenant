@@ -139,6 +139,8 @@ internal static class OpenApiExtensions
                     contributor.Describe(document);
                 // Al final, para que ningún contribuidor quite la cuota ni la prueba reciente de sus rutas.
                 context.ApplicationServices.GetRequiredService<SharedContractRules>().Apply(document);
+                // Último: el contrato sale igual en Windows y en Linux (KAN-164).
+                OpenApiLineEndings.Normalize(document);
 
                 return Task.CompletedTask;
             });

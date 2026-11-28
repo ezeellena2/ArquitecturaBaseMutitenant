@@ -35,7 +35,9 @@ internal sealed class RoleActionResolver(IRoleReader roles)
     {
         var found = (await roles.ListAsync(place with
         {
-            Search = AssistantActionInputs.SearchOf(text), Page = PagedRequest.DefaultPage, PageSize = AssistantActionLimits.Candidates,
+            Search = AssistantActionInputs.SearchOf(text),
+            Page = PagedRequest.DefaultPage,
+            PageSize = AssistantActionLimits.Candidates,
         }, cancellationToken)).Items.ToList();
         foreach (var key in SystemRoles.All.Where(key => NamesOf(key).Any(name => AssistantActionInputs.Contains(name, text))))
         {

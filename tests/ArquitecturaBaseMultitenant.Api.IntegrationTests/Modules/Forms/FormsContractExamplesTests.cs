@@ -57,7 +57,9 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         {
             sourceVersion = MembersCatalogSource.Version,
             conditions = new[] { new { column, @operator = FormCatalogOperators.HasAny, values = new[] { companyId.ToString() } } },
-            excludeRecipient = true, detail = MembersCatalogSource.Role, sort = new { column = MembersCatalogSource.Name, descending = false },
+            excludeRecipient = true,
+            detail = MembersCatalogSource.Role,
+            sort = new { column = MembersCatalogSource.Name, descending = false },
         };
         object ContactFilters() => new
         {
@@ -75,7 +77,8 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             {
                 sourceVersion = MembersCatalogSource.Version,
                 conditions = new[] { new { column = MembersCatalogSource.Name, @operator = FormCatalogOperators.Contains, values = new[] { "Gómez" } } },
-                excludeRecipient = false, detail = MembersCatalogSource.Company,
+                excludeRecipient = false,
+                detail = MembersCatalogSource.Company,
             },
             sampleMemberId = memberId,
         });
@@ -91,7 +94,9 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         // El alta.
         var created = await PostAsync("Alta a mano", Root, Root, new
         {
-            name = "Talles", description = "Los talles de la ropa de trabajo", source = "Manual",
+            name = "Talles",
+            description = "Los talles de la ropa de trabajo",
+            source = "Manual",
             items = new object[]
             {
                 new { localId = "n1", code = "S", text = "Chico", isActive = true },
@@ -106,17 +111,21 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         var membersId = members.GetProperty("catalog").GetProperty("id").GetGuid();
         var openMembers = await PostAsync("Alta de miembros sin condiciones", Root, Root, new
         {
-            name = "Todo el equipo", source = "Members",
+            name = "Todo el equipo",
+            source = "Members",
             filters = new { sourceVersion = MembersCatalogSource.Version, conditions = Array.Empty<object>(), excludeRecipient = false },
         }, idempotent: true);
         var contacts = await PostAsync("Alta de contactos", Root, Root, new
         {
-            name = "Clientes VIP", source = "Contacts",
+            name = "Clientes VIP",
+            source = "Contacts",
             filters = new { sourceVersion = ContactsCatalogSource.Version, conditions = Array.Empty<object>(), excludeRecipient = false },
         }, idempotent: true);
         var typed = await PostAsync("Alta con valores enteros", Root, Root, new
         {
-            name = "Cuotas", source = "Manual", valueType = "WholeNumber",
+            name = "Cuotas",
+            source = "Manual",
+            valueType = "WholeNumber",
             items = new[] { new { localId = "n1", code = "3", text = "Tres cuotas", value = "3", isActive = true } },
         }, idempotent: true);
         await PostAsync("Alta con un código repetido", Root, Root, Manual(("A", "Uno"), ("A", "Otro")), idempotent: true);
@@ -124,7 +133,8 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             new { name = "Mal filtrado", source = "Members", filters = Filters(column: "email"), sampleMemberId = memberId }, idempotent: true);
         await PostAsync("Alta con un detalle de más de 300 caracteres", Root, Root, new
         {
-            name = "Detalle largo", source = "Manual",
+            name = "Detalle largo",
+            source = "Manual",
             items = new[] { new { localId = "n1", code = "A", text = "Uno", detail = new string('d', 301), isActive = true } },
         }, idempotent: true);
         await PostAsync("Alta con un texto de más de 30 caracteres", Root, Root, Manual(("A", new string('t', 31))), idempotent: true);
@@ -136,12 +146,16 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             new { name = "Equipo", source = "Members", filters = Filters() }, idempotent: true);
         await PostAsync("Alta con un valor que no es un número entero", Root, Root, new
         {
-            name = "Cuotas", source = "Manual", valueType = "WholeNumber",
+            name = "Cuotas",
+            source = "Manual",
+            valueType = "WholeNumber",
             items = new[] { new { localId = "n1", code = "A", text = "Uno", value = "tres", isActive = true } },
         }, idempotent: true);
         await PostAsync("Alta sin el valor de una opción", Root, Root, new
         {
-            name = "Cuotas", source = "Manual", valueType = "WholeNumber",
+            name = "Cuotas",
+            source = "Manual",
+            valueType = "WholeNumber",
             items = new[] { new { localId = "n1", code = "A", text = "Uno", isActive = true } },
         }, idempotent: true);
         await PostAsync("Alta sin nombre", Root, Root, new { source = "Manual" }, idempotent: true);
@@ -166,13 +180,21 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         // Guardar todo junto.
         var saved = await PutAsync("Guardar", catalogId, new
         {
-            name = "Talles de ropa", description = "Los talles de la ropa de trabajo", isActive = true, version = catalogVersion,
+            name = "Talles de ropa",
+            description = "Los talles de la ropa de trabajo",
+            isActive = true,
+            version = catalogVersion,
             items = new object[] { new { localId = "n4", code = "XL", text = "Muy grande", isActive = true } },
         });
         catalogVersion = saved.GetProperty("version").GetUInt32();
         object Save(object? items = null, object? moves = null, object? deleteItems = null, uint? version = null, bool isActive = true) => new
         {
-            name = "Talles de ropa", isActive, version = version ?? catalogVersion, items, moves, deleteItems,
+            name = "Talles de ropa",
+            isActive,
+            version = version ?? catalogVersion,
+            items,
+            moves,
+            deleteItems,
         };
         await PutAsync("Guardar con un código repetido", catalogId, Save(items: new[] { Item("S", "Otro chico") }));
         await PutAsync("Guardar con un detalle de más de 300 caracteres", catalogId,
@@ -184,7 +206,11 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         await PutAsync("Guardar subiendo la primera opción", catalogId, Save(moves: new[] { new { itemId = firstItem, direction = "Up" } }));
         await PutAsync("Guardar con filtros un catálogo a mano", catalogId, new
         {
-            name = "Talles de ropa", isActive = true, version = catalogVersion, filters = Filters(), sampleMemberId = memberId,
+            name = "Talles de ropa",
+            isActive = true,
+            version = catalogVersion,
+            filters = Filters(),
+            sampleMemberId = memberId,
         });
         await PutAsync("Guardar con una versión vieja", catalogId, Save(version: 1));
 
@@ -193,24 +219,33 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             new { localId, key, name, type, required = false, unique, min };
         await PostAsync("Alta con más de 20 campos", Root, Root, new
         {
-            name = "Muchos campos", source = "Manual",
+            name = "Muchos campos",
+            source = "Manual",
             fields = Enumerable.Range(1, 21).Select(index => NewField($"f{index}", $"Campo {index}", "Text")).ToArray(),
         }, idempotent: true);
         await PostAsync("Alta con dos campos con la misma clave", Root, Root, new
         {
-            name = "Claves", source = "Manual", fields = new[] { NewField("f1", "CUIT", "Text", key: "cuit"), NewField("f2", "Cuit", "Text", key: "cuit") },
+            name = "Claves",
+            source = "Manual",
+            fields = new[] { NewField("f1", "CUIT", "Text", key: "cuit"), NewField("f2", "Cuit", "Text", key: "cuit") },
         }, idempotent: true);
         await PostAsync("Alta con un mínimo en un campo de texto", Root, Root, new
         {
-            name = "Reglas", source = "Manual", fields = new[] { NewField("f1", "Nombre", "Text", min: "1") },
+            name = "Reglas",
+            source = "Manual",
+            fields = new[] { NewField("f1", "Nombre", "Text", min: "1") },
         }, idempotent: true);
         await PostAsync("Alta sin nada en el título de WhatsApp", Root, Root, new
         {
-            name = "Presentación", source = "Manual", presentation = new { title = Array.Empty<string>(), description = new[] { "detail" } },
+            name = "Presentación",
+            source = "Manual",
+            presentation = new { title = Array.Empty<string>(), description = new[] { "detail" } },
         }, idempotent: true);
         var suppliers = await PostAsync("Alta con campos", Root, Root, new
         {
-            name = "Proveedores", source = "Manual", items = new[] { Item("P1", "Acme"), Item("P2", "Delta") },
+            name = "Proveedores",
+            source = "Manual",
+            items = new[] { Item("P1", "Acme"), Item("P2", "Delta") },
             fields = new[] { NewField("cuit", "CUIT", "Text", unique: true), NewField("plazo", "Plazo de pago", "WholeNumber") },
             presentation = new { title = new[] { "text" }, description = new[] { "detail" } },
         }, idempotent: true);
@@ -244,7 +279,8 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         // vacío; e ids nombra las opciones que se quieren, como el combo de una fuente.
         supplierVersion = (await PutAsync("Guardar el título de WhatsApp con un campo", suppliersId, SaveSuppliers(presentation: new
         {
-            title = new[] { "field:" + zona.ToString("D") }, description = new[] { "text" },
+            title = new[] { "field:" + zona.ToString("D") },
+            description = new[] { "text" },
         }))).GetProperty("version").GetUInt32();
         await GetAsync("Detalle con campos", WithId, $"{Root}/{suppliersId}");
         await GetAsync("Opciones con campos", WithId + "/items", $"{Root}/{suppliersId}/items");
@@ -265,7 +301,8 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             SaveSuppliers(fields: KeptAnd(NewField("nombre", "Nombre", "Text", min: "1"))));
         await PutAsync("Guardar un campo que no existe en WhatsApp", suppliersId, SaveSuppliers(presentation: new
         {
-            title = new[] { "text", "field:" + Guid.NewGuid().ToString("D") }, description = new[] { "detail" },
+            title = new[] { "text", "field:" + Guid.NewGuid().ToString("D") },
+            description = new[] { "detail" },
         }));
         // Cambiar el tipo o una regla de un campo guardado (B5): lo que no convierte, lo que no cumple la regla nueva y las opciones
         // activas sin valor al volverlo obligatorio.
@@ -295,7 +332,9 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         {
             Content = JsonContent.Create(new
             {
-                name = "Clientes", source = "Manual", items = new[] { Item("C1", "Kiosco") },
+                name = "Clientes",
+                source = "Manual",
+                items = new[] { Item("C1", "Kiosco") },
                 fields = new[] { new { localId = "zona", name = "Zona", type = "Catalog", sourceCatalogId = zones.Id, required = false, unique = false } },
             }),
         })
@@ -311,7 +350,9 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
                 kiosk = listed!.RootElement.GetProperty("items")[0].GetProperty("id").GetGuid();
             await PutAsync(null, customersId, new
             {
-                name = "Clientes", isActive = true, version = customers.GetProperty("version").GetUInt32(),
+                name = "Clientes",
+                isActive = true,
+                version = customers.GetProperty("version").GetUInt32(),
                 items = new[]
                 {
                     new
@@ -324,30 +365,48 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         }
         await PutAsync("Guardar borrando una opción que usa otra", zones.Id, new
         {
-            name = "Zonas", isActive = true, version = zones.Version, deleteItems = new[] { north },
+            name = "Zonas",
+            isActive = true,
+            version = zones.Version,
+            deleteItems = new[] { north },
         });
         await PutAsync("Dar de baja un catálogo que es la fuente de un campo", zones.Id, new
         {
-            name = "Zonas", isActive = false, version = zones.Version,
+            name = "Zonas",
+            isActive = false,
+            version = zones.Version,
         });
         var membersVersion = members.GetProperty("catalog").GetProperty("version").GetUInt32();
         await PutAsync("Guardar con una columna que la fuente no tiene", membersId, new
         {
-            name = "Equipo del Norte", isActive = true, version = membersVersion, filters = Filters(column: "email"),
+            name = "Equipo del Norte",
+            isActive = true,
+            version = membersVersion,
+            filters = Filters(column: "email"),
         });
         await PutAsync("Guardar con una persona de ejemplo que no está", membersId, new
         {
-            name = "Equipo del Norte", isActive = true, version = membersVersion, filters = Filters(), sampleMemberId = Guid.NewGuid(),
+            name = "Equipo del Norte",
+            isActive = true,
+            version = membersVersion,
+            filters = Filters(),
+            sampleMemberId = Guid.NewGuid(),
         });
         var openMembersCatalog = openMembers.GetProperty("catalog");
         await PutAsync("Guardar condiciones sin persona de ejemplo", openMembersCatalog.GetProperty("id").GetGuid(), new
         {
-            name = "Todo el equipo", isActive = true, version = openMembersCatalog.GetProperty("version").GetUInt32(), filters = Filters(),
+            name = "Todo el equipo",
+            isActive = true,
+            version = openMembersCatalog.GetProperty("version").GetUInt32(),
+            filters = Filters(),
         });
         var contactsCatalog = contacts.GetProperty("catalog");
         await PutAsync("Guardar con un cliente de ejemplo que no está", contactsCatalog.GetProperty("id").GetGuid(), new
         {
-            name = "Clientes VIP", isActive = true, version = contactsCatalog.GetProperty("version").GetUInt32(), filters = ContactFilters(),
+            name = "Clientes VIP",
+            isActive = true,
+            version = contactsCatalog.GetProperty("version").GetUInt32(),
+            filters = ContactFilters(),
             sampleContactId = Guid.NewGuid(),
         });
         var typedCatalog = typed.GetProperty("catalog");
@@ -355,25 +414,36 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         var typedVersion = typedCatalog.GetProperty("version").GetUInt32();
         await PutAsync("Guardar un valor que no es un número entero", typedId, new
         {
-            name = "Cuotas", isActive = true, version = typedVersion,
+            name = "Cuotas",
+            isActive = true,
+            version = typedVersion,
             items = new[] { new { localId = "n2", code = "6", text = "Seis cuotas", value = "seis", isActive = true } },
         });
         await PutAsync("Guardar sin el valor de una opción", typedId, new
         {
-            name = "Cuotas", isActive = true, version = typedVersion, items = new[] { Item("6", "Seis cuotas") },
+            name = "Cuotas",
+            isActive = true,
+            version = typedVersion,
+            items = new[] { Item("6", "Seis cuotas") },
         });
         var inactive = await FormsTestData.CreateManualAsync(factory, tenantId, "Viejo", ("A", "Uno"));
         var inactiveVersion = (await PutAsync(null, inactive.Id, new { name = "Viejo", isActive = false, version = inactive.Version }))
             .GetProperty("version").GetUInt32();
         await PutAsync("Guardar opciones de un catálogo dado de baja", inactive.Id, new
         {
-            name = "Viejo", isActive = false, version = inactiveVersion, items = new[] { Item("B", "Dos") },
+            name = "Viejo",
+            isActive = false,
+            version = inactiveVersion,
+            items = new[] { Item("B", "Dos") },
         });
         var full = await FormsTestData.CreateManualAsync(factory, tenantId, "Lleno",
             [.. Enumerable.Range(1, FormCatalogLimits.MaxItems).Select(index => ($"C{index}", $"Opción {index}"))]);
         await PutAsync("Guardar una opción más en un catálogo con 10.000", full.Id, new
         {
-            name = "Lleno", isActive = true, version = full.Version, items = new[] { Item("NUEVA", "Una más") },
+            name = "Lleno",
+            isActive = true,
+            version = full.Version,
+            items = new[] { Item("NUEVA", "Una más") },
         });
 
         // Importar: lo pegado viaja como un CSV.
