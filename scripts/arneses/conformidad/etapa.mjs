@@ -4,7 +4,7 @@
  */
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
-import { basename, isAbsolute, join, relative } from 'node:path';
+import { isAbsolute, join, relative, win32 } from 'node:path';
 import { git } from '../comun/git.mjs';
 
 export const CARPETA_SPECS = 'docs/plans/formularios';
@@ -14,9 +14,12 @@ export const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** El nombre entero, sin distinguir mayúsculas: `FormCatalog` no aparece dentro de `FormCatalogItems`. */
 export const palabra = (nombre) => new RegExp(`(?<![A-Za-z0-9_])${escapar(nombre)}(?![A-Za-z0-9_])`, 'i');
 
-/** `docs/plans/2026-11-08-etapa-12-catalogos.md` → `12-catalogos`: el nombre sin la fecha ni `etapa-`. */
+/**
+ * `docs/plans/2026-11-08-etapa-12-catalogos.md` → `12-catalogos`: el nombre sin la fecha ni `etapa-`. `win32.basename` corta
+ * en `/` y en `\` en cualquier sistema: la ruta puede venir de Windows aunque corra en el CI de Linux.
+ */
 export function claveDelPlan(ruta) {
-  return basename(ruta).replace(/\.md$/i, '').replace(/^\d{4}-\d\d-\d\d-/, '').replace(/^etapa-/, '');
+  return win32.basename(ruta).replace(/\.md$/i, '').replace(/^\d{4}-\d\d-\d\d-/, '').replace(/^etapa-/, '');
 }
 
 /** Un `git show --unified=0`: por archivo, si es nuevo, las líneas agregadas con su número y las quitadas. */

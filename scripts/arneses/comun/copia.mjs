@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, rm, rmdir, symlink } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rm, rmdir, symlink, unlink } from 'node:fs/promises';
 import { existsSync, lstatSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { git } from './git.mjs';
@@ -81,10 +81,14 @@ export async function enlazarHermanos(carpeta, hermanos) {
   return creados;
 }
 
+/**
+ * Quita cada enlace sin tocar su destino. En Windows es una junction y se quita con `rmdir`. En Linux, `symlink(..., 'junction')`
+ * crea un enlace simbólico común, que `rmdir` no quita (`ENOTDIR`): ahí va `unlink`.
+ */
 export async function soltarEnlaces(enlaces) {
   for (const e of enlaces) {
     try {
-      if (lstatSync(e).isSymbolicLink()) await rmdir(e);
+      if (lstatSync(e).isSymbolicLink()) await (process.platform === 'win32' ? rmdir(e) : unlink(e));
     } catch {
       /* ya no está */
     }
