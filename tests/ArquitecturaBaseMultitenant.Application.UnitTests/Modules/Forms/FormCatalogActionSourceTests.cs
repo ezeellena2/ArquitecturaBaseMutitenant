@@ -138,6 +138,42 @@ public sealed class FormCatalogActionSourceTests
         Assert.Equal([FormCatalogErrors.FieldValueInvalidCode], errors[$"{FormCatalogActionSource.OptionsField}[1].zona"]);
     }
 
+    [Fact]
+    public async Task Validate_applies_the_same_capacity_and_duplicate_code_rules_as_the_route()
+    {
+        var existingId = Guid.CreateVersion7();
+        var reader = new CatalogReader([new(string.Empty, existingId, "AZU", "Azul")], totalItems: FormCatalogLimits.MaxItems);
+        var source = Source(reader);
+
+        // Con 10.000 opciones guardadas, agregar una sin borrar ninguna excede el tope.
+        object[] overLimit = [new { op = "add", row = new { code = "NUE", text = "Nuevo" } }];
+        var overResolution = await source.ResolveAsync(new AssistantActionDraft(FormCatalogActionSource.Actions[0], Catalog,
+            [new(FormCatalogActionSource.OptionsField, JsonSerializer.SerializeToElement(overLimit))]), Ct);
+        Assert.True(overResolution.IsSuccess);
+        var overValidation = await source.ValidateAsync(overResolution.Value, Ct);
+        var overErrors = Assert.IsType<ValidationError>(overValidation.Error).Errors;
+        Assert.Equal([FormCatalogErrors.TooManyItemsCode], overErrors[FormCatalogActionSource.OptionsField]);
+
+        // Con margen de capacidad, repetir un código existente se rechaza; borrar la opción que lo tenía lo libera.
+        var roomyReader = new CatalogReader([new(string.Empty, existingId, "AZU", "Azul")]);
+        var roomySource = Source(roomyReader);
+
+        object[] duplicate = [new { op = "add", row = new { code = "azu", text = "Otro azul" } }];
+        var dupResolution = await roomySource.ResolveAsync(new AssistantActionDraft(FormCatalogActionSource.Actions[0], Catalog,
+            [new(FormCatalogActionSource.OptionsField, JsonSerializer.SerializeToElement(duplicate))]), Ct);
+        Assert.True(dupResolution.IsSuccess);
+        var dupValidation = await roomySource.ValidateAsync(dupResolution.Value, Ct);
+        var dupErrors = Assert.IsType<ValidationError>(dupValidation.Error).Errors;
+        Assert.Equal([FormCatalogErrors.DuplicateCodeCode], dupErrors[$"{FormCatalogActionSource.OptionsField}[0].{FormCatalogActionSource.CodeField}"]);
+
+        object[] released = [new { op = "remove", key = "AZU" }, new { op = "add", row = new { code = "azu", text = "Reemplazo" } }];
+        var releasedResolution = await roomySource.ResolveAsync(new AssistantActionDraft(FormCatalogActionSource.Actions[0], Catalog,
+            [new(FormCatalogActionSource.OptionsField, JsonSerializer.SerializeToElement(released))]), Ct);
+        Assert.True(releasedResolution.IsSuccess);
+        var releasedValidation = await roomySource.ValidateAsync(releasedResolution.Value, Ct);
+        Assert.True(releasedValidation.IsSuccess, releasedValidation.IsFailure ? releasedValidation.Error.Code : null);
+    }
+
     private static readonly Guid Zones = Guid.NewGuid();
     private static readonly Guid North = Guid.NewGuid();
 
@@ -157,7 +193,8 @@ public sealed class FormCatalogActionSourceTests
 
     private static FormCatalogActionSource Source(CatalogReader reader) => new(reader, [], new FormCatalogFieldOptionPolicy(reader));
 
-    private sealed class CatalogReader(IReadOnlyList<FormCatalogItemCandidateRow> items, IReadOnlyList<FormCatalogField>? fields = null)
+    private sealed class CatalogReader(IReadOnlyList<FormCatalogItemCandidateRow> items, IReadOnlyList<FormCatalogField>? fields = null,
+        int? totalItems = null)
         : IFormCatalogReader
     {
         // «Zonas», la fuente del campo «zona».
@@ -165,7 +202,7 @@ public sealed class FormCatalogActionSourceTests
             [new(string.Empty, North, "N", "Norte"), new(string.Empty, Guid.NewGuid(), "S", "Sur")];
 
         private readonly FormCatalogStoredRow _catalog = new(Guid.NewGuid(), Catalog, null, FormCatalogSource.Manual, FormCatalogValueType.Text,
-            null, IsActive: true, items.Count, items.Count, new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc), null, 7);
+            null, IsActive: true, totalItems ?? items.Count, totalItems ?? items.Count, new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc), null, 7);
 
         internal IReadOnlyList<FormCatalogItemCandidateRow> Items => items;
 
@@ -213,7 +250,11 @@ public sealed class FormCatalogActionSourceTests
             CancellationToken ct) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
-            CancellationToken ct) => throw new NotSupportedException();
+            CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. items.Select((item, index) => (item, index))
+                .Where(entry => itemIds.Contains(entry.item.Id))
+                .Select(entry => new FormCatalogStoredItemRow(entry.item.Id, entry.item.Code, FormCatalogItem.NormalizeCode(entry.item.Code),
+                    entry.item.Text, null, null, entry.index, true))]);
 
         public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds,
             CancellationToken ct) => throw new NotSupportedException();
@@ -222,7 +263,11 @@ public sealed class FormCatalogActionSourceTests
             CancellationToken ct) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,
-            CancellationToken ct) => throw new NotSupportedException();
+            CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. items.Select((item, index) => (item, index))
+                .Where(entry => normalizedCodes.Contains(FormCatalogItem.NormalizeCode(entry.item.Code)))
+                .Select(entry => new FormCatalogStoredItemRow(entry.item.Id, entry.item.Code, FormCatalogItem.NormalizeCode(entry.item.Code),
+                    entry.item.Text, null, null, entry.index, true))]);
 
         private static IEnumerable<FormCatalogItemCandidateRow> Matching(IEnumerable<FormCatalogItemCandidateRow> pool, string search) => pool.Where(item =>
             CultureInfo.InvariantCulture.CompareInfo.IndexOf(item.Code, search, CompareOptions.IgnoreCase) >= 0

@@ -181,7 +181,8 @@ internal sealed class FormCatalogActionSource(
         var values = await CheckFieldValuesAsync(items, saved, fields, cancellationToken);
         if (values.IsFailure) return values;
         var added = items.Count(item => item.Input.ItemId is null);
-        if (catalog.TotalItems + added - deleted.Length > FormCatalogLimits.MaxItems) return Invalid(OptionsField, FormCatalogErrors.TooManyItemsCode);
+        if (FormCatalogItemsPolicy.CheckCapacity(catalog.TotalItems, deleted.Length, added).IsFailure)
+            return Invalid(OptionsField, FormCatalogErrors.TooManyItemsCode);
         return await CheckCodesAsync(catalog.Id, items, deleted, cancellationToken);
     }
 
@@ -447,20 +448,18 @@ internal sealed class FormCatalogActionSource(
 
     // El código único por catálogo, sin distinguir mayúsculas (como guarda la ruta): entre lo propuesto, y contra lo guardado que
     // no se borra ni cambia de código en la misma propuesta.
-    private async Task<Result> CheckCodesAsync(Guid catalogId, IReadOnlyList<(int Index, FormCatalogItemInput Input)> items,
-        IReadOnlyCollection<Guid> deleted, CancellationToken cancellationToken)
+    private async Task<Result> CheckCodesAsync(Guid catalogId, List<(int Index, FormCatalogItemInput Input)> items,
+        Guid[] deleted, CancellationToken cancellationToken)
     {
-        var proposed = items.Select(item => (item.Index, item.Input.ItemId, Code: FormCatalogItem.NormalizeCode(item.Input.Code!))).ToArray();
-        var first = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var option in proposed)
-            if (!first.TryAdd(option.Code, option.Index)) return Invalid($"{OptionsField}[{option.Index}].{CodeField}", FormCatalogErrors.DuplicateCodeCode);
-
-        var changing = proposed.Where(option => option.ItemId is not null).Select(option => option.ItemId!.Value).ToHashSet();
-        var taken = await catalogs.ListItemsByCodesAsync(catalogId, first.Keys, cancellationToken);
-        foreach (var option in proposed)
-            if (taken.Any(item => item.CodeNormalized == option.Code && item.Id != option.ItemId && !deleted.Contains(item.Id) && !changing.Contains(item.Id)))
-                return Invalid($"{OptionsField}[{option.Index}].{CodeField}", FormCatalogErrors.DuplicateCodeCode);
-        return Result.Success();
+        if (items.Count == 0) return Result.Success();
+        FormCatalogCodeProposal[] proposed = [.. items.Select(item => new FormCatalogCodeProposal(
+            item.Index, item.Input.ItemId, FormCatalogItem.NormalizeCode(item.Input.Code!), item.Index))];
+        var codes = proposed.Select(option => option.CodeNormalized).ToHashSet(StringComparer.Ordinal);
+        FormCatalogExistingCode[] existing = [.. (await catalogs.ListItemsByCodesAsync(catalogId, codes, cancellationToken))
+            .Select(holder => new FormCatalogExistingCode(holder.Id, holder.CodeNormalized, holder.Position))];
+        return FormCatalogItemsPolicy.FindDuplicateCode(proposed, deleted, existing) is { } conflict
+            ? Invalid($"{OptionsField}[{conflict.Index}].{CodeField}", FormCatalogErrors.DuplicateCodeCode)
+            : Result.Success();
     }
 
     // Lo busca el lector con su búsqueda, entre los catálogos a mano; igual gana y, si no hay, uno solo parecido.

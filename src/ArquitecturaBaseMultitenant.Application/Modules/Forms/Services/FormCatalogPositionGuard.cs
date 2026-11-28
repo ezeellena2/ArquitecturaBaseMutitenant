@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -19,7 +18,7 @@ internal sealed class FormCatalogPositionGuard(IFormCatalogRepository repository
         ArgumentNullException.ThrowIfNull(catalog);
         if (created == 0) return Result.Success();
         var count = await repository.CountItemsAsync(catalog.Id, ct);
-        return count - removed + created > FormCatalogLimits.MaxItems ? FormCatalogErrors.TooManyItems : Result.Success();
+        return FormCatalogItemsPolicy.CheckCapacity(count, removed, created);
     }
 
     /// <summary>
@@ -39,16 +38,13 @@ internal sealed class FormCatalogPositionGuard(IFormCatalogRepository repository
         ArgumentNullException.ThrowIfNull(removed);
         if (changed.Count == 0) return Result.Success();
         var codes = changed.Select(entry => entry.Item.CodeNormalized).ToHashSet(StringComparer.Ordinal);
-        var released = changed.Select(entry => entry.Item.Id).Concat(removed.Select(item => item.Id)).ToHashSet();
-        var taken = (await repository.ListItemsByCodesAsync(catalog.Id, codes, ct))
-            .Where(holder => !released.Contains(holder.Id))
-            .ToDictionary(holder => holder.CodeNormalized, StringComparer.Ordinal);
-        foreach (var (index, item) in changed)
-        {
-            if (taken.TryGetValue(item.CodeNormalized, out var other)) return FormCatalogErrors.DuplicateCode(index, other.Position + 1);
-            taken[item.CodeNormalized] = item;
-        }
-
-        return Result.Success();
+        FormCatalogCodeProposal[] proposed = [.. changed.Select(entry => new FormCatalogCodeProposal(
+            entry.Index, entry.Item.Id, entry.Item.CodeNormalized, entry.Item.Position))];
+        Guid[] removedIds = [.. removed.Select(item => item.Id)];
+        FormCatalogExistingCode[] existing = [.. (await repository.ListItemsByCodesAsync(catalog.Id, codes, ct))
+            .Select(holder => new FormCatalogExistingCode(holder.Id, holder.CodeNormalized, holder.Position))];
+        return FormCatalogItemsPolicy.FindDuplicateCode(proposed, removedIds, existing) is { } conflict
+            ? FormCatalogErrors.DuplicateCode(conflict.Index, conflict.ExistingPosition + 1)
+            : Result.Success();
     }
 }

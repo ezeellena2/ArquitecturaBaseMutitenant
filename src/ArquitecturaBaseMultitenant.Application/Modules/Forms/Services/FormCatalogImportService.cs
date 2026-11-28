@@ -164,7 +164,8 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
 
         var additions = plan.Writes.Count(write => write.ItemId is null);
         var total = replace ? items.Count : await repository.CountItemsAsync(catalog.Id, ct);
-        if (total + additions > FormCatalogLimits.MaxItems) return FormCatalogErrors.TooManyItems;
+        var capacity = FormCatalogItemsPolicy.CheckCapacity(total, removed: 0, created: additions);
+        if (capacity.IsFailure) return capacity.Error;
 
         var byId = items.ToDictionary(item => item.Id);
         var next = (replace ? (items.Count == 0 ? null : items.Max(item => item.Position)) : await repository.FindLastPositionAsync(catalog.Id, ct))
