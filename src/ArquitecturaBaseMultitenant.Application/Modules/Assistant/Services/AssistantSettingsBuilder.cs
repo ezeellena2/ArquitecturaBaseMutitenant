@@ -38,7 +38,8 @@ internal sealed class AssistantSettingsBuilder(IAssistantSettingsReader settings
             mode == AssistantMode.PlatformKey ? platform.HasKey : organization!.HasKey,
             // The platform key belongs to Platform: an organization only learns whether it is configured.
             mode == AssistantMode.PlatformKey ? null : organization!.MaskedKeySuffix,
-            organization?.Version ?? 0, platformModels, ownModels) { ProviderIssue = issue, UnsupportedProvider = unsupported };
+            organization?.Version ?? 0, platformModels, ownModels)
+        { ProviderIssue = issue, UnsupportedProvider = unsupported };
     }
 
     /// <summary>La de Plataforma: la falla de su clave, ilegible o la última que dijo el proveedor, y su proveedor.</summary>

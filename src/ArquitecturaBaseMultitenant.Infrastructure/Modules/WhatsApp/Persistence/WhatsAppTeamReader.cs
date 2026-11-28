@@ -31,8 +31,13 @@ internal sealed class WhatsAppTeamReader(ApplicationDbContext context, ITenantCo
         return Page(await teams.ApplySearch(request.Search, team => team.Name)
             .Select(team => new TeamProjection
             {
-                Id = team.Id, Name = team.Name, Inbox = team.Inbox, MemberIds = team.MemberIds, MemberCount = team.MemberIds.Count,
-                NotifyAfterMinutes = team.NotifyAfterMinutes, Version = team.Version,
+                Id = team.Id,
+                Name = team.Name,
+                Inbox = team.Inbox,
+                MemberIds = team.MemberIds,
+                MemberCount = team.MemberIds.Count,
+                NotifyAfterMinutes = team.NotifyAfterMinutes,
+                Version = team.Version,
             })
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, team => team.Id)
             .ToPagedResultAsync(request, ct));
@@ -50,8 +55,13 @@ internal sealed class WhatsAppTeamReader(ApplicationDbContext context, ITenantCo
         Page(await context.Set<PlatformWhatsAppTeam>().AsNoTracking().ApplySearch(request.Search, team => team.Name)
             .Select(team => new TeamProjection
             {
-                Id = team.Id, Name = team.Name, Inbox = WhatsAppInbox.Customers, MemberIds = team.MemberIds, MemberCount = team.MemberIds.Count,
-                NotifyAfterMinutes = team.NotifyAfterMinutes, Version = team.Version,
+                Id = team.Id,
+                Name = team.Name,
+                Inbox = WhatsAppInbox.Customers,
+                MemberIds = team.MemberIds,
+                MemberCount = team.MemberIds.Count,
+                NotifyAfterMinutes = team.NotifyAfterMinutes,
+                Version = team.Version,
             })
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, team => team.Id)
             .ToPagedResultAsync(request, ct));

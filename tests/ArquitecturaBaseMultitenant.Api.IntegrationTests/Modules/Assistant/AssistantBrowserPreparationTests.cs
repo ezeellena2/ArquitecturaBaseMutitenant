@@ -110,8 +110,12 @@ public sealed class AssistantBrowserPreparationTests
 
             // Una persona no guarda clave: la orden se rechaza.
             var consumer = Path.ChangeExtension(ready, ".assistant.json");
-            await File.WriteAllTextAsync(consumer, JsonSerializer.Serialize(new { id = Guid.NewGuid(), kind = "unreadableKey",
-                args = new { email = session.Account.Email.Value, access = "consumer" } }), ct);
+            await File.WriteAllTextAsync(consumer, JsonSerializer.Serialize(new
+            {
+                id = Guid.NewGuid(),
+                kind = "unreadableKey",
+                args = new { email = session.Account.Email.Value, access = "consumer" }
+            }), ct);
             await Assert.ThrowsAsync<InvalidOperationException>(() => bridge.TryExecuteAsync(ct));
             File.Delete(consumer);
 

@@ -55,9 +55,16 @@ public sealed class AssistantProposal : Entity, ITenantOwned, IVersioned
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC is required.", nameof(nowUtc));
         return new AssistantProposal(id)
         {
-            ConversationId = conversationId, MessageId = messageId, OwnerUserId = ownerUserId, ActionId = actionId,
-            ActionVersion = actionVersion, Values = values, TargetId = targetId, BaseVersion = baseVersion,
-            State = AssistantProposalStatus.New, CreatedAtUtc = nowUtc,
+            ConversationId = conversationId,
+            MessageId = messageId,
+            OwnerUserId = ownerUserId,
+            ActionId = actionId,
+            ActionVersion = actionVersion,
+            Values = values,
+            TargetId = targetId,
+            BaseVersion = baseVersion,
+            State = AssistantProposalStatus.New,
+            CreatedAtUtc = nowUtc,
         };
     }
 

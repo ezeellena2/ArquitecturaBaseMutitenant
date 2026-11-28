@@ -239,7 +239,9 @@ public sealed class FormCatalogPersistenceTests(ApiFactory factory)
 
         var filtered = await ReadAsync(tenantId, reader => reader.ListAsync(new ListFormCatalogsRequest
         {
-            Source = FormCatalogSourceFilter.Manual, Status = FormCatalogStatusFilter.Active, Search = "catalogo",
+            Source = FormCatalogSourceFilter.Manual,
+            Status = FormCatalogStatusFilter.Active,
+            Search = "catalogo",
         }, ct));
         Assert.Equal(new[] { empty.Id, manual.Id }.Order(), filtered.Items.Select(row => row.Id).Order());
         var summary = Assert.Single(filtered.Items, row => row.Id == manual.Id);

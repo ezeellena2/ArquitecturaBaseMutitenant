@@ -70,7 +70,8 @@ public sealed class FormsModuleOffKeepsDataTests(ApiFactory factory)
         {
             Content = JsonContent.Create(new
             {
-                name = "Talles", source = "Manual",
+                name = "Talles",
+                source = "Manual",
                 items = new[]
                 {
                     new { localId = "n1", code = "S", text = "Chico", isActive = true },

@@ -34,7 +34,8 @@ public sealed class FormCatalogFiltersPolicyTests
             Condition(MembersCatalogSource.Role, FormCatalogOperators.HasAny, Sales.ToString()),
             Condition(MembersCatalogSource.Company, FormCatalogOperators.HasNone, North.ToString()),
             Condition(MembersCatalogSource.Name, FormCatalogOperators.Contains, "Ríos"),
-            Condition(MembersCatalogSource.Active, FormCatalogOperators.Is, "true")) with { Detail = MembersCatalogSource.Role },
+            Condition(MembersCatalogSource.Active, FormCatalogOperators.Is, "true")) with
+        { Detail = MembersCatalogSource.Role },
             Laura, Ct);
 
         Assert.True(decided.IsSuccess, decided.IsFailure ? decided.Error.Code : null);

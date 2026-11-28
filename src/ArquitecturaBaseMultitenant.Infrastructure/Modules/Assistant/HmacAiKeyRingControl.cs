@@ -58,7 +58,8 @@ internal sealed class HmacAiKeyRingControl(IKeyManager keyManager, IDataProtecti
     {
         try { return key.CreateEncryptor(); }
         catch (Exception exception) when (exception is CryptographicException or InvalidOperationException or FormatException
-            or System.Xml.XmlException) { return null; }
+            or System.Xml.XmlException)
+        { return null; }
     }
 
     private byte[] Context(Guid keyId) =>

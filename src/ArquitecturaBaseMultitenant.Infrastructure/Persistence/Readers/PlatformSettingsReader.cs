@@ -29,8 +29,14 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
         var direct = await Singleton(context)
             .Select(settings => new
             {
-                settings.Version, settings.SalesEmail, settings.SupportEmail, settings.LoginAuditRetentionMonths,
-                settings.LoginCodeRetentionDays, settings.ClosedInvitationRetentionDays, settings.AppName, settings.SenderName,
+                settings.Version,
+                settings.SalesEmail,
+                settings.SupportEmail,
+                settings.LoginAuditRetentionMonths,
+                settings.LoginCodeRetentionDays,
+                settings.ClosedInvitationRetentionDays,
+                settings.AppName,
+                settings.SenderName,
                 settings.EmailLogoUrl,
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -40,7 +46,9 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 LoginAuditRetentionMonths = direct.LoginAuditRetentionMonths,
                 LoginCodeRetentionDays = direct.LoginCodeRetentionDays,
                 ClosedInvitationRetentionDays = direct.ClosedInvitationRetentionDays,
-                AppName = direct.AppName, SenderName = direct.SenderName, EmailLogoUrl = direct.EmailLogoUrl,
+                AppName = direct.AppName,
+                SenderName = direct.SenderName,
+                EmailLogoUrl = direct.EmailLogoUrl,
             };
 
         return await Singleton(context).Select(settings => new PlatformSettingsRow(settings.ConsumerSignup,
