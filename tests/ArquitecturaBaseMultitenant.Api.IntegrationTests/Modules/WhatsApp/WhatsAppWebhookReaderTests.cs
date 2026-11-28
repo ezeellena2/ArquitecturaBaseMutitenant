@@ -15,6 +15,56 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppWebhookReaderTests
 {
     [Fact]
+    public void Argentine_mobiles_without_the_nine_are_completed_and_non_argentine_landlines_stay_as_they_are()
+    {
+        var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), new FakeLogger<WhatsAppWebhookReader>());
+        var body = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[]
+            {
+                new
+                {
+                    changes = new object[]
+                    {
+                        new
+                        {
+                            field = "messages",
+                            value = new
+                            {
+                                metadata = new { phone_number_id = "pn-ar" },
+                                messages = new object[]
+                                {
+                                    new { id = "wamid.m.no9", from = "541134567890", timestamp = "1791400000", type = "text", text = new { body = "Celular sin 9" } },
+                                    new { id = "wamid.m.land", from = "34912345678", timestamp = "1791400001", type = "text", text = new { body = "Fijo" } },
+                                },
+                            },
+                        },
+                        new
+                        {
+                            field = "smb_message_echoes",
+                            value = new
+                            {
+                                metadata = new { phone_number_id = "pn-ar" },
+                                message_echoes = new object[]
+                                {
+                                    new { id = "wamid.e.no9", from = "5491100000000", to = "541134567890", timestamp = "1791400002", type = "text", text = new { body = "Eco" } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        var result = reader.Read(Encoding.UTF8.GetBytes(body));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["+5491134567890", "+34912345678"], result.Value.Messages.Select(message => message.Sender).ToArray());
+        Assert.Equal(["+5491134567890"], result.Value.MessageEchoes.Select(echo => echo.Recipient).ToArray());
+    }
+
+    [Fact]
     public void Inbound_messages_and_echoes_from_landlines_are_accepted()
     {
         var logger = new FakeLogger<WhatsAppWebhookReader>();
@@ -65,12 +115,12 @@ public sealed class WhatsAppWebhookReaderTests
         var result = reader.Read(Encoding.UTF8.GetBytes(body));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(["+541143215678", "+541143215679", "+34912345678", "+5491134567890"],
+        Assert.Equal(["+5491143215678", "+5491143215679", "+34912345678", "+5491134567890"],
             result.Value.Messages.Select(message => message.Sender).ToArray());
         Assert.Equal("Estudio Sur", result.Value.Messages[0].ProfileName);
         Assert.Equal("Hola desde fijo", result.Value.Messages[0].Text);
         Assert.Equal(WhatsAppMessageKind.Text, result.Value.Messages[0].Kind);
-        Assert.Equal(["+541143215678", "+34912345678"],
+        Assert.Equal(["+5491143215678", "+34912345678"],
             result.Value.MessageEchoes.Select(echo => echo.Recipient).ToArray());
         Assert.Empty(logger.Collector.GetSnapshot());
     }
@@ -125,7 +175,7 @@ public sealed class WhatsAppWebhookReaderTests
         var result = reader.Read(Encoding.UTF8.GetBytes(body));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("+541143215678", Assert.Single(result.Value.Messages).Sender);
+        Assert.Equal("+5491143215678", Assert.Single(result.Value.Messages).Sender);
         Assert.Empty(result.Value.MessageEchoes);
         var warnings = logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning).ToArray();
         Assert.Equal(3, warnings.Length);
