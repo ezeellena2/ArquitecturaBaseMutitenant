@@ -179,6 +179,32 @@ public sealed class FormCatalogIsolationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Contact_tag_counts_merge_tags_that_differ_only_in_case()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (owner, tenantId) = await OrganizationAsync(ct);
+        await WhatsAppAttentionJourney.EnableAsync(factory, tenantId, ct);
+        await AddContactsAsync(tenantId,
+        [
+            ("Cliente 1", ["VIP"]), ("Cliente 2", ["VIP"]), ("Cliente 3", ["VIP"]),
+            ("Cliente 4", ["vip"]), ("Cliente 5", ["vip"]), ("Cliente 6", ["Mayorista"]),
+        ], ct);
+
+        var all = Value(await AsBusinessAsync(owner, tenantId, service => service.ListContactTagsAsync(new ListFormCatalogLookupsRequest(), ct)));
+        Assert.Equal(2, all.TotalCount);
+        Assert.Equal(2, all.Items.Count);
+        var vip = Assert.Single(all.Items, tag => string.Equals(tag.Name, "vip", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(5, vip.Contacts);
+        var mayorista = Assert.Single(all.Items, tag => string.Equals(tag.Name, "Mayorista", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(1, mayorista.Contacts);
+
+        var searched = Value(await AsBusinessAsync(owner, tenantId, service => service.ListContactTagsAsync(
+            new ListFormCatalogLookupsRequest { Search = "VIP" }, ct)));
+        Assert.Equal(1, searched.TotalCount);
+        Assert.Equal(5, Assert.Single(searched.Items).Contacts);
+    }
+
+    [Fact]
     public async Task Without_WhatsApp_a_contacts_catalog_is_unusable_with_the_channel_unavailable()
     {
         var ct = TestContext.Current.CancellationToken;

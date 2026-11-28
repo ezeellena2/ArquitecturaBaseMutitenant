@@ -150,9 +150,13 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
     public Task<PagedResult<StructuredContactTag>> ListTagCountsAsync(PagedRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var tags = Named().SelectMany(customer => customer.Tags).ApplySearch(request.Search, tag => tag).GroupBy(tag => tag);
+#pragma warning disable CA1304, CA1311, CA1862 // EF Core traduce ToLower a lower() en PostgreSQL para agrupar sin distinguir mayúsculas.
+        var tags = Named().SelectMany(customer => customer.Tags)
+            .ApplySearch(request.Search, tag => tag)
+            .GroupBy(tag => tag.ToLower());
+#pragma warning restore CA1304, CA1311, CA1862
         return (SortDescriptor.Parse(request.Sort)?.Descending == true ? tags.OrderByDescending(group => group.Key) : tags.OrderBy(group => group.Key))
-            .Select(group => new StructuredContactTag(group.Key, group.Count())).ToPagedResultAsync(request, ct);
+            .Select(group => new StructuredContactTag(group.Min()!, group.Count())).ToPagedResultAsync(request, ct);
     }
 
     /// <summary>Los contactos que se ofrecen en una lista de otra área: los que tienen nombre (C14 de la E12).</summary>
