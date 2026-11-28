@@ -43,9 +43,7 @@ internal sealed class RoleService(IRoleReader roles, IRoleRepository repository,
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var page = await roles.ListAsync(request, cancellationToken);
             var held = await delegationPermissions.ReadHeldAsync(cancellationToken);
-            return Result.Success(new PagedResult<RoleResponse>(
-                [.. page.Items.Select(role => ToResponse(role, held, request.CompanyId))],
-                page.Page, page.PageSize, page.TotalCount));
+            return Result.Success(page.Map(role => ToResponse(role, held, request.CompanyId)));
         });
     }
 
@@ -60,9 +58,7 @@ internal sealed class RoleService(IRoleReader roles, IRoleRepository repository,
             if (await companies.FindByIdAsync(companyId, cancellationToken) is null) return CompanyErrors.NotFound;
             var page = await roles.ListAsync(filtered, cancellationToken);
             var held = await delegationPermissions.ReadHeldAsync(cancellationToken);
-            return Result.Success(new PagedResult<RoleResponse>(
-                [.. page.Items.Select(role => ToResponse(role, held, companyId))],
-                page.Page, page.PageSize, page.TotalCount));
+            return Result.Success(page.Map(role => ToResponse(role, held, companyId)));
         });
     }
 

@@ -82,13 +82,12 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, role => role.Id);
         var page = await roles.ToPagedResultAsync(request, cancellationToken);
         if (page.Items.Count == 0)
-            return new PagedResult<RoleRow>([], page.Page, page.PageSize, page.TotalCount);
+            return page.WithItems<RoleRow>([]);
 
         var roleIds = page.Items.Select(role => role.Id).ToArray();
         var rows = await Project(context.Roles.AsNoTracking().Where(role => roleIds.Contains(role.Id)), tenantId)
             .ToDictionaryAsync(role => role.Id, cancellationToken);
-        return new PagedResult<RoleRow>([.. page.Items.Select(role => SortPermissions(rows[role.Id]))],
-            page.Page, page.PageSize, page.TotalCount);
+        return page.Map(role => SortPermissions(rows[role.Id]));
     }
 
     private IQueryable<Role> ApplyRoleFilters(Guid tenantId, ListRolesRequest request)

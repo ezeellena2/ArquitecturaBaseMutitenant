@@ -67,15 +67,12 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
         var request = new RequestedItems(items);
         var culture = await values.CultureAsync(ct);
         var reviews = changes.Select(change => new FieldReview(change)).ToList();
-        int? afterPosition = null;
-        while (true)
+        await foreach (var batch in FormCatalogBatches.StreamAsync(ItemsPerBatch,
+            (after, size, token) => reader.ListItemBatchAsync(catalog.Id, after, size, token), row => row.Position, ct))
         {
-            var batch = await reader.ListItemBatchAsync(catalog.Id, afterPosition, ItemsPerBatch, ct);
             List<(FormCatalogStoredItemRow Row, IReadOnlyDictionary<string, JsonElement> Values)> stored =
                 [.. batch.Select(row => (row, FormCatalogItem.FieldValuesFromJson(row.FieldValuesJson)))];
             foreach (var review in reviews) await ReviewAsync(review, stored, request, culture, ct);
-            if (batch.Count < ItemsPerBatch) break;
-            afterPosition = batch[^1].Position;
         }
 
         foreach (var review in reviews)
@@ -112,8 +109,8 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
 
             if (change.Converts && !SameValue(stored, value.Canonical)) review.Converted[row.Id] = value.Canonical;
             if (!isActive) continue;
-            if (change.ChecksRequired && IsEmpty(value.Canonical)) review.Missing++;
-            if (change.ChecksUnique && value.Canonical is { } canonical && FormCatalogFieldEditor.UniqueKeyOf(canonical) is { } key)
+            if (change.ChecksRequired && FormCatalogFieldValues.IsBlank(value.Canonical)) review.Missing++;
+            if (change.ChecksUnique && value.Canonical is { } canonical && FormCatalogFieldValues.UniqueKeyOf(canonical) is { } key)
                 review.Hold(key, row);
         }
     }
@@ -150,7 +147,7 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
     {
         if (!change.Converts || change.Next.Type != FormCatalogFieldType.Text || change.Previous.SourceCatalogId is not { } sourceId)
             return new Dictionary<Guid, string>();
-        Guid[] ids = [.. stored.OfType<JsonElement>().Select(OptionOf).OfType<Guid>().Distinct()];
+        Guid[] ids = [.. stored.OfType<JsonElement>().Select(FormCatalogFieldValues.OptionIdOf).OfType<Guid>().Distinct()];
         if (ids.Length == 0) return new Dictionary<Guid, string>();
         return (await reader.ListOptionsByIdsAsync(sourceId, ids, ct)).ToDictionary(option => option.Id, option => option.Text);
     }
@@ -163,7 +160,7 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
         var optionValues = new List<FormCatalogFieldOptionValue>();
         for (var index = 0; index < converted.Length; index++)
         {
-            if (converted[index].Canonical is not { } canonical || OptionOf(canonical) is not { } optionId) continue;
+            if (converted[index].Canonical is not { } canonical || FormCatalogFieldValues.OptionIdOf(canonical) is not { } optionId) continue;
             pending.Add(index);
             optionValues.Add(new FormCatalogFieldOptionValue(change.Next, optionId, StoredOptionId: null));
         }
@@ -199,7 +196,7 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
         foreach (var (itemIndex, input) in request.Sending(change.Next.Id))
         {
             if (input.IsActive is not true || change.Next.Check(input.Fields![change.Next.Id] ?? default).Canonical is not { } canonical
-                || FormCatalogFieldEditor.UniqueKeyOf(canonical) is not { } key || !review.Holders.TryGetValue(key, out var holder))
+                || FormCatalogFieldValues.UniqueKeyOf(canonical) is not { } key || !review.Holders.TryGetValue(key, out var holder))
                 continue;
             return values.DuplicateErrorOf(itemIndex, change.Next, holder.Position + 1, culture);
         }
@@ -236,13 +233,6 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
         FormCatalogFieldValueIssue.Range => FormCatalogInvalidRow.Range,
         _ => FormCatalogInvalidRow.Invalid,
     };
-
-    private static Guid? OptionOf(JsonElement value) =>
-        value.ValueKind == JsonValueKind.String && Guid.TryParse(value.GetString(), out var id) && id != Guid.Empty ? id : null;
-
-    /// <summary>Sin valor para «Obligatorio»: ninguno, o un texto vacío, como en <see cref="FormCatalogItem.SetFieldValues"/>.</summary>
-    private static bool IsEmpty(JsonElement? value) =>
-        value is not { } present || (present.ValueKind == JsonValueKind.String && present.GetString()!.Length == 0);
 
     /// <summary>Dos valores iguales por lo que dicen, no por cómo se escribió su JSON.</summary>
     private static bool SameValue(JsonElement? before, JsonElement? after) => (before, after) switch

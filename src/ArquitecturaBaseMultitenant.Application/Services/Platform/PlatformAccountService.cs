@@ -29,8 +29,7 @@ internal sealed class PlatformAccountService(IPlatformAccountReader reader, ILog
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
             var page = await reader.ListAsync(request, availability.SignInTypes(), clock.GetUtcNow().UtcDateTime, ct);
-            return new PagedResult<PlatformAccountResponse>([.. page.Items.Select(ToResponse)], page.Page,
-                page.PageSize, page.TotalCount);
+            return page.Map(ToResponse);
         });
 
     public Task<Result<PlatformAccountFilterCounts>> CountAsync(ListPlatformAccountsRequest request, CancellationToken ct) =>

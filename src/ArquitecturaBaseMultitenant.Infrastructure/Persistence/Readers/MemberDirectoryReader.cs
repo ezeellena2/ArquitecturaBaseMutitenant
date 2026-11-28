@@ -59,8 +59,7 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
                 ? members.OrderByDescending(member => member.DisplayName).ThenByDescending(member => member.MemberId)
                 : members.OrderBy(member => member.DisplayName).ThenBy(member => member.MemberId))
             .ToPagedResultAsync(request, ct);
-        return new PagedResult<MemberDirectorySampleRow>(await SamplesAsync(tenantId, page.Items, ct), page.Page, page.PageSize,
-            page.TotalCount);
+        return page.WithItems(await SamplesAsync(tenantId, page.Items, ct));
     }
 
     public Task<PagedResult<MemberDirectoryNameRow>> ListRolesAsync(PagedRequest request, CancellationToken ct)

@@ -14,12 +14,12 @@ public interface IFormCatalogSpreadsheet
     Task<byte[]> WriteAsync(FormCatalogSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> rows, CancellationToken ct);
 
     /// <summary>
-    /// La primera hoja de un .xlsx, o el .csv, con el encabezado en la fila 1 y sin las filas vacías. Los topes se cuentan antes de
-    /// cargar el libro: lo descomprimido, con los estilos y los textos compartidos, y las celdas de todas las hojas, también las
-    /// vacías con formato y las de una fórmula matricial. Una celda numérica o de fecha de un XLSX conserva su valor, y una fórmula
-    /// cuenta por su valor guardado (C9).
+    /// La primera hoja de un .xlsx, o el .csv, leída desde el stream acotándolo al tope antes de procesarlo, con el encabezado en la
+    /// fila 1 y sin las filas vacías. Los topes se cuentan antes de cargar el libro: lo descomprimido, con los estilos y los textos
+    /// compartidos, y las celdas de todas las hojas, también las vacías con formato y las de una fórmula matricial. Una celda
+    /// numérica o de fecha de un XLSX conserva su valor, y una fórmula cuenta por su valor guardado (C9).
     /// </summary>
-    FormCatalogSheetRead Read(string? fileName, byte[] content, FormCatalogFileLimits limits);
+    Task<FormCatalogSheetRead> ReadAsync(string? fileName, Stream content, FormCatalogFileLimits limits, CancellationToken ct);
 }
 
 public sealed record FormCatalogFileLimits(int MaxColumns, int MaxRows, int MaxCells, long MaxUncompressedBytes, int MaxEntries);
@@ -50,7 +50,7 @@ public enum FormCatalogSheetStatus
 }
 
 public sealed record FormCatalogSheetRead(FormCatalogSheetStatus Status, string? SheetName, IReadOnlyList<string> Headers,
-    IReadOnlyList<FormCatalogSheetRow> Rows)
+    IReadOnlyList<FormCatalogSheetRow> Rows, string? Sha256 = null)
 {
     public static FormCatalogSheetRead Invalid { get; } = new(FormCatalogSheetStatus.Invalid, null, [], []);
     public static FormCatalogSheetRead OverLimits { get; } = new(FormCatalogSheetStatus.OverLimits, null, [], []);

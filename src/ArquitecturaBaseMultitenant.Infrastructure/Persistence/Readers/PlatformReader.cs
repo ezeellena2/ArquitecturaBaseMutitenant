@@ -51,12 +51,11 @@ internal sealed class PlatformReader(ApplicationDbContext context) : IPlatformRe
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, new SortDescriptor("name", false), t => t.Id)
             .Select(t => t.Id)
             .ToPagedResultAsync(request, ct);
-        if (page.Items.Count == 0) return new PagedResult<PlatformTenantResponse>([], page.Page, page.PageSize, page.TotalCount);
+        if (page.Items.Count == 0) return page.WithItems<PlatformTenantResponse>([]);
 
         Guid[] ids = [.. page.Items];
         var rows = await Project(context.Tenants.AsNoTracking().Where(t => ids.Contains(t.Id))).ToDictionaryAsync(t => t.Id, ct);
-        return new PagedResult<PlatformTenantResponse>([.. page.Items.Select(id => rows[id])], page.Page, page.PageSize,
-            page.TotalCount);
+        return page.Map(id => rows[id]);
     }
 
     public async Task<PlatformTenantFilterCounts> CountTenantsAsync(ListPlatformTenantsRequest request, CancellationToken ct)

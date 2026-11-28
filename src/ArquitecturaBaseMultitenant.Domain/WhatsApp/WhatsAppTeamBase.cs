@@ -35,5 +35,5 @@ public abstract class WhatsAppTeamBase : Entity, IVersioned, IAuditable
         Name = trimmed; NormalizedName = Normalize(trimmed); NotifyAfterMinutes = notifyAfterMinutes; _members = next;
     }
 
-    public static string Normalize(string name) => name.Trim().ToUpperInvariant();
+    public static string Normalize(string name) => IdentifierNormalizer.NormalizeKey(name);
 }

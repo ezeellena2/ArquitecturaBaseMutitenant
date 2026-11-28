@@ -132,9 +132,13 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 continue;
             }
             string? category = null, pricingType = null; int? error = null;
-            if (Property(status, "pricing", out var pricing)) { category = Short(Text(pricing, "category")); pricingType = Short(Text(pricing, "type")); }
-            if (Array(status, "errors", out var errors) && errors.GetArrayLength() > 0 && Property(errors[0], "code", out var code)
-                && code.ValueKind == JsonValueKind.Number && code.TryGetInt32(out var errorCode)) error = errorCode;
+            if (WhatsAppMetaJson.TryProperty(status, "pricing", out var pricing))
+            {
+                category = Short(WhatsAppMetaJson.Text(pricing, "category"));
+                pricingType = Short(WhatsAppMetaJson.Text(pricing, "type"));
+            }
+            if (WhatsAppMetaJson.TryArray(status, "errors", out var errors) && errors.GetArrayLength() > 0)
+                error = WhatsAppMetaJson.Int32(errors[0], "code");
             statuses.Add(new(number, id, state.Value, time, category, pricingType, error));
         }
     }
@@ -190,25 +194,10 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
         return true;
     }
     private static bool Array(JsonElement element, string name, out JsonElement value) =>
-        Property(element, name, out value) && value.ValueKind == JsonValueKind.Array;
-    private static string? Text(JsonElement element, string name)
-    {
-        if (!Property(element, name, out var value) || value.ValueKind != JsonValueKind.String) return null;
-        try { return value.GetString(); } catch (InvalidOperationException) { return null; }
-    }
-    private static bool Property(JsonElement element, string name, out JsonElement value)
-    {
-        value = default;
-        if (element.ValueKind != JsonValueKind.Object) return false;
-        try { return element.TryGetProperty(name, out value); }
-        catch (InvalidOperationException)
-        {
-            var found = false;
-            foreach (var property in element.EnumerateObject())
-                try { if (property.NameEquals(name)) { value = property.Value; found = true; } } catch (InvalidOperationException) { }
-            return found;
-        }
-    }
+        WhatsAppMetaJson.TryArray(element, name, out value);
+    private static string? Text(JsonElement element, string name) => WhatsAppMetaJson.Text(element, name);
+    private static bool Property(JsonElement element, string name, out JsonElement value) =>
+        WhatsAppMetaJson.TryProperty(element, name, out value);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped a WhatsApp webhook item from {Field} because {Reason}.")]
     private static partial void LogItemSkipped(ILogger logger, string field, string reason);

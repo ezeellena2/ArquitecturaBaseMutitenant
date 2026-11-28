@@ -253,9 +253,7 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
         RunAsync<IFormCatalogSpreadsheet, IReadOnlyList<string>>(organization, async spreadsheet =>
         {
             await using var content = file.Content;
-            using var copy = new MemoryStream();
-            await content.CopyToAsync(copy, Ct);
-            return spreadsheet.Read(file.FileName, copy.ToArray(), FormCatalogFileResolver.Limits).Headers;
+            return (await spreadsheet.ReadAsync(file.FileName, content, FormCatalogFileResolver.Limits, Ct)).Headers;
         });
 
     private async Task<uint> SaveAsync(Organization organization, FormCatalogResponse catalog, uint version, FormCatalogItemInput[] items) =>

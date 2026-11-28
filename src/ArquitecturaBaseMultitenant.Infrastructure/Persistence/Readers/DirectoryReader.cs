@@ -31,10 +31,9 @@ internal sealed class DirectoryReader(ApplicationDbContext context) : IDirectory
                 page.Name, page.Description, page.LogoBytes != null && page.LogoContentType != null, page.Version))
             .ToPagedResultAsync(request, cancellationToken);
 
-        return new PagedResult<DirectoryEntryRow>([.. result.Items.Select(row => new DirectoryEntryRow(
+        return result.Map(row => new DirectoryEntryRow(
             row.Slug, row.Name, row.Description,
-            row.HasLogo ? "/api/directory/" + row.Slug + "/logo?v=" + VersionWireFormatter.Format(row.Version) : null))],
-            result.Page, result.PageSize, result.TotalCount);
+            row.HasLogo ? "/api/directory/" + row.Slug + "/logo?v=" + VersionWireFormatter.Format(row.Version) : null));
     }
 
     public Task<PublicSiteLogoResponse?> FindLogoAsync(string slug, CancellationToken cancellationToken) =>

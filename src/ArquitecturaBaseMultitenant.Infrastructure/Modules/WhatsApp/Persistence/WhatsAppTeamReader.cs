@@ -93,8 +93,8 @@ internal sealed class WhatsAppTeamReader(ApplicationDbContext context, ITenantCo
             .Select(member => new WhatsAppTeamMemberRow(member.Id, member.UserId!.Value)).ToArrayAsync(ct);
     }
 
-    private static PagedResult<WhatsAppTeamRow> Page(PagedResult<TeamProjection> page) => new([.. page.Items.Select(team =>
-        new WhatsAppTeamRow(team.Id, team.Name, team.Inbox, team.MemberIds, team.NotifyAfterMinutes, team.Version))], page.Page, page.PageSize, page.TotalCount);
+    private static PagedResult<WhatsAppTeamRow> Page(PagedResult<TeamProjection> page) => page.Map(team =>
+        new WhatsAppTeamRow(team.Id, team.Name, team.Inbox, team.MemberIds, team.NotifyAfterMinutes, team.Version));
 
     private sealed class TeamProjection
     {

@@ -222,9 +222,9 @@ internal sealed class FormCatalogActionSource(
                 if (proposed && written is { ValueKind: not JsonValueKind.Null } value)
                 {
                     if (field.Check(value).Issue is not null) return Invalid(path, FormCatalogErrors.FieldValueInvalidCode);
-                    if (field.Type == FormCatalogFieldType.Catalog && Guid.TryParse(value.GetString(), out var optionId))
+                    if (field.Type == FormCatalogFieldType.Catalog && FormCatalogFieldValues.OptionIdOf(value) is { } optionId)
                         options.Add((path, new FormCatalogFieldOptionValue(field, optionId,
-                            kept is { ValueKind: JsonValueKind.String } old && Guid.TryParse(old.GetString(), out var keptId) ? keptId : null)));
+                            kept is { } old ? FormCatalogFieldValues.OptionIdOf(old) : null)));
                 }
                 if (field.Required && input.IsActive == true && final is null or { ValueKind: JsonValueKind.Null })
                     return Invalid(path, FormCatalogErrors.FieldValueRequiredCode);

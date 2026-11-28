@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
@@ -43,9 +41,7 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(fields);
-        var bytes = await ReadAsync(content, ct);
-        if (bytes is null) return FormCatalogImportErrors.FileInvalid(overLimits: true);
-        var sheet = spreadsheet.Read(fileName, bytes, Limits);
+        var sheet = await spreadsheet.ReadAsync(fileName, content, Limits, ct);
         if (sheet.Status != FormCatalogSheetStatus.Read)
             return FormCatalogImportErrors.FileInvalid(overLimits: sheet.Status == FormCatalogSheetStatus.OverLimits);
 
@@ -53,7 +49,7 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
         var (columns, fieldColumns) = Recognize(sheet.Headers, await HeaderWordsAsync(ct), valueType != FormCatalogValueType.Text,
             [.. fields.Where(field => field.IsActive)]);
         var rows = sheet.Rows.Select(row => Row(row, columns, fieldColumns, valueType, profile)).ToList();
-        return new FormCatalogFile(Convert.ToHexStringLower(SHA256.HashData(bytes)), sheet.SheetName,
+        return new FormCatalogFile(sheet.Sha256 ?? string.Empty, sheet.SheetName,
             columns.ContainsKey(CodeColumn), columns.ContainsKey(TextColumn), columns.ContainsKey(DetailColumn),
             columns.ContainsKey(ValueColumn), rows, [.. fieldColumns.OrderBy(entry => entry.Value).Select(entry => entry.Key.Id)]);
     }
@@ -70,34 +66,19 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
         return valueType == FormCatalogValueType.Date ? ReadDate(text, culture) : ReadNumber(text, culture);
     }
 
-    /// <summary>Lee hasta 10 MiB más un byte: lo que pasa el tope no se termina de leer (C8).</summary>
-    private static async Task<byte[]?> ReadAsync(Stream content, CancellationToken ct)
-    {
-        using var buffer = new MemoryStream();
-        var chunk = new byte[81_920];
-        int read;
-        while ((read = await content.ReadAsync(chunk, ct)) > 0)
-        {
-            if (buffer.Length + read > FormCatalogLimits.MaxFileBytes) return null;
-            buffer.Write(chunk, 0, read);
-        }
-        return buffer.ToArray();
-    }
-
     /// <summary>Los encabezados de las columnas fijas en cada cultura habilitada, sin acentos ni mayúsculas, y los del valor.</summary>
     private async Task<FormCatalogHeaderWords> HeaderWordsAsync(CancellationToken ct)
     {
+        var loaded = await SpreadsheetHeaderNormalizer.LoadWordsAsync(
+            cultures,
+            [CodeColumn, TextColumn, DetailColumn, ValueColumn],
+            (column, profile) => FormsTexts.Get(HeaderPrefix + Key(column), profile),
+            ct);
         var words = new Dictionary<string, string>(StringComparer.Ordinal);
-        var values = new HashSet<string>(StringComparer.Ordinal);
-        var profiles = new CultureProfiles(cultures);
-        foreach (var entry in (await cultures.ListAsync(ct)).Where(entry => entry.IsEnabled))
-        {
-            var profile = await profiles.LoadAsync(entry.Code, ct);
-            foreach (var column in new[] { CodeColumn, TextColumn, DetailColumn })
-                words.TryAdd(Normalize(FormsTexts.Get(HeaderPrefix + Key(column), profile)), column);
-            values.Add(Normalize(FormsTexts.Get(HeaderPrefix + "Value", profile)));
-        }
-        return new FormCatalogHeaderWords(words, values);
+        foreach (var column in new[] { CodeColumn, TextColumn, DetailColumn })
+            foreach (var word in loaded[column])
+                words.TryAdd(word, column);
+        return new FormCatalogHeaderWords(words, loaded[ValueColumn]);
     }
 
     /// <summary>
@@ -111,7 +92,7 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
     {
         var columns = new Dictionary<string, int>(StringComparer.Ordinal);
         var found = new Dictionary<FormCatalogField, int>();
-        var normalized = headers.Select(Normalize).ToArray();
+        var normalized = headers.Select(SpreadsheetHeaderNormalizer.Normalize).ToArray();
         var byKey = fields.ToDictionary(field => field.Key, StringComparer.Ordinal);
         for (var index = 0; index < headers.Count; index++)
             if (byKey.TryGetValue((headers[index] ?? string.Empty).Trim(), out var keyed)) found.TryAdd(keyed, index);
@@ -124,7 +105,7 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
             var header = normalized[index];
             var fixedColumn = fixedColumns[index];
             var field = fields.FirstOrDefault(candidate => !found.ContainsKey(candidate)
-                && (Normalize(candidate.Name) == header || candidate.Key == header));
+                && (SpreadsheetHeaderNormalizer.Normalize(candidate.Name) == header || candidate.Key == header));
             // Un campo que se llama como el detalle, en cualquier idioma, va antes que la columna del detalle si esa viene después.
             var fieldFirst = field is not null && fixedColumn == DetailColumn && fixedColumns.Skip(index + 1).Contains(DetailColumn);
             if (fixedColumn is not null && !fieldFirst && columns.TryAdd(fixedColumn, index)) continue;
@@ -235,19 +216,9 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
     {
         CodeColumn => "Code",
         TextColumn => "Text",
+        ValueColumn => "Value",
         _ => "Detail",
     };
-
-    /// <summary>Sin acentos, sin mayúsculas y sin espacios de más: «Código» y «codigo» son el mismo encabezado.</summary>
-    private static string Normalize(string? value)
-    {
-        var decomposed = string.Join(' ', (value ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-            .Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-        foreach (var character in decomposed)
-            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark) builder.Append(char.ToLowerInvariant(character));
-        return builder.ToString();
-    }
 
     [GeneratedRegex(@"^-?\d+(?:\.\d+)?$", RegexOptions.CultureInvariant)]
     private static partial Regex CanonicalNumber();
