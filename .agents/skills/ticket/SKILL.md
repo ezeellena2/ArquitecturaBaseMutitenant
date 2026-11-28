@@ -35,6 +35,7 @@ No te fíes del ticket: el código cambia cada hora, y la revisión que generó 
 2. **Buscá la barrera que lo frena:** un validador, un permiso, RLS, una cuota, un lock, un tope o un test que ya lo cubre. Muchas veces existe.
 3. **Si no queda claro,** escribí el test que lo reproduce y corrélo con el test dirigido de `AGENTS.md`. En rojo, prueba que es real. No lo commitees todavía.
 4. **Medí qué tan probable es en la vida real:** quién tiene que hacer qué, cada cuánto pasa, y si hace falta alguien con mala intención, datos raros o un proveedor que falle.
+5. **Buscá piezas existentes y la capa correcta para el arreglo:** antes de redactar «Arreglo sugerido», revisá con `rg` qué helpers, value objects, validadores, builders/readers o utilidades ya existen en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/` o `src/shared/`, para que la recomendación reutilice o centralice en lugar de proponer un parche `private` duplicado o lógica de negocio en controllers, `Api/Contracts`, infraestructura o UI.
 
 ## 3. Mostrarlo en vivo, cuando se pueda
 
@@ -92,6 +93,7 @@ Dejá lo mismo como comentario en el ticket, con el título «Análisis del <fec
   1. **Un ticket por vez (sin tandas en paralelo sobre «To Do»):** se toma y se resuelve únicamente este ticket (salvo si el plan de una etapa explícitamente agrupa otros bajo la misma tarea y el usuario pide correrlo por el conductor de etapas).
   2. **Lo que espera el plan:** si el plan de la tarea espera algo antes de arrancar, confirmá que ya se cumplió o que el usuario dijo que arranques igual.
   3. **Programalo** con `AGENTS.md` y la tarea del plan, si hay una:
+     - **chequeo obligatorio de reutilización y ubicación (antes de escribir código):** buscá con `rg` si ya existe un helper, value object, validador, reader/builder o componente compartido en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/` o `src/shared/`. No dupliques lógica en métodos `private` si corresponde a una pieza compartida (ni invoques helpers estáticos de otro `*Service`), ni metas lógica de negocio o armado ad-hoc de errores en controllers, `Api/Contracts`, infraestructura o componentes/hooks de UI;
      - el test dirigido en rojo, el código y el test en verde;
      - el build de la solución; en el front, `npx tsc -b` y el lint de lo que tocaste;
      - sin suites enteras: corren en el PR / revisión.
@@ -101,6 +103,7 @@ Dejá lo mismo como comentario en el ticket, con el título «Análisis del <fec
      - La evidencia **nunca se commitea al repo** (vive en `.local/`, ignorada por git), pero su ruta exacta y un resumen de lo comprobado quedan en el comentario de Jira y en el mensaje al usuario.
   5. **No commitees directo a `main` ni abras el siguiente ticket:** dejá los cambios verificados en el working tree (o, si el usuario pidió explícitamente commit en `main`, solo con `git commit -m "<tipo>(<área>): <qué hace>" -m "Jira: KAN-<n>" -- <tus rutas>`), comentá en Jira qué cambió, qué tests pasaron y la evidencia guardada (antes/después), y **avisale al usuario** con:
      - la **lista exacta de archivos tocados** por este ticket;
+     - una línea indicando qué pieza existente se reutilizó o centralizó (o el motivo si quedó local en la feature/servicio);
      - el enlace a la **carpeta de evidencia** (`.local/…/evidencia-kan-<n>/`, antes y después) y las capturas/video en el chat;
      - aviso explícito si en ese momento hay cambios sin commitear de otra sesión en el mismo repo (para que no se mezclen al armar la rama);
      - confirmación de que está listo para que el usuario le pida a **Claude Code** crear la rama, abrir el PR y revisarlo con **Claude Ship**.
@@ -123,7 +126,9 @@ Sirve para limpiar el tablero de tickets que casi nunca pasan o que están mal a
 
 El flujo estándar para tickets individuales tomados de «To Do» (decisión del usuario del 2026-11-28) es:
 1. El agente que resuelve el ticket trabaja **únicamente ese ticket**, deja el código + test dirigido + build/lint en verde sin commitear en `main`, y avisa al usuario con la lista exacta de rutas tocadas.
-2. Con el aviso del usuario, **Claude Code** crea la rama con solo esas rutas (cuidando que no haya otra sesión editando `main` en ese mismo directorio, o usando su propia copia/worktree), arma el PR con **Claude Ship**, analiza/revisa el PR con los cambios realizados y pasa el ticket a «In Review».
-3. Si la revisión del PR está bien, se aprueba/mergea y el revisor lo pasa a «Done» con su comentario. Si encuentra algo, comenta lo que falta y devuelve el ticket a «In Progress».
+2. Con el aviso del usuario, **Claude Code** crea la rama con solo esas rutas (cuidando que no haya otra sesión editando `main` en ese mismo directorio, o usando su propia copia/worktree), arma el PR con **Claude Ship**, analiza/revisa el PR con los cambios realizados y pasa el ticket a «In Review». Como parte obligatoria de esa revisión de PR, debe comprobar explícitamente:
+   - que no se duplicó lógica ya existente en otro módulo/área ni se dejó en métodos `private`/locales lo que corresponde centralizar en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/` o `src/shared/`;
+   - que no hay acoplamiento entre servicios hermanos (`*Service` llamando helpers estáticos de otro `*Service`) ni lógica de negocio o validaciones filtradas a controllers, `Api/Contracts`, infraestructura o componentes/hooks de UI.
+3. Si la revisión del PR está bien (incluido el chequeo de reutilización y ubicación entre capas), se aprueba/mergea y el revisor lo pasa a «Done» con su comentario. Si encuentra un hallazgo o un parche duplicado/mal ubicado, comenta exactamente qué pieza reutilizar o dónde centralizarlo y devuelve el ticket a «In Progress».
 
 Las tareas de un plan de etapa con conductor se revisan juntas con `etapa.js` en modo `cerrar`.

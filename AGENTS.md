@@ -12,7 +12,7 @@ Las decisiones están en [`docs/decisions/README.md`](docs/decisions/README.md) 
 
 ## Antes de escribir código: el arnés
 
-**No inventes.** Para cada tema hay una ficha en [`docs/rules/`](docs/rules/README.md), con la regla, cómo se hace, qué está prohibido, el archivo real que hay que copiar y el test que te va a frenar. Cada carpeta de código tiene además un `AGENTS.md` corto que dice qué va ahí y qué fichas leer. Cómo funciona: [`docs/architecture/arnes.md`](docs/architecture/arnes.md).
+**No inventes.** Para cada tema hay una ficha en [`docs/rules/`](docs/rules/README.md), con la regla, cómo se hace, qué está prohibido, el archivo real que hay que copiar y el test que te va a frenar. Cada carpeta de código tiene además un `AGENTS.md` corto que dice qué va ahí y qué fichas leer. Cómo funciona: [`docs/architecture/arnes.md`](docs/architecture/arnes.md). Antes de crear un helper o método `private` para parsear, normalizar, validar o paginar, buscá en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/` e `Infrastructure/` si ya existe una pieza compartida; si hace falta en dos áreas o módulos, se centraliza en esa capa común (nunca llamando helpers estáticos entre `*Service` ni validando en `Api/Contracts` o controllers).
 
 | Si vas a… | Leé |
 |---|---|
