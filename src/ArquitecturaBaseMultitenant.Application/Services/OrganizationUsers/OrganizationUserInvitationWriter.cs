@@ -3,7 +3,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -29,8 +28,8 @@ internal sealed class OrganizationUserInvitationWriter(
     internal async Task<Result<OrganizationInvitationIssuedResponse>> InviteAsync(InviteOrganizationUserRequest request,
         DesiredOrganizationUserAssignments desired, Guid inviterId, CancellationToken ct)
     {
-        var email = Email.Create(request.Email);
-        if (email.IsFailure) return FieldErrors.Validation("email", ValidationTexts.EmailInvalid);
+        var email = EmailInput.Parse(request.Email, "email");
+        if (email.IsFailure) return email.Error;
         var issued = await issuer.IssueWithMemberAsync(
             new IssueInvitationRequest(email.Value, inviterId, InvitationChannel.Email), ct, grant: Grant(desired));
         if (issued.IsFailure) return issued.Error;

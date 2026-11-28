@@ -7,7 +7,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.PublicSite;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.PublicSite;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -45,7 +44,7 @@ internal sealed class PublicPageService(IPublicPageReader reader, ITenantReader 
             if (slug.IsFailure) return slug.Error;
             var logo = DecodeLogo(request);
             if (logo.IsFailure) return logo.Error;
-            var contactEmail = ParseContactEmail(request);
+            var contactEmail = EmailInput.ParseOptional(request.ContactEmail, "contactEmail");
             if (contactEmail.IsFailure) return contactEmail.Error;
             var contactPhone = ParseContactPhone(request);
             if (contactPhone.IsFailure) return contactPhone.Error;
@@ -98,13 +97,6 @@ internal sealed class PublicPageService(IPublicPageReader reader, ITenantReader 
         {
             return PublicPageErrors.InvalidLogo;
         }
-    }
-
-    private static Result<Email?> ParseContactEmail(UpdatePublicPageRequest request)
-    {
-        if (string.IsNullOrWhiteSpace(request.ContactEmail)) return Result.Success<Email?>(null);
-        var email = Email.Create(request.ContactEmail);
-        return email.IsFailure ? FieldErrors.Validation("contactEmail", ValidationTexts.EmailInvalid) : email.Value;
     }
 
     private Result<PhoneNumber?> ParseContactPhone(UpdatePublicPageRequest request)

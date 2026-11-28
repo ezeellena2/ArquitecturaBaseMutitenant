@@ -46,9 +46,11 @@ public static class ValidationRules
                 && permissions.All(permission => Permissions.All.Contains(permission, StringComparer.Ordinal)))
             .WithMessage(_ => ValidationTexts.PermissionUnknown);
 
-    public static IRuleBuilderOptions<T, string?> ValidEmail<T>(this IRuleBuilderInitial<T, string?> ruleBuilder) =>
+    public static IRuleBuilderOptions<T, string?> ValidEmail<T>(
+        this IRuleBuilderInitial<T, string?> ruleBuilder,
+        Func<string>? requiredMessage = null) =>
         ruleBuilder.Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage(_ => ValidationTexts.Required)
+            .NotEmpty().WithMessage(_ => requiredMessage is null ? ValidationTexts.Required : requiredMessage())
             .Must(email => Email.Create(email).IsSuccess).WithMessage(_ => ValidationTexts.EmailInvalid);
 
     public static IRuleBuilderOptions<T, string?> OptionalValidEmail<T>(this IRuleBuilderInitial<T, string?> ruleBuilder) =>

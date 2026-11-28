@@ -163,6 +163,33 @@ public sealed class RequestValidatorTests
         Assert.Contains(missingContact, failure => failure.PropertyName == "Email" && failure.ErrorMessage == ValidationTexts.Required);
     }
 
+    [Fact]
+    public void Email_input_parses_required_and_optional_emails_and_valid_email_accepts_custom_empty_message()
+    {
+        var parsed = EmailInput.Parse(" Ana@Example.COM ", "salesEmail");
+        Assert.True(parsed.IsSuccess);
+        Assert.Equal("ana@example.com", parsed.Value.Value);
+
+        var invalid = Assert.IsType<ValidationError>(EmailInput.Parse("no-es-correo", "SalesEmail").Error);
+        Assert.Equal([ValidationTexts.EmailInvalid], invalid.Errors["salesEmail"]);
+
+        var emptyOptional = EmailInput.ParseOptional("   ", "contactEmail");
+        Assert.True(emptyOptional.IsSuccess);
+        Assert.Null(emptyOptional.Value);
+
+        var validOptional = EmailInput.ParseOptional("hola@example.com", "contactEmail");
+        Assert.True(validOptional.IsSuccess);
+        Assert.Equal("hola@example.com", validOptional.Value?.Value);
+
+        var invalidOptional = Assert.IsType<ValidationError>(EmailInput.ParseOptional("mal", "contactEmail").Error);
+        Assert.Equal([ValidationTexts.EmailInvalid], invalidOptional.Errors["contactEmail"]);
+
+        var customValidator = new InlineValidator<OtherRequest>();
+        customValidator.RuleFor(request => request.Value).ValidEmail(() => ValidationTexts.EmailInvalid);
+        var customError = Assert.Single(customValidator.Validate(new OtherRequest("")).Errors);
+        Assert.Equal(ValidationTexts.EmailInvalid, customError.ErrorMessage);
+    }
+
     private sealed class ScopedDependency;
 
     private sealed class ScopedDependentValidator : AbstractValidator<Request>

@@ -19,8 +19,8 @@ internal sealed class LoginDestinationResolver(IPhoneNumberParser phones, IEnume
             return FieldErrors.Validation(("email", ValidationTexts.EmailOrPhone), ("phone", ValidationTexts.EmailOrPhone));
         if (phone is null)
         {
-            var parsedEmail = Email.Create(email);
-            if (parsedEmail.IsFailure) return FieldErrors.Validation("email", ValidationTexts.EmailInvalid);
+            var parsedEmail = EmailInput.Parse(email, "email");
+            if (parsedEmail.IsFailure) return parsedEmail.Error;
             if (channel is not null && channel != LoginCodeChannel.Email) return LoginChannelErrors.Unavailable;
             return channels.Any(value => value.Key == LoginCodeChannel.Email && value.IsAvailable)
                 ? LoginCodeDestination.ForEmail(parsedEmail.Value) : LoginChannelErrors.Unavailable;

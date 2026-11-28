@@ -5,11 +5,9 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
@@ -47,10 +45,10 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
         return OperationLog.RunAsync<VersionResponse>(logger, timeProvider, "UpdatePlatformSettings", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var salesEmail = Email.Create(request.SalesEmail);
-            if (salesEmail.IsFailure) return FieldErrors.Validation("salesEmail", ValidationTexts.EmailInvalid);
-            var supportEmail = Email.Create(request.SupportEmail);
-            if (supportEmail.IsFailure) return FieldErrors.Validation("supportEmail", ValidationTexts.EmailInvalid);
+            var salesEmail = EmailInput.Parse(request.SalesEmail, "salesEmail");
+            if (salesEmail.IsFailure) return salesEmail.Error;
+            var supportEmail = EmailInput.Parse(request.SupportEmail, "supportEmail");
+            if (supportEmail.IsFailure) return supportEmail.Error;
             var result = await unitOfWork.ExecuteInTransactionAsync<Result<PlatformSettings>>(async ct =>
             {
                 var settings = await repository.GetForUpdateAsync(request.Version!.Value, ct);

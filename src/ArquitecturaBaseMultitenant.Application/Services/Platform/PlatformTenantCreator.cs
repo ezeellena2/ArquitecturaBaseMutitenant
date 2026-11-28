@@ -2,7 +2,6 @@ using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -11,7 +10,6 @@ using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
@@ -22,8 +20,8 @@ internal sealed class PlatformTenantCreator(ITenantRepository tenants, ICompanyR
     internal async Task<Result<CreatedPlatformTenantResponse>> CreateAsync(Guid id, Guid operatorId,
         CreatePlatformTenantRequest request, TenantSettings settings, string reason, CancellationToken ct)
     {
-        var ownerEmail = Email.Create(request.OwnerEmail);
-        if (ownerEmail.IsFailure) return FieldErrors.Validation("ownerEmail", ValidationTexts.EmailInvalid);
+        var ownerEmail = EmailInput.Parse(request.OwnerEmail, "ownerEmail");
+        if (ownerEmail.IsFailure) return ownerEmail.Error;
         if (await tenants.GetByIdAsync(id, ct) is not null) return TenantErrors.ProvisioningConflict;
         var allocated = await slugs.AllocateAsync(request.Name!.Trim(), id, ct);
         if (allocated.IsFailure) return allocated.Error;

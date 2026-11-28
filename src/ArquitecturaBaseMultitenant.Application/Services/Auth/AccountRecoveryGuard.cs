@@ -3,7 +3,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Phones;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -20,9 +19,8 @@ internal sealed class AccountRecoveryGuard(IUserLookup lookup, ILoginMethodRepos
     {
         if (!string.IsNullOrWhiteSpace(email))
         {
-            var parsedEmail = Email.Create(email);
-            return parsedEmail.IsFailure
-                ? FieldErrors.Validation("previousEmail", ValidationTexts.EmailInvalid)
+            var parsedEmail = EmailInput.Parse(email, "previousEmail");
+            return parsedEmail.IsFailure ? parsedEmail.Error
                 : Result.Success((LoginMethodType.Email, parsedEmail.Value.Value));
         }
         var parsed = phones.Parse(phone?.Country, phone?.Number, PhoneUsage.Mobile);

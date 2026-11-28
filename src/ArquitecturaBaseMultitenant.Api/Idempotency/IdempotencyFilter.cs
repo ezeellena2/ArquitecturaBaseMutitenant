@@ -298,9 +298,14 @@ public static class IdempotencyControllerExtensions
     public static Guid GetIdempotencyKey(this ControllerBase controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        return controller.HttpContext.Items.TryGetValue(IdempotencyFilter.KeyItemName, out var value)
+        if (controller.HttpContext.Items.TryGetValue(IdempotencyFilter.KeyItemName, out var value)
             && value is Guid key
-            ? key
-            : Guid.Empty;
+            && key != Guid.Empty)
+        {
+            return key;
+        }
+
+        throw new InvalidOperationException(
+            "Idempotency-Key was not validated for this request. Mark the action with [Idempotent].");
     }
 }

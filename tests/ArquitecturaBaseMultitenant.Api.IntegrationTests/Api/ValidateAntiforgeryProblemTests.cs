@@ -86,7 +86,7 @@ public sealed class ValidateAntiforgeryProblemTests
         var resource = new ResourceExecutingContext(action, [], []);
         var controller = new TestStubController { ControllerContext = new ControllerContext { HttpContext = http } };
 
-        Assert.Equal(Guid.Empty, controller.GetIdempotencyKey());
+        Assert.Throws<InvalidOperationException>(() => controller.GetIdempotencyKey());
         var observed = Guid.Empty;
         await new IdempotencyFilter(new StubStore(), new StubUser(), new StubTenant(), new StubSite())
             .OnResourceExecutionAsync(resource, () =>

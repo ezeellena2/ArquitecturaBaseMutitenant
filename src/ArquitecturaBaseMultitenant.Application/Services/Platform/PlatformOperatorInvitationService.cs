@@ -11,7 +11,6 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
@@ -50,8 +49,8 @@ internal sealed class PlatformOperatorInvitationService(
             if (permissions.IsFailure) return permissions.Error;
             // Lo pedido más lo que incluye (260): la invitación guarda lo que el operador va a poder hacer.
             var granted = Domain.Authorization.PlatformPermissions.Inclusions.WithIncluded(request.Permissions!);
-            var parsedEmail = Email.Create(request.Email);
-            if (parsedEmail.IsFailure) return FieldErrors.Validation("email", ValidationTexts.EmailInvalid);
+            var parsedEmail = EmailInput.Parse(request.Email, "email");
+            if (parsedEmail.IsFailure) return parsedEmail.Error;
             var email = parsedEmail.Value;
             return await unitOfWork.ExecuteInTransactionAsync<Result<PlatformOperatorInvitationResponse>>(async work =>
             {

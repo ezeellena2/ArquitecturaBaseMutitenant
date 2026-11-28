@@ -23,7 +23,7 @@
 - **Prefijo nuevo** (fuera de `/api`): se suma en `BackendPrefixes`, en `SpaHostingTests` y en el proxy de `vite.config.ts` ([guía](../guides/prefijo-de-backend.md), E1). `/swagger` y `/openapi` están en la lista y en el proxy solo en Development.
 - **Protocolo OpenIddict:** `ConnectController` expone `/connect/*` con `[AllowAnonymous]` para delegar la autenticación y los errores del protocolo a OpenIddict; lleva `[OwnProtocol]` y `[ApiExplorerSettings(IgnoreApi = true)]`. Sus verbos y rutas permanecen en `ExplicitRouteInventoryTests` y el controller en la lista cerrada de `AccessDeclarationTests`; no se mezclan con el contrato JSON de negocio de OpenAPI.
 - **Destinos del front:** las rutas de navegación se declaran sólo en `Application/Models/Auth/ReturnUrls.cs`; los parámetros se componen en el flujo que los usa. Los avisos usan `IPublicOrigin.Absolute(path)`, que conserva el origen configurado y el fallback relativo; las invitaciones siguen exigiendo origen. El catálogo no amplía los retornos autorizados de cada ingreso (`FrontendReturnUrlTests`).
-- Los controllers de protocolo siguen inyectando un servicio de Application. La excepción técnica cerrada del constructor permite además `OpenIdPrincipalFactory` e `IOptions<WebClientOptions>` solo en `ConnectController`, e `IAuthenticationSchemeProvider` solo en `ExternalLoginController`; `ControllerServiceRepositoryTests` rechaza cualquier otra dependencia directa. El inicio Google se valida con `ExternalLoginStartRequest` y su validador a través de `IExternalLoginService`; antiforgery sigue en el adaptador HTTP.
+- Los controllers de protocolo siguen inyectando un servicio de Application. La excepción técnica cerrada del constructor permite además `OpenIdPrincipalFactory` e `IOptions<WebClientOptions>` solo en `ConnectController`, `PendingDeletionCookie` solo en `ExternalLoginController` y `AccountDeletionCancelController`, e `IAuthenticationSchemeProvider` solo en `ExternalLoginController` y `AccountGoogleController`; `ControllerServiceRepositoryTests` rechaza cualquier otra dependencia directa (incluido `IAntiforgery`). El inicio Google se valida con `ExternalLoginStartRequest` y su validador a través de `IExternalLoginService`. La validación antiforgery en rutas con sesión por cookie o formularios se declara con `[ValidateAntiforgeryProblem]` (con `NoStore = true` cuando la respuesta no debe cachearse), que devuelve el `ProblemDetails` estándar de validación sobre `requestVerificationToken`; el único controller que recibe `[FromServices] IAntiforgery` es `GET /api/auth/external/google/antiforgery` para emitir el token. Las rutas `[Idempotent]` que necesitan el `Guid` de `Idempotency-Key` lo leen con `this.GetIdempotencyKey()` (que falla con `InvalidOperationException` si la acción no lleva `[Idempotent]`).
 - **Después de cambiar un contrato:** regenerar `docs/contracts/openapi.json` (lo hace el build) y avisar al front (`npm run contracts`).
 - **Ejemplos de una corrida real** (desde la E12, decisión del 2026-10-24):
   - toda respuesta que consume el front tiene ejemplos exportados de una corrida real, con sus estados y sus errores de negocio, junto con `openapi.json`;
@@ -40,6 +40,8 @@
 ## Prohibido
 - Recibir modelos de Application como body.
 - Lógica, EF o `try/catch` de negocio en un controller.
+- Validar `Email.Create`, instanciar `ValidationError` o construir `Error.*` a mano en controllers o `Api/Contracts` (la validación vive en Application y los errores salen de `<Entidad>Errors`).
+- Inyectar o validar `IAntiforgery` manualmente en controllers (usar `[ValidateAntiforgeryProblem]`; única excepción: `GET /api/auth/external/google/antiforgery` para emitir el token).
 - `Ok()` o `BadRequest()` a mano con un `Result`.
 - Minimal APIs de negocio.
 - Mapear la misma combinación verbo + ruta dos veces.
@@ -50,7 +52,7 @@
 - `Api/Controllers/Organization/RolesController.cs` y `Api/Contracts/Organization/*Role*` (E4)
 
 ## Lo verifica
-- `FormsContractExamplesCoverageTests` y `FormsContractExamplesTests` (E12, los ejemplos de una corrida real) · `ControllerInputContractTests` (E1), `ControllerServiceRepositoryTests` (E0), `MinimalApiRoutesTests` (E0), `ControllerOutputContractTests` (E7), `AccessDeclarationTests` (E3), `SecurityHeadersTests` (E9), `BrowserSecurityTests` (E9), `SensitiveToStringLoggingTests` (E1; los módulos y los `*HttpInput` desde la E12)
+- `FormsContractExamplesCoverageTests` y `FormsContractExamplesTests` (E12, los ejemplos de una corrida real) · `ControllerInputContractTests` (E1; además prohíbe `Email.Create`, `ValidationError`, `Error.*` y validación manual de `IAntiforgery` en `Api/Contracts` y controllers), `ControllerServiceRepositoryTests` (E0), `MinimalApiRoutesTests` (E0), `ControllerOutputContractTests` (E7), `AccessDeclarationTests` (E3), `SecurityHeadersTests` (E9), `BrowserSecurityTests` (E9), `SensitiveToStringLoggingTests` (E1; los módulos y los `*HttpInput` desde la E12)
 
 ## Detalle
 [backend.md §5 y §17](../architecture/backend.md#controller) · ADR 0002 · [errores técnicos del contrato](../features/contrato-http.md)
