@@ -6,8 +6,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Webhook;
@@ -49,19 +47,6 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
         catch (JsonException) { return WhatsAppErrors.InvalidPayload; }
     }
 
-    /// <summary>
-    /// Primero como celular, para que un celular argentino que Meta manda sin el 9 se complete a +549;
-    /// si no es celular (un fijo), se acepta igual como cualquier E.164 válido.
-    /// </summary>
-    private Result<PhoneNumber> ParsePhone(string raw)
-    {
-        var number = raw.StartsWith('+') ? raw : "+" + raw;
-        var mobile = phones.Parse(null, number, PhoneUsage.Mobile);
-        return mobile.IsFailure && mobile.Error.Code == PhoneErrors.NotMobileCode
-            ? phones.Parse(null, number, PhoneUsage.Any)
-            : mobile;
-    }
-
     private void ReadInboundMessages(string number, JsonElement value, List<WhatsAppWebhookMessage> messages)
     {
         if (!Array(value, "messages", out var inbound)) return;
@@ -74,7 +59,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 continue;
             }
             // Meta ya validó el número y admite líneas fijas con WhatsApp Business: aceptamos cualquier E.164 válido.
-            var sender = ParsePhone(from);
+            var sender = phones.Parse(null, from.StartsWith('+') ? from : "+" + from, PhoneUsage.Any);
             if (sender.IsFailure)
             {
                 LogItemSkipped(logger, "messages", sender.Error.Code);
@@ -114,7 +99,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 LogItemSkipped(logger, "smb_message_echoes", "missing_required_fields");
                 continue;
             }
-            var recipient = ParsePhone(to);
+            var recipient = phones.Parse(null, to.StartsWith('+') ? to : "+" + to, PhoneUsage.Any);
             if (recipient.IsFailure)
             {
                 LogItemSkipped(logger, "smb_message_echoes", recipient.Error.Code);
