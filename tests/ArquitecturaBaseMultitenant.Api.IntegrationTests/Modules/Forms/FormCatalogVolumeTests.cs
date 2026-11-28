@@ -1,9 +1,12 @@
 using System.Data.Common;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -16,13 +19,16 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// Volumen (E12, §11): un catálogo de 10.000 opciones. Listar, buscar, guardar una opción y exportar no traen todo para quedarse
 /// con poco: cada lectura de las opciones, con el recorrido secuencial apagado, usa un índice y devuelve a lo sumo una tanda
 /// (EXPLAIN ANALYZE, como <c>BrowserSessionAuthorizationTests</c>), y guardar una opción escribe y audita solo esa y sube la
-/// versión del catálogo.
+/// versión del catálogo. Desde la E13, lo mismo con 20 campos por opción al importar, exportar, guardar y leer el detalle con
+/// <c>presentationIssues</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormCatalogVolumeTests(ApiFactory factory)
 {
     private const string Catalogs = FormsTestData.Catalogs;
     private const int Options = FormCatalogLimits.MaxItems;
+    private const int Fields = FormCatalogLimits.MaxFields;
+    private const int SourceOptions = 50;
     private const int LargestRead = 1_000;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -39,13 +45,7 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
         var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Diez mil",
             [.. Enumerable.Range(1, Options).Select(index => ($"C{index:D5}", $"Opción {index:D5}"))]);
-        // Las estadísticas de la tabla, como las deja el autovacuum después de una carga grande.
-        await using (var connection = new NpgsqlConnection(factory.AdminConnectionString))
-        {
-            await connection.OpenAsync(Ct);
-            await using var analyze = new NpgsqlCommand("""ANALYZE tenant."FormCatalogItems" """, connection);
-            await analyze.ExecuteNonQueryAsync(Ct);
-        }
+        await AnalyzeAsync();
 
         // Listar: la primera página y la última.
         capture.Clear();
@@ -91,19 +91,221 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         await AssertBoundedAsync(tenantId, capture.Reads(), "exportar");
     }
 
+    /// <summary>
+    /// E13 (B10, «Volumen» de la spec): 10.000 opciones con 20 campos de todos los tipos, dos «De un catálogo», y un título en WhatsApp
+    /// que no entra en una de cada cien. Importar el archivo entero revisa de a tandas y aplica con un índice sin leer más que las
+    /// opciones del catálogo: reemplazar es atómico y decide sobre todas. Exportar lee de a tandas y subir lo exportado no da
+    /// diferencias. Importar con una celda cambiada y guardar una opción escriben y auditan solo esa (C3), y el detalle cuenta lo que
+    /// no entra y los valores de cada campo sin traer más de una tanda por lectura.
+    /// </summary>
+    [Fact]
+    public async Task Importing_exporting_saving_and_the_detail_of_ten_thousand_options_with_twenty_fields_never_read_them_all_at_once()
+    {
+        var capture = new ItemCommandCapture();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Campos " + Guid.NewGuid().ToString("N")[..8], Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        var source = await FormsTestData.CreateManualAsync(factory, tenantId, "Rubros",
+            [.. Enumerable.Range(1, SourceOptions).Select(index => ($"R{index:D2}", $"Rubro {index:D2}"))]);
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Proveedores",
+            [.. Enumerable.Range(1, Fields).Select(field => new FormCatalogFieldInput(null, $"f{field}", null, $"Campo {field:D2}",
+                TypeOf(field), TypeOf(field) == FormCatalogFieldType.Catalog ? source.Id : null, false, field == 1, null, null, null))],
+            [.. Enumerable.Range(1, Options).Select(index => ($"C{index:D5}", $"Opción {index:D5}"))]);
+        Guid FieldId(int field) => catalog.Fields.Single(saved => saved.Name == $"Campo {field:D2}").Id;
+        string Place(int field) => "field:" + FieldId(field).ToString("D");
+        var version = await PutAsync(client, catalog.Id, new
+        {
+            name = catalog.Name, isActive = true, version = catalog.Version,
+            presentation = new { title = new[] { "text", Place(1) }, description = new[] { Place(19), Place(14) } },
+        });
+        await AnalyzeAsync();
+
+        // Importar el archivo entero: cada opción recibe sus 20 valores, y cada uno es un cambio de la revisión.
+        var file = Csv(changedOption: null);
+        capture.Clear();
+        var preview = await PreviewAsync(client, catalog.Id, file, "proveedores.csv", version);
+        Assert.Equal((Options, 0, Options * Fields, 0, 0, 0), CountsOf(preview));
+        await AssertBoundedAsync(tenantId, capture.Reads(), "revisar el archivo");
+        capture.Clear();
+        version = await ApplyAsync(client, catalog.Id, file, "proveedores.csv", version, preview.GetProperty("sha256").GetString()!);
+        Assert.Equal(Options, capture.Writes().Count(IsItemUpdate));
+        await AssertBoundedAsync(tenantId, capture.Reads(), "aplicar el archivo", largest: Options);
+        await AnalyzeAsync();
+
+        // Exportar: todas, de a tandas, con sus 20 columnas; subirlo de vuelta no da diferencias.
+        capture.Clear();
+        byte[] exported;
+        using (var response = await client.GetAsync($"{Catalogs}/{catalog.Id}/export", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            exported = await response.Content.ReadAsByteArrayAsync(Ct);
+        }
+        Assert.True(capture.Reads().Count >= Options / LargestRead, "Exportar lee las opciones de a tandas.");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "exportar con campos");
+        capture.Clear();
+        Assert.Equal((Options, Options, 0, 0, 0, 0), CountsOf(await PreviewAsync(client, catalog.Id, exported, "Proveedores.xlsx", version)));
+        await AssertBoundedAsync(tenantId, capture.Reads(), "revisar lo exportado");
+
+        // Importar con una celda cambiada: escribe y audita solo esa opción.
+        var oneChanged = Csv(changedOption: 4_321);
+        capture.Clear();
+        var reviewed = await PreviewAsync(client, catalog.Id, oneChanged, "proveedores.csv", version);
+        Assert.Equal((Options, Options - 1, 1, 0, 0, 0), CountsOf(reviewed));
+        await AssertBoundedAsync(tenantId, capture.Reads(), "revisar una celda cambiada");
+        var auditsBefore = await ItemAuditsAsync(tenantId, catalog.Id);
+        capture.Clear();
+        version = await ApplyAsync(client, catalog.Id, oneChanged, "proveedores.csv", version, reviewed.GetProperty("sha256").GetString()!);
+        Assert.Single(capture.Writes(), IsItemUpdate);
+        Assert.Equal(auditsBefore + 1, await ItemAuditsAsync(tenantId, catalog.Id));
+        await AssertBoundedAsync(tenantId, capture.Reads(), "aplicar una celda cambiada", largest: Options);
+
+        // Guardar una opción con el delta de dos campos, uno único: escribe y audita solo esa.
+        var itemId = (await ReadAsync(client, $"{Catalogs}/{catalog.Id}/items?status=All&search=05555")).GetProperty("items")[0]
+            .GetProperty("id").GetGuid();
+        auditsBefore = await ItemAuditsAsync(tenantId, catalog.Id);
+        capture.Clear();
+        await PutAsync(client, catalog.Id, new
+        {
+            name = catalog.Name, isActive = true, version,
+            items = new[]
+            {
+                new
+                {
+                    itemId, code = "C05555", text = "Opción 05555", isActive = true,
+                    fields = new Dictionary<Guid, string> { [FieldId(1)] = "Marca X05555", [FieldId(2)] = "Valor guardado" },
+                },
+            },
+        });
+        Assert.Single(capture.Writes(), IsItemUpdate);
+        Assert.Equal(auditsBefore + 1, await ItemAuditsAsync(tenantId, catalog.Id));
+        await AssertBoundedAsync(tenantId, capture.Reads(), "guardar una opción con campos");
+
+        // El detalle: cuántas opciones activas no entran en WhatsApp, con sus ejemplos, y cuántas tienen valor en cada campo.
+        var hundredth = (await ReadAsync(client, $"{Catalogs}/{catalog.Id}/items?status=All&search=00100")).GetProperty("items")[0]
+            .GetProperty("id").GetGuid();
+        capture.Clear();
+        var detail = await ReadAsync(client, $"{Catalogs}/{catalog.Id}");
+        var issues = detail.GetProperty("presentationIssues");
+        Assert.Equal(Options / 100, issues.GetProperty("count").GetInt32());
+        Assert.Equal(FormCatalogLimits.PresentationExamples, issues.GetProperty("examples").GetArrayLength());
+        var example = issues.GetProperty("examples")[0];
+        Assert.Equal((hundredth, "Opción 00100 · Marca muy larga 00100", "TitleTooLong"), (example.GetProperty("itemId").GetGuid(),
+            example.GetProperty("text").GetString(), example.GetProperty("issue").GetString()));
+        Assert.All(detail.GetProperty("fields").EnumerateArray(), field => Assert.Equal(Options, field.GetProperty("valuesCount").GetInt32()));
+        Assert.True(capture.Reads().Count >= Options / LargestRead, "El detalle lee las opciones activas de a tandas.");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "el detalle con presentationIssues");
+    }
+
+    /// <summary>Seis de texto (el primero, único), cuatro enteros, tres decimales, tres fechas, dos de sí o no y dos de un catálogo.</summary>
+    private static FormCatalogFieldType TypeOf(int field) => field switch
+    {
+        <= 6 => FormCatalogFieldType.Text,
+        <= 10 => FormCatalogFieldType.WholeNumber,
+        <= 13 => FormCatalogFieldType.DecimalNumber,
+        <= 16 => FormCatalogFieldType.Date,
+        <= 18 => FormCatalogFieldType.YesNo,
+        _ => FormCatalogFieldType.Catalog,
+    };
+
+    /// <summary>
+    /// La celda de un campo en una opción, como se escribe en el archivo: el primero, una marca única que en una de cada cien deja el
+    /// título en más de 30; los números sin separadores, la fecha ISO, sí o no en inglés y la fuente por su código.
+    /// </summary>
+    private static string CellOf(int option, int field) => TypeOf(field) switch
+    {
+        FormCatalogFieldType.Text when field == 1 => option % 100 == 0 ? $"Marca muy larga {option:D5}" : $"Marca {option:D5}",
+        FormCatalogFieldType.Text => $"Valor {field} de {option}",
+        FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber => (option * field).ToString(CultureInfo.InvariantCulture),
+        FormCatalogFieldType.Date => new DateOnly(2026, 1, 1).AddDays((option + field) % 365).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        FormCatalogFieldType.YesNo => (option + field) % 2 == 0 ? bool.TrueString : bool.FalseString,
+        _ => $"R{((option + field) % SourceOptions) + 1:D2}",
+    };
+
+    /// <summary>El archivo entero, con el código, el texto y los 20 campos por su nombre; en <paramref name="changedOption"/>, otro valor.</summary>
+    private static byte[] Csv(int? changedOption)
+    {
+        var csv = new StringBuilder("Código;Texto");
+        for (var field = 1; field <= Fields; field++) csv.Append(CultureInfo.InvariantCulture, $";Campo {field:D2}");
+        for (var option = 1; option <= Options; option++)
+        {
+            csv.Append(CultureInfo.InvariantCulture, $"\r\nC{option:D5};Opción {option:D5}");
+            for (var field = 1; field <= Fields; field++)
+                csv.Append(';').Append(option == changedOption && field == 2 ? "Valor cambiado" : CellOf(option, field));
+        }
+        return Encoding.UTF8.GetBytes(csv.ToString());
+    }
+
+    private static (int RowsRead, int Unchanged, int Changed, int Added, int Deactivated, int Errors) CountsOf(JsonElement preview) => (
+        preview.GetProperty("rowsRead").GetInt32(), preview.GetProperty("unchanged").GetInt32(),
+        preview.GetProperty("changed").GetProperty("totalCount").GetInt32(), preview.GetProperty("added").GetProperty("totalCount").GetInt32(),
+        preview.GetProperty("deactivated").GetProperty("totalCount").GetInt32(), preview.GetProperty("errors").GetProperty("totalCount").GetInt32());
+
+    private static bool IsItemUpdate(CapturedCommand command) =>
+        command.Sql.Contains("UPDATE tenant.\"FormCatalogItems\"", StringComparison.Ordinal);
+
+    /// <summary>Revisar un archivo para reemplazar las opciones, con la versión que se leyó.</summary>
+    private static async Task<JsonElement> PreviewAsync(HttpClient client, Guid catalogId, byte[] file, string fileName, uint version)
+    {
+        using var form = ImportForm(file, fileName, version);
+        using var response = await client.PostAsync($"{Catalogs}/{catalogId}/imports/previews", form, Ct);
+        return await OkAsync(response, "revisar " + fileName);
+    }
+
+    /// <summary>Aplicar lo revisado: el mismo archivo con su SHA-256 y la clave de idempotencia.</summary>
+    private static async Task<uint> ApplyAsync(HttpClient client, Guid catalogId, byte[] file, string fileName, uint version, string sha256)
+    {
+        using var form = ImportForm(file, fileName, version);
+        form.Add(new StringContent(sha256), "sha256");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Catalogs}/{catalogId}/imports") { Content = form };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var response = await client.SendAsync(request, Ct);
+        return (await OkAsync(response, "aplicar " + fileName)).GetProperty("version").GetUInt32();
+    }
+
+    private static MultipartFormDataContent ImportForm(byte[] file, string fileName, uint version) => new()
+    {
+        { new ByteArrayContent(file), "file", fileName },
+        { new StringContent("Replace"), "mode" },
+        { new StringContent(version.ToString(CultureInfo.InvariantCulture)), "version" },
+    };
+
+    private static async Task<uint> PutAsync(HttpClient client, Guid catalogId, object body)
+    {
+        using var response = await client.PutAsJsonAsync($"{Catalogs}/{catalogId}", body, Ct);
+        return (await OkAsync(response, "guardar")).GetProperty("version").GetUInt32();
+    }
+
+    /// <summary>Las estadísticas de la tabla, como las deja el autovacuum después de una carga grande.</summary>
+    private async Task AnalyzeAsync()
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var analyze = new NpgsqlCommand("""ANALYZE tenant."FormCatalogItems" """, connection);
+        await analyze.ExecuteNonQueryAsync(Ct);
+    }
+
     private static async Task<JsonElement> ReadAsync(HttpClient client, string path)
     {
         using var response = await client.GetAsync(path, Ct);
+        return await OkAsync(response, path);
+    }
+
+    private static async Task<JsonElement> OkAsync(HttpResponseMessage response, string step)
+    {
         var body = await response.Content.ReadAsStringAsync(Ct);
-        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{path}: {(int)response.StatusCode} {body}");
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{step}: {(int)response.StatusCode} {body}");
         return JsonDocument.Parse(body).RootElement.Clone();
     }
 
     /// <summary>
     /// Cada lectura de las opciones, con el recorrido secuencial apagado y la organización en el alcance: sin <c>Seq Scan</c> sobre
-    /// la tabla y con a lo sumo una tanda de filas.
+    /// la tabla y con a lo sumo <paramref name="largest"/> filas, una tanda salvo donde se decide sobre todas.
     /// </summary>
-    private async Task AssertBoundedAsync(Guid tenantId, IReadOnlyList<CapturedCommand> reads, string step)
+    private async Task AssertBoundedAsync(Guid tenantId, IReadOnlyList<CapturedCommand> reads, string step, int largest = LargestRead)
     {
         Assert.NotEmpty(reads);
         await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
@@ -121,7 +323,7 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
             using var document = JsonDocument.Parse(plan);
             var root = document.RootElement[0].GetProperty("Plan");
             Assert.False(SequentialOnItems(root), $"{step}: recorre toda la tabla de opciones\n{read.Sql}");
-            Assert.True(root.GetProperty("Actual Rows").GetDouble() <= LargestRead, $"{step}: trae más de una tanda\n{read.Sql}");
+            Assert.True(root.GetProperty("Actual Rows").GetDouble() <= largest, $"{step}: trae más de {largest} filas\n{read.Sql}");
         }
     }
 

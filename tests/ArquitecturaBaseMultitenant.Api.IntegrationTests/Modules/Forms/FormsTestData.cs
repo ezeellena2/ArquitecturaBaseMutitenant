@@ -51,8 +51,12 @@ internal static class FormsTestData
     }
 
     /// <summary>Un catálogo a mano con sus opciones, guardado por el servicio con la organización en el alcance.</summary>
+    internal static Task<FormCatalogResponse> CreateManualAsync(ApiFactory factory, Guid tenantId, string name,
+        params (string Code, string Text)[] items) => CreateManualAsync(factory, tenantId, name, [], items);
+
+    /// <summary>Lo mismo con sus campos (E13), que nacen sin valores.</summary>
     internal static async Task<FormCatalogResponse> CreateManualAsync(ApiFactory factory, Guid tenantId, string name,
-        params (string Code, string Text)[] items)
+        IReadOnlyList<FormCatalogFieldInput> fields, IReadOnlyList<(string Code, string Text)> items)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -60,7 +64,7 @@ internal static class FormsTestData
         var created = await services.GetRequiredService<IFormCatalogService>().CreateAsync(new CreateFormCatalogRequest(name, null,
             FormCatalogSource.Manual, null,
             [.. items.Select((item, index) => new FormCatalogItemInput(null, $"n{index}", item.Code, item.Text, null, null, true))],
-            null, null, null), Ct);
+            null, null, null, fields), Ct);
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Code : null);
         return created.Value.Catalog;
     }
