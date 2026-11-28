@@ -259,7 +259,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
             Version = first.Version, Items = [Edit(items[0], new() { [plazo] = null })],
         }, ct)));
         var kept = (await ItemsAsync(tenantId, catalog.Id, ct))[0].Fields;
-        Assert.Equal([cuit, zona], kept.Keys.Order());
+        // Dos Guid v7 del mismo milisegundo no tienen un orden fijo: se comparan los dos ordenados.
+        Assert.Equal(new[] { cuit, zona }.Order(), kept.Keys.Order());
         Assert.Equal("20-123", kept[cuit].GetString());
         var detail = Value(await RunAsync(tenantId, service => service.GetAsync(catalog.Id, ct)));
         Assert.Equal([1, 0, 1], detail.Fields.Select(field => field.ValuesCount));
@@ -397,7 +398,8 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         Assert.Equal(["sort.column"], Assert.IsType<ValidationError>(unknown.Error).Errors.Keys);
         var removed = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
         {
-            Version = version, Fields = [.. catalog.Fields.Skip(1).Select(Keep)],
+            // Quitar un campo con valores se confirma (a3bbfae3): confirmado, el orden por ese campo es el que no sirve.
+            Version = version, Fields = [.. catalog.Fields.Skip(1).Select(Keep)], ConfirmedFieldRemovals = [ids["numero"]],
             Sort = new FormCatalogItemSortInput(ids["numero"].ToString(), false),
         }, ct));
         Assert.Equal(["sort.column"], Assert.IsType<ValidationError>(removed.Error).Errors.Keys);
