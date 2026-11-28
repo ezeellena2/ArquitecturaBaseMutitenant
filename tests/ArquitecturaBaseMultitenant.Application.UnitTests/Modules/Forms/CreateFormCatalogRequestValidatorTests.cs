@@ -26,6 +26,25 @@ public sealed class CreateFormCatalogRequestValidatorTests
         Assert.Equal([FormCatalogInputRules.Repeated], failure.Errors["items.3"]);
     }
 
+    /// <summary>
+    /// Más de 20 campos en el alta se cortan acá, con el texto de <c>Forms.Catalog.TooManyFields</c>, sin revisarlos uno por uno: el
+    /// servicio bloquea la fuente de cada uno, y un pedido así no llega a bloquear ninguna.
+    /// </summary>
+    [Fact]
+    public async Task More_than_twenty_fields_are_rejected_before_the_service_locks_their_sources()
+    {
+        var fields = Enumerable.Range(0, FormCatalogLimits.MaxFields + 1).Select(index => new FormCatalogFieldInput(null, $"n{index}", null,
+            "Campo", index == 0 ? null : FormCatalogFieldType.Catalog, Guid.NewGuid(), false, false, null, null, null)).ToList();
+
+        var failure = await ValidateAsync(Request([]) with { Fields = fields });
+        var fits = await ValidateAsync(Request([]) with { Fields = [.. fields.Skip(1)] });
+
+        Assert.NotNull(failure);
+        Assert.Equal(["fields"], failure.Errors.Keys);
+        Assert.Equal([FormCatalogInputRules.TooManyFields], failure.Errors["fields"]);
+        Assert.Null(fits);
+    }
+
     private static CreateFormCatalogRequest Request(IReadOnlyList<FormCatalogItemInput> items) =>
         new("Talles", null, FormCatalogSource.Manual, null, items, null, null, null);
 

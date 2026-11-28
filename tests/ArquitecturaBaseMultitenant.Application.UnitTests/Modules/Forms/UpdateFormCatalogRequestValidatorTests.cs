@@ -193,14 +193,26 @@ public sealed class UpdateFormCatalogRequestValidatorTests
         ], invalid.Errors.Keys.Order(StringComparer.Ordinal));
     }
 
-    /// <summary>Más de 20 campos no se revisan uno por uno: lo dice el dominio, con <c>Forms.Catalog.TooManyFields</c>.</summary>
+    /// <summary>
+    /// Más de 20 campos se cortan acá, sin revisarlos uno por uno, con el texto de <c>Forms.Catalog.TooManyFields</c>: el servicio
+    /// bloquea la fuente de cada campo antes de leer el catálogo, y un pedido con miles no llega a bloquear ninguna. Uno nulo o sin
+    /// tipo entre ellos tampoco llega al servicio (antes, un 500).
+    /// </summary>
     [Fact]
-    public async Task More_than_twenty_fields_are_left_to_the_domain_and_too_many_removals_are_rejected()
+    public async Task More_than_twenty_fields_are_rejected_before_the_service_and_too_many_removals_too()
     {
         Assert.Null(await ValidateAsync(Request() with
         {
-            Fields = [.. Enumerable.Range(0, FormCatalogLimits.MaxFields + 1).Select(_ => Field(null, null))],
+            Fields = [.. Enumerable.Range(0, FormCatalogLimits.MaxFields).Select(index => Field(null, $"n{index}"))],
         }));
+        var tooMany = await ValidateAsync(Request() with
+        {
+            Fields = [.. Enumerable.Range(0, 10_000).Select(index => Field(null, $"n{index}") with { Type = index == 0 ? null : FormCatalogFieldType.Catalog,
+                SourceCatalogId = Guid.NewGuid() })],
+        });
+        Assert.NotNull(tooMany);
+        Assert.Equal(["fields"], tooMany.Errors.Keys);
+        Assert.Equal([FormCatalogInputRules.TooManyFields], tooMany.Errors["fields"]);
 
         var invalid = await ValidateAsync(Request() with
         {

@@ -14,6 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Validation;
 internal static class FormCatalogInputRules
 {
     public static string TooMany => FormsTexts.Get("Forms.Validation.TooMany");
+    public static string TooManyFields => FormsTexts.Get(FormCatalogErrors.TooManyFieldsCode);
     public static string Repeated => FormsTexts.Get("Forms.Validation.Repeated");
 
     /// <summary>Una opción del pedido; en el alta todas son nuevas, con su id local y sin id del servidor.</summary>
@@ -35,7 +36,8 @@ internal static class FormCatalogInputRules
     /// <summary>
     /// Un campo de las opciones (E13): uno guardado con su id o uno nuevo con su id local, con nombre, tipo y sus dos reglas; la clave,
     /// si viene, con su forma, y el largo de un texto de 1 a 300. Que el tipo admita las reglas, la fuente y la clave repetida los
-    /// decide el dominio (<c>Forms.Catalog.FieldInvalid</c> y <c>FieldKeyDuplicate</c>), y más de 20, también (<c>TooManyFields</c>).
+    /// decide el dominio (<c>Forms.Catalog.FieldInvalid</c> y <c>FieldKeyDuplicate</c>). Más de 20 en el pedido se corta antes, en
+    /// <see cref="FewEnoughFields"/>: el servicio bloquea la fuente de cada campo, y un pedido así no llega a bloquear ninguna.
     /// </summary>
     public static void Field(InlineValidator<FormCatalogFieldInput> field)
     {
@@ -54,6 +56,12 @@ internal static class FormCatalogInputRules
         field.RuleFor(input => input.MaxLength).InclusiveBetween(1, FormsTextLimits.FieldTextLength).WithMessage(_ => FieldInvalid);
         field.RuleFor(input => input.SourceCatalogId).NotEqual(Guid.Empty).WithMessage(_ => FieldInvalid);
     }
+
+    /// <summary>
+    /// Hasta 20 campos activos en el pedido (<c>fields</c>, con el texto de <c>Forms.Catalog.TooManyFields</c>): con más, el pedido
+    /// no se revisa campo por campo ni llega al servicio, que bloquea la fuente de cada uno antes de leer el catálogo.
+    /// </summary>
+    public static bool FewEnoughFields(IReadOnlyList<FormCatalogFieldInput?>? fields) => fields is not { Count: > FormCatalogLimits.MaxFields };
 
     /// <summary>Qué va en WhatsApp (E13): el título y la descripción, cada uno con hasta 24 lugares; que existan lo decide el dominio.</summary>
     public static void Presentation(InlineValidator<FormCatalogPresentationInput> presentation)

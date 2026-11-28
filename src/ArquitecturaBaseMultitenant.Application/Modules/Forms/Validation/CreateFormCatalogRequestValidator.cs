@@ -25,6 +25,7 @@ internal sealed class CreateFormCatalogRequestValidator : AbstractValidator<Crea
             .ChildRules(item => FormCatalogInputRules.Item(item, created: true));
         RuleForEach(request => request.Items).Must((request, item, context) => !FormCatalogInputRules.IsRepeated(request.Items, item, context))
             .WithMessage(_ => FormCatalogInputRules.Repeated);
+        RuleFor(request => request.Fields).Must(FormCatalogInputRules.FewEnoughFields).WithMessage(_ => FormCatalogInputRules.TooManyFields);
         RuleForEach(request => request.Fields).NotNull().WithMessage(_ => ValidationTexts.Required).ChildRules(FormCatalogInputRules.Field)
             .When(request => request.Fields is not { Count: > FormCatalogLimits.MaxFields });
         RuleForEach(request => request.Fields).Must((request, field) => FormCatalogInputRules.IsOnceIn(request.Fields, field))

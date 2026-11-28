@@ -54,6 +54,7 @@ internal sealed class UpdateFormCatalogRequestValidator : AbstractValidator<Upda
         RuleFor(request => request.Sort)
             .Must((request, sort) => sort is null || (request.Moves is not { Count: > 0 } && request.DeleteItems is not { Count: > 0 }))
             .WithMessage(_ => FormsTexts.Get("Forms.Validation.SortCombined"));
+        RuleFor(request => request.Fields).Must(FormCatalogInputRules.FewEnoughFields).WithMessage(_ => FormCatalogInputRules.TooManyFields);
         RuleForEach(request => request.Fields).NotNull().WithMessage(_ => ValidationTexts.Required).ChildRules(FormCatalogInputRules.Field)
             .When(request => request.Fields is not { Count: > FormCatalogLimits.MaxFields });
         RuleForEach(request => request.Fields).Must((request, field) => FormCatalogInputRules.IsOnceIn(request.Fields, field))
