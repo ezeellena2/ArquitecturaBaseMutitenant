@@ -1,8 +1,8 @@
 # Formularios
 
-**Revisado:** 2026-11-27
+**Revisado:** 2026-11-28
 
-Módulo quitable `Forms`: una organización arma catálogos de opciones y, desde la E14, formularios que manda por WhatsApp. Hoy tiene solo los catálogos (E12, [spec](../plans/formularios/12-catalogos.md)). Es un módulo aparte de WhatsApp: se hablan por puertos neutrales del núcleo, y el núcleo nunca referencia `*.Modules.Forms`. Las reglas generales están en [AGENTS.md](../../AGENTS.md), [modulos](../rules/modulos.md) y [modulos-habilitados](../rules/modulos-habilitados.md); las decisiones de producto, en la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md).
+Módulo quitable `Forms`: una organización arma catálogos de opciones y, desde la E14, formularios que manda por WhatsApp. Hoy tiene solo los catálogos (E12, [spec](../plans/formularios/12-catalogos.md)) y sus campos (E13, [spec](../plans/formularios/13-campos.md)). Es un módulo aparte de WhatsApp: se hablan por puertos neutrales del núcleo, y el núcleo nunca referencia `*.Modules.Forms`. Las reglas generales están en [AGENTS.md](../../AGENTS.md), [modulos](../rules/modulos.md) y [modulos-habilitados](../rules/modulos-habilitados.md); las decisiones de producto, en la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md).
 
 ## Catálogos
 
@@ -18,7 +18,19 @@ Módulo quitable `Forms`: una organización arma catálogos de opciones y, desde
 - **Asistente:** `catalogoptions.edit@1` prepara cambiar las opciones de un catálogo a mano activo, y la persona confirma en el editor ([ADR 0068](../decisions/0068-acciones-del-asistente.md)). Queda registrada y sin ofrecer hasta que se califique.
 - **Datos personales:** el nombre del perfil de WhatsApp se guarda cifrado en el mensaje, y un contacto sin nombre toma el de su perfil una sola vez (C14). `FormsPersonalDataPurgeTests` dice quién purga cada tabla de Formularios.
 
-En el front, las pantallas están en `src/modules/forms` (listado, editor, modal de opciones, importar, filtros y la propuesta del asistente), aportadas por `registration.ts` al panel «Gestión de formularios».
+## Campos de un catálogo
+
+- **Solo en los catálogos a mano:** hasta 20 campos activos (`FormCatalogField.MaxActive`) y 100 guardados entre activos y quitados; quitar uno libera su lugar y conserva sus valores, sin reactivarse desde la pantalla. Cada campo tiene identidad estable, nombre, clave (nace del nombre y queda fija al guardar), tipo, reglas, posición y estado. Se arman en el modal «Campos de …» y se guardan con el `PUT` del catálogo, con su versión; `fieldIdentityMap` devuelve el `id` de cada campo nuevo.
+- **Tipos y reglas:** Texto (largo de 1 a 300), Número entero, Número con decimales, Fecha (con mínimo y máximo), Sí/No y «De un catálogo», que toma los valores de otro catálogo a mano activo de la misma organización (una fuente ajena se rechaza igual que una inventada). Obligatorio y Único se comprueban sobre las opciones activas, y un campo nace opcional.
+- **Cambiar el tipo o las reglas** valida todas las opciones bajo el bloqueo del catálogo (`FormCatalogFieldChangePolicy`); un error revierte todo y llega por fila. Al convertir a número o fecha se lee con la cultura del pedido, y lo ambiguo no convierte.
+- **Valores:** van en `FieldValuesJson` (jsonb, GIN `jsonb_path_ops`), canónicos y limpios como cualquier texto que entra. En el `PUT`, `items[i].fields` es un delta: ausente conserva y `null` limpia; la importación manda todos los campos activos de la fila. Un valor «De un catálogo» guarda la identidad de la opción fuente: uno nuevo exige una activa, y el que apunta a una dada de baja se conserva. Una opción que es valor de otro catálogo no se borra (`ItemInUse` con `uses: options`), y un catálogo fuente de campos activos no se da de baja (`Forms.Catalog.SourceInUse`).
+- **Ordenar por un campo** activo y guardado (`sort.column` = su `id`): cada tipo compara en el suyo, con los vacíos al final.
+- **Archivos:** pegar, importar, exportar y la plantilla (que se pide con `catalogId`) suman una columna por campo, reconocida por el nombre o por la clave; una fuente se acepta por identidad, código o texto único. Exportar y reimportar no da diferencias.
+- **Qué se ve en WhatsApp:** `presentation` arma el título (30) y la descripción (300) de cada opción con lugares (`text`, `code`, `value`, `detail` y `field:<id>`), unidos con « · ». El detalle trae `presentationIssues` (cuántas opciones no entran, con ejemplos) y cada opción su `presentationIssue`; guardar avisa y no frena. Lo arma `FormCatalogPresentationBuilder`.
+- **Lectura por ids:** `GET {id}/items?ids=…` trae hasta 100 opciones nombradas, en su orden; el front pide así las opciones de una fuente, de a 100 y juntas por fuente.
+- **Asistente:** `catalogoptions.edit@1` toma los campos activos del catálogo destino como dato, sin versión nueva, y la propuesta suma una columna por campo.
+
+En el front, las pantallas están en `src/modules/forms` (listado, editor, modal de opciones, modal de campos, «En WhatsApp», «Columnas», importar, filtros y la propuesta del asistente), aportadas por `registration.ts` al panel «Gestión de formularios».
 
 ## Carpetas
 
@@ -36,8 +48,8 @@ En el front, las pantallas están en `src/modules/forms` (listado, editor, modal
 
 ## Lo verifica
 
-- Domain: `FormCatalogTests`, `FormCatalogItemTests` y `FormOptionTitleTests` (el corte de 30).
-- Application: `CreateFormCatalogRequestValidatorTests`, `UpdateFormCatalogRequestValidatorTests`, `FormCatalogFiltersPolicyTests`, `FormCatalogImportPolicyTests`, `FormCatalogPositionEditorTests`, `FormCatalogPreviewBuilderTests` y `FormCatalogActionSourceTests`.
-- API: `FormCatalogServiceTests`, `FormCatalogConcurrencyTests`, `FormCatalogImportServiceTests`, `FormCatalogSpreadsheetTests`, `FormCatalogIsolationTests`, `FormCatalogPermissionTests`, `FormCatalogPermissionUpgradeTests`, `FormCatalogPersistenceTests`, `FormCatalogVolumeTests` (10.000 opciones, con `EXPLAIN`), `FormCatalogsMigrationTests`, `FormWorkLeaseTests`, `FormCatalogFileSlotTests`, `FormsModuleOffKeepsDataTests`, `RouteIsolationMatrixTests` y `FormsContractExamplesTests`, que graba `docs/contracts/examples/forms.json`.
+- Domain: `FormCatalogTests`, `FormCatalogItemTests`, `FormCatalogFieldTests` y `FormOptionTitleTests` (el corte de 30).
+- Application: `CreateFormCatalogRequestValidatorTests`, `UpdateFormCatalogRequestValidatorTests`, `FormCatalogFiltersPolicyTests`, `FormCatalogImportPolicyTests`, `FormCatalogPositionEditorTests`, `FormCatalogPreviewBuilderTests`, `FormCatalogFieldValuePolicyTests`, `FormCatalogFieldChangePolicyTests`, `FormCatalogPresentationBuilderTests` y `FormCatalogActionSourceTests`.
+- API: `FormCatalogServiceTests`, `FormCatalogConcurrencyTests`, `FormCatalogImportServiceTests`, `FormCatalogSpreadsheetTests`, `FormCatalogIsolationTests`, `FormCatalogPermissionTests`, `FormCatalogPermissionUpgradeTests`, `FormCatalogPersistenceTests`, `FormCatalogVolumeTests` (10.000 opciones, también con 20 campos, con `EXPLAIN`), `FormCatalogsMigrationTests`, `FormWorkLeaseTests`, `FormCatalogFileSlotTests`, `FormsModuleOffKeepsDataTests`, `RouteIsolationMatrixTests` y `FormsContractExamplesTests`, que graba `docs/contracts/examples/forms.json`.
 - Arquitectura: `FormsContractExamplesCoverageTests`, `FormsPersonalDataPurgeTests`, `ModuleControllersTests`, `ApplicationServicesTests` y `VersionedContractTests` de Forms.
 - Front: los tests de `src/modules/forms` (páginas, `lib/` y `registration`) y `contracts:check`, que valida cada ejemplo de `forms.json` contra `openapi.json`.

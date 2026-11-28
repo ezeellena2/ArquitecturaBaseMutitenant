@@ -265,3 +265,11 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
   - suspender a alguien con chats tomados.
 - **A mano:** un eco real desde la app del celular, cuando haya un número en coexistencia (la I1 de la 10). El ingreso con Google lo cubren los tests de integración.
 - **Para la I1 de la 10:** el eco real de la B10; los ajustes de despliegue están en la B7 de su [plan](plans/2026-10-16-etapa-10-despliegue.md).
+
+## Verificación de la etapa 13-campos
+
+Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). Viene del plan, que se retiró con el código listo del 2026-11-28; la spec es la [de la E13](plans/formularios/13-campos.md).
+
+- **E2E real:** los casos de «Cómo se cierra» de la spec, sumados a `F/scripts/test-e2e-real-forms.mjs` [E12].
+- **Recorrido:** `campos-de-un-catalogo`, sumado a `F/scripts/recorrido-usuario-forms.mjs` [E12].
+- **Galería** (`F/scripts/capturas/etapa-13.json`), a 1440, 390 y 320: los ocho tableros de la etapa y el diálogo de importar con las columnas de los campos al lado de `FRM-Catalogo-Importar`.

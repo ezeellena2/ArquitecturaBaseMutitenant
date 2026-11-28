@@ -1,6 +1,6 @@
 # E13 · Campos de los catálogos (spec)
 
-**Estado:** pendiente · spec de la etapa 13 del bloque (decisiones 34, 78, 105, 111, 125 y 130), con el [formato](plantilla.md) de las etapas. Es la parte de catálogo de lo que ArquitecturaBase llama E2, programado allá con un review de 39 puntos: los campos, sus valores, las columnas al importar y qué se ve en WhatsApp, con la vista previa del catálogo. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E12.
+**Estado:** cerrado · se cerró el 2026-11-28 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-13-campos). Era la etapa 13 del bloque (decisiones 34, 78, 105, 111, 125 y 130): la parte de catálogo de lo que ArquitecturaBase llama E2, con los campos, sus valores, las columnas al importar y qué se ve en WhatsApp, con la vista previa del catálogo. Lo que vale hoy está en [Formularios](../../features/formularios.md#campos-de-un-catálogo); su plan se retiró al cerrar y queda en la historia de git.
 
 ## Qué leer
 
@@ -218,10 +218,43 @@ Cada punto lleva su test, escrito durante la etapa:
 
 ## Cómo se cierra
 
-La revisión, con su lista de control; el recorrido, en la prueba integral. No hay prueba con Meta, porque la etapa no manda nada por WhatsApp. El recorrido prueba:
+Código listo el 2026-11-28, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Falta la verificación: el contrato, el E2E real, la galería y el recorrido, con lo que dice la [sección del backlog](../../backlog.md#verificación-de-la-etapa-13-campos). No hay prueba con Meta, porque la etapa no manda nada por WhatsApp. El recorrido prueba:
 1. un catálogo «Proveedores» con CUIT, Zona (elegir del catálogo «Zonas») y Plazo de pago, cargados importando una planilla, y exportado de nuevo sin diferencias;
 2. la presentación con el CUIT en la descripción, vista en el teléfono al costado;
 3. dar de baja una zona: «Proveedores» se sigue guardando, importando y exportando, con el valor que tenía.
+
+| Qué | Resultado |
+| --- | --- |
+| Build del back | 0 errores y 0 advertencias |
+| Tests del back | 4627 de 4633; las 6 fallas (los textos de error con variables, el árbol de la fuente del asistente, las dependencias de un servicio, el formato a mano y dos tests del delta y del orden por un campo) las arreglaron los arreglos del back |
+| Front | build y lint sin errores (11 advertencias de antes, en archivos que la etapa no tocó); 4319 de 4325, dos por tiempo que pasaron solas, y las 4 fallas y `catalogLimits.test.ts`, que no cargaba, las arreglaron los arreglos del front |
+| Contrato | `contracts:check` con 115 ejemplos |
+| Detectores | `conformidad` en 0 (16 commits del back y 6 del front); `realinear-docs` (`Application/Common/Tenancy`) y `estado-docs` (`plataforma.md`), con un hallazgo cada uno ajeno a la etapa, en 0 con el cierre |
+| Revisión | 10 revisores y los tests enteros, 31 hallazgos (2 repetidos juntados): en el back, 14 arreglados y 4 descartados, en 11 commits; en el front, 13 arreglados, en 8 commits |
+| Última revisión | sin hallazgos que arreglar ni que mandar al backlog |
+
+La revisión no dejó nada para el backlog.
+
+### Lo que deja
+
+- **Datos:** `FormCatalogField` (hasta 20 activos y 100 guardados), `FormCatalogFieldType` (`Text`, `WholeNumber`, `DecimalNumber`, `Date`, `YesNo` y `Catalog`), `FormCatalogPresentation` y `FormCatalogPresentationIssue`; las columnas `FieldsJson` y `Presentation` de `FormCatalogs`, y `FieldValuesJson` de `FormCatalogItems`, con su GIN `jsonb_path_ops` (migración `20261128085938_FormCatalogFields`).
+- **Helpers:** `FormCatalogFieldEditor`, `FormCatalogFieldValuePolicy`, `FormCatalogFieldChangePolicy`, `FormCatalogFieldOptionPolicy` y `FormCatalogPresentationBuilder`; el resolver, la política, el exportador y el servicio de importación de la E12 con las columnas de los campos.
+- **Contrato:** `fields[]` con su `id` y su `key`, `presentation` con los lugares `text`, `code`, `value`, `detail` y `field:<id>`, `presentationIssues` del detalle y `presentationIssue` de cada opción, `fieldIdentityMap`, el filtro `ids` de las opciones (hasta 100), `catalogId` de la plantilla, `uses: options` de `ItemInUse`, `Forms.Catalog.SourceInUse` y los errores de los campos.
+- **Front:** `CatalogFieldsDialog` (con `useCatalogFieldsDialog`, `CatalogFieldsList` y `CatalogFieldForm`), `CatalogCombo`, `PresentationEditor` y `ColumnsMenu`; las columnas de los campos en `ImportDialog` y `PasteGrid`, y la columna de cada campo en la propuesta de `catalogoptions.edit@1`.
+- **Para la E14:** nada usa todavía un campo; la presentación propia de una pregunta, el sellado al responder y no poder quitar un campo que usa un formulario le tocan a ella, y `ItemInUse.uses` suma su motivo. El papel «Filtro» de un campo va en la E16.
+- **Pruebas:** `FormCatalogVolumeTests` suma 10.000 opciones con 20 campos, con `EXPLAIN`; `FormCatalogFieldTests`, `FormCatalogFieldValuePolicyTests`, `FormCatalogFieldChangePolicyTests` y `FormCatalogPresentationBuilderTests`, y los ejemplos nuevos de `forms.json`.
+
+### Cambios al contrato
+
+- **`sort.column` del `PUT`** es texto: `Text`, `Code` (sin distinguir mayúsculas) o el `id` de un campo activo guardado, así la versión anterior del front sigue mandando lo mismo (0060). Que el campo exista, esté activo y esté guardado se comprueba bajo el bloqueo (K0, K1).
+- **Nombres:** en el contrato, `FormCatalogFieldDetail`, `FormCatalogPresentationDetail`, `FormCatalogPresentationIssues`, `FormCatalogFieldIdentity`, `FormCatalogFieldHttpInput` y `FormCatalogPresentationHttpInput`, para no chocar con las clases del dominio (K1).
+- **Valores:** `fields` de una opción y su delta son un mapa del `id` del campo a texto o booleano; en el delta, ausente conserva y `null` limpia (K1).
+- **Topes:** `fields` del detalle trae hasta 100, entre activos y quitados (`MaxStoredFields`); cada lugar de la presentación, hasta 24; `ids`, hasta 100; `invalidRows`, hasta 50 (K1).
+- **`ItemInUse`** suma `uses: options`, la primera vez que algo lo produce, con su frase entera en lugar del texto genérico (K0, B6).
+- **`docs/contracts/examples/forms.json`:** ejemplos nuevos de `GET {id}` y `GET {id}/items` con campos, `presentationIssues` y `presentationIssue`, el filtro `ids` (200, y 400 en `ids` con 101 o con un id nulo) y un `PUT` 200 con `field:<id>` en la presentación. `ids=` vacío lo frena el binding con 400 `Request.Invalid`, como cualquier parámetro que no se puede leer. `openapi.json` no cambia con la B9 (B9).
+- **`POST` y `PUT` de `/api/organization/forms/catalogs` con más de 20 campos:** 400 `Validation.Failed` con `errors.fields` = [texto de `Forms.Catalog.TooManyFields`], antes 400 `Forms.Catalog.TooManyFields`. El código sigue en el contrato para más de 100 campos guardados (revisión).
+- **El `detail` de `Forms.Catalog.FieldKeyDuplicate`, `FieldRemovalNotConfirmed`, `FieldTypeNotConvertible`, `FieldValuesIncompatible`, `FieldValuesMissing` y `FieldValueDuplicate`** es un texto sin variables (por ejemplo «Ya la usa otro campo.»); la frase con el nombre, la cantidad o la opción va en su clave propia. El mensaje de `errors[path]` no cambió (revisión).
+- **Los valores de texto de `items[].fields` llegan limpios:** recorte, NFC, sin controles ni invisibles peligrosos, por la API y en cada celda de un archivo. Uno que queda vacío pasa a `""`, y un sí/no o un `null` quedan como vinieron. Los schemas del OpenAPI no cambian, solo los textos de los ejemplos (revisión).
 
 ## Requisitos previos
 

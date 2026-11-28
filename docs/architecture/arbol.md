@@ -90,6 +90,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Formatting/  presentación unificada del lado del back (backend.md §18)
 │   │   │   ├── Logging/
 │   │   │   ├── Pagination/
+│   │   │   ├── Tenancy/  la parte activa de un dato compartido, leída del contexto
 │   │   │   ├── Text/
 │   │   │   └── Validation/
 │   │   ├── Configuration/
