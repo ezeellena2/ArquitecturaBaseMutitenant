@@ -530,12 +530,26 @@ internal sealed class FormCatalogActionSource(
     // numéricos. «De un catálogo» es un registro, que el modelo escribe como texto y resuelve el servidor.
     private static AssistantActionField FieldInput(FormCatalogField field) => field.Type switch
     {
-        FormCatalogFieldType.Text => new() { Name = field.Key, Type = AssistantActionFieldType.Text,
-            MaxLength = field.MaxLength ?? FormsTextLimits.FieldTextLength },
-        FormCatalogFieldType.WholeNumber => new() { Name = field.Key, Type = AssistantActionFieldType.WholeNumber,
-            Minimum = Bound(field.Min), Maximum = Bound(field.Max) },
-        FormCatalogFieldType.DecimalNumber => new() { Name = field.Key, Type = AssistantActionFieldType.DecimalNumber,
-            Minimum = Bound(field.Min), Maximum = Bound(field.Max) },
+        FormCatalogFieldType.Text => new()
+        {
+            Name = field.Key,
+            Type = AssistantActionFieldType.Text,
+            MaxLength = field.MaxLength ?? FormsTextLimits.FieldTextLength
+        },
+        FormCatalogFieldType.WholeNumber => new()
+        {
+            Name = field.Key,
+            Type = AssistantActionFieldType.WholeNumber,
+            Minimum = Bound(field.Min),
+            Maximum = Bound(field.Max)
+        },
+        FormCatalogFieldType.DecimalNumber => new()
+        {
+            Name = field.Key,
+            Type = AssistantActionFieldType.DecimalNumber,
+            Minimum = Bound(field.Min),
+            Maximum = Bound(field.Max)
+        },
         FormCatalogFieldType.Date => new() { Name = field.Key, Type = AssistantActionFieldType.Date },
         FormCatalogFieldType.YesNo => new() { Name = field.Key, Type = AssistantActionFieldType.Boolean },
         _ => new() { Name = field.Key, Type = AssistantActionFieldType.Record },

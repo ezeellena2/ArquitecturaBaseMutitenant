@@ -217,8 +217,11 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
         Assert.Equal(2, rows.Count);
         var again = Value(await RunAsync(organization, service => service.PreviewAsync(new FormCatalogImportPreviewRequest
         {
-            CatalogId = created.Id, FileName = "Proveedores.xlsx", Content = new MemoryStream(workbook.ToArray()),
-            Mode = FormCatalogImportMode.Replace, Version = version,
+            CatalogId = created.Id,
+            FileName = "Proveedores.xlsx",
+            Content = new MemoryStream(workbook.ToArray()),
+            Mode = FormCatalogImportMode.Replace,
+            Version = version,
         }, Ct)));
         Assert.Equal((2, 2, 0, 0), (again.RowsRead, again.Unchanged, again.Changed.TotalCount, again.Errors.TotalCount));
     }
@@ -268,7 +271,11 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
     {
         var preview = Value(await RunAsync(organization, service => service.PreviewAsync(new FormCatalogImportPreviewRequest
         {
-            CatalogId = catalogId, FileName = "pegado.csv", Content = new MemoryStream(csv), Mode = mode, Version = version,
+            CatalogId = catalogId,
+            FileName = "pegado.csv",
+            Content = new MemoryStream(csv),
+            Mode = mode,
+            Version = version,
         }, Ct)));
         Assert.False(preview.ConfirmDeactivations);
         return Value(await RunAsync(organization, service => service.ApplyAsync(new ApplyFormCatalogImportRequest(catalogId, "pegado.csv",
@@ -277,7 +284,11 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
 
     private static FormCatalogImportPreviewRequest Preview(FormCatalogResponse catalog, byte[] csv, FormCatalogImportMode mode) => new()
     {
-        CatalogId = catalog.Id, FileName = "pegado.csv", Content = new MemoryStream(csv), Mode = mode, Version = catalog.Version,
+        CatalogId = catalog.Id,
+        FileName = "pegado.csv",
+        Content = new MemoryStream(csv),
+        Mode = mode,
+        Version = catalog.Version,
     };
 
     private static ApplyFormCatalogImportRequest Apply(FormCatalogResponse catalog, byte[] csv, FormCatalogImportMode mode, string sha256) =>
