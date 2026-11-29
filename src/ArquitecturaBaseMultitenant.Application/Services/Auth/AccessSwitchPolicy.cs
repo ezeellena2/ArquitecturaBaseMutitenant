@@ -1,12 +1,26 @@
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 
-/// <summary>Selecciona una organización solo desde las membresías de la cuenta.</summary>
+/// <summary>Selecciona una organización solo desde las membresías de la cuenta y separa cuentas operadoras de accesos públicos.</summary>
 internal static class AccessSwitchPolicy
 {
+    /// <summary>
+    /// ADR 0042: una cuenta operadora sólo entra a Plataforma y una cuenta común nunca entra a Plataforma.
+    /// Devuelve el error correspondiente o <see langword="null"/> cuando el acceso pedido coincide con la cuenta.
+    /// </summary>
+    public static Error? CheckOperatorAccess(bool isPlatformOperator, Access? requestedAccess)
+    {
+        if (isPlatformOperator && requestedAccess != Access.Platform)
+            return AccessErrors.PlatformOnly;
+        if (!isPlatformOperator && requestedAccess == Access.Platform)
+            return AccessErrors.Wrong;
+        return null;
+    }
+
     public static Result<Guid> SelectBusinessTenant(IReadOnlyList<UserTenantAccessRow> memberships,
         Guid? requestedTenantId, Guid? lastBusinessTenantId)
     {

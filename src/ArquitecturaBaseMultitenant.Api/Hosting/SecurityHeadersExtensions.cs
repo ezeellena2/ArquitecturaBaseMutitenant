@@ -29,8 +29,22 @@ internal static partial class SecurityHeadersExtensions
         ("object-src", ["'none'"]),
     ];
 
+    private const string PermissionsPolicy =
+        "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
+
     /// <summary>Las únicas directivas que un módulo puede ampliar.</summary>
     internal static readonly string[] ModuleDirectives = ["script-src", "frame-src", "connect-src"];
+
+    public static IServiceCollection AddSecurityHeaders(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.AddHsts(options =>
+        {
+            options.MaxAge = TimeSpan.FromDays(365);
+            options.IncludeSubDomains = true;
+        });
+        return services;
+    }
 
     public static WebApplication UseSecurityHeaders(this WebApplication app)
     {
@@ -48,6 +62,7 @@ internal static partial class SecurityHeadersExtensions
                 var headers = request.Response.Headers;
                 headers.XContentTypeOptions = "nosniff";
                 headers["Referrer-Policy"] = "no-referrer";
+                headers["Permissions-Policy"] = PermissionsPolicy;
                 headers.ContentSecurityPolicy = policies.For(request);
 
                 return Task.CompletedTask;

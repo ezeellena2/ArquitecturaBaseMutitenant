@@ -25,18 +25,21 @@ public sealed class RealLoginRateLimitTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData("api/auth/login-code", RateLimitProfile.LoginCode)]
-    [InlineData("api/auth/login-code/verify", RateLimitProfile.LoginVerify)]
-    [InlineData("api/auth/signup", RateLimitProfile.LoginCode)]
-    [InlineData("api/auth/signup/verify", RateLimitProfile.LoginVerify)]
-    [InlineData("api/account-recovery/preview", RateLimitProfile.LoginCode)]
-    public void Real_login_routes_declare_their_rate_limit_profile(string path, RateLimitProfile profile)
+    [InlineData("api/auth/login-code", "POST", RateLimitProfile.LoginCode)]
+    [InlineData("api/auth/login-code/verify", "POST", RateLimitProfile.LoginVerify)]
+    [InlineData("api/auth/signup", "POST", RateLimitProfile.LoginCode)]
+    [InlineData("api/auth/signup/verify", "POST", RateLimitProfile.LoginVerify)]
+    [InlineData("api/account-recovery/preview", "POST", RateLimitProfile.LoginCode)]
+    [InlineData("api/auth/platform-factor/verify", "POST", RateLimitProfile.LoginVerify)]
+    [InlineData("api/platform/reauthentication", "POST", RateLimitProfile.LoginVerify)]
+    [InlineData("webhooks/whatsapp", "GET", RateLimitProfile.LoginVerify)]
+    public void Real_login_routes_declare_their_rate_limit_profile(string path, string method, RateLimitProfile profile)
     {
         using var client = factory.CreateClient();
         var endpoint = Assert.Single(factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>(),
             candidate => candidate.RoutePattern.RawText == path &&
-                candidate.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
+                candidate.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains(method) == true);
 
         Assert.Equal(profile, endpoint.Metadata.GetMetadata<RateLimitAttribute>()?.Profile);
     }

@@ -33,6 +33,9 @@ public sealed class SecurityHeadersTests(ApiFactory factory)
         Assert.Equal(status, response.StatusCode);
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
         Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+        Assert.Equal(
+            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+            Assert.Single(response.Headers.GetValues("Permissions-Policy")));
         var policy = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
         Assert.Contains("default-src 'self'", policy, StringComparison.Ordinal);
         Assert.Contains("connect-src 'self'", policy, StringComparison.Ordinal);
@@ -44,6 +47,24 @@ public sealed class SecurityHeadersTests(ApiFactory factory)
             source.StartsWith("'unsafe-", StringComparison.Ordinal) || source is "*" or "data:" or "https:" or "http:");
         Assert.Equal(["style-src"], Names(policy).Where(name => Directive(policy, name).Contains("'unsafe-inline'")));
         Assert.Equal(["'none'"], Directive(policy, "object-src"));
+    }
+
+    [Fact]
+    public async Task Https_responses_outside_development_include_one_year_hsts_with_subdomains()
+    {
+        using var client = CreateClient(factory, "https://example.test");
+        using var response = await client.GetAsync("/alive", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("max-age=31536000; includeSubDomains",
+            Assert.Single(response.Headers.GetValues("Strict-Transport-Security")));
+
+        await using var development = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        using var devClient = CreateClient(development, "https://example.test");
+        using var devResponse = await devClient.GetAsync("/alive", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, devResponse.StatusCode);
+        Assert.False(devResponse.Headers.Contains("Strict-Transport-Security"));
     }
 
     [Fact]

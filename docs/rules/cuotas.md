@@ -11,7 +11,7 @@
    - `assistantQuickQuery` en `quick`;
    - `assistantConversation` al crear una conversación y en cada turno;
    - `assistantNewKey`, con un filtro del módulo, solo cuando llega una clave nueva;
-   - `whatsAppWebhook` en el webhook.
+   - `whatsAppWebhook` en el POST del webhook. El GET, que compara el token de verificación, cuenta en `loginVerify`, como verificar el segundo factor y reautenticarse en Plataforma.
 3. **Un error propio.** Una ruta que conserva su código implementa `IRateLimitRejection` en su metadata, como el webhook de un módulo.
 4. **La admisión.** `IRateLimitService.AdmitAsync` lee las cuotas guardadas desde la caché compartida; mientras no hay configuración, usa las de arranque. Un solo script de Redis admite el pedido y suma únicamente si todas sus cuotas tienen lugar, así un rechazo no gasta las demás.
    - Las ventanas son fijas UTC.

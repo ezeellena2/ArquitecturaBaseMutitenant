@@ -6,7 +6,6 @@ using ArquitecturaBaseMultitenant.Application.Services.Identity;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
-using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Services.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
@@ -56,8 +55,8 @@ internal sealed class LoginVerifier(
         var account = await accounts.ReadAsync(userId.Value, cancellationToken);
         if (account is null || account.Status is UserStatus.Suspended or UserStatus.Deleted)
             return Fail(destination, userId, AccountErrors.Suspended);
-        if (account.IsPlatformOperator && selection?.Access != Access.Platform)
-            return Fail(destination, userId, AccessErrors.PlatformOnly);
+        if (AccessSwitchPolicy.CheckOperatorAccess(account.IsPlatformOperator, selection?.Access) is { } accessError)
+            return Fail(destination, userId, accessError);
         var method = (await loginMethods.ListByUserIdAsync(userId.Value, cancellationToken))
             .SingleOrDefault(method => method.Type == LoginDestinationResolver.Type(destination) && method.Value == destination.Value);
         if (method is null || !await availability.IsAvailableAsync(userId.Value, method, cancellationToken))

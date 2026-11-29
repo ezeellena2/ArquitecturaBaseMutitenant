@@ -100,6 +100,47 @@ public sealed class LoginCodeTests(ApiFactory factory)
         Assert.NotNull(await audits.FindLastSuccessAtUtcAsync(userId, Ct));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Non_operator_requesting_platform_access_is_rejected_before_pending_deletion_without_platform_cookie(
+        bool pendingDeletion)
+    {
+        using var client = factory.CreateClient();
+        var email = $"non-op-platform-{Guid.NewGuid():N}@example.test";
+        var userId = await CreateVerifiedEmailAccountAsync(email);
+        if (pendingDeletion)
+        {
+            await using var setup = factory.Services.CreateAsyncScope();
+            var services = setup.ServiceProvider;
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
+                ct => services.GetRequiredService<IUserRepository>().RequestDeletionAsync(userId, "Prueba baja", nowUtc, 30, ct),
+                CommitPolicy.OnSuccess, Ct);
+            Assert.True(result.IsSuccess);
+        }
+
+        using var requested = await AccountJourney.PostAsync(client, "/api/auth/login-code", new { email }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, requested.StatusCode);
+        var code = await ReadPickupCodeAsync(email);
+        using var verified = await AccountJourney.PostAsync(client, "/api/auth/login-code/verify",
+            new { email, code, returnUrl = "/connect/authorize?client_id=web&access=platform" }, Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, verified.StatusCode);
+        var problem = await verified.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct);
+        Assert.Equal(AccessErrors.WrongCode, problem.GetProperty("code").GetString());
+        Assert.False(verified.Headers.TryGetValues("Set-Cookie", out var cookies)
+            && cookies.Any(value => value.Contains("Identity.Platform", StringComparison.Ordinal)
+                || value.Contains("MtPendingDeletion", StringComparison.Ordinal)));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var audits = scope.ServiceProvider.GetRequiredService<ILoginAuditRepository>();
+        Assert.Null(await audits.FindLastSuccessAtUtcAsync(userId, Ct));
+        var db = scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.Persistence.ApplicationDbContext>();
+        Assert.False(await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(
+            db.AccountDeletionCancelTickets, ticket => ticket.UserId == userId, Ct));
+    }
+
     [Fact]
     public async Task A_code_for_an_unverified_method_cannot_sign_in()
     {

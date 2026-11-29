@@ -111,6 +111,32 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
     }
 
     [Fact]
+    public async Task Webhook_verify_get_enforces_login_verify_quota_with_module_rejection()
+    {
+        await using var app = Host(configure: builder =>
+        {
+            builder.UseSetting("RateLimiting:LoginVerify:PermitLimit", "2");
+            builder.UseSetting("Cache:Environment", "wh-get-" + Guid.NewGuid().ToString("N")[..16]);
+        });
+        using var client = app.CreateClient();
+        const string path = "/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=fixture-verify&hub.challenge=ok";
+        for (var index = 0; index < 2; index++)
+        {
+            using var response = await client.GetAsync(path, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("ok", await response.Content.ReadAsStringAsync(Ct));
+        }
+
+        using var rejected = await client.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+        var problem = await rejected.Content.ReadFromJsonAsync<JsonObject>(Ct);
+        Assert.Equal("WhatsApp.Webhook.TooManyRequests", problem?["code"]?.GetValue<string>());
+        Assert.NotNull(problem?["traceId"]);
+        Assert.True(problem?["retryAfter"]?.GetValue<int>() > 0);
+        Assert.NotNull(rejected.Headers.RetryAfter);
+    }
+
+    [Fact]
     public async Task Signature_is_checked_before_json_binding_and_challenge_opens_no_session()
     {
         await using var application = Host();

@@ -21382,6 +21382,48 @@
               }
             }
           },
+          "429": {
+            "description": "Too Many Requests; WhatsApp.Webhook.TooManyRequests",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "WhatsApp.Webhook.TooManyRequests.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Llegaron demasiadas solicitudes al webhook.",
+                      "code": "WhatsApp.Webhook.TooManyRequests",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "WhatsApp.Webhook.TooManyRequests.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "Too many webhook requests.",
+                      "code": "WhatsApp.Webhook.TooManyRequests",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "content": {
@@ -21401,6 +21443,13 @@
             "field": null,
             "es": "La firma del webhook no es válida.",
             "en": "Invalid webhook signature."
+          },
+          {
+            "status": 429,
+            "code": "WhatsApp.Webhook.TooManyRequests",
+            "field": null,
+            "es": "Llegaron demasiadas solicitudes al webhook.",
+            "en": "Too many webhook requests."
           },
           {
             "status": 404,
