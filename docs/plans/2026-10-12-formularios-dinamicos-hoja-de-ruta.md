@@ -900,6 +900,16 @@ De la revisión de punta a punta del 2026-11-25. El usuario eligió la recomenda
 
 288. **El filtro «Origen» del listado de catálogos sigue ofreciendo «De los contactos de WhatsApp» aunque la organización no tenga WhatsApp** (decisión del usuario del 2026-11-27, en el cierre del código de la E12; tablero `FRM-Catalogos`): queda como está, y solo el catálogo nuevo esconde ese origen sin WhatsApp.
 
+289. **Los estados de WhatsApp que manda Meta quedan aprobados con lo que recomendó Diseño** (decisión del usuario del 2026-11-29, lienzo v190; front `1ae92c36`; KAN-42, KAN-88, KAN-52 y KAN-109):
+    - Una difusión pausada porque su número no puede mandar (para reconectar, sin medio de pago o restringido por Meta) sigue pausada aunque el número ya esté resuelto, hasta que alguien toque «Reanudar».
+    - Al importar contactos con «Sí» en «Acepta promociones», una casilla sin marcar confirma el consentimiento. Sin marcarla, esas filas entran como «Sin respuesta».
+    - Lo demás queda como está dibujado:
+      - el número «Para reconectar» se reconecta sobre el mismo canal y conserva el bot y los chats;
+      - en Plataforma, mientras su número está para reconectar, los códigos y los avisos salen solo por correo;
+      - «Calidad» (Alta, Media o Baja) es una columna de Números;
+      - «Restringido por Meta» pausa las difusiones y va a «Para resolver»; la calidad baja sola, no;
+      - en el alta de Coexistencia con más de un número se elige cuál, y el error 133005 explica la verificación en dos pasos.
+
 **Condición del usuario para todas:** ninguna decisión copiada de ArquitecturaBase pasa por encima de [AGENTS.md](../../AGENTS.md) ni de [docs/rules](../rules/README.md); si una choca con una regla de acá, manda la regla de acá.
 
 ## 6. Qué tomar de ArquitecturaBase
