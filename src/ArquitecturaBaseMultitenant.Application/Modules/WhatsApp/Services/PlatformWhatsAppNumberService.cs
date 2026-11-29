@@ -33,12 +33,16 @@ internal sealed class PlatformWhatsAppNumberService(IWhatsAppChannelReader reade
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var input = new WhatsAppSignupInput(request.Code!, TextNormalizer.Clean(request.PhoneNumberId), request.WabaId!.Trim(), request.Coexistence ?? false);
-            if (input.PhoneNumberId is { } known && await reader.IsActiveAsync(known, cancellationToken)
-                && (await reader.FindPlatformStateAsync(cancellationToken))?.PhoneNumberId != known)
-                return WhatsAppErrors.NumberAlreadyConnected;
+            // Un número vigente en otro lado no gasta el código; el mismo de Plataforma se reconecta con el PIN que ya tiene.
+            if (input.PhoneNumberId is { } known && await reader.IsActiveAsync(known, cancellationToken))
+            {
+                if (await reader.FindPlatformStateAsync(cancellationToken) is not { } state || state.PhoneNumberId != known)
+                    return WhatsAppErrors.NumberAlreadyConnected;
+                input = await creator.WithStoredPinAsync(input, state.Id, cancellationToken);
+            }
             var signup = await graph.CompleteSignupAsync(input, cancellationToken);
             if (signup.IsFailure) return signup.Error;
-            Result<WhatsAppChannel> saved;
+            Result<WhatsAppConnectedChannel> saved;
             try
             {
                 saved = await unitOfWork.ExecuteInTransactionAsync(ct => creator.ConnectPlatformAsync(input, signup.Value, ct),
@@ -48,6 +52,8 @@ internal sealed class PlatformWhatsAppNumberService(IWhatsAppChannelReader reade
             { return WhatsAppErrors.NumberAlreadyConnected; }
             if (saved.IsFailure) return saved.Error;
             await cache.RefreshAsync(cancellationToken);
+            await creator.EnsureSubscribedAsync(saved.Value, cancellationToken);
+            await creator.TryUnsubscribeAsync(saved.Value.Unsubscribe, cancellationToken);
             return await ResponseAsync(cancellationToken);
         });
 
@@ -62,6 +68,8 @@ internal sealed class PlatformWhatsAppNumberService(IWhatsAppChannelReader reade
             if (payment.IsFailure) return payment.Error;
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
+                // El mismo lock que el webhook y el rechazo del outbox: si no, uno de los dos choca por versión.
+                await channels.LockNumberAsync(state.PhoneNumberId, ct);
                 var channel = await channels.GetPlatformAsync(request.Version, ct);
                 if (channel is null || channel.Id != state.Id) return Result.Failure(WhatsAppErrors.NumberNotFound);
                 var before = channel.Status;
@@ -79,8 +87,11 @@ internal sealed class PlatformWhatsAppNumberService(IWhatsAppChannelReader reade
         OperationLog.RunAsync<PlatformWhatsAppNumberResponse>(logger, clock, "PlatformWhatsAppNumberUpdate", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (await reader.FindPlatformStateAsync(cancellationToken) is not { } state) return WhatsAppErrors.NumberNotFound;
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
+                // El mismo lock que el webhook y el rechazo del outbox: si no, uno de los dos choca por versión.
+                await channels.LockNumberAsync(state.PhoneNumberId, ct);
                 var channel = await channels.GetPlatformAsync(request.Version, ct);
                 if (channel is null) return Result.Failure(WhatsAppErrors.NumberNotFound);
                 var changes = new SecurityEventChanges();

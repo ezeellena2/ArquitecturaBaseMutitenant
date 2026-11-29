@@ -377,7 +377,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
 
         // El webhook deja cada motivo en la cola durable, en su misma transacción; lo anota el procesador dentro del alcance
         // de la organización, así una caída después del commit no lo pierde.
-        Assert.Equal(new Dictionary<string, string?> { [wamidAna] = WhatsAppSendFailures.RateLimited, [wamidBeto] = WhatsAppSendFailures.Undeliverable },
+        Assert.Equal(new Dictionary<string, string?> { [wamidAna] = WhatsAppSendFailures.MarketingLimit, [wamidBeto] = WhatsAppSendFailures.Undeliverable },
             await WhatsAppAttentionJourney.PendingDeliveryFailuresAsync(host, [wamidAna, wamidBeto], Ct));
         await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
         Assert.Empty(await WhatsAppAttentionJourney.PendingDeliveryFailuresAsync(host, [wamidAna, wamidBeto], Ct));
@@ -389,7 +389,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
                 .AsNoTracking().Where(value => value.BroadcastId == broadcastId).ToArrayAsync(Ct);
             var anaRow = Assert.Single(rows, value => value.CustomerId == anaId);
             var betoRow = Assert.Single(rows, value => value.CustomerId == betoId);
-            Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.RateLimited), (anaRow.Status, anaRow.FailureReason));
+            Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.MarketingLimit), (anaRow.Status, anaRow.FailureReason));
             Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.Undeliverable), (betoRow.Status, betoRow.FailureReason));
         }
 
@@ -398,10 +398,40 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         var items = detail.GetProperty("recipients").GetProperty("items").EnumerateArray().ToArray();
         var anaItem = Assert.Single(items, value => value.GetProperty("contactId").GetGuid() == anaId);
         var betoItem = Assert.Single(items, value => value.GetProperty("contactId").GetGuid() == betoId);
-        Assert.Equal(("Failed", "WhatsApp frenó el envío por su límite de mensajes. Probá de nuevo en un rato."),
+        Assert.Equal(("Failed", "WhatsApp frenó esta promoción por su límite de mensajes comerciales por persona. Probá más adelante."),
             (anaItem.GetProperty("status").GetString(), anaItem.GetProperty("failureReason").GetString()));
         Assert.Equal(("Failed", "WhatsApp no pudo entregarlo a ese número."),
             (betoItem.GetProperty("status").GetString(), betoItem.GetProperty("failureReason").GetString()));
+    }
+
+    [Fact]
+    public async Task Broadcast_matching_the_exact_daily_budget_finishes_in_the_same_pass_without_stalling_for_24h()
+    {
+        var templates = new FakeTemplates { MessagingLimit = 2 };
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+
+        var exactId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo cupo exacto", "promo_cupo_exacto",
+            WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        await DispatchAsync(host);
+
+        var exactDetail = await DetailAsync(owner, exactId);
+        Assert.Equal("Sent", Status(exactDetail));
+        Assert.Equal(2, Recipients(exactDetail).Count(recipient => recipient.Item2 == "Sent"));
+
+        // En otra organización con el mismo tope de 2 y una audiencia de 3, manda 2 y sigue «Sending».
+        using var secondOwner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, secondOwner, Ct);
+        var partialId = await StageDueBroadcastAsync(host, secondOwner, anonymous, "Promo tres", "promo_tres",
+            WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        await DispatchAsync(host);
+
+        var partialDetail = await DetailAsync(secondOwner, partialId);
+        Assert.Equal("Sending", Status(partialDetail));
+        Assert.Equal(2, Recipients(partialDetail).Count(recipient => recipient.Item2 == "Sent"));
+        Assert.Equal(1, Recipients(partialDetail).Count(recipient => recipient.Item2 == "Pending"));
     }
 
     private static async Task<Guid> StageDueBroadcastAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient anonymous,

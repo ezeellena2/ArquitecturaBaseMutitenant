@@ -171,25 +171,75 @@ internal static class WhatsAppAttentionJourney
 /// <summary>El alta de Meta simulada: cuenta las llamadas y responde con un token que nunca debe aparecer en una respuesta ni en un log.</summary>
 internal sealed class FakeGraph : IWhatsAppGraphClient
 {
+    /// <summary>El error de Meta cuando el PIN de la verificación en dos pasos no es el que el número ya tiene.</summary>
+    internal const string PinMismatch = "133005";
+
+    private int pins = 100_000;
     public int Signups;
     public bool HasPayment { get; set; } = true;
+    public string Token { get; set; } = WhatsAppAttentionJourney.Token;
+    public string VerifiedName { get; set; } = "Negocio verificado";
     public Error? Failure { get; set; }
+    public Error? UnsubscribeFailure { get; set; }
+    public bool ThrowOnUnsubscribe { get; set; }
+    /// <summary>Como Meta con la verificación en dos pasos: un número registrado pide su mismo PIN (133005 si no).</summary>
+    public bool TwoStepVerification { get; set; }
+    /// <summary>Corre en el alta después de suscribir la cuenta, antes de volver: lo que pasa a la par del alta.</summary>
+    public Func<WhatsAppSignupInput, Task>? DuringSignup { get; set; }
+    /// <summary>Corre antes de que Meta desuscriba la cuenta: lo que pasa a la par de la baja.</summary>
+    public Func<string, Task>? BeforeUnsubscribe { get; set; }
+    public ConcurrentQueue<string> Unsubscribed { get; } = new();
+    public ConcurrentQueue<string> Subscribed { get; } = new();
+    /// <summary>El PIN con el que quedó registrado cada número.</summary>
+    public ConcurrentDictionary<string, string> RegisteredPins { get; } = new(StringComparer.Ordinal);
+    private ConcurrentDictionary<string, bool> Subscriptions { get; } = new(StringComparer.Ordinal);
 
-    public Task<Result<WhatsAppSignupResult>> CompleteSignupAsync(WhatsAppSignupInput input, CancellationToken ct)
+    /// <summary>Si la app quedó suscripta a la cuenta: la suscriben el alta y la resuscripción, y la saca la baja.</summary>
+    public bool IsSubscribed(string wabaId) => Subscriptions.TryGetValue(wabaId, out var subscribed) && subscribed;
+
+    public async Task<Result<WhatsAppSignupResult>> CompleteSignupAsync(WhatsAppSignupInput input, CancellationToken ct)
     {
         Interlocked.Increment(ref Signups);
-        if (Failure is { } failure) return Task.FromResult(Result.Failure<WhatsAppSignupResult>(failure));
+        if (Failure is { } failure) return Result.Failure<WhatsAppSignupResult>(failure);
+        Subscriptions[input.WabaId] = true;
         var phoneNumberId = input.PhoneNumberId ?? "pn" + string.Concat(input.WabaId.Where(char.IsAsciiDigit));
         var digits = string.Concat(phoneNumberId.Where(char.IsAsciiDigit));
         var display = PhoneNumber.Create("+54911" + digits[^8..]).Value;
-        return Task.FromResult(Result.Success(new WhatsAppSignupResult(phoneNumberId, WhatsAppAttentionJourney.Token, input.Coexistence ? null : "123456",
-            display, "Negocio verificado", HasPayment)));
+        string? pin = null;
+        if (!input.Coexistence)
+        {
+            pin = input.Pin ?? Interlocked.Increment(ref pins).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (TwoStepVerification && RegisteredPins.TryGetValue(phoneNumberId, out var registered) && registered != pin)
+                return WhatsAppErrors.NumberMetaRejected(PinMismatch);
+            RegisteredPins[phoneNumberId] = pin;
+        }
+        if (DuringSignup is { } during) await during(input);
+        return new WhatsAppSignupResult(phoneNumberId, Token, pin, display, VerifiedName, HasPayment);
     }
 
     public Task<Result<bool>> HasPaymentAsync(string wabaId, string token, CancellationToken ct)
     {
-        Assert.Equal(WhatsAppAttentionJourney.Token, token);
+        Assert.Equal(Token, token);
         return Task.FromResult(Result.Success(HasPayment));
+    }
+
+    public Task<Result> SubscribeAsync(string wabaId, string token, CancellationToken ct)
+    {
+        Assert.False(string.IsNullOrWhiteSpace(token));
+        Subscriptions[wabaId] = true;
+        Subscribed.Enqueue(wabaId);
+        return Task.FromResult(Result.Success());
+    }
+
+    public async Task<Result> UnsubscribeAsync(string wabaId, string token, CancellationToken ct)
+    {
+        Assert.False(string.IsNullOrWhiteSpace(token));
+        if (ThrowOnUnsubscribe) throw new HttpRequestException("Simulated Meta network error");
+        if (UnsubscribeFailure is { } failure) return Result.Failure(failure);
+        if (BeforeUnsubscribe is { } before) await before(wabaId);
+        Subscriptions[wabaId] = false;
+        Unsubscribed.Enqueue(wabaId);
+        return Result.Success();
     }
 }
 
@@ -228,6 +278,8 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
 internal sealed class CapturedLogs : ILoggerProvider
 {
     public ConcurrentQueue<string> Entries { get; } = new();
+    /// <summary>Lo mismo que <see cref="Entries"/>, con su nivel.</summary>
+    public ConcurrentQueue<(LogLevel Level, string Text)> Records { get; } = new();
     public ILogger CreateLogger(string categoryName) => new Logger(this);
     public void Dispose() { }
     private sealed class Logger(CapturedLogs owner) : ILogger
@@ -239,6 +291,7 @@ internal sealed class CapturedLogs : ILoggerProvider
             var text = formatter(state, exception);
             if (state is IEnumerable<KeyValuePair<string, object?>> fields) text += string.Join(";", fields.Select(value => value.Value?.ToString()));
             owner.Entries.Enqueue(text + exception);
+            owner.Records.Enqueue((logLevel, text + exception));
         }
     }
 }

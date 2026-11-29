@@ -284,7 +284,7 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
 
         // El webhook deja cada motivo en la cola durable, en su misma transacción; lo anota el procesador dentro del alcance
         // de la organización, así una caída después del commit no lo pierde.
-        Assert.Equal(new Dictionary<string, string?> { [wamidFirst] = WhatsAppSendFailures.RateLimited, [wamidSecond] = WhatsAppSendFailures.Undeliverable },
+        Assert.Equal(new Dictionary<string, string?> { [wamidFirst] = WhatsAppSendFailures.MarketingLimit, [wamidSecond] = WhatsAppSendFailures.Undeliverable },
             await WhatsAppAttentionJourney.PendingDeliveryFailuresAsync(host, [wamidFirst, wamidSecond], Ct));
         await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
         Assert.Empty(await WhatsAppAttentionJourney.PendingDeliveryFailuresAsync(host, [wamidFirst, wamidSecond], Ct));
@@ -296,7 +296,7 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
                 .AsNoTracking().Where(value => value.Id == firstId || value.Id == secondId).ToArrayAsync(Ct);
             var firstRow = Assert.Single(rows, value => value.Id == firstId);
             var secondRow = Assert.Single(rows, value => value.Id == secondId);
-            Assert.Equal((WhatsAppChatMessageStatus.Failed, WhatsAppSendFailures.RateLimited, wamidFirst),
+            Assert.Equal((WhatsAppChatMessageStatus.Failed, WhatsAppSendFailures.MarketingLimit, wamidFirst),
                 (firstRow.Status, firstRow.FailureReason, firstRow.Wamid));
             Assert.Equal((WhatsAppChatMessageStatus.Failed, WhatsAppSendFailures.Undeliverable, wamidSecond),
                 (secondRow.Status, secondRow.FailureReason, secondRow.Wamid));
@@ -308,7 +308,7 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
             .GetProperty("messages").GetProperty("items").EnumerateArray().ToArray();
         var firstMessage = Assert.Single(messages, value => value.GetProperty("id").GetGuid() == firstId);
         var secondMessage = Assert.Single(messages, value => value.GetProperty("id").GetGuid() == secondId);
-        Assert.Equal(("Failed", "WhatsApp frenó el envío por su límite de mensajes. Probá de nuevo en un rato."),
+        Assert.Equal(("Failed", "WhatsApp frenó esta promoción por su límite de mensajes comerciales por persona. Probá más adelante."),
             (firstMessage.GetProperty("status").GetString(), firstMessage.GetProperty("failureReason").GetString()));
         Assert.Equal(("Failed", "WhatsApp no pudo entregarlo a ese número."),
             (secondMessage.GetProperty("status").GetString(), secondMessage.GetProperty("failureReason").GetString()));

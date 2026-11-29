@@ -59,11 +59,17 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (request.CompanyId is { } companyId && !await IsActiveCompanyAsync(companyId, cancellationToken)) return CompanyErrors.NotFound;
             var input = new WhatsAppSignupInput(request.Code!, TextNormalizer.Clean(request.PhoneNumberId), request.WabaId!.Trim(), request.Coexistence ?? false);
-            // El código vive 30 segundos y Meta lo canjea una sola vez: un número ya vigente no lo gasta.
-            if (input.PhoneNumberId is { } known && await reader.IsActiveAsync(known, cancellationToken)) return WhatsAppErrors.NumberAlreadyConnected;
+            // El código vive 30 segundos y Meta lo canjea una sola vez: un número ya vigente en otro lado no lo gasta. Uno vigente
+            // en esta organización se reconecta en el lugar y se registra con el PIN que ya tiene.
+            if (input.PhoneNumberId is { } known && await reader.FindSendingAsync(null, known, cancellationToken) is { } existing)
+            {
+                if (await reader.FindOrganizationAsync(existing.Id, clock.GetUtcNow().UtcDateTime, cancellationToken) is null)
+                    return WhatsAppErrors.NumberAlreadyConnected;
+                input = await creator.WithStoredPinAsync(input, existing.Id, cancellationToken);
+            }
             var signup = await graph.CompleteSignupAsync(input, cancellationToken);
             if (signup.IsFailure) return signup.Error;
-            Result<WhatsAppChannel> saved;
+            Result<WhatsAppConnectedChannel> saved;
             try
             {
                 saved = await unitOfWork.ExecuteInTransactionAsync(ct => creator.ConnectOrganizationAsync(request.CompanyId, input, signup.Value, ct),
@@ -72,7 +78,9 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
             catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == WhatsAppUniqueKeys.ActiveChannelNumber)
             { return WhatsAppErrors.NumberAlreadyConnected; }
             if (saved.IsFailure) return saved.Error;
-            return await FindAsync(saved.Value.Id, cancellationToken);
+            await creator.EnsureSubscribedAsync(saved.Value, cancellationToken);
+            await creator.TryUnsubscribeAsync(saved.Value.Unsubscribe, cancellationToken);
+            return await FindAsync(saved.Value.Channel.Id, cancellationToken);
         });
 
     public Task<Result<WhatsAppNumberResponse>> CheckAsync(Guid id, CheckWhatsAppNumberRequest request, CancellationToken cancellationToken) =>
@@ -85,6 +93,8 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
             if (payment.IsFailure) return payment.Error;
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
+                // El mismo lock que el webhook y el rechazo del outbox: si no, uno de los dos choca por versión.
+                await channels.LockNumberAsync(sending.PhoneNumberId, ct);
                 var channel = await channels.GetOrganizationAsync(id, request.Version, ct);
                 if (channel is null) return Result.Failure(WhatsAppErrors.NumberNotFound);
                 var before = channel.Status;
@@ -101,8 +111,11 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (request.CompanyId is { } companyId && !await IsActiveCompanyAsync(companyId, cancellationToken)) return CompanyErrors.NotFound;
+            if (await reader.FindSendingAsync(id, string.Empty, cancellationToken) is not { } target) return WhatsAppErrors.NumberNotFound;
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
+                // El mismo lock que el webhook y el rechazo del outbox: si no, uno de los dos choca por versión.
+                await channels.LockNumberAsync(target.PhoneNumberId, ct);
                 var channel = await channels.GetOrganizationAsync(id, request.Version, ct);
                 if (channel is null) return Result.Failure(WhatsAppErrors.NumberNotFound);
                 var changes = new SecurityEventChanges();
@@ -119,16 +132,19 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
         OperationLog.RunAsync(logger, clock, "WhatsAppNumberDisconnect", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            if (await reader.FindOrganizationAsync(id, clock.GetUtcNow().UtcDateTime, cancellationToken) is null
+                || await reader.FindSendingAsync(id, string.Empty, cancellationToken) is not { } target)
+                return WhatsAppErrors.NumberNotFound;
+            var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
+                await channels.LockNumberAsync(target.PhoneNumberId, ct);
                 var channel = await channels.GetOrganizationAsync(id, request.Version, ct);
-                if (channel is null) return Result.Failure(WhatsAppErrors.NumberNotFound);
-                var before = channel.Status;
-                channel.Disconnect(clock.GetUtcNow().UtcDateTime);
-                channels.MarkUpdated(channel);
-                audit.Record(channel, "WhatsApp number disconnected", WhatsAppChannelAuditWriter.Status(before, channel.Status));
-                return Result.Success();
+                if (channel is null) return Result.Failure<WhatsAppWabaAccess?>(WhatsAppErrors.NumberNotFound);
+                return Result.Success(await creator.DisconnectAsync(channel, "WhatsApp number disconnected", ct));
             }, CommitPolicy.OnSuccess, cancellationToken);
+            if (saved.IsFailure) return saved.Error;
+            await creator.TryUnsubscribeAsync(saved.Value, cancellationToken);
+            return Result.Success();
         });
 
     private async Task<Result<WhatsAppNumberResponse>> FindAsync(Guid id, CancellationToken ct) =>

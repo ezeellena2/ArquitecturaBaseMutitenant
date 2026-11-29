@@ -52,6 +52,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppTemplateRenderer, WhatsAppTemplateRenderer>();
         services.AddScoped<IWhatsAppChannelRepository, WhatsAppChannelRepository>();
         services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
+        services.AddScoped<IWhatsAppChannelPinReader, WhatsAppChannelPinReader>();
         services.AddScoped<IWhatsAppChatRepository, WhatsAppChatRepository>();
         services.AddScoped<IPlatformWhatsAppChatRepository, PlatformWhatsAppChatRepository>();
         services.AddScoped<IWhatsAppCustomerRepository, WhatsAppCustomerRepository>();

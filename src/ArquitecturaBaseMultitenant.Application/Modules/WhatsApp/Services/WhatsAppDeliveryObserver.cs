@@ -1,10 +1,13 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messages) : IOutboxDeliveryObserver
+internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messages, WhatsAppChannelUsageWriter usage,
+    IWhatsAppChannelCache cache, IAfterCommit afterCommit) : IOutboxDeliveryObserver
 {
     public string Key => "whatsapp";
     public async Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc, CancellationToken cancellationToken)
@@ -26,5 +29,13 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
         foreach (var callback in await messages.ListDeliveryEventsAsync(receipt.ProviderScope, receipt.ProviderMessageId, cancellationToken))
             message.ApplyDeliveryStatus(callback.Status, callback.OccurredAtUtc);
         messages.Add(message);
+    }
+
+    public async Task RecordRejectedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime rejectedAtUtc, CancellationToken cancellationToken)
+    {
+        if (receipt.SafeCode != WhatsAppSendFailures.PaymentRequired || string.IsNullOrWhiteSpace(receipt.ProviderScope)) return;
+        var updated = await usage.MarkPaymentMissingAsync(receipt.ProviderScope, cancellationToken);
+        if (updated is { OrganizationId: null })
+            afterCommit.Add(ct => cache.RefreshAsync(ct));
     }
 }

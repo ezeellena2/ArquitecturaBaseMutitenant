@@ -50,10 +50,19 @@ internal sealed class WhatsAppPlatformChannelState(IServiceScopeFactory scopes, 
         finally { gate.Release(); }
     }
 
+    /// <summary>
+    /// Solo relee, nunca crea: sin cargar no hay nada viejo en memoria y la carga la hace el primer uso. Corre después de un
+    /// commit (<c>IAfterCommit</c>), donde no puede escribir. El candado ordena las relecturas con la carga y entre sí, así una
+    /// lectura vieja no pisa a una nueva.
+    /// </summary>
     public async Task RefreshAsync(CancellationToken ct)
     {
-        if (!loaded) await LoadAsync(ct);
-        else await ReadAsync(ct);
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (loaded) await ReadAsync(ct);
+        }
+        finally { gate.Release(); }
     }
 
     public void Dispose() => gate.Dispose();

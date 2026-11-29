@@ -277,5 +277,6 @@ public sealed class OutboxClaimVolumeTests
     private sealed class NoAfterCommit : IAfterCommit
     {
         public void Add(Action action) { }
+        public void Add(Func<CancellationToken, Task> action) { }
     }
 }

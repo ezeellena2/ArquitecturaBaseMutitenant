@@ -25,9 +25,16 @@ internal sealed class OutboxDispatchService(IUnitOfWork unitOfWork, IOutboxDispa
             {
                 ArgumentNullException.ThrowIfNull(receipt);
                 var channel = await store.CompleteAsync(messageId, leaseId, receipt, c);
-                if (channel is not null && receipt.IsAccepted)
-                    foreach (var observer in observers.Where(value => value.Key == channel))
-                        await observer.RecordAcceptedAsync(messageId, receipt, clock.GetUtcNow().UtcDateTime, c);
+                if (channel is not null)
+                {
+                    var nowUtc = clock.GetUtcNow().UtcDateTime;
+                    if (receipt.IsAccepted)
+                        foreach (var observer in observers.Where(value => value.Key == channel))
+                            await observer.RecordAcceptedAsync(messageId, receipt, nowUtc, c);
+                    else if (receipt.Outcome == Domain.Messaging.OutboxAttemptOutcome.Rejected)
+                        foreach (var observer in observers.Where(value => value.Key == channel))
+                            await observer.RecordRejectedAsync(messageId, receipt, nowUtc, c);
+                }
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
 

@@ -6,4 +6,6 @@ public interface IOutboxDeliveryObserver
     string Key { get; }
     Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc,
         CancellationToken cancellationToken);
+    Task RecordRejectedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime rejectedAtUtc,
+        CancellationToken cancellationToken) => Task.CompletedTask;
 }

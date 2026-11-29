@@ -11,6 +11,9 @@ internal sealed class FakeAfterCommit : IAfterCommit
 
     public void Add(Action action) => _pending.Add(action);
 
+    // Las pruebas unitarias corren lo pendiente sin contexto de sincronización: esperar acá no traba nada.
+    public void Add(Func<CancellationToken, Task> action) => _pending.Add(() => action(CancellationToken.None).GetAwaiter().GetResult());
+
     public void Commit()
     {
         Action[] actions = [.. _pending];

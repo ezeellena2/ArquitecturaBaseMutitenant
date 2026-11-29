@@ -103,21 +103,53 @@ public sealed class WhatsAppTemplateAndBroadcastTests
     [Fact]
     public void A_failed_status_webhook_maps_meta_codes_and_updates_a_sent_recipient()
     {
-        Assert.Equal(WhatsAppSendFailures.RateLimited, WhatsAppSendFailures.ForWebhookError(131049));
+        Assert.Equal(WhatsAppSendFailures.MarketingLimit, WhatsAppSendFailures.ForWebhookError(131049));
+        Assert.Equal(WhatsAppSendFailures.Unavailable, WhatsAppSendFailures.ForWebhookError(131057));
         Assert.Equal(WhatsAppSendFailures.Undeliverable, WhatsAppSendFailures.ForWebhookError(131026));
         Assert.Equal(WhatsAppSendFailures.Rejected, WhatsAppSendFailures.ForWebhookError(null));
 
         var recipient = WhatsAppBroadcastRecipient.Create(Guid.CreateVersion7(), Guid.CreateVersion7(), PhoneNumber.Create("+5491155550000").Value, Now);
-        recipient.ApplyDeliveryFailure(WhatsAppSendFailures.RateLimited, Now.AddMinutes(1));
+        recipient.ApplyDeliveryFailure(WhatsAppSendFailures.MarketingLimit, Now.AddMinutes(1));
         Assert.Equal((WhatsAppRecipientStatus.Pending, (string?)null), (recipient.Status, recipient.FailureReason));
 
         recipient.MarkSent(Guid.CreateVersion7(), Now.AddMinutes(2));
-        recipient.ApplyDeliveryFailure(WhatsAppSendFailures.RateLimited, Now.AddMinutes(3));
-        Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.RateLimited, Now.AddMinutes(3)),
+        recipient.ApplyDeliveryFailure(WhatsAppSendFailures.MarketingLimit, Now.AddMinutes(3));
+        Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.MarketingLimit, Now.AddMinutes(3)),
             (recipient.Status, recipient.FailureReason, recipient.ChangedAtUtc));
 
         recipient.ApplyDeliveryFailure(WhatsAppSendFailures.Undeliverable, Now.AddMinutes(4));
-        Assert.Equal(WhatsAppSendFailures.RateLimited, recipient.FailureReason);
+        Assert.Equal(WhatsAppSendFailures.MarketingLimit, recipient.FailureReason);
+    }
+
+    [Fact]
+    public void Reconnecting_an_active_channel_keeps_its_identity_and_preserves_operator_consultations_choice()
+    {
+        var organizationId = Guid.CreateVersion7();
+        var companyId = Guid.CreateVersion7();
+        var channel = WhatsAppChannel.Connect(organizationId, null, "pn-1", "waba-1", PhoneNumber.Create("+5491155550001").Value,
+            "Viejo", coexistence: false, hasPayment: false, WhatsAppChannelSource.Signup, "America/Argentina/Buenos_Aires", Now);
+        var originalId = channel.Id;
+
+        channel.Reconnect(companyId, "waba-2", PhoneNumber.Create("+5491155550002").Value, " Nuevo ", coexistence: true, hasPayment: true);
+
+        Assert.Equal(originalId, channel.Id);
+        Assert.Equal(Now, channel.ConnectedAtUtc);
+        Assert.Equal((companyId, "waba-2", "+5491155550002", "Nuevo", true, WhatsAppNumberStatus.Connected),
+            (channel.CompanyId, channel.WabaId, channel.DisplayNumber, channel.VerifiedName, channel.Coexistence, channel.Status));
+
+        var platformFromConfig = WhatsAppChannel.Connect(null, null, "pn-plat", "waba-p", null, null,
+            coexistence: false, hasPayment: true, WhatsAppChannelSource.Configuration, WhatsAppChannel.PlatformUsageTimeZoneId, Now);
+        Assert.False(platformFromConfig.ConsultationsEnabled);
+        platformFromConfig.Reconnect(null, "waba-p", PhoneNumber.Create("+5491155550003").Value, "Plataforma", coexistence: false, hasPayment: true);
+        Assert.Equal((WhatsAppChannelSource.Signup, true), (platformFromConfig.Source, platformFromConfig.ConsultationsEnabled));
+
+        platformFromConfig.SetConsultations(false);
+        platformFromConfig.Reconnect(null, "waba-p", PhoneNumber.Create("+5491155550003").Value, "Plataforma", coexistence: false, hasPayment: true);
+        Assert.False(platformFromConfig.ConsultationsEnabled);
+
+        channel.Disconnect(Now.AddMinutes(5));
+        Assert.Throws<InvalidOperationException>(() =>
+            channel.Reconnect(null, "waba-2", PhoneNumber.Create("+5491155550002").Value, "Nuevo", coexistence: false, hasPayment: true));
     }
 
     private static WhatsAppBroadcast Broadcast(DateTime? scheduledAtUtc) => WhatsAppBroadcast.Create("Promo", Guid.CreateVersion7(), "Promo", ["20%"],

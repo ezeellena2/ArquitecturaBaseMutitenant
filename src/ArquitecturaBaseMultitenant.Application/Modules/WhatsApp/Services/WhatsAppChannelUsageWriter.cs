@@ -41,16 +41,7 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
         if (!firstDelivery && !paymentMissing) return;
         var channel = await channels.GetActiveAsync(status.PhoneNumberId, ct);
         if (channel is null) return;
-        if (paymentMissing)
-        {
-            var before = channel.Status;
-            if (channel.ApplyPayment(false))
-            {
-                channels.MarkUpdated(channel);
-                audit.Record(channel, "WhatsApp number without payment method (Meta 131042)",
-                    WhatsAppChannelAuditWriter.Status(before, channel.Status), bySystem: true);
-            }
-        }
+        if (paymentMissing) ApplyPaymentMissing(channel);
         if (!firstDelivery) return;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var deliveredAtUtc = status.OccurredAtUtc > nowUtc ? nowUtc : status.OccurredAtUtc;
@@ -62,5 +53,24 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
             channels.Add(usage);
         }
         usage.RecordDelivered(status.PricingCategory, status.PricingType);
+    }
+
+    /// <summary>Marca sin medio de pago al número vigente que rechazó Meta con 131042, bajo su lock, y lo devuelve si cambió.</summary>
+    internal async Task<WhatsAppChannel?> MarkPaymentMissingAsync(string phoneNumberId, CancellationToken ct)
+    {
+        await channels.LockNumberAsync(phoneNumberId, ct);
+        if (await channels.GetActiveAsync(phoneNumberId, ct) is not { } channel || !ApplyPaymentMissing(channel))
+            return null;
+        return channel;
+    }
+
+    private bool ApplyPaymentMissing(WhatsAppChannel channel)
+    {
+        var before = channel.Status;
+        if (!channel.ApplyPayment(false)) return false;
+        channels.MarkUpdated(channel);
+        audit.Record(channel, "WhatsApp number without payment method (Meta 131042)",
+            WhatsAppChannelAuditWriter.Status(before, channel.Status), bySystem: true);
+        return true;
     }
 }

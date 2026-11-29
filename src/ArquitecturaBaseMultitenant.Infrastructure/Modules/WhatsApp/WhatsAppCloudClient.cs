@@ -80,13 +80,13 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
             var code = ErrorCodeOf(body);
             // Un 5xx sin código de Meta (un proxy, una caída a mitad de camino) no dice si lo procesó.
             if (code is null && (int)response.StatusCode >= 500) return OutboxDeliveryReceipt.Uncertain(UncertainCode);
-            return Classify(response.StatusCode, code);
+            return Classify(response.StatusCode, code, channel.PhoneNumberId);
         }
         catch (HttpRequestException exception) when (exception.HttpRequestError is HttpRequestError.NameResolutionError
             or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError)
         {
             // El DNS, la conexión o el TLS no llegaron a Meta: no salió, y se reintenta.
-            return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true);
+            return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true, channel.PhoneNumberId);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException
             or TimeoutRejectedException)
@@ -97,32 +97,32 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         catch (ExecutionRejectedException)
         {
             // El circuito abierto o el límite de la resiliencia cortaron antes de mandar: no salió.
-            return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true);
+            return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true, channel.PhoneNumberId);
         }
     }
 
     /// <summary>
     /// Manda el código de Meta, que gana sobre el estado: el 3, por ejemplo, llega con un 500 y no es pasajero. Los de límite
-    /// («Throttling errors» de la Cloud API: 4, 80007, 130429, 131048 y 131056) llegan con un 400 y se reintentan; el 131049
-    /// (tope de marketing por persona) no se reintenta enseguida. De un 5xx solo se reintentan los que Meta pide reintentar
-    /// (131000, 131016, 2 y 133004). Sin un código conocido decide el estado: un 401 es el token, un 403 un permiso y un 429
-    /// un límite, que se reintenta.
+    /// («Throttling errors» de la Cloud API: 4, 80007, 130429, 131048 y 131056) y el mantenimiento temporal de la cuenta
+    /// (131057) se reintentan; el 131049 (tope de promociones por persona) falla con motivo propio. De un 5xx solo se
+    /// reintentan los que Meta pide reintentar (131000, 131016, 2 y 133004). Sin un código conocido decide el estado: un 401
+    /// es el token, un 403 un permiso y un 429 un límite, que se reintenta.
     /// </summary>
-    internal static OutboxDeliveryReceipt Classify(HttpStatusCode status, int? code)
+    internal static OutboxDeliveryReceipt Classify(HttpStatusCode status, int? code, string? providerScope = null)
     {
         var serverError = (int)status >= 500;
         if (WhatsAppSendFailures.ForMetaError(code, serverError) is { } failure)
         {
-            var retryable = code is 4 or 80007 or 130429 or 131048 or 131056
+            var retryable = code is 4 or 80007 or 130429 or 131048 or 131056 or 131057
                 || (serverError && code is 131000 or 131016 or 2 or 133004);
-            return retryable ? Retry(failure) : Definitive(failure);
+            return retryable ? Retry(failure, providerScope) : Definitive(failure, providerScope);
         }
         return status switch
         {
-            HttpStatusCode.Unauthorized => Definitive(WhatsAppSendFailures.TokenInvalid),
-            HttpStatusCode.Forbidden => Definitive(WhatsAppSendFailures.PermissionMissing),
-            HttpStatusCode.TooManyRequests => Retry(WhatsAppSendFailures.RateLimited),
-            _ => Definitive(WhatsAppSendFailures.Rejected),
+            HttpStatusCode.Unauthorized => Definitive(WhatsAppSendFailures.TokenInvalid, providerScope),
+            HttpStatusCode.Forbidden => Definitive(WhatsAppSendFailures.PermissionMissing, providerScope),
+            HttpStatusCode.TooManyRequests => Retry(WhatsAppSendFailures.RateLimited, providerScope),
+            _ => Definitive(WhatsAppSendFailures.Rejected, providerScope),
         };
     }
 
@@ -145,9 +145,11 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         return OutboxDeliveryReceipt.Deferred(ModuleOffCode);
     }
 
-    private static OutboxDeliveryReceipt Definitive(string code) => OutboxDeliveryReceipt.Rejected(code, retryable: false);
+    private static OutboxDeliveryReceipt Definitive(string code, string? providerScope = null) =>
+        OutboxDeliveryReceipt.Rejected(code, retryable: false, providerScope);
 
-    private static OutboxDeliveryReceipt Retry(string code) => OutboxDeliveryReceipt.Rejected(code, retryable: true);
+    private static OutboxDeliveryReceipt Retry(string code, string? providerScope = null) =>
+        OutboxDeliveryReceipt.Rejected(code, retryable: true, providerScope);
 
     /// <summary>Un cuerpo que no es JSON (la página de error de un proxy) no es una excepción: decide el estado.</summary>
     private static async Task<JsonElement?> ReadJsonAsync(HttpResponseMessage response, CancellationToken ct)

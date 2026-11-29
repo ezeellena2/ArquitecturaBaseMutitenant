@@ -32,10 +32,8 @@ internal sealed class WhatsAppGraphClient(HttpClient client, IOptions<WhatsAppOp
         using var exchanged = exchange.Value;
         if (WhatsAppMetaJson.Text(exchanged.RootElement, "access_token") is not { Length: > 0 } token)
             return WhatsAppErrors.NumberMetaRejected("token");
-        var subscribed = await WhatsAppMetaGraphClient.SendAsync(client, version, HttpMethod.Post,
-            Uri.EscapeDataString(input.WabaId) + "/subscribed_apps", token, null, null, ct);
+        var subscribed = await SubscriptionAsync(HttpMethod.Post, input.WabaId, token, ct);
         if (subscribed.IsFailure) return subscribed.Error;
-        subscribed.Value.Dispose();
         // En coexistencia el FINISH de Meta puede traer solo la cuenta: el número es el que la cuenta tiene registrado.
         var phoneNumberId = input.PhoneNumberId;
         if (phoneNumberId is null)
@@ -52,7 +50,8 @@ internal sealed class WhatsAppGraphClient(HttpClient client, IOptions<WhatsAppOp
         string? pin = null;
         if (!input.Coexistence)
         {
-            pin = string.Create(6, 0, static (digits, _) => { for (var index = 0; index < digits.Length; index++) digits[index] = (char)('0' + RandomNumberGenerator.GetInt32(10)); });
+            // Un número que se vuelve a conectar ya tiene su PIN en Meta (la verificación en dos pasos): otro da el error 133005.
+            pin = input.Pin ?? string.Create(6, 0, static (digits, _) => { for (var index = 0; index < digits.Length; index++) digits[index] = (char)('0' + RandomNumberGenerator.GetInt32(10)); });
             var registered = await WhatsAppMetaGraphClient.SendAsync(client, version, HttpMethod.Post,
                 Uri.EscapeDataString(phoneNumberId) + "/register", token, new { messaging_product = "whatsapp", pin }, null, ct);
             if (registered.IsFailure) return registered.Error;
@@ -78,5 +77,23 @@ internal sealed class WhatsAppGraphClient(HttpClient client, IOptions<WhatsAppOp
         if (account.IsFailure) return account.Error;
         using var data = account.Value;
         return WhatsAppMetaJson.Text(data.RootElement, "primary_funding_id") is { Length: > 0 };
+    }
+
+    public Task<Result> SubscribeAsync(string wabaId, string token, CancellationToken ct) =>
+        SubscriptionAsync(HttpMethod.Post, wabaId, token, ct);
+
+    public Task<Result> UnsubscribeAsync(string wabaId, string token, CancellationToken ct) =>
+        SubscriptionAsync(HttpMethod.Delete, wabaId, token, ct);
+
+    /// <summary>La suscripción de la app a la cuenta (<c>{wabaId}/subscribed_apps</c>): POST la pone y DELETE la saca.</summary>
+    private async Task<Result> SubscriptionAsync(HttpMethod method, string wabaId, string token, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wabaId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        var sent = await WhatsAppMetaGraphClient.SendAsync(client, options.Value.GraphApiVersion, method,
+            Uri.EscapeDataString(wabaId) + "/subscribed_apps", token, null, null, ct);
+        if (sent.IsFailure) return sent.Error;
+        sent.Value.Dispose();
+        return Result.Success();
     }
 }
