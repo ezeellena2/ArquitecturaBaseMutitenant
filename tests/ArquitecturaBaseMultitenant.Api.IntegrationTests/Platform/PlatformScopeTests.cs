@@ -59,7 +59,8 @@ public sealed class PlatformScopeTests(ApiFactory factory)
             services.GetRequiredService<IPlatformPermissionService>(), services.GetRequiredService<ISecurityEventRepository>(),
             work, services.GetRequiredService<TimeProvider>(), services.GetRequiredService<IRequestInfo>(),
             services.GetRequiredService<ILogger<PlatformScopeAccessService>>());
-        var guard = new PlatformActionGuard(access, services.GetRequiredService<ITenantScope>());
+        var guard = new PlatformActionGuard(access, services.GetRequiredService<ITenantScope>(),
+            services.GetRequiredService<ITenantReader>());
         var result = await guard.EnterAsync(tenant.Id, "Verificar aislamiento", Ct);
         Assert.Equal(allowed, result.IsSuccess);
         Assert.Null(context.Database.CurrentTransaction);

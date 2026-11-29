@@ -1,12 +1,23 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
 /// <summary>Entra únicamente después del evento confirmado y restaura el alcance al salir.</summary>
-internal sealed class PlatformActionGuard(IPlatformScopeAccessService access, ITenantScope tenantScope)
+internal sealed class PlatformActionGuard(IPlatformScopeAccessService access, ITenantScope tenantScope, ITenantReader tenants)
 {
+    /// <summary>
+    /// Entra a una organización de empresa: un id que no existe, o un espacio personal, responde 404 sin registrar el evento.
+    /// </summary>
+    internal async Task<Result<Lease>> EnterBusinessAsync(Guid tenantId, string reason, CancellationToken cancellationToken)
+    {
+        var tenant = await tenants.FindByIdAsync(tenantId, cancellationToken);
+        if (tenant is not { Kind: TenantKind.Business }) return TenantErrors.NotFound;
+        return await EnterAsync(tenantId, reason, cancellationToken);
+    }
+
     internal async Task<Result<Lease>> EnterAsync(Guid tenantId, string reason, CancellationToken cancellationToken)
     {
         var authorized = await access.AuthorizeAsync(tenantId, reason, cancellationToken);

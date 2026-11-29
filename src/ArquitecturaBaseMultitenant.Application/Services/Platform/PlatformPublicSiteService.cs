@@ -39,9 +39,7 @@ internal sealed class PlatformPublicSiteService(ITenantReader tenants, IPublicPa
         {
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var tenant = await tenants.FindByIdAsync(tenantId, cancellationToken);
-            if (tenant is not { Kind: TenantKind.Business }) return TenantErrors.NotFound;
-            var entered = await guard.EnterAsync(tenantId, request.Reason!, cancellationToken);
+            var entered = await guard.EnterBusinessAsync(tenantId, request.Reason!, cancellationToken);
             if (entered.IsFailure) return entered.Error;
             using var lease = entered.Value;
             var saved = await unitOfWork.ExecuteInTransactionAsync(ct => writer.ChangeAsync(tenantId,

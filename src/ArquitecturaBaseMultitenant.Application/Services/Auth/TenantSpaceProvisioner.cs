@@ -61,22 +61,7 @@ public sealed class TenantSpaceProvisioner(
     public void Stage(Tenant tenant, TenantSettings tenantSettings, IReadOnlyCollection<Guid> userIds,
         Guid? businessOwnerUserId = null, Guid? primaryCompanyId = null)
     {
-        ArgumentNullException.ThrowIfNull(tenant);
-        ArgumentNullException.ThrowIfNull(tenantSettings);
-        ArgumentNullException.ThrowIfNull(userIds);
-        if (userIds.Count == 0)
-            throw new ArgumentException("A new space needs an initial member.", nameof(userIds));
-        if (tenant.Kind != TenantKind.Business && businessOwnerUserId is not null)
-            throw new ArgumentException("Only a business space can specify an owner.", nameof(businessOwnerUserId));
-        if (tenant.Kind != TenantKind.Business && primaryCompanyId is not null)
-            throw new ArgumentException("Only a business space can have an initial company.", nameof(primaryCompanyId));
-        if (primaryCompanyId == Guid.Empty)
-            throw new ArgumentException("The initial company ID is required.", nameof(primaryCompanyId));
-        if (businessOwnerUserId is { } requestedOwner && !userIds.Contains(requestedOwner))
-            throw new ArgumentException("The owner must be one of the initial members.", nameof(businessOwnerUserId));
-        if (tenant.Kind == TenantKind.Business && userIds.Count > 1 && businessOwnerUserId is null)
-            throw new ArgumentException("A business space with multiple initial members needs an explicit owner.",
-                nameof(businessOwnerUserId));
+        ThrowIfInvalidStage(tenant, tenantSettings, userIds, businessOwnerUserId, primaryCompanyId);
 
         tenants.Add(tenant);
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
@@ -120,5 +105,30 @@ public sealed class TenantSpaceProvisioner(
         }
 
         settings.Add(tenantSettings);
+    }
+
+    /// <summary>
+    /// Lo que un espacio nuevo necesita para prepararse: al menos un miembro y, solo en una organización, el Dueño y la
+    /// empresa inicial. Un pedido que no lo cumple es un error de programación, también antes de buscar una repetición.
+    /// </summary>
+    internal static void ThrowIfInvalidStage(Tenant tenant, TenantSettings tenantSettings, IReadOnlyCollection<Guid> userIds,
+        Guid? businessOwnerUserId, Guid? primaryCompanyId)
+    {
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(tenantSettings);
+        ArgumentNullException.ThrowIfNull(userIds);
+        if (userIds.Count == 0)
+            throw new ArgumentException("A new space needs an initial member.", nameof(userIds));
+        if (tenant.Kind != TenantKind.Business && businessOwnerUserId is not null)
+            throw new ArgumentException("Only a business space can specify an owner.", nameof(businessOwnerUserId));
+        if (tenant.Kind != TenantKind.Business && primaryCompanyId is not null)
+            throw new ArgumentException("Only a business space can have an initial company.", nameof(primaryCompanyId));
+        if (primaryCompanyId == Guid.Empty)
+            throw new ArgumentException("The initial company ID is required.", nameof(primaryCompanyId));
+        if (businessOwnerUserId is { } requestedOwner && !userIds.Contains(requestedOwner))
+            throw new ArgumentException("The owner must be one of the initial members.", nameof(businessOwnerUserId));
+        if (tenant.Kind == TenantKind.Business && userIds.Count > 1 && businessOwnerUserId is null)
+            throw new ArgumentException("A business space with multiple initial members needs an explicit owner.",
+                nameof(businessOwnerUserId));
     }
 }

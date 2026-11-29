@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -25,18 +26,7 @@ internal sealed class InviteOrganizationUserRequestValidator : AbstractValidator
     public InviteOrganizationUserRequestValidator()
     {
         RuleFor(request => request.Email).ValidEmail();
-        RuleFor(request => request.RoleIds).NotNull().WithMessage(_ => ValidationTexts.Required);
-        RuleForEach(request => request.RoleIds).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Companies).NotNull().WithMessage(_ => ValidationTexts.Required);
-        RuleForEach(request => request.Companies).ChildRules(company =>
-        {
-            company.RuleFor(item => item.CompanyId).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-            company.RuleFor(item => item.RoleIds).NotNull().WithMessage(_ => ValidationTexts.Required);
-            company.RuleForEach(item => item.RoleIds).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-        });
-        RuleFor(request => request.Companies).Must(companies => companies is null
-            || companies.Select(item => item.CompanyId).Distinct().Count() == companies.Count)
-            .WithMessage(_ => ValidationTexts.Required);
+        this.OrganizationAndCompanyRoles(request => request.RoleIds, request => request.Companies);
     }
 }
 
@@ -46,18 +36,7 @@ internal sealed class UpdateOrganizationUserRequestValidator : AbstractValidator
     {
         RuleFor(request => request.MemberId).NotEmpty().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.RoleIds).NotNull().WithMessage(_ => ValidationTexts.Required);
-        RuleForEach(request => request.RoleIds).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Companies).NotNull().WithMessage(_ => ValidationTexts.Required);
-        RuleForEach(request => request.Companies).ChildRules(company =>
-        {
-            company.RuleFor(item => item.CompanyId).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-            company.RuleFor(item => item.RoleIds).NotNull().WithMessage(_ => ValidationTexts.Required);
-            company.RuleForEach(item => item.RoleIds).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-        });
-        RuleFor(request => request.Companies).Must(companies => companies is null
-            || companies.Select(item => item.CompanyId).Distinct().Count() == companies.Count)
-            .WithMessage(_ => ValidationTexts.Required);
+        this.OrganizationAndCompanyRoles(request => request.RoleIds, request => request.Companies);
     }
 }
 
@@ -68,5 +47,35 @@ internal sealed class ChangeOrganizationUserStatusRequestValidator : AbstractVal
         RuleFor(request => request.MemberId).NotEmpty().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.IsActive).NotNull().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
+    }
+}
+
+/// <summary>
+/// Los roles de la organización y los de cada empresa, iguales al invitar y al editar a una persona: cada id presente y
+/// cada empresa una sola vez. Recibe <c>Expression</c>, por eso es <c>internal</c> (<c>ApplicationPublicApiTests</c>), como
+/// <c>ValidationRules.ContactEmailOrPhone</c>.
+/// </summary>
+internal static class OrganizationUserAccessRules
+{
+    internal static void OrganizationAndCompanyRoles<T>(this AbstractValidator<T> validator,
+        Expression<Func<T, IEnumerable<Guid>?>> roleIds,
+        Expression<Func<T, IEnumerable<InviteCompanyRolesRequest>?>> companies)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        ArgumentNullException.ThrowIfNull(roleIds);
+        ArgumentNullException.ThrowIfNull(companies);
+
+        validator.RuleFor(roleIds).NotNull().WithMessage(_ => ValidationTexts.Required);
+        validator.RuleForEach(roleIds).NotEmpty().WithMessage(_ => ValidationTexts.Required);
+        validator.RuleFor(companies).NotNull().WithMessage(_ => ValidationTexts.Required);
+        validator.RuleForEach(companies).ChildRules(company =>
+        {
+            company.RuleFor(item => item.CompanyId).NotEmpty().WithMessage(_ => ValidationTexts.Required);
+            company.RuleFor(item => item.RoleIds).NotNull().WithMessage(_ => ValidationTexts.Required);
+            company.RuleForEach(item => item.RoleIds).NotEmpty().WithMessage(_ => ValidationTexts.Required);
+        });
+        validator.RuleFor(companies).Must(items => items is null
+            || items.Select(item => item.CompanyId).Distinct().Count() == items.Count())
+            .WithMessage(_ => ValidationTexts.Required);
     }
 }

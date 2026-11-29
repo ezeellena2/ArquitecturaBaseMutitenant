@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using FluentValidation;
@@ -10,9 +11,6 @@ internal sealed class VerifyLoginMethodRequestValidator : AbstractValidator<Veri
     public VerifyLoginMethodRequestValidator()
     {
         RuleFor(request => request.MethodId).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Code).Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage(_ => ValidationTexts.Required)
-            .Must(code => code!.Length == 6 && code.All(char.IsAsciiDigit))
-            .WithMessage(_ => ValidationTexts.LoginCodeFormat);
+        RuleFor(request => request.Code).LoginCode(6);
     }
 }

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -14,14 +15,7 @@ internal sealed class VerifyPlatformFactorRequestValidator : AbstractValidator<V
 {
     public VerifyPlatformFactorRequestValidator()
     {
-        RuleFor(request => request.Method).NotNull().WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Code).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Code).Must(TwoFactorCodeFormat.IsAuthenticatorCode)
-            .WithMessage(_ => ValidationTexts.TwoFactorCodeFormat)
-            .When(request => request.Method == TwoFactorMethod.Authenticator && !string.IsNullOrEmpty(request.Code));
-        RuleFor(request => request.Code).Must(code => TwoFactorCodeFormat.NormalizeRecoveryCode(code) is not null)
-            .WithMessage(_ => ValidationTexts.RecoveryCodeFormat)
-            .When(request => request.Method == TwoFactorMethod.RecoveryCode && !string.IsNullOrEmpty(request.Code));
+        this.PlatformFactorCode(request => request.Method, request => request.Code);
     }
 }
 
@@ -42,13 +36,32 @@ internal sealed class PlatformReauthenticationRequestValidator : AbstractValidat
 {
     public PlatformReauthenticationRequestValidator()
     {
-        RuleFor(request => request.Method).NotNull().WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Code).NotEmpty().WithMessage(_ => ValidationTexts.Required);
-        RuleFor(request => request.Code).Must(TwoFactorCodeFormat.IsAuthenticatorCode)
+        this.PlatformFactorCode(request => request.Method, request => request.Code);
+    }
+}
+
+/// <summary>
+/// El método y el código del segundo factor, iguales al entrar y al confirmar que sos vos. Recibe <c>Expression</c>, por
+/// eso es <c>internal</c> (<c>ApplicationPublicApiTests</c>), como <c>ValidationRules.ContactEmailOrPhone</c>.
+/// </summary>
+internal static class PlatformFactorCodeRules
+{
+    internal static void PlatformFactorCode<T>(this AbstractValidator<T> validator,
+        Expression<Func<T, TwoFactorMethod?>> method, Expression<Func<T, string?>> code)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        ArgumentNullException.ThrowIfNull(method);
+        ArgumentNullException.ThrowIfNull(code);
+
+        var readMethod = method.Compile();
+        var readCode = code.Compile();
+        validator.RuleFor(method).NotNull().WithMessage(_ => ValidationTexts.Required);
+        validator.RuleFor(code).NotEmpty().WithMessage(_ => ValidationTexts.Required);
+        validator.RuleFor(code).Must(TwoFactorCodeFormat.IsAuthenticatorCode)
             .WithMessage(_ => ValidationTexts.TwoFactorCodeFormat)
-            .When(request => request.Method == TwoFactorMethod.Authenticator && !string.IsNullOrEmpty(request.Code));
-        RuleFor(request => request.Code).Must(code => TwoFactorCodeFormat.NormalizeRecoveryCode(code) is not null)
+            .When(request => readMethod(request) == TwoFactorMethod.Authenticator && !string.IsNullOrEmpty(readCode(request)));
+        validator.RuleFor(code).Must(value => TwoFactorCodeFormat.NormalizeRecoveryCode(value) is not null)
             .WithMessage(_ => ValidationTexts.RecoveryCodeFormat)
-            .When(request => request.Method == TwoFactorMethod.RecoveryCode && !string.IsNullOrEmpty(request.Code));
+            .When(request => readMethod(request) == TwoFactorMethod.RecoveryCode && !string.IsNullOrEmpty(readCode(request)));
     }
 }

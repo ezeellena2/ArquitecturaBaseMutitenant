@@ -45,14 +45,9 @@ internal sealed class SignupCodeVerifier(LoginCodeAttemptVerifier verifier, Sign
         }
         else
         {
-            if (await signIn.IsLockedOutAsync(method.UserId, cancellationToken))
-                return Fail(destination, method.UserId, AccountErrors.LockedOut);
-            if (await existingMethods.CheckAccountAsync(method.UserId, cancellationToken) is { } accountError)
-                return Fail(destination, method.UserId, accountError);
-            if (!await existingMethods.IsAvailableAsync(method, cancellationToken))
-                return Fail(destination, method.UserId, LoginCodeErrors.Invalid(attemptsLeft: null));
-            userId = await existingMethods.ConfirmAsync(method, nowUtc, cancellationToken);
-            await signIn.ResetFailedAttemptsAsync(userId, cancellationToken);
+            var confirmed = await ConfirmExistingAsync(destination, method, nowUtc, cancellationToken);
+            if (confirmed.IsFailure) return confirmed;
+            userId = confirmed.Value;
         }
 
         audits.Add(LoginAudit.Success(userId, destinations.AuditMethod(destination), nowUtc));
@@ -86,20 +81,33 @@ internal sealed class SignupCodeVerifier(LoginCodeAttemptVerifier verifier, Sign
         }
         else
         {
-            if (await signIn.IsLockedOutAsync(method.UserId, cancellationToken))
-                return Fail(destination, method.UserId, AccountErrors.LockedOut);
-            if (await existingMethods.CheckAccountAsync(method.UserId, cancellationToken) is { } accountError)
-                return Fail(destination, method.UserId, accountError);
-            if (!await existingMethods.IsAvailableAsync(method, cancellationToken))
-                return Fail(destination, method.UserId, LoginCodeErrors.Invalid(attemptsLeft: null));
-            userId = await existingMethods.ConfirmAsync(method, nowUtc, cancellationToken);
-            await signIn.ResetFailedAttemptsAsync(userId, cancellationToken);
+            var confirmed = await ConfirmExistingAsync(destination, method, nowUtc, cancellationToken);
+            if (confirmed.IsFailure) return confirmed;
+            userId = confirmed.Value;
             var documents = await registrar.GetCurrentLegalAsync(nowUtc, cancellationToken);
             await registrar.AcceptCurrentLegalAsync(userId, documents.Terms, documents.Privacy,
                 nowUtc, cancellationToken);
         }
 
         audits.Add(LoginAudit.Success(userId, destinations.AuditMethod(destination), nowUtc));
+        return userId;
+    }
+
+    /// <summary>
+    /// El destino ya verificado en una cuenta: el código la confirma si no está bloqueada, sigue activa y el método sigue
+    /// libre, igual en el registro personal y en el de empresa.
+    /// </summary>
+    private async Task<Result<Guid>> ConfirmExistingAsync(LoginCodeDestination destination, LoginMethodLookup method,
+        DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        if (await signIn.IsLockedOutAsync(method.UserId, cancellationToken))
+            return Fail(destination, method.UserId, AccountErrors.LockedOut);
+        if (await existingMethods.CheckAccountAsync(method.UserId, cancellationToken) is { } accountError)
+            return Fail(destination, method.UserId, accountError);
+        if (!await existingMethods.IsAvailableAsync(method, cancellationToken))
+            return Fail(destination, method.UserId, LoginCodeErrors.Invalid(attemptsLeft: null));
+        var userId = await existingMethods.ConfirmAsync(method, nowUtc, cancellationToken);
+        await signIn.ResetFailedAttemptsAsync(userId, cancellationToken);
         return userId;
     }
 

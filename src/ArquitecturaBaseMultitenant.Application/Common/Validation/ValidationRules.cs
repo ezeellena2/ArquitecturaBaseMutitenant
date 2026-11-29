@@ -38,6 +38,13 @@ public static class ValidationRules
     public static IRuleBuilderOptions<T, string?> LongText<T>(this IRuleBuilder<T, string?> ruleBuilder) =>
         ruleBuilder.MaximumLength(TextLimits.LongText).WithMessage(_ => ValidationTexts.MaxLength);
 
+    /// <summary>El código que llega por correo o por SMS: presente, con el largo configurado y solo dígitos.</summary>
+    public static IRuleBuilderOptions<T, string?> LoginCode<T>(this IRuleBuilderInitial<T, string?> ruleBuilder, int length) =>
+        ruleBuilder.Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage(_ => ValidationTexts.Required)
+            .Must(code => code!.Length == length && code.All(char.IsAsciiDigit))
+            .WithMessage(_ => ValidationTexts.LoginCodeFormat);
+
     public static IRuleBuilderOptions<T, IReadOnlyCollection<string>?> ValidPermissions<T>(
         this IRuleBuilder<T, IReadOnlyCollection<string>?> ruleBuilder) =>
         ruleBuilder

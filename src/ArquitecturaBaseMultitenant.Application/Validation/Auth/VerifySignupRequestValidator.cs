@@ -16,11 +16,7 @@ internal sealed class VerifySignupRequestValidator : AbstractValidator<VerifySig
         var length = options.Value.Length;
 
         this.ContactEmailOrPhone(request => request.Email, request => request.Phone, request => request.Phone is not null);
-        RuleFor(request => request.Code)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage(_ => ValidationTexts.Required)
-            .Must(code => code!.Length == length && code.All(char.IsAsciiDigit))
-            .WithMessage(_ => ValidationTexts.LoginCodeFormat);
+        RuleFor(request => request.Code).LoginCode(length);
         RuleFor(request => request.AcceptedTerms).Equal(true).WithMessage(_ => ValidationTexts.Required);
     }
 }

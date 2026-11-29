@@ -36,11 +36,7 @@ internal sealed class VerifyRecoveryCodeRequestValidator : AbstractValidator<Ver
 
         this.ContactEmailOrPhone(request => request.Email, request => request.Phone, request => request.Phone is not null);
         RuleFor(request => request.Nonce).RecoveryNonce();
-        RuleFor(request => request.Code)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage(_ => ValidationTexts.Required)
-            .Must(code => code!.Length == length && code.All(char.IsAsciiDigit))
-            .WithMessage(_ => ValidationTexts.LoginCodeFormat);
+        RuleFor(request => request.Code).LoginCode(length);
     }
 }
 
