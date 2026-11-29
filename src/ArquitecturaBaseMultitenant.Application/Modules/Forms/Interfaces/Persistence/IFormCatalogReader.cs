@@ -8,9 +8,11 @@ public interface IFormCatalogReader
 {
     /// <summary>
     /// El listado, con orden estable (264). <c>optionsCount</c> ordena por las opciones de uno a mano, y los demás quedan al
-    /// final; <c>status</c>, por activo, sin opciones activas y dado de baja.
+    /// final; <c>status</c>, por activo y usable, no usable (igual que <c>FormCatalog.UnusableReason</c>) y dado de baja.
+    /// <paramref name="contactsChannelAvailable"/> entra resuelto para los catálogos de contactos.
     /// </summary>
-    Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, CancellationToken ct);
+    Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable,
+        CancellationToken ct);
 
     /// <summary>Solo lo que dice el resumen del listado: todos y los activos (262).</summary>
     Task<FormCatalogFilterCountsResponse> CountFiltersAsync(CancellationToken ct);

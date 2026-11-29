@@ -31,8 +31,15 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         return OperationLog.RunAsync(logger, clock, "ListFormCatalogs", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var page = await reader.ListAsync(request, cancellationToken);
-            return Result.Success(page.WithItems(await responses.RowsAsync(page.Items, cancellationToken)));
+            var sort = SortDescriptor.Parse(request.Sort);
+            var needsChannel = string.Equals(sort?.Field, "status", StringComparison.OrdinalIgnoreCase)
+                && request.Source is not (FormCatalogSourceFilter.Manual or FormCatalogSourceFilter.Members)
+                && request.Status != FormCatalogStatusFilter.Inactive;
+            bool? contactsChannelAvailable = needsChannel
+                ? await filters.IsContactsChannelAvailableAsync(cancellationToken)
+                : null;
+            var page = await reader.ListAsync(request, contactsChannelAvailable ?? true, cancellationToken);
+            return Result.Success(page.WithItems(await responses.RowsAsync(page.Items, contactsChannelAvailable, cancellationToken)));
         });
     }
 

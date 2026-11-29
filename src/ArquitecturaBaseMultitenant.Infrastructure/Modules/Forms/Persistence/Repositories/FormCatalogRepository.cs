@@ -48,6 +48,16 @@ internal sealed class FormCatalogRepository(ApplicationDbContext context, ITenan
         return await Items(tenantId, catalogId).Where(item => itemIds.Contains(item.Id)).OrderBy(item => item.Position).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormCatalogItem>> ListItemsByPositionsAsync(Guid catalogId, IReadOnlyCollection<int> positions,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(positions);
+        var tenantId = RequireTenant();
+        if (positions.Count == 0) return [];
+        return await Items(tenantId, catalogId).Where(item => positions.Contains(item.Position)).OrderBy(item => item.Position)
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<FormCatalogItem>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,
         CancellationToken ct)
     {

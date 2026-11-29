@@ -471,7 +471,7 @@ internal sealed class FormCatalogActionSource(
             Search = AssistantActionInputs.SearchOf(text),
             PageSize = AssistantActionLimits.Candidates,
             Source = FormCatalogSourceFilter.Manual,
-        }, cancellationToken)).Items;
+        }, contactsChannelAvailable: true, cancellationToken)).Items;
         var exact = found.Where(catalog => AssistantActionInputs.Same(catalog.Name, text)).ToArray();
         var candidates = exact.Length > 0 ? exact : found.Where(catalog => AssistantActionInputs.Contains(catalog.Name, text)).ToArray();
         return candidates.Length switch

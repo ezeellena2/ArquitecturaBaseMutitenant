@@ -30,6 +30,11 @@ public sealed class FormCatalogItem : Entity, ITenantOwned, IAuditable
     public string? Detail { get; private set; }
     public decimal? NumberValue { get; private set; }
     public DateOnly? DateValue { get; private set; }
+    /// <summary>
+    /// Lugar contiguo dentro del catálogo, manejado por el servidor (C4). No se audita: borrar o reordenar corre las posiciones
+    /// siguientes y no representa una edición manual de cada opción.
+    /// </summary>
+    [NotAudited]
     public int Position { get; private set; }
     public bool IsActive { get; private set; } = true;
     /// <summary>Los valores de los campos como jsonb, un mapa de la clave del campo al valor canónico (E13).</summary>

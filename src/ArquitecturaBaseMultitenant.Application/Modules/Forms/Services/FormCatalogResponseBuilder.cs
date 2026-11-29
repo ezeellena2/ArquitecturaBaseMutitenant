@@ -20,10 +20,11 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
     FormCatalogFiltersPolicy filters, IUserDisplayNameReader names, IPermissionService permissions, ICurrentUser user)
 {
     /// <summary>Las filas del listado con su estado «No se puede usar» calculado en bloque para toda la página.</summary>
-    public async Task<IReadOnlyList<FormCatalogRow>> RowsAsync(IReadOnlyList<FormCatalogStoredRow> catalogs, CancellationToken ct)
+    public async Task<IReadOnlyList<FormCatalogRow>> RowsAsync(IReadOnlyList<FormCatalogStoredRow> catalogs,
+        bool? contactsChannelAvailable, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalogs);
-        var states = await filters.DecideStatesAsync(catalogs, ct);
+        var states = await filters.DecideStatesAsync(catalogs, contactsChannelAvailable, ct);
         return [.. catalogs.Select(catalog => ToRow(catalog, states[catalog.Id].Reason))];
     }
 
