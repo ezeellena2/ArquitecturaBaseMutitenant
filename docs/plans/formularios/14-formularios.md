@@ -36,7 +36,7 @@ Antes de empezar:
 - **Publicación en WhatsApp:**
   - un Flow por versión y por cuenta de WhatsApp Business (WABA);
   - operación durable: su estado lo dice la etiqueta del encabezado, sin pasos (175), y la vista oficial de Meta se recorre en un diálogo (176).
-- **Envío desde el chat:** «Enviar formulario» en un chat de Internos (a un empleado) o de Clientes (a un cliente), con el tiempo para contestar que elige la organización en su Configuración de WhatsApp (270). Cada formulario dice para quién es: solo empleados, solo clientes, o los dos (49 y 50). Sin texto del operador, el mensaje dice «Completá el formulario «Visita a cliente».» (165). Sale por la cola de WhatsApp: lo que seguro no salió se reintenta solo, y lo que no se sabe si salió queda «Sin confirmar» (240).
+- **Envío desde el chat:** «Enviar formulario» en un chat de Internos (a un empleado) o de Clientes (a un cliente), con el tiempo para contestar que elige la organización en su Configuración de WhatsApp (270). Cada formulario dice para quién es: solo empleados, solo clientes, o los dos (49 y 50). Sin texto del operador, el mensaje dice «Completá el formulario «Visita a cliente».» (165). Sale por la cola de WhatsApp: lo que seguro no salió se reintenta solo, y lo que no se sabe si salió queda «Sin confirmar» (240). La guarda de salir del diálogo cuenta solo lo escrito, el mensaje que editó el operador, y un intento sin resolver, nunca el formulario elegido (O54 de ArquitecturaBase).
 - **Recepción:**
   - el `nfm_reply` se convierte en una respuesta numerada (`VIS-000123`), sin duplicados;
   - en el chat aparece una tarjeta con los valores, o solo con el número si quien mira no puede ver respuestas.

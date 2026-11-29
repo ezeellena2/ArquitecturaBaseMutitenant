@@ -288,3 +288,7 @@ Lo que el usuario decidió el 2026-11-29 (decisiones 290 a 292 de la [hoja de ru
   - la integración en colecciones paralelas, cada una con su `ApiFactory`: hoy las 292 clases comparten `ApiTestGroup`. Allá pasó de 2 h 10 min a 23,5 min con 32 colecciones y la mitad de los hilos. Acá cada colección necesita sus organizaciones, sus roles de runtime y su RLS. Antes hay que revisar lo que allá rompió el paralelo: un `ActivityListener` oye a todos los hosts, los tests de memoria del proceso corren solos, y el reloj y la cola son de la colección;
   - en el front, los plazos de `src/test/setup.ts` (10 s para `findBy` y 20 s para cada test y gancho; hoy `asyncUtilTimeout: 3000`), `maxWorkers: "50%"` y cerrar los avisos de Sonner con sus temporizadores al terminar cada test;
   - los tests de plan de consulta (`WhatsAppIndexQueryPlanTests` y los de volumen de catálogos) siembran sus datos en la transacción que se deshace, así el `EXPLAIN` no depende de lo que dejaron otros tests.
+
+## De los traspasos 19 y 20 (tanda 2)
+
+- **Un conflicto no ofrece «Copiar código»** (O53 de ArquitecturaBase): el aviso de un 409 de revisión dice solo qué hacer («Revisar valores actuales»), y copiar el código queda para un 5xx. Hoy `toastGenericError` de `F/src/shared/api/queryClient.ts` lo ofrece ante cualquier error con `traceId` que llegue al aviso genérico, que no sea de red ni un 429. Hay que revisar qué 4xx llegan ahí y dejarlo solo para los 5xx, con su test.
