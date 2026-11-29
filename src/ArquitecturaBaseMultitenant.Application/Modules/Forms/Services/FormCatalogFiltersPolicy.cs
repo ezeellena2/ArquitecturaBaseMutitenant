@@ -87,19 +87,31 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
         return contact is null ? null : new FormCatalogSample(contact.Id, contact.Name, null);
     }
 
+    /// <summary>Si el canal de los contactos está disponible para la organización activa.</summary>
+    public Task<bool> IsContactsChannelAvailableAsync(CancellationToken ct) => contacts.IsAvailableAsync(ct);
+
     /// <summary>
     /// El estado de cada catálogo de una página o de un detalle: los roles y las empresas que faltan se leen de una vez para todos,
     /// y el canal de los contactos, una sola vez. El motivo lo decide la regla del dominio, la única.
     /// </summary>
+    public Task<IReadOnlyDictionary<Guid, FormCatalogFilterState>> DecideStatesAsync(IReadOnlyList<FormCatalogStoredRow> catalogs,
+        CancellationToken ct) =>
+        DecideStatesAsync(catalogs, contactsChannelAvailable: null, ct);
+
+    /// <summary>
+    /// Igual que <see cref="DecideStatesAsync(IReadOnlyList{FormCatalogStoredRow}, CancellationToken)"/>, pero reutilizando
+    /// <paramref name="contactsChannelAvailable"/> cuando el llamador ya lo resolvió (por ejemplo, al ordenar por estado).
+    /// </summary>
     public async Task<IReadOnlyDictionary<Guid, FormCatalogFilterState>> DecideStatesAsync(IReadOnlyList<FormCatalogStoredRow> catalogs,
-        CancellationToken ct)
+        bool? contactsChannelAvailable, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalogs);
         var memberCatalogs = catalogs.Where(catalog => catalog.Source == FormCatalogSource.Members && catalog.Filters is not null).ToArray();
         var roles = await NamesAsync(memberCatalogs, MembersCatalogSource.Role, members.ListRolesByIdAsync, ct);
         var companies = await NamesAsync(memberCatalogs, MembersCatalogSource.Company, members.ListCompaniesByIdAsync, ct);
-        var channel = !catalogs.Any(catalog => catalog.Source == FormCatalogSource.Contacts && catalog.IsActive)
-            || await contacts.IsAvailableAsync(ct);
+        var channel = contactsChannelAvailable
+            ?? (!catalogs.Any(catalog => catalog.Source == FormCatalogSource.Contacts && catalog.IsActive)
+                || await contacts.IsAvailableAsync(ct));
 
         var states = new Dictionary<Guid, FormCatalogFilterState>();
         foreach (var catalog in catalogs)

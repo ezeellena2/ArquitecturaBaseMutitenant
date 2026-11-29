@@ -21,10 +21,11 @@ internal sealed class FormCatalogPositionEditor(IFormCatalogRepository repositor
 
     /// <summary>
     /// Deja cada opción en su lugar. Sin borrados, movimientos ni orden, las nuevas van al final y nada más se toca, así guardar una
-    /// opción entre 10.000 escribe solo esa. Si no, arma el orden global por posición e id: las borradas salen, las nuevas van al
-    /// final, los movimientos se aplican en orden intercambiando con la vecina (un movimiento fuera de rango revierte todo el
-    /// guardado) y «Ordenar por…» reordena todas, también las de otras páginas y las dadas de baja (224). Al renumerar, las demás
-    /// cierran el hueco de las borradas (flujo 2 de la §5), y solo cambia la posición de las que se corrieron.
+    /// opción entre 10.000 escribe solo esa. Con movimientos sin borrados ni orden, lee solo las opciones movidas y las vecinas que
+    /// alcanzan los intercambios. Si no, arma el orden global por posición e id: las borradas salen, las nuevas van al final, los
+    /// movimientos se aplican en orden intercambiando con la vecina (un movimiento fuera de rango revierte todo el guardado) y
+    /// «Ordenar por…» reordena todas, también las de otras páginas y las dadas de baja (224). Al renumerar, las demás cierran el
+    /// hueco de las borradas (flujo 2 de la §5), y solo cambia la posición de las que se corrieron.
     /// </summary>
     public async Task<Result> ArrangeAsync(FormCatalog catalog, IReadOnlyCollection<FormCatalogItem> removed,
         IReadOnlyList<FormCatalogItem> created, IReadOnlyList<FormCatalogMoveInput> moves, FormCatalogItemSortInput? sort,
@@ -39,6 +40,12 @@ internal sealed class FormCatalogPositionEditor(IFormCatalogRepository repositor
             var next = (await repository.FindLastPositionAsync(catalog.Id, ct) ?? -1) + 1;
             foreach (var item in created) item.PlaceAt(next++);
             return Result.Success();
+        }
+
+        if (removed.Count == 0 && sort is null)
+        {
+            var movedWindow = await MoveWindowAsync(catalog, created, moves, ct);
+            if (movedWindow is not null) return movedWindow;
         }
 
         var removedIds = removed.Select(item => item.Id).ToHashSet();
@@ -156,6 +163,108 @@ internal sealed class FormCatalogPositionEditor(IFormCatalogRepository repositor
         foreach (var chunk in ids.Chunk(OptionsPerRead))
             foreach (var option in await reader.ListOptionsByIdsAsync(sourceCatalogId, chunk, ct)) texts[option.Id] = option.Text;
         return texts;
+    }
+
+    /// <summary>
+    /// Simula los movimientos solo con las posiciones iniciales de las opciones nombradas y devuelve las posiciones vecinas que
+    /// faltan leer de la base (a lo sumo una por movimiento). Si un movimiento nombra una opción ausente o sale de rango, falla
+    /// antes de leer ninguna vecina ni tocar entidades.
+    /// </summary>
+    internal static Result<IReadOnlyList<int>> PlanMoves(IReadOnlyDictionary<Guid, int> initialPositions, int existingCount,
+        int createdCount, IReadOnlyList<FormCatalogMoveInput> moves)
+    {
+        ArgumentNullException.ThrowIfNull(initialPositions);
+        ArgumentNullException.ThrowIfNull(moves);
+        var totalCount = existingCount + createdCount;
+        var positionsById = new Dictionary<Guid, int>(initialPositions);
+        var idsByPosition = new Dictionary<int, Guid>(initialPositions.Count);
+        var loadedPositions = new HashSet<int>(initialPositions.Count);
+        foreach (var (id, position) in initialPositions)
+        {
+            idsByPosition[position] = id;
+            loadedPositions.Add(position);
+        }
+
+        var originAt = new Dictionary<int, int>();
+        var missing = new HashSet<int>();
+        for (var index = 0; index < moves.Count; index++)
+        {
+            var move = moves[index];
+            if (!positionsById.TryGetValue(move.ItemId!.Value, out var from)) return FormCatalogErrors.ItemNotFound($"moves.{index}");
+            var to = move.Direction == FormCatalogMoveDirection.Up ? from - 1 : from + 1;
+            if (to < 0 || to >= totalCount) return FormCatalogErrors.MoveOutOfRange;
+
+            var fromOrigin = originAt.GetValueOrDefault(from, from);
+            var toOrigin = originAt.GetValueOrDefault(to, to);
+            originAt[from] = toOrigin;
+            originAt[to] = fromOrigin;
+
+            var hadFromId = idsByPosition.Remove(from, out var fromId);
+            var hadToId = idsByPosition.Remove(to, out var toId);
+            if (hadFromId)
+            {
+                idsByPosition[to] = fromId;
+                positionsById[fromId] = to;
+            }
+            if (hadToId)
+            {
+                idsByPosition[from] = toId;
+                positionsById[toId] = from;
+            }
+
+            if (toOrigin < existingCount && !loadedPositions.Contains(toOrigin)) missing.Add(toOrigin);
+        }
+
+        return Result.Success<IReadOnlyList<int>>([.. missing.Order()]);
+    }
+
+    /// <summary>
+    /// Aplica movimientos sin borrados ni orden leyendo solo las opciones movidas y las vecinas que alcanzan los intercambios.
+    /// Devuelve <c>null</c> solo si la base tuviera un hueco inesperado en las posiciones, para volver al recorrido completo.
+    /// </summary>
+    private async Task<Result?> MoveWindowAsync(FormCatalog catalog, IReadOnlyList<FormCatalogItem> created,
+        IReadOnlyList<FormCatalogMoveInput> moves, CancellationToken ct)
+    {
+        Guid[] moveIds = [.. moves.Select(move => move.ItemId!.Value).Distinct()];
+        var found = await repository.ListItemsAsync(catalog.Id, moveIds, ct);
+        if (found.Count == 0) return FormCatalogErrors.ItemNotFound("moves.0");
+
+        var lastPosition = await repository.FindLastPositionAsync(catalog.Id, ct);
+        var existingCount = (lastPosition ?? -1) + 1;
+        var plan = PlanMoves(found.ToDictionary(item => item.Id, item => item.Position), existingCount, created.Count, moves);
+        if (plan.IsFailure) return plan.Error;
+
+        var missingPositions = plan.Value;
+        IReadOnlyList<FormCatalogItem> neighbors = missingPositions.Count == 0
+            ? []
+            : await repository.ListItemsByPositionsAsync(catalog.Id, missingPositions, ct);
+        if (neighbors.Count != missingPositions.Count) return null;
+
+        var byPosition = new Dictionary<int, FormCatalogItem>(found.Count + neighbors.Count + created.Count);
+        foreach (var item in found) byPosition[item.Position] = item;
+        foreach (var item in neighbors) byPosition[item.Position] = item;
+        for (var index = 0; index < created.Count; index++)
+        {
+            var position = existingCount + index;
+            created[index].PlaceAt(position);
+            byPosition[position] = created[index];
+        }
+
+        var positionsById = new Dictionary<Guid, int>(byPosition.Count);
+        foreach (var (position, item) in byPosition) positionsById[item.Id] = position;
+        for (var index = 0; index < moves.Count; index++)
+        {
+            var move = moves[index];
+            var from = positionsById[move.ItemId!.Value];
+            var to = move.Direction == FormCatalogMoveDirection.Up ? from - 1 : from + 1;
+            var swapped = byPosition[from].SwapPosition(byPosition.GetValueOrDefault(to));
+            if (swapped.IsFailure) return swapped;
+            (byPosition[from], byPosition[to]) = (byPosition[to], byPosition[from]);
+            positionsById[byPosition[from].Id] = from;
+            positionsById[byPosition[to].Id] = to;
+        }
+
+        return Result.Success();
     }
 
     private static Result Move(List<FormCatalogItem> order, IReadOnlyList<FormCatalogMoveInput> moves)

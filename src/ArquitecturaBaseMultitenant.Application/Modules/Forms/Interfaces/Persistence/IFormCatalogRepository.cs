@@ -32,6 +32,13 @@ public interface IFormCatalogRepository
     Task<IReadOnlyList<FormCatalogItem>> ListItemsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
 
     /// <summary>
+    /// Las opciones del catálogo que ocupan esas posiciones, por posición y seguidas: para aplicar movimientos sin leer todas
+    /// las opciones del catálogo.
+    /// </summary>
+    Task<IReadOnlyList<FormCatalogItem>> ListItemsByPositionsAsync(Guid catalogId, IReadOnlyCollection<int> positions,
+        CancellationToken ct);
+
+    /// <summary>
     /// Las opciones del catálogo que tienen guardado alguno de esos códigos normalizados, seguidas: el código único se comprueba
     /// bajo el bloqueo sin traer las 10.000 (C4).
     /// </summary>

@@ -221,18 +221,18 @@ public sealed class FormCatalogPersistenceTests(ApiFactory factory)
         inactive.Deactivate();
         await SaveAsync(tenantId, inactive, ct);
 
-        var page = await ReadAsync(tenantId, reader => reader.ListAsync(new ListFormCatalogsRequest { Sort = "optionsCount" }, ct));
+        var page = await ReadAsync(tenantId, reader => reader.ListAsync(new ListFormCatalogsRequest { Sort = "optionsCount" }, true, ct));
         Assert.Equal(4, page.TotalCount);
         // Los dos sin opciones empatan en cero y desempatan por el id; el de miembros no tiene cuenta y queda al final.
         Assert.Equal([empty.Id, inactive.Id, manual.Id, members.Id], page.Items.Select(row => row.Id));
-        page = await ReadAsync(tenantId, reader => reader.ListAsync(new ListFormCatalogsRequest { Sort = "status" }, ct));
+        page = await ReadAsync(tenantId, reader => reader.ListAsync(new ListFormCatalogsRequest { Sort = "status" }, true, ct));
         Assert.Equal(inactive.Id, page.Items[^1].Id);
         Assert.Equal(empty.Id, page.Items[^2].Id);
         foreach (var field in ListFormCatalogsRequest.SortableFields)
         {
             foreach (var sort in new[] { field, "-" + field })
             {
-                var sorted = await ReadAsync(tenantId, reader => reader.ListAsync(new ListFormCatalogsRequest { Sort = sort }, ct));
+                var sorted = await ReadAsync(tenantId, reader => reader.ListAsync(new ListFormCatalogsRequest { Sort = sort }, true, ct));
                 Assert.Equal(4, sorted.Items.Count);
             }
         }
@@ -242,7 +242,7 @@ public sealed class FormCatalogPersistenceTests(ApiFactory factory)
             Source = FormCatalogSourceFilter.Manual,
             Status = FormCatalogStatusFilter.Active,
             Search = "catalogo",
-        }, ct));
+        }, true, ct));
         Assert.Equal(new[] { empty.Id, manual.Id }.Order(), filtered.Items.Select(row => row.Id).Order());
         var summary = Assert.Single(filtered.Items, row => row.Id == manual.Id);
         Assert.Equal((3, 3), (summary.TotalItems, summary.ActiveItems));

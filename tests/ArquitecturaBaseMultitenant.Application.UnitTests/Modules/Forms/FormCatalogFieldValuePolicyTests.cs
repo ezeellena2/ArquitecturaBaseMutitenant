@@ -214,7 +214,8 @@ public sealed class FormCatalogFieldValuePolicyTests
         public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
             CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, CancellationToken ct) =>
+        public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable,
+            CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<FormCatalogFilterCountsResponse> CountFiltersAsync(CancellationToken ct) => throw new NotSupportedException();
