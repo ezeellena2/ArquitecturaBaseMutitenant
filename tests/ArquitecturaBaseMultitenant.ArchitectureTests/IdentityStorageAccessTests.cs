@@ -46,6 +46,8 @@ public sealed partial class IdentityStorageAccessTests
         Infrastructure + "Persistence.Readers.CompanyMembershipReader",
         // La búsqueda de personas de Usuarios y Miembros de empresa: nombre y correos verificados.
         Infrastructure + "Persistence.Readers.MemberSearch",
+        // El nombre y el correo verificado principal que muestran Usuarios y Miembros de empresa.
+        Infrastructure + "Persistence.Readers.MemberContactProjection",
         Infrastructure + "Persistence.Readers.OrganizationAuditReader",
         Infrastructure + "Persistence.Readers.OrganizationUserReader",
         Infrastructure + "Persistence.Readers.TenantDomainReader",

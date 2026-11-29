@@ -4,7 +4,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
-using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -158,19 +157,8 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
         CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.RequiredTenantId;
-        var companies = await (from membership in context.CompanyMemberships.AsNoTracking()
-                               join member in context.Members.AsNoTracking()
-                                   on new { membership.TenantId, membership.MemberId }
-                                   equals new { member.TenantId, MemberId = member.Id }
-                               join company in context.Companies.AsNoTracking()
-                                   on new { membership.TenantId, membership.CompanyId }
-                                   equals new { company.TenantId, CompanyId = company.Id }
-                               where membership.TenantId == tenantId && member.UserId == userId
-                                   && member.Status == MemberStatus.Active
-                                   && membership.Status == CompanyMembershipStatus.Active
-                                   && company.Status == CompanyStatus.Active
-                               orderby company.Name, company.Id
-                               select new { membership.MemberId, CompanyId = company.Id, company.Name })
+        var companies = await ActiveUserCompanies.Of(context, tenantId, userId)
+            .OrderBy(company => company.Name).ThenBy(company => company.CompanyId)
             .ToArrayAsync(cancellationToken);
         if (companies.Length == 0) return [];
 
@@ -217,17 +205,12 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
             members = members.Where(member => byName.Contains(member.UserId));
         }
 
-        var page = await members.Select(member => new CandidateRow
+        var page = await MemberContactProjection.InSql(members.Select(member => new CandidateRow
         {
             MemberId = member.Id,
-            DisplayName = context.Users.Where(user => user.Id == member.UserId)
-                    .Select(user => user.DisplayName ?? string.Empty).FirstOrDefault(),
-            Email = context.LoginMethods
-                    .Where(method => method.UserId == member.UserId && method.Type == LoginMethodType.Email
-                        && method.VerifiedAtUtc != null)
-                    .OrderByDescending(method => method.IsPrimary).ThenBy(method => method.Id)
-                    .Select(method => method.Value).FirstOrDefault(),
-        })
+            DisplayName = MemberContactProjection.DisplayName(context, member.UserId),
+            Email = MemberContactProjection.Email(context, member.UserId),
+        }))
             .ApplySort(SortDescriptor.Parse(request.Sort), CandidateSort, DefaultSort, row => row.MemberId)
             .ToPagedResultAsync(request, cancellationToken);
         return page.Map(row => new CompanyCandidateRow(row.MemberId, row.DisplayName ?? string.Empty, ToEmail(row.Email)));
@@ -295,40 +278,36 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
 
     // Lee una sola vez lo que decide el estado y el orden, y le aplica la expresión del estado.
     private IQueryable<StateRow> States(IQueryable<CompanyMembership> memberships, Guid tenantId) =>
-        (from membership in memberships
-         join member in context.Members.AsNoTracking()
-             on new { membership.TenantId, membership.MemberId } equals new { member.TenantId, MemberId = member.Id }
-         where member.TenantId == tenantId
-         select new StateInput
-         {
-             MemberId = membership.MemberId,
-             CompanyId = membership.CompanyId,
-             MemberStatus = member.Status,
-             UserStatus = context.Users.Where(user => user.Id == member.UserId)
-                 .Select(user => (UserStatus?)user.Status).FirstOrDefault(),
-             MembershipStatus = membership.Status,
-             DisplayName = context.Users.Where(user => user.Id == member.UserId)
-                 .Select(user => user.DisplayName ?? string.Empty).FirstOrDefault(),
-             Email = context.LoginMethods
-                 .Where(method => method.UserId == member.UserId && method.Type == LoginMethodType.Email
-                     && method.VerifiedAtUtc != null)
-                 .OrderByDescending(method => method.IsPrimary).ThenBy(method => method.Id)
-                 .Select(method => method.Value).FirstOrDefault(),
-             PendingInvitationExpiresAtUtc = context.Invitations.Where(invitation => invitation.TenantId == tenantId
-                     && invitation.MemberId == member.Id && invitation.Status == Domain.Invitations.InvitationStatus.Pending)
-                 .OrderByDescending(invitation => invitation.IssuedAtUtc)
-                 .Select(invitation => (DateTime?)invitation.ExpiresAtUtc).FirstOrDefault(),
-             InvitationOutboxStatus = context.Invitations.Where(invitation => invitation.TenantId == tenantId
-                     && invitation.MemberId == member.Id && invitation.Status == Domain.Invitations.InvitationStatus.Pending)
-                 .OrderByDescending(invitation => invitation.IssuedAtUtc)
-                 .Select(invitation => context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
-                     .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault())
-                 .FirstOrDefault(),
-         })
+        MemberContactProjection.InSql(
+            from membership in memberships
+            join member in context.Members.AsNoTracking()
+                on new { membership.TenantId, membership.MemberId } equals new { member.TenantId, MemberId = member.Id }
+            where member.TenantId == tenantId
+            select new StateInput
+            {
+                MemberId = membership.MemberId,
+                CompanyId = membership.CompanyId,
+                MemberStatus = member.Status,
+                UserStatus = context.Users.Where(user => user.Id == member.UserId)
+                    .Select(user => (UserStatus?)user.Status).FirstOrDefault(),
+                MembershipStatus = membership.Status,
+                DisplayName = MemberContactProjection.DisplayName(context, member.UserId),
+                Email = MemberContactProjection.Email(context, member.UserId),
+                PendingInvitationExpiresAtUtc = context.Invitations.Where(invitation => invitation.TenantId == tenantId
+                        && invitation.MemberId == member.Id && invitation.Status == Domain.Invitations.InvitationStatus.Pending)
+                    .OrderByDescending(invitation => invitation.IssuedAtUtc)
+                    .Select(invitation => (DateTime?)invitation.ExpiresAtUtc).FirstOrDefault(),
+                InvitationOutboxStatus = context.Invitations.Where(invitation => invitation.TenantId == tenantId
+                        && invitation.MemberId == member.Id && invitation.Status == Domain.Invitations.InvitationStatus.Pending)
+                    .OrderByDescending(invitation => invitation.IssuedAtUtc)
+                    .Select(invitation => context.OutboxMessages.Where(outbox => outbox.Id == invitation.OutboxMessageId)
+                        .Select(outbox => (OutboxStatus?)outbox.Status).FirstOrDefault())
+                    .FirstOrDefault(),
+            })
         .Select(WithState);
 
     private async Task<MemberProjection[]> ProjectAsync(Guid tenantId, Guid companyId, Guid[] memberIds,
-        CancellationToken cancellationToken) => await (
+        CancellationToken cancellationToken) => await MemberContactProjection.InSql(
         from membership in context.CompanyMemberships.AsNoTracking()
         join member in context.Members.AsNoTracking()
             on new { membership.TenantId, MemberId = membership.MemberId }
@@ -340,11 +319,7 @@ internal sealed class CompanyMembershipReader(ApplicationDbContext context, ITen
             && memberIds.Contains(membership.MemberId)
         select new MemberProjection(membership.MemberId, member.UserId,
             user == null ? string.Empty : user.DisplayName ?? string.Empty,
-            member.UserId == null ? null : context.LoginMethods.AsNoTracking()
-                .Where(method => method.UserId == member.UserId && method.Type == LoginMethodType.Email
-                    && method.VerifiedAtUtc != null)
-                .OrderByDescending(method => method.IsPrimary).ThenBy(method => method.Id)
-                .Select(method => method.Value).FirstOrDefault(),
+            member.UserId == null ? null : MemberContactProjection.Email(context, member.UserId),
             membership.Status, membership.Version, membership.CreatedAtUtc))
         .ToArrayAsync(cancellationToken);
 

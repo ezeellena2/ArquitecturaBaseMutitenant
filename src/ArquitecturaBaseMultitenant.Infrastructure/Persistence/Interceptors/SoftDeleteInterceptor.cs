@@ -1,37 +1,14 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
 
 /// <summary>Convierte Delete en una marca de borrado lógico.</summary>
-internal sealed class SoftDeleteInterceptor(ICurrentUser currentUser, TimeProvider timeProvider) : SaveChangesInterceptor
+internal sealed class SoftDeleteInterceptor(ICurrentUser currentUser, TimeProvider timeProvider) : BeforeSaveInterceptor
 {
-    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    protected override void BeforeSave(DbContext context)
     {
-        ArgumentNullException.ThrowIfNull(eventData);
-        SoftDelete(eventData.Context);
-        return base.SavingChanges(eventData, result);
-    }
-
-    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-        DbContextEventData eventData,
-        InterceptionResult<int> result,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(eventData);
-        SoftDelete(eventData.Context);
-        return base.SavingChangesAsync(eventData, result, cancellationToken);
-    }
-
-    private void SoftDelete(DbContext? context)
-    {
-        if (context is null)
-        {
-            return;
-        }
-
         var deleted = context.ChangeTracker.Entries<ISoftDeletable>()
             .Where(entry => entry.State == EntityState.Deleted)
             .ToArray();

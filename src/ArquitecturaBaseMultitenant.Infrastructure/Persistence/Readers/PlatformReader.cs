@@ -27,26 +27,19 @@ internal sealed class PlatformReader(ApplicationDbContext context) : IPlatformRe
 
     public async Task<PagedResult<PlatformTenantResponse>> ListTenantsAsync(ListPlatformTenantsRequest request, CancellationToken ct)
     {
-        var page = await (from t in ApplyFilters(request)
-                          join counters in context.TenantCounters.AsNoTracking() on t.Id equals counters.TenantId
-                          let ownerId = context.UserTenantAccesses.Where(a => a.TenantId == t.Id && a.Status == MemberStatus.Active
-                              && a.RoleName == SystemRoles.TenantAdmin).OrderBy(a => a.JoinedAtUtc).ThenBy(a => a.UserId)
-                              .Select(a => (Guid?)a.UserId).FirstOrDefault()
-                          let userId = ownerId ?? (t.RegistrationSource == TenantRegistrationSource.SelfService ? t.RegisteredByUserId : null)
-                          let ownerName = context.Users.Where(u => u.Id == userId).Select(u => u.DisplayName).FirstOrDefault()
+        var page = await (from row in WithOwner(ApplyFilters(request))
+                          join counters in context.TenantCounters.AsNoTracking() on row.Tenant.Id equals counters.TenantId
                           // La columna «Dueño» muestra el nombre o, sin nombre, el correo (el del Dueño invitado, sin cuenta).
-                          let ownerEmail = context.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefault()
-                              ?? context.PendingTenantOwners.Where(owner => owner.TenantId == t.Id)
-                                  .OrderBy(owner => owner.InvitationId).Select(owner => owner.Address).FirstOrDefault()
+                          let ownerEmail = row.Email ?? row.Address
                           select new TenantSortRow
                           {
-                              Id = t.Id,
-                              Name = t.Name,
-                              CreatedAtUtc = t.CreatedAtUtc,
-                              Owner = ownerName != null && ownerName != "" ? ownerName : ownerEmail,
+                              Id = row.Tenant.Id,
+                              Name = row.Tenant.Name,
+                              CreatedAtUtc = row.Tenant.CreatedAtUtc,
+                              Owner = row.DisplayName != null && row.DisplayName != "" ? row.DisplayName : ownerEmail,
                               CompanyCount = counters.CompanyCount,
                               MemberCount = counters.MemberCount,
-                              Status = t.Status,
+                              Status = row.Tenant.Status,
                           })
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, new SortDescriptor("name", false), t => t.Id)
             .Select(t => t.Id)
@@ -121,38 +114,60 @@ internal sealed class PlatformReader(ApplicationDbContext context) : IPlatformRe
         if (request.OnlyWithCreationDate) query = query.Where(t => t.CreatedAtUtc != null);
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            query = query.ApplySearch(request.Search, t => t.Name, t => t.Slug,
-                t => context.Users.Where(u => u.Id == (context.UserTenantAccesses
-                    .Where(a => a.TenantId == t.Id && a.Status == MemberStatus.Active && a.RoleName == SystemRoles.TenantAdmin)
-                    .OrderBy(a => a.JoinedAtUtc).ThenBy(a => a.UserId).Select(a => (Guid?)a.UserId).FirstOrDefault()
-                    ?? (t.RegistrationSource == TenantRegistrationSource.SelfService ? t.RegisteredByUserId : null)))
-                    .Select(u => u.DisplayName).FirstOrDefault(),
-                t => context.Users.Where(u => u.Id == (context.UserTenantAccesses
-                    .Where(a => a.TenantId == t.Id && a.Status == MemberStatus.Active && a.RoleName == SystemRoles.TenantAdmin)
-                    .OrderBy(a => a.JoinedAtUtc).ThenBy(a => a.UserId).Select(a => (Guid?)a.UserId).FirstOrDefault()
-                    ?? (t.RegistrationSource == TenantRegistrationSource.SelfService ? t.RegisteredByUserId : null)))
-                    .Select(u => u.Email).FirstOrDefault(),
-                t => context.PendingTenantOwners.Where(owner => owner.TenantId == t.Id)
-                    .OrderBy(owner => owner.InvitationId).Select(owner => owner.Address).FirstOrDefault());
+            // El correo del Dueño invitado se busca aunque haya otro Dueño: la tabla lo muestra solo sin él.
+            query = WithOwner(query)
+                .ApplySearch(request.Search, row => row.Tenant.Name, row => row.Tenant.Slug, row => row.DisplayName,
+                    row => row.Email, row => row.Address)
+                .Select(row => row.Tenant);
         }
         return query;
     }
 
     private IQueryable<PlatformTenantResponse> Project(IQueryable<Tenant> query) =>
-        from t in query
-        join counters in context.TenantCounters.AsNoTracking() on t.Id equals counters.TenantId
+        from row in WithOwner(query)
+        join counters in context.TenantCounters.AsNoTracking() on row.Tenant.Id equals counters.TenantId
+        // Sin Dueño activo ni registrante, el contacto es el Dueño invitado desde Plataforma (sin nombre).
+        let ownerEmail = row.Email ?? row.Address
+        select new PlatformTenantResponse(row.Tenant.Id, row.Tenant.Name, row.Tenant.Slug, row.Tenant.Status,
+            row.Tenant.RegistrationSource, row.Tenant.CreatedAtUtc, counters.CompanyCount, counters.MemberCount,
+            row.Tenant.Version, row.DisplayName, ownerEmail == null ? null : Email.Create(ownerEmail).Value);
+
+    /// <summary>
+    /// El Dueño de cada organización, la única regla que usan la tabla, su búsqueda y la ficha: el Dueño activo más antiguo
+    /// o, sin uno, quien la registró por su cuenta. Se lee en SQL, como subconsultas de la fila.
+    /// </summary>
+    private IQueryable<OwnedTenant> WithOwner(IQueryable<Tenant> tenants) =>
+        from t in tenants
         let ownerId = context.UserTenantAccesses.Where(a => a.TenantId == t.Id && a.Status == MemberStatus.Active
             && a.RoleName == SystemRoles.TenantAdmin).OrderBy(a => a.JoinedAtUtc).ThenBy(a => a.UserId)
             .Select(a => (Guid?)a.UserId).FirstOrDefault()
         let userId = ownerId ?? (t.RegistrationSource == TenantRegistrationSource.SelfService ? t.RegisteredByUserId : null)
-        // Sin Dueño activo ni registrante, el contacto es el Dueño invitado desde Plataforma (sin nombre).
-        let ownerEmail = context.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefault()
-            ?? context.PendingTenantOwners.Where(owner => owner.TenantId == t.Id)
-                .OrderBy(owner => owner.InvitationId).Select(owner => owner.Address).FirstOrDefault()
-        select new PlatformTenantResponse(t.Id, t.Name, t.Slug, t.Status, t.RegistrationSource,
-            t.CreatedAtUtc, counters.CompanyCount, counters.MemberCount, t.Version,
-            context.Users.Where(u => u.Id == userId).Select(u => u.DisplayName).FirstOrDefault(),
-            ownerEmail == null ? null : Email.Create(ownerEmail).Value);
+        select new OwnedTenant
+        {
+            Tenant = t,
+            DisplayName = context.Users.Where(u => u.Id == userId).Select(u => u.DisplayName).FirstOrDefault(),
+            Email = context.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefault(),
+            Address = context.PendingTenantOwners.Where(owner => owner.TenantId == t.Id)
+                .OrderBy(owner => owner.InvitationId).Select(owner => owner.Address).FirstOrDefault(),
+        };
+
+    /// <summary>
+    /// Una organización con su Dueño: el de la cuenta y, aparte, el invitado desde Plataforma, todavía sin cuenta. Cada campo
+    /// se llama como la columna que lee, la que busca la tabla y tiene su índice (<c>SearchIndexTests</c>).
+    /// </summary>
+    private sealed class OwnedTenant
+    {
+        public required Tenant Tenant { get; init; }
+
+        /// <summary>El nombre de la cuenta del Dueño.</summary>
+        public string? DisplayName { get; init; }
+
+        /// <summary>El correo de la cuenta del Dueño.</summary>
+        public string? Email { get; init; }
+
+        /// <summary>El correo del Dueño invitado desde Plataforma.</summary>
+        public string? Address { get; init; }
+    }
 
     /// <summary>Una organización con lo que se ordena: sus datos, el Dueño que muestra la tabla y sus contadores.</summary>
     private sealed class TenantSortRow

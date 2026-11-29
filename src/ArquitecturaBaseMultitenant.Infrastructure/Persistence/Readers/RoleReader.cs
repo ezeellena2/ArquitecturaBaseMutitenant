@@ -169,34 +169,14 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
         if (userId == Guid.Empty) throw new ArgumentException("The user id cannot be empty.", nameof(userId));
         var tenantId = tenantContext.RequiredTenantId;
         // Las mismas empresas que «Tus empresas» del inicio: membresía, miembro y empresa activos.
-        var memberships = await (from membership in context.CompanyMemberships.AsNoTracking()
-                                 join member in context.Members.AsNoTracking()
-                                     on new { membership.TenantId, membership.MemberId }
-                                     equals new { member.TenantId, MemberId = member.Id }
-                                 join company in context.Companies.AsNoTracking()
-                                     on new { membership.TenantId, membership.CompanyId }
-                                     equals new { company.TenantId, CompanyId = company.Id }
-                                 where membership.TenantId == tenantId && member.UserId == userId
-                                     && member.Status == MemberStatus.Active
-                                     && membership.Status == CompanyMembershipStatus.Active
-                                     && company.Status == CompanyStatus.Active
-                                 select new { membership.CompanyId, membership.MemberId })
+        var memberships = await ActiveUserCompanies.Of(context, tenantId, userId)
+            .Select(company => new { company.CompanyId, company.MemberId })
             .ToArrayAsync(cancellationToken);
         if (memberships.Length == 0) return new Dictionary<Guid, IReadOnlyList<Guid>>();
 
         var companyIds = memberships.Select(row => row.CompanyId).Distinct().ToArray();
         var memberIds = memberships.Select(row => row.MemberId).Distinct().ToArray();
-        // Un rol de empresa vale donde se asignó, mientras su alcance no haya cambiado por fuera del servicio.
-        var assigned = await (from assignment in context.RoleAssignments.AsNoTracking()
-                              join role in context.Roles.AsNoTracking()
-                                  on new { assignment.TenantId, assignment.RoleId }
-                                  equals new { role.TenantId, RoleId = role.Id }
-                              where assignment.TenantId == tenantId && memberIds.Contains(assignment.MemberId)
-                                  && assignment.CompanyId != null && companyIds.Contains(assignment.CompanyId.Value)
-                                  && role.Scope != RoleScope.Organization
-                                  && (role.Scope != RoleScope.SpecificCompany || role.CompanyId == assignment.CompanyId)
-                              select new { CompanyId = assignment.CompanyId!.Value, assignment.MemberId, assignment.RoleId })
-            .ToArrayAsync(cancellationToken);
+        var assigned = await CompanyRoleAssignments(tenantId, memberIds, companyIds).ToArrayAsync(cancellationToken);
         var valid = memberships.Select(row => (row.CompanyId, row.MemberId)).ToHashSet();
         return companyIds.ToDictionary(companyId => companyId, companyId => (IReadOnlyList<Guid>)assigned
             .Where(row => row.CompanyId == companyId && valid.Contains((row.CompanyId, row.MemberId)))
@@ -252,16 +232,7 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
                                   select new { membership.MemberId, membership.CompanyId })
             .ToArrayAsync(cancellationToken)).Select(row => (row.MemberId, row.CompanyId)).ToHashSet();
         var companyIds = memberships.Select(row => row.CompanyId).Distinct().ToArray();
-        var companyRoles = await (from assignment in context.RoleAssignments.AsNoTracking()
-                                  join role in context.Roles.AsNoTracking()
-                                      on new { assignment.TenantId, assignment.RoleId }
-                                      equals new { role.TenantId, RoleId = role.Id }
-                                  where assignment.TenantId == tenantId && memberIds.Contains(assignment.MemberId)
-                                      && assignment.CompanyId != null && companyIds.Contains(assignment.CompanyId.Value)
-                                      && role.Scope != RoleScope.Organization
-                                      && (role.Scope != RoleScope.SpecificCompany || role.CompanyId == assignment.CompanyId)
-                                  select new { assignment.MemberId, CompanyId = assignment.CompanyId!.Value, assignment.RoleId })
-            .ToArrayAsync(cancellationToken);
+        var companyRoles = await CompanyRoleAssignments(tenantId, memberIds, companyIds).ToArrayAsync(cancellationToken);
         var byMember = companyRoles.Where(row => memberships.Contains((row.MemberId, row.CompanyId)))
             .ToLookup(row => row.MemberId);
         return [.. holders.Select(holder => new RoleHolderRow(holder.UserId,
@@ -287,6 +258,17 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
         context.Companies.Where(company => company.TenantId == tenantId && company.Id == role.CompanyId)
             .Select(company => company.Name).FirstOrDefault()));
 
+    // Un rol de empresa vale donde se asignó, mientras su alcance no haya cambiado por fuera del servicio.
+    private IQueryable<CompanyRoleAssignment> CompanyRoleAssignments(Guid tenantId, Guid[] memberIds, Guid[] companyIds) =>
+        from assignment in context.RoleAssignments.AsNoTracking()
+        join role in context.Roles.AsNoTracking()
+            on new { assignment.TenantId, assignment.RoleId } equals new { role.TenantId, RoleId = role.Id }
+        where assignment.TenantId == tenantId && memberIds.Contains(assignment.MemberId)
+            && assignment.CompanyId != null && companyIds.Contains(assignment.CompanyId.Value)
+            && role.Scope != RoleScope.Organization
+            && (role.Scope != RoleScope.SpecificCompany || role.CompanyId == assignment.CompanyId)
+        select new CompanyRoleAssignment(assignment.MemberId, assignment.CompanyId!.Value, assignment.RoleId);
+
     private static RoleRow SortPermissions(RoleRow role) =>
         role with { Permissions = role.Permissions.Order(StringComparer.Ordinal).ToArray() };
 
@@ -301,4 +283,7 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
         public int PermissionCount { get; init; }
         public DateTime CreatedAtUtc { get; init; }
     }
+
+    /// <summary>Un rol de empresa de un miembro, en la empresa donde se le asignó.</summary>
+    private sealed record CompanyRoleAssignment(Guid MemberId, Guid CompanyId, Guid RoleId);
 }

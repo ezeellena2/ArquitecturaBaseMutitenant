@@ -5,7 +5,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Models.Home;
-using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -160,8 +159,8 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
     }
 
     // Lee una sola vez lo que decide el estado, el orden y la búsqueda, y le aplica la expresión del estado.
-    private IQueryable<StateRow> States(IQueryable<Member> members, Guid tenantId, DateTime nowUtc) => members
-        .Select(member => new StateInput
+    private IQueryable<StateRow> States(IQueryable<Member> members, Guid tenantId, DateTime nowUtc) =>
+        MemberContactProjection.InSql(members.Select(member => new StateInput
         {
             MemberId = member.Id,
             MemberStatus = member.Status,
@@ -181,41 +180,33 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
                 .FirstOrDefault(),
             NowUtc = nowUtc,
             // Sin cuenta (una invitación) no hay nombre: queda null y va al final, como antes.
-            DisplayName = context.Users.Where(user => user.Id == member.UserId)
-                .Select(user => user.DisplayName ?? string.Empty).FirstOrDefault(),
-            Email = context.LoginMethods
-                    .Where(method => method.UserId == member.UserId && method.Type == LoginMethodType.Email
-                        && method.VerifiedAtUtc != null)
-                    .OrderByDescending(method => method.IsPrimary).ThenBy(method => method.Id)
-                    .Select(method => method.Value).FirstOrDefault()
+            DisplayName = MemberContactProjection.DisplayName(context, member.UserId),
+            Email = MemberContactProjection.Email(context, member.UserId)
                 ?? context.Invitations.Where(invitation => invitation.TenantId == tenantId
                         && invitation.MemberId == member.Id && invitation.Status == InvitationStatus.Pending)
                     .OrderByDescending(invitation => invitation.IssuedAtUtc)
                     .Select(invitation => EF.Property<string>(invitation, nameof(Invitation.Destination)))
                     .FirstOrDefault(),
             CreatedAtUtc = member.CreatedAtUtc,
-        })
+        }))
         .Select(WithState);
 
     private async Task<IReadOnlyList<OrganizationUserRow>> HydrateAsync(Guid tenantId,
         IReadOnlyList<StateRow> page, CancellationToken cancellationToken)
     {
         var memberIds = page.Select(row => row.MemberId).ToArray();
-        var projected = await (from member in context.Members.AsNoTracking()
-                               join userCandidate in context.Users.AsNoTracking()
-                                   on member.UserId equals (Guid?)userCandidate.Id into userGroup
-                               from user in userGroup.DefaultIfEmpty()
-                               where member.TenantId == tenantId && memberIds.Contains(member.Id)
-                               select new UserProjection(member.Id, member.UserId,
-                                   user == null ? string.Empty : user.DisplayName ?? string.Empty,
-                                   member.UserId == null ? null : context.LoginMethods.AsNoTracking()
-                                       .Where(method => method.UserId == member.UserId
-                                           && method.Type == LoginMethodType.Email && method.VerifiedAtUtc != null)
-                                       .OrderByDescending(method => method.IsPrimary).ThenBy(method => method.Id)
-                                       .Select(method => method.Value).FirstOrDefault(),
-                                   member.Version, member.CreatedAtUtc,
-                                   user == null ? null : user.DeletionScheduledForUtc,
-                                   user == null ? null : user.DeletionRequestedAtUtc))
+        var projected = await MemberContactProjection.InSql(
+                from member in context.Members.AsNoTracking()
+                join userCandidate in context.Users.AsNoTracking()
+                    on member.UserId equals (Guid?)userCandidate.Id into userGroup
+                from user in userGroup.DefaultIfEmpty()
+                where member.TenantId == tenantId && memberIds.Contains(member.Id)
+                select new UserProjection(member.Id, member.UserId,
+                    user == null ? string.Empty : user.DisplayName ?? string.Empty,
+                    member.UserId == null ? null : MemberContactProjection.Email(context, member.UserId),
+                    member.Version, member.CreatedAtUtc,
+                    user == null ? null : user.DeletionScheduledForUtc,
+                    user == null ? null : user.DeletionRequestedAtUtc))
             .ToDictionaryAsync(row => row.MemberId, cancellationToken);
         var roles = await (from assignment in context.RoleAssignments.AsNoTracking()
                            join role in context.Roles.AsNoTracking()
