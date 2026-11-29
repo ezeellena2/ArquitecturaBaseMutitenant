@@ -113,7 +113,7 @@ function coincide(ruta, patrones) {
 // Lo que ninguna ficha revisa: documentos, lo generado y, en el front, los tests (salvo la ficha de tests).
 const FUERA = {
   back: ['**/*.md', '**/*.Designer.cs', '**/*ModelSnapshot.cs'],
-  front: ['**/*.md', 'src/generated/**', 'package-lock.json'],
+  front: ['**/*.md', 'src/shared/api/generated/**', 'package-lock.json'],
 }
 const PRUEBAS_DEL_FRONT = ['**/*.test.ts', '**/*.test.tsx', 'src/test/**']
 
