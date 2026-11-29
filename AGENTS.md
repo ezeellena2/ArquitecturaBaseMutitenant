@@ -47,6 +47,7 @@ Las decisiones están en [`docs/decisions/README.md`](docs/decisions/README.md) 
 | planificar o programar una etapa (back y front en paralelo, desde la E8) | [etapa-en-paralelo](docs/guides/etapa-en-paralelo.md), skill [`/plan-etapa`](.agents/skills/plan-etapa/SKILL.md) |
 | programar una etapa con agentes y verificarla | [conducir-una-etapa](docs/guides/conducir-una-etapa.md) (el workflow `etapa` hasta «Código listo», directo con `modo: 'todo'`, y `verificar-etapa` hasta «Verificada») |
 | verificar una etapa o la prueba integral del cierre del bloque | skills [`/puerta`](.agents/skills/puerta/SKILL.md) y [`/recorrido`](.agents/skills/recorrido/SKILL.md) |
+| sacar, revisar o mergear un PR desde el checkout compartido, o entender por qué falló su CI | skill [`/pr`](.agents/skills/pr/SKILL.md) (rama con índice temporal, prueba en una copia, revisión a fondo, `main` local al día sin pisar a nadie) |
 | revisar la arquitectura de un desarrollo terminado | [revisar-arquitectura](docs/guides/revisar-arquitectura.md) ([ADR 0059](docs/decisions/0059-revision-de-arquitectura.md)) |
 | crear un documento o saber si uno quedó viejo | [documentacion](docs/rules/documentacion.md) |
 | correr o crear un arnés ejecutable (realinear docs, programar una rutina) | [scripts/arneses/README.md](scripts/arneses/README.md), [agregar-un-arnes](docs/guides/agregar-un-arnes.md) |

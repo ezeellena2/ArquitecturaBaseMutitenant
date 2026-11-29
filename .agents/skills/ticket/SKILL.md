@@ -124,7 +124,7 @@ Sirve para limpiar el tablero de tickets que casi nunca pasan o que están mal a
 
 ## Revisión y entrega por PR (Claude Ship)
 
-El flujo estándar para tickets individuales tomados de «To Do» (decisión del usuario del 2026-11-28) es:
+Cómo se arma la rama sin cambiar de rama, se prueba en una copia, se abre, se explica el CI, se mergea y se pone `main` al día está en [`/pr`](../pr/SKILL.md). El flujo estándar para tickets individuales tomados de «To Do» (decisión del usuario del 2026-11-28) es:
 1. El agente que resuelve el ticket trabaja **únicamente ese ticket**, deja el código + test dirigido + build/lint en verde sin commitear en `main`, y avisa al usuario con la lista exacta de rutas tocadas.
 2. Con el aviso del usuario, **Claude Code** crea la rama con solo esas rutas (cuidando que no haya otra sesión editando `main` en ese mismo directorio, o usando su propia copia/worktree), arma el PR con **Claude Ship**, analiza/revisa el PR con los cambios realizados y pasa el ticket a «In Review». Como parte obligatoria de esa revisión de PR, debe comprobar explícitamente:
    - que no se duplicó lógica ya existente en otro módulo/área ni se dejó en métodos `private`/locales lo que corresponde centralizar en `Domain/ValueObjects/`, `Domain/Common/`, `Application/Common/`, `Infrastructure/` o `src/shared/`;
