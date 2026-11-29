@@ -4574,6 +4574,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "Inbox", "TeamId", "WaitingSinceUtc");
 
+                    b.HasIndex(new[] { "TenantId", "Inbox", "AssigneeUserId", "LastMessageAtUtc", "Id" }, "IX_WhatsAppChats_Assignee");
+
+                    b.HasIndex(new[] { "TenantId", "Inbox", "LastMessageAtUtc", "Id" }, "IX_WhatsAppChats_Untaken")
+                        .HasFilter("\"AssigneeUserId\" IS NULL");
+
                     b.ToTable("WhatsAppChats", "tenant");
                 });
 
