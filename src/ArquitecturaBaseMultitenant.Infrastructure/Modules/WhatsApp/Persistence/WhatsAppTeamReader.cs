@@ -84,6 +84,21 @@ internal sealed class WhatsAppTeamReader(ApplicationDbContext context, ITenantCo
             .ToArrayAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Guid>> ListTransferMembersAsync(WhatsAppInbox? inbox, Guid? teamId, CancellationToken ct)
+    {
+        if (inbox is not { } box)
+        {
+            var platformTeams = context.Set<PlatformWhatsAppTeam>().AsNoTracking();
+            if (teamId is { } platformTeamId) platformTeams = platformTeams.Where(team => team.Id == platformTeamId);
+            return await platformTeams.SelectMany(team => team.MemberIds).Distinct().ToArrayAsync(ct);
+        }
+
+        var tenantId = tenant.RequiredTenantId;
+        var teams = context.Set<WhatsAppTeam>().AsNoTracking().Where(team => team.TenantId == tenantId);
+        teams = teamId is { } id ? teams.Where(team => team.Id == id) : teams.Where(team => team.Inbox == box);
+        return await teams.SelectMany(team => team.MemberIds).Distinct().ToArrayAsync(ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppTeamMemberRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken ct)
     {
         if (memberIds.Count == 0) return [];

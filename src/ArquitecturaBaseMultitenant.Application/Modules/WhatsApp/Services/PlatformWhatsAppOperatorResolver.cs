@@ -7,9 +7,9 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Los operadores que pueden integrar un equipo de Plataforma o recibir una consulta: cuentas con permisos de operador.</summary>
+/// <summary>Los operadores que pueden integrar un equipo de Plataforma o recibir una consulta: cuentas operadoras sin la baja empezada.</summary>
 internal sealed class PlatformWhatsAppOperatorResolver(IPlatformAccountReader accounts, LoginMethodAvailabilityPolicy availability,
-    IPlatformPermissionAssignmentReader assignments, TimeProvider clock)
+    IPlatformOperatorDisplayReader operators, TimeProvider clock)
 {
     internal async Task<PagedResult<WhatsAppReferenceResponse>> ListOptionsAsync(PagedRequest request, CancellationToken ct)
     {
@@ -27,10 +27,14 @@ internal sealed class PlatformWhatsAppOperatorResolver(IPlatformAccountReader ac
     internal static string Label(string? displayName, Email? email) =>
         string.IsNullOrWhiteSpace(displayName) ? email?.DisplayValue ?? string.Empty : displayName;
 
+    /// <summary>
+    /// Si todas esas cuentas son operadoras, en una sola lectura: corre con el lock global de operadores tomado, que no se
+    /// retiene una ida a la base por cada integrante.
+    /// </summary>
     internal async Task<bool> AreOperatorsAsync(IEnumerable<Guid> accountIds, CancellationToken ct)
     {
-        foreach (var accountId in accountIds.Distinct())
-            if (await assignments.ListPermissionsAsync(accountId, ct) is null) return false;
-        return true;
+        Guid[] distinct = [.. accountIds.Distinct()];
+        var found = await operators.ListAsync(distinct, ct);
+        return found.Select(row => row.UserId).Distinct().Count() == distinct.Length;
     }
 }

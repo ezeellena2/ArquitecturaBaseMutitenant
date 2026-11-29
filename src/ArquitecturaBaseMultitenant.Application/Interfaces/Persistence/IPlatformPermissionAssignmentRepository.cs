@@ -12,7 +12,10 @@ public interface IPlatformPermissionAssignmentRepository
     /// <summary>Sube la versión de operador sin cambiar permisos: restablecer el autenticador la renueva (E9).</summary>
     void MarkUpdated(PlatformPermissionAssignment assignment);
 
-    /// <summary>Lock global: quitar, suspender o dar de baja a un operador se serializa con este lock.</summary>
+    /// <summary>
+    /// Lock global de operadores: cambiar sus permisos, quitarlo, suspenderlo o empezar su baja se serializa con este lock, y
+    /// con lo que decide por los permisos vigentes de un operador después de tomarlo.
+    /// </summary>
     Task LockOperatorsAsync(CancellationToken cancellationToken);
 
     /// <summary>

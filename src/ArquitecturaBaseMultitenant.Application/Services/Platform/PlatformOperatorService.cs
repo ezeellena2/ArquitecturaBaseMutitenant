@@ -50,9 +50,12 @@ internal sealed class PlatformOperatorService(
             {
                 var assignment = await LoadAsync(accountId, request.Version!.Value, work);
                 if (assignment.IsFailure) return assignment.Error;
-                if (!granted.Contains(PlatformPermissions.Operators.Manage, StringComparer.Ordinal)
-                    && (await operators.CheckAnotherManagerRemainsAsync(accountId, work)) is { IsFailure: true } last)
-                    return last.Error;
+                // El guard corre siempre, aunque el cambio conserve «Administrar operadores»: toma el lock global de operadores,
+                // y así todo cambio de permisos se serializa con lo que decide, bajo ese mismo lock, por los permisos vigentes
+                // de un operador. Su error cuenta solo si se saca ese permiso.
+                var managerRemains = await operators.CheckAnotherManagerRemainsAsync(accountId, work);
+                if (managerRemains.IsFailure && !granted.Contains(PlatformPermissions.Operators.Manage, StringComparer.Ordinal))
+                    return managerRemains.Error;
                 var before = assignment.Value.Permissions.ToArray();
                 var delegated = await delegation.CheckPermissionsChangeAsync(before, granted, work);
                 if (delegated.IsFailure) return delegated.Error;

@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 [Tags("WhatsApp Business inboxes")]
 [Access(Access.Business)]
 [FeatureGate(WhatsAppFeature.Key)]
-public sealed class OrganizationWhatsAppUntakenController(IWhatsAppConversationService service) : ControllerBase
+public sealed class OrganizationWhatsAppUntakenController(IWhatsAppUntakenService service) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<WhatsAppUntakenResponse>(200)]

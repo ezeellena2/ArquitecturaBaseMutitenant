@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -534,6 +535,40 @@ public sealed class PlatformOperatorTests(ApiFactory factory)
         }
     }
 
+    // Un cambio que conserva «Administrar operadores» igual toma el lock global de operadores: lo que decide bajo ese lock
+    // por los permisos vigentes de un operador no lo ve a medias.
+    [Fact]
+    public async Task A_permission_change_that_keeps_operators_manage_still_waits_for_the_operators_lock()
+    {
+        var (manager, _) = await OperatorAsync(PlatformOperators.All);
+        var (target, id) = await OperatorAsync([PlatformPermissions.Operators.Manage, PlatformPermissions.Audit.Read]);
+        target.Dispose();
+        var version = (await DetailAsync(manager, id)).GetProperty("operatorVersion").GetUInt32();
+
+        await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, null, Ct);
+        await using var held = await connection.BeginTransactionAsync(Ct);
+        await using (var command = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", connection, held))
+        {
+            command.Parameters.AddWithValue("key", AdvisoryLockKeys.PlatformOperators);
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        var change = SendAsync(manager, HttpMethod.Put, $"/api/platform/accounts/{id:D}/operator", new
+        {
+            version,
+            reason = "Ya no revisa la auditoría",
+            permissions = new[] { PlatformPermissions.Operators.Manage },
+        }, Guid.NewGuid().ToString("D"));
+        await WaitForAdvisoryWaiterAsync(AdvisoryLockKeys.PlatformOperators);
+        Assert.False(change.IsCompleted);
+        await held.CommitAsync(Ct);
+
+        using var changed = await change;
+        Assert.True(changed.StatusCode == HttpStatusCode.OK, await changed.Content.ReadAsStringAsync(Ct));
+        Assert.DoesNotContain(PlatformPermissions.Audit.Read,
+            (await DetailAsync(manager, id)).GetProperty("operatorPermissions").EnumerateArray().Select(item => item.GetString()));
+    }
+
     // 260: una asignación guardada con «Administrar cuentas» y sin «Ver cuentas» igual lista y abre las cuentas.
     [Fact]
     public async Task An_old_assignment_with_manage_accounts_still_reads_them()
@@ -611,6 +646,23 @@ public sealed class PlatformOperatorTests(ApiFactory factory)
         Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users
             .Where(user => user.Id == accountId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.OperatorInvitationExpiresAtUtc, expiredAtUtc), Ct));
+    }
+
+    /// <summary>Espera a que un pedido quede esperando ese lock en la base, hasta diez segundos.</summary>
+    private async Task WaitForAdvisoryWaiterAsync(string key)
+    {
+        await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, null, Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(@key, 0))
+            """, connection);
+        command.Parameters.AddWithValue("key", key);
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            if ((bool)(await command.ExecuteScalarAsync(Ct))!) return;
+            await Task.Delay(50, Ct);
+        }
+        Assert.Fail("El cambio de permisos no esperó el lock de operadores.");
     }
 
     private static string AuthorizePath(string access) =>

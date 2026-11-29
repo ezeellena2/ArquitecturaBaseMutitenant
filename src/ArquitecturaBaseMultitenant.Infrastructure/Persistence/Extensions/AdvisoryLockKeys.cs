@@ -9,7 +9,11 @@ internal static class AdvisoryLockKeys
     public const string ReferenceDataSeed = "p:ref:seed";
     public const string Seed = "seed:database";
 
-    /// <summary>Serializa los cambios que pueden dejar a Plataforma sin un operador que administre operadores.</summary>
+    /// <summary>
+    /// Serializa los cambios de un operador de Plataforma y de sus permisos (cambiarlos, quitarlo, suspenderlo, empezar su
+    /// baja o restablecer su autenticador) con lo que decide por los permisos vigentes de un operador, que lee después de
+    /// tomarlo. También protege al último operador que administra operadores.
+    /// </summary>
     public const string PlatformOperators = "global:platform-operators";
 
     /// <summary>Serializa la numeración de las versiones de un tipo de documento legal.</summary>

@@ -58,7 +58,13 @@ public static class WhatsAppModule
         services.AddScoped<IPlatformWhatsAppBotService, PlatformWhatsAppBotService>();
         services.AddScoped<IWhatsAppTeamService, WhatsAppTeamService>();
         services.AddScoped<IPlatformWhatsAppTeamService, PlatformWhatsAppTeamService>();
-        services.AddScoped<IWhatsAppConversationService, WhatsAppConversationService>();
+        services.AddScoped<WhatsAppTeamWriter>();
+        services.AddScoped<WhatsAppConversationEditor>();
+        services.AddScoped<WhatsAppTransferOptionsBuilder>();
+        // Las bandejas y el contador de sin tomar comparten la instancia del scope.
+        services.AddScoped<WhatsAppConversationService>();
+        services.AddScoped<IWhatsAppConversationService>(provider => provider.GetRequiredService<WhatsAppConversationService>());
+        services.AddScoped<IWhatsAppUntakenService>(provider => provider.GetRequiredService<WhatsAppConversationService>());
         services.AddScoped<IPlatformWhatsAppConversationService, PlatformWhatsAppConversationService>();
         services.AddScoped<WhatsAppSettingsResolver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IModuleLimitContributor, WhatsAppModuleLimitContributor>();
