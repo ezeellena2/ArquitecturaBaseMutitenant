@@ -131,6 +131,7 @@ const REGLAS = [
   { repo: 'back', ficha: 'datos-de-referencia', patrones: ['src/**/ReferenceData/**', 'src/**/Contracts/**', 'src/**/Models/**'], controla: null },
   { repo: 'back', ficha: 'datos-personales', patrones: ['src/**/Identity/**', 'src/**/Users/**', 'src/**/Legal/**', 'src/**/Invitations/**', 'src/**/*Account*', 'src/**/*Retention*', 'src/**/*Purge*'], controla: null },
   { repo: 'back', ficha: 'documentacion', patrones: ['docs/**', '**/AGENTS.md'], fuera: [], controla: 'los detectores de documentación, que corren con los tests enteros, y HarnessTests' },
+  { repo: 'back', ficha: 'duplicacion', patrones: ['src/**/*.cs'], controla: 'DuplicateCodeTests (las copias exactas de 100 tokens y su línea base); las copias con otros nombres las mira el revisor de Arquitectura' },
   { repo: 'back', ficha: 'emails', patrones: ['src/**/*Email*', 'src/**/Messaging/**', 'src/**/Contracts/**'], controla: null },
   { repo: 'back', ficha: 'fechas-y-zonas', patrones: ['src/*.Domain/**', 'src/**/Contracts/**', 'src/**/Models/**', 'src/**/Messaging/**', 'src/**/Persistence/Configurations/**'], controla: null },
   { repo: 'back', ficha: 'guardado', patrones: ['src/**/Services/**', 'src/**/Persistence/**'], controla: null },

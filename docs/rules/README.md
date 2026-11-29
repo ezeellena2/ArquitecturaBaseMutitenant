@@ -5,6 +5,7 @@ Una ficha por tema, todas con el mismo formato: **Regla · Cómo se hace · Proh
 | Ficha | Tema |
 |---|---|
 | [capas-y-flujo](capas-y-flujo.md) | qué va en cada capa; controller → servicio → repositorio o lector |
+| [duplicacion](duplicacion.md) | la lógica una vez: piezas compartidas, `DuplicateCodeTests` y su línea base, que solo baja |
 | [guardado](guardado.md) | una sola forma de guardar (`ExecuteInTransactionAsync`) |
 | [result-y-errores](result-y-errores.md) | `Result`, `<X>Errors`, códigos, ProblemDetails |
 | [validacion](validacion.md) | `IRequestValidator`, `ValidationRules`, errores por campo |

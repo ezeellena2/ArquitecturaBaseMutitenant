@@ -245,4 +245,4 @@ DisplayFormatter recibe cultura y zona explícitas. El [catálogo común de form
 
 ## 20. Reglas de datos que se aplican solas
 
-Las convenciones de JSON, EF y MVC aplican las [fichas](../rules/README.md). El inventario transversal está en [estándares](estandares.md). Una feature usa sus piezas existentes y copia Roles; no duplica validación, normalización, formatos ni guardado.
+Las convenciones de JSON, EF y MVC aplican las [fichas](../rules/README.md). El inventario transversal está en [estándares](estandares.md). Una feature usa sus piezas existentes y copia Roles; no duplica validación, normalización, formatos ni guardado ([duplicacion](../rules/duplicacion.md)).
