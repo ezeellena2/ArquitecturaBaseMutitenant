@@ -51,11 +51,8 @@ public sealed class ModuleIsolationTests
         Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Infrastructure.StructuredData.DisabledStructuredContactSource",
             "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredContactSource")));
     }
-    private static readonly string[] OptionalDomainPrefixes = new[] { "Application", "Infrastructure", "Api" }
-        .SelectMany(layer => Assembly.Load("ArquitecturaBaseMultitenant." + layer).GetTypes())
-        .Select(type => System.Text.RegularExpressions.Regex.Match(type.Namespace ?? "", @"^ArquitecturaBaseMultitenant\.[^.]+\.Modules\.([A-Za-z][A-Za-z0-9]*)(?:\.|$)"))
-        .Where(match => match.Success).Select(match => "ArquitecturaBaseMultitenant.Domain." + match.Groups[1].Value + ".")
-        .Distinct(StringComparer.Ordinal).ToArray();
+    private static readonly string[] OptionalDomainPrefixes = InstalledModules.Names
+        .Select(module => "ArquitecturaBaseMultitenant.Domain." + module + ".").ToArray();
 
     private static bool IsForbidden(CallSites.TypeUse use)
         => IsForbidden(use, OptionalDomainPrefixes);
@@ -68,9 +65,7 @@ public sealed class ModuleIsolationTests
     }
     private static string? ModuleKey(string type, string[] optionalDomainPrefixes)
     {
-        var match = System.Text.RegularExpressions.Regex.Match(type,
-            @"^ArquitecturaBaseMultitenant\.[^.]+\.Modules\.([A-Za-z][A-Za-z0-9]*)(?:\.|$)");
-        if (match.Success) return match.Groups[1].Value;
+        if (InstalledModules.ModuleOf(type) is { } module) return module;
         var domain = optionalDomainPrefixes.FirstOrDefault(prefix => type.StartsWith(prefix, StringComparison.Ordinal));
         return domain?.Split('.')[2];
     }
