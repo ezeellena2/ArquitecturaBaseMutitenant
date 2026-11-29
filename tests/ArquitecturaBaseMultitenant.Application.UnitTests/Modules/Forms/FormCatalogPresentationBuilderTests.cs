@@ -172,6 +172,24 @@ public sealed class FormCatalogPresentationBuilderTests
         Assert.Equal(page.Items.Select(row => row.Id), shown.Items.Select(row => row.Id));
     }
 
+    [Fact]
+    public async Task Checking_issues_requests_only_the_field_keys_used_by_the_presentation_and_none_when_unused()
+    {
+        var storeWithField = new Store(new FormCatalogPresentation([Place(Nickname)], [FormCatalogPresentation.Detail]),
+            Nickname, Term, Since);
+        storeWithField.Items.Add(Item(0, "Aceros", fields: new() { ["apodo"] = "Ok", ["plazo"] = "30", ["desde"] = "2026-03-31" }));
+
+        await Builder(storeWithField).IssuesAsync(storeWithField.Catalog(), storeWithField.Presentation, [Nickname, Term, Since], Ct);
+        Assert.Equal(["apodo"], Assert.Single(storeWithField.RequestedFieldKeys));
+
+        var storeWithoutFields = new Store(new FormCatalogPresentation([FormCatalogPresentation.Text, FormCatalogPresentation.Code], []),
+            Nickname, Term);
+        storeWithoutFields.Items.Add(Item(0, "Aceros", fields: new() { ["apodo"] = "Ok", ["plazo"] = "30" }));
+
+        await Builder(storeWithoutFields).IssuesAsync(storeWithoutFields.Catalog(), storeWithoutFields.Presentation, [Nickname, Term], Ct);
+        Assert.Empty(Assert.Single(storeWithoutFields.RequestedFieldKeys));
+    }
+
     private static Func<string, string?> Places(string text, string code, string? detail) => place => place switch
     {
         FormCatalogPresentation.Text => text,
@@ -216,6 +234,7 @@ public sealed class FormCatalogPresentationBuilderTests
         public FormCatalogPresentation Presentation { get; } = presentation ?? FormCatalogPresentation.Default;
         public List<FormCatalogStoredItemRow> Items { get; } = [];
         public List<int?> Batches { get; } = [];
+        public List<string[]> RequestedFieldKeys { get; } = [];
         public int SourceReads { get; private set; }
 
         public FormCatalogStoredRow Catalog() => new(CatalogId, "Rubros", null, FormCatalogSource.Manual, FormCatalogValueType.Text, null,
@@ -226,13 +245,24 @@ public sealed class FormCatalogPresentationBuilderTests
                 ? new FormCatalogPresentationRow(FormCatalogField.ToJson(fields), Presentation.ToJson())
                 : null);
 
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId, int? afterPosition, int take,
-            CancellationToken ct)
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId,
+            IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct)
         {
             Batches.Add(afterPosition);
+            string[] keys = [.. fieldKeys];
+            RequestedFieldKeys.Add(keys);
+            var keySet = keys.ToHashSet(StringComparer.Ordinal);
             return Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. Items
                 .Where(item => item.IsActive && (afterPosition is null || item.Position > afterPosition))
-                .OrderBy(item => item.Position).Take(take)]);
+                .OrderBy(item => item.Position).Take(take)
+                .Select(item => keySet.Count == 0
+                    ? item with { FieldValuesJson = "{}" }
+                    : item with
+                    {
+                        FieldValuesJson = JsonSerializer.Serialize(FormCatalogItem.FieldValuesFromJson(item.FieldValuesJson)
+                            .Where(entry => keySet.Contains(entry.Key))
+                            .ToDictionary(entry => entry.Key, entry => entry.Value)),
+                    })]);
         }
 
         public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds,
@@ -249,6 +279,12 @@ public sealed class FormCatalogPresentationBuilderTests
             CancellationToken ct) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByTextsAsync(Guid catalogId, IReadOnlyCollection<string> normalizedTexts,
             CancellationToken ct) => throw new NotSupportedException();
 
         public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable,

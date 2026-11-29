@@ -313,8 +313,14 @@ public sealed class FormCatalogFieldChangePolicyTests
 
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
             throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByTextsAsync(Guid catalogId, IReadOnlyCollection<string> normalizedTexts,
+            CancellationToken ct) => throw new NotSupportedException();
 
         public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable,
             CancellationToken ct) => throw new NotSupportedException();
@@ -324,8 +330,9 @@ public sealed class FormCatalogFieldChangePolicyTests
 
         public Task<FormCatalogPresentationRow?> FindPresentationAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId, int? afterPosition, int take,
-            CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId,
+            IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<IReadOnlyList<FormCatalogFieldSourceRow>> ListFieldSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<PagedResult<FormCatalogItemRow>> ListItemsAsync(Guid catalogId, ListFormCatalogItemsRequest request, CancellationToken ct) =>

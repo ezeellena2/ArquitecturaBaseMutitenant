@@ -305,6 +305,50 @@ public sealed class FormCatalogImportPolicyTests
         Assert.Equal(FormCatalogLimits.MaxItems - 1 - 8_999, plan.Unchanged);
     }
 
+    [Fact]
+    public void Escaped_json_strings_are_not_marked_as_changed_while_switching_between_shared_text_options_still_writes()
+    {
+        var ciudad = Field("ciudad", "Ciudad", FormCatalogFieldType.Text, 0);
+        var razon = Field("razon", "Razón social", FormCatalogFieldType.Text, 1);
+        // Postgres devuelve el jsonb sin escapar y con espacios; el valor que lee el archivo lo escribe System.Text.Json, que escapa
+        // los acentos, «&», «+» y «'»: los mismos textos, con otro JSON.
+        var savedAsPostgres = new[]
+        {
+            Saved("A", "Acme", 0, fields: """{"ciudad": "Córdoba", "razon": "Av. Sáenz Peña & Corrientes + 'Sur'"}"""),
+        };
+        var (ciudadCell, razonCell) = (Typed(ciudad, "Córdoba"), Typed(razon, "Av. Sáenz Peña & Corrientes + 'Sur'"));
+        Assert.DoesNotContain("ó", ciudadCell.Value!.Canonical!.Value.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("&", razonCell.Value!.Canonical!.Value.GetRawText(), StringComparison.Ordinal);
+        var file = FieldFile([ciudad, razon], Row(2, "A", "Acme", null, (ciudad, ciudadCell), (razon, razonCell)));
+
+        var unchangedPlan = FormCatalogImportPolicy.Decide(FormCatalogValueType.Text, FormCatalogImportMode.Replace, file,
+            savedAsPostgres, 1, Fields([ciudad, razon]));
+
+        Assert.Equal(1, unchangedPlan.Unchanged);
+        Assert.Empty(unchangedPlan.Lists.Changed);
+        Assert.Empty(unchangedPlan.Writes);
+
+        var sourceId = Guid.CreateVersion7();
+        var (centerOne, centerTwo) = (SourceOption("C1", "Centro"), SourceOption("C2", "Centro"));
+        var zona = Field("zona", "Zona", FormCatalogFieldType.Catalog, 0, source: sourceId);
+        var options = new FormCatalogFieldOptions(new Dictionary<Guid, IReadOnlyList<FormCatalogOptionRow>>
+        {
+            [sourceId] = [centerOne, centerTwo],
+        });
+        var importFields = new FormCatalogImportFields([zona], options,
+            (_, value) => FormCatalogFieldValues.OptionIdOf(value) is { } id ? options.TextOf(sourceId, id) : null);
+        var savedCatalog = new[] { Saved("A", "Acme", 0, fields: $$"""{"zona":"{{centerOne.Id}}"}""") };
+        var switchedFile = FieldFile([zona], Row(2, "A", "Acme", null, (zona, new FormCatalogFileFieldCell("C2", null))));
+
+        var switchedPlan = FormCatalogImportPolicy.Decide(FormCatalogValueType.Text, FormCatalogImportMode.Replace, switchedFile,
+            savedCatalog, 1, importFields);
+
+        Assert.Equal(0, switchedPlan.Unchanged);
+        Assert.Single(switchedPlan.Lists.Changed);
+        var write = Assert.Single(switchedPlan.Writes);
+        Assert.Equal(centerTwo.Id.ToString("D"), write.Fields[zona.Id]!.Value.GetString());
+    }
+
     private static FormCatalogField Field(string key, string name, FormCatalogFieldType type, int position, bool required = false,
         bool unique = false, Guid? source = null) =>
         new(Guid.CreateVersion7(), key, name, type, source, required, unique, null, null, null, position, true);

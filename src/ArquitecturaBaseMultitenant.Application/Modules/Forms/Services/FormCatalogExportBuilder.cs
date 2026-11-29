@@ -99,8 +99,9 @@ internal static class FormCatalogExportBuilder
     }
 
     /// <summary>
-    /// La celda de un campo: el número y la fecha como el valor de la E12, sí/no con su palabra, una opción con su texto o su código
-    /// (<see cref="FormCatalogFieldOptions.ExportText"/>) y un texto como es; sin valor, vacía.
+    /// La celda de un campo: el número y la fecha como el valor de la E12, sí/no con su palabra, una opción con lo que dice
+    /// <see cref="FormCatalogExportFields.OptionText"/> (su texto o su código, <see cref="FormCatalogFieldOptions.ExportText"/>) y un
+    /// texto como es; sin valor, vacía.
     /// </summary>
     private static FormCatalogCell FieldCell(FormCatalogField field, IReadOnlyDictionary<string, JsonElement> values,
         FormCatalogExportFields fields, CultureProfile profile)
@@ -114,7 +115,8 @@ internal static class FormCatalogExportBuilder
             FormCatalogFieldType.Date when text is not null => ValueCell(text, FormCatalogValueType.Date, profile),
             FormCatalogFieldType.YesNo when value.ValueKind is JsonValueKind.True or JsonValueKind.False =>
                 new FormCatalogCell(value.GetBoolean() ? fields.Yes : fields.No),
-            FormCatalogFieldType.Catalog when Guid.TryParse(text, out var optionId) => new FormCatalogCell(fields.Options.ExportText(field.SourceCatalogId, optionId)),
+            FormCatalogFieldType.Catalog when Guid.TryParse(text, out var optionId) =>
+                new FormCatalogCell(fields.OptionText(field.SourceCatalogId, optionId)),
             _ => new FormCatalogCell(text ?? value.GetRawText()),
         };
     }
@@ -126,10 +128,11 @@ internal static class FormCatalogExportBuilder
 }
 
 /// <summary>
-/// Los campos activos que se exportan (E13), en su orden, con las opciones de sus fuentes y las palabras de sí y no en la cultura
-/// del pedido.
+/// Los campos activos que se exportan (E13), en su orden, con lo que va en la celda de una opción de su fuente (por la fuente y la
+/// opción: <see cref="FormCatalogFieldOptions.ExportText"/> de lo leído) y las palabras de sí y no en la cultura del pedido.
 /// </summary>
-internal sealed record FormCatalogExportFields(IReadOnlyList<FormCatalogField> Fields, FormCatalogFieldOptions Options, string Yes, string No)
+internal sealed record FormCatalogExportFields(IReadOnlyList<FormCatalogField> Fields, Func<Guid?, Guid, string> OptionText,
+    string Yes, string No)
 {
     public override string ToString() => nameof(FormCatalogExportFields);
 }

@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
@@ -37,6 +38,13 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
     /// <summary>Las opciones que se leen por consulta al exportar o al revisar un reemplazo.</summary>
     internal const int BatchSize = 1_000;
 
+    /// <summary>
+    /// Cuántas identidades y claves de una fuente se buscan por separado. Con más, se lee la fuente entera de a tandas (a lo sumo
+    /// diez, por el tope de opciones), que cuesta menos que buscarlas: así lo que se lee de una fuente queda acotado por el archivo
+    /// cuando nombra pocas y por la fuente cuando nombra muchas (KAN-168).
+    /// </summary>
+    internal const int LookupLimit = 500;
+
     public Task<Result<FormCatalogImportPreviewResponse>> PreviewAsync(FormCatalogImportPreviewRequest request,
         CancellationToken cancellationToken)
     {
@@ -57,7 +65,7 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
                 ? await ReadAllAsync(catalog.Id, cancellationToken)
                 : await ReadByCodesAsync(catalog.Id, file.Value, cancellationToken);
             var plan = FormCatalogImportPolicy.Decide(catalog.ValueType, request.Mode!.Value, file.Value, saved, catalog.ActiveItems,
-                await ImportFieldsAsync(fields, file.Value, cancellationToken));
+                await ImportFieldsAsync(fields, file.Value, saved, cancellationToken));
             return plan.ToPreview(catalog.Version, file.Value.Sha256, file.Value.SheetName, request.Page, request.PageSize);
         });
     }
@@ -98,10 +106,9 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
                 if (catalog.Source != FormCatalogSource.Manual) return FormCatalogErrors.WrongSource;
                 var culture = await values.CultureAsync(cancellationToken);
                 var fields = await ActiveFieldsAsync(catalog.Id, cancellationToken);
-                var export = new FormCatalogExportFields(fields, await OptionsAsync(fields, cancellationToken),
-                    values.YesOrNoText(true, culture), values.YesOrNoText(false, culture));
                 var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(catalog.ValueType, withNotes: false, fields),
-                    ExportRowsAsync(catalog, culture.Profile, export, cancellationToken), cancellationToken);
+                    ExportRowsAsync(catalog, culture.Profile, fields, values.YesOrNoText(true, culture),
+                        values.YesOrNoText(false, culture), cancellationToken), cancellationToken);
                 return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
                     FormCatalogExportBuilder.FileName(catalog.Name));
             }
@@ -157,7 +164,7 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
             : await repository.ListItemsByCodesAsync(catalog.Id, Codes(file), ct);
         var saved = items.Select(Snapshot).ToList();
         var plan = FormCatalogImportPolicy.Decide(catalog.ValueType, request.Mode!.Value, file, saved, saved.Count(item => item.IsActive),
-            await ImportFieldsAsync(fields, file, ct));
+            await ImportFieldsAsync(fields, file, saved, ct));
         if (plan.ErrorRows > 0 && request.SkipErrorRows != true) return FormCatalogImportErrors.ConfirmationRequired;
         if (plan.ConfirmDeactivations && request.ConfirmedDeactivations != plan.Deactivations.Count)
             return FormCatalogImportErrors.ConfirmationRequired;
@@ -209,35 +216,83 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
         mode == FormCatalogImportMode.Replace || fields.Any(field => field.Unique && file.HasField(field.Id));
 
     /// <summary>
-    /// Los campos para decidir: las opciones de las fuentes de los campos «De un catálogo» que vinieron, y cómo se lee un valor en
-    /// la cultura del pedido, para el antes y el después de un cambio.
+    /// Los campos para decidir: las opciones nombradas o ya guardadas de las fuentes de los campos «De un catálogo» que vinieron, y
+    /// cómo se lee un valor en la cultura del pedido, para el antes y el después de un cambio.
     /// </summary>
     private async Task<FormCatalogImportFields> ImportFieldsAsync(IReadOnlyList<FormCatalogField> fields, FormCatalogFile file,
-        CancellationToken ct)
+        IReadOnlyList<FormCatalogStoredItemRow> saved, CancellationToken ct)
     {
         if (fields.Count == 0) return FormCatalogImportFields.None;
-        var options = await OptionsAsync([.. fields.Where(field => file.HasField(field.Id))], ct);
+        var options = await ImportOptionsAsync(fields, file, saved, ct);
         var culture = await values.CultureAsync(ct);
         return new FormCatalogImportFields(fields, options,
             (field, value) => values.TextOf(field, value, culture, optionId => options.TextOf(field.SourceCatalogId, optionId)));
     }
 
     /// <summary>
-    /// Todas las opciones de cada fuente de los campos «De un catálogo», activas y dadas de baja, leídas en lotes y sin los valores de
-    /// sus propios campos: para resolver o exportar una celda alcanzan su identidad, su código, su texto y su estado.
+    /// Las opciones de cada fuente que nombra el archivo o que tenían guardadas las opciones alcanzadas por sus códigos, sin los
+    /// valores de sus propios campos: buscadas por identidad, por código y, solo si ningún código la nombra, por texto, o la fuente
+    /// entera, de a tandas, si son más de <see cref="LookupLimit"/>. Cada fuente cuesta a lo sumo tres lecturas, o las tandas de la
+    /// fuente entera.
     /// </summary>
-    private async Task<FormCatalogFieldOptions> OptionsAsync(IReadOnlyList<FormCatalogField> fields, CancellationToken ct)
+    private async Task<FormCatalogFieldOptions> ImportOptionsAsync(IReadOnlyList<FormCatalogField> fields, FormCatalogFile file,
+        IReadOnlyList<FormCatalogStoredItemRow> saved, CancellationToken ct)
     {
-        var sources = fields.Where(field => field.Type == FormCatalogFieldType.Catalog).Select(field => field.SourceCatalogId)
-            .OfType<Guid>().Distinct().ToList();
-        if (sources.Count == 0) return FormCatalogFieldOptions.None;
+        var catalogFields = fields.Where(field => field.Type == FormCatalogFieldType.Catalog && field.SourceCatalogId is not null
+            && file.HasField(field.Id)).ToList();
+        if (catalogFields.Count == 0) return FormCatalogFieldOptions.None;
+
+        var presentCodes = Codes(file).ToHashSet(StringComparer.Ordinal);
+        var matchedSaved = saved.Where(item => presentCodes.Contains(item.CodeNormalized))
+            .Select(item => FormCatalogItem.FieldValuesFromJson(item.FieldValuesJson)).ToList();
         var options = new Dictionary<Guid, IReadOnlyList<FormCatalogOptionRow>>();
-        foreach (var sourceId in sources)
-            options[sourceId] = await FormCatalogBatches.ReadAllAsync(BatchSize,
-                (after, size, token) => reader.ListOptionBatchAsync(sourceId, after, size, token), row => row.Position, ct);
+        foreach (var group in catalogFields.GroupBy(field => field.SourceCatalogId!.Value))
+        {
+            var named = NamedOptions.In([.. group], matchedSaved, file);
+            if (named.Count > LookupLimit)
+            {
+                options[group.Key] = await ReadSourceAsync(group.Key, ct);
+                continue;
+            }
+
+            var found = await LoadOptionsByIdsAsync(group.Key, named.Ids, ct);
+            // Una celda con forma de identidad que no es de la fuente puede ser un código o un texto.
+            foreach (var (cellId, key) in named.IdCells)
+                if (!found.ContainsKey(cellId)) named.Keys.Add(key);
+            await AddByKeysAsync(group.Key, named.Keys, found, textOfCoded: false, ct);
+            options[group.Key] = [.. found.Values.OrderBy(row => row.Position).ThenBy(row => row.Id)];
+        }
 
         return new FormCatalogFieldOptions(options);
     }
+
+    /// <summary>
+    /// Suma a <paramref name="found"/> las opciones de la fuente con esos códigos y, para cada clave que ningún código nombra, las
+    /// activas con ese texto (<see cref="IFormCatalogReader.ListOptionsByTextsAsync"/>, una sola pasada por la fuente). Al importar, un
+    /// código alcanza; al exportar (<paramref name="textOfCoded"/>), una opción cuyo código es su propio texto necesita saber además
+    /// si otra activa comparte ese texto.
+    /// </summary>
+    private async Task AddByKeysAsync(Guid sourceId, HashSet<string> keys, Dictionary<Guid, FormCatalogOptionRow> found,
+        bool textOfCoded, CancellationToken ct)
+    {
+        if (keys.Count == 0) return;
+        var coded = new Dictionary<string, FormCatalogOptionRow>(StringComparer.Ordinal);
+        foreach (var row in await reader.ListOptionsByCodesAsync(sourceId, keys, ct))
+        {
+            found[row.Id] = row;
+            coded[row.CodeNormalized] = row;
+        }
+
+        List<string> byText = [.. keys.Where(key => !coded.TryGetValue(key, out var option)
+            || (textOfCoded && string.Equals(FormCatalogItem.NormalizeCode(option.Text), key, StringComparison.Ordinal)))];
+        if (byText.Count == 0) return;
+        foreach (var row in await reader.ListOptionsByTextsAsync(sourceId, byText, ct)) found[row.Id] = row;
+    }
+
+    /// <summary>La fuente entera, activas y dadas de baja, de a tandas por posición y sin los valores de sus campos.</summary>
+    private async Task<IReadOnlyList<FormCatalogOptionRow>> ReadSourceAsync(Guid sourceId, CancellationToken ct) =>
+        await FormCatalogBatches.ReadAllAsync(BatchSize,
+            (after, size, token) => reader.ListOptionBatchAsync(sourceId, after, size, token), row => row.Position, ct);
 
     private static Result CanChange(FormCatalogStoredRow catalog)
     {
@@ -246,12 +301,9 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
     }
 
     /// <summary>Todas las opciones, en lotes por posición: un reemplazo da de baja lo que no vino.</summary>
-    private async Task<List<FormCatalogStoredItemRow>> ReadAllAsync(Guid catalogId, CancellationToken ct)
-    {
-        var all = new List<FormCatalogStoredItemRow>();
-        await foreach (var batch in BatchesAsync(catalogId, ct)) all.AddRange(batch);
-        return all;
-    }
+    private Task<List<FormCatalogStoredItemRow>> ReadAllAsync(Guid catalogId, CancellationToken ct) =>
+        FormCatalogBatches.ReadAllAsync(BatchSize,
+            (after, size, token) => reader.ListItemBatchAsync(catalogId, after, size, token), row => row.Position, ct);
 
     /// <summary>Lo pegado agrega: solo hacen falta las opciones con los códigos que vinieron.</summary>
     private async Task<List<FormCatalogStoredItemRow>> ReadByCodesAsync(Guid catalogId, FormCatalogFile file, CancellationToken ct)
@@ -266,10 +318,75 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
             (after, size, token) => reader.ListItemBatchAsync(catalogId, after, size, token), row => row.Position, ct);
 
     private async IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> ExportRowsAsync(FormCatalogStoredRow catalog, CultureProfile profile,
-        FormCatalogExportFields fields, [EnumeratorCancellation] CancellationToken ct)
+        IReadOnlyList<FormCatalogField> fields, string yes, string no, [EnumeratorCancellation] CancellationToken ct)
     {
+        Dictionary<Guid, ExportSource> sources = fields
+            .Where(field => field.Type == FormCatalogFieldType.Catalog && field.SourceCatalogId is not null)
+            .GroupBy(field => field.SourceCatalogId!.Value)
+            .ToDictionary(group => group.Key, group => new ExportSource(group.Key, [.. group]));
+        var export = new FormCatalogExportFields(fields, (sourceId, optionId) =>
+            sourceId is { } id && sources.TryGetValue(id, out var source) && source.Texts.TryGetValue(optionId, out var text)
+                ? text : optionId.ToString("D"), yes, no);
         await foreach (var batch in BatchesAsync(catalog.Id, ct))
-            foreach (var item in batch) yield return FormCatalogExportBuilder.Row(item, catalog.ValueType, profile, fields);
+        {
+            if (sources.Count > 0)
+            {
+                List<IReadOnlyDictionary<string, JsonElement>> values =
+                    [.. batch.Select(item => FormCatalogItem.FieldValuesFromJson(item.FieldValuesJson))];
+                foreach (var source in sources.Values) await AddExportTextsAsync(source, values, ct);
+            }
+
+            foreach (var item in batch) yield return FormCatalogExportBuilder.Row(item, catalog.ValueType, profile, export);
+        }
+    }
+
+    /// <summary>
+    /// Lo que va en la celda de cada opción de la fuente que el lote nombra por primera vez
+    /// (<see cref="FormCatalogFieldOptions.ExportText"/>). La primera vez, si son hasta <see cref="LookupLimit"/>, se buscan ellas y
+    /// lo que dice si su texto las nombra solo a ellas; la fuente que el catálogo nombra más (más opciones, o nuevas en otro lote)
+    /// se lee entera una sola vez, así exportar cuesta por fuente a lo sumo una búsqueda y las tandas de la fuente entera, no una
+    /// búsqueda por lote.
+    /// </summary>
+    private async Task AddExportTextsAsync(ExportSource source, IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> batch,
+        CancellationToken ct)
+    {
+        var missing = new HashSet<Guid>();
+        foreach (var values in batch)
+            foreach (var field in source.Fields)
+                if (FormCatalogFieldValues.StoredOptionId(values, field.Key) is { } optionId && !source.Texts.ContainsKey(optionId))
+                    missing.Add(optionId);
+        if (missing.Count == 0) return;
+
+        if (!source.IsComplete && (source.Searched || missing.Count > LookupLimit))
+        {
+            source.Complete(await ReadSourceAsync(source.Id, ct));
+        }
+        else if (!source.IsComplete)
+        {
+            var found = await LoadOptionsByIdsAsync(source.Id, missing, ct);
+            List<FormCatalogOptionRow> direct = [.. found.Values];
+            // Un texto con forma de identidad nombra antes a esa opción, y uno que es el código o el texto de otra, a esa otra.
+            var guidTexts = direct.Select(option => Guid.TryParse(option.Text, out var textId) ? textId : (Guid?)null).OfType<Guid>()
+                .Where(textId => !found.ContainsKey(textId));
+            foreach (var (textId, row) in await LoadOptionsByIdsAsync(source.Id, guidTexts, ct)) found[textId] = row;
+            await AddByKeysAsync(source.Id, direct.Select(option => FormCatalogItem.NormalizeCode(option.Text))
+                .ToHashSet(StringComparer.Ordinal), found, textOfCoded: true, ct);
+            source.Searched = true;
+            source.Add(found.Values);
+        }
+
+        var options = source.Options();
+        foreach (var optionId in missing) source.Texts[optionId] = options.ExportText(source.Id, optionId);
+    }
+
+    private async Task<Dictionary<Guid, FormCatalogOptionRow>> LoadOptionsByIdsAsync(Guid sourceId, IEnumerable<Guid> optionIds,
+        CancellationToken ct)
+    {
+        var loaded = new Dictionary<Guid, FormCatalogOptionRow>();
+        foreach (var chunk in optionIds.Distinct().Chunk(BatchSize))
+            foreach (var row in await reader.ListOptionsByIdsAsync(sourceId, chunk, ct))
+                loaded[row.Id] = row;
+        return loaded;
     }
 
     private static async IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> Single(IReadOnlyList<FormCatalogCell> row)
@@ -284,4 +401,79 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
 
     private static FormCatalogStoredItemRow Snapshot(FormCatalogItem item) => new(item.Id, item.Code, item.CodeNormalized, item.Text,
         item.Detail, item.ValueText(), item.Position, item.IsActive, item.FieldValuesJson);
+
+    /// <summary>
+    /// Lo que las celdas de los campos de una fuente nombran (identidades, y códigos o textos ya normalizados) y las identidades que
+    /// tenían guardadas las opciones alcanzadas. Una celda con forma de identidad guarda además su clave, por si no es de la fuente.
+    /// </summary>
+    private sealed class NamedOptions
+    {
+        public HashSet<Guid> Ids { get; } = [];
+        public Dictionary<Guid, string> IdCells { get; } = [];
+        public HashSet<string> Keys { get; } = new(StringComparer.Ordinal);
+        public int Count => Ids.Count + IdCells.Count + Keys.Count;
+
+        public static NamedOptions In(IReadOnlyList<FormCatalogField> fields,
+            IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> stored, FormCatalogFile file)
+        {
+            var named = new NamedOptions();
+            foreach (var values in stored)
+                foreach (var field in fields)
+                    if (FormCatalogFieldValues.StoredOptionId(values, field.Key) is { } storedId) named.Ids.Add(storedId);
+            foreach (var row in file.Rows.Where(candidate => candidate.Fields is not null))
+                foreach (var field in fields)
+                    if (row.Fields!.TryGetValue(field.Id, out var cell) && cell.Raw is { } raw) named.Add(raw.Trim());
+            return named;
+        }
+
+        private void Add(string cell)
+        {
+            if (cell.Length == 0) return;
+            var key = cell.Length <= FormsTextLimits.OptionCode ? FormCatalogItem.NormalizeCode(cell) : null;
+            if (Guid.TryParse(cell, out var id))
+            {
+                Ids.Add(id);
+                if (key is not null) IdCells[id] = key;
+            }
+            else if (key is not null)
+            {
+                Keys.Add(key);
+            }
+        }
+
+        public override string ToString() => nameof(NamedOptions);
+    }
+
+    /// <summary>
+    /// Lo leído de una fuente al exportar: sus opciones, si ya se buscó o se leyó entera, y lo que va en la celda de cada opción
+    /// que el catálogo ya nombró.
+    /// </summary>
+    private sealed class ExportSource(Guid id, IReadOnlyList<FormCatalogField> fields)
+    {
+        private readonly Dictionary<Guid, FormCatalogOptionRow> _rows = [];
+        private FormCatalogFieldOptions? _options;
+
+        public Guid Id => id;
+        public IReadOnlyList<FormCatalogField> Fields => fields;
+        public bool Searched { get; set; }
+        public bool IsComplete { get; private set; }
+        public Dictionary<Guid, string> Texts { get; } = [];
+
+        public void Add(IEnumerable<FormCatalogOptionRow> rows)
+        {
+            foreach (var row in rows) _rows[row.Id] = row;
+            _options = null;
+        }
+
+        public void Complete(IEnumerable<FormCatalogOptionRow> rows)
+        {
+            Add(rows);
+            IsComplete = true;
+        }
+
+        public FormCatalogFieldOptions Options() => _options ??= new FormCatalogFieldOptions(
+            new Dictionary<Guid, IReadOnlyList<FormCatalogOptionRow>> { [id] = [.. _rows.Values] });
+
+        public override string ToString() => nameof(ExportSource);
+    }
 }

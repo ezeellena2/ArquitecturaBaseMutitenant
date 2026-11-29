@@ -174,6 +174,41 @@ public sealed class FormCatalogActionSourceTests
         Assert.True(releasedValidation.IsSuccess, releasedValidation.IsFailure ? releasedValidation.Error.Code : null);
     }
 
+    [Fact]
+    public async Task Validate_rejects_empty_or_whitespace_values_on_required_text_fields_for_active_options()
+    {
+        var existingId = Guid.CreateVersion7();
+        FormCatalogField[] requiredFields =
+        [
+            new(Guid.NewGuid(), "cuit", "CUIT", FormCatalogFieldType.Text, null, Required: true, Unique: false, 13, null, null, 0, true),
+        ];
+        var reader = new CatalogReader([new(string.Empty, existingId, "AZU", "Azul")], requiredFields,
+            storedFields: new Dictionary<Guid, string> { [existingId] = """{"cuit":"20-1"}""" });
+        var source = Source(reader);
+
+        async Task<Result> ValidateProposalAsync(params object[] proposedOptions)
+        {
+            var resolved = await source.ResolveAsync(new AssistantActionDraft(FormCatalogActionSource.Actions[0], Catalog,
+                [new(FormCatalogActionSource.OptionsField, JsonSerializer.SerializeToElement(proposedOptions))]), Ct);
+            Assert.True(resolved.IsSuccess, resolved.IsFailure ? resolved.Error.Code : null);
+            return await source.ValidateAsync(resolved.Value, Ct);
+        }
+
+        var emptyAdded = await ValidateProposalAsync(
+            new { op = "add", row = new Dictionary<string, object?> { ["code"] = "NUE", ["text"] = "Nuevo", ["cuit"] = "" } });
+        Assert.Equal([FormCatalogErrors.FieldValueRequiredCode],
+            Assert.IsType<ValidationError>(emptyAdded.Error).Errors[$"{FormCatalogActionSource.OptionsField}[0].cuit"]);
+
+        var whitespaceChanged = await ValidateProposalAsync(
+            new { op = "change", key = "AZU", row = new Dictionary<string, object?> { ["cuit"] = "   " } });
+        Assert.Equal([FormCatalogErrors.FieldValueRequiredCode],
+            Assert.IsType<ValidationError>(whitespaceChanged.Error).Errors[$"{FormCatalogActionSource.OptionsField}[0].cuit"]);
+
+        var inactiveAdded = await ValidateProposalAsync(
+            new { op = "add", row = new Dictionary<string, object?> { ["code"] = "BAJ", ["text"] = "Inactivo", ["active"] = false, ["cuit"] = "" } });
+        Assert.True(inactiveAdded.IsSuccess, inactiveAdded.IsFailure ? inactiveAdded.Error.Code : null);
+    }
+
     private static readonly Guid Zones = Guid.NewGuid();
     private static readonly Guid North = Guid.NewGuid();
 
@@ -194,7 +229,7 @@ public sealed class FormCatalogActionSourceTests
     private static FormCatalogActionSource Source(CatalogReader reader) => new(reader, [], new FormCatalogFieldOptionPolicy(reader));
 
     private sealed class CatalogReader(IReadOnlyList<FormCatalogItemCandidateRow> items, IReadOnlyList<FormCatalogField>? fields = null,
-        int? totalItems = null)
+        int? totalItems = null, IReadOnlyDictionary<Guid, string>? storedFields = null)
         : IFormCatalogReader
     {
         // «Zonas», la fuente del campo «zona».
@@ -241,8 +276,9 @@ public sealed class FormCatalogActionSourceTests
         public Task<FormCatalogPresentationRow?> FindPresentationAsync(Guid catalogId, CancellationToken ct) =>
             Task.FromResult<FormCatalogPresentationRow?>(catalogId == _catalog.Id ? new(FormCatalogField.ToJson(fields ?? []), "{}") : null);
 
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId, int? afterPosition, int take,
-            CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId,
+            IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public Task<IReadOnlyList<FormCatalogFieldSourceRow>> ListFieldSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
             throw new NotSupportedException();
@@ -255,12 +291,19 @@ public sealed class FormCatalogActionSourceTests
             Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. items.Select((item, index) => (item, index))
                 .Where(entry => itemIds.Contains(entry.item.Id))
                 .Select(entry => new FormCatalogStoredItemRow(entry.item.Id, entry.item.Code, FormCatalogItem.NormalizeCode(entry.item.Code),
-                    entry.item.Text, null, null, entry.index, true))]);
+                    entry.item.Text, null, null, entry.index, true,
+                    storedFields?.GetValueOrDefault(entry.item.Id) ?? "{}"))]);
 
         public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds,
             CancellationToken ct) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByTextsAsync(Guid catalogId, IReadOnlyCollection<string> normalizedTexts,
             CancellationToken ct) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,

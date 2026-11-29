@@ -805,6 +805,39 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         Assert.Equal([south.Id, zoneItems[2].Id], (await ItemsAsync(tenantId, zones.Id, ct)).Select(item => item.Id));
     }
 
+    [Fact]
+    public async Task Changing_the_source_catalog_of_a_field_rejects_resending_the_previous_source_option_id_in_the_same_save()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tenantId = await OrganizationAsync(ct);
+        var zonesAr = await CreateManualAsync(tenantId, "Zonas AR", [("CAP", "Capital")], ct);
+        var zonesUy = await CreateManualAsync(tenantId, "Zonas UY", [("MVD", "Montevideo")], ct);
+        var capital = (await ItemsAsync(tenantId, zonesAr.Id, ct))[0];
+        var catalog = await CreateWithFieldsAsync(tenantId, "Clientes", [("C1", "Uno")],
+            [NewField("zona", "Zona", FormCatalogFieldType.Catalog, zonesAr.Id)], ct);
+        var zona = catalog.Fields[0].Id;
+        var clientItem = (await ItemsAsync(tenantId, catalog.Id, ct))[0];
+        var version = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
+        {
+            Items = [Edit(clientItem, new() { [zona] = Json(capital.Id.ToString("D")) })],
+        }, ct))).Version;
+        var detail = Value(await RunAsync(tenantId, service => service.GetAsync(catalog.Id, ct)));
+
+        var rejected = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
+        {
+            Version = version,
+            Fields = [Keep(detail.Fields[0]) with { SourceCatalogId = zonesUy.Id }],
+            Items = [Edit(clientItem, new() { [zona] = Json(capital.Id.ToString("D")) })],
+        }, ct));
+
+        Assert.True(rejected.IsFailure);
+        Assert.Equal(FormCatalogErrors.FieldValueInvalidCode, rejected.Error.Code);
+        Assert.Equal([$"items.0.fields.{zona:D}"], Assert.IsType<ValidationError>(rejected.Error).Errors.Keys);
+        var unchanged = Value(await RunAsync(tenantId, service => service.GetAsync(catalog.Id, ct)));
+        Assert.Equal(zonesAr.Id, unchanged.Fields[0].SourceCatalogId);
+        Assert.Equal(capital.Id.ToString("D"), (await ItemsAsync(tenantId, catalog.Id, ct))[0].Fields[zona].GetString());
+    }
+
     private static FormCatalogFieldInput NewField(string localId, string name, FormCatalogFieldType type, Guid? source = null,
         bool unique = false) => new(null, localId, null, name, type, source, false, unique, null, null, null);
 

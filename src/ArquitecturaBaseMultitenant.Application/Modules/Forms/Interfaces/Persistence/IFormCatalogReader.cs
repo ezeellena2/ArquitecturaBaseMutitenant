@@ -44,10 +44,12 @@ public interface IFormCatalogReader
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct);
 
     /// <summary>
-    /// Un lote de opciones activas, por posición y después de <paramref name="afterPosition"/>: lo que revisa qué no entra en
-    /// WhatsApp (<c>presentationIssues</c>, E13), en lotes de 500.
+    /// Un lote de opciones activas, por posición y después de <paramref name="afterPosition"/>, con solo las claves de
+    /// <paramref name="fieldKeys"/> en los valores de sus campos (o <c>"{}"</c> si no pide ninguna), sin traer el jsonb entero: lo
+    /// que revisa qué no entra en WhatsApp (<c>presentationIssues</c>, E13), en lotes de 500.
     /// </summary>
-    Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct);
+    Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys,
+        int? afterPosition, int take, CancellationToken ct);
 
     /// <summary>Las opciones del catálogo con esos ids, sin las de otro: lo que vuelve a leer una propuesta guardada (ADR 0068 §9).</summary>
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
@@ -60,9 +62,27 @@ public interface IFormCatalogReader
 
     /// <summary>
     /// Un lote de las opciones de una fuente, activas y dadas de baja, por posición y después de <paramref name="afterPosition"/>, sin
-    /// su detalle ni los valores de sus campos: lo que importa y exporta un campo «De un catálogo» (E13).
+    /// su detalle ni los valores de sus campos: lo que importa y exporta un campo «De un catálogo» (E13) cuando el archivo nombra
+    /// tantas que leer la fuente entera cuesta menos que buscarlas.
     /// </summary>
     Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct);
+
+    /// <summary>
+    /// Las opciones de una fuente, activas y dadas de baja, con alguno de esos códigos normalizados, sin su detalle ni los valores de
+    /// sus campos: lo que importa y exporta un campo «De un catálogo» (E13) sin recorrer la fuente.
+    /// </summary>
+    Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,
+        CancellationToken ct);
+
+    /// <summary>
+    /// Las opciones activas de una fuente cuyo texto normalizado (<c>FormCatalogItem.NormalizeCode</c>) es alguna de esas claves, sin
+    /// su detalle ni los valores de sus campos: hasta dos por cada forma exacta de escribir el texto, que alcanzan para saber si un
+    /// texto nombra una sola. Compara en mayúsculas, así no pierde ninguna de las que la clave nombra (un «µ» o una «ſ» no vuelven
+    /// iguales en minúsculas), y puede traer de más alguna que solo se le parece (una «ß» y «ss»): quien decide las agrupa por su
+    /// clave. Recorre solo las opciones de esa fuente, con el índice del catálogo, una vez por llamada (E13).
+    /// </summary>
+    Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByTextsAsync(Guid catalogId, IReadOnlyCollection<string> normalizedTexts,
+        CancellationToken ct);
 
     /// <summary>Las opciones del catálogo que tienen guardado alguno de esos códigos normalizados: lo que revisa lo pegado.</summary>
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes,

@@ -116,7 +116,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         if (fields.IsFailure) return fields.Error;
         IReadOnlyList<FormCatalogItemIdentity> none = [];
         if (changes.Items.Count == 0) return (catalog.Value, none);
-        var applied = await editor.ApplyAsync(catalog.Value, changes, ct);
+        var applied = await editor.ApplyAsync(catalog.Value, changes, fields.Value.ConvertedFields, ct);
         if (applied.IsFailure) return applied.Error;
         return (catalog.Value, applied.Value);
     }
@@ -154,7 +154,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         IReadOnlyList<FormCatalogItemIdentity> identities = [];
         if (request.ChangesItems)
         {
-            var applied = await editor.ApplyAsync(catalog, changes, ct);
+            var applied = await editor.ApplyAsync(catalog, changes, fields.Value.ConvertedFields, ct);
             if (applied.IsFailure) return applied.Error;
             identities = applied.Value;
         }
@@ -172,7 +172,7 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
 
         if (!request.IsActive.Value) catalog.Deactivate();
         repository.MarkUpdated(catalog);
-        return (catalog, identities, fields.Value);
+        return (catalog, identities, fields.Value.Identities);
     }
 
     /// <summary>

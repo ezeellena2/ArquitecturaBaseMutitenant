@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
@@ -36,10 +37,22 @@ public sealed class FormCatalogSharedHelpersTests
         Assert.Null(FormCatalogFieldValues.StoredOptionId(map, "otra"));
 
         Assert.True(FormCatalogFieldValues.IsBlank(null));
+        Assert.True(FormCatalogFieldValues.IsBlank(default(JsonElement)));
         Assert.True(FormCatalogFieldValues.IsBlank(nullElement));
         Assert.True(FormCatalogFieldValues.IsBlank(blankString));
         Assert.False(FormCatalogFieldValues.IsBlank(textElement));
         Assert.False(FormCatalogFieldValues.IsBlank(falseElement));
+
+        // Lo que escribe System.Text.Json (escapado) y lo que devuelve Postgres (sin escapar) dicen lo mismo con otro JSON.
+        var escaped = JsonSerializer.SerializeToElement("Córdoba & Cía + 'Sur'");
+        using var storedDoc = JsonDocument.Parse("""{"v": "Córdoba & Cía + 'Sur'"}""");
+        var unescaped = storedDoc.RootElement.GetProperty("v");
+        Assert.NotEqual(escaped.GetRawText(), unescaped.GetRawText());
+        Assert.True(FormCatalogFieldValues.SameValue(escaped, unescaped));
+        Assert.True(FormCatalogFieldValues.SameValue(unescaped, escaped));
+        Assert.False(FormCatalogFieldValues.SameValue(unescaped, textElement));
+        Assert.True(FormCatalogFieldValues.SameValue(trueElement, JsonSerializer.SerializeToElement(true)));
+        Assert.False(FormCatalogFieldValues.SameValue(trueElement, falseElement));
 
         Assert.Equal("CUIT-1", FormCatalogFieldValues.UniqueKeyOf(textElement));
         Assert.Equal("TRUE", FormCatalogFieldValues.UniqueKeyOf(trueElement));

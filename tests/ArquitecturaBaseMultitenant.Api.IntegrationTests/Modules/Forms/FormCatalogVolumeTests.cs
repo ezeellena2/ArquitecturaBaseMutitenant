@@ -254,6 +254,140 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         Assert.True(capture.Reads().Count >= Options / LargestRead, "El detalle lee las opciones activas de a tandas.");
         await AssertBoundedAsync(tenantId, capture.Reads(), "el detalle con presentationIssues");
         Assert.DoesNotContain(capture.Reads(), read => ReadsValuesOf(read, source.Id));
+        Assert.Contains(capture.Reads(), read => read.Sql.Contains("jsonb_object_agg", StringComparison.Ordinal));
+        await AssertNoWholeValuesAsync(tenantId, capture.Reads(), "el detalle con presentationIssues");
+    }
+
+    [Fact]
+    public async Task A_source_with_ten_thousand_options_and_a_presentation_without_fields_read_only_what_is_referenced()
+    {
+        var capture = new ItemCommandCapture();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Fuente grande " + Guid.NewGuid().ToString("N")[..8], Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        var source = await FormsTestData.CreateManualAsync(factory, tenantId, "Localidades",
+        [
+            ("L00001", "Centro"),
+            .. Enumerable.Range(2, Options - 2).Select(index => ($"L{index:D5}", $"Localidad {index:D5}")),
+            ($"L{Options:D5}", "Centro"),
+        ]);
+        const int smallCount = 20;
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Sucursales",
+        [
+            new FormCatalogFieldInput(null, "loc", null, "Localidad", FormCatalogFieldType.Catalog, source.Id, false, false, null, null, null),
+            new FormCatalogFieldInput(null, "obs", null, "Observación", FormCatalogFieldType.Text, null, false, false, null, null, null),
+        ],
+        [.. Enumerable.Range(1, smallCount).Select(index => ($"S{index:D2}", $"Sucursal {index:D2}"))]);
+        var version = await PutAsync(client, catalog.Id, new
+        {
+            name = catalog.Name,
+            isActive = true,
+            version = catalog.Version,
+            presentation = new { title = new[] { "text", "code" }, description = new[] { "detail" } },
+        });
+        await AnalyzeAsync();
+
+        var csvBuilder = new StringBuilder("Código;Texto;Localidad;Observación");
+        for (var index = 1; index <= smallCount; index++)
+        {
+            var locationCell = index == 1 ? "L00001" : $"Localidad {index * 400:D5}";
+            csvBuilder.Append(CultureInfo.InvariantCulture, $"\r\nS{index:D2};Sucursal {index:D2};{locationCell};Nota {index}");
+        }
+        var csv = Encoding.UTF8.GetBytes(csvBuilder.ToString());
+
+        capture.Clear();
+        var preview = await PreviewAsync(client, catalog.Id, csv, "sucursales.csv", version);
+        Assert.Equal((smallCount, 0, smallCount * 2, 0, 0, 0), CountsOf(preview));
+        Assert.True(capture.Reads().Count <= 6, "Revisar no recorre en lotes las diez mil opciones de la fuente.");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "revisar contra fuente grande", largest: 50);
+        AssertOnlyWhatIsUsed(capture.Reads(), source.Id, "revisar contra fuente grande");
+        await AssertTextSearchStaysInTheSourceAsync(tenantId, capture.Reads(), Options, "revisar contra fuente grande");
+
+        capture.Clear();
+        version = await ApplyAsync(client, catalog.Id, csv, "sucursales.csv", version, preview.GetProperty("sha256").GetString()!);
+        Assert.True(capture.Reads().Count <= 6, "Aplicar no recorre en lotes las diez mil opciones de la fuente.");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "aplicar contra fuente grande", largest: 50);
+
+        capture.Clear();
+        byte[] exported;
+        using (var response = await client.GetAsync($"{Catalogs}/{catalog.Id}/export", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            exported = await response.Content.ReadAsByteArrayAsync(Ct);
+        }
+        Assert.True(capture.Reads().Count <= 6, "Exportar no recorre en lotes las diez mil opciones de la fuente.");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "exportar contra fuente grande", largest: 50);
+        AssertOnlyWhatIsUsed(capture.Reads(), source.Id, "exportar contra fuente grande");
+
+        // «Centro» está repetida en la fuente: se exportó por su código «L00001» y vuelve a importarse sin diferencias.
+        Assert.Equal((smallCount, smallCount, 0, 0, 0, 0), CountsOf(await PreviewAsync(client, catalog.Id, exported, "Sucursales.xlsx", version)));
+
+        capture.Clear();
+        _ = await ReadAsync(client, $"{Catalogs}/{catalog.Id}");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "detalle sin campos en presentación", largest: 50);
+        var presentationReads = capture.Reads().Where(read => read.Sql.Contains("ORDER BY", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(presentationReads);
+        Assert.DoesNotContain(presentationReads, read => read.Sql.Contains("FieldValuesJson", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// KAN-168, la otra punta: 10.000 filas que nombran por su texto 10.000 opciones distintas de una fuente de 10.000. Buscarlas de
+    /// a una costaría una búsqueda por clave, y adentro de la transacción al aplicar; con más de las que busca de a una
+    /// (<c>FormCatalogImportService.LookupLimit</c>), la fuente se lee entera una sola vez, de a tandas, al revisar, al aplicar y al
+    /// exportar, sin la búsqueda por texto. Lo exportado se vuelve a revisar sin diferencias.
+    /// </summary>
+    [Fact]
+    public async Task Ten_thousand_rows_naming_ten_thousand_options_of_a_source_read_it_whole_once_instead_of_searching_each()
+    {
+        var capture = new ItemCommandCapture();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Diez mil por texto " + Guid.NewGuid().ToString("N")[..8], Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        var source = await FormsTestData.CreateManualAsync(factory, tenantId, "Localidades",
+            [.. Enumerable.Range(1, Options).Select(index => ($"L{index:D5}", $"Localidad {index:D5}"))]);
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Sucursales",
+            [new FormCatalogFieldInput(null, "loc", null, "Localidad", FormCatalogFieldType.Catalog, source.Id, false, false, null, null, null)],
+            [.. Enumerable.Range(1, Options).Select(index => ($"S{index:D5}", $"Sucursal {index:D5}"))]);
+        await AnalyzeAsync();
+        var csv = new StringBuilder("Código;Texto;Localidad");
+        for (var index = 1; index <= Options; index++)
+            csv.Append(CultureInfo.InvariantCulture, $"\r\nS{index:D5};Sucursal {index:D5};Localidad {index:D5}");
+        var file = Encoding.UTF8.GetBytes(csv.ToString());
+        var wholeSource = (Options / LargestRead) + 1;
+
+        capture.Clear();
+        var preview = await PreviewAsync(client, catalog.Id, file, "sucursales.csv", catalog.Version);
+        Assert.Equal((Options, 0, Options, 0, 0, 0), CountsOf(preview));
+        AssertReadsTheSourceWholeOnce(capture.Reads(), source.Id, wholeSource, "revisar diez mil por texto");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "revisar diez mil por texto");
+        AssertOnlyWhatIsUsed(capture.Reads(), source.Id, "revisar diez mil por texto");
+
+        capture.Clear();
+        var version = await ApplyAsync(client, catalog.Id, file, "sucursales.csv", catalog.Version, preview.GetProperty("sha256").GetString()!);
+        Assert.Equal(Options, capture.Writes().Count(IsItemUpdate));
+        AssertReadsTheSourceWholeOnce(capture.Reads(), source.Id, wholeSource, "aplicar diez mil por texto");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "aplicar diez mil por texto", largest: Options);
+        await AnalyzeAsync();
+
+        capture.Clear();
+        byte[] exported;
+        using (var response = await client.GetAsync($"{Catalogs}/{catalog.Id}/export", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            exported = await response.Content.ReadAsByteArrayAsync(Ct);
+        }
+        AssertReadsTheSourceWholeOnce(capture.Reads(), source.Id, wholeSource, "exportar diez mil por texto");
+        await AssertBoundedAsync(tenantId, capture.Reads(), "exportar diez mil por texto");
+        AssertOnlyWhatIsUsed(capture.Reads(), source.Id, "exportar diez mil por texto");
+        Assert.Equal((Options, Options, 0, 0, 0, 0), CountsOf(await PreviewAsync(client, catalog.Id, exported, "Sucursales.xlsx", version)));
     }
 
     /// <summary>Seis de texto (el primero, único), cuatro enteros, tres decimales, tres fechas, dos de sí o no y dos de un catálogo.</summary>
@@ -392,6 +526,96 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
     {
         Assert.False(reads.Any(read => read.Sql.Contains("jsonb_each_text", StringComparison.Ordinal)), $"{step}: cuenta los valores de los campos");
         Assert.False(reads.Any(read => ReadsValuesOf(read, sourceId)), $"{step}: trae los valores de los campos de la fuente");
+    }
+
+    /// <summary>
+    /// Lo que se lee de la fuente es ella entera, de a tandas, una sola vez (<paramref name="batches"/> lecturas a lo sumo), sin la
+    /// búsqueda por texto, que con tantas claves la recorrería igual.
+    /// </summary>
+    private static void AssertReadsTheSourceWholeOnce(IReadOnlyList<CapturedCommand> reads, Guid sourceId, int batches, string step)
+    {
+        var sourceReads = reads.Count(read => read.Parameters.Any(parameter => parameter.Value is Guid id && id == sourceId));
+        Assert.True(sourceReads <= batches, $"{step}: {sourceReads} lecturas de la fuente, más que leerla entera una vez ({batches})");
+        Assert.DoesNotContain(reads, IsTextSearch);
+    }
+
+    /// <summary>
+    /// La búsqueda por texto recorre solo las opciones de la fuente, con un índice del catálogo: lo que sacan los nodos sobre las
+    /// opciones (las filas que siguen, más las que descarta su filtro) no pasa de <paramref name="sourceOptions"/>, aunque la tabla
+    /// tenga las de las demás organizaciones, y no usa el índice de trigramas del texto, que es de todas.
+    /// </summary>
+    private async Task AssertTextSearchStaysInTheSourceAsync(Guid tenantId, IReadOnlyList<CapturedCommand> reads, int sourceOptions,
+        string step)
+    {
+        List<CapturedCommand> searches = [.. reads.Where(IsTextSearch)];
+        Assert.NotEmpty(searches);
+        foreach (var plan in await PlansAsync(tenantId, searches, "ANALYZE"))
+        {
+            List<JsonElement> scans = [.. Nodes(plan).Where(node => node.TryGetProperty("Relation Name", out var relation)
+                && relation.GetString() == "FormCatalogItems")];
+            Assert.NotEmpty(scans);
+            var visited = scans.Sum(scan => (scan.GetProperty("Actual Rows").GetDouble()
+                + (scan.TryGetProperty("Rows Removed by Filter", out var removed) ? removed.GetDouble() : 0))
+                * scan.GetProperty("Actual Loops").GetDouble());
+            Assert.True(visited <= sourceOptions, $"{step}: la búsqueda por texto recorre {visited} opciones, más que la fuente\n{plan}");
+            List<string> indexes = [.. Nodes(plan).Where(node => node.TryGetProperty("Index Name", out _))
+                .Select(node => node.GetProperty("Index Name").GetString()!)];
+            Assert.Contains(indexes, index => index.Contains("_TenantId_CatalogId", StringComparison.Ordinal));
+            Assert.DoesNotContain("IX_FormCatalogItems_Search_Text", indexes);
+        }
+    }
+
+    /// <summary>
+    /// Ninguna lectura devuelve la columna <c>FieldValuesJson</c> entera (KAN-178): lo dice lo que sale del nodo de arriba del plan
+    /// (<c>EXPLAIN VERBOSE</c>), así cuenta también una lectura que la trae además de armar solo algunas claves.
+    /// </summary>
+    private async Task AssertNoWholeValuesAsync(Guid tenantId, IReadOnlyList<CapturedCommand> reads, string step)
+    {
+        var plans = await PlansAsync(tenantId, reads, "VERBOSE");
+        for (var index = 0; index < reads.Count; index++)
+            Assert.False(plans[index].TryGetProperty("Output", out var outputs)
+                && outputs.EnumerateArray().Any(output => IsWholeValues(output.GetString()!)),
+                $"{step}: trae la columna FieldValuesJson entera\n{reads[index].Sql}");
+    }
+
+    /// <summary>El plan de cada lectura, con el recorrido secuencial apagado y la organización en el alcance, como el de los topes.</summary>
+    private async Task<IReadOnlyList<JsonElement>> PlansAsync(Guid tenantId, IReadOnlyList<CapturedCommand> reads, string options)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using (var setup = new NpgsqlCommand("SET enable_seqscan = off; SELECT set_config('app.tenant_id', @tenant, false)", connection))
+        {
+            setup.Parameters.AddWithValue("tenant", tenantId.ToString("D"));
+            await setup.ExecuteNonQueryAsync(Ct);
+        }
+        var plans = new List<JsonElement>();
+        foreach (var read in reads)
+        {
+            await using var explain = new NpgsqlCommand($"EXPLAIN ({options}, FORMAT JSON) " + read.Sql, connection);
+            foreach (var (name, value) in read.Parameters) explain.Parameters.AddWithValue(name, value);
+            using var document = JsonDocument.Parse((string)(await explain.ExecuteScalarAsync(Ct))!);
+            plans.Add(document.RootElement[0].GetProperty("Plan").Clone());
+        }
+        return plans;
+    }
+
+    private static IEnumerable<JsonElement> Nodes(JsonElement node) =>
+        node.TryGetProperty("Plans", out var children)
+            ? [node, .. children.EnumerateArray().SelectMany(Nodes)]
+            : [node];
+
+    /// <summary>
+    /// La búsqueda por texto de las opciones de una fuente (<c>ListOptionsByTextsAsync</c>): la única lectura de las opciones que
+    /// normaliza su texto en la base.
+    /// </summary>
+    private static bool IsTextSearch(CapturedCommand read) => read.Sql.Contains("normalize(", StringComparison.Ordinal);
+
+    /// <summary>Si lo que sale del plan es la columna entera, con su tabla o sin ella, y con o sin pasarla a texto.</summary>
+    private static bool IsWholeValues(string output)
+    {
+        var column = output.Trim('(', ')').Replace("::text", string.Empty, StringComparison.Ordinal).Trim('(', ')');
+        var dot = column.LastIndexOf('.');
+        return string.Equals(dot < 0 ? column : column[(dot + 1)..], "\"FieldValuesJson\"", StringComparison.Ordinal);
     }
 
     private static bool ReadsValuesOf(CapturedCommand read, Guid catalogId) =>

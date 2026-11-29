@@ -129,7 +129,7 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
 
         FormCatalogFileValue? value = null;
         if (valueType != FormCatalogValueType.Text && columns.ContainsKey(ValueColumn))
-            value = Cell(ValueColumn) is { IsBlank: false } cell ? CellValue(cell, valueType, culture.Entry) : FormCatalogFileValue.Empty;
+            value = CellValue(Cell(ValueColumn), valueType, culture.Entry);
         var fields = fieldColumns.ToDictionary(entry => entry.Key.Id, entry => FieldCell(entry.Key, At(entry.Value), culture));
         return new FormCatalogFileRow(row.Number, TextOf(Cell(CodeColumn)), TextOf(Cell(TextColumn)), TextOf(Cell(DetailColumn)), value,
             fields);
@@ -167,15 +167,16 @@ internal sealed partial class FormCatalogFileResolver(IFormCatalogSpreadsheet sp
         return TextNormalizer.Clean(cell.Text);
     }
 
-    private static FormCatalogFileValue CellValue(FormCatalogCell cell, FormCatalogValueType valueType, CultureCatalogEntry culture)
+    private static FormCatalogFileValue CellValue(FormCatalogCell? cell, FormCatalogValueType valueType, CultureCatalogEntry culture)
     {
-        if (cell.Number is { } number)
+        if (TextOf(cell) is not { } clean) return FormCatalogFileValue.Empty;
+        if (cell!.Number is { } number)
             return valueType == FormCatalogValueType.Date ? FormCatalogFileValue.Invalid(FormCatalogValueText.Number(number))
                 : FormCatalogFileValue.Read(FormCatalogValueText.Number(number));
         if (cell.Date is { } date)
             return valueType == FormCatalogValueType.Date ? FormCatalogFileValue.Read(FormCatalogValueText.Date(date))
                 : FormCatalogFileValue.Invalid(FormCatalogValueText.Date(date));
-        return ReadValue(cell.Text!, valueType, culture);
+        return ReadValue(clean, valueType, culture);
     }
 
     private static FormCatalogFileValue ReadNumber(string text, CultureCatalogEntry culture)

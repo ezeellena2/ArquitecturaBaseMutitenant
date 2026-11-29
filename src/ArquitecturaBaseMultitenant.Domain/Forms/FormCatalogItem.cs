@@ -140,7 +140,7 @@ public sealed class FormCatalogItem : Entity, ITenantOwned, IAuditable
         if (IsActive)
         {
             foreach (var field in fields.Where(field => field.IsActive && field.Required))
-                if (!values.TryGetValue(field.Key, out var value) || (value.ValueKind == JsonValueKind.String && value.GetString()!.Length == 0))
+                if (!values.TryGetValue(field.Key, out var value) || FormCatalogFieldValues.IsBlank(value))
                     return FormCatalogErrors.FieldValueRequired(index, field.Id);
         }
 
