@@ -16,10 +16,11 @@ internal sealed class FormCatalogItemEditor(IFormCatalogRepository repository, F
 {
     /// <summary>Aplica los cambios y devuelve el id del servidor de cada opción nueva, por su id local.</summary>
     public async Task<Result<IReadOnlyList<FormCatalogItemIdentity>>> ApplyAsync(FormCatalog catalog, FormCatalogItemChanges changes,
-        CancellationToken ct)
+        IReadOnlySet<Guid> convertedFields, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(changes);
+        ArgumentNullException.ThrowIfNull(convertedFields);
         var allowed = catalog.EnsureItemsCanChange();
         if (allowed.IsFailure) return allowed.Error;
 
@@ -31,7 +32,7 @@ internal sealed class FormCatalogItemEditor(IFormCatalogRepository repository, F
         if (created.IsFailure) return created.Error;
         // Los valores van antes de ordenar, así «Ordenar por…» un campo ve los nuevos; el único, después, con las posiciones.
         var changed = edited.Value.Concat(created.Value.Select(entry => (entry.Index, entry.Item))).OrderBy(entry => entry.Index).ToList();
-        var valued = await fields.ApplyValuesAsync(catalog, changed, changes.Items, ct);
+        var valued = await fields.ApplyValuesAsync(catalog, changed, changes.Items, convertedFields, ct);
         if (valued.IsFailure) return valued.Error;
 
         var newItems = created.Value.Select(entry => entry.Item).ToList();

@@ -38,18 +38,18 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
     /// de un campo que cambió se comprueban teniendo en cuenta <paramref name="items"/>, los cambios de las opciones del mismo guardado.
     /// Un campo guardado que no vino queda quitado con sus valores; si tiene alguno, tiene que estar en <paramref name="confirmedRemovals"/>.
     /// </summary>
-    public async Task<Result<IReadOnlyList<FormCatalogFieldIdentity>>> ChangeAsync(FormCatalog catalog,
+    public async Task<Result<FormCatalogFieldChangesResult>> ChangeAsync(FormCatalog catalog,
         IReadOnlyList<FormCatalogFieldInput>? fields, FormCatalogPresentationInput? presentation, FormCatalogItemChanges items,
         IReadOnlyCollection<Guid> confirmedRemovals, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(confirmedRemovals);
-        IReadOnlyList<FormCatalogFieldIdentity> identities = [];
+        var result = FormCatalogFieldChangesResult.None;
         if (fields is not null)
         {
             var changed = await ChangeFieldsAsync(catalog, fields, items, confirmedRemovals, ct);
             if (changed.IsFailure) return changed.Error;
-            identities = changed.Value;
+            result = changed.Value;
         }
 
         if (presentation is not null)
@@ -58,25 +58,28 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
             if (placed.IsFailure) return placed.Error;
         }
 
-        return Result.Success(identities);
+        return Result.Success(result);
     }
 
     /// <summary>
     /// Aplica el delta de valores de cada opción nueva o cambiada, en el orden del pedido: un campo que no está activo, un valor que
     /// no es de su tipo o no cumple su límite, y uno nuevo de «De un catálogo» que no es una opción activa de su fuente son
-    /// <see cref="FormCatalogErrors.FieldValueInvalid"/>; el guardado que apunta a una opción dada de baja se conserva (lección 1).
-    /// Una opción activa necesita un valor en cada campo obligatorio, también sin delta.
+    /// <see cref="FormCatalogErrors.FieldValueInvalid"/>; el guardado que apunta a una opción dada de baja se conserva (lección 1),
+    /// salvo cuando este mismo guardado cambió el tipo o la fuente del campo (<paramref name="convertedFields"/>). Una opción activa
+    /// necesita un valor en cada campo obligatorio, también sin delta.
     /// </summary>
     /// <param name="catalog">El catálogo, ya bloqueado y con los campos de este guardado.</param>
     /// <param name="changed">Las opciones nuevas o cambiadas, con su índice en el pedido.</param>
     /// <param name="inputs">Las opciones del pedido, por ese índice.</param>
+    /// <param name="convertedFields">Los campos guardados que cambiaron su tipo o su fuente en este guardado.</param>
     /// <param name="ct">El token del pedido.</param>
     public async Task<Result> ApplyValuesAsync(FormCatalog catalog, IReadOnlyList<(int Index, FormCatalogItem Item)> changed,
-        IReadOnlyList<FormCatalogItemInput> inputs, CancellationToken ct)
+        IReadOnlyList<FormCatalogItemInput> inputs, IReadOnlySet<Guid> convertedFields, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(changed);
         ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(convertedFields);
         var active = catalog.ReadFields().Where(field => field.IsActive).ToDictionary(field => field.Id);
         if (active.Count == 0 && changed.All(entry => inputs[entry.Index].Fields is not { Count: > 0 })) return Result.Success();
 
@@ -94,8 +97,8 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
                 var checkedValue = field.Check(value ?? default);
                 if (checkedValue.Issue is { } issue) return values.ErrorOf(index, field, issue, culture ??= await values.CultureAsync(ct));
                 if (field.Type != FormCatalogFieldType.Catalog || checkedValue.Canonical is not { } canonical) continue;
-                optionValues.Add(new FormCatalogFieldOptionValue(field, Guid.Parse(canonical.GetString()!),
-                    FormCatalogFieldValues.StoredOptionId(before, field.Key)));
+                var storedOptionId = convertedFields.Contains(field.Id) ? null : FormCatalogFieldValues.StoredOptionId(before, field.Key);
+                optionValues.Add(new FormCatalogFieldOptionValue(field, Guid.Parse(canonical.GetString()!), storedOptionId));
                 owners.Add((index, field));
             }
 
@@ -162,7 +165,7 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
     /// se rechaza como una que no existe); lo demás lo decide <see cref="FormCatalog.ChangeFields"/>, y si los valores guardados admiten
     /// el tipo o la regla nueva, <see cref="FormCatalogFieldChangePolicy"/>.
     /// </summary>
-    private async Task<Result<IReadOnlyList<FormCatalogFieldIdentity>>> ChangeFieldsAsync(FormCatalog catalog,
+    private async Task<Result<FormCatalogFieldChangesResult>> ChangeFieldsAsync(FormCatalog catalog,
         IReadOnlyList<FormCatalogFieldInput> fields, FormCatalogItemChanges items, IReadOnlyCollection<Guid> confirmedRemovals,
         CancellationToken ct)
     {
@@ -202,7 +205,11 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         var identities = new List<FormCatalogFieldIdentity>();
         for (var index = 0; index < fields.Count; index++)
             if (fields[index].Id is null) identities.Add(new FormCatalogFieldIdentity(fields[index].LocalId!, active.Value[index].Id));
-        return Result.Success<IReadOnlyList<FormCatalogFieldIdentity>>(identities);
+        var convertedFields = FormCatalogFieldChangePolicy.ChangesOf(before, active.Value)
+            .Where(change => change.Converts)
+            .Select(change => change.Next.Id)
+            .ToHashSet();
+        return new FormCatalogFieldChangesResult(identities, convertedFields);
     }
 
     /// <summary>Deja los valores convertidos en las opciones que cambian, cargándolas en lotes; las demás no se tocan ni se auditan.</summary>
@@ -264,4 +271,17 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         if (!catalog.IsActive || catalog.Source != FormCatalogSource.Manual) return Result.Success();
         return await repository.IsFieldSourceAsync(catalog.Id, ct) ? FormCatalogErrors.SourceInUse : Result.Success();
     }
+}
+
+/// <summary>
+/// Lo que deja cambiar los campos de un catálogo en un guardado: las identidades de los campos nuevos y los campos guardados que
+/// cambiaron su tipo o su fuente (<see cref="FormCatalogFieldChange.Converts"/>), cuyos valores anteriores no valen como opción
+/// guardada.
+/// </summary>
+internal sealed record FormCatalogFieldChangesResult(IReadOnlyList<FormCatalogFieldIdentity> Identities,
+    IReadOnlySet<Guid> ConvertedFields)
+{
+    public static FormCatalogFieldChangesResult None { get; } = new([], new HashSet<Guid>());
+
+    public override string ToString() => nameof(FormCatalogFieldChangesResult);
 }

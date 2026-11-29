@@ -252,6 +252,73 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
         Assert.Equal(FormCatalogErrors.NotFoundCode, missing.Error.Code);
     }
 
+    [Fact]
+    public async Task Reimporting_exported_options_with_accents_or_escaped_characters_reports_zero_changes()
+    {
+        var organization = await OrganizationAsync();
+        var created = Value(await RunAsync<IFormCatalogService, Result<FormCatalogCreatedResponse>>(organization,
+            service => service.CreateAsync(new CreateFormCatalogRequest("Sucursales", null, FormCatalogSource.Manual, null,
+                [new(null, "n0", "S1", "Uno", null, null, true), new(null, "n1", "S2", "Dos", null, null, true)], null, null, null,
+                [new(null, "f0", null, "Dirección", FormCatalogFieldType.Text, null, false, false, null, null, null)]), Ct))).Catalog;
+        var direccion = created.Fields[0].Id;
+        var items = await RowsAsync(organization, created.Id);
+        var version = await SaveAsync(organization, created, created.Version,
+        [
+            Edit(items[0], new() { [direccion] = JsonSerializer.SerializeToElement("Córdoba") }),
+            Edit(items[1], new() { [direccion] = JsonSerializer.SerializeToElement("Av. Sáenz Peña & Corrientes + 'Sur'") }),
+        ]);
+
+        var exported = Value(await RunAsync(organization, service => service.ExportAsync(created.Id, Ct)));
+        byte[] bytes;
+        await using (var stream = exported.Content)
+        using (var copy = new MemoryStream())
+        {
+            await stream.CopyToAsync(copy, Ct);
+            bytes = copy.ToArray();
+        }
+
+        var preview = Value(await RunAsync(organization, service => service.PreviewAsync(new FormCatalogImportPreviewRequest
+        {
+            CatalogId = created.Id,
+            FileName = exported.FileName,
+            Content = new MemoryStream(bytes),
+            Mode = FormCatalogImportMode.Replace,
+            Version = version,
+        }, Ct)));
+
+        Assert.Equal(2, preview.Unchanged);
+        Assert.Equal(0, preview.Changed.TotalCount);
+        Assert.Equal(0, preview.Added.TotalCount);
+        Assert.Equal(0, preview.Deactivated.TotalCount);
+        Assert.Equal(0, preview.Errors.TotalCount);
+    }
+
+    /// <summary>
+    /// E13: una celda nombra una opción de la fuente por su texto sin mirar mayúsculas, también con una letra cuya mayúscula no
+    /// vuelve a ella en minúsculas («µ», cuya mayúscula es la «Μ» griega), y la que solo se le parece en mayúsculas («Maß» y
+    /// «MASS») no vuelve ambigua a la otra.
+    /// </summary>
+    [Fact]
+    public async Task A_cell_names_a_source_option_by_its_text_in_any_case_even_when_its_capital_lowers_to_another_letter()
+    {
+        var organization = await OrganizationAsync();
+        var doses = await CreateManualAsync(organization, "Dosis", [("D1", "Dosis 5 µg"), ("D2", "Maß"), ("D3", "Mass")]);
+        var options = await RowsAsync(organization, doses.Id);
+        var created = Value(await RunAsync<IFormCatalogService, Result<FormCatalogCreatedResponse>>(organization, service => service.CreateAsync(
+            new CreateFormCatalogRequest("Recetas", null, FormCatalogSource.Manual, null,
+                [new FormCatalogItemInput(null, "n0", "R1", "Uno", null, null, true), new FormCatalogItemInput(null, "n1", "R2", "Dos", null, null, true)],
+                null, null, null,
+                [new FormCatalogFieldInput(null, "dosis", null, "Dosis", FormCatalogFieldType.Catalog, doses.Id, false, false, null, null, null)]),
+            Ct))).Catalog;
+        var dosis = created.Fields[0].Id;
+
+        await ApplyReviewedAsync(organization, created.Id, created.Version,
+            Encoding.UTF8.GetBytes("Código;Texto;Dosis\r\nR1;Uno;DOSIS 5 µG\r\nR2;Dos;mass"), FormCatalogImportMode.Append);
+
+        var saved = await RowsAsync(organization, created.Id);
+        Assert.Equal([options[0].Id.ToString("D"), options[2].Id.ToString("D")], saved.Select(row => row.Fields[dosis].GetString()));
+    }
+
     private Task<IReadOnlyList<string>> HeadersAsync(Organization organization, FormCatalogFileResponse file) =>
         RunAsync<IFormCatalogSpreadsheet, IReadOnlyList<string>>(organization, async spreadsheet =>
         {

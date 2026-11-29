@@ -153,7 +153,7 @@ internal static class FormCatalogImportPolicy
             var had = decision.Stored.TryGetValue(field.Key, out var before) && !FormCatalogFieldValues.IsBlank(before);
             if (read.Canonical is { } canonical)
             {
-                if (had && string.Equals(before.GetRawText(), canonical.GetRawText(), StringComparison.Ordinal)) continue;
+                if (had && FormCatalogFieldValues.SameValue(before, canonical)) continue;
                 decision.Values[field.Key] = canonical;
                 decision.Delta[field.Id] = canonical;
             }
@@ -442,10 +442,18 @@ internal sealed record FormCatalogImportFields(IReadOnlyList<FormCatalogField> A
 }
 
 /// <summary>
-/// Las opciones de las fuentes de los campos «De un catálogo» (E13), todas, activas y dadas de baja: una celda nombra una opción por
+/// Las opciones leídas de las fuentes de los campos «De un catálogo» (E13), activas y dadas de baja: una celda nombra una opción por
 /// su identidad, su código o su texto, si ninguna otra activa lo tiene. La que ya estaba guardada se conserva aunque esté dada de
 /// baja; una nueva tiene que estar activa (lección 1). Al exportar, una opción va con su texto, o con su código si el texto llevaría
-/// a otra: el código de otra opción, o el texto de otra activa. El texto y el código se comparan sin mayúsculas, como el código.
+/// a otra: el código de otra opción, o el texto de otra activa. El texto y el código se comparan sin mayúsculas, como el código
+/// (<see cref="FormCatalogItem.NormalizeCode"/>).
+/// <para>
+/// No necesita la fuente entera. Alcanza con que lo leído traiga, de cada fuente: las opciones de cada identidad que nombra una celda
+/// o que estaba guardada; todas las que tienen el código de cada clave que se resuelve; y, para cada clave que ningún código nombra
+/// (al exportar, también la que nombra el código de la misma opción), las activas con ese texto, por lo menos dos si las hay. Lo que
+/// traiga de más (otras opciones, o una que solo se le parece en mayúsculas, como «ß» y «ss») no cambia lo que decide, porque agrupa
+/// por la clave normalizada. Así lo lee <see cref="FormCatalogImportService"/>, o con la fuente entera si el archivo nombra muchas.
+/// </para>
 /// </summary>
 internal sealed class FormCatalogFieldOptions
 {

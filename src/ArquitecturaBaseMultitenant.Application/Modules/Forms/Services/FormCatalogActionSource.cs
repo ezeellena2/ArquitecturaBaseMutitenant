@@ -221,12 +221,14 @@ internal sealed class FormCatalogActionSource(
                 var final = proposed ? written : kept;
                 if (proposed && written is { ValueKind: not JsonValueKind.Null } value)
                 {
-                    if (field.Check(value).Issue is not null) return Invalid(path, FormCatalogErrors.FieldValueInvalidCode);
-                    if (field.Type == FormCatalogFieldType.Catalog && FormCatalogFieldValues.OptionIdOf(value) is { } optionId)
+                    var checkedValue = field.Check(value);
+                    if (checkedValue.Issue is not null) return Invalid(path, FormCatalogErrors.FieldValueInvalidCode);
+                    final = checkedValue.Canonical;
+                    if (field.Type == FormCatalogFieldType.Catalog && final is { } canonical && FormCatalogFieldValues.OptionIdOf(canonical) is { } optionId)
                         options.Add((path, new FormCatalogFieldOptionValue(field, optionId,
                             kept is { } old ? FormCatalogFieldValues.OptionIdOf(old) : null)));
                 }
-                if (field.Required && input.IsActive == true && final is null or { ValueKind: JsonValueKind.Null })
+                if (field.Required && input.IsActive == true && FormCatalogFieldValues.IsBlank(final))
                     return Invalid(path, FormCatalogErrors.FieldValueRequiredCode);
             }
         }

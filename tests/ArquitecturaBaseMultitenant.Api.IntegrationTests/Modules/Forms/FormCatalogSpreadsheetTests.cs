@@ -409,7 +409,8 @@ public sealed partial class FormCatalogSpreadsheetTests
             Item("B", "Beta", 1, value, $$"""{"cuit":"","plazo":"1234567890123456","limite":"-0.5","alta":"1899-12-31","activo":false,"zona":"{{centerOne.Id}}"}"""),
             Item("C", "Sin valores", 2, value, "{}"),
         ];
-        var export = new FormCatalogExportFields(fields, options, FormattingTexts.Get("Boolean.True", profile), FormattingTexts.Get("Boolean.False", profile));
+        var export = new FormCatalogExportFields(fields, options.ExportText, FormattingTexts.Get("Boolean.True", profile),
+            FormattingTexts.Get("Boolean.False", profile));
 
         var content = await Spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(valueType, withNotes: false, fields),
             Rows(saved.Select(item => FormCatalogExportBuilder.Row(item, valueType, profile, export))), Ct);
@@ -493,6 +494,14 @@ public sealed partial class FormCatalogSpreadsheetTests
         Assert.Null(second.Code);
         Assert.Equal("Café".Normalize(), second.Text);
         Assert.Equal("ab", second.Fields![fields[0].Id].Value!.Canonical!.Value.GetString());
+
+        var typedCsv = Encoding.UTF8.GetBytes("Código;Texto;Valor\r\nA;Acme;1500\u200B\r\nB;Beta;\u200B");
+        var typedFile = await new FormCatalogFileResolver(Spreadsheet, new JsonReferenceDataCatalog()).ResolveAsync("tipado.csv",
+            new MemoryStream(typedCsv), FormCatalogValueType.WholeNumber, [], Ct);
+        Assert.True(typedFile.IsSuccess, typedFile.IsFailure ? typedFile.Error.Code : null);
+        Assert.Equal("1500", typedFile.Value.Rows[0].Value!.Canonical);
+        Assert.Null(typedFile.Value.Rows[0].Value!.ErrorCode);
+        Assert.Same(FormCatalogFileValue.Empty, typedFile.Value.Rows[1].Value);
     }
 
     private static FormCatalogField Field(string key, string name, FormCatalogFieldType type, int position, Guid? source = null) =>

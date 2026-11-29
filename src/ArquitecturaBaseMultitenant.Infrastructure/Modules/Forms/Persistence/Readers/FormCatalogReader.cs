@@ -155,18 +155,22 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         // textos de la página y en una sola pasada: calcularlo en cada fila recorría el catálogo entero por cada opción salteada.
 #pragma warning disable CA1304, CA1311, CA1862
         var page = await items.OrderBy(item => item.Position).ThenBy(item => item.Id)
-            .Select(item => new ItemProjection
+            .Select(item => new ListedItemProjection
             {
-                Id = item.Id,
-                Code = item.Code,
-                Text = item.Text,
-                Detail = item.Detail,
-                DateValue = item.DateValue,
-                NumberValue = item.NumberValue,
-                Position = item.Position,
-                IsActive = item.IsActive,
+                Item = new ItemProjection
+                {
+                    Id = item.Id,
+                    Code = item.Code,
+                    CodeNormalized = item.CodeNormalized,
+                    Text = item.Text,
+                    Detail = item.Detail,
+                    DateValue = item.DateValue,
+                    NumberValue = item.NumberValue,
+                    Position = item.Position,
+                    IsActive = item.IsActive,
+                    FieldValuesJson = item.FieldValuesJson,
+                },
                 LowerText = item.Text.ToLower(),
-                FieldValuesJson = item.FieldValuesJson,
             })
             .ToPagedResultAsync(request, ct);
         var lowerTexts = page.Items.Select(row => row.LowerText).Distinct(StringComparer.Ordinal).ToArray();
@@ -174,9 +178,9 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             .GroupBy(item => item.Text.ToLower()).Where(group => group.Count() > 1).Select(group => group.Key).ToListAsync(ct))
             .ToHashSet(StringComparer.Ordinal);
 #pragma warning restore CA1304, CA1311, CA1862
-        return page.Map(row => new FormCatalogItemRow(row.Id, row.Code, row.Text,
-            row.Detail, FormCatalogValueText.Of(row.DateValue, row.NumberValue), row.Position, row.IsActive, repeated.Contains(row.LowerText),
-            FieldsOf(row.FieldValuesJson, fieldIds), null));
+        return page.Map(row => new FormCatalogItemRow(row.Item.Id, row.Item.Code, row.Item.Text, row.Item.Detail,
+            FormCatalogValueText.Of(row.Item.DateValue, row.Item.NumberValue), row.Item.Position, row.Item.IsActive,
+            repeated.Contains(row.LowerText), FieldsOf(row.Item.FieldValuesJson, fieldIds), null));
     }
 
     /// <summary>Los valores de una opción por la identidad de su campo, sin los de los campos quitados.</summary>
@@ -198,13 +202,40 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         return await Stored(items.OrderBy(item => item.Position).Take(take)).ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId, int? afterPosition, int take,
-        CancellationToken ct)
+    public async Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId,
+        IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(fieldKeys);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
-        var items = Items(catalogId).Where(item => item.IsActive);
-        if (afterPosition is { } after) items = items.Where(item => item.Position > after);
-        return await Stored(items.OrderBy(item => item.Position).Take(take)).ToListAsync(ct);
+        string[] keys = [.. fieldKeys.Where(key => !string.IsNullOrWhiteSpace(key)).Distinct(StringComparer.Ordinal)];
+        if (keys.Length == 0)
+        {
+            var items = Items(catalogId).Where(item => item.IsActive);
+            if (afterPosition is { } after) items = items.Where(item => item.Position > after);
+            return await items.OrderBy(item => item.Position).Take(take)
+                .Select(item => new FormCatalogStoredItemRow(item.Id, item.Code, item.CodeNormalized, item.Text, item.Detail,
+                    FormCatalogValueText.Of(item.DateValue, item.NumberValue), item.Position, item.IsActive, "{}"))
+                .ToListAsync(ct);
+        }
+
+        // Solo las claves pedidas de cada opción, armadas en la base: el jsonb entero no sale. Las posiciones empiezan en 0, así que
+        // -1 es «desde la primera».
+        var tenantId = tenantContext.RequiredTenantId;
+        var afterOrStart = afterPosition ?? -1;
+        var rows = await context.Database.SqlQuery<ItemProjection>($"""
+            SELECT item."Id", item."Code", item."CodeNormalized", item."Text", item."Detail", item."DateValue", item."NumberValue",
+                item."Position", item."IsActive",
+                COALESCE((
+                    SELECT jsonb_object_agg(wanted.key, item."FieldValuesJson" -> wanted.key)
+                    FROM unnest({keys}::text[]) AS wanted(key)
+                    WHERE jsonb_exists(item."FieldValuesJson", wanted.key)
+                ), jsonb_build_object())::text AS "FieldValuesJson"
+            FROM tenant."FormCatalogItems" AS item
+            WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {catalogId} AND item."IsActive" AND item."Position" > {afterOrStart}
+            ORDER BY item."Position"
+            LIMIT {take}
+            """).ToListAsync(ct);
+        return [.. rows.Select(row => row.ToStored())];
     }
 
     public async Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
@@ -230,6 +261,42 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         var items = Items(catalogId);
         if (afterPosition is { } after) items = items.Where(item => item.Position > after);
         return await Options(items.OrderBy(item => item.Position).Take(take)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByCodesAsync(Guid catalogId,
+        IReadOnlyCollection<string> normalizedCodes, CancellationToken ct)
+    {
+        string[] codes = Keys(normalizedCodes);
+        if (codes.Length == 0) return [];
+        return await Options(Items(catalogId).Where(item => codes.Contains(item.CodeNormalized)).OrderBy(item => item.Position))
+            .ToListAsync(ct);
+    }
+
+    // Una sola pasada por las opciones activas de la fuente (a lo sumo 10.000, con el índice del catálogo), para todas las claves:
+    // el índice de trigramas del texto es de todas las organizaciones, y con textos comunes cada búsqueda por clave recorría más
+    // que la fuente entera. Se compara en mayúsculas porque la clave es el texto en mayúsculas: en minúsculas, «µ» y la «Μ» de la
+    // clave no vuelven iguales. Quedan hasta dos por cada forma exacta del texto, así un texto que nombran dos activas sigue
+    // siendo ambiguo aunque venga alguna de más (una «ß» se parece a «ss» en mayúsculas).
+    public async Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByTextsAsync(Guid catalogId,
+        IReadOnlyCollection<string> normalizedTexts, CancellationToken ct)
+    {
+        string[] keys = Keys(normalizedTexts);
+        if (keys.Length == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        var rows = await context.Database.SqlQuery<OptionProjection>($"""
+            SELECT found."Id", found."Code", found."CodeNormalized", found."Text", found."Position", found."IsActive"
+            FROM (
+                SELECT item."Id", item."Code", item."CodeNormalized", item."Text", item."Position", item."IsActive",
+                    row_number() OVER (PARTITION BY normalize(item."Text", NFC) ORDER BY item."Position", item."Id") AS "Rank"
+                FROM tenant."FormCatalogItems" AS item
+                WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {catalogId} AND item."IsActive"
+                    AND normalize(upper(normalize(item."Text", NFC)), NFC) IN (
+                        SELECT normalize(upper(wanted."Key"), NFC) FROM unnest({keys}::text[]) AS wanted("Key"))
+            ) AS found
+            WHERE found."Rank" <= 2
+            ORDER BY found."Position", found."Id"
+            """).ToListAsync(ct);
+        return [.. rows.Select(row => row.ToOption())];
     }
 
     public async Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId,
@@ -266,6 +333,14 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             ORDER BY wanted."Search", found."Position", found."Id"
             """).ToListAsync(ct);
         return [.. rows.Select(row => new FormCatalogItemCandidateRow(row.Search, row.Id, row.Code, row.Text))];
+    }
+
+    // Las claves sin vacías ni repetidas, normalizadas como el código (FormCatalogItem.NormalizeCode).
+    private static string[] Keys(IReadOnlyCollection<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        return [.. keys.Where(key => !string.IsNullOrWhiteSpace(key)).Select(FormCatalogItem.NormalizeCode)
+            .Distinct(StringComparer.Ordinal)];
     }
 
     private IQueryable<FormCatalogItem> Items(Guid catalogId)
@@ -409,18 +484,29 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         public uint Version { get; init; }
     }
 
+    /// <summary>Una opción con sus columnas, como la proyecta EF o la devuelve el SQL de las presentaciones.</summary>
     private sealed class ItemProjection
     {
         public Guid Id { get; init; }
         public string Code { get; init; } = null!;
+        public string CodeNormalized { get; init; } = null!;
         public string Text { get; init; } = null!;
         public string? Detail { get; init; }
         public DateOnly? DateValue { get; init; }
         public decimal? NumberValue { get; init; }
         public int Position { get; init; }
         public bool IsActive { get; init; }
-        public string LowerText { get; init; } = null!;
         public string FieldValuesJson { get; init; } = null!;
+
+        public FormCatalogStoredItemRow ToStored() => new(Id, Code, CodeNormalized, Text, Detail,
+            FormCatalogValueText.Of(DateValue, NumberValue), Position, IsActive, FieldValuesJson);
+    }
+
+    /// <summary>Una opción de la página con su texto en minúsculas, para avisar si se repite.</summary>
+    private sealed class ListedItemProjection
+    {
+        public ItemProjection Item { get; init; } = null!;
+        public string LowerText { get; init; } = null!;
     }
 
     /// <summary>Un parecido de una búsqueda, como lo devuelve el SQL.</summary>
@@ -449,5 +535,18 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         public Guid Id { get; init; }
         public string Code { get; init; } = null!;
         public string Text { get; init; } = null!;
+    }
+
+    /// <summary>Una opción de una fuente, como la devuelve el SQL de la búsqueda por texto.</summary>
+    private sealed class OptionProjection
+    {
+        public Guid Id { get; init; }
+        public string Code { get; init; } = null!;
+        public string CodeNormalized { get; init; } = null!;
+        public string Text { get; init; } = null!;
+        public int Position { get; init; }
+        public bool IsActive { get; init; }
+
+        public FormCatalogOptionRow ToOption() => new(Id, Code, CodeNormalized, Text, Position, IsActive);
     }
 }

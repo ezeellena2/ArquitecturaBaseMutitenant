@@ -107,7 +107,7 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
                 continue;
             }
 
-            if (change.Converts && !SameValue(stored, value.Canonical)) review.Converted[row.Id] = value.Canonical;
+            if (change.Converts && !FormCatalogFieldValues.SameValue(stored, value.Canonical)) review.Converted[row.Id] = value.Canonical;
             if (!isActive) continue;
             if (change.ChecksRequired && FormCatalogFieldValues.IsBlank(value.Canonical)) review.Missing++;
             if (change.ChecksUnique && value.Canonical is { } canonical && FormCatalogFieldValues.UniqueKeyOf(canonical) is { } key)
@@ -232,19 +232,6 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
         FormCatalogFieldValueIssue.Length => FormCatalogInvalidRow.Length,
         FormCatalogFieldValueIssue.Range => FormCatalogInvalidRow.Range,
         _ => FormCatalogInvalidRow.Invalid,
-    };
-
-    /// <summary>Dos valores iguales por lo que dicen, no por cómo se escribió su JSON.</summary>
-    private static bool SameValue(JsonElement? before, JsonElement? after) => (before, after) switch
-    {
-        (null, null) => true,
-        ({ } left, { } right) when left.ValueKind == right.ValueKind => left.ValueKind switch
-        {
-            JsonValueKind.String => string.Equals(left.GetString(), right.GetString(), StringComparison.Ordinal),
-            JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null => true,
-            _ => string.Equals(left.GetRawText(), right.GetRawText(), StringComparison.Ordinal),
-        },
-        _ => false,
     };
 
     /// <summary>Lo que el mismo guardado hace con las opciones: las que borra, las cambiadas por su id y las nuevas, con su índice.</summary>

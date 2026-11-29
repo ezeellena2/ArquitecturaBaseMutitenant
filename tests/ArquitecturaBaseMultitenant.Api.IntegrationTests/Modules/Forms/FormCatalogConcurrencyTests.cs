@@ -233,6 +233,81 @@ public sealed class FormCatalogConcurrencyTests(ApiFactory factory)
         Assert.True(Value(await RunAsync(tenantId, service => service.GetAsync(sectors.Id, Ct))).IsActive);
     }
 
+    [Fact]
+    public async Task Applying_an_import_waits_for_its_source_lock_and_refuses_an_option_deleted_meanwhile()
+    {
+        var (first, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Importar y fuente");
+        using var owner = first;
+        using var second = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.CatalogsManage);
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var north = (await OptionsAsync(owner, $"{FormsTestData.Catalogs}/{zones.Id:D}"))[0].Id;
+        var catalog = Value(await RunAsync(tenantId, service => service.CreateAsync(new CreateFormCatalogRequest("Proveedores", null,
+            FormCatalogSource.Manual, null, [new FormCatalogItemInput(null, "p", "P1", "Uno", null, null, true)], null, null, null,
+            [new FormCatalogFieldInput(null, "zona", null, "Zona", FormCatalogFieldType.Catalog, zones.Id, false, false, null, null, null)]),
+            Ct))).Catalog;
+        var path = $"{FormsTestData.Catalogs}/{catalog.Id:D}";
+        var csv = System.Text.Encoding.UTF8.GetBytes("Código;Texto;Zona\r\nP1;Uno;Norte");
+
+        string sha256;
+        using (var previewForm = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(csv), "file", "proveedores.csv" },
+            { new StringContent("Replace"), "mode" },
+            { new StringContent(catalog.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)), "version" },
+        })
+        using (var previewResponse = await second.PostAsync($"{path}/imports/previews", previewForm, Ct))
+        {
+            var previewBody = await previewResponse.Content.ReadAsStringAsync(Ct);
+            Assert.True(previewResponse.StatusCode == HttpStatusCode.OK, previewBody);
+            using var previewDoc = JsonDocument.Parse(previewBody);
+            Assert.Equal(0, previewDoc.RootElement.GetProperty("errors").GetProperty("totalCount").GetInt32());
+            sha256 = previewDoc.RootElement.GetProperty("sha256").GetString()!;
+        }
+
+        var zonesKey = AdvisoryLockKeys.For(tenantId, "forms-catalog", zones.Id);
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, zonesKey);
+        Task<HttpResponseMessage> applying;
+        using var applyForm = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(csv), "file", "proveedores.csv" },
+            { new StringContent("Replace"), "mode" },
+            { new StringContent(catalog.Version.ToString(System.Globalization.CultureInfo.InvariantCulture)), "version" },
+            { new StringContent(sha256), "sha256" },
+        };
+        using var applyRequest = new HttpRequestMessage(HttpMethod.Post, $"{path}/imports") { Content = applyForm };
+        applyRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        await using (connection)
+        await using (transaction)
+        {
+            applying = second.SendAsync(applyRequest, Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, zonesKey, 1);
+            Assert.False(applying.IsCompleted, "Aplicar la importación espera el bloqueo de la fuente.");
+            await using (var deleteNorth = new NpgsqlCommand("""
+                SELECT set_config('app.tenant_id', @tenant, true);
+                DELETE FROM tenant."FormCatalogItems" WHERE "Id" = @id;
+                """, connection, transaction))
+            {
+                deleteNorth.Parameters.AddWithValue("tenant", tenantId.ToString());
+                deleteNorth.Parameters.AddWithValue("id", north);
+                await deleteNorth.ExecuteNonQueryAsync(Ct);
+            }
+
+            await transaction.CommitAsync(Ct);
+        }
+
+        using (var rejected = await applying)
+        {
+            var body = await rejected.Content.ReadAsStringAsync(Ct);
+            Assert.True(rejected.StatusCode == HttpStatusCode.BadRequest, body);
+            using var problem = JsonDocument.Parse(body);
+            Assert.Equal(FormCatalogImportErrors.ConfirmationRequiredCode, problem.RootElement.GetProperty("code").GetString());
+        }
+
+        using var listed = await owner.GetFromJsonAsync<JsonDocument>($"{path}/items?pageSize=10", Ct);
+        var fields = listed!.RootElement.GetProperty("items")[0].GetProperty("fields");
+        Assert.False(fields.TryGetProperty(catalog.Fields[0].Id.ToString("D"), out _));
+    }
+
     private static object SaveValue(string name, uint version, Guid itemId, string code, string text, Guid fieldId, Guid value) => new
     {
         name,

@@ -77,11 +77,12 @@ internal sealed class FormCatalogPresentationBuilder(IFormCatalogReader reader, 
         var layout = Layout(presentation, fields, catalog.ValueType);
         if (!layout.CanFail) return FormCatalogPresentationIssues.None;
 
+        string[] fieldKeys = [.. layout.Fields.Values.Select(field => field.Key).Distinct(StringComparer.Ordinal)];
         var culture = await values.CultureAsync(ct);
         var count = 0;
         var examples = new List<FormCatalogPresentationExample>(FormCatalogLimits.PresentationExamples);
         await foreach (var batch in FormCatalogBatches.StreamAsync(BatchSize,
-            (after, size, token) => reader.ListActiveItemBatchAsync(catalog.Id, after, size, token), row => row.Position, ct))
+            (after, size, token) => reader.ListActiveItemBatchAsync(catalog.Id, fieldKeys, after, size, token), row => row.Position, ct))
         {
             var built = await BuildAsync(layout, batch, culture, ct);
             for (var index = 0; index < batch.Count; index++)

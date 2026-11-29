@@ -166,6 +166,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         foreach (var (key, value) in TestRateLimits.Settings) builder.UseSetting(key, value);
         foreach (var (key, value) in TestMessageQuotas.Settings) builder.UseSetting(key, value);
         builder.UseSetting("Email:PickupDirectory", _pickupDirectory);
+        // La consola de las pruebas no imprime cada comando SQL de EF: con la suite entera junta cientos de megas y
+        // `dotnet test` se queda sin memoria al armar la salida. Los tests que miran el SQL usan sus interceptores.
+        builder.UseSetting("Logging:Console:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
         builder.UseSetting("Files:RootPath", Path.Combine(_pickupDirectory, "private-files"));
         builder.UseSetting("Authentication:Clients:Web:RedirectUris:0", "https://localhost:5174/auth/callback");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:0", "https://localhost:5174/");
