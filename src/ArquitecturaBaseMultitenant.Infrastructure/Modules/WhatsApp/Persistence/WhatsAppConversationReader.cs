@@ -40,10 +40,15 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
     public Task<int> CountAsync(WhatsAppInbox? inbox, bool untaken, CancellationToken ct)
     {
         if (inbox is not { } value)
-            return context.Set<PlatformWhatsAppChat>().CountAsync(chat => !untaken || chat.AssigneeUserId == null, ct);
+            return untaken
+                ? context.Set<PlatformWhatsAppChat>().CountAsync(chat => chat.AssigneeUserId == null, ct)
+                : context.Set<PlatformWhatsAppChat>().CountAsync(ct);
         var tenantId = tenant.RequiredTenantId;
-        return context.Set<WhatsAppChat>().CountAsync(chat => chat.TenantId == tenantId && chat.Inbox == value
-            && (!untaken || chat.AssigneeUserId == null), ct);
+        return untaken
+            ? context.Set<WhatsAppChat>().CountAsync(
+                chat => chat.TenantId == tenantId && chat.Inbox == value && chat.AssigneeUserId == null, ct)
+            : context.Set<WhatsAppChat>().CountAsync(
+                chat => chat.TenantId == tenantId && chat.Inbox == value, ct);
     }
 
     public async Task<PagedResult<WhatsAppChatMessageResponse>> ListMessagesAsync(WhatsAppInbox? inbox, Guid chatId, PagedRequest request,

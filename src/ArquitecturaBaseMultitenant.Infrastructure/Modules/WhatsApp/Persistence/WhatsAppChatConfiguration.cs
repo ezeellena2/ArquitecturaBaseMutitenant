@@ -19,6 +19,14 @@ internal sealed class WhatsAppChatConfiguration : IEntityTypeConfiguration<Whats
         builder.Property(value => value.Inbox).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.HasIndex(value => new { value.TenantId, value.ChannelId, value.WaId, value.Inbox }).IsUnique();
         builder.HasIndex(value => new { value.TenantId, value.Inbox, value.LastMessageAtUtc, value.Id });
+        // KAN-118: «Sin tomar» y el conteo de la insignia miran solo AssigneeUserId IS NULL; «Mías» filtra por AssigneeUserId
+        // dentro de la bandeja, en el orden de último mensaje. El conteo de tomadas por integrante usa el segundo cuando las
+        // personas pedidas tienen una parte de la bandeja; si tienen casi toda, puede leerla por otro (TenantId, Inbox, …). La
+        // migración WhatsAppChatIndexes los crea con CONCURRENTLY, en SQL a mano.
+        builder.HasIndex(value => new { value.TenantId, value.Inbox, value.LastMessageAtUtc, value.Id }, "IX_WhatsAppChats_Untaken")
+            .HasFilter("\"AssigneeUserId\" IS NULL");
+        builder.HasIndex(value => new { value.TenantId, value.Inbox, value.AssigneeUserId, value.LastMessageAtUtc, value.Id },
+            "IX_WhatsAppChats_Assignee");
         builder.HasIndex(value => new { value.TenantId, value.Inbox, value.TeamId, value.WaitingSinceUtc });
         builder.HasIndex(value => new { value.TenantId, value.CustomerId });
         builder.HasOne<WhatsAppCustomer>().WithMany().HasForeignKey(value => new { value.TenantId, value.CustomerId }).OnDelete(DeleteBehavior.Cascade);
