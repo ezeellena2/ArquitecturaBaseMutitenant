@@ -15,4 +15,7 @@ internal sealed class ControlPhoneObserver : IPhoneLinkObserver
     public Task RemovedAsync(Guid userId, Guid methodId, PhoneNumber phone, CancellationToken ct) => Task.CompletedTask;
     public Task AccountDeletedAsync(Guid userId, CancellationToken ct) => Task.CompletedTask;
 }
+internal sealed class FactoryPaymentCoordinator;
+internal sealed class InstancePaymentCoordinator;
+internal sealed class TypeofPaymentCoordinator;
 #pragma warning restore CA1812

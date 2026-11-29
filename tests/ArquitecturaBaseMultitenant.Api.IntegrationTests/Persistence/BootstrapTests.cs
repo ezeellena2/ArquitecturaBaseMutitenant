@@ -124,9 +124,12 @@ public sealed class BootstrapTests(ApiFactory factory)
         var ct = TestContext.Current.CancellationToken;
         await RuntimeRoleValidator.ValidateAsync(factory.RuntimeConnectionString, ct);
 
-        await WithBootstrapChangeAsync("ALTER ROLE mt_app SUPERUSER", "ALTER ROLE mt_app NOSUPERUSER", () =>
-            Assert.ThrowsAsync<InvalidOperationException>(() =>
-                RuntimeRoleValidator.ValidateAsync(factory.RuntimeConnectionString, ct)));
+        await WithBootstrapChangeAsync("ALTER ROLE mt_app SUPERUSER", "ALTER ROLE mt_app NOSUPERUSER", async () =>
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                RuntimeRoleValidator.ValidateAsync(factory.RuntimeConnectionString, ct));
+            Assert.Contains("superuser", ViolationsFrom(error));
+        });
 
         await RuntimeRoleValidator.ValidateAsync(factory.RuntimeConnectionString, ct);
     }
@@ -255,6 +258,15 @@ public sealed class BootstrapTests(ApiFactory factory)
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = new NpgsqlCommand($"CREATE DATABASE {database}", connection);
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static string[] ViolationsFrom(InvalidOperationException exception)
+    {
+        const string marker = "Violations: ";
+        var start = exception.Message.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Missing violations list in '{exception.Message}'.");
+        return exception.Message[(start + marker.Length)..].TrimEnd('.')
+            .Split(", ", StringSplitOptions.RemoveEmptyEntries);
     }
 
     private static string ForDatabase(string connectionString, string database)

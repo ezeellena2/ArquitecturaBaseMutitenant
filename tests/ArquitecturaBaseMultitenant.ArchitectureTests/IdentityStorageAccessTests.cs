@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -85,7 +86,7 @@ public sealed partial class IdentityStorageAccessTests
     [Fact]
     public void Only_declared_adapters_read_global_identity_sets_through_getters_or_Set()
     {
-        var readers = IdentityCalls(ArchitectureIl.Calls(typeof(ApplicationDbContext).Assembly))
+        var readers = IdentityCalls(CallSites.Calls(typeof(ApplicationDbContext).Assembly))
             .Where(call => call.Owner != typeof(ApplicationDbContext).FullName)
             .Select(call => call.Owner)
             .Distinct(StringComparer.Ordinal)
@@ -98,7 +99,7 @@ public sealed partial class IdentityStorageAccessTests
     [Fact]
     public void Detector_catches_underscore_context_and_generic_Set_without_matching_other_sets()
     {
-        var calls = IdentityCalls(ArchitectureIl.Calls(typeof(IdentityStorageAccessTests).Assembly))
+        var calls = IdentityCalls(CallSites.Calls(typeof(IdentityStorageAccessTests).Assembly))
             .Where(call => call.Owner == typeof(IdentityStorageProbe).FullName)
             .ToArray();
 
@@ -125,10 +126,10 @@ public sealed partial class IdentityStorageAccessTests
         Assert.DoesNotContain(files, file => GlobalMethodValueLookup().IsMatch(File.ReadAllText(file)));
     }
 
-    private static ArchitectureIl.Call[] IdentityCalls(IEnumerable<ArchitectureIl.Call> calls) =>
+    private static CallSites.Call[] IdentityCalls(IEnumerable<CallSites.Call> calls) =>
         [.. calls.Where(IsIdentityCall)];
 
-    private static bool IsIdentityCall(ArchitectureIl.Call call)
+    private static bool IsIdentityCall(CallSites.Call call)
     {
         if (IdentitySetGetters.Contains(call.Method))
         {

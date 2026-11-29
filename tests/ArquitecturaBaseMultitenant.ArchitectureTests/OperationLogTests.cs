@@ -1,6 +1,6 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -62,11 +62,7 @@ public sealed class OperationLogTests
     private static IEnumerable<MethodDefinition> Bodies(MethodDefinition method)
     {
         if (method.HasBody) yield return method;
-        var stateMachine = method.CustomAttributes
-            .FirstOrDefault(attribute => attribute.AttributeType.FullName == typeof(AsyncStateMachineAttribute).FullName)
-            ?.ConstructorArguments[0].Value as TypeReference;
-        if (stateMachine?.Resolve()?.Methods.FirstOrDefault(candidate => candidate.Name == "MoveNext") is { HasBody: true } moveNext)
-            yield return moveNext;
+        if (CallSites.StateMachineMoveNext(method) is { HasBody: true } moveNext) yield return moveNext;
     }
 
 #pragma warning disable CA1822 // Casos de control: se inspecciona su IL.

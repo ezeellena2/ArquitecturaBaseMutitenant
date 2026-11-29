@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
@@ -112,9 +113,9 @@ public sealed class PublicAndSharedRowsTests(ApiFactory factory)
         }
 
         var deal = new Deal(tenants.KevinPersonalTenantId, tenants.BusinessATenantId, "Shared order summary");
-        Assert.True(PartyPolicy.Require(deal, Party.Business, tenants.BusinessATenantId, Party.Business).IsSuccess);
-        Assert.False(PartyPolicy.Require(deal, Party.Consumer, tenants.KevinPersonalTenantId, Party.Business).IsSuccess);
-        Assert.False(PartyPolicy.Require(deal, Party.Business, tenants.BusinessBTenantId, Party.Business).IsSuccess);
+        Assert.True(PartyPolicy.Require(deal, TenantKind.Business, tenants.BusinessATenantId, Party.Business).IsSuccess);
+        Assert.False(PartyPolicy.Require(deal, TenantKind.Personal, tenants.KevinPersonalTenantId, Party.Business).IsSuccess);
+        Assert.False(PartyPolicy.Require(deal, TenantKind.Business, tenants.BusinessBTenantId, Party.Business).IsSuccess);
     }
 
     [Fact]

@@ -18,6 +18,25 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
     private const string PublicReadExpression = $"\"ispublished\" or {BusinessOwnsExpression}";
     private const string PartiesExpression =
         $"\"consumertenantid\" = {TenantSetting} or \"businesstenantid\" = {TenantSetting}";
+    private const string AuditCounterpartInsertCheck =
+        "\"tenantid\" = any string_to_array nullif current_setting 'app.audit_counterpart_tenant_ids', true, '', ','::uuid[]";
+    private const string LoginInvitationDestinationMatch =
+        "\"destination\" = nullif current_setting 'app.login_invitation_destination', true, ''";
+    private const string LoginInvitationKeysMatch =
+        "\"tenantid\" || ':' || \"id\" = any string_to_array nullif current_setting 'app.login_invitation_keys', true, '', ','";
+    private const string LoginInvitationReadQual =
+        $"{LoginInvitationDestinationMatch} and {LoginInvitationKeysMatch}";
+    private const string LoginInvitationAcceptCheck =
+        $"{LoginInvitationReadQual} and \"status\" = 'accepted' and \"acceptedbyuserid\" = nullif current_setting 'app.login_invitation_user_id', true, ''::uuid";
+    private const string LoginInvitationMemberKeysMatch =
+        "\"tenantid\" || ':' || \"id\" = any string_to_array nullif current_setting 'app.login_invitation_member_keys', true, '', ','";
+    private const string LoginInvitationMemberReadQual =
+        $"{LoginInvitationMemberKeysMatch} and exists select 1 from tenant.\"invitations\" invitation "
+        + "where invitation.\"tenantid\" = \"members\".\"tenantid\" and invitation.\"memberid\" = \"members\".\"id\" "
+        + "and invitation.\"destination\" = nullif current_setting 'app.login_invitation_destination', true, '' "
+        + "and invitation.\"tenantid\" || ':' || invitation.\"id\" = any string_to_array nullif current_setting 'app.login_invitation_keys', true, '', ','";
+    private const string LoginInvitationMemberAcceptCheck =
+        $"{LoginInvitationMemberKeysMatch} and \"status\" = 'active' and \"userid\" = nullif current_setting 'app.login_invitation_user_id', true, ''::uuid";
 
     private sealed record PolicyRow(
         string Name,
@@ -269,17 +288,22 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Equal("INSERT", policy.Command);
                 Assert.Equal(["mt_app"], policy.Roles);
                 Assert.Null(qual);
-                Assert.NotNull(withCheck);
-                Assert.Contains("app.audit_counterpart_tenant_ids", withCheck, StringComparison.Ordinal);
+                Assert.Equal(AuditCounterpartInsertCheck, withCheck);
                 break;
 
             case ("tenant.Members", "account_deletion_personal"):
+                Assert.Equal("RESTRICTIVE", policy.Permissive);
+                Assert.Equal("DELETE", policy.Command);
+                Assert.Equal(["mt_app"], policy.Roles);
+                Assert.Equal(AccountDeletionPersonalQual("members"), qual);
+                Assert.Null(withCheck);
+                break;
+
             case ("tenant.TenantSettings", "account_deletion_personal"):
                 Assert.Equal("RESTRICTIVE", policy.Permissive);
                 Assert.Equal("DELETE", policy.Command);
                 Assert.Equal(["mt_app"], policy.Roles);
-                Assert.NotNull(qual);
-                Assert.Contains("'personal'", qual, StringComparison.Ordinal);
+                Assert.Equal(AccountDeletionPersonalQual("tenantsettings"), qual);
                 Assert.Null(withCheck);
                 break;
 
@@ -287,9 +311,7 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Equal("PERMISSIVE", policy.Permissive);
                 Assert.Equal("SELECT", policy.Command);
                 Assert.Equal(["mt_app"], policy.Roles);
-                Assert.NotNull(qual);
-                Assert.Contains("app.login_invitation_destination", qual, StringComparison.Ordinal);
-                Assert.Contains("app.login_invitation_keys", qual, StringComparison.Ordinal);
+                Assert.Equal(LoginInvitationReadQual, qual);
                 Assert.Null(withCheck);
                 break;
 
@@ -297,18 +319,15 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Equal("PERMISSIVE", policy.Permissive);
                 Assert.Equal("UPDATE", policy.Command);
                 Assert.Equal(["mt_app"], policy.Roles);
-                Assert.NotNull(qual);
-                Assert.Contains("app.login_invitation_keys", qual, StringComparison.Ordinal);
-                Assert.NotNull(withCheck);
-                Assert.Contains("app.login_invitation_user_id", withCheck, StringComparison.Ordinal);
+                Assert.Equal(LoginInvitationReadQual, qual);
+                Assert.Equal(LoginInvitationAcceptCheck, withCheck);
                 break;
 
             case ("tenant.Members", "login_invitation_member_read"):
                 Assert.Equal("PERMISSIVE", policy.Permissive);
                 Assert.Equal("SELECT", policy.Command);
                 Assert.Equal(["mt_app"], policy.Roles);
-                Assert.NotNull(qual);
-                Assert.Contains("app.login_invitation_member_keys", qual, StringComparison.Ordinal);
+                Assert.Equal(LoginInvitationMemberReadQual, qual);
                 Assert.Null(withCheck);
                 break;
 
@@ -316,10 +335,8 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Equal("PERMISSIVE", policy.Permissive);
                 Assert.Equal("UPDATE", policy.Command);
                 Assert.Equal(["mt_app"], policy.Roles);
-                Assert.NotNull(qual);
-                Assert.Contains("app.login_invitation_member_keys", qual, StringComparison.Ordinal);
-                Assert.NotNull(withCheck);
-                Assert.Contains("app.login_invitation_user_id", withCheck, StringComparison.Ordinal);
+                Assert.Equal(LoginInvitationMemberReadQual, qual);
+                Assert.Equal(LoginInvitationMemberAcceptCheck, withCheck);
                 break;
 
             case ("tenant.FormWorkLeases", "form_work_lease_capacity"):
@@ -336,6 +353,31 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 break;
         }
     }
+
+    [Fact]
+    public void Extra_policy_inventory_rejects_widened_expressions()
+    {
+        var widenedRead = new PolicyRow(
+            "login_invitation_member_read",
+            "PERMISSIVE",
+            ["mt_app"],
+            "SELECT",
+            LoginInvitationMemberReadQual + " or true",
+            null);
+        var widenedInsert = new PolicyRow(
+            "audit_counterpart_insert",
+            "PERMISSIVE",
+            ["mt_app"],
+            "INSERT",
+            null,
+            AuditCounterpartInsertCheck + " or true");
+
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertDeclaredExtraPolicy("tenant.Members", widenedRead));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertDeclaredExtraPolicy("tenant.AuditEntries", widenedInsert));
+    }
+
+    private static string AccountDeletionPersonalQual(string relation) =>
+        $"exists select 1 from platform.\"tenants\" t where t.\"id\" = \"{relation}\".\"tenantid\" and t.\"kind\" = 'personal'";
 
     private static async Task<string[]> LoadProtectedTablesAsync(NpgsqlConnection connection, CancellationToken ct)
     {

@@ -8,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
-using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -327,7 +326,7 @@ public sealed partial class AccountDeletionTests
             await business.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
                 var saved = await business.GetRequiredService<ApplicationDbContext>().Set<Deal>().SingleAsync(row => row.Id == deal.Id, ct);
-                Assert.True(saved.Transition(DealStatus.Confirmed, Party.Business, businessId).IsSuccess);
+                Assert.True(saved.Transition(DealStatus.Confirmed, TenantKind.Business, businessId).IsSuccess);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
             return deal.Id;

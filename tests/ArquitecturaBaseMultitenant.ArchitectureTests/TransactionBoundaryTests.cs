@@ -1,18 +1,18 @@
-using System.CodeDom.Compiler;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
-using Mono.Cecil;
-using Mono.Cecil.Cil;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
 /// <summary>
-/// Comprueba quién abre transacciones y quién guarda el DbContext. Exige que las escrituras pasen por la
-/// unidad de trabajo del caso de uso.
+/// Comprueba quién abre transacciones, quién guarda el DbContext y que cada método público de servicio abra a lo sumo
+/// una transacción a lo largo de su recorrido. Exige que las escrituras pasen por la unidad de trabajo del caso de uso.
 /// </summary>
 public sealed partial class TransactionBoundaryTests
 {
@@ -23,8 +23,6 @@ public sealed partial class TransactionBoundaryTests
     private const string DatabaseSeed = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed.DatabaseSeeder";
     private const string IdempotencyStore = "ArquitecturaBaseMultitenant.Infrastructure.Idempotency.IdempotencyStore";
     private const string CacheExtensions = "ArquitecturaBaseMultitenant.Infrastructure.Caching.HybridCacheExtensions";
-    private const string ApplicationServices = "ArquitecturaBaseMultitenant.Application.Services";
-    private const string ServiceContracts = "ArquitecturaBaseMultitenant.Application.Interfaces.Services";
 
     private static readonly Assembly[] Production =
     [
@@ -57,7 +55,7 @@ public sealed partial class TransactionBoundaryTests
     [Fact]
     public void Only_use_case_services_and_the_two_named_seeds_call_unit_of_work()
     {
-        var callers = Production.SelectMany(ArchitectureIl.Calls)
+        var callers = Production.SelectMany(CallSites.Calls)
             .Where(call => call.DeclaringType == typeof(IUnitOfWork).FullName
                 && call.Method == nameof(IUnitOfWork.ExecuteInTransactionAsync))
             .Select(call => call.Owner)
@@ -68,16 +66,70 @@ public sealed partial class TransactionBoundaryTests
         Assert.Contains(DatabaseSeed, callers);
         Assert.DoesNotContain(callers, owner => owner is not (ReferenceSeed or DatabaseSeed) && !IsService(owner));
 
-        var control = ArchitectureIl.Calls(typeof(TransactionBoundaryTests).Assembly);
+        var control = CallSites.Calls(typeof(TransactionBoundaryTests).Assembly);
         Assert.Contains(control, call => call.Owner == typeof(TransactionBoundaryTests).FullName
             && call.DeclaringType == typeof(IUnitOfWork).FullName
             && call.Method == nameof(IUnitOfWork.ExecuteInTransactionAsync));
     }
 
     [Fact]
+    public void Every_public_service_method_opens_at_most_one_transaction()
+    {
+        var applicationAssembly = Production[0];
+        var publicMethods = applicationAssembly.GetTypes()
+            .Where(IsService)
+            .SelectMany(PublicServiceMethods)
+            .ToArray();
+
+        var counts = MethodCallReachability.MaxTargetCallsPerExecution(
+            applicationAssembly,
+            publicMethods,
+            IsUnitOfWorkExecuteInTransaction);
+
+        Assert.Contains(counts.Values, count => count == 1);
+        var multiTransactionMethods = counts
+            .Where(entry => entry.Value > 1)
+            .Select(entry => $"{entry.Key.DeclaringType?.FullName}.{entry.Key.Name}")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        // E9: solo la purga horaria de contadores técnicos vencidos (platform.RateLimitCounters, sin organización ni
+        // auditoría) drena lotes cortos independientes para no retener locks sobre toda la tabla. Ningún caso de uso
+        // abre más de una transacción.
+        Assert.Equal(
+            ["ArquitecturaBaseMultitenant.Application.Services.Platform.RateLimitService.CleanupExpiredAsync"],
+            multiTransactionMethods);
+    }
+
+    [Fact]
+    public void Detector_rejects_multiple_or_looped_transactions_and_allows_exclusive_branches()
+    {
+        var probeMethods = PublicServiceMethods(typeof(TransactionProbeService)).ToArray();
+        var counts = MethodCallReachability.MaxTargetCallsPerExecution(
+            typeof(TransactionBoundaryTests).Assembly,
+            probeMethods,
+            IsUnitOfWorkExecuteInTransaction)
+            .ToDictionary(entry => entry.Key.Name, entry => entry.Value, StringComparer.Ordinal);
+
+        Assert.Equal(0, counts[nameof(TransactionProbeService.ReadOnlyAsync)]);
+        Assert.Equal(1, counts[nameof(TransactionProbeService.SingleViaOperationLogAsync)]);
+        Assert.Equal(1, counts[nameof(TransactionProbeService.ExclusiveBranchesAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.TwoSequentialAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.IndirectThroughPrivateHelperAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.InsideLoopAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.FallbackInCatchAfterTransactionAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.RecursiveAsync)]);
+        Assert.Equal(1, counts[nameof(TransactionProbeService.RecursionBeforeSingleTransactionAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.MutualAAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.MutualBAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.ListForEachAsync)]);
+        Assert.Equal(2, counts[nameof(TransactionProbeService.StreamedWritesAsync)]);
+    }
+
+    [Fact]
     public void Only_registration_and_implementation_name_concrete_unit_of_work()
     {
-        var owners = Production.SelectMany(ArchitectureIl.TypeUses)
+        var owners = Production.SelectMany(CallSites.TypeUses)
             .Where(use => use.Type == UnitOfWorkClass)
             .Select(use => use.Owner)
             .Distinct(StringComparer.Ordinal)
@@ -92,7 +144,8 @@ public sealed partial class TransactionBoundaryTests
     [Fact]
     public void Only_unit_of_work_saves_the_ef_context()
     {
-        var calls = Production.SelectMany(ArchitectureIl.DbContextSaveCalls).ToArray();
+        string[] saveMethods = [nameof(DbContext.SaveChanges), nameof(DbContext.SaveChangesAsync)];
+        var calls = Production.SelectMany(assembly => CallSites.CallsThatCanReach(assembly, typeof(DbContext), saveMethods)).ToArray();
         var owners = calls.Where(call => !FixesItsDatabase(call))
             .Select(call => call.Owner)
             .Distinct(StringComparer.Ordinal)
@@ -104,18 +157,18 @@ public sealed partial class TransactionBoundaryTests
         Assert.Equal(["SaveChanges", "SaveChangesAsync"], calls.Where(FixesItsDatabase).Select(call => call.Method).Order(StringComparer.Ordinal));
 
         // Detecta también un SaveChangesAsync llamado sobre un contexto con otro nombre.
-        Assert.Contains(ArchitectureIl.DbContextSaveCalls(typeof(TransactionBoundaryTests).Assembly),
+        Assert.Contains(CallSites.CallsThatCanReach(typeof(TransactionBoundaryTests).Assembly, typeof(DbContext), saveMethods),
             call => call.Owner == typeof(TransactionBoundaryTests).FullName
                 && call.Method == nameof(DbContext.SaveChangesAsync));
     }
 
-    private static bool FixesItsDatabase(ArchitectureIl.Call call) =>
+    private static bool FixesItsDatabase(CallSites.Call call) =>
         call.Owner == DbContextClass && call.OwnerMethod == call.Method && call.DeclaringType != DbContextClass;
 
     [Fact]
     public void Only_unit_of_work_and_idempotency_store_open_transactions()
     {
-        var owners = Production.SelectMany(ArchitectureIl.Calls)
+        var owners = Production.SelectMany(CallSites.Calls)
             .Where(IsTransactionCall)
             .Select(call => call.Owner)
             .Distinct(StringComparer.Ordinal)
@@ -126,14 +179,14 @@ public sealed partial class TransactionBoundaryTests
         ContributeFormsTransactionOwners(declared);
         Assert.Equal(declared.Order(StringComparer.Ordinal), owners.Order(StringComparer.Ordinal));
 
-        Assert.True(IsTransactionCall(new ArchitectureIl.Call("Rogue", "System.Data.Common.DbConnection",
-            "BeginTransactionAsync", 1, [])));
+        Assert.True(IsTransactionCall(new CallSites.Call("Rogue", "System.Data.Common.DbConnection",
+            "BeginTransactionAsync", 1)));
     }
 
     [Fact]
     public void Ef_bulk_writes_require_an_explicit_exception()
     {
-        var calls = Production.SelectMany(ArchitectureIl.Calls)
+        var calls = Production.SelectMany(CallSites.Calls)
             .Where(IsEfBulkWrite)
             .ToArray();
 
@@ -143,21 +196,21 @@ public sealed partial class TransactionBoundaryTests
         var allowed = Assert.Single(calls);
         Assert.Equal("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories.LoginMethodRepository", allowed.Owner);
         Assert.Equal("ExecuteUpdateAsync", allowed.Method);
-        Assert.True(IsEfBulkWrite(new ArchitectureIl.Call("Rogue",
-            "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions", "ExecuteDeleteAsync", 2, [])));
+        Assert.True(IsEfBulkWrite(new CallSites.Call("Rogue",
+            "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions", "ExecuteDeleteAsync", 2)));
     }
 
     [Fact]
     public void Only_the_own_scope_helper_fills_hybrid_cache()
     {
-        var calls = Production.SelectMany(ArchitectureIl.Calls).Where(IsCacheFill).ToArray();
+        var calls = Production.SelectMany(CallSites.Calls).Where(IsCacheFill).ToArray();
         var owners = calls.Select(call => call.Owner).Distinct(StringComparer.Ordinal).ToArray();
 
         // El helper abre un scope y una conexión propios antes de leer para llenar HybridCache.
         Assert.Equal([CacheExtensions], owners);
         Assert.Empty(CacheFillViolations(calls));
 
-        var control = ArchitectureIl.Calls(typeof(TransactionBoundaryTests).Assembly)
+        var control = CallSites.Calls(typeof(TransactionBoundaryTests).Assembly)
             .Where(call => call.Owner == typeof(TransactionBoundaryTests).FullName
                 && call.OwnerMethod == nameof(RogueCacheFillAsync))
             .ToArray();
@@ -165,7 +218,7 @@ public sealed partial class TransactionBoundaryTests
         Assert.Equal([typeof(TransactionBoundaryTests).FullName!], CacheFillViolations(control));
         Assert.Equal(["Rogue"], CacheFillViolations(
         [
-            new ArchitectureIl.Call("Rogue", typeof(HybridCache).FullName!, "GetOrCreateAsync", 5, []),
+            new CallSites.Call("Rogue", typeof(HybridCache).FullName!, "GetOrCreateAsync", 5),
         ]));
     }
 
@@ -177,6 +230,14 @@ public sealed partial class TransactionBoundaryTests
         Assert.True(method.IsGenericMethodDefinition);
         Assert.Equal(["OnSuccess", "OnAnyResult"], Enum.GetNames<CommitPolicy>());
     }
+
+    private static IEnumerable<MethodInfo> PublicServiceMethods(Type type) =>
+        type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(method => !method.IsSpecialName);
+
+    private static bool IsUnitOfWorkExecuteInTransaction(string declaringType, string methodName) =>
+        methodName == nameof(IUnitOfWork.ExecuteInTransactionAsync)
+        && (declaringType == typeof(IUnitOfWork).FullName || declaringType == UnitOfWorkClass);
 
     private static IEnumerable<Type> Receivers(IEnumerable<Type> types) => types
         .Where(type => type.IsClass && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
@@ -199,7 +260,7 @@ public sealed partial class TransactionBoundaryTests
     static partial void ContributeAssistantTransactionOwners(HashSet<string> owners);
     static partial void ContributeFormsTransactionOwners(HashSet<string> owners);
 
-    private static bool IsTransactionCall(ArchitectureIl.Call call) =>
+    private static bool IsTransactionCall(CallSites.Call call) =>
         call.Method is "BeginTransaction" or "BeginTransactionAsync"
             or "Commit" or "CommitAsync" or "CommitTransaction" or "CommitTransactionAsync"
             or "Rollback" or "RollbackAsync" or "RollbackTransaction" or "RollbackTransactionAsync"
@@ -209,15 +270,15 @@ public sealed partial class TransactionBoundaryTests
             || call.DeclaringType.StartsWith("System.Data.Common.Db", StringComparison.Ordinal)
             || call.DeclaringType.StartsWith("Npgsql.Npgsql", StringComparison.Ordinal));
 
-    private static bool IsEfBulkWrite(ArchitectureIl.Call call) =>
+    private static bool IsEfBulkWrite(CallSites.Call call) =>
         call.DeclaringType == "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions"
         && call.Method is "ExecuteUpdate" or "ExecuteUpdateAsync" or "ExecuteDelete" or "ExecuteDeleteAsync";
 
-    private static bool IsCacheFill(ArchitectureIl.Call call) =>
+    private static bool IsCacheFill(CallSites.Call call) =>
         call.DeclaringType == typeof(HybridCache).FullName
         && call.Method is "GetOrCreateAsync" or "SetAsync";
 
-    private static string[] CacheFillViolations(IEnumerable<ArchitectureIl.Call> calls) =>
+    private static string[] CacheFillViolations(IEnumerable<CallSites.Call> calls) =>
         [.. calls.Where(IsCacheFill)
             .Where(call => call.Owner != CacheExtensions)
             .Select(call => call.Owner)
@@ -233,6 +294,111 @@ public sealed partial class TransactionBoundaryTests
     {
         public Task<int> SaveOnceAsync() => SaveChangesAsync();
     }
+
+    private sealed class TransactionProbeService(IUnitOfWork unitOfWork, TimeProvider clock)
+    {
+        public Task<Result> ReadOnlyAsync()
+        {
+            _ = clock.GetUtcNow();
+            return Task.FromResult(Result.Success());
+        }
+
+        public Task<Result> SingleViaOperationLogAsync() =>
+            OperationLog.RunAsync(NullLogger.Instance, clock, "ProbeSingle", () =>
+                unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, CancellationToken.None));
+
+        public async Task<Result> ExclusiveBranchesAsync(bool firstBranch, CancellationToken ct)
+        {
+            if (firstBranch)
+            {
+                return await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            }
+
+            return await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+        }
+
+        public async Task<Result> TwoSequentialAsync(CancellationToken ct)
+        {
+            await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            return await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+        }
+
+        public Task<Result> IndirectThroughPrivateHelperAsync(CancellationToken ct) =>
+            OperationLog.RunAsync(NullLogger.Instance, clock, "ProbeIndirect", async () =>
+            {
+                await PrivateWriteAsync(ct);
+                return await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            });
+
+        public async Task<Result> InsideLoopAsync(IReadOnlyList<int> items, CancellationToken ct)
+        {
+            foreach (var _ in items)
+            {
+                await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            }
+
+            return Result.Success();
+        }
+
+        public async Task<Result> FallbackInCatchAfterTransactionAsync(CancellationToken ct)
+        {
+            try
+            {
+                return await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            }
+            catch (InvalidOperationException)
+            {
+                return await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            }
+        }
+
+        // Async que se llama a sí mismo después de su transacción: la vuelta comparte camino con ella.
+        public async Task<Result> RecursiveAsync(int remaining, CancellationToken ct)
+        {
+            await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            if (remaining > 0)
+            {
+                await RecursiveAsync(remaining - 1, ct);
+            }
+
+            return Result.Success();
+        }
+
+        // La vuelta retorna sin pasar por la transacción de este nivel: corre una sola en toda la recursión.
+        public async Task<Result> RecursionBeforeSingleTransactionAsync(int remaining, CancellationToken ct)
+        {
+            if (remaining > 0)
+            {
+                return await RecursionBeforeSingleTransactionAsync(remaining - 1, ct);
+            }
+
+            return await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+        }
+
+        // Recursión mutua sincrónica: A → B → A, con la transacción en B.
+        public Task<Result> MutualAAsync(int remaining, CancellationToken ct) => MutualBAsync(remaining, ct);
+
+        public Task<Result> MutualBAsync(int remaining, CancellationToken ct)
+        {
+            var write = unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            return remaining > 0 ? MutualAAsync(remaining - 1, ct) : write;
+        }
+
+        public Task<Result> ListForEachAsync(List<int> items, CancellationToken ct)
+        {
+            items.ForEach(item => unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct));
+            return Task.FromResult(Result.Success());
+        }
+
+        public async IAsyncEnumerable<Result> StreamedWritesAsync([EnumeratorCancellation] CancellationToken ct = default)
+        {
+            await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+            yield return await unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+        }
+
+        private Task<Result> PrivateWriteAsync(CancellationToken ct) =>
+            unitOfWork.ExecuteInTransactionAsync(_ => Task.FromResult(Result.Success()), CommitPolicy.OnSuccess, ct);
+    }
 #pragma warning restore CA1812
 
     private static Task<Result> RogueCallAsync(IUnitOfWork unitOfWork, CancellationToken cancellationToken) =>
@@ -240,124 +406,4 @@ public sealed partial class TransactionBoundaryTests
             CommitPolicy.OnSuccess, cancellationToken);
 
     private static ValueTask RogueCacheFillAsync(HybridCache cache) => cache.SetAsync("control", 0);
-}
-
-// Se comparte entre los cinco tests de arquitectura de E2. Cada llamada conserva el método dueño y sus literales;
-// los tipos anidados generados por async/lambdas se atribuyen a su clase exterior.
-internal static class ArchitectureIl
-{
-    internal sealed record Call(string Owner, string DeclaringType, string Method, int ParameterCount,
-        IReadOnlyList<string> Literals, string OwnerMethod = "",
-        IReadOnlyList<string>? GenericArguments = null);
-
-    internal sealed record TypeUse(string Owner, string Type);
-
-    internal static IReadOnlyList<Call> Calls(Assembly assembly) => Scan(assembly, (owner, method) =>
-    {
-        var literals = method.Body.Instructions.OfType<Instruction>()
-            .Select(instruction => instruction.Operand)
-            .OfType<string>()
-            .ToArray();
-        return method.Body.Instructions
-            .Where(instruction => instruction.Operand is MethodReference)
-            .Select(instruction => (MethodReference)instruction.Operand)
-            .Select(called => new Call(owner, called.DeclaringType.FullName, called.Name,
-                called.Parameters.Count, literals, method.Name,
-                called is GenericInstanceMethod generic
-                    ? [.. generic.GenericArguments.Select(argument => argument.FullName)]
-                    : []));
-    });
-
-    internal static IReadOnlyList<Call> DbContextSaveCalls(Assembly assembly) => Scan(assembly, (owner, method) =>
-        method.Body.Instructions
-            .Where(instruction => instruction.Operand is MethodReference)
-            .Select(instruction => (MethodReference)instruction.Operand)
-            .Where(IsDbContextSave)
-            .Select(called => new Call(owner, called.DeclaringType.FullName, called.Name,
-                called.Parameters.Count, [], method.Name)));
-
-    internal static IReadOnlyList<TypeUse> TypeUses(Assembly assembly) => Scan(assembly, (owner, method) =>
-        method.Body.Instructions.SelectMany(instruction => NamedTypes(instruction.Operand))
-            .Distinct(StringComparer.Ordinal)
-            .Select(type => new TypeUse(owner, type)));
-
-    private static IReadOnlyList<T> Scan<T>(Assembly assembly, Func<string, MethodDefinition, IEnumerable<T>> select)
-    {
-        using var resolver = new DefaultAssemblyResolver();
-        resolver.AddSearchDirectory(Path.GetDirectoryName(assembly.Location));
-        using var module = ModuleDefinition.ReadModule(assembly.Location,
-            new ReaderParameters { AssemblyResolver = resolver });
-
-        return [.. module.GetTypes()
-            .Where(type => !IsGenerated(Outermost(type)))
-            .SelectMany(type => type.Methods.Where(method => method.HasBody)
-                .SelectMany(method => select(Outermost(type).FullName, method)))];
-    }
-
-    private static bool IsDbContextSave(MethodReference called)
-    {
-        if (called.Name is not ("SaveChanges" or "SaveChangesAsync"))
-        {
-            return false;
-        }
-
-        var method = called.Resolve() ?? throw new InvalidOperationException(
-            $"Cecil could not resolve {called.FullName}.");
-        if (method.DeclaringType.IsInterface)
-        {
-            return true;
-        }
-
-        for (var type = method.DeclaringType; type is not null; type = BaseOf(type))
-        {
-            if (type.FullName == typeof(DbContext).FullName)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static TypeDefinition? BaseOf(TypeDefinition type) =>
-        type.BaseType is not { } baseType || baseType.FullName == typeof(object).FullName
-            ? null
-            : baseType.Resolve() ?? throw new InvalidOperationException(
-                $"Cecil could not resolve {baseType.FullName}.");
-
-    private static IEnumerable<string> NamedTypes(object? operand) => operand switch
-    {
-        MethodReference method =>
-        [
-            .. Expand(method.DeclaringType),
-            .. Expand(method.ReturnType),
-            .. method.Parameters.SelectMany(parameter => Expand(parameter.ParameterType)),
-            .. method is GenericInstanceMethod generic ? generic.GenericArguments.SelectMany(Expand) : [],
-        ],
-        FieldReference field => [.. Expand(field.DeclaringType), .. Expand(field.FieldType)],
-        TypeReference type => Expand(type),
-        _ => [],
-    };
-
-    private static IEnumerable<string> Expand(TypeReference type) => type switch
-    {
-        GenericInstanceType generic => [generic.ElementType.FullName, .. generic.GenericArguments.SelectMany(Expand)],
-        TypeSpecification specification => Expand(specification.ElementType),
-        GenericParameter => [],
-        _ => [type.FullName],
-    };
-
-    private static TypeDefinition Outermost(TypeDefinition type)
-    {
-        while (type.DeclaringType is not null)
-        {
-            type = type.DeclaringType;
-        }
-
-        return type;
-    }
-
-    private static bool IsGenerated(TypeDefinition type) =>
-        type.CustomAttributes.Any(attribute =>
-            attribute.AttributeType.FullName == typeof(GeneratedCodeAttribute).FullName);
 }

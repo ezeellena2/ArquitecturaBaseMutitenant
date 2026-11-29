@@ -5,9 +5,13 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.RequestContext;
 
-/// <summary>Actor ambiental por flujo async. La entrada técnica sólo admite callers de background confiables.</summary>
+/// <summary>
+/// Actor ambiental por flujo async. La entrada técnica sólo admite callers de background confiables. Como el actor fija
+/// la organización que <c>TenantConnectionInterceptor</c> escribe al abrir la conexión, se entra antes de abrir la
+/// conexión o la transacción, igual que <c>ITenantScope.Enter</c>.
+/// </summary>
 internal sealed class ExecutionActorContext(Func<bool>? hasHttpRequest = null,
-    Func<bool>? hasBoundTenant = null, Func<bool>? hasActiveTransaction = null)
+    Func<bool>? hasBoundTenant = null, Func<bool>? hasActiveTransaction = null, Func<bool>? hasOpenConnection = null)
     : IExecutionActorContext, IExecutionActorScope, IDisposable
 {
     private readonly AsyncLocal<Scope?> _current = new();
@@ -25,6 +29,8 @@ internal sealed class ExecutionActorContext(Func<bool>? hasHttpRequest = null,
             throw new InvalidOperationException("An authenticated or technical tenant scope is already active.");
         if (hasActiveTransaction?.Invoke() == true)
             throw new InvalidOperationException("The execution actor must be bound before opening a transaction.");
+        if (hasOpenConnection?.Invoke() == true)
+            throw new InvalidOperationException("The execution actor must be bound before opening a database connection.");
     }
 
     public IDisposable Enter(ExecutionActor actor)

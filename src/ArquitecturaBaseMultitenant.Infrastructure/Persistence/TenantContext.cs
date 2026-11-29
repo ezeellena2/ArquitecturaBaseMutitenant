@@ -7,9 +7,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
 /// <summary>Contexto scoped del acceso activo y del alcance técnico temporal.</summary>
 internal sealed class TenantContext(Func<bool>? hasActiveTransaction = null,
-    Func<ExecutionActor?>? executionActor = null) : ITenantContext, ITenantScope, ITenantAccessInitializer
+    Func<ExecutionActor?>? executionActor = null,
+    Func<bool>? hasOpenConnection = null) : ITenantContext, ITenantScope, ITenantAccessInitializer
 {
     private readonly Func<bool> _hasActiveTransaction = hasActiveTransaction ?? (() => false);
+    private readonly Func<bool> _hasOpenConnection = hasOpenConnection ?? (() => false);
     private Scope? _activeScope;
 
     private Guid? _tenantId;
@@ -43,7 +45,8 @@ internal sealed class TenantContext(Func<bool>? hasActiveTransaction = null,
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown tenant kind.");
         }
 
-        if (_activeScope is not null || TenantId is not null || executionActor?.Invoke() is not null || _hasActiveTransaction())
+        if (_activeScope is not null || TenantId is not null || executionActor?.Invoke() is not null
+            || _hasActiveTransaction() || _hasOpenConnection())
         {
             throw new InvalidOperationException("The active access cannot change within this scope.");
         }
@@ -76,6 +79,11 @@ internal sealed class TenantContext(Func<bool>? hasActiveTransaction = null,
         if (_hasActiveTransaction())
         {
             throw new InvalidOperationException("Enter must run before opening a transaction.");
+        }
+
+        if (_hasOpenConnection())
+        {
+            throw new InvalidOperationException("Enter must run before opening a database connection.");
         }
 
         if (executionActor?.Invoke() is not null)
