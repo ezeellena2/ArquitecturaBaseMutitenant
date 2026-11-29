@@ -1,2 +1,3 @@
 # Copias de código que ya estaban en src/ cuando nació DuplicateCodeTests (2026-11-29).
 # Una línea por par de archivos: archivo | archivo | tokens copiados entre los dos. Solo baja (docs/rules/duplicacion.md).
+# Vacía desde el 2026-11-29: las 30 se sacaron a piezas compartidas. Una copia nueva no se suma acá.
