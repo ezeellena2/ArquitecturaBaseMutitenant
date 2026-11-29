@@ -22,10 +22,7 @@ internal sealed class UpdateFormCatalogRequestValidator : AbstractValidator<Upda
         RuleFor(request => request.Description).MaxLength(FormsTextLimits.CatalogDescription);
         RuleFor(request => request.IsActive).NotNull().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Version).NotNull().WithMessage(_ => ValidationTexts.Required);
-        RuleForEach(request => request.Items).NotNull().WithMessage(_ => ValidationTexts.Required)
-            .ChildRules(item => FormCatalogInputRules.Item(item, created: false));
-        RuleForEach(request => request.Items).Must((request, item, context) => !FormCatalogInputRules.IsRepeated(request.Items, item, context))
-            .WithMessage(_ => FormCatalogInputRules.Repeated);
+        this.Items(request => request.Items, created: false);
         RuleFor(request => request.Moves).Must(moves => moves is null || moves.Count <= FormCatalogLimits.MaxMoves)
             .WithMessage(_ => FormCatalogInputRules.TooMany);
         RuleForEach(request => request.Moves).NotNull().WithMessage(_ => ValidationTexts.Required).ChildRules(move =>
@@ -54,13 +51,7 @@ internal sealed class UpdateFormCatalogRequestValidator : AbstractValidator<Upda
         RuleFor(request => request.Sort)
             .Must((request, sort) => sort is null || (request.Moves is not { Count: > 0 } && request.DeleteItems is not { Count: > 0 }))
             .WithMessage(_ => FormsTexts.Get("Forms.Validation.SortCombined"));
-        RuleFor(request => request.Fields).Must(FormCatalogInputRules.FewEnoughFields).WithMessage(_ => FormCatalogInputRules.TooManyFields);
-        RuleForEach(request => request.Fields).NotNull().WithMessage(_ => ValidationTexts.Required).ChildRules(FormCatalogInputRules.Field)
-            .When(request => request.Fields is not { Count: > FormCatalogLimits.MaxFields });
-        RuleForEach(request => request.Fields).Must((request, field) => FormCatalogInputRules.IsOnceIn(request.Fields, field))
-            .WithMessage(_ => FormCatalogInputRules.Repeated).When(request => request.Fields is not { Count: > FormCatalogLimits.MaxFields });
-        RuleFor(request => request.Presentation).ChildRules(presentation => FormCatalogInputRules.Presentation(presentation!))
-            .When(request => request.Presentation is not null);
+        this.FieldsAndPresentation(request => request.Fields, request => request.Presentation);
         RuleFor(request => request.ConfirmedFieldRemovals)
             .Must(ids => ids is null || ids.Count <= FormCatalogLimits.MaxFields).WithMessage(_ => FormCatalogInputRules.TooMany);
         RuleForEach(request => request.ConfirmedFieldRemovals)

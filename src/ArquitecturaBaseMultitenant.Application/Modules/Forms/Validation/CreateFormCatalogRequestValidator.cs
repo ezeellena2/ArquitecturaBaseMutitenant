@@ -21,17 +21,8 @@ internal sealed class CreateFormCatalogRequestValidator : AbstractValidator<Crea
             .NotNull().WithMessage(_ => ValidationTexts.Required)
             .IsInEnum().WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.ValueType).IsInEnum().WithMessage(_ => ValidationTexts.Required);
-        RuleForEach(request => request.Items).NotNull().WithMessage(_ => ValidationTexts.Required)
-            .ChildRules(item => FormCatalogInputRules.Item(item, created: true));
-        RuleForEach(request => request.Items).Must((request, item, context) => !FormCatalogInputRules.IsRepeated(request.Items, item, context))
-            .WithMessage(_ => FormCatalogInputRules.Repeated);
-        RuleFor(request => request.Fields).Must(FormCatalogInputRules.FewEnoughFields).WithMessage(_ => FormCatalogInputRules.TooManyFields);
-        RuleForEach(request => request.Fields).NotNull().WithMessage(_ => ValidationTexts.Required).ChildRules(FormCatalogInputRules.Field)
-            .When(request => request.Fields is not { Count: > FormCatalogLimits.MaxFields });
-        RuleForEach(request => request.Fields).Must((request, field) => FormCatalogInputRules.IsOnceIn(request.Fields, field))
-            .WithMessage(_ => FormCatalogInputRules.Repeated).When(request => request.Fields is not { Count: > FormCatalogLimits.MaxFields });
-        RuleFor(request => request.Presentation).ChildRules(presentation => FormCatalogInputRules.Presentation(presentation!))
-            .When(request => request.Presentation is not null);
+        this.Items(request => request.Items, created: true);
+        this.FieldsAndPresentation(request => request.Fields, request => request.Presentation);
         RuleFor(request => request.Filters).NotNull().When(request => request.Source is FormCatalogSource.Members or FormCatalogSource.Contacts)
             .WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Filters).ChildRules(filters => FormCatalogInputRules.Filters(filters!)).When(request => request.Filters is not null);

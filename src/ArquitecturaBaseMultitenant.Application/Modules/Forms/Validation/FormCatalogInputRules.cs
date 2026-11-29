@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -9,13 +10,63 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Validation;
 /// <summary>
 /// Las reglas de forma que comparten el alta y el guardado de un catálogo. El largo del texto y del detalle, y el valor según el
 /// tipo, los decide el dominio con su código (<c>Forms.Catalog.ItemTextTooLong</c>, <c>ValueInvalid</c>…); acá va lo que el
-/// dominio da por cumplido: un código y un texto presentes, y el código dentro de su largo.
+/// dominio da por cumplido: un código y un texto presentes, y el código dentro de su largo. Las que reciben <c>Expression</c> son
+/// <c>internal</c> (<c>ApplicationPublicApiTests</c>), como <c>AssistantRequestRules</c>.
 /// </summary>
 internal static class FormCatalogInputRules
 {
     public static string TooMany => FormsTexts.Get("Forms.Validation.TooMany");
     public static string TooManyFields => FormsTexts.Get(FormCatalogErrors.TooManyFieldsCode);
     public static string Repeated => FormsTexts.Get("Forms.Validation.Repeated");
+
+    /// <summary>
+    /// Las opciones del pedido, igual en el alta y en el guardado: cada una presente y con lo suyo (<see cref="Item"/>; en el alta
+    /// todas son nuevas), y ningún id ni id local repetido (<see cref="IsRepeated"/>).
+    /// </summary>
+    internal static void Items<T>(this AbstractValidator<T> validator, Expression<Func<T, IReadOnlyList<FormCatalogItemInput>?>> items,
+        bool created)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        ArgumentNullException.ThrowIfNull(items);
+
+        var each = Each(items);
+        var itemsOf = items.Compile();
+        validator.RuleForEach(each).NotNull().WithMessage(_ => ValidationTexts.Required)
+            .ChildRules(item => Item(item, created));
+        validator.RuleForEach(each).Must((request, item, context) => !IsRepeated(itemsOf(request), item, context))
+            .WithMessage(_ => Repeated);
+    }
+
+    /// <summary>
+    /// Los campos y la presentación (E13), igual en el alta y en el guardado: hasta 20 campos (<see cref="FewEnoughFields"/>), y
+    /// con eso cada uno presente, con su forma (<see cref="Field"/>) y una sola vez (<see cref="IsOnceIn"/>); la presentación, si
+    /// viene, con la suya (<see cref="Presentation"/>).
+    /// </summary>
+    internal static void FieldsAndPresentation<T>(this AbstractValidator<T> validator,
+        Expression<Func<T, IReadOnlyList<FormCatalogFieldInput>?>> fields, Expression<Func<T, FormCatalogPresentationInput?>> presentation)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        ArgumentNullException.ThrowIfNull(fields);
+        ArgumentNullException.ThrowIfNull(presentation);
+
+        var each = Each(fields);
+        var fieldsOf = fields.Compile();
+        var presentationOf = presentation.Compile();
+        validator.RuleFor(fields).Must(FewEnoughFields).WithMessage(_ => TooManyFields);
+        validator.RuleForEach(each).NotNull().WithMessage(_ => ValidationTexts.Required).ChildRules(Field)
+            .When(request => FewEnoughFields(fieldsOf(request)));
+        validator.RuleForEach(each).Must((request, field) => IsOnceIn(fieldsOf(request), field))
+            .WithMessage(_ => Repeated).When(request => FewEnoughFields(fieldsOf(request)));
+        validator.RuleFor(presentation).ChildRules(input => Presentation(input!))
+            .When(request => presentationOf(request) is not null);
+    }
+
+    /// <summary>
+    /// La misma lista vista como <c>IEnumerable</c>, que es lo que pide <c>RuleForEach</c>: el cuerpo es el mismo, así el campo del
+    /// error (<c>items.{i}</c>, <c>fields.{i}</c>) no cambia.
+    /// </summary>
+    private static Expression<Func<T, IEnumerable<TItem>?>> Each<T, TItem>(Expression<Func<T, IReadOnlyList<TItem>?>> list) =>
+        Expression.Lambda<Func<T, IEnumerable<TItem>?>>(list.Body, list.Parameters);
 
     /// <summary>Una opción del pedido; en el alta todas son nuevas, con su id local y sin id del servidor.</summary>
     public static void Item(InlineValidator<FormCatalogItemInput> item, bool created)

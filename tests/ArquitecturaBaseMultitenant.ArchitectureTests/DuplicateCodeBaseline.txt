@@ -1,4 +1,2 @@
 # Copias de código que ya estaban en src/ cuando nació DuplicateCodeTests (2026-11-29).
 # Una línea por par de archivos: archivo | archivo | tokens copiados entre los dos. Solo baja (docs/rules/duplicacion.md).
-src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantUploadSlotAttribute.cs | src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormCatalogFileSlotAttribute.cs | 112
-src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/CreateFormCatalogRequestValidator.cs | src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/UpdateFormCatalogRequestValidator.cs | 172

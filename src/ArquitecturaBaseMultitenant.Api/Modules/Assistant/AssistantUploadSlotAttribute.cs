@@ -4,11 +4,9 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
@@ -52,7 +50,7 @@ internal sealed class AssistantUploadSlotAttribute : Attribute, IAsyncResourceFi
             var admitted = await services.GetRequiredService<IAssistantUploadAdmission>().AdmitAsync(http.RequestAborted);
             if (admitted.IsFailure)
             {
-                context.Result = Problem(http, admitted.Error);
+                context.Result = FilterProblemResult.From(http, admitted.Error);
                 return;
             }
             var personId = services.GetRequiredService<ICurrentUser>().UserId
@@ -60,19 +58,19 @@ internal sealed class AssistantUploadSlotAttribute : Attribute, IAsyncResourceFi
             await using var person = await services.GetRequiredService<IExclusiveSlots>().TryTakeAsync(Scope, personId, http.RequestAborted);
             if (person is null)
             {
-                context.Result = Problem(http, AssistantErrors.AttachmentUploadBusy(RetryAfterSeconds));
+                context.Result = FilterProblemResult.From(http, AssistantErrors.AttachmentUploadBusy(RetryAfterSeconds));
                 return;
             }
             using var copy = await services.GetRequiredService<AssistantUploadLimiter>().TryAcquireAsync(
                 OrganizationOf(services.GetRequiredService<ITenantContext>()), http.RequestAborted);
             if (copy is null)
             {
-                context.Result = Problem(http, AssistantErrors.AttachmentUploadQueueFull(RetryAfterSeconds));
+                context.Result = FilterProblemResult.From(http, AssistantErrors.AttachmentUploadQueueFull(RetryAfterSeconds));
                 return;
             }
             if (!await ReadBodyAsync(http, services))
             {
-                context.Result = Problem(http, AssistantErrors.AttachmentUploadTimedOut);
+                context.Result = FilterProblemResult.From(http, AssistantErrors.AttachmentUploadTimedOut);
                 return;
             }
             await next();
@@ -111,16 +109,5 @@ internal sealed class AssistantUploadSlotAttribute : Attribute, IAsyncResourceFi
             // El formulario guarda la falla: la idempotencia y el enlace la vuelven a ver y responden como siempre.
         }
         return true;
-    }
-
-    private static ObjectResult Problem(HttpContext http, Error error)
-    {
-        var problem = ProblemDetailsMapper.FromError(error, http.RequestServices.GetRequiredService<ProblemDetailsFactory>(), http);
-        if (problem.Status == StatusCodes.Status429TooManyRequests
-            && error.Metadata?.TryGetValue("retryAfter", out var delay) == true && delay is int seconds)
-            http.Response.Headers.RetryAfter = RetryAfterHeaderFormatter.Format(seconds);
-        var result = new ObjectResult(problem) { StatusCode = problem.Status };
-        result.ContentTypes.Add("application/problem+json");
-        return result;
     }
 }

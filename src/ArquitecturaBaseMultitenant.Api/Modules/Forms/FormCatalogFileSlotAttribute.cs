@@ -2,10 +2,8 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Forms;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
 
@@ -43,7 +41,7 @@ internal sealed class FormCatalogFileSlotAttribute(FormWorkLeaseKind kind) : Att
             var taken = await services.GetRequiredService<IFormWorkLease>().TryTakeAsync(personId, Kind, http.RequestAborted);
             if (taken.IsFailure)
             {
-                context.Result = Problem(http, taken.Error);
+                context.Result = FilterProblemResult.From(http, taken.Error);
                 return;
             }
             await using var lease = taken.Value;
@@ -54,16 +52,5 @@ internal sealed class FormCatalogFileSlotAttribute(FormWorkLeaseKind kind) : Att
             // Quien subía cortó: no hay a quién responder, y la barrera ya se soltó.
             context.Result = new EmptyResult();
         }
-    }
-
-    private static ObjectResult Problem(HttpContext http, Error error)
-    {
-        var problem = ProblemDetailsMapper.FromError(error, http.RequestServices.GetRequiredService<ProblemDetailsFactory>(), http);
-        if (problem.Status == StatusCodes.Status429TooManyRequests
-            && error.Metadata?.TryGetValue("retryAfter", out var delay) == true && delay is int seconds)
-            http.Response.Headers.RetryAfter = RetryAfterHeaderFormatter.Format(seconds);
-        var result = new ObjectResult(problem) { StatusCode = problem.Status };
-        result.ContentTypes.Add("application/problem+json");
-        return result;
     }
 }
