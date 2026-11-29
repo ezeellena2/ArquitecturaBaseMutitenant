@@ -74,7 +74,7 @@ internal sealed class AssistantTurnTestProvider
             return Task.FromResult(Result.Success<IChatClient>(new Client(probe, services)));
         }
 
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken cancellationToken)
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(Result.Success());

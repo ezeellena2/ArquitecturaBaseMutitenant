@@ -293,7 +293,7 @@ public sealed class AssistantReadOnlyScopeTests(ApiFactory factory)
             return Task.FromResult(Result.Success<IChatClient>(new FakeChatClient(metrics, clock)));
         }
 
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken cancellationToken) =>
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("Key validation is outside the read-only scenario.");
     }
 }

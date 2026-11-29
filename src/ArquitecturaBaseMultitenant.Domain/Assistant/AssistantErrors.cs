@@ -64,10 +64,11 @@ public static class AssistantErrors
     /// <summary>ADR 0064 §6: una conversación que esta versión no puede leer se ve no disponible y se puede borrar.</summary>
     public const string ConversationUnavailableCode = "Assistant.Conversation.Unavailable";
     public static readonly Error ConversationUnavailable = Error.Conflict(ConversationUnavailableCode, "The conversation cannot be read.");
-    // Fallas del proveedor (ADR 0064 §7), en el evento error, el estado del turno y providerIssue; no son respuestas HTTP.
+    // Fallas del proveedor (ADR 0064 §7): evento error, estado del turno, providerIssue y rechazo de modelo al validar clave.
     public const string ProviderCredentialRejectedCode = "Assistant.Provider.CredentialRejected";
     public const string ProviderLimitedCode = "Assistant.Provider.Limited";
     public const string ProviderModelRejectedCode = "Assistant.Provider.ModelRejected";
+    public static readonly Error ProviderModelRejected = Error.Validation(ProviderModelRejectedCode, "The provider didn't accept the model, the file or the request.");
     public const string ProviderRejectedCode = "Assistant.Provider.Rejected";
     public const string ProviderUncertainCode = "Assistant.Provider.Uncertain";
     public const string ProviderKeyUnreadableCode = "Assistant.Provider.KeyUnreadable";

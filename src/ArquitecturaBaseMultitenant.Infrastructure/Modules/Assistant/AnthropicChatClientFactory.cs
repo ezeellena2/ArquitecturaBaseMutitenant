@@ -44,15 +44,18 @@ internal sealed class AnthropicChatClientFactory(IAssistantConfigurationPolicy p
         // 0064 §7: la clave que dejó de abrirse después de admitir el turno falla sin llamar al proveedor; el cupo vuelve.
         catch (CryptographicException) { return AssistantErrors.ProviderKeyUnreadable; }
     }
-    public async Task<Result> ValidateKeyAsync(string key, CancellationToken cancellationToken)
+    public async Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken)
     {
         if (user.UserId is null || user.Access is not (Domain.Users.Access.Business or Domain.Users.Access.Platform))
             throw new InvalidOperationException("Key validation requires an authorized configuration identity.");
-        var platform = await settings.FindPlatformAsync(cancellationToken);
-        var candidates = (await models.ListAllAsync(cancellationToken)).Where(value => AssistantModelCompatibilityPolicy.Supports(value, AssistantEffort.Low)).ToArray();
-        var model = candidates.FirstOrDefault(value => value.Id == platform.DefaultModelId)
-            ?? candidates.OrderBy(value => value.InputPricePerMillion.Amount + value.OutputPricePerMillion.Amount).ThenBy(value => value.Id).FirstOrDefault();
+        var model = (await models.ListAllAsync(cancellationToken))
+            .SingleOrDefault(value => value.Id == modelId && AssistantModelCompatibilityPolicy.IsCompatible(value));
         if (model is null) return AssistantErrors.ModelNotAllowed;
-        return await clients.ValidateDraftAsync(key, model.ProviderModelId, cancellationToken);
+        var effort = model.Technical!.Efforts.Contains(AssistantEffort.Low)
+            ? AssistantEffort.Low
+            : model.Technical.Efforts.Contains(AssistantEffort.Medium)
+                ? AssistantEffort.Medium
+                : model.Technical.Efforts[0];
+        return await clients.ValidateDraftAsync(key, model.ProviderModelId, cancellationToken, effort);
     }
 }

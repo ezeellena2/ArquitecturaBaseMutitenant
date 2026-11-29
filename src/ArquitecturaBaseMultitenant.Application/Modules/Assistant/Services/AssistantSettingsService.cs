@@ -46,7 +46,7 @@ internal sealed class AssistantSettingsService(IAssistantSettingsReader reader, 
                 if (!current.HasAlertRecipient) return AssistantErrors.SettingsAlertRecipientRequired;
                 var eligible = AssistantSettingsSelectionPolicy.ValidateOrganization(request, current);
                 if (eligible.IsFailure) return eligible.Error;
-                var accepted = await clients.ValidateKeyAsync(request.ApiKey!, cancellationToken);
+                var accepted = await clients.ValidateKeyAsync(request.ApiKey!, request.ModelId!.Value, cancellationToken);
                 if (accepted.IsFailure) return accepted.Error;
             }
             var result = await unitOfWork.ExecuteInTransactionAsync(ct => writer.UpdateOrganizationAsync(request, ct), CommitPolicy.OnSuccess, cancellationToken);
@@ -68,7 +68,7 @@ internal sealed class AssistantSettingsService(IAssistantSettingsReader reader, 
             {
                 var eligible = await selection.ValidatePlatformAsync(request, cancellationToken);
                 if (eligible.IsFailure) return eligible.Error;
-                var accepted = await clients.ValidateKeyAsync(request.ApiKey!, cancellationToken);
+                var accepted = await clients.ValidateKeyAsync(request.ApiKey!, request.DefaultModelId!.Value, cancellationToken);
                 if (accepted.IsFailure) return accepted.Error;
             }
             var result = await unitOfWork.ExecuteInTransactionAsync(ct => writer.UpdatePlatformAsync(request, ct), CommitPolicy.OnSuccess, cancellationToken);

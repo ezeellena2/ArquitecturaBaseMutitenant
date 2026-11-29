@@ -38,7 +38,7 @@ public static class AssistantFakeChatRegistration
             }
             return Result.Success<IChatClient>(new FakeChatClient(metrics, clock));
         }
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken ct)
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             return Task.FromResult(Result.Success());

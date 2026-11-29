@@ -1,17 +1,24 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
-using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Validation;
+using ArquitecturaBaseMultitenant.Application.Services.Features;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
@@ -223,6 +230,32 @@ public sealed class AssistantSettingsTests
         Assert.Throws<ArgumentException>(() => platform.Record(AssistantErrors.ProviderLimitedCode, DateTime.SpecifyKind(at, DateTimeKind.Unspecified)));
     }
 
+    [Fact]
+    public async Task Key_validation_receives_the_chosen_model_and_propagates_provider_model_rejection_without_opening_a_transaction()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var fixture = new Fixture();
+        var chosenModel = fixture.Model with { Id = Guid.CreateVersion7(), Name = "Elegido", ProviderModelId = "claude-chosen" };
+        fixture.ExtraModels.Add(chosenModel);
+        var clients = new RecordingChatClientFactory(AssistantErrors.ProviderModelRejected);
+        var uow = new FakeUnitOfWork();
+        var service = fixture.CreateService(clients, uow);
+
+        var orgResult = await service.UpdateOrganizationAsync(new UpdateOrganizationAssistantSettingsRequest(
+            AssistantMode.OwnKey, chosenModel.Id, AssistantEffort.Low, 20, fixture.Price, AssistantKeyAction.Replace, "isolated-own-key", 1), ct);
+        Assert.True(orgResult.IsFailure);
+        Assert.Equal(AssistantErrors.ProviderModelRejectedCode, orgResult.Error.Code);
+        Assert.Equal(chosenModel.Id, clients.LastModelId);
+        Assert.Equal(0, uow.Transactions);
+
+        var platformResult = await service.UpdatePlatformAsync(new UpdatePlatformAssistantSettingsRequest(
+            chosenModel.Id, [fixture.Model.Id, chosenModel.Id], AssistantEffort.Low, 50, fixture.Price, false, 30, AssistantKeyAction.Replace, "isolated-platform-key", 1), ct);
+        Assert.True(platformResult.IsFailure);
+        Assert.Equal(AssistantErrors.ProviderModelRejectedCode, platformResult.Error.Code);
+        Assert.Equal(chosenModel.Id, clients.LastModelId);
+        Assert.Equal(0, uow.Transactions);
+    }
+
     internal static AssistantModelTechnicalRequest Technical() => new(true, true, true, true, true,
         [AssistantEffort.Low, AssistantEffort.Medium, AssistantEffort.High], 100000, 4096,
         new(0.125m, CurrencyCode.Create("USD").Value), new(0.2m, CurrencyCode.Create("USD").Value), new(0.01m, CurrencyCode.Create("USD").Value), null);
@@ -234,6 +267,7 @@ public sealed class AssistantSettingsTests
         public AssistantSettingsBuilder Builder { get; }
         public Money Price { get; } = new(100m, CurrencyCode.Create("USD").Value);
         public AssistantModelPriceResponse Model { get; set; }
+        public List<AssistantModelPriceResponse> ExtraModels { get; } = [];
         public PlatformAssistantSettingsResponse Platform { get; set; }
         public AssistantOrganizationSettingsRow? Organization { get; set; }
         public bool AllowOwn { get; set; } = true;
@@ -267,11 +301,42 @@ public sealed class AssistantSettingsTests
         public string UnprotectOrganization(byte[] ciphertext) => throw new NotSupportedException();
         public bool CanUnprotectPlatform(byte[] ciphertext) => !Unreadable.Contains((AssistantMode)ciphertext[0]);
         public bool CanUnprotectOrganization(byte[] ciphertext) => !Unreadable.Contains((AssistantMode)ciphertext[0]);
-        public Task<IReadOnlyList<AssistantModelPriceResponse>> ListAllAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AssistantModelPriceResponse>>([Model]);
+        public Task<IReadOnlyList<AssistantModelPriceResponse>> ListAllAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<AssistantModelPriceResponse>>([Model, .. ExtraModels]);
+        public AssistantSettingsService CreateService(IChatClientFactory clients, IUnitOfWork unitOfWork)
+        {
+            var limits = new ModuleLimitResolver([new AssistantModuleLimitContributor(this)]);
+            return new(this, Builder, null!, new AssistantSettingsSelectionPolicy(this), clients, new UsdCatalog(),
+                unitOfWork, new PassingValidator(), new FakeTimeProvider(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero)),
+                limits, this, NullLogger<AssistantSettingsService>.Instance);
+        }
         public Task<PagedResult<AssistantModelPriceResponse>> ListAsync(AssistantModelListRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<ActiveTenantAdminEmail>> ListActiveVerifiedEmailRecipientsAsync(Guid tenantId, CancellationToken ct) => Task.FromResult<IReadOnlyList<ActiveTenantAdminEmail>>(Recipient ? [new(UserId!.Value, Email.Create("owner@example.test").Value)] : []);
         public Task<IReadOnlyList<Guid>> ListOwnedBusinessTenantIdsAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListOwnedOpenTenantIdsAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
         public Task<int> CountOtherActiveOwnersAsync(Guid tenantId, Guid userId, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class RecordingChatClientFactory(Result outcome) : IChatClientFactory
+    {
+        public Guid? LastModelId { get; private set; }
+        public Task<Result<IChatClient>> CreateAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken)
+        {
+            LastModelId = modelId;
+            return Task.FromResult(outcome);
+        }
+    }
+
+    private sealed class PassingValidator : IRequestValidator
+    {
+        public Task<ValidationError?> ValidateAsync<TRequest>(TRequest request, CancellationToken cancellationToken) => Task.FromResult<ValidationError?>(null);
+    }
+
+    private sealed class UsdCatalog : ICurrencyCatalog
+    {
+        private static readonly CurrencyCatalogEntry Usd = new("USD", "840", 2, "US$", true, 1, []);
+        public Task<IReadOnlyList<CurrencyCatalogEntry>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CurrencyCatalogEntry>>([Usd]);
+        public Task<CurrencyCatalogEntry?> FindAsync(string code, CancellationToken cancellationToken) => Task.FromResult<CurrencyCatalogEntry?>(code == "USD" ? Usd : null);
     }
 }

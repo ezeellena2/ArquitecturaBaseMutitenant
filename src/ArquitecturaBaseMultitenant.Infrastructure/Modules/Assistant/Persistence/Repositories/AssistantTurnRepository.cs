@@ -34,7 +34,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         if (!forUpdate) return await db.Set<AssistantTurnWork>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
         db.RequireTransaction();
         var row = await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
-            SELECT * FROM platform."AssistantTurnWorks" WHERE "Id" = {id} FOR UPDATE SKIP LOCKED
+            SELECT * FROM platform."AssistantTurnWorks" WHERE "Id" = {id} FOR UPDATE
             """).SingleOrDefaultAsync(ct);
         if (row is not null && db.Entry(row).State == EntityState.Unchanged) await db.Entry(row).ReloadAsync(ct);
         return row;
@@ -147,7 +147,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
     public async Task CancelConversationAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct)
     {
         db.RequireTransaction();
-        foreach (var id in await Store(access).ListTurnIdsAsync(owner, access, conversationId, ct))
+        foreach (var id in (await Store(access).ListTurnIdsAsync(owner, access, conversationId, ct)).OrderBy(id => id))
         {
             var work = await GetWorkAsync(id, true, ct);
             if (work is { IsTerminal: false }) work.RequestStop();

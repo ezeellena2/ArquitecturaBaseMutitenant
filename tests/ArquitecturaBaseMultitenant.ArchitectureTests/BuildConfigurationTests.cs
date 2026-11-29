@@ -170,6 +170,39 @@ public sealed partial class BuildConfigurationTests
         Assert.Empty(suppressed);
     }
 
+    /// <summary>
+    /// KAN-184: en Linux MSBuild entrega <c>%(RecursiveDir)</c> con <c>/</c> en lugar de <c>\</c>. Un <c>LogicalName</c>
+    /// que reemplaza solo <c>\</c> empaqueta el recurso con barras y rompe su carga en CI y en servidores Linux.
+    /// </summary>
+    [Fact]
+    public void Embedded_resource_logical_names_using_recursive_dir_normalize_both_path_separators()
+    {
+        var projects = Directory.EnumerateFiles(Path.Combine(SolutionRoot.FullPath, "src"), "*.csproj", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal);
+        var checkedResources = 0;
+
+        foreach (var project in projects)
+        {
+            var document = XDocument.Load(project);
+            foreach (var resource in document.Descendants("EmbeddedResource"))
+            {
+                var logicalName = resource.Attribute("LogicalName")?.Value ?? resource.Element("LogicalName")?.Value;
+                if (logicalName is null || !logicalName.Contains("%(RecursiveDir)", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                checkedResources++;
+                Assert.True(
+                    logicalName.Contains(".Replace('\\', '.')", StringComparison.Ordinal)
+                    && logicalName.Contains(".Replace('/', '.')", StringComparison.Ordinal),
+                    $"{Path.GetRelativePath(SolutionRoot.FullPath, project)}: LogicalName '{logicalName}' must normalize both '\\' and '/'.");
+            }
+        }
+
+        Assert.True(checkedResources > 0, "Expected at least one EmbeddedResource using %(RecursiveDir).");
+    }
+
     private static Dictionary<string, List<string>> EditorConfigSections(IEnumerable<string> lines)
     {
         var sections = new Dictionary<string, List<string>>(StringComparer.Ordinal) { [""] = [] };

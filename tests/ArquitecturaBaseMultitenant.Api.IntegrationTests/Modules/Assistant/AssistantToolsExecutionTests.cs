@@ -235,7 +235,7 @@ public sealed class AssistantToolsExecutionTests(ApiFactory factory)
     {
         internal int Calls { get; private set; }
         public Task<Result<IChatClient>> CreateAsync(CancellationToken cancellationToken) { Calls++; throw new InvalidOperationException("Direct queries must not call a provider."); }
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken cancellationToken) { Calls++; throw new InvalidOperationException("Direct queries must not call a provider."); }
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken) { Calls++; throw new InvalidOperationException("Direct queries must not call a provider."); }
     }
 }
 

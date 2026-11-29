@@ -175,7 +175,7 @@ public sealed class AssistantRateLimitTests(ApiFactory factory) : IClassFixture<
         public Task<Result<IChatClient>> CreateAsync(CancellationToken cancellationToken) =>
             throw new InvalidOperationException("This fixture does not run chat.");
 
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken cancellationToken)
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _validations);
             return Task.FromResult(Result.Success());

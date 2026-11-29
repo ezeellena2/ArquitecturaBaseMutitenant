@@ -269,6 +269,6 @@ public sealed partial class AssistantDynamicAuthorizationTests(ApiFactory factor
     {
         internal int Calls { get; private set; }
         public Task<Result<IChatClient>> CreateAsync(CancellationToken ct) { Calls++; throw new InvalidOperationException("No provider in direct tools."); }
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken ct) { Calls++; throw new InvalidOperationException("No provider in direct tools."); }
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken ct) { Calls++; throw new InvalidOperationException("No provider in direct tools."); }
     }
 }

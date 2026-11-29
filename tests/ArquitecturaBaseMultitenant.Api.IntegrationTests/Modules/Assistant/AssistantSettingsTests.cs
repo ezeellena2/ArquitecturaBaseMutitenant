@@ -587,7 +587,7 @@ public sealed class AssistantSettingsTests(ApiFactory factory)
     private sealed class DraftClientFactory(ApplicationDbContext context, ValidationProbe probe) : IChatClientFactory
     {
         public Task<Result<IChatClient>> CreateAsync(CancellationToken cancellationToken) => throw new InvalidOperationException("This fixture does not run chat.");
-        public async Task<Result> ValidateKeyAsync(string key, CancellationToken cancellationToken)
+        public async Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref probe.Validations);
             probe.ObservedTransaction |= context.Database.CurrentTransaction is not null;

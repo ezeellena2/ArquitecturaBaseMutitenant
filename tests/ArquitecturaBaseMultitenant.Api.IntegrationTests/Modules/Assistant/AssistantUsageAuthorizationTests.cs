@@ -227,7 +227,7 @@ public sealed class AssistantUsageAuthorizationTests
             return Task.FromResult(Result.Failure<IChatClient>(ContractErrors.NotImplemented));
         }
 
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken cancellationToken)
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref probe.ClientCalls);
             return Task.FromResult(Result.Failure(ContractErrors.NotImplemented));

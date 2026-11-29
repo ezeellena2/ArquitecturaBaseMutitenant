@@ -122,6 +122,6 @@ public sealed class AssistantInvitationHydrationTests(ApiFactory factory)
     {
         internal int Calls { get; private set; }
         public Task<Result<IChatClient>> CreateAsync(CancellationToken ct) { Calls++; throw new InvalidOperationException("Direct tool must not call AI."); }
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken ct) { Calls++; throw new InvalidOperationException("Direct tool must not call AI."); }
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken ct) { Calls++; throw new InvalidOperationException("Direct tool must not call AI."); }
     }
 }

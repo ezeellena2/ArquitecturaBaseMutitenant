@@ -1,0 +1,312 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Models.Identity;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Legal;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+
+namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
+
+/// <summary>
+/// KAN-66: al completar un turno, <see cref="AssistantTurnWriter"/> lee la cuota diaria una sola vez por turno (tanto con
+/// la clave de la plataforma como con la clave propia) para calcular las consultas restantes del día.
+/// </summary>
+public sealed class AssistantTurnWriterTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(AssistantKeyFunding.PlatformKey)]
+    [InlineData(AssistantKeyFunding.OwnKey)]
+    public async Task Complete_reads_the_daily_quota_once_for_each_funding(AssistantKeyFunding funding)
+    {
+        var fixture = new Fixture(funding);
+
+        var completed = await fixture.Writer.CompleteAsync(fixture.Turn.Id, fixture.Lease, "Complete", null, Ct);
+
+        Assert.True(completed.IsSuccess, completed.IsFailure ? completed.Error.Code : null);
+        Assert.Equal(funding == AssistantKeyFunding.PlatformKey ? 1 : 0, fixture.Finance.PlatformQuotaReads);
+        Assert.Equal(funding == AssistantKeyFunding.OwnKey ? 1 : 0, fixture.Finance.OwnQuotaReads);
+        Assert.NotNull(fixture.Turns.SavedSnapshotJson);
+        var snapshot = AssistantTurnJson.Restore<AssistantTurnSnapshot>(fixture.Turns.SavedSnapshotJson);
+        Assert.Equal(3, snapshot.Result.Usage.RemainingMessages);
+    }
+
+    private sealed class Fixture
+    {
+        private static readonly DateTime NowUtc = new(2026, 11, 28, 15, 0, 0, DateTimeKind.Utc);
+        public Guid Owner { get; } = Guid.CreateVersion7();
+        public Guid TenantId { get; } = Guid.CreateVersion7();
+        public Guid Lease { get; } = Guid.CreateVersion7();
+        public AssistantTurn Turn { get; }
+        public CountingFinanceRepository Finance { get; }
+        public StubTurnRepository Turns { get; }
+        public AssistantTurnWriter Writer { get; }
+
+        public Fixture(AssistantKeyFunding funding)
+        {
+            var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc));
+            var actor = new StubActor(Owner, Access.Business, TenantId, TenantKind.Business);
+            var conversation = AssistantConversation.Create(Owner, Access.Business, NowUtc);
+            Turn = AssistantTurn.Create(conversation.Id, NowUtc);
+            var userMessageId = Guid.CreateVersion7();
+            var assistantMessageId = Guid.CreateVersion7();
+            var bindingId = Guid.CreateVersion7();
+            Turn.Bind(userMessageId, assistantMessageId, bindingId);
+
+            var modelId = Guid.CreateVersion7();
+            var work = AssistantTurnWork.Create(Turn.Id, Owner, Access.Business, TenantId, TenantKind.Business,
+                "es-AR", "America/Argentina/Buenos_Aires", NowUtc.AddMinutes(-10), modelId, "fixture-model", "Low",
+                funding, NowUtc.AddMinutes(-1), NowUtc.AddMinutes(5));
+            Assert.True(work.Claim(Lease, NowUtc, TimeSpan.FromSeconds(45)));
+
+            var usd = CurrencyCode.Create("USD").Value;
+            var price = AssistantPriceSnapshot.Create(modelId, "fixture-model", "r1",
+                new(1m, usd), new(2m, usd), new(1m, usd), new(1m, usd), new(0.1m, usd), null, null, null, null, null, null);
+            var day = DateOnly.FromDateTime(NowUtc);
+            var binding = new AssistantFinancialBinding(Owner, Access.Business, TenantId);
+            var operation = AssistantFinancialOperation.Create(Turn.Id, binding, funding, day, dailyLimit: 10,
+                budgetMonthId: null, budget: null, reservation: new(0.01m, usd), price: price, titlePrice: null, nowUtc: NowUtc);
+            operation.MarkInvoked();
+
+            var platformQuota = AssistantPlatformKeyDailyQuota.Create(Owner, TenantId, day);
+            var ownQuota = AssistantOwnKeyDailyQuota.Create(Owner, day);
+            for (var index = 0; index < 6; index++)
+            {
+                platformQuota.Reserve();
+                platformQuota.Consume();
+                ownQuota.Reserve();
+                ownQuota.Consume();
+            }
+            platformQuota.Reserve();
+            ownQuota.Reserve();
+
+            Finance = new CountingFinanceRepository(operation, platformQuota, ownQuota);
+            Turns = new StubTurnRepository(Turn, work, conversation, NowUtc);
+            var durable = new StubDurableRepository(bindingId, conversation.Id, NowUtc);
+            var identities = new StubIdentityReader(Owner);
+            var session = new AssistantSessionPolicy(actor, actor, new StubUserRepository(Owner),
+                new StubUserTenantAccessReader(TenantId), new StubTenantReader(TenantId), new StubLegalService(), identities);
+            var features = new StubFeatureService();
+            var noticeReader = new StubNoticeReader();
+            var permissions = new StubPermissionService(TenantId);
+            var platformPermissions = new StubPlatformPermissionService();
+            var accessPolicy = new AssistantAccessPolicy(actor, session, features, permissions, platformPermissions, noticeReader);
+            var noticePolicy = new AssistantNoticePolicy(actor, new StubLegalReader(), accessPolicy, features, platformPermissions, noticeReader, clock);
+            var tools = new AssistantToolResolver(new AssistantToolCatalog([], accessPolicy), new StubReadOnlyScope());
+            var conversationPolicy = new AssistantConversationPolicy(noticePolicy, tools, null!, actor, accessPolicy, null!);
+            var usageWriter = new AssistantUsageWriter(Finance, clock);
+            var identityResolver = new AssistantExecutionIdentityResolver(actor, actor);
+            var privacy = new AssistantSnapshotPrivacyGuard(identities);
+
+            Writer = new AssistantTurnWriter(Turns, durable, conversationPolicy, usageWriter, Finance, identityResolver,
+                privacy, Options.Create(new AssistantOptions()), clock);
+        }
+    }
+
+    private sealed class CountingFinanceRepository(
+        AssistantFinancialOperation operation,
+        AssistantPlatformKeyDailyQuota platformQuota,
+        AssistantOwnKeyDailyQuota ownQuota) : IAssistantFinanceRepository
+    {
+        public int PlatformQuotaReads { get; private set; }
+        public int OwnQuotaReads { get; private set; }
+
+        public Task LockAsync(AssistantFinancialBinding binding, Guid operationId, CancellationToken ct) => Task.CompletedTask;
+        public Task<AssistantFinancialOperation?> GetOperationAsync(AssistantFinancialBinding binding, Guid operationId, CancellationToken ct) =>
+            Task.FromResult<AssistantFinancialOperation?>(operation);
+        public Task<AssistantPlatformKeyDailyQuota?> GetPlatformQuotaAsync(Guid userId, Guid? organizationId, DateOnly dayUtc, CancellationToken ct)
+        {
+            PlatformQuotaReads++;
+            return Task.FromResult<AssistantPlatformKeyDailyQuota?>(platformQuota);
+        }
+        public Task<AssistantOwnKeyDailyQuota?> GetOwnQuotaAsync(Guid userId, DateOnly dayUtc, CancellationToken ct)
+        {
+            OwnQuotaReads++;
+            return Task.FromResult<AssistantOwnKeyDailyQuota?>(ownQuota);
+        }
+        public Task<AssistantBudgetMonth?> GetLatestMonthAsync(Guid organizationId, DateTime nowUtc, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
+        public Task<AssistantBudgetMonth?> GetMonthAsync(Guid monthId, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
+        public Task<decimal> GetCommittedAndReservedAmountAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct) => Task.FromResult(0m);
+        public Task<decimal> GetCommittedCostAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct) => Task.FromResult(0m);
+        public Task<IReadOnlyList<AssistantFinancialCall>> ListCallsAsync(Guid operationId, CancellationToken ct) => Task.FromResult<IReadOnlyList<AssistantFinancialCall>>([]);
+        public void Add(AssistantFinancialOperation value) { }
+        public void Add(AssistantPlatformKeyDailyQuota quota) { }
+        public void Add(AssistantOwnKeyDailyQuota quota) { }
+        public void Add(AssistantBudgetMonth month) { }
+        public void Add(AssistantFinancialCall call) { }
+        public void Add(AssistantUsageFact fact) { }
+    }
+
+    private sealed class StubTurnRepository(AssistantTurn turn, AssistantTurnWork work, AssistantConversation conversation, DateTime nowUtc) : IAssistantTurnRepository
+    {
+        public string? SavedSnapshotJson { get; private set; }
+
+        public Task<IReadOnlyList<AssistantTurnDiscovery>> ListReadyAsync(DateTime now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<AssistantTurnWork?> GetWorkAsync(Guid turnId, bool forUpdate, CancellationToken ct) => Task.FromResult<AssistantTurnWork?>(turnId == work.Id ? work : null);
+        public Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct) => Task.FromResult<IAssistantTurn?>(turnId == turn.Id ? turn : null);
+        public Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => Task.FromResult<Guid?>(null);
+        public Task<IAssistantConversation?> GetConversationAsync(Guid owner, Access access, Guid id, uint? version, CancellationToken ct) => Task.FromResult<IAssistantConversation?>(conversation);
+        public Task<IReadOnlyList<AssistantHistoryMessageRow>> ListHistoryPrivacyAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => Task.FromResult<IReadOnlyList<AssistantHistoryMessageRow>>([]);
+        public Task<IReadOnlyList<AssistantMessageResponse>> ListMessagesAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct, IReadOnlyList<Guid>? messageIds = null) =>
+            Task.FromResult<IReadOnlyList<AssistantMessageResponse>>([new(turn.AssistantMessageId, AssistantMessageRole.Assistant, "Respuesta", AssistantMessageStatus.Generating, nowUtc, 0, [], [], null)]);
+        public Task<bool> ValidateAttachmentsAsync(Guid owner, Access access, Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct) => Task.FromResult(true);
+        public Task BindAttachmentsAsync(Guid owner, Access access, Guid conversationId, Guid messageId, IReadOnlyList<Guid> ids, CancellationToken ct) => Task.CompletedTask;
+        public IAssistantTurn Add(Guid conversationId, Access access, DateTime now) => throw new NotSupportedException();
+        public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime now, IReadOnlyCollection<Guid>? subjects = null) => throw new NotSupportedException();
+        public void Add(AssistantTurnWork value) => throw new NotSupportedException();
+        public void Touch(IAssistantConversation value, DateTime now) => value.Touch(now);
+        public void TouchActivity(IAssistantConversation value, DateTime now) => value.Touch(now);
+        public Task CheckpointMessageAsync(Guid owner, Access access, IAssistantTurn value, string? text, string? status, CancellationToken ct) => Task.CompletedTask;
+        public Task FinishMessageStatusAsync(Guid owner, Access access, IAssistantTurn value, string status, CancellationToken ct) => Task.CompletedTask;
+        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, CancellationToken ct) => Task.CompletedTask;
+        public Task SetSnapshotAsync(Guid owner, Access access, Guid bindingId, string? snapshot, CancellationToken ct)
+        {
+            SavedSnapshotJson = snapshot;
+            return Task.CompletedTask;
+        }
+        public Task CancelConversationAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class StubDurableRepository(Guid bindingId, Guid conversationId, DateTime nowUtc) : IAssistantDurableRepository
+    {
+        private readonly AssistantDurableOperationRow _row = new(new("assistant.turn", bindingId, 200, null), conversationId, "hash", "/messages", "{}", null, 1, nowUtc);
+        public Task LockAsync(Guid owner, Access access, Guid key, Guid? conversation, CancellationToken ct) => Task.CompletedTask;
+        public Task<AssistantDurableOperationRow?> GetByKeyAsync(Guid owner, Access access, Guid key, CancellationToken ct) => Task.FromResult<AssistantDurableOperationRow?>(_row);
+        public Task<AssistantDurableOperationRow?> GetByIdAsync(Guid owner, Access access, Guid id, CancellationToken ct) => Task.FromResult<AssistantDurableOperationRow?>(id == bindingId ? _row : null);
+        public Entity Add(Guid owner, Access access, IdempotentRequest request, Guid conversation, IdempotentReference reference, string snapshot, string? quickKey, DateTime now, Guid[]? subjectUserIds = null) => throw new NotSupportedException();
+        public Task RemoveContentAsync(Guid owner, Access access, Guid conversation, CancellationToken ct) => Task.CompletedTask;
+        public Task StageFileCleanupAsync(Guid owner, Access access, Guid conversation, DateTime now, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class StubActor(Guid owner, Access access, Guid tenantId, TenantKind kind) : ICurrentUser, ITenantContext
+    {
+        public Guid? UserId => owner;
+        public Access? Access => access;
+        public Guid? TenantId => tenantId;
+        public TenantKind? TenantKind => kind;
+        public Guid RequiredTenantId => tenantId;
+    }
+
+    private sealed class StubIdentityReader(Guid owner) : IUserStatusReader
+    {
+        public Task<UserStatus?> GetStatusAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<UserStatus?>(userId == owner ? UserStatus.Active : null);
+        public Task<IReadOnlyCollection<Guid>> ListActiveAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyCollection<Guid>>([owner]);
+        public Task<Result<IReadOnlyList<UserDeletionStateRow>>> ListDeletionStatesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+            Task.FromResult(Result.Success<IReadOnlyList<UserDeletionStateRow>>(userIds.Select(id => new UserDeletionStateRow(id, false)).ToArray()));
+        public Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+            ListDeletionStatesAsync(userIds, cancellationToken);
+    }
+
+    private sealed class StubUserRepository(Guid owner) : IUserRepository
+    {
+        public Task<UserAccountRow?> GetByIdAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult<UserAccountRow?>(userId == owner ? new(owner, "Persona", "es-AR", "America/Argentina/Buenos_Aires", UserStatus.Active, false, null, null) : null);
+        public Task<Result> RequestDeletionAsync(Guid userId, string reason, DateTime requestedAtUtc, int graceDays, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> RequestDeletionByOperatorAsync(Guid userId, Guid operatorId, string reason, DateTime requestedAtUtc, int graceDays, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> CancelDeletionAsync(Guid userId, DateTime cancelledAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> CompleteDeletionAsync(Guid userId, DateTime deletedAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> SuspendAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<UserStatus>> ReactivateAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SetPlatformOperatorAsync(Guid userId, bool isOperator, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task InvitePlatformOperatorAsync(Guid userId, DateTime expiresAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> RenewOperatorInvitationAsync(Guid userId, DateTime expiresAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task RecordOperatorInvitationDeliveryAsync(Guid userId, Guid? outboxMessageId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> AcceptOperatorInvitationAsync(Guid userId, DateTime acceptedAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> DiscardOperatorInvitationAsync(Guid userId, DateTime discardedAtUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<UserAccountRow> CreateAsync(string? displayName, string culture, string timeZoneId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SetPrimaryEmailAsync(Guid userId, Email email, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SetPrimaryContactAsync(Guid userId, Email? email, PhoneNumber? phoneNumber, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<uint>> UpdateProfileAsync(Guid userId, string? firstName, string? lastName, string culture, string timeZoneId, uint expectedVersion, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task FillMissingProfileNamesAsync(Guid userId, string? firstName, string? lastName, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task RememberBusinessTenantAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class StubUserTenantAccessReader(Guid tenantId) : IUserTenantAccessReader
+    {
+        public Task<IReadOnlyList<UserTenantAccessRow>> ListForUserAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<UserTenantAccessRow>>([new(tenantId, TenantKind.Business, "Acme", "acme", TenantStatus.Active, MemberStatus.Active, null)]);
+    }
+
+    private sealed class StubTenantReader(Guid tenantId) : ITenantReader
+    {
+        public Task<TenantRow?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult<TenantRow?>(id == tenantId ? new(tenantId, TenantKind.Business, TenantStatus.Active, "Acme", "acme") : null);
+        public Task<IReadOnlyList<TenantRow>> ListActiveBusinessesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<TenantRow>> ListBusinessesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class StubLegalReader : ILegalReader
+    {
+        public Task<IReadOnlyList<PendingLegalDocumentResponse>> ListPendingAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PendingLegalDocumentResponse>>([]);
+        public Task<IReadOnlyList<LegalVersionRow>> ListVersionsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<PlatformLegalContentResponse>> ListContentsAsync(Guid documentId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<LegalDocumentRow?> FindCurrentAsync(LegalDocumentKind kind, string culture, DateTime nowUtc, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class StubLegalService : ILegalAcceptanceService
+    {
+        public Task<Result<IReadOnlyList<PendingLegalDocumentResponse>>> GetPendingAsync(CancellationToken ct) =>
+            Task.FromResult(Result.Success<IReadOnlyList<PendingLegalDocumentResponse>>([]));
+        public Task<Result> AcceptAsync(AcceptLegalRequest request, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class StubFeatureService : IFeatureService
+    {
+        public Task<bool> IsEnabledAsync(string key, CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<IReadOnlyList<string>> ListEnabledAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>(["assistant"]);
+    }
+
+    private sealed class StubNoticeReader : IAssistantNoticeReader
+    {
+        public string CurrentVersion => "v1";
+        public Task<bool> ExistsAsync(Guid ownerUserId, string noticeVersion, CancellationToken ct) => Task.FromResult(true);
+    }
+
+    private sealed class StubPermissionService(Guid tenantId) : IPermissionService
+    {
+        private readonly BusinessPermissions _permissions = new([Permissions.Assistant.Use], new Dictionary<Guid, IReadOnlyList<string>>(), [Permissions.Assistant.Use]) { TenantId = tenantId };
+        public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Assigned);
+        public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Organization);
+        public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) => Task.FromResult(_permissions.Organization);
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetPermissionsByCompanyAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions.ByCompany);
+        public Task<BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(_permissions);
+        public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission, CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<bool> HasCompanyPermissionAsync(BusinessPermissions granted, Guid companyId, string permission, CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<bool> HasCompanyRequirementAsync(Guid userId, Guid companyId, string permission, string? organizationPermission, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
+    private sealed class StubPlatformPermissionService : IPlatformPermissionService
+    {
+        public Task<IReadOnlyList<string>> GetPermissionsAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) => Task.FromResult(false);
+    }
+
+    private sealed class StubReadOnlyScope : IAssistantReadOnlyScope
+    {
+        public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work, CancellationToken ct) where TService : notnull =>
+            throw new NotSupportedException();
+    }
+}

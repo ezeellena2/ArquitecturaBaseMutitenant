@@ -230,12 +230,7 @@ internal sealed class AssistantTurnWriter(IAssistantTurnRepository turns, IAssis
         var operation = await finance.GetOperationAsync(Binding, id, ct) ?? throw new InvalidOperationException("The admitted operation is missing.");
         var calls = await finance.ListCallsAsync(id, ct);
         var cost = new Money(calls.Sum(row => row.Cost.Amount), operation.ReservedCost.Currency).Round(12);
-        var consumed = operation.Funding == AssistantKeyFunding.PlatformKey
-            ? (await finance.GetPlatformQuotaAsync(Owner, AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct))!.ConsumedQueries
-            : (await finance.GetOwnQuotaAsync(Owner, operation.DayUtc, ct))!.ConsumedQueries;
-        var reserved = operation.Funding == AssistantKeyFunding.PlatformKey
-            ? (await finance.GetPlatformQuotaAsync(Owner, AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct))!.ReservedQueries
-            : (await finance.GetOwnQuotaAsync(Owner, operation.DayUtc, ct))!.ReservedQueries;
+        var (consumed, reserved) = await ReadDailyQuotaAsync(operation, ct);
         var remaining = Math.Max(0, operation.DailyLimit - consumed - reserved);
         Money? monthlyUsed = operation.BudgetMonthId is { } monthId
             ? new Money(await finance.GetCommittedCostAsync(monthId, operation.Funding, ct), cost.Currency).Round(12) : null;
@@ -299,6 +294,20 @@ internal sealed class AssistantTurnWriter(IAssistantTurnRepository turns, IAssis
         }
         return (turn, work);
     }
+    private async Task<(int Consumed, int Reserved)> ReadDailyQuotaAsync(AssistantFinancialOperation operation, CancellationToken ct)
+    {
+        if (operation.Funding == AssistantKeyFunding.PlatformKey)
+        {
+            var quota = await finance.GetPlatformQuotaAsync(Owner, AssistantQuotaDayResolver.OrganizationOf(operation.Access, operation.ScopeTenantId), operation.DayUtc, ct)
+                ?? throw new InvalidOperationException("The admitted daily quota is missing.");
+            return (quota.ConsumedQueries, quota.ReservedQueries);
+        }
+
+        var own = await finance.GetOwnQuotaAsync(Owner, operation.DayUtc, ct)
+            ?? throw new InvalidOperationException("The admitted daily quota is missing.");
+        return (own.ConsumedQueries, own.ReservedQueries);
+    }
+
     private static void Append(IAssistantTurn turn, string kind, object data)
     {
         var events = AssistantTurnJson.Restore<List<AssistantTurnFrame>>(turn.EventsJson);

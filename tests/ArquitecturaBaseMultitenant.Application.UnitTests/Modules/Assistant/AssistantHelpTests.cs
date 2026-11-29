@@ -43,6 +43,15 @@ public sealed class AssistantHelpTests
     {
         using var provider = Provider();
         var reader = provider.GetRequiredService<IHelpArticleReader>();
+        var helpResources = reader.GetType().Assembly.GetManifestResourceNames()
+            .Where(name => name.StartsWith("AssistantHelp.", StringComparison.Ordinal))
+            .ToArray();
+        Assert.NotEmpty(helpResources);
+        Assert.All(helpResources, name =>
+        {
+            Assert.DoesNotContain('/', name);
+            Assert.DoesNotContain('\\', name);
+        });
         Assert.Contains(reader.Catalog, row => row.TopicKey == "business.roles");
         foreach (var metadata in reader.Catalog)
         {

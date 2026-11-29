@@ -229,7 +229,7 @@ public sealed class AssistantActionTurnTests
     {
         public Task<Result<IChatClient>> CreateAsync(CancellationToken cancellationToken) =>
             Task.FromResult(Result.Success<IChatClient>(new CapturingClient(seen, tools)));
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken cancellationToken) =>
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("Key validation is outside the action turn scenario.");
     }
 

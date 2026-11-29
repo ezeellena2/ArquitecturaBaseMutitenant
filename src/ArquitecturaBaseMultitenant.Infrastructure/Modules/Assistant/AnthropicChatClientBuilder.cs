@@ -26,29 +26,33 @@ internal sealed class AnthropicChatClientBuilder(IHttpClientFactory transports, 
         return Build(key, model, effort, maxOutputTokens, transports.CreateClient(TransportName), options.Value.ProviderTimeout);
     }
 
-    public Task<Result> ValidateDraftAsync(string key, string model, CancellationToken cancellationToken)
+    public Task<Result> ValidateDraftAsync(string key, string model, CancellationToken cancellationToken, AssistantEffort effort = AssistantEffort.Low)
     {
         context.RequireNoTransaction();
-        return ValidateDraftAsync(key, model, transports.CreateClient(TransportName), cancellationToken, options.Value.ProviderTimeout);
+        return ValidateDraftAsync(key, model, transports.CreateClient(TransportName), cancellationToken, options.Value.ProviderTimeout, effort);
     }
 
-    internal static async Task<Result> ValidateDraftAsync(string key, string model, HttpClient transport, CancellationToken cancellationToken, TimeSpan? timeout = null)
+    internal static async Task<Result> ValidateDraftAsync(string key, string model, HttpClient transport, CancellationToken cancellationToken,
+        TimeSpan? timeout = null, AssistantEffort effort = AssistantEffort.Low)
     {
         try
         {
-            using var client = Build(key, model, AssistantEffort.Low, AssistantTechnicalLimits.TitleMaxOutputTokens, transport, timeout);
+            using var client = Build(key, model, effort, AssistantTechnicalLimits.TitleMaxOutputTokens, transport, timeout);
             await client.GetResponseAsync([new ChatMessage(ChatRole.User, "Reply OK.")], cancellationToken: cancellationToken);
             return Result.Success();
         }
-        catch (AnthropicUnauthorizedException) { return AssistantErrors.SettingsKeyRejected; }
-        catch (AnthropicForbiddenException) { return AssistantErrors.SettingsKeyRejected; }
-        catch (AnthropicBadRequestException) { return AssistantErrors.SettingsKeyRejected; }
+        catch (HttpRequestException error) { return ClassifyValidationFailure(AssistantProviderFailureClassifier.Classify(error)); }
+        catch (AnthropicApiException error) { return ClassifyValidationFailure(AssistantProviderFailureClassifier.FromStatus(error.StatusCode)); }
         catch (AnthropicException) { return AssistantErrors.ProviderUnavailable; }
-        catch (HttpRequestException error) when (error.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.BadRequest)
-        { return AssistantErrors.SettingsKeyRejected; }
-        catch (HttpRequestException) { return AssistantErrors.ProviderUnavailable; }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return AssistantErrors.ProviderUnavailable; }
     }
+
+    private static Result ClassifyValidationFailure(string providerFailureCode) => providerFailureCode switch
+    {
+        AssistantErrors.ProviderCredentialRejectedCode => AssistantErrors.SettingsKeyRejected,
+        AssistantErrors.ProviderModelRejectedCode => AssistantErrors.ProviderModelRejected,
+        _ => AssistantErrors.ProviderUnavailable,
+    };
 
     internal static IChatClient Build(string key, string model, AssistantEffort effort, int maxOutputTokens, HttpClient transport, TimeSpan? timeout = null)
     {

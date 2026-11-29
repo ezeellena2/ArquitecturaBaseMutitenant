@@ -266,6 +266,6 @@ public sealed class AssistantDurableAuthorizationTests(ApiFactory factory)
     {
         internal int Calls { get; private set; }
         public Task<Result<IChatClient>> CreateAsync(CancellationToken ct) { Calls++; return Task.FromResult(Result.Failure<IChatClient>(ContractErrors.NotImplemented)); }
-        public Task<Result> ValidateKeyAsync(string key, CancellationToken ct) { Calls++; return Task.FromResult(Result.Failure(ContractErrors.NotImplemented)); }
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken ct) { Calls++; return Task.FromResult(Result.Failure(ContractErrors.NotImplemented)); }
     }
 }
