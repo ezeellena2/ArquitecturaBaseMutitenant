@@ -154,6 +154,7 @@ const REGLAS = [
   { repo: 'front', ficha: 'accesibilidad', patrones: ['src/**/*.tsx'], controla: null },
   { repo: 'front', ficha: 'accesos-y-permisos', patrones: ['src/app/**', 'src/auth/**', 'src/tenancy/**', 'src/areas/**', 'src/modules/**', 'src/**/*ermission*'], controla: null },
   { repo: 'front', ficha: 'datos-y-api', patrones: ['src/**/api/**', 'src/**/api.ts', 'src/**/hooks/**', 'src/**/use*.ts', 'src/**/use*.tsx'], controla: null },
+  { repo: 'front', ficha: 'duplicacion', patrones: ['src/**/*.ts', 'src/**/*.tsx'], controla: 'duplicate-code.test.ts (las copias exactas de 100 tokens y su línea base); las copias con otros nombres las mira el revisor de Arquitectura' },
   { repo: 'front', ficha: 'errores', patrones: ['src/**/*.ts', 'src/**/*.tsx'], controla: null },
   { repo: 'front', ficha: 'estructura-y-features', patrones: ['src/areas/**', 'src/modules/**', 'src/shared/**', 'src/app/**'], controla: null },
   { repo: 'front', ficha: 'formatos', patrones: ['src/**/*.tsx', 'src/shared/format/**'], controla: null },
