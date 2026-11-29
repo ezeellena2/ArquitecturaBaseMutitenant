@@ -157,7 +157,7 @@ public sealed class OutboxMigrationTests
         {
             await migrator.MigrateAsync(BeforeRotation, ct);
             // Como el corte: pg_index lo marca inválido, que solo puede tocar el superusuario.
-            await using (var superuser = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = "appdb" }.ConnectionString))
+            await using (var superuser = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = isolated.DatabaseName }.ConnectionString))
             {
                 await superuser.OpenAsync(ct);
                 await using var cut = new NpgsqlCommand($"""{createRotation} UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'platform."{invalid}"'::regclass;""", superuser);

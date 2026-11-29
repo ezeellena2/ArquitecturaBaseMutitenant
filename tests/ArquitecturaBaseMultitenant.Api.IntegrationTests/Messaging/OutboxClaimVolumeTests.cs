@@ -213,7 +213,7 @@ public sealed class OutboxClaimVolumeTests
     /// </summary>
     private static async Task<ApplicationDbContext> ExplainingContextAsync(ApiFactory isolated, List<string> plans)
     {
-        var superuser = new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = "appdb" }.ConnectionString;
+        var superuser = new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = isolated.DatabaseName }.ConnectionString;
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(superuser);
         options.UseOpenIddict<Guid>();
         var context = new ApplicationDbContext(options.Options, new TenantContext());

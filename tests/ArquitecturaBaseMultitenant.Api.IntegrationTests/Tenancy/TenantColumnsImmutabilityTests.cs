@@ -84,7 +84,7 @@ public sealed class TenantColumnsImmutabilityTests(ApiFactory factory)
 
         var privilegedConnectionString = new NpgsqlConnectionStringBuilder(factory.BootstrapConnectionString)
         {
-            Database = "appdb",
+            Database = factory.DatabaseName,
         }.ConnectionString;
         await using var privileged = new NpgsqlConnection(privilegedConnectionString);
         await privileged.OpenAsync(cancellationToken);

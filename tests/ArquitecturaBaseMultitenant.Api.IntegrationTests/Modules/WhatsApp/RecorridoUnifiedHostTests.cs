@@ -28,8 +28,10 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>El host privado comparte PG externo real, correo pickup, sesión antigua y servicios WhatsApp.</summary>
-public sealed class RecorridoUnifiedHostTests(ApiFactory postgres) : IClassFixture<ApiFactory>
+public sealed class RecorridoUnifiedHostTests(OwnServerFixture server) : IClassFixture<OwnServerFixture>
 {
+    // Como el recorrido, corre el bootstrap sobre la base appdb de un servidor: necesita uno propio.
+    private readonly ApiFactory postgres = server.Factory;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly Uri Redirect = new("https://localtest.me:5174/auth/callback");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

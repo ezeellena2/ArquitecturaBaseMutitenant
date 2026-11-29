@@ -531,6 +531,7 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
         await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, null, Ct);
         await using var command = new NpgsqlCommand("""
             SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
                 AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(@key, 0))
             """, connection);
         command.Parameters.AddWithValue("key", key);

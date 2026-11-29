@@ -7,11 +7,13 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
 
 /// <summary>
 /// Comprueba creación de base, esquemas y collation ICU es-AR. Exige separar el dueño de la base del rol
-/// limitado que ejecuta la aplicación.
+/// limitado que ejecuta la aplicación. Cambia roles del servidor y crea bases con nombre fijo: usa un PostgreSQL propio.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class BootstrapTests(ApiFactory factory)
+public sealed class BootstrapTests(OwnServerFixture server) : IClassFixture<OwnServerFixture>
 {
+    private readonly ApiFactory factory = server.Factory;
+
     [Fact]
     public async Task Database_is_created_with_icu_es_ar_and_five_schemas()
     {

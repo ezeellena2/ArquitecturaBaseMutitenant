@@ -12,21 +12,36 @@ using Testcontainers.PostgreSql;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 
 /// <summary>
-/// Hospeda la API de integración sobre un PostgreSQL aislado de Testcontainers y el Redis compartido de la corrida.
-/// Prepara roles, esquema de aislamiento y correo pickup para probar HTTP, persistencia y RLS sin usar Development.
+/// Hospeda la API de integración sobre su propia base, copiada de la plantilla del PostgreSQL compartido de la corrida
+/// (<see cref="SharedPostgres"/>), y el Redis compartido. La base ya trae roles, migraciones y esquema de aislamiento; la
+/// fábrica suma el correo pickup para probar HTTP, persistencia y RLS sin usar Development.
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer? _postgres;
     private readonly IsolatedDatabaseConnections? _external;
-    private readonly string _ownerPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-    private readonly string _runtimePassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    private readonly string _ownerPassword = SharedPostgres.OwnerPassword;
+    private readonly string _runtimePassword = SharedPostgres.RuntimePassword;
     private readonly string _pickupDirectory = Path.Combine(Path.GetFullPath(Path.GetTempPath()),
         $"mt-tests-{Guid.NewGuid():N}");
+    private string? _sharedDatabase;
 
     public ApiFactory()
     {
-        _postgres = new PostgreSqlBuilder("postgres:18.3").WithDatabase("postgres").Build();
+        ClientOptions.BaseAddress = new Uri("https://localhost");
+    }
+
+    /// <summary>
+    /// Con un PostgreSQL propio y su base <c>appdb</c>, para la prueba que cambia los roles del servidor, crea bases con
+    /// nombre fijo o corre el bootstrap sobre una base externa: en el compartido tocaría a las fábricas que corren a la vez.
+    /// Como fixture de clase va envuelta en <see cref="OwnServerFixture"/>.
+    /// </summary>
+    public static ApiFactory WithOwnServer() =>
+        new(new PostgreSqlBuilder("postgres:18.3").WithDatabase("postgres").Build());
+
+    private ApiFactory(PostgreSqlContainer postgres)
+    {
+        _postgres = postgres;
         ClientOptions.BaseAddress = new Uri("https://localhost");
     }
 
@@ -40,10 +55,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         ClientOptions.BaseAddress = new Uri("https://localhost");
     }
 
-    public string BootstrapConnectionString => _external?.Bootstrap ?? new NpgsqlConnectionStringBuilder(_postgres!.GetConnectionString())
+    public string BootstrapConnectionString => _external?.Bootstrap ?? new NpgsqlConnectionStringBuilder(ServerConnectionString)
     {
         Database = "postgres",
     }.ConnectionString;
+
+    /// <summary>
+    /// La base de esta fábrica: <c>appdb</c> en un servidor propio o externo, y su copia de la plantilla en el compartido.
+    /// Una conexión de superusuario a la base de la prueba sale de <see cref="BootstrapConnectionString"/> con este nombre.
+    /// </summary>
+    public string DatabaseName => _external is not null || _postgres is not null
+        ? "appdb"
+        : _sharedDatabase ?? throw new InvalidOperationException("InitializeAsync creates the factory database.");
 
     public string AdminConnectionString => _external?.Admin ?? RoleConnectionString("mt_owner", _ownerPassword);
 
@@ -64,6 +87,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async ValueTask InitializeDatabaseAsync(CancellationToken ct)
     {
+        if (_external is null && _postgres is null)
+        {
+            _sharedDatabase ??= await SharedPostgres.CreateDatabaseAsync(ct);
+            return;
+        }
+
         if (_postgres is not null) await _postgres.StartAsync(ct);
         await DatabaseBootstrapExtensions.BootstrapAsync(
             BootstrapConnectionString,
@@ -84,6 +113,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             await base.DisposeAsync();
             if (_postgres is not null) await _postgres.DisposeAsync();
+            if (_sharedDatabase is not null) await SharedPostgres.DropDatabaseAsync(_sharedDatabase);
         }
         finally
         {
@@ -139,10 +169,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                     parts.ApplicationParts.Add(new TestControllerApplicationPart())));
     }
 
+    private string ServerConnectionString => _postgres?.GetConnectionString() ?? SharedPostgres.ServerConnectionString;
+
     private string RoleConnectionString(string role, string password) =>
-        new NpgsqlConnectionStringBuilder(_postgres!.GetConnectionString())
+        new NpgsqlConnectionStringBuilder(ServerConnectionString)
         {
-            Database = "appdb",
+            Database = DatabaseName,
             Username = role,
             Password = password,
         }.ConnectionString;

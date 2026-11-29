@@ -108,6 +108,7 @@ internal static class FormsTestData
         {
             await using var command = new NpgsqlCommand("""
                 SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
                 AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(@key, 0)
                 """, connection);
             command.Parameters.AddWithValue("key", key);

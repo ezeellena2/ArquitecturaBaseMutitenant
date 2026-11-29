@@ -107,7 +107,9 @@ public sealed class OutboxDeletionRaceTests(ApiFactory factory) : IClassFixture<
         {
             if (completing.IsCompleted) return;
             await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%OutboxMessages%')";
+            // El servidor es compartido: solo cuenta la espera en la base de esta fábrica.
+            command.CommandText = "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = @database AND wait_event_type = 'Lock' AND query LIKE '%OutboxMessages%')";
+            command.Parameters.AddWithValue("database", factory.DatabaseName);
             if ((bool)(await command.ExecuteScalarAsync(Ct))!) return;
             await Task.Delay(10, Ct);
         }
