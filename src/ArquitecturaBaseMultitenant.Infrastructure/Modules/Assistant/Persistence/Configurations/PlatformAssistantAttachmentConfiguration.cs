@@ -10,6 +10,7 @@ internal sealed class PlatformAssistantAttachmentConfiguration : IEntityTypeConf
 {
     public void Configure(EntityTypeBuilder<PlatformAssistantAttachment> builder)
     {
+        builder.HasBaseType((Type?)null);
         builder.ToTable("PlatformAssistantAttachments", Schemas.Platform);
         builder.HasKey(value => value.Id);
         builder.Property(value => value.FileName).HasMaxLength(TextLimits.Description).IsRequired();

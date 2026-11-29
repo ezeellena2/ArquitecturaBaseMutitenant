@@ -41,7 +41,8 @@ public sealed class InstalledAssistantPersistenceModelTests
         Assert.DoesNotContain(entities, value => value.ClrType.IsAbstract && value.ClrType.Namespace == typeof(AssistantErrors).Namespace);
         foreach (var type in new[] { typeof(AssistantConversation), typeof(PlatformAssistantConversation),
             typeof(AssistantMessage), typeof(PlatformAssistantMessage), typeof(AssistantTurn), typeof(PlatformAssistantTurn),
-            typeof(AssistantDurableOperation), typeof(PlatformAssistantDurableOperation) })
+            typeof(AssistantDurableOperation), typeof(PlatformAssistantDurableOperation),
+            typeof(AssistantAttachment), typeof(PlatformAssistantAttachment) })
         {
             var entity = Assert.Single(entities, value => value.ClrType == type);
             Assert.Null(entity.BaseType);

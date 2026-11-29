@@ -10,6 +10,7 @@ internal sealed class AssistantAttachmentConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<AssistantAttachment> builder)
     {
+        builder.HasBaseType((Type?)null);
         builder.ToTable("AssistantAttachments", Schemas.Tenant);
         builder.HasKey(value => new { value.TenantId, value.Id });
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId).OnDelete(DeleteBehavior.Restrict);

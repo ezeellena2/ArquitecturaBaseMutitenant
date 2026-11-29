@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Domain.Assistant;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,12 +12,7 @@ internal sealed class PlatformAssistantUsageDailyConfiguration : IEntityTypeConf
         builder.ToTable("PlatformAssistantUsageDaily", Schemas.Platform);
         builder.HasKey(value => value.Id);
         builder.HasIndex(value => new { value.UserId, value.Day }).IsUnique();
-        builder.OwnsOne(value => value.Cost, money =>
-        {
-            money.Property(value => value.Amount).HasColumnName("CostAmount").HasPrecision(24, 12);
-            money.Property(value => value.Currency).HasColumnName("CostCurrency").HasMaxLength(CurrencyCode.Length)
-                .HasConversion(value => value.Value, value => CurrencyCode.Create(value).Value);
-        });
+        builder.OwnsOne(value => value.Cost, money => AssistantFinancialMapping.Money(money, "Cost"));
         builder.Navigation(value => value.Cost).IsRequired();
     }
 }

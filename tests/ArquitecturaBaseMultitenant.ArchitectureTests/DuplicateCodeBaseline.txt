@@ -2,8 +2,3 @@
 # Una línea por par de archivos: archivo | archivo | tokens copiados entre los dos. Solo baja (docs/rules/duplicacion.md).
 src/ArquitecturaBaseMultitenant.Api/Modules/Assistant/AssistantUploadSlotAttribute.cs | src/ArquitecturaBaseMultitenant.Api/Modules/Forms/FormCatalogFileSlotAttribute.cs | 112
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/CreateFormCatalogRequestValidator.cs | src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Validation/UpdateFormCatalogRequestValidator.cs | 172
-src/ArquitecturaBaseMultitenant.Domain/Assistant/AssistantAttachment.cs | src/ArquitecturaBaseMultitenant.Domain/Assistant/PlatformAssistantAttachment.cs | 132
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Configurations/AssistantDurableOperationConfiguration.cs | src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Configurations/PlatformAssistantDurableOperationConfiguration.cs | 120
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Configurations/AssistantMessageConfiguration.cs | src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Configurations/PlatformAssistantMessageConfiguration.cs | 166
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Configurations/AssistantUsageDailyConfiguration.cs | src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Configurations/PlatformAssistantUsageDailyConfiguration.cs | 113
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/PlatformAssistantTurnStore.cs | src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/TenantAssistantTurnStore.cs | 441
