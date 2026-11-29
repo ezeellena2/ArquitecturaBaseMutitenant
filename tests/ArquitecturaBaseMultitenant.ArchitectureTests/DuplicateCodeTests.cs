@@ -15,7 +15,10 @@ public sealed class DuplicateCodeTests
     /// <summary>Tokens seguidos iguales desde los que un bloque cuenta como copia: unas diez líneas de C#.</summary>
     private const int MinimumTokens = 100;
 
-    /// <summary>Lo que sumaba la línea base el día que nació el detector (2026-11-29): 30 pares. Solo baja.</summary>
+    /// <summary>
+    /// El techo de la línea base. Nació en 4687 tokens (30 pares, 2026-11-29) y baja a la suma nueva en el mismo commit
+    /// que saca una copia. Nunca sube.
+    /// </summary>
     private const int BaselineCeiling = 4687;
 
     private const ulong HashBase = 1_000_003;

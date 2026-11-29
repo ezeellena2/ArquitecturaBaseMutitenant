@@ -20,11 +20,11 @@
   - token por token, con Roslyn, sin contar espacios, comentarios, usings, atributos ni el namespace;
   - copias exactas de **100 tokens seguidos** (unas diez líneas), entre dos archivos o dentro de uno.
 - **Cuando falla:** el mensaje nombra los dos tramos (`archivo:desde-hasta`). Se saca lo común a una pieza y los dos lugares la llaman.
-- **La línea base:** `DuplicateCodeBaseline.txt`, al lado del test, lista las 30 copias que había el 2026-11-29, una línea por par de archivos (`archivo | archivo | tokens`), y **solo baja**:
+- **La línea base:** `DuplicateCodeBaseline.txt`, al lado del test, lista las copias que había cuando nació el detector (30, el 2026-11-29) y todavía no se sacaron, una línea por par de archivos (`archivo | archivo | tokens`), y **solo baja**:
   - si arreglás una copia, el test te dice en qué número dejar su línea, o que la borres, en el mismo commit;
   - si una copia de la lista crece, falla;
   - si movés o renombrás un archivo de la lista, se cambia su ruta en la misma línea: no es una copia nueva;
-  - `Baseline_only_shrinks` frena que la suma pase del techo del día que nació (4687 tokens).
+  - `Baseline_only_shrinks` frena que la suma pase del techo (`BaselineCeiling`), que baja a la suma nueva en el mismo commit que saca una copia.
 - **Los tests (`tests/`) no entran:** cada test repite su preparación para leerse solo.
 
 ## Prohibido
