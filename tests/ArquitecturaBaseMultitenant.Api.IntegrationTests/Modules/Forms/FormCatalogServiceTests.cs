@@ -1,11 +1,19 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -55,6 +63,95 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         Assert.Null(rows.Single(row => row.Id == members.Id).OptionsCount);
         Assert.Equal(new FormCatalogFilterCountsResponse(4, 3), Value(await RunAsync(tenantId, service => service.GetFilterCountsAsync(ct))));
         Assert.NotNull(Value(await RunAsync(tenantId, service => service.GetAsync(members.Id, ct))).Filters);
+    }
+
+    [Fact]
+    public async Task Sorting_by_status_groups_all_unusable_sources_together_and_matches_unusable_reason()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Orden por estado");
+        using var http = client;
+        var sampleMemberId = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana Muestra", ct);
+        var keptRoleId = await CreateRoleAsync(tenantId, "Operador", ct);
+        var removedRoleId = await CreateRoleAsync(tenantId, "Vendedor", ct);
+        var keptCompanyId = await OrganizationJourney.CreateCompanyAsync(client, "Casa Central", ct);
+        var removedCompanyId = await OrganizationJourney.CreateCompanyAsync(client, "Sucursal Vieja", ct);
+
+        FormCatalogFiltersInput MemberFilters(params FormCatalogConditionInput[] conditions) =>
+            new(MembersCatalogSource.Version, conditions, true, null, null);
+        FormCatalogFiltersInput ContactFilters() =>
+            new(ContactsCatalogSource.Version, [], true, null, null);
+
+        var activeManual = await CreateManualAsync(tenantId, "A · Activo manual", [("A", "Uno")], ct);
+        var activeMembers = Value(await RunAsync(tenantId, service => service.CreateAsync(new CreateFormCatalogRequest(
+            "B · Activo miembros", null, FormCatalogSource.Members, null, null,
+            MemberFilters(
+                new(MembersCatalogSource.Role, FormCatalogOperators.HasAny, [keptRoleId.ToString("D")]),
+                new(MembersCatalogSource.Company, FormCatalogOperators.HasAny, [keptCompanyId.ToString("D")])),
+            sampleMemberId, null), ct))).Catalog;
+        var emptyManual = await CreateManualAsync(tenantId, "C · Manual vacío", [], ct);
+        var roleMissing = Value(await RunAsync(tenantId, service => service.CreateAsync(new CreateFormCatalogRequest(
+            "D · Rol borrado", null, FormCatalogSource.Members, null, null,
+            MemberFilters(new FormCatalogConditionInput(MembersCatalogSource.Role, FormCatalogOperators.HasAny, [removedRoleId.ToString("D")])),
+            sampleMemberId, null), ct))).Catalog;
+        var companyMissing = Value(await RunAsync(tenantId, service => service.CreateAsync(new CreateFormCatalogRequest(
+            "E · Empresa borrada", null, FormCatalogSource.Members, null, null,
+            MemberFilters(new FormCatalogConditionInput(MembersCatalogSource.Company, FormCatalogOperators.HasAny, [removedCompanyId.ToString("D")])),
+            sampleMemberId, null), ct))).Catalog;
+        var outdatedMembers = Value(await RunAsync(tenantId, service => service.CreateAsync(new CreateFormCatalogRequest(
+            "F · Versión vieja", null, FormCatalogSource.Members, null, null, MemberFilters(), null, null), ct))).Catalog;
+        var contactsNoChannel = Value(await RunAsync(tenantId, service => service.CreateAsync(new CreateFormCatalogRequest(
+            "G · Contactos", null, FormCatalogSource.Contacts, null, null, ContactFilters(), null, null), ct))).Catalog;
+        var inactiveWithMissingRole = Value(await RunAsync(tenantId, service => service.CreateAsync(new CreateFormCatalogRequest(
+            "H · De baja", null, FormCatalogSource.Members, null, null,
+            MemberFilters(new FormCatalogConditionInput(MembersCatalogSource.Role, FormCatalogOperators.HasAny, [removedRoleId.ToString("D")])),
+            sampleMemberId, null), ct))).Catalog;
+        Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(inactiveWithMissingRole) with { IsActive = false }, ct)));
+
+        await ExecuteSqlAsync(tenantId, """DELETE FROM tenant."Roles" WHERE "Id" = @id""", removedRoleId, ct);
+        await ExecuteSqlAsync(tenantId, """DELETE FROM tenant."RoleAssignments" WHERE "CompanyId" = @id""", removedCompanyId, ct);
+        await ExecuteSqlAsync(tenantId, """DELETE FROM tenant."CompanyMemberships" WHERE "CompanyId" = @id""", removedCompanyId, ct);
+        await ExecuteSqlAsync(tenantId, """DELETE FROM tenant."Companies" WHERE "Id" = @id""", removedCompanyId, ct);
+        await ExecuteSqlAsync(tenantId,
+            """UPDATE tenant."FormCatalogs" SET "Filters" = jsonb_set("Filters", '{sourceVersion}', '0'::jsonb) WHERE "Id" = @id""",
+            outdatedMembers.Id, ct);
+
+        static int ExpectedBucket(FormCatalogRow row) => !row.IsActive ? 2 : row.UnusableReason is null ? 0 : 1;
+
+        var ascending = Value(await AsBusinessAsync(ownerId, tenantId,
+            service => service.ListAsync(new ListFormCatalogsRequest { Sort = "status" }, ct))).Items;
+        Assert.Equal(
+            [activeManual.Id, activeMembers.Id, emptyManual.Id, roleMissing.Id, companyMissing.Id, outdatedMembers.Id, contactsNoChannel.Id, inactiveWithMissingRole.Id],
+            ascending.Select(row => row.Id));
+        Assert.Equal([0, 0, 1, 1, 1, 1, 1, 2], ascending.Select(ExpectedBucket));
+        Assert.Equal(FormCatalogUnusableReason.NoActiveOptions, ascending.Single(row => row.Id == emptyManual.Id).UnusableReason);
+        Assert.Equal(FormCatalogUnusableReason.RoleMissing, ascending.Single(row => row.Id == roleMissing.Id).UnusableReason);
+        Assert.Equal(FormCatalogUnusableReason.CompanyMissing, ascending.Single(row => row.Id == companyMissing.Id).UnusableReason);
+        Assert.Equal(FormCatalogUnusableReason.SourceOutdated, ascending.Single(row => row.Id == outdatedMembers.Id).UnusableReason);
+        Assert.Equal(FormCatalogUnusableReason.ChannelUnavailable, ascending.Single(row => row.Id == contactsNoChannel.Id).UnusableReason);
+        Assert.Null(ascending.Single(row => row.Id == inactiveWithMissingRole.Id).UnusableReason);
+
+        var descending = Value(await AsBusinessAsync(ownerId, tenantId,
+            service => service.ListAsync(new ListFormCatalogsRequest { Sort = "-status" }, ct))).Items;
+        Assert.Equal(
+            [inactiveWithMissingRole.Id, emptyManual.Id, roleMissing.Id, companyMissing.Id, outdatedMembers.Id, contactsNoChannel.Id, activeManual.Id, activeMembers.Id],
+            descending.Select(row => row.Id));
+        Assert.Equal([2, 1, 1, 1, 1, 1, 0, 0], descending.Select(ExpectedBucket));
+
+        // Al prender WhatsApp, el de contactos pasa al grupo de activos usables; si su fuente queda vieja, vuelve al grupo de no usables.
+        await WhatsAppAttentionJourney.EnableAsync(factory, tenantId, ct);
+        var withWhatsApp = Value(await AsBusinessAsync(ownerId, tenantId,
+            service => service.ListAsync(new ListFormCatalogsRequest { Sort = "status" }, ct))).Items;
+        Assert.Equal([activeManual.Id, activeMembers.Id, contactsNoChannel.Id], withWhatsApp.Take(3).Select(row => row.Id));
+        Assert.Equal([0, 0, 0, 1, 1, 1, 1, 2], withWhatsApp.Select(ExpectedBucket));
+
+        await ExecuteSqlAsync(tenantId,
+            """UPDATE tenant."FormCatalogs" SET "Filters" = jsonb_set("Filters", '{sourceVersion}', '0'::jsonb) WHERE "Id" = @id""",
+            contactsNoChannel.Id, ct);
+        var contactsOutdated = Value(await AsBusinessAsync(ownerId, tenantId,
+            service => service.ListAsync(new ListFormCatalogsRequest { Sort = "status" }, ct))).Items;
+        Assert.Equal(FormCatalogUnusableReason.SourceOutdated, contactsOutdated.Single(row => row.Id == contactsNoChannel.Id).UnusableReason);
+        Assert.Equal([0, 0, 1, 1, 1, 1, 1, 2], contactsOutdated.Select(ExpectedBucket));
     }
 
     [Fact]
@@ -223,6 +320,57 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         }, ct));
         Assert.Equal(["deleteItems.0"], Assert.IsType<ValidationError>(foreign.Error).Errors.Keys);
         Assert.Equal(FormCatalogErrors.ItemNotFoundCode, foreign.Error.Code);
+    }
+
+    [Fact]
+    public async Task Deleting_audits_only_the_deleted_option_and_moving_with_new_and_edited_items_keeps_contiguous_positions()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tenantId = await OrganizationAsync(ct);
+        var catalog = await CreateManualAsync(tenantId, "Turnos", [("A", "Uno"), ("B", "Dos"), ("C", "Tres"), ("D", "Cuatro")], ct);
+        var items = await ItemsAsync(tenantId, catalog.Id, ct);
+
+        // Borrar la primera cierra los huecos sin auditar el corrimiento de posición de las demás.
+        var auditsBeforeDelete = await CountAllItemAuditsAsync(tenantId, ct);
+        var deleted = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
+        {
+            DeleteItems = [items[0].Id],
+        }, ct)));
+        Assert.Equal(auditsBeforeDelete + 1, await CountAllItemAuditsAsync(tenantId, ct));
+        var afterDelete = await ItemsAsync(tenantId, catalog.Id, ct);
+        Assert.Equal([("B", 0), ("C", 1), ("D", 2)], afterDelete.Select(item => (item.Code, item.Position)));
+
+        // Mover junto con un alta y una edición: D baja al lugar de la nueva E, B baja detrás de C y C se edita.
+        var auditsBeforeMove = await CountAllItemAuditsAsync(tenantId, ct);
+        var moved = Value(await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
+        {
+            Version = deleted.Version,
+            Items =
+            [
+                new FormCatalogItemInput(afterDelete[1].Id, null, "C", "Tres editado", null, null, true),
+                new FormCatalogItemInput(null, "nE", "E", "Cinco", null, null, true),
+            ],
+            Moves =
+            [
+                new FormCatalogMoveInput(afterDelete[2].Id, FormCatalogMoveDirection.Down),
+                new FormCatalogMoveInput(afterDelete[0].Id, FormCatalogMoveDirection.Down),
+            ],
+        }, ct)));
+        var afterMove = await ItemsAsync(tenantId, catalog.Id, ct);
+        Assert.Equal([("C", 0), ("B", 1), ("E", 2), ("D", 3)], afterMove.Select(item => (item.Code, item.Position)));
+        Assert.Equal("Tres editado", afterMove[0].Text);
+        // Solo la edición de C y el alta de E dejan entrada en la auditoría; los cambios de posición no.
+        Assert.Equal(auditsBeforeMove + 2, await CountAllItemAuditsAsync(tenantId, ct));
+
+        // Si en un mismo guardado se mueve una opción y otra repite su código, el error informa la posición ya movida.
+        var duplicateAfterMove = await RunAsync(tenantId, service => service.UpdateAsync(Update(catalog) with
+        {
+            Version = moved.Version,
+            Items = [new FormCatalogItemInput(null, "nDup", "B", "Duplicado", null, null, true)],
+            Moves = [new FormCatalogMoveInput(afterMove[1].Id, FormCatalogMoveDirection.Up)],
+        }, ct));
+        Assert.Equal(FormCatalogErrors.DuplicateCodeCode, duplicateAfterMove.Error.Code);
+        Assert.Equal(1, duplicateAfterMove.Error.Metadata!["n"]);
     }
 
     /// <summary>
@@ -740,6 +888,37 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         }
     }
 
+    private async Task<long> CountAllItemAuditsAsync(Guid tenantId, CancellationToken ct)
+    {
+        await using var admin = await AdminAsync(tenantId, ct);
+        await using var command = new NpgsqlCommand(
+            """SELECT count(*) FROM tenant."AuditEntries" WHERE "EntityType" = 'FormCatalogItem'""", admin);
+        return (long)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    private async Task<Guid> CreateRoleAsync(Guid tenantId, string name, CancellationToken ct)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var role = Role.Create(name, null, RoleScope.Organization, null, [Permissions.Forms.CatalogsRead]).Value;
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().Add(role);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, ct);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        return role.Id;
+    }
+
+    private async Task ExecuteSqlAsync(Guid tenantId, string sql, Guid id, CancellationToken ct)
+    {
+        await using var admin = await AdminAsync(tenantId, ct);
+        await using var command = new NpgsqlCommand(sql, admin);
+        command.Parameters.AddWithValue("id", id);
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
     private async Task<long> CountItemAuditsAsync(Guid tenantId, IEnumerable<Guid> itemIds, CancellationToken ct)
     {
         await using var admin = await AdminAsync(tenantId, ct);
@@ -779,6 +958,16 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await run(services.GetRequiredService<IFormCatalogService>());
+    }
+
+    private async Task<T> AsBusinessAsync<T>(Guid ownerUserId, Guid tenantId, Func<IFormCatalogService, Task<T>> run)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var actor = services.GetRequiredService<IExecutionActorScope>().Enter(new ExecutionActor(ownerUserId, Access.Business, tenantId,
+            "es-AR", "America/Argentina/Buenos_Aires")
+        { TenantKind = TenantKind.Business });
         return await run(services.GetRequiredService<IFormCatalogService>());
     }
 }

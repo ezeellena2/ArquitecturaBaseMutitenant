@@ -210,7 +210,8 @@ public sealed class FormCatalogActionSourceTests
 
         internal int ItemPages { get; private set; }
 
-        public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, CancellationToken ct) =>
+        public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable,
+            CancellationToken ct) =>
             Task.FromResult(new PagedResult<FormCatalogStoredRow>([_catalog], 1, request.PageSize, 1));
 
         public Task<FormCatalogStoredRow?> FindAsync(Guid catalogId, CancellationToken ct) =>

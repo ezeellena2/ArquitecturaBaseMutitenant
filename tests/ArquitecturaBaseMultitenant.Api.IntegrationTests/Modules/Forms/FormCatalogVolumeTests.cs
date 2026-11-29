@@ -65,6 +65,7 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         // Guardar una opción: escribe y audita solo esa, y sube la versión del catálogo.
         var itemId = found.GetProperty("items")[0].GetProperty("id").GetGuid();
         var auditsBefore = await ItemAuditsAsync(tenantId, catalog.Id);
+        uint version;
         capture.Clear();
         using (var saved = await client.PutAsJsonAsync($"{Catalogs}/{catalog.Id}", new
         {
@@ -76,11 +77,35 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         {
             var body = await saved.Content.ReadAsStringAsync(Ct);
             Assert.True(saved.StatusCode == HttpStatusCode.OK, body);
-            Assert.NotEqual(catalog.Version, JsonDocument.Parse(body).RootElement.GetProperty("version").GetUInt32());
+            version = JsonDocument.Parse(body).RootElement.GetProperty("version").GetUInt32();
+            Assert.NotEqual(catalog.Version, version);
         }
         Assert.Single(capture.Writes(), command => command.Sql.Contains("UPDATE tenant.\"FormCatalogItems\"", StringComparison.Ordinal));
         Assert.Equal(auditsBefore + 1, await ItemAuditsAsync(tenantId, catalog.Id));
         await AssertBoundedAsync(tenantId, capture.Reads(), "guardar una opción");
+
+        // Mover una opción en el medio: lee solo la movida y su vecina, actualiza solo dos filas y no ensucia la auditoría.
+        var middle = await ReadAsync(client, $"{Catalogs}/{catalog.Id}/items?status=All&page=51&pageSize=100");
+        var movedId = middle.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var allAuditsBeforeMove = await AllItemAuditsAsync(tenantId);
+        capture.Clear();
+        using (var moved = await client.PutAsJsonAsync($"{Catalogs}/{catalog.Id}", new
+        {
+            name = catalog.Name,
+            isActive = true,
+            version,
+            moves = new[] { new { itemId = movedId, direction = "Up" } },
+        }, Ct))
+        {
+            var body = await moved.Content.ReadAsStringAsync(Ct);
+            Assert.True(moved.StatusCode == HttpStatusCode.OK, body);
+            version = JsonDocument.Parse(body).RootElement.GetProperty("version").GetUInt32();
+        }
+        Assert.Equal(2, capture.Writes().Count(command => command.Sql.Contains("UPDATE tenant.\"FormCatalogItems\"", StringComparison.Ordinal)));
+        Assert.Equal(allAuditsBeforeMove, await AllItemAuditsAsync(tenantId));
+        await AssertBoundedAsync(tenantId, capture.Reads(), "mover una opción");
+        var afterMove = await ReadAsync(client, $"{Catalogs}/{catalog.Id}/items?status=All&page=50&pageSize=100");
+        Assert.Equal("C05001", afterMove.GetProperty("items")[99].GetProperty("code").GetString());
 
         // Exportar: todas, de a tandas.
         capture.Clear();
@@ -91,6 +116,26 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
         }
         Assert.True(capture.Reads().Count >= Options / LargestRead, "Exportar lee las opciones de a tandas.");
         await AssertBoundedAsync(tenantId, capture.Reads(), "exportar");
+
+        // Borrar la primera opción: cierra las posiciones contiguas y suma una sola entrada en la auditoría (el borrado).
+        var firstItemId = first.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var allAuditsBeforeDelete = await AllItemAuditsAsync(tenantId);
+        using (var deleted = await client.PutAsJsonAsync($"{Catalogs}/{catalog.Id}", new
+        {
+            name = catalog.Name,
+            isActive = true,
+            version,
+            deleteItems = new[] { firstItemId },
+        }, Ct))
+        {
+            var body = await deleted.Content.ReadAsStringAsync(Ct);
+            Assert.True(deleted.StatusCode == HttpStatusCode.OK, body);
+        }
+        Assert.Equal(allAuditsBeforeDelete + 1, await AllItemAuditsAsync(tenantId));
+        var afterDelete = await ReadAsync(client, $"{Catalogs}/{catalog.Id}/items?status=All");
+        Assert.Equal(Options - 1, afterDelete.GetProperty("totalCount").GetInt32());
+        Assert.Equal("C00002", afterDelete.GetProperty("items")[0].GetProperty("code").GetString());
+        Assert.Equal(0, afterDelete.GetProperty("items")[0].GetProperty("position").GetInt32());
     }
 
     /// <summary>
@@ -369,6 +414,21 @@ public sealed class FormCatalogVolumeTests(ApiFactory factory)
             """, connection);
         command.Parameters.AddWithValue("tenant", tenantId.ToString("D"));
         command.Parameters.AddWithValue("catalog", catalogId);
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        await reader.NextResultAsync(Ct);
+        await reader.ReadAsync(Ct);
+        return reader.GetInt64(0);
+    }
+
+    private async Task<long> AllItemAuditsAsync(Guid tenantId)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT set_config('app.tenant_id', @tenant, false);
+            SELECT count(*) FROM tenant."AuditEntries" WHERE "EntityType" = 'FormCatalogItem'
+            """, connection);
+        command.Parameters.AddWithValue("tenant", tenantId.ToString("D"));
         await using var reader = await command.ExecuteReaderAsync(Ct);
         await reader.NextResultAsync(Ct);
         await reader.ReadAsync(Ct);
