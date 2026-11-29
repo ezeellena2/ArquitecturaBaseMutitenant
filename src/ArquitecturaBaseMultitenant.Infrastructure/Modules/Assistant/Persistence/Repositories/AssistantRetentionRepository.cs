@@ -47,7 +47,17 @@ internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITen
         }
     }
 
-    public Task<bool> IsStorageReferencedAsync(string storageKey, CancellationToken ct) => tenant.TenantId is { } tenantId
-        ? db.Set<AssistantAttachment>().AsNoTracking().AnyAsync(row => row.TenantId == tenantId && row.StorageKey == storageKey, ct)
-        : db.Set<PlatformAssistantAttachment>().AsNoTracking().AnyAsync(row => row.StorageKey == storageKey, ct);
+    public async Task<IReadOnlyList<string>> ListReferencedStorageKeysAsync(IReadOnlyCollection<string> storageKeys, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(storageKeys);
+        if (storageKeys.Count == 0) return [];
+        string[] keys = storageKeys as string[] ?? [.. storageKeys];
+        return tenant.TenantId is { } tenantId
+            ? await db.Set<AssistantAttachment>().AsNoTracking()
+                .Where(row => row.TenantId == tenantId && keys.Contains(row.StorageKey))
+                .Select(row => row.StorageKey).Distinct().ToArrayAsync(ct)
+            : await db.Set<PlatformAssistantAttachment>().AsNoTracking()
+                .Where(row => keys.Contains(row.StorageKey))
+                .Select(row => row.StorageKey).Distinct().ToArrayAsync(ct);
+    }
 }

@@ -13,9 +13,15 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
-[Collection(ApiTestGroup.Name)]
-public sealed class AssistantUploadRecoveryTests(ApiFactory factory)
+/// <summary>
+/// El diario de subidas que se cortaron, en una base y una carpeta sin trabajos de fondo: con la <see cref="ApiFactory"/>
+/// compartida, el <see cref="AssistantRetentionWorker"/> de fondo podía revisar los archivos vencidos de la prueba con la
+/// lista de organizaciones de antes de crearla y borrar el que tiene adjunto (KAN-275).
+/// </summary>
+[Collection(ManualJobsGroup.Name)]
+public sealed class AssistantUploadRecoveryTests(ManualJobsFixture fixture)
 {
+    private readonly ApiFactory factory = fixture.Factory;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
