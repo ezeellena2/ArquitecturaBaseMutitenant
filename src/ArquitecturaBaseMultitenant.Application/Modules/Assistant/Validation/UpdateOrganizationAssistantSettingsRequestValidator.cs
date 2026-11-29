@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using FluentValidation;
-using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Validation;
 
@@ -14,9 +13,6 @@ internal sealed class UpdateOrganizationAssistantSettingsRequestValidator : Abst
         RuleFor(request => request.Effort).Must(value => value is not null && Enum.IsDefined(value.Value)).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.SelectionInvalid"));
         RuleFor(request => request.DailyMessageLimit).Must(value => value is null or >= 1).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.LimitsInvalid"));
         RuleFor(request => request.MonthlyBudget).Must(value => value is null || AssistantContractPolicy.IsValidBudget(value)).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.PriceInvalid"));
-        RuleFor(request => request.KeyAction).Must(value => value is not null && Enum.IsDefined(value.Value)).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.SelectionInvalid"));
-        RuleFor(request => request.ApiKey).MaximumLength(TextLimits.LongText).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.KeyTooLong"));
-        RuleFor(request => request.Version).NotNull().WithMessage(_ => AssistantTexts.Get("Assistant.Validation.VersionRequired"));
-        RuleFor(request => request.ApiKey).Must((request, key) => request.KeyAction == AssistantKeyAction.Replace ? !string.IsNullOrWhiteSpace(key) : key is null).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.KeyUnexpected"));
+        this.KeyAndVersion(request => request.KeyAction, request => request.ApiKey, request => request.Version);
     }
 }

@@ -16,13 +16,6 @@ internal sealed class FindOrganizationPersonTool(AssistantAccessPolicy policy, I
     protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(AssistantToolArguments args, CancellationToken ct)
     {
         var result = await users.ListAsync(new ListOrganizationUsersRequest { Search = args.Text("search"), Page = args.Page, PageSize = args.PageSize }, ct);
-        if (result.IsFailure) return result.Error;
-        var rows = result.Value.Items.Take(AssistantTechnicalLimits.QuickRows).ToArray();
-        return new AssistantQuickToolData(new AssistantPeopleQuickDataResponse([.. rows.Select(row =>
-            new AssistantPersonRowResponse(row.MemberId, row.DisplayName, row.State.ToString()))], result.Value.TotalCount, result.Value.HasNext))
-        {
-            SubjectCopies = [.. rows.Where(row => row.UserId != null && row.DisplayName != null).Select(row =>
-                new AssistantSnapshotSubjectCopy(row.UserId!.Value, AssistantSnapshotCopyKind.PeopleDisplayName, row.MemberId))],
-        };
+        return AssistantPeopleToolPage.From(result, row => new(row.MemberId, row.DisplayName, row.State.ToString()), row => row.UserId);
     }
 }
