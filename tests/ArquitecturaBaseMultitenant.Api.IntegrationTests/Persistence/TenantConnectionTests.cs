@@ -116,6 +116,7 @@ public sealed class TenantConnectionTests(ApiFactory factory)
             .Build();
         return new ServiceCollection()
             .AddSingleton(TimeProvider.System)
+            .AddLogging()
             .AddPersistence(configuration)
             .BuildServiceProvider();
     }
