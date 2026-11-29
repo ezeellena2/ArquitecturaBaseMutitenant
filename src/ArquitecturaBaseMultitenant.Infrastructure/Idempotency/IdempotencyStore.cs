@@ -9,6 +9,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 /// <summary>Reserva y completa claves idempotentes en transacciones PostgreSQL propias, fuera de la transacción del caso de uso. Permite reproducir la respuesta después de un corte del cliente y liberar la reserva ante un fallo del servidor.</summary>
 public sealed class IdempotencyStore : IIdempotencyStore
 {
+    internal const int CleanupBatchSize = 5_000;
+    internal const int MaxCleanupBatches = 100;
+
     private readonly TimeSpan _validity;
     private readonly string _connectionString;
     private readonly TimeProvider _timeProvider;
@@ -199,14 +202,39 @@ public sealed class IdempotencyStore : IIdempotencyStore
         return new IdempotencyKeyState(reader.IsDBNull(0) ? null : reader.GetInt32(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2));
     }
 
-    public async Task<int> CleanupExpiredAsync(CancellationToken cancellationToken)
+    public Task<int> CleanupExpiredAsync(CancellationToken cancellationToken) =>
+        CleanupExpiredAsync(CleanupBatchSize, MaxCleanupBatches, cancellationToken);
+
+    internal async Task<int> CleanupExpiredAsync(int batchSize, int maxBatches, CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(batchSize, 0);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(maxBatches, 0);
+
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM platform.\"IdempotencyKeys\" WHERE \"ExpiresAtUtc\" <= @now";
-        command.Parameters.AddWithValue("now", _timeProvider.GetUtcNow().UtcDateTime);
-        return await command.ExecuteNonQueryAsync(cancellationToken);
+        var totalDeleted = 0;
+
+        for (var batch = 0; batch < maxBatches; batch++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                DELETE FROM platform."IdempotencyKeys"
+                WHERE "Id" IN (
+                    SELECT "Id" FROM platform."IdempotencyKeys"
+                    WHERE "ExpiresAtUtc" <= @now
+                    ORDER BY "ExpiresAtUtc"
+                    LIMIT @batchSize
+                    FOR UPDATE SKIP LOCKED)
+                """;
+            command.Parameters.AddWithValue("now", _timeProvider.GetUtcNow().UtcDateTime);
+            command.Parameters.AddWithValue("batchSize", batchSize);
+            var deleted = await command.ExecuteNonQueryAsync(cancellationToken);
+            totalDeleted += deleted;
+            if (deleted < batchSize) break;
+        }
+
+        return totalDeleted;
     }
 
     private static void AddScope(NpgsqlCommand command, Guid? tenantId, Guid userId, Guid key)

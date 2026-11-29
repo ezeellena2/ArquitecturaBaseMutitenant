@@ -47,6 +47,31 @@ public sealed class IdempotencyTestController : ControllerBase
     public Task<IActionResult> CreateAndAbort(
         [FromBody] IdempotencyTestRequest request,
         CancellationToken cancellationToken) => Create(request, cancellationToken);
+
+    [HttpPost("import")]
+    [Idempotent]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> Import(
+        [FromForm] IdempotencyMultipartTestRequest request,
+        CancellationToken cancellationToken)
+    {
+        var probe = IdempotencyProbe.Get(request.ProbeId);
+        var execution = probe.NextExecution();
+        probe.Started.TrySetResult();
+        await probe.Release.Task.WaitAsync(cancellationToken);
+
+        await using var stream = request.File.OpenReadStream();
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer, cancellationToken);
+
+        return Created($"/test/idempotency/imports/{probe.Id:D}", new
+        {
+            execution,
+            request.Mode,
+            fileName = request.File.FileName,
+            length = buffer.Length,
+        });
+    }
 }
 
 /// <summary>Imita RequestAborted después de ejecutar y serializar la acción.</summary>
@@ -61,6 +86,11 @@ internal sealed class AbortAfterResultAttribute : Attribute, IAsyncResultFilter
 }
 
 public sealed record IdempotencyTestRequest(Guid ProbeId, string Name, bool BadRequest = false);
+
+public sealed record IdempotencyMultipartTestRequest(Guid ProbeId, string Mode, IFormFile File)
+{
+    public override string ToString() => nameof(IdempotencyMultipartTestRequest);
+}
 
 public sealed class IdempotencyProbe
 {
