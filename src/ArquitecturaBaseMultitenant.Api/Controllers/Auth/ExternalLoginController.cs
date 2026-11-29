@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.Contracts.Auth;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
@@ -106,9 +107,16 @@ public sealed class ExternalLoginController(
 
         if (state.ContainsKey(GoogleAccountLinkState.UserIdKey))
         {
-            var session = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+            var accessValue = Value(state, GoogleAccountLinkState.AccessKey);
+            // ADR 0060: una copia previa no guarda AccountLinkAccess y sólo iniciaba vínculos públicos.
+            var scheme = accessValue is null
+                ? BrowserSessionKeys.ApplicationScheme
+                : GoogleAccountLinkState.TryParseAccess(accessValue, out var linkAccess)
+                    ? BrowserSessionKeys.SchemeFor(linkAccess)
+                    : null;
+            var session = scheme is null ? null : await HttpContext.AuthenticateAsync(scheme);
             _ = Guid.TryParse(Value(state, GoogleAccountLinkState.UserIdKey), out var expectedUserId);
-            _ = Guid.TryParse(session.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var sessionUserId);
+            _ = Guid.TryParse(session?.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var sessionUserId);
             var linked = await accountGoogle.LinkAsync(new LinkGoogleRequest(expectedUserId, sessionUserId), cancellationToken);
             return linked.IsSuccess ? LocalRedirect(ReturnUrls.AccountPath + "?google=linked")
                 : RedirectWithError(ReturnUrls.AccountPath, linked.Error.Code);

@@ -54,7 +54,7 @@ internal sealed class LoginMethodVerifier(LoginMethodGuard guard, ILoginMethodRe
         var verified = await codes.VerifyAsync(destination,
             LoginCodePurpose.VerifyDestination, userId, request.Code!, ct, usable);
         if (verified.IsFailure) return verified.Error;
-        var linked = await linker.VerifyAsync(method, nowUtc, ct);
+        var linked = await linker.VerifyAsync(method, nowUtc, ct, assignDomain: !account.Value.IsPlatformOperator);
         if (linked.IsFailure) return linked.Error;
         var all = await methods.ListByUserIdAsync(userId, ct);
         await notifier.ChangedAsync(account.Value, all, method, LoginMethodChange.Added, ct);

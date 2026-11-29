@@ -27,6 +27,7 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddHostOnlyCookiePolicy();
+        services.AddSecurityHeaders();
         services.AddAuthorization();
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

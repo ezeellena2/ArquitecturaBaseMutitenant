@@ -20,6 +20,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 public sealed class WhatsAppWebhookController(IWhatsAppWebhookService service) : ControllerBase
 {
     [HttpGet]
+    [RateLimit(RateLimitProfile.LoginVerify)]
+    [WhatsAppWebhookRateLimitRejection]
     [ProducesResponseType<string>(StatusCodes.Status200OK, "text/plain")]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status404NotFound)]

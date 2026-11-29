@@ -53,6 +53,42 @@ public sealed class GoogleLoginTests(ApiFactory factory)
         Assert.Equal(0, await CountMethodsAsync(subject));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Non_operator_entering_platform_with_Google_is_rejected_before_pending_deletion_and_linking(
+        bool pendingDeletion)
+    {
+        using var setup = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, setup, Ct);
+        if (pendingDeletion)
+        {
+            await using var deletionScope = factory.Services.CreateAsyncScope();
+            var services = deletionScope.ServiceProvider;
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var requested = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
+                ct => services.GetRequiredService<IUserRepository>().RequestDeletionAsync(account.UserId, "Prueba Google", nowUtc, 30, ct),
+                CommitPolicy.OnSuccess, Ct);
+            Assert.True(requested.IsSuccess);
+        }
+        var subject = Guid.NewGuid().ToString("N");
+        var google = new GoogleSignInDouble(new ExternalLogin("Google", subject, account.Email, true, null));
+        await using var host = HostWith(google);
+        await using var scope = host.Services.CreateAsyncScope();
+
+        var result = await scope.ServiceProvider.GetRequiredService<IExternalLoginService>()
+            .SignInAsync(new ExternalSignInRequest("/connect/authorize?client_id=web&access=platform", false, false), Ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(AccessErrors.WrongCode, result.Error.Code);
+        Assert.Null(google.SignedInUserId);
+        Assert.Equal(0, await CountMethodsAsync(subject));
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.False(await db.LoginAudits.AnyAsync(audit => audit.UserId == account.UserId
+            && audit.Method == LoginAuditMethod.Google && audit.Succeeded, Ct));
+        Assert.False(await db.AccountDeletionCancelTickets.AnyAsync(ticket => ticket.UserId == account.UserId, Ct));
+    }
+
     [Fact]
     public async Task An_operator_entering_platform_with_Google_gets_the_pending_challenge_and_no_session()
     {

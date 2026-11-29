@@ -7,6 +7,11 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Models.Identity;
+using ArquitecturaBaseMultitenant.Application.Services.Auth;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Settings;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -272,6 +277,108 @@ public sealed class GoogleEndpointJourneyTests(ApiFactory factory)
             && cookies.Any(cookie => cookie.Contains("Identity.Application", StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public async Task Platform_operator_links_Google_using_platform_cookie_without_assigning_organization_domain()
+    {
+        var domainText = $"operador-org-{Guid.NewGuid():N}.test";
+        var identity = new FakeGoogleIdentity(Guid.NewGuid().ToString("N"), $"op-{Guid.NewGuid():N}@{domainText}");
+        using var host = HostWith(identity);
+
+        // Creamos una organización con el dominio verificado para confirmar que un operador nunca queda administrado (ADR 0042).
+        using var ownerClient = Client(host);
+        var owner = await AccountJourney.RegisterAsync(host, ownerClient, Ct);
+        var tenant = Tenant.CreateBusiness("Org dominio operador", requiresApproval: false);
+        Assert.True(tenant.Activate().IsSuccess);
+        await using (var setupScope = host.Services.CreateAsyncScope())
+        {
+            var services = setupScope.ServiceProvider;
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            using (services.GetRequiredService<ITenantScope>().Enter(tenant.Id))
+            {
+                await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+                {
+                    services.GetRequiredService<TenantSpaceProvisioner>().Stage(tenant,
+                        TenantSettings.Create("es-AR", "America/Argentina/Buenos_Aires", "ARS"),
+                        [owner.UserId], owner.UserId);
+                    var domain = TenantDomain.Create(tenant.Id,
+                        OrganizationEmailDomain.Create(domainText).Value, "token-op", nowUtc).Value;
+                    domain.Verify(nowUtc);
+                    services.GetRequiredService<ITenantDomainRepository>().Add(domain);
+                    return Task.FromResult(Result.Success());
+                }, CommitPolicy.OnSuccess, Ct);
+            }
+        }
+
+        // Operador con cookie Identity.Platform (sin Identity.Application).
+        using var setupOperator = Client(host);
+        var op = await AccountJourney.RegisterAsync(host, setupOperator, Ct);
+        await PlatformOperators.GrantAsync(host.Services, op.UserId, PlatformOperators.All, Ct);
+        using var operatorClient = Client(host);
+        await PlatformFactorJourney.SignInAsync(host.Services, operatorClient, op.Email.Value, op.UserId, Ct);
+
+        using var csrf = await operatorClient.GetAsync("/api/auth/external/google/antiforgery", Ct);
+        using var token = await csrf.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/me/external/google");
+        request.Headers.Add("RequestVerificationToken", token!.RootElement.GetProperty("requestToken").GetString());
+        using var challenged = await operatorClient.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.Redirect, challenged.StatusCode);
+
+        using var callback = await operatorClient.GetAsync("/api/auth/external/callback", Ct);
+        Assert.Equal("/cuenta?google=linked", callback.Headers.Location?.ToString());
+
+        await using var checkedScope = host.Services.CreateAsyncScope();
+        var db = checkedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var method = await db.LoginMethods.AsNoTracking()
+            .SingleAsync(row => row.UserId == op.UserId && row.Value == identity.Subject, Ct);
+        Assert.Null(method.ManagedByTenantId);
+
+        // Un correo del mismo dominio verificado que el operador suma desde Mi cuenta tampoco queda administrado.
+        var email = $"op-correo-{Guid.NewGuid():N}@{domainText}";
+        using var added = await AccountJourney.PostAsync(operatorClient, "/api/me/login-methods", new { email }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, added.StatusCode);
+        using var addedJson = JsonDocument.Parse(await added.Content.ReadAsStringAsync(Ct));
+        var methodId = addedJson.RootElement.GetProperty("methodId").GetGuid();
+        var code = await PickupCodeReader.ReadAsync(host.Services, email, Ct);
+        using var verified = await AccountJourney.PostAsync(operatorClient,
+            $"/api/me/login-methods/{methodId:D}/verify", new { code }, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
+        var emailMethod = await db.LoginMethods.AsNoTracking()
+            .SingleAsync(row => row.UserId == op.UserId && row.Value == email, Ct);
+        Assert.Null(emailMethod.ManagedByTenantId);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("invalid", false)]
+    public async Task Account_link_callback_supports_missing_access_key_for_rolling_deploy_and_rejects_invalid(
+        string? overrideAccess, bool expectedSuccess)
+    {
+        var identity = new FakeGoogleIdentity(Guid.NewGuid().ToString("N"),
+            $"google-compat-{Guid.NewGuid():N}@example.test",
+            MutateProperties: properties =>
+            {
+                if (overrideAccess is null) properties.Items.Remove(GoogleAccountLinkState.AccessKey);
+                else properties.Items[GoogleAccountLinkState.AccessKey] = overrideAccess;
+            });
+        using var host = HostWith(identity);
+        using var client = Client(host);
+        var account = await AccountJourney.RegisterAsync(host, client, Ct);
+        using var csrf = await client.GetAsync("/api/auth/external/google/antiforgery", Ct);
+        using var token = await csrf.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/me/external/google");
+        request.Headers.Add("RequestVerificationToken", token!.RootElement.GetProperty("requestToken").GetString());
+        using var challenged = await client.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.Redirect, challenged.StatusCode);
+
+        using var callback = await client.GetAsync("/api/auth/external/callback", Ct);
+        Assert.Equal(expectedSuccess ? "/cuenta?google=linked" : "/cuenta?error=Auth.ExternalLogin.Failed",
+            callback.Headers.Location?.ToString());
+        await using var checkedScope = host.Services.CreateAsyncScope();
+        var db = checkedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(expectedSuccess, await db.LoginMethods.AnyAsync(
+            row => row.UserId == account.UserId && row.Value == identity.Subject, Ct));
+    }
+
     private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> HostWith(FakeGoogleIdentity identity, TimeProvider? clock = null) =>
         factory.WithWebHostBuilder(builder =>
         {
@@ -324,7 +431,8 @@ public sealed class GoogleEndpointJourneyTests(ApiFactory factory)
             }), Ct);
     }
 
-    private sealed record FakeGoogleIdentity(string Subject, string Email, bool? EmailVerified = true);
+    private sealed record FakeGoogleIdentity(string Subject, string Email, bool? EmailVerified = true,
+        Action<AuthenticationProperties>? MutateProperties = null);
 
     private sealed class FakeGoogleHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -337,6 +445,7 @@ public sealed class GoogleEndpointJourneyTests(ApiFactory factory)
 
         protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
         {
+            identity.MutateProperties?.Invoke(properties);
             List<Claim> claims =
             [
                 new(ClaimTypes.NameIdentifier, identity.Subject),

@@ -94,17 +94,17 @@ internal sealed class ConnectService(IUserRepository users, IUserTenantAccessRea
             return AccountErrors.PendingDeletion;
         }
 
-        if (access == Access.Platform)
+        // ADR 0042: una cuenta operadora nunca entra como persona ni a una organización, y una cuenta común nunca entra a Plataforma.
+        if (AccessSwitchPolicy.CheckOperatorAccess(account.IsPlatformOperator, access) is { } accessError)
         {
-            return account.IsPlatformOperator && requestedTenantId is null
-                ? new ConnectUser(account, access, null, null)
-                : AccessErrors.Wrong;
+            return accessError;
         }
 
-        // ADR 0042: una cuenta operadora nunca entra como persona ni a una organización, ni se le crea un Personal.
-        if (account.IsPlatformOperator)
+        if (access == Access.Platform)
         {
-            return AccessErrors.PlatformOnly;
+            return requestedTenantId is null
+                ? new ConnectUser(account, access, null, null)
+                : AccessErrors.Wrong;
         }
 
         var memberships = await accesses.ListForUserAsync(userId, cancellationToken);

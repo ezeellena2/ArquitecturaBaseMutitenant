@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Services.Legal;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Legal;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.Time.Testing;
 
@@ -43,6 +44,27 @@ public sealed class GoogleAccountGuardTests
 
         if (expectedError is null) Assert.Equal(account.Id, checkedAccount.Value.Id);
         else Assert.Equal(expectedError, checkedAccount.Error.Code);
+    }
+
+    [Theory]
+    [InlineData(UserStatus.Active)]
+    [InlineData(UserStatus.PendingDeletion)]
+    public async Task Non_operator_requesting_platform_is_rejected_before_pending_deletion(UserStatus status)
+    {
+        var nowUtc = new DateTimeOffset(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);
+        var store = new IdentityTestStore();
+        var account = new UserAccountRow(Guid.CreateVersion7(), null, "es-AR", "America/Argentina/Buenos_Aires",
+            status, IsPlatformOperator: false, PrimaryEmail: null, LastBusinessTenantId: null,
+            DeletionScheduledForUtc: status == UserStatus.PendingDeletion ? nowUtc.AddDays(15).UtcDateTime : null);
+        store.Users.Add(account.Id, account);
+        var guard = new GoogleAccountGuard(store, new AccountDeletionCancelIssuer(new NoTickets(), new NoSecrets(),
+            new FakeTimeProvider(nowUtc)));
+
+        var checkedAccount = await guard.CheckAsync(account.Id,
+            "/connect/authorize?client_id=web&access=platform", Ct);
+
+        Assert.True(checkedAccount.IsFailure);
+        Assert.Equal(AccessErrors.WrongCode, checkedAccount.Error.Code);
     }
 
     private sealed class NoTickets : IAccountDeletionCancelTicketRepository
