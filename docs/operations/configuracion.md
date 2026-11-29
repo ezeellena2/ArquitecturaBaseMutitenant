@@ -26,7 +26,7 @@
 | `Seed:PlatformOwner:Phone` | móvil internacional opcional, verificado por el seed exclusivamente para el operador configurado; nunca verifica una cuenta común | Número controlado por quien administra la plataforma |
 | `WhatsApp:AccessToken` | token del usuario del sistema | Meta Business › Usuarios del sistema (`whatsapp_business_messaging`, `whatsapp_business_management`) |
 | `WhatsApp:AppSecret` | con lo que Meta firma cada webhook | Meta for Developers › la app › Configuración › Básica |
-| `WhatsApp:VerifyToken` | la palabra de verificación del webhook | la misma que cargaste en Meta |
+| `WhatsApp:VerifyToken` | la palabra de verificación del webhook | la misma que cargaste en Meta; fuera de Development y Testing, de 32 caracteres o más |
 
 **Los datos de la instalación** no son secretos, pero son de cada instalación: van en los mismos user-secrets (en Production, en variables de entorno) y nunca en un json versionado. `StartupConfigurationTests` falla si vuelven a `appsettings.json` o `appsettings.Development.json`.
 
@@ -179,6 +179,7 @@ Las opciones se validan **al arrancar**, como en ArquitecturaBase:
 | `WhatsApp:PhoneNumberId` sin `AccessToken` | la Api no arranca |
 | WhatsApp encendido con `Authentication:LoginCode:LifetimeMinutes` distinto de `10` | la Api no arranca: debe coincidir con los diez minutos de la plantilla Authentication aprobada. Con el canal apagado no se aplica esta restricción |
 | `AppSecret` sin `VerifyToken`, o al revés | la Api no arranca. Sin ninguno, el webhook queda apagado, con un Warning, y el envío funciona igual |
+| `VerifyToken` de menos de 32 caracteres fuera de Development y Testing | la Api no arranca: el mensaje nombra la clave, nunca el valor |
 | Sin `WhatsApp:PhoneNumberId` | WhatsApp apagado: el login y el registro muestran solo correo y Google |
 
 Lo verifican `StartupConfigurationTests`, `EmailDeliveryTests`, `ProductionSeedTests`, `WhatsAppStartupTests` y `WhatsAppTemplateTests`.
