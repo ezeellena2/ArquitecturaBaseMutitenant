@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using System.Security.Cryptography;
@@ -50,6 +52,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public string RuntimeConnectionString => _external?.Runtime ?? RoleConnectionString("mt_app", _runtimePassword);
 
     public string ConnectionString => RuntimeConnectionString;
+
+    /// <summary>
+    /// Con <c>false</c> el host arranca sin <see cref="IHostedService"/>: ningún trabajo de fondo corre con el reloj real
+    /// sobre la base o los archivos de esta fábrica, y la prueba llama a mano la pasada que mide (<see cref="ManualJobsFixture"/>).
+    /// </summary>
+    public bool BackgroundJobs { get; init; } = true;
 
     /// <summary>
     /// La caché compartida (ADR 0052): el recorrido aislado usa el Redis efímero de su AppHost; las pruebas, el de la
@@ -133,6 +141,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:0", "https://localhost:5174/");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:1", "https://localhost:5174/invitacion");
         builder.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
+        if (!BackgroundJobs) builder.ConfigureTestServices(services => services.RemoveAll<IHostedService>());
         if (_external is null)
             builder.ConfigureTestServices(services =>
                 services.AddControllers().ConfigureApplicationPartManager(parts =>

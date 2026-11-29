@@ -1,18 +1,20 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Api;
 
 /// <summary>
 /// Comprueba que pedidos repetidos con la misma clave ejecuten una sola operación y reproduzcan su
-/// respuesta. También cubre concurrencia, desconexión y reutilización inválida de claves.
+/// respuesta. También cubre concurrencia, desconexión y reutilización inválida de claves; la limpieza de las vencidas
+/// está en <see cref="IdempotencyCleanupTests"/>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class IdempotencyTests(ApiFactory factory)
@@ -191,27 +193,6 @@ public sealed class IdempotencyTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Cleanup_expires_keys_after_24_hours_and_the_same_key_can_be_reserved_again()
-    {
-        var clock = new FakeTimeProvider(new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero));
-        var store = new IdempotencyStore(factory.ConnectionString, clock);
-        var key = Guid.NewGuid();
-        var ct = TestContext.Current.CancellationToken;
-
-        var first = await store.ReserveAsync(null, Guid.Empty, key, "hash", "/test/idempotency/create", ct);
-        Assert.Equal(IdempotencyReservationState.Reserved, first.State);
-
-        clock.Advance(TimeSpan.FromHours(24));
-        var worker = new IdempotencyCleanupWorker(store, clock,
-            NullLogger<IdempotencyCleanupWorker>.Instance);
-        Assert.True(await worker.CleanupOnceAsync(ct) >= 1);
-
-        var second = await store.ReserveAsync(null, Guid.Empty, key, "hash", "/test/idempotency/create", ct);
-        Assert.Equal(IdempotencyReservationState.Reserved, second.State);
-        Assert.NotEqual(first.Id, second.Id);
-    }
-
-    [Fact]
     public async Task Same_key_is_independent_per_user_and_tenant()
     {
         var store = new IdempotencyStore(factory.ConnectionString,
@@ -229,6 +210,67 @@ public sealed class IdempotencyTests(ApiFactory factory)
         Assert.Equal(3, new[] { anonymousA.Id, anonymousB.Id, tenantA.Id }.Distinct().Count());
     }
 
+    [Fact]
+    public async Task Multipart_retry_with_different_boundary_replays_response_and_rejects_different_file_or_field()
+    {
+        using var client = factory.CreateClient();
+        var probe = IdempotencyProbe.Create();
+        var key = Guid.NewGuid();
+        var ct = TestContext.Current.CancellationToken;
+        byte[] spreadsheet = [0x50, 0x4B, 0x03, 0x04, 0x01];
+
+        using var first = await SendMultipartAsync(client, "boundary-attempt-one", probe.Id, "replace",
+            "catalogo.xlsx", spreadsheet, reverseFields: false, key);
+        using var replay = await SendMultipartAsync(client, "boundary-attempt-two", probe.Id, "replace",
+            "catalogo.xlsx", spreadsheet, reverseFields: true, key);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(new Uri($"/test/idempotency/imports/{probe.Id:D}", UriKind.Relative), first.Headers.Location);
+        var firstBody = await first.Content.ReadAsStringAsync(ct);
+        using (var parsed = JsonDocument.Parse(firstBody))
+        {
+            Assert.Equal(1, parsed.RootElement.GetProperty("execution").GetInt32());
+            Assert.Equal("replace", parsed.RootElement.GetProperty("mode").GetString());
+            Assert.Equal("catalogo.xlsx", parsed.RootElement.GetProperty("fileName").GetString());
+            Assert.Equal(spreadsheet.Length, parsed.RootElement.GetProperty("length").GetInt64());
+        }
+
+        Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        Assert.Equal(first.Headers.Location, replay.Headers.Location);
+        Assert.Equal(firstBody, await replay.Content.ReadAsStringAsync(ct));
+        Assert.Equal("true", replay.Headers.GetValues("Idempotent-Replayed").Single());
+        Assert.Equal(1, probe.ExecutionCount);
+
+        using var differentFile = await SendMultipartAsync(client, "boundary-attempt-three", probe.Id, "replace",
+            "catalogo.xlsx", [0x50, 0x4B, 0x03, 0x04, 0x99], reverseFields: false, key);
+        Assert.Equal((HttpStatusCode)422, differentFile.StatusCode);
+        Assert.Equal("Request.IdempotencyKeyReused", await ErrorCodeAsync(differentFile));
+
+        using var differentField = await SendMultipartAsync(client, "boundary-attempt-four", probe.Id, "append",
+            "catalogo.xlsx", spreadsheet, reverseFields: false, key);
+        Assert.Equal((HttpStatusCode)422, differentField.StatusCode);
+        Assert.Equal("Request.IdempotencyKeyReused", await ErrorCodeAsync(differentField));
+        Assert.Equal(1, probe.ExecutionCount);
+    }
+
+    [Fact]
+    public async Task Malformed_multipart_request_returns_400_instead_of_500()
+    {
+        using var client = factory.CreateClient();
+        var probe = IdempotencyProbe.Create();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/test/idempotency/import")
+        {
+            Content = new ByteArrayContent(Encoding.UTF8.GetBytes("--unterminated-boundary\r\nContent-Disposition: form-data")),
+        };
+        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse("multipart/form-data; boundary=unterminated-boundary");
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString("D"));
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, probe.ExecutionCount);
+    }
+
     private static async Task<HttpResponseMessage> SendAsync(
         HttpClient client,
         string route,
@@ -244,6 +286,42 @@ public sealed class IdempotencyTests(ApiFactory factory)
             request.Headers.TryAddWithoutValidation("Idempotency-Key", value.ToString("D"));
         }
 
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<HttpResponseMessage> SendMultipartAsync(
+        HttpClient client,
+        string boundary,
+        Guid probeId,
+        string mode,
+        string fileName,
+        byte[] fileBytes,
+        bool reverseFields,
+        Guid key)
+    {
+        var multipart = new MultipartFormDataContent(boundary);
+        var fileContent = new ByteArrayContent(fileBytes);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+        if (reverseFields)
+        {
+            multipart.Add(fileContent, "file", fileName);
+            multipart.Add(new StringContent(mode, Encoding.UTF8), "mode");
+            multipart.Add(new StringContent(probeId.ToString("D"), Encoding.UTF8), "probeId");
+        }
+        else
+        {
+            multipart.Add(new StringContent(probeId.ToString("D"), Encoding.UTF8), "probeId");
+            multipart.Add(new StringContent(mode, Encoding.UTF8), "mode");
+            multipart.Add(fileContent, "file", fileName);
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/test/idempotency/import")
+        {
+            Content = multipart,
+        };
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", key.ToString("D"));
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 

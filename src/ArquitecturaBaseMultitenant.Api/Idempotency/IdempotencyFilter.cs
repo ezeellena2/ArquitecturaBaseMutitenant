@@ -48,8 +48,7 @@ public sealed class IdempotencyFilter(
 
         request.EnableBuffering();
         request.Body.Position = 0;
-        var bodyHash = Convert.ToHexString(await SHA256.HashDataAsync(
-            request.Body, httpContext.RequestAborted));
+        var bodyHash = await ComputeRequestDigestAsync(request, httpContext.RequestAborted);
         request.Body.Position = 0;
         var route = string.Concat(request.PathBase, request.Path, request.QueryString);
         // La organización resuelta es parte de la ruta lógica; el Host arbitrario nunca da pertenencia.
@@ -130,7 +129,7 @@ public sealed class IdempotencyFilter(
         var request = http.Request;
         request.EnableBuffering();
         request.Body.Position = 0;
-        var digest = await DurableDigestAsync(request, http.RequestAborted);
+        var digest = await ComputeRequestDigestAsync(request, http.RequestAborted);
         request.Body.Position = 0;
         var binding = http.RequestServices.GetRequiredService<IdempotentRequestContext>();
         binding.Request = new IdempotentRequest(key, digest, string.Concat(request.PathBase, request.Path, request.QueryString),
@@ -253,10 +252,24 @@ public sealed class IdempotencyFilter(
         }
     }
 
-    private static async Task<string> DurableDigestAsync(HttpRequest request, CancellationToken ct)
+    /// <summary>
+    /// La huella del pedido: en un multipart, el formulario normalizado (sin el orden de las partes ni el boundary); en
+    /// otro cuerpo, sus bytes. Un multipart mal formado vuelve a los bytes, y el enlace del formulario responde 400. Un
+    /// cuerpo de más (413) o un corte del cliente no se atrapan: el cuerpo no se vuelve a leer.
+    /// </summary>
+    internal static async Task<string> ComputeRequestDigestAsync(HttpRequest request, CancellationToken ct)
     {
-        if (!request.HasFormContentType) return Convert.ToHexString(await SHA256.HashDataAsync(request.Body, ct));
-        var form = await request.ReadFormAsync(ct);
+        if (!request.HasFormContentType) return await RawBodyDigestAsync(request.Body, ct);
+        IFormCollection form;
+        try
+        {
+            form = await request.ReadFormAsync(ct);
+        }
+        catch (Exception exception) when (exception is InvalidDataException
+            || (exception is IOException and not BadHttpRequestException && !ct.IsCancellationRequested))
+        {
+            return await RawBodyDigestAsync(request.Body, ct);
+        }
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         static void Append(IncrementalHash hash, string value)
         {
@@ -280,6 +293,12 @@ public sealed class IdempotencyFilter(
             hash.AppendData(await SHA256.HashDataAsync(content, ct));
         }
         return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static async Task<string> RawBodyDigestAsync(Stream body, CancellationToken ct)
+    {
+        body.Position = 0;
+        return Convert.ToHexString(await SHA256.HashDataAsync(body, ct));
     }
 
     private static ObjectResult Problem(HttpContext context, ErrorType type, string code, int statusCode)

@@ -61,26 +61,50 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
         {
             var maintenance = cleanupScope.ServiceProvider.GetRequiredService<IFileStoreMaintenance>();
             var files = cleanupScope.ServiceProvider.GetRequiredService<IFileStore>();
-            foreach (var key in await maintenance.ListUnconfirmedAsync("assistant", Clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct))
+            var candidates = await maintenance.ListUnconfirmedAsync(
+                "assistant", Clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct);
+            if (candidates.Count > 0)
             {
+                var remaining = new HashSet<string>(candidates, StringComparer.Ordinal);
+                var referenced = new HashSet<string>(StringComparer.Ordinal);
+                var allScopesChecked = false;
                 try
                 {
-                    var referenced = false;
-                    await using (var global = scopes.CreateAsyncScope()) await CheckScopeAsync(global.ServiceProvider, ct);
-                    foreach (var tenantId in tenantIds)
+                    var currentTenantIds = await cleanupScope.ServiceProvider
+                        .GetRequiredService<IAssistantRetentionRepository>().ListTenantIdsAsync(ct);
+                    await using (var global = scopes.CreateAsyncScope())
+                        await CollectReferencedAsync(global.ServiceProvider, ct);
+                    foreach (var tenantId in currentTenantIds)
                     {
-                        if (referenced) break;
-                        await jobs.RunForTenantAsync(tenantId, CheckScopeAsync, ct);
+                        if (remaining.Count == 0) break;
+                        await jobs.RunForTenantAsync(tenantId, CollectReferencedAsync, ct);
                     }
-                    async Task CheckScopeAsync(IServiceProvider services, CancellationToken token)
-                    {
-                        if (!referenced) referenced = await services.GetRequiredService<IAssistantRetentionRepository>().IsStorageReferencedAsync(key, token);
-                    }
-                    if (referenced) await maintenance.ConfirmAsync(key, "assistant", ct);
-                    else await files.DeleteAsync(key, ct);
+                    allScopesChecked = true;
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnconfirmedFileCleanup", exception); }
+
+                foreach (var key in candidates)
+                {
+                    try
+                    {
+                        if (referenced.Contains(key)) await maintenance.ConfirmAsync(key, "assistant", ct);
+                        else if (allScopesChecked) await files.DeleteAsync(key, ct);
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                    catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnconfirmedFileCleanup", exception); }
+                }
+
+                async Task CollectReferencedAsync(IServiceProvider services, CancellationToken token)
+                {
+                    if (remaining.Count == 0) return;
+                    string[] pending = [.. remaining];
+                    foreach (var found in await services.GetRequiredService<IAssistantRetentionRepository>()
+                        .ListReferencedStorageKeysAsync(pending, token))
+                    {
+                        if (remaining.Remove(found)) referenced.Add(found);
+                    }
+                }
             }
         }
         return total;

@@ -9,5 +9,5 @@ public interface IAssistantRetentionRepository
     Task<IReadOnlyList<AssistantConversationRetentionRow>> ListExpiredAsync(DateTime cutoffUtc, Guid? after, CancellationToken ct);
     Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(CancellationToken ct);
     Task RemoveCleanupAsync(Guid id, CancellationToken ct);
-    Task<bool> IsStorageReferencedAsync(string storageKey, CancellationToken ct);
+    Task<IReadOnlyList<string>> ListReferencedStorageKeysAsync(IReadOnlyCollection<string> storageKeys, CancellationToken ct);
 }
