@@ -40,7 +40,9 @@ public sealed class FormCatalogSharedValidationTests
 
         Assert.Equal(shared, Errors(new CreateFormCatalogRequestValidator().Validate(Create() with
         {
-            Items = items, Fields = fields, Presentation = presentation,
+            Items = items,
+            Fields = fields,
+            Presentation = presentation,
         })));
         Assert.Equal([$"IsActive: {Required}", $"Version: {Required}", .. shared], Errors(new UpdateFormCatalogRequestValidator().Validate(
             Update() with { IsActive = null, Version = null, Items = items, Fields = fields, Presentation = presentation })));
