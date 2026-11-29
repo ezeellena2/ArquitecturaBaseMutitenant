@@ -46,7 +46,7 @@ El historial se recupera con git show historial-docs:<ruta>, sin cargar planes c
 | Marca de cada organización | Pendiente, después del bloque (293 y 294, del 2026-11-29): cada organización carga su logo, su ícono, su acento, su letra y el color de cada pieza de la pantalla, y se ven en su app privada y en su página pública. Sin spec ni tableros: Diseño los dibuja antes de planificarla | [Decisiones 293 y 294](2026-10-12-formularios-dinamicos-hoja-de-ruta.md) |
 | Consumo de WhatsApp | Pendiente, después de la 10 (296): cada organización ve el consumo de su número según Meta, y Plataforma, el de todas, junto al de la IA. Sin spec ni tableros | [Decisión 296](2026-10-12-formularios-dinamicos-hoja-de-ruta.md) |
 | Pase de los clientes de ArquitecturaBase | Pendiente, después de la 10, de los módulos que usan los clientes y de la marca (295): cada instalación de Azure entra como una organización, con sus datos, y se da de baja después de comprobarlo. Sin plan | [Decisión 295](2026-10-12-formularios-dinamicos-hoja-de-ruta.md) |
-| Bot de desarrollo | Pendiente, para armarlo ya (299): toma un ticket de KAN y lo programa en GitHub Actions, con el diseño de ArquitecturaBase. Es una herramienta, no una etapa del producto, y no cambia `AGENTS.md` hasta que ande. Sin plan | [Decisión 299](2026-10-12-formularios-dinamicos-hoja-de-ruta.md) |
+| Bot de desarrollo | En curso (299): toma un ticket de KAN y lo programa en GitHub Actions, con el diseño de ArquitecturaBase. Es una herramienta, no una etapa del producto, y no cambia `AGENTS.md` hasta que ande. El plan, para aprobar | [Plan del bot](2026-11-29-bot-de-desarrollo.md) · [decisión 299](2026-10-12-formularios-dinamicos-hoja-de-ruta.md) |
 
 ## Etapa 10: despliegue y operación
 
