@@ -1,8 +1,12 @@
+using System.Data.Common;
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Common.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
@@ -25,6 +29,13 @@ public sealed partial class TenantScopeUsageTests
     private const string BusinessSignupService = "ArquitecturaBaseMultitenant.Application.Services.Auth.BusinessSignupService";
     private const string PlatformActionGuard = "ArquitecturaBaseMultitenant.Application.Services.Platform.PlatformActionGuard";
 
+    private static readonly Assembly[] ProductionAssemblies =
+    [
+        Assembly.Load("ArquitecturaBaseMultitenant.Application"),
+        Assembly.Load("ArquitecturaBaseMultitenant.Infrastructure"),
+        Assembly.Load("ArquitecturaBaseMultitenant.Api"),
+    ];
+
     // Adaptadores de Infrastructure, servicios de entrada y PlatformActionGuard, que entra después de registrar el
     // SecurityEvent (multitenancy.md). Ningún otro helper entra: InvitationService entra antes de que sus helpers
     // lean la invitación. Cada clase declarada tiene que seguir entrando: la que ya no lo necesita sale de la lista.
@@ -41,15 +52,21 @@ public sealed partial class TenantScopeUsageTests
     }
     static partial void ContributeTenantScopeCallers(HashSet<string> declared);
 
+    // Entradas que además fijan la clase del espacio (Business o Personal) con Enter(Guid, TenantKind). Hoy nadie
+    // en src la usa; habilitar a alguien para Enter(Guid) no lo habilita para fijar la clase.
+    private static readonly HashSet<string> DeclaredClassified = CreateDeclaredClassified();
+    private static HashSet<string> CreateDeclaredClassified()
+    {
+        var declared = new HashSet<string>(StringComparer.Ordinal);
+        ContributeClassifiedTenantScopeCallers(declared);
+        return declared;
+    }
+    static partial void ContributeClassifiedTenantScopeCallers(HashSet<string> declared);
+
     [Fact]
     public void Only_declared_adapters_and_signup_services_enter_a_tenant_scope()
     {
-        var calls = new[]
-        {
-            Assembly.Load("ArquitecturaBaseMultitenant.Application"),
-            Assembly.Load("ArquitecturaBaseMultitenant.Infrastructure"),
-            Assembly.Load("ArquitecturaBaseMultitenant.Api"),
-        }.SelectMany(ArchitectureIl.Calls).Where(IsEnterCall).ToArray();
+        var calls = ProductionAssemblies.SelectMany(CallSites.Calls).Where(IsEnterCall).ToArray();
 
         Assert.Equal(Declared.Order(StringComparer.Ordinal),
             calls.Select(call => call.Owner).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
@@ -59,7 +76,7 @@ public sealed partial class TenantScopeUsageTests
     [Fact]
     public void Detector_rejects_an_undeclared_scope_entry()
     {
-        var control = ArchitectureIl.Calls(typeof(TenantScopeUsageTests).Assembly)
+        var control = CallSites.Calls(typeof(TenantScopeUsageTests).Assembly)
             .Where(call => call.Owner == typeof(TenantScopeUsageTests).FullName
                 && call.OwnerMethod == nameof(IllegalEntry))
             .ToArray();
@@ -68,12 +85,45 @@ public sealed partial class TenantScopeUsageTests
         Assert.NotEmpty(UnauthorizedCallers(control));
     }
 
+    [Fact]
+    public void Only_declared_callers_enter_a_classified_tenant_scope()
+    {
+        var calls = ProductionAssemblies.SelectMany(CallSites.Calls).Where(IsClassifiedEnterCall).ToArray();
+
+        Assert.Equal(DeclaredClassified.Order(StringComparer.Ordinal),
+            calls.Select(call => call.Owner).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        Assert.Empty(UnauthorizedClassifiedCallers(calls));
+    }
+
+    [Fact]
+    public void Detector_rejects_an_undeclared_classified_scope_entry_even_for_unclassified_scope_callers()
+    {
+        var control = CallSites.Calls(typeof(TenantScopeUsageTests).Assembly)
+            .Where(call => call.Owner == typeof(TenantScopeUsageTests).FullName
+                && call.OwnerMethod == nameof(IllegalClassifiedEntry))
+            .ToArray();
+
+        Assert.DoesNotContain(control, IsEnterCall);
+        Assert.Contains(control, IsClassifiedEnterCall);
+        Assert.NotEmpty(UnauthorizedClassifiedCallers(control));
+
+        var simulatedFromDeclaredWorker = new CallSites.Call(
+            TenantJobRunner,
+            typeof(ITenantScope).FullName!,
+            nameof(ITenantScope.Enter),
+            ParameterCount: 2,
+            OwnerMethod: "RunForTenantAsync");
+        Assert.False(IsEnterCall(simulatedFromDeclaredWorker));
+        Assert.True(IsClassifiedEnterCall(simulatedFromDeclaredWorker));
+        Assert.Equal([$"{TenantJobRunner}.RunForTenantAsync"], UnauthorizedClassifiedCallers([simulatedFromDeclaredWorker]));
+    }
+
     private const string TenantResolutionMiddleware = "ArquitecturaBaseMultitenant.Api.Tenancy.TenantResolutionMiddleware";
     private const string RolePermissionCache = "ArquitecturaBaseMultitenant.Infrastructure.Caching.RolePermissionCache";
 
-    // Fijan la organización y su clase (Business o Personal) en un scope propio: la petición autenticada y los workers
-    // que escriben datos compartidos (engagement), porque el guardado sella la parte y Enter deja la clase en null
-    // (multitenancy.md). Los demás workers entran con Enter. Un módulo aporta los suyos en su parcial.
+    // Fijan la organización y su clase (Business o Personal) al inicializar un scope propio con SetFromAccess: la
+    // petición autenticada y los workers que escriben datos compartidos (engagement), mientras Enter(Guid) deja la
+    // clase en null y Enter(Guid, TenantKind) tiene su propia lista controlada arriba (multitenancy.md).
     private static readonly HashSet<string> AccessInitializers = CreateAccessInitializers();
     private static HashSet<string> CreateAccessInitializers()
     {
@@ -88,12 +138,10 @@ public sealed partial class TenantScopeUsageTests
     [Fact]
     public void Only_declared_callers_set_the_tenant_from_an_access()
     {
-        var calls = new[]
-        {
-            Assembly.Load("ArquitecturaBaseMultitenant.Application"),
-            Assembly.Load("ArquitecturaBaseMultitenant.Infrastructure"),
-            Assembly.Load("ArquitecturaBaseMultitenant.Api"),
-        }.SelectMany(ArchitectureIl.Calls).Where(IsSetFromAccessCall).Where(call => call.Owner != TenantContext).ToArray();
+        var calls = ProductionAssemblies.SelectMany(CallSites.Calls)
+            .Where(IsSetFromAccessCall)
+            .Where(call => call.Owner != TenantContext)
+            .ToArray();
 
         Assert.Equal(AccessInitializers.Order(StringComparer.Ordinal),
             calls.Select(call => call.Owner).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
@@ -102,7 +150,7 @@ public sealed partial class TenantScopeUsageTests
     [Fact]
     public void Detector_rejects_an_undeclared_access_initializer()
     {
-        var control = ArchitectureIl.Calls(typeof(TenantScopeUsageTests).Assembly)
+        var control = CallSites.Calls(typeof(TenantScopeUsageTests).Assembly)
             .Where(call => call.Owner == typeof(TenantScopeUsageTests).FullName && call.OwnerMethod == nameof(IllegalAccess))
             .ToArray();
 
@@ -135,12 +183,7 @@ public sealed partial class TenantScopeUsageTests
     [Fact]
     public void Only_declared_workers_use_TenantJobRunner()
     {
-        var calls = new[]
-        {
-            Assembly.Load("ArquitecturaBaseMultitenant.Application"),
-            Assembly.Load("ArquitecturaBaseMultitenant.Infrastructure"),
-            Assembly.Load("ArquitecturaBaseMultitenant.Api"),
-        }.SelectMany(ArchitectureIl.Calls)
+        var calls = ProductionAssemblies.SelectMany(CallSites.Calls)
             .Where(IsTenantJobRunnerCall)
             .Where(call => call.Owner != TenantJobRunner)
             .ToArray();
@@ -152,7 +195,7 @@ public sealed partial class TenantScopeUsageTests
     [Fact]
     public void Detector_rejects_an_undeclared_TenantJobRunner_caller()
     {
-        var control = ArchitectureIl.Calls(typeof(TenantScopeUsageTests).Assembly)
+        var control = CallSites.Calls(typeof(TenantScopeUsageTests).Assembly)
             .Where(call => call.Owner == typeof(TenantScopeUsageTests).FullName
                 && call.OwnerMethod == nameof(IllegalJobRunnerCall))
             .ToArray();
@@ -161,24 +204,29 @@ public sealed partial class TenantScopeUsageTests
         Assert.DoesNotContain(control.Select(call => call.Owner), TenantJobRunnerCallers.Contains);
     }
 
+    // Desde Domain, el método de la entidad llama a PartyPolicy con la clase y la organización que le pasa el servicio
+    // desde ITenantContext (Deal.Transition, personal.md); desde Application, Infrastructure o Api, solo ActivePartyPolicy,
+    // que las toma de ITenantContext. Nadie declara la parte: la sobrecarga que la recibe es privada.
     [Fact]
-    public void Only_ActivePartyPolicy_calls_PartyPolicy_directly_outside_domain()
+    public void Outside_domain_only_ActivePartyPolicy_calls_PartyPolicy_and_only_its_tenant_kind_overload_is_public()
     {
-        var calls = new[]
-        {
-            Assembly.Load("ArquitecturaBaseMultitenant.Application"),
-            Assembly.Load("ArquitecturaBaseMultitenant.Infrastructure"),
-            Assembly.Load("ArquitecturaBaseMultitenant.Api"),
-        }.SelectMany(ArchitectureIl.Calls).Where(IsPartyPolicyCall).ToArray();
+        var calls = ProductionAssemblies
+            .Where(assembly => assembly != typeof(PartyPolicy).Assembly)
+            .SelectMany(CallSites.Calls)
+            .Where(IsPartyPolicyCall)
+            .ToArray();
 
         Assert.Equal([typeof(ActivePartyPolicy).FullName!],
             calls.Select(call => call.Owner).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+
+        var publicRequire = Assert.Single(typeof(PartyPolicy).GetMethods(BindingFlags.Public | BindingFlags.Static));
+        Assert.Equal(typeof(TenantKind?), publicRequire.GetParameters()[1].ParameterType);
     }
 
     [Fact]
     public void Detector_rejects_direct_PartyPolicy_call_outside_ActivePartyPolicy()
     {
-        var control = ArchitectureIl.Calls(typeof(TenantScopeUsageTests).Assembly)
+        var control = CallSites.Calls(typeof(TenantScopeUsageTests).Assembly)
             .Where(call => call.Owner == typeof(TenantScopeUsageTests).FullName
                 && call.OwnerMethod == nameof(IllegalPartyPolicyCall))
             .ToArray();
@@ -188,19 +236,90 @@ public sealed partial class TenantScopeUsageTests
             owner => owner == typeof(ActivePartyPolicy).FullName);
     }
 
-    private static bool IsSetFromAccessCall(ArchitectureIl.Call call) =>
+    // TenantConnectionInterceptor fija app.tenant_id cuando EF abre la conexión del contexto, y salir de un alcance no la
+    // toca: una conexión abierta a mano adentro que siguiera abierta afuera dejaría la sesión con la organización de
+    // adentro. TenantContext rechaza entrar con la conexión abierta; para salir, nadie la abre a mano: EF la abre y la
+    // cierra en cada consulta, y la transacción del límite la retiene solo mientras dura. Una conexión propia (la de
+    // IdempotencyStore o RuntimeRoleValidator) sí se abre: la que no se puede abrir es la de GetDbConnection(). Como el IL
+    // no dice de dónde vino la conexión que se abre, un tipo que pide GetDbConnection() no abre ninguna.
+    [Fact]
+    public void Production_never_opens_the_application_context_connection_by_hand()
+    {
+        var calls = ProductionAssemblies.SelectMany(CallSites.Calls).ToArray();
+
+        Assert.Contains(calls, IsContextConnectionRequest);
+        Assert.Contains(calls, IsDbConnectionOpen);
+        Assert.Empty(ManualContextConnectionOpens(calls));
+    }
+
+    [Fact]
+    public void Detector_rejects_opening_the_context_connection_by_hand_and_allows_an_own_connection()
+    {
+        string[] probes =
+        [
+            typeof(TenantScopeUsageTests).FullName!, typeof(ContextConnectionOpener).FullName!, typeof(OwnConnectionOpener).FullName!,
+        ];
+        var control = CallSites.Calls(typeof(TenantScopeUsageTests).Assembly)
+            .Where(call => probes.Contains(call.Owner, StringComparer.Ordinal))
+            .ToArray();
+
+        Assert.Equal(
+        [
+            $"{typeof(ContextConnectionOpener).FullName}.{nameof(ContextConnectionOpener.OpenAsync)}",
+            $"{typeof(TenantScopeUsageTests).FullName}.{nameof(IllegalOpenConnection)}",
+            $"{typeof(TenantScopeUsageTests).FullName}.{nameof(IllegalOpenConnectionAsync)}",
+        ], ManualContextConnectionOpens(control));
+        Assert.Contains(control, call => call.Owner == typeof(OwnConnectionOpener).FullName && IsDbConnectionOpen(call));
+    }
+
+    private static string[] ManualContextConnectionOpens(IReadOnlyCollection<CallSites.Call> calls)
+    {
+        var contextConnectionOwners = calls.Where(IsContextConnectionRequest)
+            .Select(call => call.Owner)
+            .ToHashSet(StringComparer.Ordinal);
+
+        return
+        [
+            .. calls.Where(call => IsEfConnectionOpen(call)
+                    || IsDbConnectionOpen(call) && contextConnectionOwners.Contains(call.Owner))
+                .Select(call => $"{call.Owner}.{call.OwnerMethod}")
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal),
+        ];
+    }
+
+    private const string RelationalFacadeExtensions = "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions";
+
+    private static bool IsEfConnectionOpen(CallSites.Call call) =>
+        call.DeclaringType == RelationalFacadeExtensions && call.Method is "OpenConnection" or "OpenConnectionAsync"
+        || call.DeclaringType.StartsWith("Microsoft.EntityFrameworkCore.Storage.", StringComparison.Ordinal)
+            && call.Method is "Open" or "OpenAsync";
+
+    private static bool IsContextConnectionRequest(CallSites.Call call) =>
+        call.DeclaringType == RelationalFacadeExtensions && call.Method == "GetDbConnection";
+
+    private static bool IsDbConnectionOpen(CallSites.Call call) =>
+        call.Method is "Open" or "OpenAsync"
+        && call.DeclaringType is "System.Data.Common.DbConnection" or "System.Data.IDbConnection" or "Npgsql.NpgsqlConnection";
+
+    private static void IllegalOpenConnection(DbContext context) => context.Database.OpenConnection();
+
+    private static Task IllegalOpenConnectionAsync(DbContext context, CancellationToken cancellationToken) =>
+        context.Database.OpenConnectionAsync(cancellationToken);
+
+    private static bool IsSetFromAccessCall(CallSites.Call call) =>
         call.Method == nameof(ITenantAccessInitializer.SetFromAccess) && call.DeclaringType is not null
         && (call.DeclaringType == typeof(ITenantAccessInitializer).FullName || call.DeclaringType == TenantContext);
 
-    private static bool IsTenantJobRunnerCall(ArchitectureIl.Call call) =>
+    private static bool IsTenantJobRunnerCall(CallSites.Call call) =>
         call.DeclaringType == TenantJobRunner;
 
-    private static bool IsPartyPolicyCall(ArchitectureIl.Call call) =>
+    private static bool IsPartyPolicyCall(CallSites.Call call) =>
         call.Method == nameof(PartyPolicy.Require)
         && call.DeclaringType == typeof(PartyPolicy).FullName;
 
     private static void IllegalAccess(ITenantAccessInitializer initializer) =>
-        initializer.SetFromAccess(Guid.Empty, ArquitecturaBaseMultitenant.Domain.Tenancy.TenantKind.Business);
+        initializer.SetFromAccess(Guid.Empty, TenantKind.Business);
 
     private static Task IllegalJobRunnerCall(
         ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner runner,
@@ -208,18 +327,46 @@ public sealed partial class TenantScopeUsageTests
         runner.RunForTenantAsync(Guid.Empty, (_, _) => Task.CompletedTask, cancellationToken);
 
     private static void IllegalPartyPolicyCall(IConsumerBusinessShared shared) =>
-        _ = PartyPolicy.Require(shared, Party.Consumer, Guid.Empty, Party.Consumer);
+        _ = PartyPolicy.Require(shared, TenantKind.Personal, Guid.Empty, Party.Consumer);
 
-    private static bool IsEnterCall(ArchitectureIl.Call call) =>
+    private static bool IsAnyEnterCall(CallSites.Call call) =>
         call.Method == nameof(ITenantScope.Enter)
         && call.DeclaringType is not null
         && (call.DeclaringType == typeof(ITenantScope).FullName || call.DeclaringType == TenantContext);
 
-    private static string[] UnauthorizedCallers(IEnumerable<ArchitectureIl.Call> calls) =>
+    private static bool IsEnterCall(CallSites.Call call) =>
+        IsAnyEnterCall(call) && call.ParameterCount == 1;
+
+    private static bool IsClassifiedEnterCall(CallSites.Call call) =>
+        IsAnyEnterCall(call) && call.ParameterCount == 2;
+
+    private static string[] UnauthorizedCallers(IEnumerable<CallSites.Call> calls) =>
         [.. calls.Where(IsEnterCall)
             .Where(call => !Declared.Contains(call.Owner))
             .Select(call => $"{call.Owner}.{call.OwnerMethod}")
             .Distinct(StringComparer.Ordinal)];
 
+    private static string[] UnauthorizedClassifiedCallers(IEnumerable<CallSites.Call> calls) =>
+        [.. calls.Where(IsClassifiedEnterCall)
+            .Where(call => !DeclaredClassified.Contains(call.Owner))
+            .Select(call => $"{call.Owner}.{call.OwnerMethod}")
+            .Distinct(StringComparer.Ordinal)];
+
     private static IDisposable IllegalEntry(ITenantScope scope) => scope.Enter(Guid.Empty);
+
+    private static IDisposable IllegalClassifiedEntry(ITenantScope scope) =>
+        scope.Enter(Guid.Empty, TenantKind.Business);
+}
+
+// Sondas de ManualContextConnectionOpens: tipos de nivel superior, porque la regla mira el tipo entero.
+file static class ContextConnectionOpener
+{
+    internal static Task OpenAsync(DbContext context, CancellationToken cancellationToken) =>
+        context.Database.GetDbConnection().OpenAsync(cancellationToken);
+}
+
+file static class OwnConnectionOpener
+{
+    internal static Task OpenAsync(DbConnection connection, CancellationToken cancellationToken) =>
+        connection.OpenAsync(cancellationToken);
 }

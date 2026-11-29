@@ -14,13 +14,25 @@ public sealed class PartyPolicyTests
     private readonly Guid _businessTenantId = Guid.CreateVersion7();
 
     [Fact]
+    public void Only_the_tenant_kind_overload_is_public()
+    {
+        var method = Assert.Single(typeof(PartyPolicy).GetMethods(
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static));
+
+        Assert.Equal(nameof(PartyPolicy.Require), method.Name);
+        Assert.Equal(
+            [typeof(IConsumerBusinessShared), typeof(TenantKind?), typeof(Guid?), typeof(Party)],
+            method.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
+    }
+
+    [Fact]
     public void Required_consumer_may_act_only_from_its_personal_space()
     {
         var shared = new SharedRow(_consumerTenantId, _businessTenantId);
 
-        Assert.True(PartyPolicy.Require(shared, Party.Consumer, _consumerTenantId, Party.Consumer).IsSuccess);
-        Assert.False(PartyPolicy.Require(shared, Party.Business, _businessTenantId, Party.Consumer).IsSuccess);
-        Assert.False(PartyPolicy.Require(shared, Party.Consumer, Guid.CreateVersion7(), Party.Consumer).IsSuccess);
+        Assert.True(PartyPolicy.Require(shared, TenantKind.Personal, _consumerTenantId, Party.Consumer).IsSuccess);
+        Assert.False(PartyPolicy.Require(shared, TenantKind.Business, _businessTenantId, Party.Consumer).IsSuccess);
+        Assert.False(PartyPolicy.Require(shared, TenantKind.Personal, Guid.CreateVersion7(), Party.Consumer).IsSuccess);
     }
 
     [Fact]
@@ -28,17 +40,17 @@ public sealed class PartyPolicyTests
     {
         var shared = new SharedRow(_consumerTenantId, _businessTenantId);
 
-        Assert.True(PartyPolicy.Require(shared, Party.Business, _businessTenantId, Party.Business).IsSuccess);
-        Assert.False(PartyPolicy.Require(shared, Party.Consumer, _consumerTenantId, Party.Business).IsSuccess);
-        Assert.False(PartyPolicy.Require(shared, Party.Business, Guid.CreateVersion7(), Party.Business).IsSuccess);
+        Assert.True(PartyPolicy.Require(shared, TenantKind.Business, _businessTenantId, Party.Business).IsSuccess);
+        Assert.False(PartyPolicy.Require(shared, TenantKind.Personal, _consumerTenantId, Party.Business).IsSuccess);
+        Assert.False(PartyPolicy.Require(shared, TenantKind.Business, Guid.CreateVersion7(), Party.Business).IsSuccess);
     }
 
     [Theory]
-    [InlineData(Party.Consumer, Party.Business)]
-    [InlineData(Party.Business, Party.Consumer)]
-    [InlineData((Party)99, Party.Business)]
-    [InlineData(Party.Consumer, (Party)99)]
-    public void The_wrong_party_receives_the_shared_forbidden_error(Party active, Party required)
+    [InlineData(TenantKind.Personal, Party.Business)]
+    [InlineData(TenantKind.Business, Party.Consumer)]
+    [InlineData((TenantKind)99, Party.Business)]
+    [InlineData(TenantKind.Personal, (Party)99)]
+    public void The_wrong_party_receives_the_shared_forbidden_error(TenantKind active, Party required)
     {
         var shared = new SharedRow(_consumerTenantId, _businessTenantId);
         var result = PartyPolicy.Require(shared, active, _consumerTenantId, required);
@@ -53,8 +65,8 @@ public sealed class PartyPolicyTests
         var shared = new SharedRow(_consumerTenantId, _businessTenantId);
         foreach (var id in new[] { Guid.Empty, Guid.CreateVersion7() })
         {
-            Assert.Equal(PartyErrors.NotAllowed, PartyPolicy.Require(shared, Party.Consumer, id, Party.Consumer).Error);
-            Assert.Equal(PartyErrors.NotAllowed, PartyPolicy.Require(shared, Party.Business, id, Party.Business).Error);
+            Assert.Equal(PartyErrors.NotAllowed, PartyPolicy.Require(shared, TenantKind.Personal, id, Party.Consumer).Error);
+            Assert.Equal(PartyErrors.NotAllowed, PartyPolicy.Require(shared, TenantKind.Business, id, Party.Business).Error);
         }
     }
 

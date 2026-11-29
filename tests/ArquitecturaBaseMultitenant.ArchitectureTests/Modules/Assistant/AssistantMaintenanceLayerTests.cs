@@ -1,5 +1,6 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
@@ -21,7 +22,7 @@ public sealed class AssistantMaintenanceLayerTests
     [Fact]
     public void Retention_and_deletion_cleanup_adapters_do_not_decide_domain_state_changes()
     {
-        var calls = ArchitectureIl.Calls(Assembly.Load("ArquitecturaBaseMultitenant.Infrastructure"));
+        var calls = CallSites.Calls(Assembly.Load("ArquitecturaBaseMultitenant.Infrastructure"));
         var adapters = new[]
         {
             "ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories.AssistantSnapshotRetentionRepository",

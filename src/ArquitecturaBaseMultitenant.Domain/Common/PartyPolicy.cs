@@ -28,7 +28,7 @@ public static class PartyPolicy
             : PartyErrors.NotAllowed;
     }
 
-    public static Result Require(IConsumerBusinessShared entity, Party activeParty, Guid activeTenantId, Party requiredParty)
+    private static Result Require(IConsumerBusinessShared entity, Party activeParty, Guid activeTenantId, Party requiredParty)
     {
         ArgumentNullException.ThrowIfNull(entity);
 

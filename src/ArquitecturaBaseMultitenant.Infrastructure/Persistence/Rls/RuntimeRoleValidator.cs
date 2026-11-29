@@ -35,24 +35,61 @@ public static class RuntimeRoleValidator
             throw new InvalidOperationException("The runtime database role or database was not found.");
         }
 
-        var valid = reader.GetString(0) == "mt_app"
-            && !reader.GetBoolean(1) // superuser
-            && !reader.GetBoolean(2) // BYPASSRLS
-            && !reader.GetBoolean(3) // CREATEDB
-            && !reader.GetBoolean(4) // CREATEROLE
-            && !reader.GetBoolean(5) // database owner
-            && reader.GetString(6) == "i"
-            && !reader.IsDBNull(7)
-            && reader.GetString(7).Equals(DatabaseBootstrapExtensions.DatabaseIcuLocale,
-                StringComparison.OrdinalIgnoreCase)
-            && !reader.GetBoolean(8) // member of mt_owner
-            && !reader.GetBoolean(9) // member of a superuser or BYPASSRLS role
-            && !reader.GetBoolean(10) // CREATE in an application schema
-            && !reader.GetBoolean(11); // owns a relation in an application schema
+        var inspection = new RoleInspection(
+            RoleName: reader.GetString(0),
+            IsSuperuser: reader.GetBoolean(1),
+            CanBypassRls: reader.GetBoolean(2),
+            CanCreateDb: reader.GetBoolean(3),
+            CanCreateRole: reader.GetBoolean(4),
+            IsDatabaseOwner: reader.GetBoolean(5),
+            LocaleProvider: reader.GetString(6),
+            Locale: reader.IsDBNull(7) ? null : reader.GetString(7),
+            IsOwnerMember: reader.GetBoolean(8),
+            IsPrivilegedRoleMember: reader.GetBoolean(9),
+            HasSchemaCreate: reader.GetBoolean(10),
+            OwnsApplicationRelation: reader.GetBoolean(11));
 
-        if (!valid)
+        var violations = FindViolations(inspection);
+        if (violations.Count > 0)
         {
-            throw new InvalidOperationException("The runtime role must be unprivileged and the database must use ICU es-AR.");
+            throw new InvalidOperationException(
+                "The runtime role must be unprivileged and the database must use ICU es-AR. Violations: "
+                + string.Join(", ", violations) + ".");
         }
+    }
+
+    internal readonly record struct RoleInspection(
+        string RoleName,
+        bool IsSuperuser,
+        bool CanBypassRls,
+        bool CanCreateDb,
+        bool CanCreateRole,
+        bool IsDatabaseOwner,
+        string LocaleProvider,
+        string? Locale,
+        bool IsOwnerMember,
+        bool IsPrivilegedRoleMember,
+        bool HasSchemaCreate,
+        bool OwnsApplicationRelation);
+
+    internal static IReadOnlyList<string> FindViolations(RoleInspection inspection)
+    {
+        var violations = new List<string>();
+
+        if (inspection.RoleName != "mt_app") violations.Add("role_name");
+        if (inspection.IsSuperuser) violations.Add("superuser");
+        if (inspection.CanBypassRls) violations.Add("bypassrls");
+        if (inspection.CanCreateDb) violations.Add("createdb");
+        if (inspection.CanCreateRole) violations.Add("createrole");
+        if (inspection.IsDatabaseOwner) violations.Add("database_owner");
+        if (inspection.LocaleProvider != "i") violations.Add("locale_provider");
+        if (!string.Equals(inspection.Locale, DatabaseBootstrapExtensions.DatabaseIcuLocale, StringComparison.OrdinalIgnoreCase))
+            violations.Add("icu_locale");
+        if (inspection.IsOwnerMember) violations.Add("owner_membership");
+        if (inspection.IsPrivilegedRoleMember) violations.Add("privileged_role_membership");
+        if (inspection.HasSchemaCreate) violations.Add("schema_create");
+        if (inspection.OwnsApplicationRelation) violations.Add("relation_owner");
+
+        return violations;
     }
 }

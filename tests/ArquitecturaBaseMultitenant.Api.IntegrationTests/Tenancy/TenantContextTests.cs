@@ -1,5 +1,8 @@
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.RequestContext;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 
@@ -106,17 +109,73 @@ public sealed class TenantContextTests
     }
 
     [Fact]
-    public void Enter_rejects_empty_id_and_open_transaction_before_mutation()
+    public void Enter_rejects_empty_id_open_transaction_and_open_connection_before_mutation()
     {
         var transactionActive = false;
-        var context = new TenantContext(() => transactionActive);
+        var connectionOpen = false;
+        var context = new TenantContext(() => transactionActive, hasOpenConnection: () => connectionOpen);
 
         Assert.Throws<ArgumentException>(() => context.Enter(Guid.Empty));
         transactionActive = true;
         Assert.Throws<InvalidOperationException>(() => context.Enter(Guid.NewGuid()));
+        transactionActive = false;
+
+        connectionOpen = true;
+        Assert.Throws<InvalidOperationException>(() => context.Enter(Guid.NewGuid()));
+        Assert.Throws<InvalidOperationException>(() => context.Enter(Guid.NewGuid(), TenantKind.Business));
+        Assert.Throws<InvalidOperationException>(() => context.SetFromAccess(Guid.NewGuid(), TenantKind.Personal));
 
         Assert.Null(context.TenantId);
         Assert.Null(context.TenantKind);
+        Assert.False(context.HasBoundTenant);
+        Assert.False(context.HasTechnicalScope);
+    }
+
+    [Fact]
+    public void Enter_on_already_bound_context_rejects_open_connection_without_changing_state()
+    {
+        var connectionOpen = false;
+        var context = new TenantContext(hasOpenConnection: () => connectionOpen);
+        var tenantId = Guid.NewGuid();
+        context.SetFromAccess(tenantId, TenantKind.Business);
+
+        connectionOpen = true;
+        Assert.Throws<InvalidOperationException>(() => context.Enter(tenantId));
+        Assert.Throws<InvalidOperationException>(() => context.Enter(tenantId, TenantKind.Business));
+
+        Assert.Equal(tenantId, context.TenantId);
+        Assert.Equal(TenantKind.Business, context.TenantKind);
+        Assert.False(context.HasTechnicalScope);
+    }
+
+    [Fact]
+    public void Execution_actor_entry_rejects_an_open_connection_before_binding_its_tenant()
+    {
+        // El actor también fija la organización que el interceptor escribe al abrir la conexión: con la conexión
+        // abierta, entrar dejaría la sesión con la de antes.
+        var connectionOpen = true;
+        using var actors = new ExecutionActorContext(hasOpenConnection: () => connectionOpen);
+        var context = new TenantContext(executionActor: () => actors.Actor, hasOpenConnection: () => connectionOpen);
+        var tenantId = Guid.NewGuid();
+        var actor = new ExecutionActor(Guid.NewGuid(), Access.Business, tenantId, "es-AR", "America/Argentina/Buenos_Aires")
+        {
+            TenantKind = TenantKind.Business,
+        };
+
+        Assert.Throws<InvalidOperationException>(() => actors.Enter(actor));
+        Assert.Throws<InvalidOperationException>(() => actors.EnsureCanEnter());
+        Assert.Null(actors.Actor);
+        Assert.Null(context.TenantId);
+        Assert.Null(context.TenantKind);
+
+        connectionOpen = false;
+        using (actors.Enter(actor))
+        {
+            Assert.Equal(tenantId, context.TenantId);
+            Assert.Equal(TenantKind.Business, context.TenantKind);
+        }
+
+        Assert.Null(context.TenantId);
     }
 
     [Fact]

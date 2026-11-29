@@ -1,7 +1,10 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application;
+using ArquitecturaBaseMultitenant.Application.Modules.Control.Services;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
@@ -57,7 +60,7 @@ public sealed partial class ApplicationServicesTests
             .ToHashSet(StringComparer.Ordinal);
 
         Assert.NotEmpty(concreteServiceTypes);
-        var violations = CrossServiceCallViolations(ArchitectureIl.Calls(ApplicationAssembly), concreteServiceTypes);
+        var violations = CrossServiceCallViolations(CallSites.Calls(ApplicationAssembly), concreteServiceTypes);
         Assert.True(violations.Length == 0, "Llamadas cruzadas hacia clases concretas *Service:" + Environment.NewLine
             + string.Join(Environment.NewLine, violations));
     }
@@ -66,7 +69,7 @@ public sealed partial class ApplicationServicesTests
     public void Detector_rejects_cross_service_calls()
     {
         HashSet<string> concreteServiceTypes = [typeof(ProbeTargetService).FullName!];
-        var violations = CrossServiceCallViolations(ArchitectureIl.Calls(typeof(ApplicationServicesTests).Assembly),
+        var violations = CrossServiceCallViolations(CallSites.Calls(typeof(ApplicationServicesTests).Assembly),
             concreteServiceTypes);
 
         string[] expected =
@@ -107,12 +110,46 @@ public sealed partial class ApplicationServicesTests
         Assert.False(HasClosedSuffix(typeof(PaymentCoordinator), ["Guard", "Policy"]));
 
     [Fact]
+    public void Detector_inspects_helpers_registered_with_factory_or_instance()
+    {
+        var suffixes = ClosedHelperSuffixes();
+        var registrations = new ServiceCollection();
+        registrations.AddScoped<object>(_ => new FactoryPaymentCoordinator());
+        registrations.AddSingleton<object>(new InstancePaymentCoordinator());
+#pragma warning disable CA2263 // La sonda necesita el typeof adentro de la lambda: es lo que tiene que leer el detector.
+        registrations.AddScoped<object>(provider => ActivatorUtilities.CreateInstance(provider, typeof(TypeofPaymentCoordinator)));
+#pragma warning restore CA2263
+
+        var detected = HelpersFrom(registrations);
+
+        Assert.Contains(typeof(FactoryPaymentCoordinator), detected);
+        Assert.Contains(typeof(InstancePaymentCoordinator), detected);
+        Assert.Contains(typeof(TypeofPaymentCoordinator), detected);
+        Assert.Equal(
+            [nameof(FactoryPaymentCoordinator), nameof(InstancePaymentCoordinator), nameof(TypeofPaymentCoordinator)],
+            detected.Where(helper => !HasClosedSuffix(helper, suffixes)).Select(helper => helper.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Detector_rejects_a_registration_factory_without_readable_IL()
+    {
+        // Un método dinámico (como el de una expresión compilada) no tiene IL que leer: la regla no puede saber qué arma.
+        var dynamicFactory = new DynamicMethod("DynamicFactory", typeof(object), [typeof(IServiceProvider)]);
+        var il = dynamicFactory.GetILGenerator();
+        il.Emit(OpCodes.Newobj, typeof(object).GetConstructor(Type.EmptyTypes)!);
+        il.Emit(OpCodes.Ret);
+        var registrations = new ServiceCollection();
+        registrations.AddScoped(dynamicFactory.CreateDelegate<Func<IServiceProvider, object>>());
+
+        var error = Assert.Throws<InvalidOperationException>(() => HelpersFrom(registrations));
+        Assert.Contains("no readable IL", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Neutral_integration_implementations_are_adapters_and_helpers_are_not()
     {
-        Assert.True(ApplicationNamespaceShape.IsIntegrationAdapter(typeof(
-            ArquitecturaBaseMultitenant.Application.Modules.Control.Services.ControlPhoneObserver)));
-        Assert.False(ApplicationNamespaceShape.IsIntegrationAdapter(typeof(
-            ArquitecturaBaseMultitenant.Application.Modules.Control.Services.InvalidHelperGuard)));
+        Assert.True(ApplicationNamespaceShape.IsIntegrationAdapter(typeof(ControlPhoneObserver)));
+        Assert.False(ApplicationNamespaceShape.IsIntegrationAdapter(typeof(InvalidHelperGuard)));
     }
 
     /// <summary>
@@ -130,18 +167,55 @@ public sealed partial class ApplicationServicesTests
         AddAssistantServices(registrations);
         AddWhatsAppServices(registrations);
         AddFormsServices(registrations);
+        return HelpersFrom(registrations);
+    }
 
-        return
-        [
-            .. registrations
-                .Where(descriptor => !descriptor.IsKeyedService)
-                .Select(descriptor => descriptor.ImplementationType)
-                .OfType<Type>()
-                .Where(type => ApplicationNamespaceShape.IsServices(type)
-                    && !type.Name.EndsWith("Service", StringComparison.Ordinal)
-                    && !ApplicationNamespaceShape.IsIntegrationAdapter(type))
-                .Distinct(),
-        ];
+    private static Type[] HelpersFrom(IServiceCollection registrations) =>
+    [
+        .. registrations
+            .SelectMany(DescriptorImplementationTypes)
+            .Where(type => ApplicationNamespaceShape.IsServices(type)
+                && !type.Name.EndsWith("Service", StringComparison.Ordinal)
+                && !ApplicationNamespaceShape.IsIntegrationAdapter(type))
+            .Distinct(),
+    ];
+
+    private static IEnumerable<Type> DescriptorImplementationTypes(ServiceDescriptor descriptor)
+    {
+        var implementationType = descriptor.IsKeyedService
+            ? descriptor.KeyedImplementationType
+            : descriptor.ImplementationType;
+        if (implementationType is not null)
+        {
+            yield return implementationType;
+        }
+
+        var instance = descriptor.IsKeyedService
+            ? descriptor.KeyedImplementationInstance
+            : descriptor.ImplementationInstance;
+        if (instance is not null)
+        {
+            yield return instance.GetType();
+        }
+
+        if (descriptor.ServiceType is { IsClass: true, IsAbstract: false } serviceClass && serviceClass != typeof(object))
+        {
+            yield return serviceClass;
+        }
+
+        var factoryMethod = descriptor.IsKeyedService
+            ? descriptor.KeyedImplementationFactory?.Method
+            : descriptor.ImplementationFactory?.Method;
+        if (factoryMethod is not null)
+        {
+            foreach (var target in CallSites.FactoryTargetTypes(
+                factoryMethod,
+                ApplicationAssembly,
+                typeof(ApplicationServicesTests).Assembly))
+            {
+                yield return target;
+            }
+        }
     }
 
     /// <summary>La tabla de capas-y-flujo.md que sigue a «Sufijos de los helpers»: una fila por sufijo.</summary>
@@ -162,7 +236,7 @@ public sealed partial class ApplicationServicesTests
         ];
     }
 
-    private static string[] CrossServiceCallViolations(IEnumerable<ArchitectureIl.Call> calls,
+    private static string[] CrossServiceCallViolations(IEnumerable<CallSites.Call> calls,
         HashSet<string> concreteServiceTypes) =>
         [.. calls
             .Where(call => concreteServiceTypes.Contains(call.DeclaringType)

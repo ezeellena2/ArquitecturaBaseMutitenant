@@ -1,4 +1,5 @@
 using System.Reflection;
+using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// <summary>Detecta referencias de núcleo hacia un módulo por IL, con un control prohibido.</summary>
 public sealed class ModuleIsolationTests
@@ -8,7 +9,7 @@ public sealed class ModuleIsolationTests
     {
         var assemblies = new[] { "Domain", "Application", "Infrastructure", "Api" }.Select(layer =>
             Assembly.Load("ArquitecturaBaseMultitenant." + layer));
-        var violations = assemblies.SelectMany(ArchitectureIl.TypeUses).Where(IsForbidden)
+        var violations = assemblies.SelectMany(CallSites.TypeUses).Where(IsForbidden)
             .Select(use => use.Owner + " -> " + use.Type).Distinct();
         Assert.Empty(violations);
     }
@@ -16,7 +17,7 @@ public sealed class ModuleIsolationTests
     public void Detector_rejects_module_dependencies_in_the_core()
     {
         string[] prefixes = ["ArquitecturaBaseMultitenant.Domain.WhatsApp.", "ArquitecturaBaseMultitenant.Domain.Assistant."];
-        bool Classifies(ArchitectureIl.TypeUse use) => IsForbidden(use, prefixes);
+        bool Classifies(CallSites.TypeUse use) => IsForbidden(use, prefixes);
         Assert.True(Classifies(new("ArquitecturaBaseMultitenant.Application.Services.Identity.UserService",
             "ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services.IWhatsAppWebhookService")));
         Assert.True(Classifies(new("ArquitecturaBaseMultitenant.Infrastructure.Persistence.Reader",
@@ -56,10 +57,10 @@ public sealed class ModuleIsolationTests
         .Where(match => match.Success).Select(match => "ArquitecturaBaseMultitenant.Domain." + match.Groups[1].Value + ".")
         .Distinct(StringComparer.Ordinal).ToArray();
 
-    private static bool IsForbidden(ArchitectureIl.TypeUse use)
+    private static bool IsForbidden(CallSites.TypeUse use)
         => IsForbidden(use, OptionalDomainPrefixes);
 
-    private static bool IsForbidden(ArchitectureIl.TypeUse use, string[] optionalDomainPrefixes)
+    private static bool IsForbidden(CallSites.TypeUse use, string[] optionalDomainPrefixes)
     {
         var target = ModuleKey(use.Type, optionalDomainPrefixes);
         return target is not null && use.Owner != "Program"

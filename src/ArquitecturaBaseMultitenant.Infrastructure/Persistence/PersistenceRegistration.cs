@@ -57,13 +57,15 @@ internal static class PersistenceRegistration
         services.AddScoped<ExecutionActorContext>(provider => new ExecutionActorContext(
             () => provider.GetRequiredService<IHttpContextAccessor>().HttpContext is not null,
             () => provider.GetRequiredService<TenantContext>().HasBoundTenant,
-            () => provider.GetRequiredService<ApplicationDbContext>().Database.CurrentTransaction is not null));
+            () => provider.GetRequiredService<ApplicationDbContext>().Database.CurrentTransaction is not null,
+            () => HasOpenConnection(provider)));
         services.AddScoped<IExecutionActorContext>(provider => provider.GetRequiredService<ExecutionActorContext>());
         services.AddScoped<IExecutionActorScope>(provider => provider.GetRequiredService<ExecutionActorContext>());
         services.AddScoped<IExecutionActorFactory, ExecutionActorFactory>();
         services.AddScoped<TenantContext>(provider => new TenantContext(
             () => provider.GetRequiredService<ApplicationDbContext>().Database.CurrentTransaction is not null,
-            () => provider.GetRequiredService<IExecutionActorContext>().Actor));
+            () => provider.GetRequiredService<IExecutionActorContext>().Actor,
+            () => HasOpenConnection(provider)));
         services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
         services.AddScoped<ITenantScope>(provider => provider.GetRequiredService<TenantContext>());
         services.AddScoped<ITenantAccessInitializer>(provider => provider.GetRequiredService<TenantContext>());
@@ -183,6 +185,11 @@ internal static class PersistenceRegistration
 
         return services;
     }
+
+    // El tenant y el actor se fijan antes de que EF abra la conexión: TenantConnectionInterceptor escribe app.tenant_id
+    // solo al abrirla (multitenancy.md).
+    private static bool HasOpenConnection(IServiceProvider provider) =>
+        provider.GetRequiredService<ApplicationDbContext>().Database.GetDbConnection().State != System.Data.ConnectionState.Closed;
 
     private static IServiceCollection AddReferenceCatalogs(this IServiceCollection services)
     {
