@@ -99,4 +99,115 @@ public sealed class OutboxMigrationTests
         await migrator.MigrateAsync(current, ct);
         Assert.False(context.Database.HasPendingModelChanges());
     }
+
+    private const string BeforeRotation = "20261128120500_OutboxFairnessTenantId";
+    private const string RotationMigration = "20261128210643_OutboxRotationIndex";
+    private const string Rotation = "IX_OutboxMessages_Rotation";
+    private const string Fairness = "IX_OutboxMessages_Fairness";
+    private const string Due = "IX_OutboxMessages_Due";
+
+    /// <summary>
+    /// KAN-113: el Up deja el índice de los turnos sin el historial (<c>NextAttemptAtUtc</c> nulo) y saca el de la equidad, que
+    /// ninguna versión lee; <c>Due</c> se queda, porque la versión que convive con esta reserva en su orden (ADR 0060), y se borra
+    /// en el despliegue siguiente. El Down los deja como estaban. Va con <c>CONCURRENTLY</c>, fuera de una transacción, por el
+    /// migrador de EF como el bundle, y cada índice que queda es válido.
+    /// </summary>
+    [Fact]
+    public async Task The_rotation_index_goes_up_and_down_concurrently_and_leaves_valid_indexes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var context = AdminContext(isolated);
+        var migrator = context.GetService<IMigrator>();
+
+        var up = await OutboxIndexesAsync(isolated, ct);
+        Assert.Contains("\"NextAttemptAtUtc\" IS NOT NULL", up[Rotation], StringComparison.Ordinal);
+        Assert.DoesNotContain(Fairness, up.Keys);
+        Assert.Contains(Due, up.Keys);
+
+        await migrator.MigrateAsync(BeforeRotation, ct);
+        var down = await OutboxIndexesAsync(isolated, ct);
+        Assert.DoesNotContain(Rotation, down.Keys);
+        Assert.Contains(Fairness, down.Keys);
+        Assert.Equal(up[Due], down[Due]);
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.Equal(up, await OutboxIndexesAsync(isolated, ct));
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    /// <summary>
+    /// KAN-113: un <c>CONCURRENTLY</c> que se corta deja su índice inválido con su nombre y la migración sin anotar en el
+    /// historial, al crear el de los turnos o al soltar el de la equidad con el nuevo ya creado. Volver a correr el Up termina
+    /// igual que una base que migró de una vez, con cada índice válido.
+    /// </summary>
+    [Fact]
+    public async Task The_rotation_index_migrates_again_after_a_cut_concurrently()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var context = AdminContext(isolated);
+        var migrator = context.GetService<IMigrator>();
+        var migrated = await OutboxIndexesAsync(isolated, ct);
+        const string createRotation = """CREATE INDEX "IX_OutboxMessages_Rotation" ON platform."OutboxMessages" ("Priority", "TenantId", "NextAttemptAtUtc", "Id") WHERE "Status" IN ('Pending', 'Failed') AND "NextAttemptAtUtc" IS NOT NULL;""";
+
+        foreach (var invalid in new[] { Rotation, Fairness })
+        {
+            await migrator.MigrateAsync(BeforeRotation, ct);
+            // Como el corte: pg_index lo marca inválido, que solo puede tocar el superusuario.
+            await using (var superuser = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = "appdb" }.ConnectionString))
+            {
+                await superuser.OpenAsync(ct);
+                await using var cut = new NpgsqlCommand($"""{createRotation} UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'platform."{invalid}"'::regclass;""", superuser);
+                await cut.ExecuteNonQueryAsync(ct);
+            }
+            Assert.False(await IsValidAsync(isolated, invalid, ct));
+            Assert.DoesNotContain(RotationMigration, await context.Database.GetAppliedMigrationsAsync(ct));
+
+            await migrator.MigrateAsync(cancellationToken: ct);
+            Assert.Equal(migrated, await OutboxIndexesAsync(isolated, ct));
+            Assert.Contains(RotationMigration, await context.Database.GetAppliedMigrationsAsync(ct));
+        }
+    }
+
+    private static ApplicationDbContext AdminContext(ApiFactory factory)
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(factory.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        return new ApplicationDbContext(options.Options, new TenantContext());
+    }
+
+    private static async Task<bool> IsValidAsync(ApiFactory factory, string index, CancellationToken ct)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT entry.indisvalid FROM pg_index entry JOIN pg_class named ON named.oid = entry.indexrelid
+            WHERE entry.indrelid = 'platform."OutboxMessages"'::regclass AND named.relname = @index
+            """, connection);
+        command.Parameters.AddWithValue("index", index);
+        return (bool)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>Los índices de la cola, con su condición; uno inválido (un CONCURRENTLY que se cortó) hace fallar la prueba.</summary>
+    private static async Task<Dictionary<string, string>> OutboxIndexesAsync(ApiFactory factory, CancellationToken ct)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT named.relname, entry.indisvalid, coalesce(pg_get_expr(entry.indpred, entry.indrelid), '')
+            FROM pg_index entry JOIN pg_class named ON named.oid = entry.indexrelid
+            WHERE entry.indrelid = 'platform."OutboxMessages"'::regclass
+            """, connection);
+        var indexes = new Dictionary<string, string>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            Assert.True(reader.GetBoolean(1), $"{reader.GetString(0)} quedó inválido.");
+            indexes.Add(reader.GetString(0), reader.GetString(2));
+        }
+        return indexes;
+    }
 }

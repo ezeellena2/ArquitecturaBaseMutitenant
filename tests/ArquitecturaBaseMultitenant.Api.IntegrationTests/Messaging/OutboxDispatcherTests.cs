@@ -322,7 +322,7 @@ public sealed class OutboxDispatcherTests(ApiFactory factory)
             ? new ClaimHook(new OutboxDispatchService(inner.ServiceProvider.GetRequiredService<IUnitOfWork>(),
                 new OutboxDispatchStore(inner.ServiceProvider.GetRequiredService<ApplicationDbContext>(), clock,
                     Options.Create(new OutboxOptions { MaxAttempts = maxAttempts }), inner.ServiceProvider.GetRequiredService<IAfterCommit>(),
-                    inner.ServiceProvider.GetRequiredService<OutboxMetrics>()), [], clock, NullLogger<OutboxDispatchService>.Instance), afterClaim)
+                    inner.ServiceProvider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()), [], clock, NullLogger<OutboxDispatchService>.Instance), afterClaim)
             : inner.ServiceProvider.GetService(type);
         public void Dispose() => inner.Dispose();
     }

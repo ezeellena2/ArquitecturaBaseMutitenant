@@ -70,7 +70,7 @@ public sealed class OutboxB5AdversarialReservationTests(ApiFactory factory)
         var provider = scope.ServiceProvider;
         var dispatch = new OutboxDispatchService(provider.GetRequiredService<IUnitOfWork>(),
             new OutboxDispatchStore(provider.GetRequiredService<ApplicationDbContext>(), _clock, Options.Create(new OutboxOptions()),
-                provider.GetRequiredService<IAfterCommit>(), provider.GetRequiredService<OutboxMetrics>()),
+                provider.GetRequiredService<IAfterCommit>(), provider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()),
             [], _clock, NullLogger<OutboxDispatchService>.Instance);
         return (await dispatch.ClaimNextAsync([channel], Ct)).Value;
     }

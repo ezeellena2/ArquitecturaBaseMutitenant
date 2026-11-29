@@ -110233,9 +110233,11 @@
             "$ref": "#/components/schemas/DayOfWeek"
           },
           "from": {
+            "type": "string",
             "format": "time"
           },
           "to": {
+            "type": "string",
             "format": "time"
           }
         }
@@ -110254,9 +110256,17 @@
             ]
           },
           "from": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "time"
           },
           "to": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "time"
           }
         }

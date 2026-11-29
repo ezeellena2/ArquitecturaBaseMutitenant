@@ -106,6 +106,30 @@ public sealed class OpenApiTests(ApiFactory factory)
         }
     }
 
+    // KAN-104: sin el tipo, el front generaba `unknown` para el horario del bot y lo compensaba con un cast.
+    [Fact]
+    public async Task Civil_bot_schedule_times_are_time_strings_in_the_generated_contract()
+    {
+        await using var development = factory.WithWebHostBuilder(builder => builder.UseDevelopmentTestOwner());
+        using var client = development.CreateClient();
+        using var response = await client.GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        foreach (var field in new[] { "from", "to" })
+        {
+            var saved = schemas.GetProperty("WhatsAppBotScheduleDay").GetProperty("properties").GetProperty(field);
+            Assert.Equal(JsonValueKind.String, saved.GetProperty("type").ValueKind);
+            Assert.Equal("string", saved.GetProperty("type").GetString());
+            Assert.Equal("time", saved.GetProperty("format").GetString());
+
+            var input = schemas.GetProperty("WhatsAppBotScheduleDayInput").GetProperty("properties").GetProperty(field);
+            Assert.Equal("time", input.GetProperty("format").GetString());
+            var types = input.GetProperty("type").EnumerateArray().Select(type => type.GetString()).ToArray();
+            Assert.Contains("string", types);
+            Assert.Contains("null", types);
+        }
+    }
+
     [Fact]
     public async Task Swagger_and_document_are_available_in_development()
     {
