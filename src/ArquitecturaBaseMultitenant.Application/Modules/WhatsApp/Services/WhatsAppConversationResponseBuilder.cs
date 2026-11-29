@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -31,13 +32,22 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     internal async Task<WhatsAppConversationRowResponse?> RowAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
         await reader.FindAsync(inbox, id, ct) is { } row ? (await RowsAsync([row], ct))[0] : null;
 
+    internal async Task<Result<WhatsAppConversationRowResponse>> RowOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
+        await RowAsync(inbox, id, ct) is { } row ? row : WhatsAppErrors.ConversationNotFound;
+
     /// <summary>La conversación y sus mensajes: la página 1 trae los más recientes (CC15).</summary>
     internal async Task<WhatsAppConversationResponse?> ConversationAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct) =>
         await RowAsync(inbox, id, ct) is { } row ? new(row, WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct))) : null;
 
+    internal async Task<Result<WhatsAppConversationResponse>> ConversationOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct) =>
+        await ConversationAsync(inbox, id, request, ct) is { } conversation ? conversation : WhatsAppErrors.ConversationNotFound;
+
     /// <summary>Un mensaje de la conversación como lo muestra la bandeja, con el texto de su motivo; null si es de otra.</summary>
     internal async Task<WhatsAppChatMessageResponse?> MessageAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
         await reader.FindMessageAsync(inbox, id, messageId, ct) is { } message ? message with { FailureReason = FailureText(message.FailureReason) } : null;
+
+    internal async Task<Result<WhatsAppChatMessageResponse>> MessageOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
+        await MessageAsync(inbox, id, messageId, ct) is { } message ? message : WhatsAppErrors.ConversationNotFound;
 
     internal static WhatsAppChatMessageResponse Response(WhatsAppChatMessageBase message) => new(message.Id, message.Kind, message.Direction,
         message.AuthorName, message.Text, message.MediaKind, message.Status, FailureText(message.FailureReason), message.CreatedAtUtc)
@@ -56,8 +66,9 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
         page.Map(message => message with { FailureReason = FailureText(message.FailureReason) });
 
     /// <summary>
-    /// Las personas a las que se puede pasar el chat, con los que ya tienen tomados en la bandeja. Son pocas (las de los
-    /// equipos, hasta 200 por equipo): se buscan y paginan acá, sin distinguir acentos ni mayúsculas.
+    /// Las personas a las que se puede pasar el chat, con los que ya tienen tomados en la bandeja: los integrantes distintos
+    /// de su equipo o, sin equipo, de todos los equipos de la bandeja, que en la organización quedan acotados por sus miembros
+    /// activos (en Plataforma, por los operadores). Se buscan y paginan acá, en memoria, sin distinguir acentos ni mayúsculas.
     /// </summary>
     internal async Task<PagedResult<WhatsAppTransferPersonResponse>> PeopleAsync(WhatsAppInbox? inbox,
         IReadOnlyDictionary<Guid, WhatsAppTeamResponseBuilder.TeamPerson> people, PagedRequest request, CancellationToken ct)
@@ -79,9 +90,11 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     /// <summary>El nombre de una cuenta (quien tomó el chat o quien escribe); null si la cuenta ya no lo muestra.</summary>
     internal async Task<string?> NameAsync(Guid userId, CancellationToken ct) => (await names.FindAsync([userId], ct)).GetValueOrDefault(userId);
 
-    /// <summary>Si esa persona puede atender la bandeja indicada con sus permisos vigentes (B12).</summary>
-    internal Task<bool> CanAttendAsync(Guid userId, WhatsAppInbox inbox, CancellationToken ct) =>
-        permissions.HasPermissionAsync(userId, WhatsAppMemberAccessObserver.AttendPermission(inbox), ct);
+    /// <summary>Si esa persona u operador puede atender la bandeja indicada con sus permisos vigentes (B12).</summary>
+    internal Task<bool> CanAttendAsync(Guid userId, WhatsAppInbox? inbox, CancellationToken ct) =>
+        inbox is { } box
+            ? permissions.HasPermissionAsync(userId, WhatsAppMemberAccessObserver.AttendPermission(box), ct)
+            : platformPermissions.HasPermissionAsync(userId, PlatformPermissions.WhatsApp.Attend, ct);
 
     private Guid Me => user.UserId ?? throw new InvalidOperationException("An authenticated user is required.");
 
@@ -101,6 +114,10 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
             units[category] = await costs.UnitAsync(row.WaId, category, ct);
         return page.Map(template => WhatsAppTemplateResponseBuilder.Option(template, units[template.Category]));
     }
+
+    internal async Task<Result<PagedResult<WhatsAppTemplateOptionResponse>>> TemplateOptionsOrNotFoundAsync(WhatsAppInbox? inbox, Guid id,
+        WhatsAppTemplateOptionListRequest request, CancellationToken ct) =>
+        await TemplateOptionsAsync(inbox, id, request, ct) is { } page ? page : WhatsAppErrors.ConversationNotFound;
 
     private async Task<WhatsAppConversationCountsResponse> CountsAsync(WhatsAppInbox? inbox, CancellationToken ct)
     {

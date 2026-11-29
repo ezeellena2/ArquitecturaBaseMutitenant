@@ -6,6 +6,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 public interface IPlatformWhatsAppChatRepository
 {
     Task LockAsync(Guid channelId, string waId, CancellationToken ct);
+    /// <summary>
+    /// Toma el lock global de operadores, el mismo que toman los cambios de un operador y de sus permisos: lo que se lee
+    /// después (si sigue siendo operador, si puede atender) espera a un cambio en curso y lo ve confirmado o deshecho.
+    /// </summary>
+    Task LockOperatorsAsync(CancellationToken ct);
     Task<PlatformWhatsAppChat?> GetAsync(Guid channelId, string waId, CancellationToken ct);
     Task<PlatformWhatsAppChat?> GetForUpdateAsync(Guid id, uint? expectedVersion, CancellationToken ct);
     Task<bool> HasInboundAsync(string wamid, CancellationToken ct);

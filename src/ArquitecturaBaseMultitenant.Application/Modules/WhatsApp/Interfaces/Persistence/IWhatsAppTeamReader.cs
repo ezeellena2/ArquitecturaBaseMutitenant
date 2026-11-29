@@ -16,6 +16,11 @@ public interface IWhatsAppTeamReader
     Task<WhatsAppTeamRow?> FindPlatformAsync(Guid id, CancellationToken ct);
     /// <summary>Los equipos que avisan por correo (D6): de la organización del claim o de Plataforma.</summary>
     Task<IReadOnlyList<WhatsAppTeamRow>> ListNotifyingAsync(bool platform, CancellationToken ct);
+    /// <summary>
+    /// Los identificadores distintos de integrantes para pasar un chat: los de su equipo o, sin equipo, los de todos los equipos
+    /// de la bandeja (organización) o de Plataforma (<paramref name="inbox"/> nulo), sin tope de páginas.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListTransferMembersAsync(WhatsAppInbox? inbox, Guid? teamId, CancellationToken ct);
     /// <summary>Los miembros activos de la organización con esos identificadores, con su cuenta.</summary>
     Task<IReadOnlyList<WhatsAppTeamMemberRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken ct);
     /// <summary>El miembro activo de cada cuenta en la organización del claim.</summary>

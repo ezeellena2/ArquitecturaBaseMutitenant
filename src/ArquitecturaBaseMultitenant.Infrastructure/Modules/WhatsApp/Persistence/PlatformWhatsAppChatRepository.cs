@@ -12,6 +12,9 @@ internal sealed class PlatformWhatsAppChatRepository(ApplicationDbContext contex
     public Task LockAsync(Guid channelId, string waId, CancellationToken ct) =>
         context.AcquireAdvisoryLocksAsync(["module:whatsapp:platform-chat:" + channelId.ToString("N") + ":" + waId], ct);
 
+    public Task LockOperatorsAsync(CancellationToken ct) =>
+        context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.PlatformOperators], ct);
+
     public Task<PlatformWhatsAppChat?> GetAsync(Guid channelId, string waId, CancellationToken ct)
     {
         context.RequireTransaction();

@@ -1,7 +1,9 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -14,6 +16,24 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppTeamResponseBuilder(IWhatsAppTeamReader teams, IUserDisplayNameReader names,
     IPlatformOperatorDisplayReader operators)
 {
+    internal async Task<PagedResult<WhatsAppTeamResponse>> ListAsync(bool platform, WhatsAppTeamListRequest request, CancellationToken ct)
+    {
+        var page = platform ? await teams.ListPlatformAsync(request, ct) : await teams.ListOrganizationAsync(null, request, ct);
+        return page.WithItems(await RowsAsync(page.Items, platform, ct));
+    }
+
+    internal async Task<Result<WhatsAppTeamDetailResponse>> DetailAsync(bool platform, Guid id, CancellationToken ct)
+    {
+        var row = platform ? await teams.FindPlatformAsync(id, ct) : await teams.FindOrganizationAsync(id, ct);
+        return row is not null ? await DetailAsync(row, platform, ct) : WhatsAppErrors.TeamNotFound;
+    }
+
+    internal async Task<Result<WhatsAppTeamResponse>> ResponseAsync(bool platform, Guid id, CancellationToken ct)
+    {
+        var row = platform ? await teams.FindPlatformAsync(id, ct) : await teams.FindOrganizationAsync(id, ct);
+        return row is not null ? (await RowsAsync([row], platform, ct))[0] : WhatsAppErrors.TeamNotFound;
+    }
+
     internal async Task<IReadOnlyList<WhatsAppTeamResponse>> RowsAsync(IReadOnlyList<WhatsAppTeamRow> rows, bool platform, CancellationToken ct)
     {
         var people = await PeopleAsync(rows.SelectMany(row => row.MemberIds), platform, ct);
