@@ -1,6 +1,6 @@
 # Bot de desarrollo: un ticket de KAN hasta su PR, con agentes en GitHub Actions
 
-**Estado:** en curso · el plan, para aprobar; después se programan el orquestador y los workflows y va el piloto con un
+**Estado:** en curso · el bot está programado, con sus tests, y sin subir; faltan las credenciales, Jira, el push y el piloto con un
 ticket chico de KAN.
 
 Es la [decisión 299](2026-10-12-formularios-dinamicos-hoja-de-ruta.md): el bot que ArquitecturaBase diseñó y armó el
@@ -93,16 +93,14 @@ ahí la prueba vuelve a ser en dev, después de unir, con el seguimiento de all�
 
 ## Lo que hace el usuario
 
-Ningún secreto pasa por un agente ni queda en el repo.
+Ningún secreto pasa por un agente ni queda en el repo. Qué se carga y dónde está en la
+[guía](../guides/bot-de-desarrollo.md#lo-que-necesita-para-andar). Quién lo hace:
 
-| Dónde | Qué |
-|---|---|
-| GitHub, la App | Instalar la App del bot de ArquitecturaBase también en los dos repos de acá (Contents, Pull requests y Actions en escritura, Metadata en lectura, sin Workflows) |
-| Secretos del back | `BOT_CLAUDE_TOKEN` (el de allá u otro de `claude setup-token`), `BOT_JIRA_EMAIL`, `BOT_JIRA_TOKEN` y `BOT_APP_PRIVATE_KEY` |
-| Variables del back | `BOT_JIRA_URL` y `BOT_APP_ID`, que no son secretos: las puede cargar un chat con `gh`, con el permiso del usuario |
-| Jira | Las dos columnas en el tablero de KAN y las dos reglas de automatización, «Bot · Planificar» y «Bot · Programar», con un token fino sólo para este repo y sólo con Actions en escritura. Las arma Claude en el Chrome del usuario, con su permiso; el token lo pega él |
-| GitHub, `main` | La regla de la decisión 298 en los dos repos: PR aprobado y `build-and-test` en verde, con el push directo del usuario como excepción. La crea un chat con `gh`, con su permiso |
-| El push | Subir lo del bot a `main`: sin eso, Jira no tiene a qué llamar |
+- **El usuario:** la App de GitHub en los dos repos, los cuatro secretos y el token fino de las reglas de Jira, que pega
+  él en la pantalla de Jira.
+- **Claude, con su permiso:** las dos variables y la regla de `main` con `gh`, y las dos columnas y las dos reglas de
+  Jira en su Chrome. Los ids de las columnas nuevas se leen con el conector y van a `config.mjs`.
+- **El push** de lo del bot a `main`, con el sí del usuario: sin eso, Jira no tiene a qué llamar.
 
 ## Costo
 
@@ -115,9 +113,9 @@ cobran porque los repos son públicos.
 | # | Qué | Quién | Estado |
 |---|---|---|---|
 | T1 | Este plan y el tercer freno decidido | El usuario | Hecha el 2026-11-29: probar la rama antes de unir |
-| T2 | El orquestador en `.github/bot/` con sus tests, adaptado según A1 a A12 | Claude, con TDD | Pendiente |
-| T3 | Los workflows `bot-planificar.yml`, `bot-programar.yml` y `bot-pruebas.yml` | Claude | Pendiente |
-| T4 | La guía `docs/guides/bot-de-desarrollo.md`, la decisión en `docs/decisions/` y las reglas de su carpeta | Claude | Pendiente |
+| T2 | El orquestador en `.github/bot/` con sus tests, adaptado según A1 a A12 | Claude, con TDD | Hecha el 2026-11-29: 103 tests en verde; faltan los ids de las dos columnas nuevas (T5) |
+| T3 | Los workflows `bot-planificar.yml`, `bot-programar.yml` y `bot-pruebas.yml` | Claude | Hecha el 2026-11-29, sin subir |
+| T4 | La [guía](../guides/bot-de-desarrollo.md), la [decisión 0073](../decisions/0073-bot-de-desarrollo-en-github-actions.md) y las reglas de su carpeta | Claude | Hecha el 2026-11-29 |
 | T5 | Las credenciales, Jira y la regla de `main` | El usuario, guiado; Claude en su Chrome lo que no es un secreto | Pendiente |
 | T6 | El piloto con un ticket chico de KAN, del back, sin pantalla ni migración, con `bot-piloto` (frena después de cada subtarea) | El usuario y Claude | Pendiente |
 | T7 | La fila del bot en `AGENTS.md` y este plan retirado | Claude, después del piloto | Pendiente |
