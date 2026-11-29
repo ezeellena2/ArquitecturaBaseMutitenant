@@ -1,5 +1,6 @@
 using System.Net;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using Microsoft.AspNetCore.TestHost;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -119,6 +120,69 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
         await using var restart = factory.Services.CreateAsyncScope();
         Assert.Equal(before, await restart.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.CountAsync(Ct));
         Assert.Equal(0, handler.Calls);
+    }
+
+    [Fact]
+    public async Task Synchronous_131042_rejection_marks_organization_and_platform_channels_without_payment_and_refreshes_platform_cache()
+    {
+        await PlatformWhatsAppNumberReset.DisconnectAsync(factory, Ct);
+        var graph = new FakeGraph();
+        using var meta = new PaymentRejectedHandler();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => meta)));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var orgNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using var orgConnected = await WhatsAppAttentionJourney.ConnectAsync(owner, orgNumberId, Ct);
+        Assert.Equal(HttpStatusCode.Created, orgConnected.StatusCode);
+        var orgChannelId = (await WhatsAppAttentionJourney.JsonAsync(orgConnected, Ct)).GetProperty("id").GetGuid();
+
+        using var operatorClient = WhatsAppAttentionJourney.Client(host);
+        var op = await AccountJourney.RegisterAsync(host, operatorClient, Ct);
+        await PlatformOperators.GrantAsync(host.Services, op.UserId, [Domain.Authorization.PlatformPermissions.WhatsApp.Manage], Ct);
+        await AccountJourney.AuthorizeAsync(operatorClient, "platform", Ct);
+        var platformNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using var platformConnected = await WhatsAppAttentionJourney.PostAsync(operatorClient, "/api/platform/whatsapp/number",
+            new { code = "signup-plat", phoneNumberId = platformNumberId, wabaId = "waba-" + platformNumberId, coexistence = false }, Ct);
+        Assert.Equal(HttpStatusCode.Created, platformConnected.StatusCode);
+        Assert.True(host.Services.GetRequiredService<IWhatsAppChannelSettings>().IsEnabled);
+
+        await using (var enqueue = host.Services.CreateAsyncScope())
+        {
+            var outbox = enqueue.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging.IOutbox>();
+            await enqueue.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var orgMessage = new WhatsAppOutboundMessage(orgNumberId, "+5491134567890", "codigo_ingreso", "es", ["123456"], "123456", true, ChannelId: orgChannelId);
+                var platMessage = new WhatsAppOutboundMessage(platformNumberId, "+5491134567891", "codigo_ingreso", "es", ["654321"], "654321", true);
+                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(orgMessage));
+                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(platMessage));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await using (var deliver = host.Services.CreateAsyncScope())
+        {
+            var senders = deliver.ServiceProvider.GetServices<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging.IChannelSender>()
+                .Where(sender => sender.Key == "whatsapp").ToArray();
+            var processor = deliver.ServiceProvider.GetRequiredService<OutboxDeliveryProcessor>();
+            while (await processor.ProcessOnceAsync(senders, Ct) > 0) { }
+        }
+
+        using var orgCheck = await owner.GetAsync("/api/organization/whatsapp/numbers/" + orgChannelId, Ct);
+        Assert.Equal("PaymentMissing", (await WhatsAppAttentionJourney.JsonAsync(orgCheck, Ct)).GetProperty("status").GetString());
+        using var platformCheck = await operatorClient.GetAsync("/api/platform/whatsapp/number", Ct);
+        Assert.Equal("PaymentMissing", (await WhatsAppAttentionJourney.JsonAsync(platformCheck, Ct)).GetProperty("number").GetProperty("status").GetString());
+        Assert.False(host.Services.GetRequiredService<IWhatsAppChannelSettings>().IsEnabled);
+    }
+
+    private sealed class PaymentRejectedHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("""{"error":{"code":131042}}"""),
+            });
     }
     private sealed class Settings : IWhatsAppChannelSettings
     {

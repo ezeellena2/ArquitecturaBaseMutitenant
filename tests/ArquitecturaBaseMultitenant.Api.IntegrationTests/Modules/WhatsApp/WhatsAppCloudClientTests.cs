@@ -116,7 +116,9 @@ public sealed class WhatsAppCloudClientTests
     [InlineData(400, "{\"error\":{\"code\":131047}}", OutboxAttemptOutcome.Rejected, WhatsAppSendFailures.WindowClosed)]
     [InlineData(400, "{\"error\":{\"code\":131026,\"message\":\"raw phone and code secret\"}}", OutboxAttemptOutcome.Rejected, WhatsAppSendFailures.Undeliverable)]
     [InlineData(400, "{\"error\":{\"code\":131042}}", OutboxAttemptOutcome.Rejected, WhatsAppSendFailures.PaymentRequired)]
-    [InlineData(400, "{\"error\":{\"code\":131049}}", OutboxAttemptOutcome.Rejected, WhatsAppSendFailures.RateLimited)]
+    [InlineData(400, "{\"error\":{\"code\":131049}}", OutboxAttemptOutcome.Rejected, WhatsAppSendFailures.MarketingLimit)]
+    [InlineData(400, "{\"error\":{\"code\":131057}}", OutboxAttemptOutcome.Retry, WhatsAppSendFailures.Unavailable)]
+    [InlineData(503, "{\"error\":{\"code\":131057}}", OutboxAttemptOutcome.Retry, WhatsAppSendFailures.Unavailable)]
     [InlineData(429, "{\"error\":{\"code\":130429}}", OutboxAttemptOutcome.Retry, WhatsAppSendFailures.RateLimited)]
     [InlineData(400, "{\"error\":{\"code\":131056}}", OutboxAttemptOutcome.Retry, WhatsAppSendFailures.RateLimited)]
     [InlineData(400, "{\"error\":{\"code\":80007}}", OutboxAttemptOutcome.Retry, WhatsAppSendFailures.RateLimited)]
@@ -153,7 +155,8 @@ public sealed class WhatsAppCloudClientTests
         Assert.Equal(safeCode, receipt.SafeCode);
         Assert.DoesNotContain("secret", receipt.ToString());
         Assert.DoesNotContain("483920", receipt.ToString());
-        if (outcome == OutboxAttemptOutcome.Accepted) Assert.Equal("explicit-number", receipt.ProviderScope);
+        if (outcome is OutboxAttemptOutcome.Accepted or OutboxAttemptOutcome.Rejected or OutboxAttemptOutcome.Retry)
+            Assert.Equal("explicit-number", receipt.ProviderScope);
     }
     [Fact]
     public async Task Delayed_free_reply_expires_before_HTTP_while_templates_remain_sendable()

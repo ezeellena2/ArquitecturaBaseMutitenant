@@ -27,8 +27,8 @@ public sealed class OutboxDeliveryReceipt
         new(OutboxAttemptOutcome.Accepted, providerMessageId, null, providerScope, category);
 
     /// <summary>No salió: con <paramref name="retryable"/> vuelve a pendiente con su espera; sin él, falla.</summary>
-    public static OutboxDeliveryReceipt Rejected(string safeCode, bool retryable) =>
-        new(retryable ? OutboxAttemptOutcome.Retry : OutboxAttemptOutcome.Rejected, null, RequireCode(safeCode), null, null);
+    public static OutboxDeliveryReceipt Rejected(string safeCode, bool retryable, string? providerScope = null) =>
+        new(retryable ? OutboxAttemptOutcome.Retry : OutboxAttemptOutcome.Rejected, null, RequireCode(safeCode), providerScope, null);
 
     /// <summary>No se sabe si salió: queda «Sin confirmar» y no se repite.</summary>
     public static OutboxDeliveryReceipt Uncertain(string safeCode) =>

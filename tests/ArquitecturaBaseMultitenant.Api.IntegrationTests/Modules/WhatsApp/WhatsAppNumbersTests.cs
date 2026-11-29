@@ -28,13 +28,15 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
         using var created = await WhatsAppAttentionJourney.ConnectAsync(client, number, Ct, key);
         Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
         var body = await created.Content.ReadAsStringAsync(Ct);
+        var createdId = (await WhatsAppAttentionJourney.JsonAsync(created, Ct)).GetProperty("id").GetGuid();
         using var replayed = await WhatsAppAttentionJourney.ConnectAsync(client, number, Ct, key);
         Assert.Equal(HttpStatusCode.Created, replayed.StatusCode);
         Assert.Equal("true", replayed.Headers.GetValues("Idempotent-Replayed").Single());
-        using var again = await WhatsAppAttentionJourney.ConnectAsync(client, number, Ct);
-        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
-        Assert.Equal(WhatsAppErrors.NumberAlreadyConnectedCode, (await WhatsAppAttentionJourney.JsonAsync(again, Ct)).GetProperty("code").GetString());
         Assert.Equal(1, graph.Signups);
+        using var again = await WhatsAppAttentionJourney.ConnectAsync(client, number, Ct);
+        Assert.Equal(HttpStatusCode.Created, again.StatusCode);
+        Assert.Equal(createdId, (await WhatsAppAttentionJourney.JsonAsync(again, Ct)).GetProperty("id").GetGuid());
+        Assert.Equal(2, graph.Signups);
 
         using var list = await client.GetAsync("/api/organization/whatsapp/numbers", Ct);
         var listed = await list.Content.ReadAsStringAsync(Ct);
@@ -195,5 +197,105 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
         await AccountJourney.AuthorizeAsync(member, "business", Ct, tenant);
         using var forbidden = await member.GetAsync("/api/organization/whatsapp/numbers", Ct);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reconnecting_the_same_organization_number_in_place_preserves_channel_bot_and_conversations()
+    {
+        var graph = new FakeGraph { HasPayment = false };
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+
+        using var initial = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct);
+        Assert.Equal(HttpStatusCode.Created, initial.StatusCode);
+        var initialId = (await WhatsAppAttentionJourney.JsonAsync(initial, Ct)).GetProperty("id").GetGuid();
+
+        using var botRead = await owner.GetAsync($"/api/organization/whatsapp/numbers/{initialId}/bot", Ct);
+        var botBody = await WhatsAppAttentionJourney.JsonAsync(botRead, Ct);
+        using (var botUpdate = await System.Net.Http.Json.HttpClientJsonExtensions.PutAsJsonAsync(owner,
+            $"/api/organization/whatsapp/numbers/{initialId}/bot", new
+            {
+                welcome = "Bienvenida personalizada antes de reconectar",
+                outOfHours = botBody.GetProperty("outOfHours").GetString(),
+                schedule = botBody.GetProperty("schedule"),
+                menu = botBody.GetProperty("menu"),
+                askPromotions = false,
+                offerAccountLink = false,
+                employeesTeamId = (Guid?)null,
+                version = botBody.GetProperty("version").GetUInt32(),
+            }, Ct))
+            Assert.Equal(HttpStatusCode.OK, botUpdate.StatusCode);
+
+        var customerPhone = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, customerPhone, "Consulta abierta", Ct);
+
+        var companyId = await OrganizationJourney.CreateCompanyAsync(owner, "Sucursal Reconectada", Ct);
+        graph.Token = "graph-secret-token-rotated-9999";
+        graph.VerifiedName = "Acme Reconectado";
+        graph.HasPayment = true;
+
+        using var reconnected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct, companyId: companyId);
+        Assert.Equal(HttpStatusCode.Created, reconnected.StatusCode);
+        var reconnectedBody = await WhatsAppAttentionJourney.JsonAsync(reconnected, Ct);
+        Assert.Equal(initialId, reconnectedBody.GetProperty("id").GetGuid());
+        Assert.Equal("Connected", reconnectedBody.GetProperty("status").GetString());
+        Assert.Equal("Acme Reconectado", reconnectedBody.GetProperty("verifiedName").GetString());
+        Assert.Equal(companyId, reconnectedBody.GetProperty("company").GetProperty("id").GetGuid());
+
+        using var botAfter = await owner.GetAsync($"/api/organization/whatsapp/numbers/{initialId}/bot", Ct);
+        Assert.Equal("Bienvenida personalizada antes de reconectar",
+            (await WhatsAppAttentionJourney.JsonAsync(botAfter, Ct)).GetProperty("welcome").GetString());
+
+        using var conversations = await owner.GetAsync("/api/organization/whatsapp/customers/conversations", Ct);
+        var chatRow = Assert.Single((await WhatsAppAttentionJourney.JsonAsync(conversations, Ct))
+            .GetProperty("conversations").GetProperty("items").EnumerateArray());
+        Assert.Equal(initialId, chatRow.GetProperty("channel").GetProperty("id").GetGuid());
+        Assert.False(chatRow.GetProperty("readOnly").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Disconnecting_unsubscribes_the_waba_only_for_its_last_active_number_and_never_blocks_on_meta_errors()
+    {
+        var graph = new FakeGraph();
+        var logs = new CapturedLogs();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph, logs);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+
+        var sharedWaba = "waba-shared-" + WhatsAppAttentionJourney.NewNumberId();
+        var firstNumber = WhatsAppAttentionJourney.NewNumberId();
+        var secondNumber = WhatsAppAttentionJourney.NewNumberId();
+
+        using var firstResp = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",
+            new { code = "code-1", phoneNumberId = firstNumber, wabaId = sharedWaba, coexistence = false }, Ct);
+        var firstJson = await WhatsAppAttentionJourney.JsonAsync(firstResp, Ct);
+        using var secondResp = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",
+            new { code = "code-2", phoneNumberId = secondNumber, wabaId = sharedWaba, coexistence = false }, Ct);
+        var secondJson = await WhatsAppAttentionJourney.JsonAsync(secondResp, Ct);
+
+        // Desconectar el primero deja otro número activo en esa WABA: no se desuscribe la cuenta en Meta.
+        using (var firstDisconnected = await owner.DeleteAsync(
+            $"/api/organization/whatsapp/numbers/{firstJson.GetProperty("id").GetGuid()}?version={firstJson.GetProperty("version").GetUInt32()}", Ct))
+            Assert.Equal(HttpStatusCode.NoContent, firstDisconnected.StatusCode);
+        Assert.Empty(graph.Unsubscribed);
+
+        // Desconectar el último activo de esa WABA sí llama a DELETE {wabaId}/subscribed_apps post-commit.
+        using (var secondDisconnected = await owner.DeleteAsync(
+            $"/api/organization/whatsapp/numbers/{secondJson.GetProperty("id").GetGuid()}?version={secondJson.GetProperty("version").GetUInt32()}", Ct))
+            Assert.Equal(HttpStatusCode.NoContent, secondDisconnected.StatusCode);
+        Assert.Equal([sharedWaba], graph.Unsubscribed.ToArray());
+
+        // Si Meta rechaza o falla por red en la desuscripción post-commit, la desconexión local igual triunfa y nunca filtra el token.
+        var failingNumber = WhatsAppAttentionJourney.NewNumberId();
+        using var failingResp = await WhatsAppAttentionJourney.ConnectAsync(owner, failingNumber, Ct);
+        var failingJson = await WhatsAppAttentionJourney.JsonAsync(failingResp, Ct);
+        graph.ThrowOnUnsubscribe = true;
+        using (var disconnectedOnThrow = await owner.DeleteAsync(
+            $"/api/organization/whatsapp/numbers/{failingJson.GetProperty("id").GetGuid()}?version={failingJson.GetProperty("version").GetUInt32()}", Ct))
+            Assert.Equal(HttpStatusCode.NoContent, disconnectedOnThrow.StatusCode);
+        Assert.DoesNotContain(logs.Entries, entry => entry.Contains(WhatsAppAttentionJourney.Token, StringComparison.Ordinal));
     }
 }

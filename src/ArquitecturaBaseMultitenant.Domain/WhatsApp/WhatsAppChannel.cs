@@ -83,6 +83,31 @@ public sealed class WhatsAppChannel : Entity, IGlobalSecurityAudited, IVersioned
         EncryptedPin = encryptedPin;
     }
 
+    /// <summary>
+    /// Vuelve a conectar sobre el mismo canal vigente: actualiza credenciales y metadatos de Meta conservando <c>ChannelId</c>,
+    /// el bot, los chats y el contador del mes.
+    /// </summary>
+    public void Reconnect(Guid? companyId, string wabaId, PhoneNumber displayNumber, string? verifiedName,
+        bool coexistence, bool hasPayment)
+    {
+        if (IsDisconnected) throw new InvalidOperationException("A disconnected number cannot be reconnected in place.");
+        if (companyId == Guid.Empty) throw new ArgumentException("Empty identifiers are invalid.", nameof(companyId));
+        if (OrganizationId is null && companyId is not null) throw new ArgumentException("Platform numbers serve no company.", nameof(companyId));
+        if (string.IsNullOrWhiteSpace(wabaId) || displayNumber is null)
+            throw new ArgumentException("The signup requires the Meta account and the number.");
+        if (wabaId.Length > TextLimits.ShortName) throw new ArgumentException("Meta identifiers are too long.", nameof(wabaId));
+        if (verifiedName?.Length > TextLimits.OrganizationName) throw new ArgumentException("The verified name is too long.", nameof(verifiedName));
+        if (OrganizationId is null && Source == WhatsAppChannelSource.Configuration)
+            ConsultationsEnabled = true;
+        CompanyId = companyId;
+        WabaId = wabaId;
+        DisplayNumber = displayNumber.Value;
+        VerifiedName = string.IsNullOrWhiteSpace(verifiedName) ? null : verifiedName.Trim();
+        Coexistence = coexistence;
+        Source = WhatsAppChannelSource.Signup;
+        Status = hasPayment ? WhatsAppNumberStatus.Connected : WhatsAppNumberStatus.PaymentMissing;
+    }
+
     /// <summary>El arranque vuelve a leer la configuración: un número que salió de ahí la sigue mientras nadie lo conecte por el alta.</summary>
     public bool RefreshFromConfiguration(string wabaId, PhoneNumber? displayNumber)
     {

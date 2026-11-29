@@ -1,19 +1,32 @@
 using System.Data.Common;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
 
 /// <summary>
 /// Corre lo que dejó <see cref="IAfterCommit"/> recién cuando se confirma la transacción del scope, como
 /// <c>CacheGenerationInterceptor</c> con la caché: un rollback o una falla lo descartan, y una transacción nueva empieza sin
-/// pendientes de otra que no terminó.
+/// pendientes de otra que no terminó. Lo confirmado no se deshace: una acción que falla queda en el log y las demás siguen,
+/// porque una excepción acá saldría del commit y la unidad de trabajo intentaría deshacer una transacción ya confirmada.
 /// </summary>
-internal sealed class AfterCommitInterceptor : DbTransactionInterceptor, IAfterCommit
+internal sealed partial class AfterCommitInterceptor(ILogger<AfterCommitInterceptor> logger) : DbTransactionInterceptor, IAfterCommit
 {
-    private readonly List<Action> _pending = [];
+    private readonly List<Func<CancellationToken, Task>> _pending = [];
 
     public void Add(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        _pending.Add(_ =>
+        {
+            action();
+            return Task.CompletedTask;
+        });
+    }
+
+    public void Add(Func<CancellationToken, Task> action)
     {
         ArgumentNullException.ThrowIfNull(action);
         _pending.Add(action);
@@ -33,14 +46,11 @@ internal sealed class AfterCommitInterceptor : DbTransactionInterceptor, IAfterC
         return ValueTask.FromResult(result);
     }
 
-    public override void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData) => Run();
+    public override void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData) =>
+        RunAsync(CancellationToken.None).GetAwaiter().GetResult();
 
     public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        Run();
-        return Task.CompletedTask;
-    }
+        CancellationToken cancellationToken = default) => RunAsync(cancellationToken);
 
     public override void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData) =>
         _pending.Clear();
@@ -62,10 +72,28 @@ internal sealed class AfterCommitInterceptor : DbTransactionInterceptor, IAfterC
         return Task.CompletedTask;
     }
 
-    private void Run()
+    private async Task RunAsync(CancellationToken cancellationToken)
     {
-        Action[] actions = [.. _pending];
+        Func<CancellationToken, Task>[] actions = [.. _pending];
         _pending.Clear();
-        foreach (var action in actions) action();
+        foreach (var action in actions)
+        {
+            try
+            {
+                await action(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // El pedido se cortó después del commit: lo que quedaba se saltea sin error, y lo guardado queda.
+            }
+            catch (Exception exception)
+            {
+                LogActionFailed(logger);
+                ExceptionLog.Write(logger, nameof(AfterCommitInterceptor), exception);
+            }
+        }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An after-commit action failed; the transaction stays committed")]
+    private static partial void LogActionFailed(ILogger logger);
 }

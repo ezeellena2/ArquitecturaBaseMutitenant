@@ -82,6 +82,44 @@ public sealed class WhatsAppGraphClientTests
     }
 
     [Fact]
+    public async Task CompleteSignupAsync_registers_a_reconnected_number_with_its_stored_pin_and_SubscribeAsync_posts_again()
+    {
+        string? registered = null;
+        var subscriptions = new List<(HttpMethod Method, string Path)>();
+        using var handler = new StubHandler(async (request, ct) =>
+        {
+            var path = request.RequestUri!.PathAndQuery;
+            if (path.Contains("/oauth/access_token", StringComparison.Ordinal))
+                return JsonResponse(HttpStatusCode.OK, """{"access_token":"tok"}""");
+            if (path.EndsWith("/subscribed_apps", StringComparison.Ordinal))
+            {
+                subscriptions.Add((request.Method, path));
+                return JsonResponse(HttpStatusCode.OK, """{"success":true}""");
+            }
+            if (path.EndsWith("/register", StringComparison.Ordinal))
+            {
+                registered = await request.Content!.ReadAsStringAsync(ct);
+                return JsonResponse(HttpStatusCode.OK, """{"success":true}""");
+            }
+            if (path.Contains("fields=display_phone_number", StringComparison.Ordinal))
+                return JsonResponse(HttpStatusCode.OK, """{"display_phone_number":"5491155551234"}""");
+            if (path.Contains("fields=primary_funding_id", StringComparison.Ordinal))
+                return JsonResponse(HttpStatusCode.OK, """{"primary_funding_id":"fund-1"}""");
+            return JsonResponse(HttpStatusCode.NotFound, "{}");
+        });
+        var client = CreateClient(handler);
+
+        var result = await client.CompleteSignupAsync(new WhatsAppSignupInput("code", "phone-1", "waba-1", Coexistence: false, Pin: "246810"), Ct);
+        var again = await client.SubscribeAsync("waba-1", "tok", Ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("246810", result.Value.Pin);
+        Assert.Contains("\"pin\":\"246810\"", registered, StringComparison.Ordinal);
+        Assert.True(again.IsSuccess);
+        Assert.Equal([(HttpMethod.Post, "/v23.0/waba-1/subscribed_apps"), (HttpMethod.Post, "/v23.0/waba-1/subscribed_apps")], subscriptions.ToArray());
+    }
+
+    [Fact]
     public async Task CompleteSignupAsync_in_coexistence_skips_register_and_returns_null_pin()
     {
         var paths = new List<string>();
@@ -146,6 +184,41 @@ public sealed class WhatsAppGraphClientTests
             var result = await CreateClient(timeout).HasPaymentAsync("waba-1", "tok", Ct);
             Assert.True(result.IsFailure);
             Assert.Equal("timeout", result.Error.Metadata?["metaCode"]);
+        }
+    }
+
+    [Fact]
+    public async Task UnsubscribeAsync_deletes_subscribed_apps_and_maps_meta_and_network_errors()
+    {
+        HttpMethod? method = null;
+        string? path = null;
+        string? auth = null;
+        using (var ok = new StubHandler((request, _) =>
+        {
+            method = request.Method;
+            path = request.RequestUri!.PathAndQuery;
+            auth = request.Headers.Authorization?.ToString();
+            return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"success":true}"""));
+        }))
+        {
+            var result = await CreateClient(ok).UnsubscribeAsync("waba-99", "meta-token-99", Ct);
+            Assert.True(result.IsSuccess);
+            Assert.Equal((HttpMethod.Delete, "/v23.0/waba-99/subscribed_apps", "Bearer meta-token-99"), (method, path, auth));
+        }
+
+        using (var rejected = new StubHandler((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest,
+            """{"error":{"code":190,"message":"token secret"}}"""))))
+        {
+            var result = await CreateClient(rejected).UnsubscribeAsync("waba-99", "meta-token-99", Ct);
+            Assert.True(result.IsFailure);
+            Assert.Equal("190", result.Error.Metadata?["metaCode"]);
+        }
+
+        using (var offline = new StubHandler((_, _) => throw new HttpRequestException("offline")))
+        {
+            var result = await CreateClient(offline).UnsubscribeAsync("waba-99", "meta-token-99", Ct);
+            Assert.True(result.IsFailure);
+            Assert.Equal("network", result.Error.Metadata?["metaCode"]);
         }
     }
 

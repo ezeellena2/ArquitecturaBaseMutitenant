@@ -16,10 +16,14 @@ public sealed class WhatsAppFailureTextTests
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es-AR");
             Assert.Equal("WhatsApp no pudo entregarlo a ese número.", WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.Undeliverable"));
+            Assert.Equal("WhatsApp frenó esta promoción por su límite de mensajes comerciales por persona. Probá más adelante.",
+                WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.MarketingLimit));
             Assert.Equal("No se pudo mandar por un motivo que no conocemos.", WhatsAppConversationResponseBuilder.FailureText("Http.Unexpected"));
             Assert.Null(WhatsAppConversationResponseBuilder.FailureText(null));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             Assert.Equal("WhatsApp couldn't deliver it to that number.", WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.Undeliverable"));
+            Assert.Equal("WhatsApp held back this promotion because of its marketing message limit per person. Try again later.",
+                WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.MarketingLimit));
         }
         finally { CultureInfo.CurrentUICulture = previous; }
     }

@@ -51,7 +51,10 @@ internal sealed class WhatsAppBroadcastDispatchService(IWhatsAppBroadcastReader 
             {
                 if (await broadcasts.GetForUpdateAsync(due.Id, null, ct) is not { } broadcast || !broadcast.IsDue(nowUtc)) return false;
                 broadcast.Start(nowUtc);
-                var pending = await broadcasts.ListPendingAsync(broadcast.Id, budget, ct);
+                // Pide uno más que el presupuesto para saber en esta misma vuelta si ya no queda nadie pendiente.
+                var fetched = await broadcasts.ListPendingAsync(broadcast.Id, budget + 1, ct);
+                var hasMore = fetched.Count > budget;
+                var pending = hasMore ? fetched.Take(budget).ToArray() : fetched;
                 if (channel.IsFailure)
                     foreach (var recipient in pending) recipient.Fail(channel.Error.Code, nowUtc);
                 else
@@ -71,7 +74,7 @@ internal sealed class WhatsAppBroadcastDispatchService(IWhatsAppBroadcastReader 
                         recipient.MarkSent(outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Notice)), nowUtc);
                     }
                 }
-                if (pending.Count < budget) broadcast.Finish(nowUtc);
+                if (!hasMore) broadcast.Finish(nowUtc);
                 return true;
             }, CommitPolicy.OnSuccess, cancellationToken);
         });

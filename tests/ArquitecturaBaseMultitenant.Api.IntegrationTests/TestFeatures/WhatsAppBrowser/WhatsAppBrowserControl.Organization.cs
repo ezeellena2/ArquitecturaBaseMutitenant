@@ -73,13 +73,14 @@ public sealed partial class WhatsAppBrowserControl
                 new WhatsAppSignupResult(phoneNumberId, OrganizationToken, null, PhoneNumber.Create(OrganizationDisplayNumber).Value,
                     "Fixture", HasPayment: true), work);
             if (channel.IsFailure) return Result.Failure<Guid>(channel.Error);
-            var bot = await services.GetRequiredService<WhatsAppBotResolver>().OrganizationAsync(channel.Value.Id, work);
+            var channelId = channel.Value.Channel.Id;
+            var bot = await services.GetRequiredService<WhatsAppBotResolver>().OrganizationAsync(channelId, work);
             var configured = bot.Update(bot.Welcome, bot.OutOfHours, bot.TimeZoneId,
                 Enum.GetValues<DayOfWeek>().Select(day => new WhatsAppBotHours(day, new TimeOnly(0, 0), new TimeOnly(23, 59))), [],
                 askPromotions: false, offerAccountLink: true, employeesTeamId: null);
             if (configured.IsFailure) return Result.Failure<Guid>(configured.Error);
             services.GetRequiredService<IWhatsAppBotRepository>().Add(bot);
-            return Result.Success(channel.Value.Id);
+            return Result.Success(channelId);
         }, CommitPolicy.OnSuccess, ct);
         if (created.IsFailure) throw new InvalidOperationException("Fixture organization number was not created.");
         _organizationNumbers.Add(request.Scenario, new OrganizationNumber(tenantId, created.Value, phoneNumberId));
