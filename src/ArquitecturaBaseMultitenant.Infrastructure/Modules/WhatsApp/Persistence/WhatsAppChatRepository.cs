@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -29,18 +28,9 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
-        var rows = await context.Set<WhatsAppChat>().FromSqlInterpolated($"""
+        return await WhatsAppChatForUpdate.SingleAsync(context, context.Set<WhatsAppChat>().FromSqlInterpolated($"""
             SELECT *, xmin FROM tenant."WhatsAppChats" WHERE "TenantId" = {tenantId} AND "Id" = {id} AND "Inbox" = {inbox.ToString()} FOR UPDATE
-            """).ToArrayAsync(ct);
-        var chat = rows.SingleOrDefault();
-        if (chat is null) return null;
-        await context.Entry(chat).ReloadAsync(ct);
-        if (expectedVersion is { } version)
-        {
-            if (chat.Version != version) throw new ConcurrencyConflictException();
-            context.Entry(chat).Property(value => value.Version).OriginalValue = version;
-        }
-        return chat;
+            """), expectedVersion, ct);
     }
 
     public Task<bool> HasInboundAsync(string wamid, CancellationToken ct)

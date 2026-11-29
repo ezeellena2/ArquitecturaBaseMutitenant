@@ -1,7 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.Authorization;
-using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Features;
-using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
@@ -23,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 [Access(Access.Business)]
 [FeatureGate(WhatsAppFeature.Key)]
 [HasPermission(Permissions.WhatsApp.Manage)]
-public sealed class OrganizationWhatsAppTemplatesController(IWhatsAppTemplateService service) : ControllerBase
+public sealed class OrganizationWhatsAppTemplatesController(IWhatsAppTemplateService service) : WhatsAppTemplatesControllerBase(service)
 {
     [HttpGet]
     [ProducesResponseType<WhatsAppTemplateListResponse>(200)]
@@ -32,50 +30,15 @@ public sealed class OrganizationWhatsAppTemplatesController(IWhatsAppTemplateSer
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    public async Task<IActionResult> List([FromQuery] WhatsAppTemplateListHttpQuery query, CancellationToken cancellationToken) =>
-        (await service.ListAsync(new WhatsAppTemplateListRequest
+    public Task<IActionResult> List([FromQuery] WhatsAppTemplateListHttpQuery query, CancellationToken cancellationToken) =>
+        ListTemplatesAsync(new WhatsAppTemplateListRequest
         {
             Page = query.Page ?? PagedRequest.DefaultPage,
             PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
             Search = query.Search,
             Sort = query.Sort,
             Status = query.Status,
-        }, cancellationToken)).ToActionResult(this);
-
-    [HttpGet("{id:guid}")]
-    [ProducesResponseType<WhatsAppTemplateResponse>(200)]
-    [ProducesProblem(401)]
-    [ProducesProblem(403)]
-    [ProducesProblem(404)]
-    [ProducesProblem(500)]
-    public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken cancellationToken) =>
-        (await service.GetAsync(id, cancellationToken)).ToActionResult(this);
-
-    [HttpPost]
-    [Idempotent]
-    [ProducesResponseType<WhatsAppTemplateResponse>(201)]
-    [ProducesProblem(400)]
-    [ProducesProblem(401)]
-    [ProducesProblem(403)]
-    [ProducesProblem(404)]
-    [ProducesProblem(409)]
-    [ProducesProblem(422)]
-    [ProducesProblem(500)]
-    [ProducesProblem(503)]
-    public async Task<IActionResult> Create([FromBody] CreateWhatsAppTemplateHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.CreateAsync(new CreateWhatsAppTemplateRequest(request.Name, request.Category, request.Language, request.Body, request.Variables), cancellationToken))
-        .ToCreatedResult(this, nameof(Get), template => new { id = template.Id });
-
-    [HttpDelete("{id:guid}")]
-    [ProducesResponseType(204)]
-    [ProducesProblem(400)]
-    [ProducesProblem(401)]
-    [ProducesProblem(403)]
-    [ProducesProblem(404)]
-    [ProducesProblem(409)]
-    [ProducesProblem(500)]
-    public async Task<IActionResult> Delete([FromRoute] Guid id, [FromQuery] WhatsAppVersionHttpQuery query, CancellationToken cancellationToken) =>
-        (await service.DeleteAsync(id, new DeleteWhatsAppTemplateRequest(query.Version), cancellationToken)).ToActionResult(this);
+        }, cancellationToken);
 }
 
 /// <summary>Plantillas de Plataforma: «Para consultas», que se crean y duplican, y las 16 «Del sistema», solo de lectura.</summary>
@@ -85,7 +48,7 @@ public sealed class OrganizationWhatsAppTemplatesController(IWhatsAppTemplateSer
 [Access(Access.Platform)]
 [InstalledModuleRoute(WhatsAppApiModule.ManagementRoute, InstalledModuleRouteCategory.PlatformManagement)]
 [HasPlatformPermission(PlatformPermissions.WhatsApp.Manage)]
-public sealed class PlatformWhatsAppTemplatesController(IPlatformWhatsAppTemplateService service) : ControllerBase
+public sealed class PlatformWhatsAppTemplatesController(IPlatformWhatsAppTemplateService service) : WhatsAppTemplatesControllerBase(service)
 {
     [HttpGet]
     [ProducesResponseType<WhatsAppTemplateListResponse>(200)]
@@ -94,8 +57,8 @@ public sealed class PlatformWhatsAppTemplatesController(IPlatformWhatsAppTemplat
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    public async Task<IActionResult> List([FromQuery] PlatformWhatsAppTemplateListHttpQuery query, CancellationToken cancellationToken) =>
-        (await service.ListAsync(new WhatsAppTemplateListRequest
+    public Task<IActionResult> List([FromQuery] PlatformWhatsAppTemplateListHttpQuery query, CancellationToken cancellationToken) =>
+        ListTemplatesAsync(new WhatsAppTemplateListRequest
         {
             Page = query.Page ?? PagedRequest.DefaultPage,
             PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
@@ -103,40 +66,5 @@ public sealed class PlatformWhatsAppTemplatesController(IPlatformWhatsAppTemplat
             Sort = query.Sort,
             Status = query.Status,
             Group = query.Group,
-        }, cancellationToken)).ToActionResult(this);
-
-    [HttpGet("{id:guid}")]
-    [ProducesResponseType<WhatsAppTemplateResponse>(200)]
-    [ProducesProblem(401)]
-    [ProducesProblem(403)]
-    [ProducesProblem(404)]
-    [ProducesProblem(500)]
-    public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken cancellationToken) =>
-        (await service.GetAsync(id, cancellationToken)).ToActionResult(this);
-
-    [HttpPost]
-    [Idempotent]
-    [ProducesResponseType<WhatsAppTemplateResponse>(201)]
-    [ProducesProblem(400)]
-    [ProducesProblem(401)]
-    [ProducesProblem(403)]
-    [ProducesProblem(404)]
-    [ProducesProblem(409)]
-    [ProducesProblem(422)]
-    [ProducesProblem(500)]
-    [ProducesProblem(503)]
-    public async Task<IActionResult> Create([FromBody] CreateWhatsAppTemplateHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.CreateAsync(new CreateWhatsAppTemplateRequest(request.Name, request.Category, request.Language, request.Body, request.Variables), cancellationToken))
-        .ToCreatedResult(this, nameof(Get), template => new { id = template.Id });
-
-    [HttpDelete("{id:guid}")]
-    [ProducesResponseType(204)]
-    [ProducesProblem(400)]
-    [ProducesProblem(401)]
-    [ProducesProblem(403)]
-    [ProducesProblem(404)]
-    [ProducesProblem(409)]
-    [ProducesProblem(500)]
-    public async Task<IActionResult> Delete([FromRoute] Guid id, [FromQuery] WhatsAppVersionHttpQuery query, CancellationToken cancellationToken) =>
-        (await service.DeleteAsync(id, new DeleteWhatsAppTemplateRequest(query.Version), cancellationToken)).ToActionResult(this);
+        }, cancellationToken);
 }

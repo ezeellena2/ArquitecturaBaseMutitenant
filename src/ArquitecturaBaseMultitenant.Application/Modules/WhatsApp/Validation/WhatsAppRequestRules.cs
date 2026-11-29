@@ -1,12 +1,66 @@
+using System.Linq.Expressions;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using FluentValidation;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Validation;
 
-/// <summary>Reglas de forma compartidas por los pedidos de atención; las de negocio viven en los servicios.</summary>
+/// <summary>Reglas de forma compartidas por los pedidos del módulo; las de negocio viven en los servicios.</summary>
 internal static class WhatsAppRequestRules
 {
+    /// <summary>
+    /// El alta de un número, igual en la organización y en Plataforma: el código de Meta, el número y la cuenta. En coexistencia
+    /// el alta trae solo la cuenta: el número se resuelve desde ella. Recibe <c>Expression</c>, por eso es <c>internal</c>
+    /// (<c>ApplicationPublicApiTests</c>), como <c>PlatformFactorCodeRules</c>.
+    /// </summary>
+    internal static void NumberToConnect<T>(this AbstractValidator<T> validator, Expression<Func<T, string?>> code,
+        Expression<Func<T, string?>> phoneNumberId, Expression<Func<T, string?>> wabaId, Func<T, bool?> coexistence)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        ArgumentNullException.ThrowIfNull(code);
+        ArgumentNullException.ThrowIfNull(phoneNumberId);
+        ArgumentNullException.ThrowIfNull(wabaId);
+        ArgumentNullException.ThrowIfNull(coexistence);
+
+        validator.RuleFor(code).NotEmpty().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        validator.RuleFor(code).MaximumLength(WhatsAppTextLimits.SignupCode).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
+        validator.RuleFor(phoneNumberId).NotEmpty().When(request => coexistence(request) != true).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        validator.RuleFor(phoneNumberId).MaximumLength(WhatsAppTextLimits.MetaIdentifier).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
+        validator.RuleFor(wabaId).NotEmpty().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        validator.RuleFor(wabaId).MaximumLength(WhatsAppTextLimits.MetaIdentifier).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
+    }
+
+    /// <summary>
+    /// El bot, igual en la organización y en Plataforma: la bienvenida, el texto fuera de horario, el horario con la zona del
+    /// catálogo de referencia (como la de la organización), el menú y la versión. La zona se juzga solo si llega el horario, en
+    /// el campo <c>Schedule.TimeZoneId</c>. Recibe <c>Expression</c>, por eso es <c>internal</c>.
+    /// </summary>
+    internal static void BotSetup<T>(this AbstractValidator<T> validator, Expression<Func<T, string?>> welcome,
+        Expression<Func<T, string?>> outOfHours, Expression<Func<T, WhatsAppBotScheduleInput?>> schedule,
+        Expression<Func<T, IReadOnlyList<WhatsAppBotMenuOptionInput>?>> menu, Expression<Func<T, uint?>> version, ITimeZoneCatalog timeZones)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        ArgumentNullException.ThrowIfNull(welcome);
+        ArgumentNullException.ThrowIfNull(outOfHours);
+        ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(menu);
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(timeZones);
+
+        validator.RuleFor(welcome).NotEmpty().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        validator.RuleFor(welcome).MaximumLength(WhatsAppTextLimits.BotText).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
+        validator.RuleFor(outOfHours).NotEmpty().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        validator.RuleFor(outOfHours).MaximumLength(WhatsAppTextLimits.BotText).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
+        validator.RuleFor(schedule).Must(IsValidSchedule).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.ScheduleInvalid"));
+        validator.RuleFor(schedule).ChildRules(input => input.RuleFor(value => value!.TimeZoneId).ValidTimeZone(timeZones));
+        validator.RuleFor(menu).Must(IsValidMenu).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.MenuInvalid"));
+        validator.RuleFor(version).NotNull().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.VersionRequired"));
+    }
+
     internal static bool IsValidSchedule(WhatsAppBotScheduleInput? schedule) =>
         schedule is { TimeZoneId: { Length: > 0 }, Days: { } days } && days.Count <= 7
         && days.All(day => day is { Day: { } weekday, From: { } from, To: { } to } && Enum.IsDefined(weekday) && from < to)
