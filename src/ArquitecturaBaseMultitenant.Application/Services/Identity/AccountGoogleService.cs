@@ -4,8 +4,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
+using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.Logging;
 
@@ -20,15 +22,18 @@ internal sealed class AccountGoogleService(ISignInService signIn, GoogleMethodLi
     IUnitOfWork unitOfWork, TimeProvider timeProvider, ILogger<AccountGoogleService> logger,
     ICurrentUser currentUser, LoginMethodGuard guard) : IAccountGoogleService
 {
-    public Task<Result<Guid>> GetLinkUserIdAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync<Guid>(logger, timeProvider, "PrepareAccountGoogleLink", async () =>
+    public Task<Result<GoogleAccountLinkContext>> GetLinkContextAsync(CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<GoogleAccountLinkContext>(logger, timeProvider, "PrepareAccountGoogleLink", async () =>
         {
             if (currentUser.UserId is not { } userId) return UserErrors.NotFound;
+            if (currentUser.Access is not { } access) return AccessErrors.Wrong;
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 var account = await guard.LockAccountAsync(userId, ct);
-                if (account.IsFailure) return Result.Failure<Guid>(account.Error);
-                return Result.Success(userId);
+                if (account.IsFailure) return Result.Failure<GoogleAccountLinkContext>(account.Error);
+                if (AccessSwitchPolicy.CheckOperatorAccess(account.Value.IsPlatformOperator, access) is { } accessError)
+                    return Result.Failure<GoogleAccountLinkContext>(accessError);
+                return Result.Success(new GoogleAccountLinkContext(userId, access));
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 

@@ -4,6 +4,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -66,6 +68,47 @@ public sealed class WhatsAppStartupTests
         WhatsAppInfrastructureModule.AddWhatsAppModule(services, configuration);
         using var provider = services.BuildServiceProvider();
         Assert.Equal(["US"], provider.GetRequiredService<IWhatsAppChannelSettings>().ConfiguredCountries);
+    }
+
+    [Theory]
+    [InlineData("Production", "short-secret-token", false)]
+    [InlineData("Production", "   short-secret-token                  ", false)]
+    [InlineData("Production", "0123456789abcdef0123456789abcdef", true)]
+    [InlineData("Development", "fixture-verify", true)]
+    [InlineData("Testing", "fixture-verify", true)]
+    public void VerifyToken_enforces_minimum_length_only_outside_development_and_testing(
+        string environmentName, string verifyToken, bool valid)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["WhatsApp:AppSecret"] = "fixture-secret",
+            ["WhatsApp:VerifyToken"] = verifyToken,
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton<IHostEnvironment>(new TestEnvironment(environmentName));
+        WhatsAppInfrastructureModule.AddWhatsAppModule(services, configuration);
+        using var provider = services.BuildServiceProvider();
+
+        if (valid)
+        {
+            provider.GetRequiredService<IStartupValidator>().Validate();
+        }
+        else
+        {
+            var error = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
+            Assert.Contains("WhatsApp:VerifyToken", error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(verifyToken.Trim(), error.Message, StringComparison.Ordinal);
+        }
+    }
+
+    private sealed class TestEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+        public string ApplicationName { get; set; } = "Tests";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 
     private static ServiceProvider Provider(bool number, bool token, bool app, bool verify)

@@ -86,6 +86,26 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
         await AssertExceededAsync(again, 900);
     }
 
+    [Theory]
+    [InlineData("/api/auth/platform-factor/verify")]
+    [InlineData("/api/platform/reauthentication")]
+    public async Task Platform_factor_and_reauthentication_enforce_the_login_verify_quota_per_ip(string path)
+    {
+        await SetLimitsAsync(TestRateLimits.Unlimited with { LoginVerify = new(1, 900) });
+        await using var host = Host(NewEnvironment());
+        using var client = host.CreateClient();
+        var (ip, otherIp) = (RandomIp(), RandomIp());
+
+        using var first = await PostFactorAsync(client, path, ip);
+        using var other = await PostFactorAsync(client, path, otherIp);
+        using var again = await PostFactorAsync(client, path, ip);
+
+        // El primer pedido de cada IP atraviesa la cuota y llega a la validación de sesión/desafío; el segundo, no.
+        Assert.Equal(HttpStatusCode.Unauthorized, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, other.StatusCode);
+        await AssertExceededAsync(again, 900);
+    }
+
     [Fact]
     public async Task Each_person_and_each_organization_count_apart_with_their_signed_claims()
     {
@@ -453,6 +473,17 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
         using var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = JsonContent.Create(preview ? (object)new { previousEmail = email } : new { email }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        request.Headers.Add(ClientIpHeader, ip);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static async Task<HttpResponseMessage> PostFactorAsync(HttpClient client, string path, string ip)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
+        {
+            Content = JsonContent.Create(new { method = "authenticator", code = "000000" }),
         };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
         request.Headers.Add(ClientIpHeader, ip);

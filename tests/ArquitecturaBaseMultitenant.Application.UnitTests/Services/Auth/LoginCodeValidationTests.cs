@@ -105,4 +105,19 @@ public sealed class LoginCodeValidationTests
             new ExternalSignInRequest(returnUrl, signup, true, null, null), Ct);
         Assert.Equal(expectedValid, result.IsValid);
     }
+
+    // KAN-50: una cuenta nueva nunca es operadora, así que el alta con Google no admite el acceso Plataforma ni uno ilegible;
+    // el ingreso sí lo admite, y lo frena GoogleAccountGuard según la cuenta.
+    [Theory]
+    [InlineData("/connect/authorize?client_id=web", true, true)]
+    [InlineData("/connect/authorize?client_id=web&access=business", true, true)]
+    [InlineData("/connect/authorize?client_id=web&access=platform", true, false)]
+    [InlineData("/connect/authorize?client_id=web&access=otro", true, false)]
+    [InlineData("/connect/authorize?client_id=web&access=platform", false, true)]
+    public async Task Google_signup_admits_only_a_public_access_selection(string returnUrl, bool signup, bool expectedValid)
+    {
+        var result = await new ExternalSignInRequestValidator().ValidateAsync(
+            new ExternalSignInRequest(returnUrl, signup, true, null, null), Ct);
+        Assert.Equal(expectedValid, result.IsValid);
+    }
 }

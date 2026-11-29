@@ -44,7 +44,8 @@ internal sealed class GoogleMethodLinker(LoginMethodGuard guard, IExternalLoginL
         }
         var all = await methods.ListByUserIdAsync(userId, ct);
         var method = LoginMethod.CreateGoogle(userId, login.ProviderKey, login.Email);
-        var linked = await linker.VerifyAsync(method, timeProvider.GetUtcNow().UtcDateTime, ct);
+        var linked = await linker.VerifyAsync(method, timeProvider.GetUtcNow().UtcDateTime, ct,
+            assignDomain: !account.Value.IsPlatformOperator);
         if (linked.IsFailure) return linked.Error;
         methods.Add(method);
         await finalizer.FillMissingNamesAsync(userId, login, ct);

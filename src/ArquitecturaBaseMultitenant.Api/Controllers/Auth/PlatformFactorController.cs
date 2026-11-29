@@ -3,8 +3,10 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Hosting;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Api.RateLimiting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
+using ArquitecturaBaseMultitenant.Domain.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,6 +31,7 @@ public sealed class PlatformFactorController(IPlatformFactorService service) : C
         (await service.GetAsync(cancellationToken)).ToActionResult(this);
 
     [HttpPost("verify")]
+    [RateLimit(RateLimitProfile.LoginVerify)]
     [IdempotencyDurable(typeof(PlatformFactorDurableAdapter))]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [ProducesResponseType<VerifyPlatformFactorResponse>(StatusCodes.Status200OK)]

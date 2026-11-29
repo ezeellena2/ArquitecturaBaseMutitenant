@@ -28,12 +28,13 @@ public sealed class AccountGoogleController(IAccountGoogleService service, IAuth
     [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> LinkGoogle(CancellationToken cancellationToken)
     {
-        var identity = await service.GetLinkUserIdAsync(cancellationToken);
+        var identity = await service.GetLinkContextAsync(cancellationToken);
         if (identity.IsFailure) return identity.ToActionResult(this);
         if (await schemes.GetSchemeAsync(GoogleDefaults.AuthenticationScheme) is null) return NotFound();
         var properties = new AuthenticationProperties { RedirectUri = GoogleAccountLinkState.CallbackPath };
         properties.Items["LoginProvider"] = GoogleDefaults.AuthenticationScheme;
-        properties.Items[GoogleAccountLinkState.UserIdKey] = identity.Value.ToString("D");
+        properties.Items[GoogleAccountLinkState.UserIdKey] = identity.Value.UserId.ToString("D");
+        properties.Items[GoogleAccountLinkState.AccessKey] = GoogleAccountLinkState.FormatAccess(identity.Value.Access);
         return Challenge(properties, GoogleDefaults.AuthenticationScheme);
     }
 }

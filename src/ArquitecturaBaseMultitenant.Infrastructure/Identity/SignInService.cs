@@ -53,8 +53,7 @@ internal sealed class SignInService(
             Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         properties.Items[BrowserSessionKeys.StartedAtUtc] =
             BrowserSessionKeys.FormatStartedAtUtc(timeProvider.GetUtcNow().UtcDateTime);
-        signInManager.AuthenticationScheme = access == Access.Platform
-            ? BrowserSessionKeys.PlatformScheme : IdentityConstants.ApplicationScheme;
+        signInManager.AuthenticationScheme = BrowserSessionKeys.SchemeFor(access);
         await signInManager.SignInAsync(await RequireUserAsync(userId, cancellationToken), properties);
     }
 

@@ -1,6 +1,9 @@
+using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
+using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Auth;
 
@@ -147,6 +150,38 @@ public sealed class AccessSwitchPolicyTests
         Assert.Equal(TenantErrors.PendingApprovalCode, selected.Error.Code);
         Assert.Equal(last.Name, selected.Error.Metadata?["organizationName"]);
         Assert.Equal(last.TenantId.ToString("D"), selected.Error.Metadata?["tenantId"]);
+    }
+
+    [Theory]
+    [InlineData(true, null, AccessErrors.PlatformOnlyCode)]
+    [InlineData(true, Access.Consumer, AccessErrors.PlatformOnlyCode)]
+    [InlineData(true, Access.Business, AccessErrors.PlatformOnlyCode)]
+    [InlineData(true, Access.Platform, null)]
+    [InlineData(false, null, null)]
+    [InlineData(false, Access.Consumer, null)]
+    [InlineData(false, Access.Business, null)]
+    [InlineData(false, Access.Platform, AccessErrors.WrongCode)]
+    public void CheckOperatorAccess_enforces_both_directions_of_platform_exclusivity(
+        bool isPlatformOperator, Access? requestedAccess, string? expectedErrorCode)
+    {
+        var error = AccessSwitchPolicy.CheckOperatorAccess(isPlatformOperator, requestedAccess);
+
+        Assert.Equal(expectedErrorCode, error?.Code);
+    }
+
+    [Theory]
+    [InlineData(Access.Consumer, BrowserSessionKeys.ApplicationScheme, "consumer")]
+    [InlineData(Access.Business, BrowserSessionKeys.ApplicationScheme, "business")]
+    [InlineData(Access.Platform, BrowserSessionKeys.PlatformScheme, "platform")]
+    public void Browser_session_scheme_and_google_link_state_map_every_access(
+        Access access, string expectedScheme, string expectedFormatted)
+    {
+        Assert.Equal(expectedScheme, BrowserSessionKeys.SchemeFor(access));
+        Assert.Equal(expectedFormatted, GoogleAccountLinkState.FormatAccess(access));
+        Assert.True(GoogleAccountLinkState.TryParseAccess(expectedFormatted, out var parsed));
+        Assert.Equal(access, parsed);
+        Assert.False(GoogleAccountLinkState.TryParseAccess("invalid", out _));
+        Assert.False(GoogleAccountLinkState.TryParseAccess("0", out _));
     }
 
     private static UserTenantAccessRow Member(Guid tenantId, MemberStatus status,

@@ -14,7 +14,8 @@ internal sealed class GoogleAccountMethodFinalizer(ILoginMethodRepository method
         Email? email, IReadOnlyList<LoginMethod> existingMethods, CancellationToken cancellationToken)
     {
         var method = LoginMethod.CreateGoogle(userId, providerKey, email);
-        var linked = await linker.VerifyAsync(method, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+        var linked = await linker.VerifyAsync(method, timeProvider.GetUtcNow().UtcDateTime, cancellationToken,
+            assignDomain: !account.IsPlatformOperator);
         if (linked.IsFailure) throw new InvalidOperationException("Google ownership changed under its identity lock.");
         methods.Add(method);
         await notifier.ChangedAsync(account, [.. existingMethods, method], method, LoginMethodChange.Added, cancellationToken);

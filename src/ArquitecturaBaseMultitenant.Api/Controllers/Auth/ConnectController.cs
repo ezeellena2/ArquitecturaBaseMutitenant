@@ -12,7 +12,6 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
@@ -44,7 +43,7 @@ public sealed class ConnectController(IConnectService service, IConnectLogoutSer
         }
 
         var forceLogin = request.HasPromptValue(PromptValues.Login);
-        var session = await HttpContext.AuthenticateAsync(BrowserScheme(access));
+        var session = await HttpContext.AuthenticateAsync(BrowserSessionKeys.SchemeFor(access));
         var browserSessionId = session.Properties?.Items.TryGetValue(BrowserSessionKeys.CookieSessionId,
             out var activeSessionId) == true ? activeSessionId : null;
         if (!forceLogin && session.Succeeded && !string.IsNullOrEmpty(browserSessionId) && Guid.TryParse(
@@ -67,7 +66,7 @@ public sealed class ConnectController(IConnectService service, IConnectLogoutSer
                 {
                     // Antes de ADR 0044 el operador también se guardaba en la cookie pública.
                     // Descartarla permite ingresar con otra cuenta, sin cerrar Plataforma.
-                    await HttpContext.SignOutAsync(BrowserScheme(access));
+                    await HttpContext.SignOutAsync(BrowserSessionKeys.SchemeFor(access));
                 }
                 else
                 {
@@ -156,7 +155,7 @@ public sealed class ConnectController(IConnectService service, IConnectLogoutSer
         var hint = await HttpContext.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         var authorizationId = hint.Principal?.GetAuthorizationId();
         var access = hint.Principal?.GetClaim(TenantClaimTypes.Access) == "platform" ? Access.Platform : Access.Consumer;
-        var scheme = BrowserScheme(access);
+        var scheme = BrowserSessionKeys.SchemeFor(access);
         var session = await HttpContext.AuthenticateAsync(scheme);
         var browserSessionId = session.Properties?.Items.TryGetValue(BrowserSessionKeys.CookieSessionId,
             out var activeSessionId) == true ? activeSessionId : null;
@@ -169,9 +168,6 @@ public sealed class ConnectController(IConnectService service, IConnectLogoutSer
         return SignOut(new AuthenticationProperties { RedirectUri = ReturnUrls.ConsumerHomePath },
             OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
-
-    private static string BrowserScheme(Access access) => access == Access.Platform
-        ? BrowserSessionKeys.PlatformScheme : IdentityConstants.ApplicationScheme;
 
     private static bool ShouldPreserveInvitation(OpenIddictRequest? request, WebClientOptions webClient,
         string preserveInvitation)

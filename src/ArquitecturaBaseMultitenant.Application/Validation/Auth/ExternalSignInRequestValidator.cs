@@ -14,7 +14,8 @@ internal sealed class ExternalSignInRequestValidator : AbstractValidator<Externa
             .Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage(_ => ValidationTexts.Required)
             .Must((request, value) => request.IsSignup
-                ? ReturnUrls.IsAuthorizeRequest(value) : ReturnUrls.IsLoginReturn(value))
+                ? ReturnUrls.TryReadAccessSelection(value, out var selection) && selection.Access != Access.Platform
+                : ReturnUrls.IsLoginReturn(value))
             .WithMessage(_ => ValidationTexts.ReturnUrlInvalid);
         RuleFor(request => request.AcceptedTerms)
             .Equal(true).When(request => request.IsSignup).WithMessage(_ => ValidationTexts.Required);

@@ -2,9 +2,11 @@ using ArquitecturaBaseMultitenant.Api.Contracts.Platform;
 using ArquitecturaBaseMultitenant.Api.Hosting;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Api.RateLimiting;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
+using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,6 +24,7 @@ namespace ArquitecturaBaseMultitenant.Api.Controllers.Platform;
 public sealed class PlatformReauthenticationController(IPlatformReauthenticationService service) : ControllerBase
 {
     [HttpPost]
+    [RateLimit(RateLimitProfile.LoginVerify)]
     [IdempotencyDurable(typeof(PlatformReauthenticationDurableAdapter))]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [ProducesResponseType<PlatformReauthenticationResponse>(StatusCodes.Status200OK)]

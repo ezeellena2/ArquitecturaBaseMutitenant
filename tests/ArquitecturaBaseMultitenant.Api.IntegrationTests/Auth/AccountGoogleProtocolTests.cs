@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,6 +71,8 @@ public sealed class AccountGoogleProtocolTests(ApiFactory factory)
         var protectedState = options.StateDataFormat.Unprotect(state);
         Assert.NotNull(protectedState);
         Assert.Equal(account.UserId.ToString("D"), protectedState.Items[GoogleAccountLinkState.UserIdKey]);
+        Assert.Equal("consumer", protectedState.Items[GoogleAccountLinkState.AccessKey]);
+        Assert.Equal(BrowserSessionKeys.ApplicationScheme, IdentityConstants.ApplicationScheme);
         Assert.Equal(GoogleAccountLinkState.CallbackPath, protectedState.RedirectUri);
         Assert.Contains(started.Headers.GetValues("Set-Cookie"), cookie => cookie.Contains("Correlation", StringComparison.Ordinal));
     }
