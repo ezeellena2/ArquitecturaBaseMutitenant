@@ -3,10 +3,12 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -18,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
 /// <summary>
 /// KAN-77: comprueba readiness real de PostgreSQL (<c>SELECT 1</c> con timeout corto de 2 s y un pool de una conexión),
-/// liveness independiente, degradación de Redis (ADR 0058), chequeo de WhatsApp sin consultas a la base y caché HTTP de
+/// liveness independiente, degradación de Redis (ADR 0058), también cuando no contesta, chequeo de WhatsApp sin consultas a la base y caché HTTP de
 /// 2 s en <c>/health</c> por instancia del host sin cachear <see cref="HealthCheckService"/> directo, con un tope de 5 s
 /// para la actualización compartida. Los plazos corren con <see cref="FakeTimeProvider"/>.
 /// </summary>
@@ -119,68 +121,104 @@ public sealed class HealthCheckTests(ApiFactory factory)
     }
 
     /// <summary>
-    /// Un servidor que acepta la conexión TCP y nunca contesta: el sondeo queda colgado en el arranque de Npgsql (con su
-    /// propio Timeout de 30 s) y solo lo corta el plazo de 2 s del <see cref="TimeProvider"/> del contenedor.
+    /// Un servidor que acepta la conexión TCP y nunca contesta: el sondeo queda colgado en el arranque de Npgsql y solo lo
+    /// corta el plazo de 2 s del <see cref="TimeProvider"/> del contenedor. El Timeout propio de Npgsql queda muy por
+    /// encima de <see cref="HangGuard"/>: si el plazo dejara de cortar, el test vence en lugar de pasar con el 503 que
+    /// daría el driver por su cuenta.
     /// </summary>
     [Fact]
     public async Task Readiness_cuts_the_database_probe_after_two_seconds_when_postgres_hangs()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        using var acceptCts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pendingClients = new List<TcpClient>();
-        var acceptTask = Task.Run(async () =>
-        {
-            while (!acceptCts.IsCancellationRequested)
+        await using var server = new HangingTcpServer(Ct);
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        var hangingConnection = $"Host=127.0.0.1;Port={server.Port};Database=health_probe;Username=mt_app;Password=test;Timeout=120";
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
             {
-                try
-                {
-                    pendingClients.Add(await listener.AcceptTcpClientAsync(acceptCts.Token));
-                    connected.TrySetResult();
-                }
-                catch (OperationCanceledException)
-                {
-                    break;
-                }
-            }
-        }, Ct);
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                services.Replace(ServiceDescriptor.Singleton(_ => NpgsqlDataSource.Create(hangingConnection)));
+            }));
+        using var client = CreateClient(host);
+
+        var pending = client.GetAsync("/health", Ct);
+        await server.Accepted.WaitAsync(HangGuard, Ct);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1900));
+        Assert.False(pending.IsCompleted);
+
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        using var health = await pending.WaitAsync(HangGuard, Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, health.StatusCode);
+        Assert.Equal("Unhealthy", await health.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>
+    /// ADR 0058: un Redis que acepta la conexión y nunca contesta, con un timeout de conexión más largo que el tope de 5 s
+    /// de <c>/health</c> (en Development son 5 s), no saca la copia del tráfico. El chequeo de la caché se corta solo a los
+    /// 2 s del <see cref="TimeProvider"/> y degrada. Sin ese plazo propio, el tope de 5 s respondería 503; acá el timeout
+    /// de conexión supera a <see cref="HangGuard"/>, así que el test vence.
+    /// </summary>
+    [Fact]
+    public async Task Cache_check_degrades_after_two_seconds_when_redis_hangs()
+    {
+        await using var server = new HangingTcpServer(Ct);
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        await using var connection = new RedisConnection(Options.Create(new CacheOptions
+        {
+            Environment = "test",
+            ConnectionString = $"127.0.0.1:{server.Port}",
+            ConnectTimeoutMilliseconds = 60_000,
+        }));
+        var check = new RedisHealthCheck(connection, clock);
+        var context = new HealthCheckContext
+        {
+            Registration = new HealthCheckRegistration("cache", check, HealthStatus.Degraded, tags: null),
+        };
 
         try
         {
-            var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
-            var hangingConnection = $"Host=127.0.0.1;Port={port};Database=health_probe;Username=mt_app;Password=test;Timeout=30";
-            await using var host = factory.WithWebHostBuilder(builder =>
-                builder.ConfigureTestServices(services =>
-                {
-                    services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
-                    services.Replace(ServiceDescriptor.Singleton(_ => NpgsqlDataSource.Create(hangingConnection)));
-                }));
-            using var client = CreateClient(host);
-
-            var pending = client.GetAsync("/health", Ct);
-            await connected.Task.WaitAsync(HangGuard, Ct);
+            var pending = check.CheckHealthAsync(context, Ct);
+            await server.Accepted.WaitAsync(HangGuard, Ct);
 
             clock.Advance(TimeSpan.FromMilliseconds(1900));
             Assert.False(pending.IsCompleted);
 
             clock.Advance(TimeSpan.FromMilliseconds(100));
-            using var health = await pending.WaitAsync(HangGuard, Ct);
+            var result = await pending.WaitAsync(HangGuard, Ct);
 
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, health.StatusCode);
-            Assert.Equal("Unhealthy", await health.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(HealthStatus.Degraded, result.Status);
         }
         finally
         {
-            await acceptCts.CancelAsync();
-            listener.Stop();
-            await acceptTask;
-            foreach (var accepted in pendingClients)
-            {
-                accepted.Dispose();
-            }
+            // La conexión colgada se cierra cuando termina de fallar, sin esperar acá su timeout.
+            _ = connection.GetAsync().ContinueWith(
+                static connecting => connecting.Result.Dispose(),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnRanToCompletion,
+                TaskScheduler.Default);
         }
+    }
+
+    [Fact]
+    public void Database_check_pools_its_one_connection_even_when_the_app_connection_disables_pooling()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:appdb"] = "Host=127.0.0.1;Port=1;Database=health_probe;Username=mt_app;Password=test;Pooling=false",
+            })
+            .Build();
+        using var provider = new ServiceCollection()
+            .AddSingleton(TimeProvider.System)
+            .AddLogging()
+            .AddPersistence(configuration)
+            .BuildServiceProvider();
+
+        var pool = new NpgsqlConnectionStringBuilder(provider.GetRequiredService<NpgsqlDataSource>().ConnectionString);
+
+        Assert.True(pool.Pooling);
+        Assert.Equal(1, pool.MaxPoolSize);
     }
 
     /// <summary>
@@ -218,6 +256,38 @@ public sealed class HealthCheckTests(ApiFactory factory)
         {
             hanging.Release();
         }
+    }
+
+    /// <summary>
+    /// Si los checks terminan en el acto, la actualización compartida igual queda publicada antes de terminar y se limpia
+    /// después: pasados los 2 s, el sondeo siguiente vuelve a preguntar en lugar de quedarse con el primer resultado.
+    /// </summary>
+    [Fact]
+    public async Task Readiness_refreshes_after_two_seconds_when_the_checks_finish_at_once()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        var healthService = new ImmediateHealthService();
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                services.Replace(ServiceDescriptor.Singleton<HealthCheckService>(healthService));
+            }));
+        using var client = CreateClient(host);
+
+        using (var first = await client.GetAsync("/health", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+            Assert.Equal("Healthy", await first.Content.ReadAsStringAsync(Ct));
+        }
+
+        healthService.Status = HealthStatus.Unhealthy;
+        clock.Advance(TimeSpan.FromMilliseconds(2100));
+        using var second = await client.GetAsync("/health", Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, second.StatusCode);
+        Assert.Equal("Unhealthy", await second.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(2, healthService.Calls);
     }
 
     [Fact]
@@ -362,6 +432,75 @@ public sealed class HealthCheckTests(ApiFactory factory)
         {
             counter.Increment();
             return inner.CheckHealthAsync(context, cancellationToken);
+        }
+    }
+
+    /// <summary>Contesta en el acto, sin pasar por los checks registrados.</summary>
+    private sealed class ImmediateHealthService : HealthCheckService
+    {
+        private int _calls;
+
+        public HealthStatus Status { get; set; } = HealthStatus.Healthy;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public override Task<HealthReport> CheckHealthAsync(
+            Func<HealthCheckRegistration, bool>? predicate,
+            CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref _calls);
+            return Task.FromResult(new HealthReport(new Dictionary<string, HealthReportEntry>(), Status, TimeSpan.Zero));
+        }
+    }
+
+    /// <summary>Acepta conexiones TCP y nunca contesta: el cliente queda colgado en su arranque.</summary>
+    private sealed class HangingTcpServer : IAsyncDisposable
+    {
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource _stop;
+        private readonly TaskCompletionSource _accepted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly List<TcpClient> _clients = [];
+        private readonly Task _accepting;
+
+        public HangingTcpServer(CancellationToken cancellationToken)
+        {
+            _stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            _listener.Start();
+            Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+            _accepting = AcceptAsync();
+        }
+
+        public int Port { get; }
+
+        public Task Accepted => _accepted.Task;
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            _listener.Dispose();
+            await _accepting;
+            foreach (var client in _clients)
+            {
+                client.Dispose();
+            }
+
+            _stop.Dispose();
+        }
+
+        private async Task AcceptAsync()
+        {
+            while (!_stop.IsCancellationRequested)
+            {
+                try
+                {
+                    _clients.Add(await _listener.AcceptTcpClientAsync(_stop.Token));
+                    _accepted.TrySetResult();
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+            }
         }
     }
 

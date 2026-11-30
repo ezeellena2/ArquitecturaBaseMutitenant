@@ -172,6 +172,7 @@ public static class Extensions
             CancellationToken requestAborted)
         {
             Task<CachedReadiness> pending;
+            TaskCompletionSource<CachedReadiness>? refresh = null;
             lock (_gate)
             {
                 if (_cached is { } current)
@@ -183,15 +184,32 @@ public static class Extensions
                     }
                 }
 
-                _inFlight ??= RefreshAsync(healthChecks, shutdownToken);
+                // La actualización queda publicada antes de arrancar, fuera del lock: si los checks terminan en el acto,
+                // RefreshAsync la limpia después de publicarla, y el próximo sondeo vencido vuelve a preguntar en lugar de
+                // quedarse con este resultado para siempre.
+                if (_inFlight is null)
+                {
+                    refresh = new TaskCompletionSource<CachedReadiness>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    _inFlight = refresh.Task;
+                }
+
                 pending = _inFlight;
+            }
+
+            if (refresh is not null)
+            {
+                _ = RefreshAsync(healthChecks, refresh, shutdownToken);
             }
 
             var refreshed = await pending.WaitAsync(requestAborted).ConfigureAwait(false);
             return refreshed.Status;
         }
 
-        private async Task<CachedReadiness> RefreshAsync(HealthCheckService healthChecks, CancellationToken shutdownToken)
+        // Nunca lanza: el resultado o la falla van a la actualización que esperan los sondeos.
+        private async Task RefreshAsync(
+            HealthCheckService healthChecks,
+            TaskCompletionSource<CachedReadiness> refresh,
+            CancellationToken shutdownToken)
         {
             try
             {
@@ -203,16 +221,16 @@ public static class Extensions
                     _inFlight = null;
                 }
 
-                return updated;
+                refresh.TrySetResult(updated);
             }
-            catch
+            catch (Exception exception)
             {
                 lock (_gate)
                 {
                     _inFlight = null;
                 }
 
-                throw;
+                refresh.TrySetException(exception);
             }
         }
 

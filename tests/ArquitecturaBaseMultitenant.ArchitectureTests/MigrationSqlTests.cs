@@ -15,14 +15,15 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// cada sentencia con <c>suppressTransaction: true</c> y abre otra para lo que sigue. Por eso, en cada método:
 /// <list type="number">
 /// <item>lo suprimido va antes de la primera sentencia en transacción, nunca después, una sentencia por llamada, y es
-/// repetible si el método tiene algo más;</item>
-/// <item>la parte en transacción, si tiene DDL, empieza con <c>SET LOCAL lock_timeout</c>, también sobre tablas nuevas;</item>
-/// <item>un índice sobre una tabla existente va con <c>CONCURRENTLY</c>, después de su <c>DROP INDEX CONCURRENTLY IF
-/// EXISTS</c>;</item>
-/// <item>una FK o un CHECK sobre una tabla existente entra con <c>NOT VALID</c>, y su <c>VALIDATE CONSTRAINT</c>, suprimido,
-/// va en una migración posterior;</item>
-/// <item>lo que el guardia no puede leer es violación, y un helper o una extensión del builder que no conoce cuenta como
-/// DDL en transacción.</item>
+/// repetible por la operación misma si el método tiene algo más;</item>
+/// <item>la parte en transacción, si tiene DDL, empieza con <c>SET LOCAL lock_timeout</c>, también sobre tablas nuevas, y
+/// nada después lo cambia;</item>
+/// <item>un índice sobre una tabla existente va con nombre y con <c>CONCURRENTLY</c>, después de su <c>DROP INDEX
+/// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla;</item>
+/// <item>una FK o un CHECK sobre una tabla existente entra con <c>NOT VALID</c>, en la transacción, y su <c>VALIDATE
+/// CONSTRAINT</c>, suprimido, va en una migración posterior;</item>
+/// <item>lo que el guardia no puede leer es violación (también un comentario SQL dentro del string), y un helper o una
+/// extensión del builder que no conoce cuenta como DDL en transacción.</item>
 /// </list></item>
 /// </list>
 /// </summary>
@@ -275,6 +276,21 @@ public sealed partial class MigrationSqlTests
         Assert.Contains(violations, message => message.Contains("(Down)", StringComparison.Ordinal) && message.Contains("DROP INDEX", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// El <c>DROP INDEX CONCURRENTLY IF EXISTS</c> previo suelta el índice inválido que dejó un corte. Sin el esquema de la
+    /// tabla busca por el <c>search_path</c> y no lo encuentra, y un índice sin nombre no tiene <c>DROP</c> que lo suelte.
+    /// </summary>
+    [Theory]
+    [InlineData("""migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS \"IX_Orders_Tag\";", suppressTransaction: true); migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");", suppressTransaction: true);""", "'tenant.IX_Orders_Tag'")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("CREATE INDEX ON tenant.\"Orders\" (\"Tag\");");""", "sin nombre")]
+    [InlineData("""migrationBuilder.Sql("CREATE INDEX CONCURRENTLY ON tenant.\"Orders\" (\"Tag\");", suppressTransaction: true);""", "sin nombre")]
+    public void Safety_validator_wants_each_concurrent_index_named_and_dropped_first_in_its_schema(string upBody, string expectedFragment)
+    {
+        var violations = FindSafetyViolations("20261201000000_UnsafeIndex.cs", MigrationWithUp(upBody));
+
+        Assert.Contains(violations, message => message.Contains(expectedFragment, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Safety_validator_rejects_blocking_foreign_keys_and_check_constraints()
     {
@@ -317,11 +333,28 @@ public sealed partial class MigrationSqlTests
         Assert.Contains(violations, message => message.Contains("FK_Orders_MissingValidate", StringComparison.Ordinal) && message.Contains("VALIDATE CONSTRAINT", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Un <c>ALTER TABLE</c> lleva varias acciones separadas por comas, y puede llevar <c>IF EXISTS</c> antes de la tabla:
+    /// cada <c>ADD CONSTRAINT</c> se revisa igual.
+    /// </summary>
+    [Theory]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Tag\" text, ADD CONSTRAINT \"CK_Orders_Total\" CHECK (\"Total\" >= 0);");""")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE IF EXISTS tenant.\"Orders\" ADD CONSTRAINT \"CK_Orders_Total\" CHECK (\"Total\" >= 0);");""")]
+    public void Safety_validator_reads_every_action_of_an_alter_table(string upBody)
+    {
+        var violations = FindSafetyViolations("20261201000000_CompoundAlter.cs", MigrationWithUp(upBody));
+
+        Assert.Contains(violations, message => message.Contains("CK_Orders_Total", StringComparison.Ordinal)
+            && message.Contains("NOT VALID", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("""migrationBuilder.AddColumn<string>("Tag", "Orders", schema: "tenant");""", "lock_timeout")]
     [InlineData("""migrationBuilder.AddColumn<string>("Tag", "Orders", schema: "tenant"); migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");""", "antes")]
     [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '0';"); migrationBuilder.AddColumn<string>("Tag", "Orders", schema: "tenant");""", "inválido")]
     [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';", suppressTransaction: true); migrationBuilder.AddColumn<string>("Tag", "Orders", schema: "tenant");""", "suppressTransaction")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("SET lock_timeout = 0;"); migrationBuilder.AddColumn<string>("Tag", "Orders", schema: "tenant");""", "le saca el tope")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s'; RESET lock_timeout;"); migrationBuilder.AddColumn<string>("Tag", "Orders", schema: "tenant");""", "le saca el tope")]
     public void Safety_validator_enforces_valid_lock_timeout_before_transactional_ddl(string upBody, string expectedFragment)
     {
         var violations = FindSafetyViolations("20261201000000_BadLockTimeout.cs", MigrationWithUp(upBody));
@@ -340,11 +373,28 @@ public sealed partial class MigrationSqlTests
     [InlineData("""migrationBuilder.Sql("UPDATE tenant.\"Orders\" SET \"Scope\" = 'Business' WHERE \"Scope\" IS NULL;"); migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"IX_Orders_Scope\";", suppressTransaction: true);""", "después")]
     [InlineData("""migrationBuilder.Sql("ALTER TYPE tenant.\"order_state\" ADD VALUE 'Closed';", suppressTransaction: true); migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddColumn<string>("Scope", "Orders", schema: "tenant");""", "repetible")]
     [InlineData("""migrationBuilder.Sql("SET lock_timeout = '5s'; ALTER TABLE tenant.\"Orders\" VALIDATE CONSTRAINT \"CK_Orders_Old\";", suppressTransaction: true);""", "única sentencia")]
+    [InlineData("""migrationBuilder.Sql("ALTER TABLE IF EXISTS tenant.\"Orders\" ADD COLUMN \"Tag\" text;", suppressTransaction: true); migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddColumn<string>("Scope", "Orders", schema: "tenant");""", "repetible")]
+    [InlineData("""migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD COLUMN IF NOT EXISTS \"Tag\" text, ADD COLUMN \"Note\" text;", suppressTransaction: true); migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddColumn<string>("Scope", "Orders", schema: "tenant");""", "repetible")]
     public void Safety_validator_keeps_suppressed_statements_before_the_transaction_and_repeatable(string upBody, string expectedFragment)
     {
         var violations = FindSafetyViolations("20261201000000_MixedTransaction.cs", MigrationWithUp(upBody));
 
         Assert.Contains(violations, message => message.Contains(expectedFragment, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Lo repetible se lee en la operación misma: el <c>IF NOT EXISTS</c> de <c>ADD VALUE</c> o de cada acción de un
+    /// <c>ALTER TABLE</c>, un <c>VALIDATE CONSTRAINT</c>, un <c>SET</c> o un <c>RESET</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("""migrationBuilder.Sql("ALTER TYPE tenant.\"order_state\" ADD VALUE IF NOT EXISTS 'Closed';", suppressTransaction: true);""")]
+    [InlineData("""migrationBuilder.Sql("ALTER TABLE IF EXISTS tenant.\"Orders\" ADD COLUMN IF NOT EXISTS \"Tag\" numeric(18, 6), DROP COLUMN IF EXISTS \"Old\";", suppressTransaction: true);""")]
+    [InlineData("""migrationBuilder.Sql("SET lock_timeout = '5s';", suppressTransaction: true); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" VALIDATE CONSTRAINT \"CK_Orders_Total\";", suppressTransaction: true); migrationBuilder.Sql("RESET lock_timeout;", suppressTransaction: true);""")]
+    public void Safety_validator_accepts_repeatable_operations_before_the_transaction(string prefix)
+    {
+        var source = MigrationWithUp($$"""{{prefix}} migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddColumn<string>("Scope", "Orders", schema: "tenant");""");
+
+        Assert.Empty(FindSafetyViolations("20261201000000_RepeatablePrefix.cs", source));
     }
 
     /// <summary>
@@ -388,6 +438,26 @@ public sealed partial class MigrationSqlTests
     }
 
     /// <summary>
+    /// El <c>ADD CONSTRAINT ... NOT VALID</c> va en la transacción: suprimido, espera su bloqueo sin <c>lock_timeout</c>, y si
+    /// el bundle se corta antes de anotar la migración, el reintento falla porque la restricción ya existe.
+    /// </summary>
+    [Fact]
+    public void Safety_validator_wants_add_constraint_not_valid_inside_the_transaction()
+    {
+        var addSuppressed = MigrationWithUp("""migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"CK_Orders_Total\" CHECK (\"Total\" >= 0) NOT VALID;", suppressTransaction: true);""");
+        var validate = MigrationWithUp("""migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" VALIDATE CONSTRAINT \"CK_Orders_Total\";", suppressTransaction: true);""");
+
+        var violations = FindSafetyViolations(
+        [
+            new MigrationSource("20261201000000_AddSuppressed.cs", addSuppressed),
+            new MigrationSource("20261201000100_ValidateLater.cs", validate),
+        ]);
+
+        Assert.Contains(violations, message => message.StartsWith("20261201000000_AddSuppressed.cs", StringComparison.Ordinal)
+            && message.Contains("CK_Orders_Total", StringComparison.Ordinal) && message.Contains("suppressTransaction", StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// Punto 3: <c>CREATE TABLE ... REFERENCES platform."Tenants"</c> toma <c>SHARE ROW EXCLUSIVE</c> sobre la tabla existente y
     /// espera sin límite.
     /// </summary>
@@ -415,11 +485,41 @@ public sealed partial class MigrationSqlTests
     [InlineData("""OrdersSql.Apply(migrationBuilder);""", "lock_timeout")]
     [InlineData("""migrationBuilder.EnableTenantRls("tenant", "Orders");""", "lock_timeout")]
     [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddAuditTrigger("tenant", "Orders"); migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"IX_Orders_Tag\";", suppressTransaction: true);""", "después")]
+    [InlineData("""migrationBuilder.Sql("SELECT '--'; CREATE INDEX \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");");""", "comentario")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s'; SELECT '/*'; ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Tag\" text; SELECT '*/';");""", "comentario")]
     public void Safety_validator_rejects_what_it_cannot_read_and_counts_unknown_calls_as_ddl(string upBody, string expectedFragment)
     {
         var violations = FindSafetyViolations("20261201000000_Unreadable.cs", MigrationWithUp(upBody));
 
         Assert.Contains(violations, message => message.Contains(expectedFragment, StringComparison.Ordinal));
+    }
+
+    /// <summary>Una variable que se llama como una constante de la clase la tapa: el guardia no lee ninguna de las dos.</summary>
+    [Fact]
+    public void Safety_validator_does_not_read_a_local_that_shadows_a_class_constant()
+    {
+        const string shadowed = """
+            using Microsoft.EntityFrameworkCore.Migrations;
+
+            public partial class Shadowed : Migration
+            {
+                private const string Command = "SELECT 1;";
+
+                protected override void Up(MigrationBuilder migrationBuilder)
+                {
+                    var Command = "CREATE INDEX \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");";
+                    migrationBuilder.Sql(Command);
+                }
+
+                protected override void Down(MigrationBuilder migrationBuilder)
+                {
+                }
+            }
+            """;
+
+        var violations = FindSafetyViolations("20261201000000_Shadowed.cs", shadowed);
+
+        Assert.Contains(violations, message => message.Contains("no puede leer", StringComparison.Ordinal));
     }
 
     private static string MigrationWithUp(string upBody) => $$"""
@@ -691,7 +791,12 @@ public sealed partial class MigrationSqlTests
             return;
         }
 
-        var statements = SplitStatements(StripSqlComments(rawSql));
+        if (SqlCommentMarker().IsMatch(rawSql))
+        {
+            scan.Violation($"el guardia no puede leer el SQL de '{Shorten(invocation.ToString())}': lleva -- o /*, y un comentario SQL puede esconder o partir una sentencia (dentro de un texto entre comillas no es comentario, y el guardia no lo distingue). El comentario va en C#, fuera del string.");
+        }
+
+        var statements = SplitStatements(rawSql);
         if (suppressed && statements.Length > 1)
         {
             scan.Violation("una llamada Sql con suppressTransaction: true debe ejecutar una única sentencia SQL: Npgsql corre varias juntas en una transacción implícita (25001 con CONCURRENTLY).");
@@ -701,9 +806,21 @@ public sealed partial class MigrationSqlTests
         {
             InspectIndexSql(scan, statement, suppressed);
             InspectConstraintSql(scan, statement, suppressed);
-            scan.Add(Shorten(statement), suppressed, ReadStatementKind(scan, statement, suppressed), RepeatableStatement().IsMatch(statement));
+            scan.Add(Shorten(statement), suppressed, ReadStatementKind(scan, statement, suppressed), IsRepeatable(statement));
         }
     }
+
+    /// <summary>
+    /// Lo que aguanta correr dos veces, leído en la operación misma: un <c>SET</c> o un <c>RESET</c>; un <c>CREATE INDEX
+    /// CONCURRENTLY</c>, cuyo <c>DROP INDEX CONCURRENTLY IF EXISTS</c> previo exige <c>InspectIndexSql</c>; un <c>CREATE</c> o
+    /// un <c>DROP</c> con su <c>IF [NOT] EXISTS</c>; un <c>ADD VALUE IF NOT EXISTS</c>; y un <c>ALTER TABLE</c> con todas sus
+    /// acciones repetibles. El <c>IF EXISTS</c> de <c>ALTER TABLE IF EXISTS</c> mira solo la tabla, y el de un bloque
+    /// <c>DO</c>, una condición: ninguno vuelve repetible lo que hacen.
+    /// </summary>
+    private static bool IsRepeatable(string statement) =>
+        AlterTableHead().Match(statement) is { Success: true, Index: 0 } alter
+            ? ReadAlterTableActions(statement, alter.Length).TrueForAll(action => RepeatableAlterTableAction().IsMatch(action))
+            : RepeatableStatement().IsMatch(statement);
 
     private static bool ReadSuppressTransaction(MethodScan scan, InvocationExpressionSyntax invocation)
     {
@@ -729,6 +846,11 @@ public sealed partial class MigrationSqlTests
         var setLocal = SetLocalLockTimeout().Match(statement);
         if (!setLocal.Success)
         {
+            if (!suppressed && LockTimeoutChange().IsMatch(statement))
+            {
+                scan.Violation($"'{Shorten(statement)}' cambia lock_timeout en la parte en transacción y le saca el tope al DDL que sigue: ahí se fija solo con SET LOCAL lock_timeout, de hasta 30 s; SET lock_timeout y RESET lock_timeout van en llamadas suprimidas, en el prefijo.");
+            }
+
             return DataStatement().IsMatch(statement) ? StepKind.Data : StepKind.Ddl;
         }
 
@@ -816,11 +938,12 @@ public sealed partial class MigrationSqlTests
             var table = new TableRef(NormalizeIdentifier(match.Groups["schema"].Value), NormalizeIdentifier(match.Groups["table"].Value));
             var concurrent = match.Groups["conc"].Success;
             var indexName = NormalizeIdentifier(match.Groups["idx"].Value);
+            var displayName = indexName.Length == 0 ? "<sin nombre>" : indexName;
             var indexKey = NormalizeIndexKey(match.Groups["schema"].Value, indexName);
 
             if (concurrent && !suppressed)
             {
-                scan.Violation($"CREATE INDEX CONCURRENTLY '{indexName}' requiere suppressTransaction: true.");
+                scan.Violation($"CREATE INDEX CONCURRENTLY '{displayName}' requiere suppressTransaction: true.");
             }
 
             if (scan.CreatedTables.Contains(table))
@@ -830,68 +953,83 @@ public sealed partial class MigrationSqlTests
 
             if (!concurrent)
             {
-                scan.Violation($"CREATE INDEX '{indexName}' sobre tabla existente '{table}' requiere CONCURRENTLY.");
+                scan.Violation($"CREATE INDEX '{displayName}' sobre tabla existente '{table}' requiere CONCURRENTLY.");
             }
 
             if (!suppressed)
             {
-                scan.Violation($"CREATE INDEX '{indexName}' sobre tabla existente '{table}' requiere suppressTransaction: true.");
+                scan.Violation($"CREATE INDEX '{displayName}' sobre tabla existente '{table}' requiere suppressTransaction: true.");
             }
 
-            if (!scan.DroppedIndexesConcurrently.Contains(indexKey) && !scan.DroppedIndexesConcurrently.Contains(indexName))
+            // El índice vive en el esquema de su tabla: un DROP sin ese esquema lo busca por el search_path y no lo suelta.
+            if (indexName.Length == 0)
             {
-                scan.Violation($"CREATE INDEX CONCURRENTLY '{indexName}' requiere un DROP INDEX CONCURRENTLY IF EXISTS previo para reintentos seguros.");
+                scan.Violation($"CREATE INDEX sin nombre sobre tabla existente '{table}': nombralo, para que su DROP INDEX CONCURRENTLY IF EXISTS previo lo suelte si un corte lo deja inválido.");
+            }
+            else if (!scan.DroppedIndexesConcurrently.Contains(indexKey))
+            {
+                scan.Violation($"CREATE INDEX CONCURRENTLY '{indexName}' requiere un DROP INDEX CONCURRENTLY IF EXISTS previo de '{indexKey}', con el esquema de la tabla, para reintentos seguros.");
             }
         }
     }
 
+    /// <summary>Cada acción de cada <c>ALTER TABLE</c>, con o sin <c>IF EXISTS</c>, también dentro de un bloque <c>DO</c>.</summary>
     private static void InspectConstraintSql(MethodScan scan, string statement, bool suppressed)
     {
-        var addMatches = AddConstraintSql().Matches(statement);
-        for (var index = 0; index < addMatches.Count; index++)
+        foreach (Match head in AlterTableHead().Matches(statement))
         {
-            var addMatch = addMatches[index];
-            var table = new TableRef(NormalizeIdentifier(addMatch.Groups["schema"].Value), NormalizeIdentifier(addMatch.Groups["table"].Value));
-            if (scan.CreatedTables.Contains(table))
+            var table = new TableRef(NormalizeIdentifier(head.Groups["schema"].Value), NormalizeIdentifier(head.Groups["table"].Value));
+            foreach (var action in ReadAlterTableActions(statement, head.Index + head.Length))
             {
-                continue;
-            }
-
-            var clauseEnd = index + 1 < addMatches.Count ? addMatches[index + 1].Index : statement.Length;
-            var clause = statement[addMatch.Index..clauseEnd];
-            var constraintName = NormalizeIdentifier(addMatch.Groups["cname"].Value);
-            var displayName = string.IsNullOrEmpty(constraintName) ? "<sin nombre>" : constraintName;
-            if (!NotValidClause().IsMatch(clause))
-            {
-                scan.Violation($"restricción '{displayName}' sobre tabla existente '{table}' debe agregarse con NOT VALID.");
-            }
-            else if (string.IsNullOrEmpty(constraintName))
-            {
-                scan.Violation($"restricción NOT VALID sobre tabla existente '{table}' debe declarar CONSTRAINT \"Nombre\" para su VALIDATE CONSTRAINT.");
-            }
-            else
-            {
-                scan.AddedNotValid.Add(new ConstraintKey(table, constraintName));
+                if (AddConstraintAction().Match(action) is { Success: true } add)
+                {
+                    CheckAddedConstraint(scan, table, NormalizeIdentifier(add.Groups["cname"].Value), action, suppressed);
+                }
+                else if (ValidateConstraintAction().Match(action) is { Success: true } validate)
+                {
+                    CheckValidatedConstraint(scan, new ConstraintKey(table, NormalizeIdentifier(validate.Groups["cname"].Value)), suppressed);
+                }
             }
         }
+    }
 
-        var validateMatch = ValidateConstraintSql().Match(statement);
-        if (!validateMatch.Success)
+    private static void CheckAddedConstraint(MethodScan scan, TableRef table, string constraintName, string action, bool suppressed)
+    {
+        var displayName = string.IsNullOrEmpty(constraintName) ? "<sin nombre>" : constraintName;
+        if (suppressed)
+        {
+            scan.Violation($"ADD CONSTRAINT '{displayName}' va en la parte en transacción, después del SET LOCAL lock_timeout, nunca con suppressTransaction: true: fuera de transacción espera su bloqueo sin tope, y si el bundle se corta antes de anotar la migración, volver a correrla falla porque la restricción ya existe.");
+        }
+
+        if (scan.CreatedTables.Contains(table))
         {
             return;
         }
 
-        var validatedTable = new TableRef(NormalizeIdentifier(validateMatch.Groups["schema"].Value), NormalizeIdentifier(validateMatch.Groups["table"].Value));
-        var validatedName = NormalizeIdentifier(validateMatch.Groups["cname"].Value);
-        var key = new ConstraintKey(validatedTable, validatedName);
+        if (!NotValidClause().IsMatch(action))
+        {
+            scan.Violation($"restricción '{displayName}' sobre tabla existente '{table}' debe agregarse con NOT VALID.");
+        }
+        else if (string.IsNullOrEmpty(constraintName))
+        {
+            scan.Violation($"restricción NOT VALID sobre tabla existente '{table}' debe declarar CONSTRAINT \"Nombre\" para su VALIDATE CONSTRAINT.");
+        }
+        else
+        {
+            scan.AddedNotValid.Add(new ConstraintKey(table, constraintName));
+        }
+    }
+
+    private static void CheckValidatedConstraint(MethodScan scan, ConstraintKey key, bool suppressed)
+    {
         if (scan.AddedNotValid.Contains(key))
         {
-            scan.Violation($"VALIDATE CONSTRAINT '{validatedName}' va en una migración posterior a la de su ADD CONSTRAINT ... NOT VALID: en la misma transacción recorre la tabla con el bloqueo fuerte del ADD tomado, y suprimida después deja la migración a medias si algo se corta.");
+            scan.Violation($"VALIDATE CONSTRAINT '{key.Name}' va en una migración posterior a la de su ADD CONSTRAINT ... NOT VALID: en la misma transacción recorre la tabla con el bloqueo fuerte del ADD tomado, y suprimida después deja la migración a medias si algo se corta.");
         }
 
         if (!suppressed)
         {
-            scan.Violation($"VALIDATE CONSTRAINT '{validatedName}' va con suppressTransaction: true, sola o como prefijo de su migración, para no recorrer la tabla con otro bloqueo tomado.");
+            scan.Violation($"VALIDATE CONSTRAINT '{key.Name}' va con suppressTransaction: true, sola o como prefijo de su migración, para no recorrer la tabla con otro bloqueo tomado.");
         }
 
         scan.Validated.Add(key);
@@ -918,6 +1056,22 @@ public sealed partial class MigrationSqlTests
                 {
                     merged[variable.Identifier.ValueText] = value;
                 }
+            }
+        }
+
+        // Una variable que no es constante y se llama como una constante la tapa: ese nombre deja de leerse en el método.
+        foreach (var node in method.DescendantNodes())
+        {
+            string? declared = node switch
+            {
+                VariableDeclaratorSyntax { Parent.Parent: not LocalDeclarationStatementSyntax { IsConst: true } } variable => variable.Identifier.ValueText,
+                SingleVariableDesignationSyntax designation => designation.Identifier.ValueText,
+                ForEachStatementSyntax loop => loop.Identifier.ValueText,
+                _ => null,
+            };
+            if (declared is not null)
+            {
+                merged.Remove(declared);
             }
         }
 
@@ -1055,8 +1209,24 @@ public sealed partial class MigrationSqlTests
         return duration > TimeSpan.Zero && duration <= MaxLockTimeout;
     }
 
-    private static string StripSqlComments(string sql) =>
-        SqlComment().Replace(sql, " ");
+    /// <summary>Si en <paramref name="index"/> empieza un texto entre comillas o un cuerpo <c>$tag$ … $tag$</c>, dónde termina.</summary>
+    private static int SkipQuoted(string sql, int index)
+    {
+        var current = sql[index];
+        if (current is '\'' or '"')
+        {
+            var close = sql.IndexOf(current, index + 1);
+            return close < 0 ? sql.Length : close + 1;
+        }
+
+        if (current == '$' && DollarQuoteTag().Match(sql, index) is { Success: true } tag)
+        {
+            var close = sql.IndexOf(tag.Value, index + tag.Length, StringComparison.Ordinal);
+            return close < 0 ? sql.Length : close + tag.Length;
+        }
+
+        return index;
+    }
 
     /// <summary>Corta en cada <c>;</c> fuera de comillas y de cuerpos <c>$tag$ … $tag$</c> (funciones y bloques <c>DO</c>).</summary>
     private static string[] SplitStatements(string sql)
@@ -1066,22 +1236,14 @@ public sealed partial class MigrationSqlTests
         var index = 0;
         while (index < sql.Length)
         {
-            var current = sql[index];
-            if (current is '\'' or '"')
+            var skipped = SkipQuoted(sql, index);
+            if (skipped != index)
             {
-                var close = sql.IndexOf(current, index + 1);
-                index = close < 0 ? sql.Length : close + 1;
+                index = skipped;
                 continue;
             }
 
-            if (current == '$' && DollarQuoteTag().Match(sql, index) is { Success: true } tag)
-            {
-                var close = sql.IndexOf(tag.Value, index + tag.Length, StringComparison.Ordinal);
-                index = close < 0 ? sql.Length : close + tag.Length;
-                continue;
-            }
-
-            if (current == ';')
+            if (sql[index] == ';')
             {
                 AddStatement(sql[start..index]);
                 start = index + 1;
@@ -1101,6 +1263,46 @@ public sealed partial class MigrationSqlTests
                 statements.Add(trimmed);
             }
         }
+    }
+
+    /// <summary>
+    /// Las acciones de un <c>ALTER TABLE</c> que empiezan en <paramref name="start"/>: los tramos entre comas fuera de
+    /// paréntesis y de comillas, hasta el <c>;</c> que lo cierra dentro de un bloque <c>DO</c> o hasta el final.
+    /// </summary>
+    private static List<string> ReadAlterTableActions(string sql, int start)
+    {
+        var actions = new List<string>();
+        var actionStart = start;
+        var depth = 0;
+        var index = start;
+        while (index < sql.Length && sql[index] != ';')
+        {
+            var skipped = SkipQuoted(sql, index);
+            if (skipped != index)
+            {
+                index = skipped;
+                continue;
+            }
+
+            if (sql[index] == '(')
+            {
+                depth++;
+            }
+            else if (sql[index] == ')')
+            {
+                depth = Math.Max(0, depth - 1);
+            }
+            else if (sql[index] == ',' && depth == 0)
+            {
+                actions.Add(sql[actionStart..index].Trim());
+                actionStart = index + 1;
+            }
+
+            index++;
+        }
+
+        actions.Add(sql[actionStart..index].Trim());
+        return actions;
     }
 
     private static string Shorten(string text)
@@ -1218,8 +1420,9 @@ public sealed partial class MigrationSqlTests
     [GeneratedRegex(@"Sql\(\s*""{3}(?<sql>.*?)""{3}", RegexOptions.Singleline)]
     private static partial Regex RawSql();
 
-    [GeneratedRegex(@"/\*.*?\*/|--[^\r\n]*", RegexOptions.Singleline)]
-    private static partial Regex SqlComment();
+    // Un comentario SQL, o lo que lo parece dentro de un texto entre comillas: el guardia no lo distingue y lo rechaza.
+    [GeneratedRegex(@"--|/\*", RegexOptions.CultureInvariant)]
+    private static partial Regex SqlCommentMarker();
 
     [GeneratedRegex(@"\G\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$", RegexOptions.CultureInvariant)]
     private static partial Regex DollarQuoteTag();
@@ -1230,10 +1433,17 @@ public sealed partial class MigrationSqlTests
     [GeneratedRegex(@"^(?:SELECT|INSERT|UPDATE|DELETE|WITH|VALUES|SET|RESET|SHOW)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DataStatement();
 
-    // Lo que aguanta correr dos veces: IF EXISTS / IF NOT EXISTS, un SET o RESET, VALIDATE CONSTRAINT (que no hace nada si
-    // ya está validada) y CREATE INDEX CONCURRENTLY, cuyo DROP INDEX CONCURRENTLY IF EXISTS previo exige InspectIndexSql.
-    [GeneratedRegex(@"\bIF\s+(?:NOT\s+)?EXISTS\b|^(?:SET|RESET)\b|\bVALIDATE\s+CONSTRAINT\b|^CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // Lo que cambia lock_timeout fuera del SET LOCAL válido: SET, SET SESSION, RESET, set_config o RESET ALL.
+    [GeneratedRegex(@"\block_timeout\b|^RESET\s+ALL\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LockTimeoutChange();
+
+    // Las operaciones repetibles fuera de ALTER TABLE, que se lee por acción (IsRepeatable).
+    [GeneratedRegex(@"^(?:SET|RESET)\b|^CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\b|^(?:CREATE|DROP)\s+(?:\w+\s+){1,3}?IF\s+(?:NOT\s+)?EXISTS\b|^ALTER\s+TYPE\s+\S+\s+ADD\s+VALUE\s+IF\s+NOT\s+EXISTS\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RepeatableStatement();
+
+    // Una acción de ALTER TABLE que aguanta correr dos veces: VALIDATE CONSTRAINT no hace nada si ya está validada.
+    [GeneratedRegex(@"^(?:ADD\s+(?:COLUMN\s+)?IF\s+NOT\s+EXISTS|DROP\s+(?:COLUMN\s+|CONSTRAINT\s+)?IF\s+EXISTS|VALIDATE\s+CONSTRAINT)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RepeatableAlterTableAction();
 
     [GeneratedRegex(@"^(?<num>\d+)(?<unit>ms|s|min)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TimeoutValue();
@@ -1241,15 +1451,20 @@ public sealed partial class MigrationSqlTests
     [GeneratedRegex(@"\bDROP\s+INDEX\s+(?<conc>CONCURRENTLY\s+)?(?<ifExists>IF\s+EXISTS\s+)?(?:(?<schema>""[^""]+""|\w+)\.)?(?<idx>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DropIndexSql();
 
-    [GeneratedRegex(@"\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?<conc>CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?<idx>""[^""]+""|\w+)\s+ON\s+(?:(?<schema>""[^""]+""|\w+)\.)?(?<table>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // El nombre es opcional: CREATE INDEX ON tabla (...) también construye un índice, con un nombre que pone PostgreSQL.
+    [GeneratedRegex(@"\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?<conc>CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:(?<idx>""[^""]+""|\w+)\s+)?ON\s+(?:ONLY\s+)?(?:(?<schema>""[^""]+""|\w+)\.)?(?<table>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CreateIndexSql();
 
-    [GeneratedRegex(@"\bALTER\s+TABLE\s+(?:ONLY\s+)?(?:(?<schema>""[^""]+""|\w+)\.)?(?<table>""[^""]+""|\w+)\s+ADD\s+(?:CONSTRAINT\s+(?<cname>""[^""]+""|\w+)\s+)?(?:FOREIGN\s+KEY|CHECK)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex AddConstraintSql();
+    // La cabeza de un ALTER TABLE, con o sin IF EXISTS; sus acciones las corta ReadAlterTableActions.
+    [GeneratedRegex(@"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:(?<schema>""[^""]+""|\w+)\.)?(?<table>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AlterTableHead();
+
+    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""[^""]+""|\w+)\s+)?(?:FOREIGN\s+KEY|CHECK)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AddConstraintAction();
 
     [GeneratedRegex(@"\bNOT\s+VALID\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NotValidClause();
 
-    [GeneratedRegex(@"\bALTER\s+TABLE\s+(?:ONLY\s+)?(?:(?<schema>""[^""]+""|\w+)\.)?(?<table>""[^""]+""|\w+)\s+VALIDATE\s+CONSTRAINT\s+(?<cname>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex ValidateConstraintSql();
+    [GeneratedRegex(@"^VALIDATE\s+CONSTRAINT\s+(?<cname>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ValidateConstraintAction();
 }

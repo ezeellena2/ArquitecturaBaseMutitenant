@@ -187,12 +187,13 @@ internal static class PersistenceRegistration
 
         // El pool propio del chequeo de la base (PostgresHealthCheck), de una conexión: /health comparte una sola
         // actualización por copia, así que el sondeo nunca pide dos a la vez, y cada copia suma como mucho una conexión
-        // a las del pool de EF.
+        // a las del pool de EF. El pool va prendido aunque la cadena de la app traiga Pooling=false: sin pool, Npgsql no
+        // aplica MaxPoolSize y cada sondeo abriría una conexión nueva.
         var appDbConnectionString = configuration.GetConnectionString("appdb");
         if (!string.IsNullOrWhiteSpace(appDbConnectionString))
         {
             services.TryAddSingleton(_ => NpgsqlDataSource.Create(
-                new NpgsqlConnectionStringBuilder(appDbConnectionString) { MaxPoolSize = 1 }));
+                new NpgsqlConnectionStringBuilder(appDbConnectionString) { Pooling = true, MaxPoolSize = 1 }));
         }
 
         services.AddHealthChecks()
