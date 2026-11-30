@@ -926,6 +926,12 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
     private async Task<long> CountCatalogItemAuditsAsync(Guid tenantId, Guid catalogId, CancellationToken ct)
     {
         await using var admin = await AdminAsync(tenantId, ct);
+        // Las tablas recién cargadas no tienen estadísticas: sin ANALYZE, Postgres supone una fila y cruza cada opción con todas las
+        // auditorías (cien millones de comparaciones con 10.000 opciones, más de 30 segundos en el CI; con estadísticas, unos 10 ms).
+        await using var analyze = new NpgsqlCommand("""
+            ANALYZE tenant."AuditEntries", tenant."FormCatalogItems"
+            """, admin);
+        await analyze.ExecuteNonQueryAsync(ct);
         await using var command = new NpgsqlCommand("""
             SELECT count(*) FROM tenant."AuditEntries" AS audit
             JOIN tenant."FormCatalogItems" AS item ON item."Id" = audit."EntityId"
