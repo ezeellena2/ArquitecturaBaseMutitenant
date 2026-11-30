@@ -135,12 +135,7 @@ Se dibujan cuando le toque, después del bloque. Con ellos se rehacen `Empresa`,
 ## 6. Las integraciones que siguen
 
 Solo anotadas, sin etapas. Se evalúan con su traspaso, como dice la 151.
-- **Tickets en Jira desde formularios:** decidido en ArquitecturaBase el 12/11 y sin programar allá (JT1 a JT7). El formulario es el ticket, con cuatro disparadores y comentarios de ida y vuelta, en un módulo propio, `Modules/Jira`, como ARCA. Para cuando llegue:
-  - la conexión es de cada organización, con `[FeatureGate("jira")]`;
-  - el aviso que manda Jira es global y resuelve la organización por la conexión, como WhatsApp por el número;
-  - el límite de allá, que «fuera de las 24 horas falla», es menor acá, porque cada organización tiene sus plantillas;
-  - «Se carga sola» crea una respuesta a nombre de quien cargó la primera, y cargar a nombre de otra persona está después del bloque;
-  - una falla con origen «Sistema» puede ser de la plataforma o de una organización.
+- **Soporte en Jira** (304 y 305, del 2026-11-29): reemplaza a los tickets en Jira desde formularios (JT1 a JT7 de ArquitecturaBase, con un Jira por organización y el formulario de la biblioteca). Ahora hay un solo Jira, el del proveedor, con la etiqueta de cada organización y la conexión de la plataforma; los pedidos se guardan con RLS y los avisos salen del número de la plataforma. Tiene su fila en la [hoja de ruta](2026-09-27-plan-de-desarrollo.md).
 - **Lo que allá quedó sin decidir:** conectar bases externas (allá se recomendó no construir el conector), copiar formularios, los tableros que cruzan formularios y la retención de las respuestas. La conexión a la base de un cliente y los tableros que cruzan ya están en «Después del bloque» de la hoja de ruta de formularios; la retención de las respuestas está en el [backlog](../backlog.md#queda-afuera-de-la-segunda-parte-de-la-base), para decidir antes de producción.
 
 ## 7. Pendiente

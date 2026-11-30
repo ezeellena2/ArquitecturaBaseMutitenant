@@ -47,6 +47,7 @@ El historial se recupera con git show historial-docs:<ruta>, sin cargar planes c
 | Consumo de WhatsApp | Pendiente, después de la 10 (296): cada organización ve el consumo de su número según Meta, y Plataforma, el de todas, junto al de la IA. Sin spec ni tableros | [Decisión 296](2026-10-12-formularios-dinamicos-hoja-de-ruta.md) |
 | Pase de los clientes de ArquitecturaBase | Pendiente, después de la 10, de los módulos que usan los clientes y de la marca (295): cada instalación de Azure entra como una organización, con sus datos, y se da de baja después de comprobarlo. Sin plan | [Decisión 295](2026-10-12-formularios-dinamicos-hoja-de-ruta.md) |
 | Bot de desarrollo | En curso (299): toma un ticket de KAN y lo programa en GitHub Actions, con el diseño de ArquitecturaBase. Es una herramienta, no una etapa del producto, y no cambia `AGENTS.md` hasta que ande. El plan, para aprobar | [Plan del bot](2026-11-29-bot-de-desarrollo.md) · [decisión 299](2026-10-12-formularios-dinamicos-hoja-de-ruta.md) |
+| Soporte | Pendiente, después del bloque (304 y 305): una persona de una organización manda un problema o un pedido desde «Soporte» o desde el asistente, y se crea un ticket en el Jira del proveedor, con la etiqueta de su organización. Seis fases, con los tableros SO1 a SO7 de ArquitecturaBase, que Diseño redibuja acá. Sin spec | [Decisiones 304 y 305](2026-10-12-formularios-dinamicos-hoja-de-ruta.md), [hoja de ARCA §6](2026-11-06-arca-hoja-de-ruta.md) |
 
 ## Etapa 10: despliegue y operación
 

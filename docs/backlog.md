@@ -296,3 +296,7 @@ Lo que el usuario decidió el 2026-11-29 (decisiones 290 a 292 de la [hoja de ru
 ## De los traspasos 19 y 20 (tanda 4)
 
 - **El asistente de la web no le habla a la persona de sus límites técnicos** (O59 de ArquitecturaBase): revisar si alguna herramienta con tope (una lista que se corta, una lectura parcial) llega al modelo de modo que lo cuente («La consulta devolvió una lista parcial…»). Si pasa, el resultado le indica que pregunte cuál quiere o que pida acotar, con un caso en la batería del asistente.
+
+## De los traspasos 19 y 20 (tanda 5)
+
+- **Evaluar el alta embebida v5** (Meta la sacó el 2026-10-20; [versiones](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/versions)): el front usa la v4, que es la que atiende Meta cuando un pedido no dice la versión. En la v5 la versión va en `extras` (`version: "v5"`) y el alta de un número de la app WhatsApp Business viene prendida, y se apaga con `features`. Decidir si se pasa antes de la E10, con su tablero si cambia algo en pantalla. Dónde: `F/src/modules/whatsapp/numbers/signup/embeddedSignup.ts`.
