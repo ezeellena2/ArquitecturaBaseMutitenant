@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -33,6 +34,8 @@ public sealed class AssistantFeatureTests(ApiFactory factory)
     [Fact]
     public async Task Business_grant_uses_existing_cache_and_expires_at_the_funding_instant()
     {
+        // Antes de fijar el reloj: los términos que siembra quedan vigentes desde ese instante, y el registro los pide.
+        await factory.Services.SeedDatabaseAsync(AssistantTestData.Ct);
         var clock = new FakeTimeProvider(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock))));

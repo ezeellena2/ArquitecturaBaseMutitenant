@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -126,6 +127,8 @@ public sealed class AssistantDurableConversationTests(ApiFactory factory)
     [Fact]
     public async Task Fixed_clock_orders_repeated_Quick_pairs_and_history_cursor_is_bound_to_conversation()
     {
+        // Antes de fijar el reloj: los términos que siembra quedan vigentes desde ese instante, y el registro los pide.
+        await factory.Services.SeedDatabaseAsync(Ct);
         var clock = new FakeTimeProvider(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
         var provider = new AssistantDurableAuthorizationTests.NoChat();
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
