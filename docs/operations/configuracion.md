@@ -102,7 +102,7 @@ La copia global de cada mensaje que entra (`identity.WhatsAppMessages`) vence a 
 
 **Con el depurador de Visual Studio,** el proveedor de log Debug manda cada línea a la ventana Salida y frena todo el proceso: allá bajó de unos 690 a unos 11 pedidos por segundo. Por eso `Logging:Debug:LogLevel:Default` está en Warning en el `appsettings.Development.json` de la Api desde la base de la 12, y `BuildConfigurationTests` lo controla; la consola y la telemetría no cambian (traspaso 9).
 
-**Redis en desarrollo tiene 5 segundos para conectar** (`Cache:ConnectTimeoutMilliseconds` en el `appsettings.Development.json` de la Api; en los demás ambientes queda el segundo de la [ADR 0052](../decisions/0052-cache-compartida-redis.md)). Aspire le pasa a la Api `localhost:<puerto>,ssl=true`, y Docker publica Redis solo en IPv4: en Windows el cliente prueba primero `::1` y pierde unos dos segundos antes de ir a `127.0.0.1`. Con un segundo no llegaba nunca, y la Api quedaba con la caché en Degraded, leyendo todo de la base (2026-11-18).
+**Redis en desarrollo tiene 5 segundos para conectar** (`Cache:ConnectTimeoutMilliseconds` en el `appsettings.Development.json` de la Api; en los demás ambientes queda el segundo de la [ADR 0052](../decisions/0052-cache-compartida-redis.md)). Aspire le pasa a la Api `localhost:<puerto>,ssl=true`, y Docker publica Redis solo en IPv4: en Windows el cliente prueba primero `::1` y pierde unos dos segundos antes de ir a `127.0.0.1`. Con un segundo no llegaba nunca, y la Api quedaba con la caché en Degraded, leyendo todo de la base (2026-11-18). Fuera de Development y Testing, `CacheOptionsValidator` exige formato `StackExchange.Redis` con contraseña no vacía en `ConnectionStrings:cache`, rechaza `abortConnect=true` explícito y exige TLS (`ssl=true`, sin protocolos débiles como SSLv3/TLS 1.0/1.1 ni `checkCertificateRevocation=false`), salvo cuando se habilita explícitamente `Cache:AllowInsecureInternalConnection=true` para el Redis interno dentro del entorno de Container Apps (con contraseña y sin puerto público; decisión 297).
 
 ### Reglas de negocio en pantalla (270)
 
@@ -181,8 +181,9 @@ Las opciones se validan **al arrancar**, como en ArquitecturaBase:
 | `AppSecret` sin `VerifyToken`, o al revés | la Api no arranca. Sin ninguno, el webhook queda apagado, con un Warning, y el envío funciona igual |
 | `VerifyToken` de menos de 32 caracteres fuera de Development y Testing | la Api no arranca: el mensaje nombra la clave, nunca el valor |
 | Sin `WhatsApp:PhoneNumberId` | WhatsApp apagado: el login y el registro muestran solo correo y Google |
+| `ConnectionStrings:cache` vacía o inválida en cualquier ambiente; o fuera de Development y Testing sin contraseña, con `abortConnect=true`, con TLS débil o sin TLS sin `Cache:AllowInsecureInternalConnection=true` | la Api no arranca y nombra la opción sin filtrar la cadena ni contraseñas |
 
-Lo verifican `StartupConfigurationTests`, `EmailDeliveryTests`, `ProductionSeedTests`, `WhatsAppStartupTests` y `WhatsAppTemplateTests`.
+Lo verifican `StartupConfigurationTests`, `EmailDeliveryTests`, `ProductionSeedTests`, `WhatsAppStartupTests`, `WhatsAppTemplateTests` y `CacheOptionsValidatorTests`.
 
 El transporte WhatsApp hace un único POST por intento del outbox durable: su cliente excluye los handlers de resiliencia global de ServiceDefaults y los loggers HTTP. Los reintentos corresponden al outbox. Una respuesta aceptada marca Sent; delivered/read se comprueban con eventos del webhook. La cuota técnica de códigos se reserva por número de plataforma y día UTC dentro de la transacción del emisor; borrar una cuenta no devuelve ese cupo.
 

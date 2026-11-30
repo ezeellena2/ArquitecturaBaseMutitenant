@@ -24,6 +24,9 @@ internal sealed class CacheOptions
     [Range(50, 5_000)]
     public int OperationTimeoutMilliseconds { get; set; } = 500;
 
+    /// <summary>Habilita Redis sin TLS únicamente para tráfico interno intra-entorno con contraseña (Decisión 297).</summary>
+    public bool AllowInsecureInternalConnection { get; init; }
+
     /// <summary>El prefijo de toda clave y etiqueta: la aplicación y el ambiente, nunca un dato del pedido.</summary>
     internal string KeyPrefix => "arquitecturabasemt:" + Environment + ":";
 }
