@@ -160,12 +160,16 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         return new WhatsAppBroadcastQueueRow(coexistence, tailSecondStartUtc, tailCount);
     }
 
+    // Solo lo que encoló una difusión (tiene su destinatario): las invitaciones y los avisos de la cuenta van por el mismo canal y
+    // la misma prioridad, y no ocupan los segundos de las difusiones.
     private IQueryable<OutboxMessage> PendingBroadcastOutbox(Guid tenantId) =>
         context.OutboxMessages.AsNoTracking()
             .Where(message => message.Priority == OutboxPriority.Notice
                 && message.TenantId == tenantId
                 && message.Channel == "whatsapp"
-                && (message.Status == OutboxStatus.Pending || message.Status == OutboxStatus.Failed));
+                && (message.Status == OutboxStatus.Pending || message.Status == OutboxStatus.Failed)
+                && context.Set<WhatsAppBroadcastRecipient>().Any(recipient => recipient.TenantId == tenantId
+                    && recipient.OutboxMessageId == message.Id));
 
     private async Task<IReadOnlyList<WhatsAppBroadcastResponse>> ResponsesAsync(IReadOnlyList<WhatsAppBroadcast> broadcasts, CancellationToken ct)
     {

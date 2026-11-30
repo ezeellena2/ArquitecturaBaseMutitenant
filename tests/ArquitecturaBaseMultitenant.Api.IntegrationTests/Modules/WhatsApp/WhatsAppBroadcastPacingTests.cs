@@ -85,6 +85,16 @@ public sealed class WhatsAppBroadcastPacingTests
             Assert.Equal(80, stdScheduled.Count(t => t == second1));
             Assert.Equal(10, stdScheduled.Count(t => t == second2));
 
+            // Un aviso de WhatsApp de la organización que no es de una difusión (una invitación, por ejemplo), programado para
+            // dentro de diez minutos, no corre la cola de las difusiones.
+            using (tenantScope.Enter(stdTenantId))
+                await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+                {
+                    scope.ServiceProvider.GetRequiredService<IOutbox>().Enqueue("whatsapp", "{}",
+                        options: new OutboxEnqueueOptions(TenantId: stdTenantId, NotBeforeUtc: nowUtc.AddMinutes(10)));
+                    return Task.FromResult(Result.Success());
+                }, CommitPolicy.OnSuccess, Ct);
+
             // Una segunda difusión del mismo número retoma la cola en second2 (llevaba 10) antes de pasar a second3.
             await AddBroadcastAsync(scope.ServiceProvider, stdTenantId, customerCount: 85, nowUtc);
             using (tenantScope.Enter(stdTenantId))
@@ -94,7 +104,7 @@ public sealed class WhatsAppBroadcastPacingTests
                 .Where(m => m.TenantId == stdTenantId && m.Channel == "whatsapp" && m.Priority == OutboxPriority.Notice)
                 .Select(m => m.NextAttemptAtUtc!.Value)
                 .ToArrayAsync(Ct);
-            Assert.Equal(255, afterSecond.Length);
+            Assert.Equal(256, afterSecond.Length);
             Assert.Equal(80, afterSecond.Count(t => t == second2));
             Assert.Equal(15, afterSecond.Count(t => t == second3));
         }

@@ -47,7 +47,7 @@ public sealed class FormCatalogItemDatabaseConstraintTests(ApiFactory factory)
 
         // WholeNumber: enteros (positivos, cero o negativos) e incluso inactivos pasan; null, decimales fraccionarios o fecha fallan.
         await InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.WholeNumber], "WholeNumber", 0m, null, isActive: false);
-        await InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.WholeNumber], "WholeNumber", -7m, null);
+        var wholeId = await InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.WholeNumber], "WholeNumber", -7m, null);
         AssertConstraint("CK_FormCatalogItems_ValueType_Value",
             await Assert.ThrowsAsync<PostgresException>(() =>
                 InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.WholeNumber], "WholeNumber", null, null)));
@@ -62,13 +62,19 @@ public sealed class FormCatalogItemDatabaseConstraintTests(ApiFactory factory)
                 InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.WholeNumber], "WholeNumber", null, new DateOnly(2026, 6, 1))));
 
         // DecimalNumber: fraccionarios pasan; null o fecha fallan.
-        await InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.DecimalNumber], "DecimalNumber", 12.5m, null);
+        var decimalId = await InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.DecimalNumber], "DecimalNumber", 12.5m, null);
         AssertConstraint("CK_FormCatalogItems_ValueType_Value",
             await Assert.ThrowsAsync<PostgresException>(() =>
                 InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.DecimalNumber], "DecimalNumber", null, null)));
         AssertConstraint("CK_FormCatalogItems_ValueType_Value",
             await Assert.ThrowsAsync<PostgresException>(() =>
                 InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.DecimalNumber], "DecimalNumber", null, new DateOnly(2026, 6, 1))));
+
+        // NaN: numeric lo admite y es igual a su trunc, pero no es el número de ningún catálogo (decimal no lo representa).
+        AssertConstraint("CK_FormCatalogItems_ValueType_Value",
+            await Assert.ThrowsAsync<PostgresException>(() => SetNumberToNaNAsync(sql, wholeId)));
+        AssertConstraint("CK_FormCatalogItems_ValueType_Value",
+            await Assert.ThrowsAsync<PostgresException>(() => SetNumberToNaNAsync(sql, decimalId)));
 
         // Date: DateValue presente pasa; null o NumberValue fallan.
         await InsertItemAsync(sql, tenantId, catalogs[FormCatalogValueType.Date], "Date", null, new DateOnly(2026, 6, 1));
@@ -259,6 +265,13 @@ public sealed class FormCatalogItemDatabaseConstraintTests(ApiFactory factory)
         command.Parameters.AddWithValue("active", isActive);
         await command.ExecuteNonQueryAsync(Ct);
         return id;
+    }
+
+    private static async Task SetNumberToNaNAsync(NpgsqlConnection sql, Guid itemId)
+    {
+        await using var command = new NpgsqlCommand("""UPDATE tenant."FormCatalogItems" SET "NumberValue" = 'NaN'::numeric WHERE "Id" = @id""", sql);
+        command.Parameters.AddWithValue("id", itemId);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
     }
 
     private async Task<Guid> InsertWithoutValueTypeAsync(NpgsqlConnection sql, Guid tenantId, Guid catalogId,
