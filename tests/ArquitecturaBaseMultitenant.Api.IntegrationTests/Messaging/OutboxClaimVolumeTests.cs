@@ -150,10 +150,15 @@ public sealed class OutboxClaimVolumeTests
         var store = new OutboxDispatchStore(context, _clock, Options.Create(new OutboxOptions()), new NoAfterCommit(),
             new OutboxMetrics(meters.GetRequiredService<IMeterFactory>()), new OutboxFairnessCursor());
 
-        var next = await store.FindNextDueAtUtcAsync([Channel], Ct);
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var next = await store.FindNextDueAtUtcAsync([Channel], nowUtc, Ct);
 
-        Assert.Equal(_clock.GetUtcNow().UtcDateTime.AddHours(1), next);
-        var notice = Assert.Single(plans, plan => plan.Contains("LEAST(", StringComparison.Ordinal));
+        Assert.Equal(nowUtc.AddHours(1), next);
+        // Lo que venció mientras la vuelta drenaba (después de su comienzo) sí cuenta: el último listo, a las 10:00:05.
+        var drainStartedUtc = nowUtc.AddHours(-2).AddMilliseconds(Broadcast - 1);
+        Assert.Equal(nowUtc.AddHours(-2).AddMilliseconds(Broadcast), await store.FindNextDueAtUtcAsync([Channel], drainStartedUtc, Ct));
+        // El plan de la primera consulta, la del despertador después de una vuelta que no dejó nada vencido.
+        var notice = plans.First(plan => plan.Contains("LEAST(", StringComparison.Ordinal));
         using var document = JsonDocument.Parse(notice[notice.IndexOf('{', StringComparison.Ordinal)..]);
         var nodes = Nodes(document.RootElement.GetProperty("Plan")).ToArray();
         Assert.DoesNotContain(nodes, node => node.GetProperty("Node Type").GetString() is "Sort" or "Incremental Sort" or "Seq Scan");

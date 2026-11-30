@@ -22,6 +22,7 @@ internal sealed class OutboxDispatcher(
     private string[] _channels = [];
     private bool _keyRingsReady;
     private bool _queueLeftDue;
+    private DateTime _drainStartedUtc;
 
     protected override async Task RunIterationAsync(CancellationToken ct)
     {
@@ -30,6 +31,8 @@ internal sealed class OutboxDispatcher(
         foreach (var keyRing in keyRings) if (!await keyRing.MatchesAsync(ct)) return;
         _keyRingsReady = true;
         _queueLeftDue = false;
+        // Lo que vence desde acá puede no haber estado listo cuando la vuelta lo buscó: el despertador lo cuenta.
+        _drainStartedUtc = Clock.GetUtcNow().UtcDateTime;
         var batchSize = options.Value.BatchSize;
         // Si un lote salió lleno, seguimos drenando enseguida sin dormir PollIntervalSeconds; cada lote renueva el scope del transporte.
         var batch = 0;
@@ -60,7 +63,7 @@ internal sealed class OutboxDispatcher(
         await using var scope = scopeFactory.CreateAsyncScope();
         if (scope.ServiceProvider.GetService<IOutboxDispatchStore>() is not { } store)
             return await base.WaitForNextIterationAsync(timer, ct);
-        if (await store.FindNextDueAtUtcAsync(_channels, ct) is not { } nextDueAtUtc)
+        if (await store.FindNextDueAtUtcAsync(_channels, _drainStartedUtc, ct) is not { } nextDueAtUtc)
             return await base.WaitForNextIterationAsync(timer, ct);
         var interval = TimeSpan.FromSeconds(options.Value.PollIntervalSeconds);
         var remaining = nextDueAtUtc - Clock.GetUtcNow().UtcDateTime;
