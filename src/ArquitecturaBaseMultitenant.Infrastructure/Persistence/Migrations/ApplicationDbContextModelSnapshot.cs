@@ -2442,7 +2442,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_FormCatalogItems_SingleValue", "\"NumberValue\" IS NULL OR \"DateValue\" IS NULL");
 
-                            t.HasCheckConstraint("CK_FormCatalogItems_ValueType_Value", "(\"ValueType\" = 'Text' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'WholeNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'DecimalNumber' AND \"NumberValue\" IS NOT NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'Date' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_FormCatalogItems_ValueType_Value", "(\"ValueType\" = 'Text' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'WholeNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'DecimalNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'Date' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
                         });
                 });
 

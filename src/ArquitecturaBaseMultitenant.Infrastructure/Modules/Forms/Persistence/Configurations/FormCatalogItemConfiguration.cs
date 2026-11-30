@@ -22,7 +22,7 @@ internal sealed class FormCatalogItemConfiguration : IEntityTypeConfiguration<Fo
         {
             table.HasCheckConstraint("CK_FormCatalogItems_SingleValue", "\"NumberValue\" IS NULL OR \"DateValue\" IS NULL");
             table.HasCheckConstraint("CK_FormCatalogItems_ValueType_Value",
-                $"(\"ValueType\" = '{nameof(FormCatalogValueType.Text)}' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.WholeNumber)}' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.DecimalNumber)}' AND \"NumberValue\" IS NOT NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.Date)}' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
+                $"(\"ValueType\" = '{nameof(FormCatalogValueType.Text)}' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.WholeNumber)}' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.DecimalNumber)}' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.Date)}' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
         });
         builder.HasKey(value => new { value.TenantId, value.Id });
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId)
