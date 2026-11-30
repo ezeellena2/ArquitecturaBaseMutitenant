@@ -40,7 +40,7 @@ internal sealed class Outbox(
         var encryptedPayload = protector.Protect(payload);
         var tenantId = options.TenantId ?? (tenantContext?.TenantId is { } active && active != Guid.Empty ? active : null);
         var message = OutboxMessage.Enqueue(channel, encryptedPayload, timeProvider.GetUtcNow().UtcDateTime, userId,
-            orderingKey, options.Priority, options.DiscardAfterUtc, tenantId);
+            orderingKey, options.Priority, options.DiscardAfterUtc, tenantId, options.NotBeforeUtc);
         context.OutboxMessages.Add(message);
         return message.Id;
     }

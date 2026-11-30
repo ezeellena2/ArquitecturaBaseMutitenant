@@ -52,12 +52,13 @@ public sealed class OutboxMessage : Entity
 
     public static OutboxMessage Enqueue(string channel, string encryptedPayload, DateTime nowUtc, Guid? userId = null,
         string? orderingKey = null, OutboxPriority priority = OutboxPriority.Notice, DateTime? discardAfterUtc = null,
-        Guid? tenantId = null)
+        Guid? tenantId = null, DateTime? notBeforeUtc = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(channel);
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedPayload);
         RequireUtc(nowUtc, nameof(nowUtc));
         if (discardAfterUtc is { } discardAt) RequireUtc(discardAt, nameof(discardAfterUtc));
+        if (notBeforeUtc is { } notBefore) RequireUtc(notBefore, nameof(notBeforeUtc));
         if (orderingKey is not null && (orderingKey.Length is 0 or > OrderingKeyMaxLength))
             throw new ArgumentException("The ordering key must be a short technical hash.", nameof(orderingKey));
         if (!Enum.IsDefined(priority)) throw new ArgumentOutOfRangeException(nameof(priority));
@@ -70,7 +71,7 @@ public sealed class OutboxMessage : Entity
             EncryptedPayload = encryptedPayload,
             Status = OutboxStatus.Pending,
             CreatedAtUtc = nowUtc,
-            NextAttemptAtUtc = nowUtc,
+            NextAttemptAtUtc = notBeforeUtc is { } scheduledAt && scheduledAt > nowUtc ? scheduledAt : nowUtc,
             OrderingKey = orderingKey,
             Priority = priority,
             DiscardAfterUtc = discardAfterUtc,
@@ -168,7 +169,7 @@ public sealed class OutboxMessage : Entity
     /// cancelado y lo «Sin confirmar» ya terminaron.
     /// </summary>
     public bool TryComplete(Guid leaseId, OutboxAttemptOutcome outcome, string? providerMessageId,
-        string? safeCode, DateTime nowUtc, TimeSpan baseDelay, int maxAttempts)
+        string? safeCode, DateTime nowUtc, TimeSpan baseDelay, int maxAttempts, TimeSpan? deferDelay = null)
     {
         RequireUtc(nowUtc, nameof(nowUtc));
         if (!Enum.IsDefined(outcome)) throw new ArgumentOutOfRangeException(nameof(outcome));
@@ -187,10 +188,12 @@ public sealed class OutboxMessage : Entity
                 return true;
             case OutboxAttemptOutcome.Deferred:
                 // No llamó al transporte: devuelve el intento, como TryRelease, pero espera su turno.
+                if (deferDelay is { } wait && wait < TimeSpan.Zero)
+                    throw new ArgumentOutOfRangeException(nameof(deferDelay));
                 LastErrorCode = safeCode;
                 Status = OutboxStatus.Pending;
                 Attempts = Math.Max(0, Attempts - 1);
-                NextAttemptAtUtc = nowUtc.Add(baseDelay);
+                NextAttemptAtUtc = nowUtc.Add(deferDelay ?? baseDelay);
                 ClearLease();
                 return true;
             default:

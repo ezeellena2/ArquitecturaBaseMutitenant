@@ -98,7 +98,7 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         var message = await LockAsync(messageId, ct);
         if (message is null || !message.TryComplete(leaseId, receipt.Outcome, receipt.ProviderMessageId, receipt.SafeCode,
                 clock.GetUtcNow().UtcDateTime, TimeSpan.FromSeconds(options.Value.RetryBaseDelaySeconds),
-                options.Value.MaxAttemptsFor(message.Channel))) return null;
+                options.Value.MaxAttemptsFor(message.Channel), receipt.DeferDelay)) return null;
         var channel = message.Channel;
         if (receipt.IsAccepted) afterCommit.Add(() => metrics.Sent(channel));
         return channel;
@@ -106,6 +106,28 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
 
     public async Task<bool> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken ct) =>
         await LockAsync(messageId, ct) is { } message && message.TryRelease(leaseId);
+
+    public async Task<DateTime?> FindNextDueAtUtcAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
+    {
+        if (channels.Count == 0) return null;
+        var channelArray = channels as string[] ?? [.. channels];
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var rows = await context.Database.SqlQuery<DateTime>($"""
+            SELECT m."NextAttemptAtUtc" AS "Value" FROM platform."OutboxMessages" m
+            WHERE m."Status" IN ('Pending', 'Failed') AND m."NextAttemptAtUtc" IS NOT NULL
+              AND (m."LeaseExpiresAtUtc" IS NULL OR m."LeaseExpiresAtUtc" <= {nowUtc})
+              AND m."Channel" = ANY({channelArray})
+              AND (m."OrderingKey" IS NULL OR NOT EXISTS (
+                SELECT 1 FROM platform."OutboxMessages" e
+                WHERE e."OrderingKey" = m."OrderingKey" AND e."Status" IN ('Pending', 'Failed')
+                  AND e."NextAttemptAtUtc" IS NOT NULL
+                  AND (e."DiscardAfterUtc" IS NULL OR e."DiscardAfterUtc" > {nowUtc} OR e."LeaseId" IS NOT NULL)
+                  AND (e."CreatedAtUtc", e."Id") < (m."CreatedAtUtc", m."Id")))
+            ORDER BY m."NextAttemptAtUtc"
+            LIMIT 1
+            """).ToListAsync(ct);
+        return rows.Count == 0 ? null : DateTime.SpecifyKind(rows[0], DateTimeKind.Utc);
+    }
 
     private async Task<OutboxMessage?> LockAsync(Guid messageId, CancellationToken ct)
     {

@@ -139,6 +139,34 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
             .Where(recipient => recipient.TenantId == tenantId && recipient.SentAtUtc >= sinceUtc).Select(recipient => recipient.CustomerId).Distinct().CountAsync(ct);
     }
 
+    public async Task<WhatsAppBroadcastQueueRow> FindQueueWindowAsync(Guid channelId, DateTime fromSecondUtc, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var coexistence = await context.Set<WhatsAppChannel>().AsNoTracking()
+            .Where(channel => channel.Id == channelId && channel.OrganizationId == tenantId)
+            .Select(channel => channel.Coexistence)
+            .SingleOrDefaultAsync(ct);
+        var queued = PendingBroadcastOutbox(tenantId);
+        var tailAtUtc = await queued
+            .Where(message => message.NextAttemptAtUtc >= fromSecondUtc)
+            .OrderByDescending(message => message.NextAttemptAtUtc)
+            .Select(message => message.NextAttemptAtUtc)
+            .FirstOrDefaultAsync(ct);
+        if (tailAtUtc is not { } tail) return new WhatsAppBroadcastQueueRow(coexistence, null, 0);
+        var tailSecondStartUtc = WhatsAppFeature.TruncateToSecond(tail);
+        var tailSecondEndUtc = tailSecondStartUtc.AddSeconds(1);
+        var tailCount = await queued
+            .CountAsync(message => message.NextAttemptAtUtc >= tailSecondStartUtc && message.NextAttemptAtUtc < tailSecondEndUtc, ct);
+        return new WhatsAppBroadcastQueueRow(coexistence, tailSecondStartUtc, tailCount);
+    }
+
+    private IQueryable<OutboxMessage> PendingBroadcastOutbox(Guid tenantId) =>
+        context.OutboxMessages.AsNoTracking()
+            .Where(message => message.Priority == OutboxPriority.Notice
+                && message.TenantId == tenantId
+                && message.Channel == "whatsapp"
+                && (message.Status == OutboxStatus.Pending || message.Status == OutboxStatus.Failed));
+
     private async Task<IReadOnlyList<WhatsAppBroadcastResponse>> ResponsesAsync(IReadOnlyList<WhatsAppBroadcast> broadcasts, CancellationToken ct)
     {
         var ids = broadcasts.Select(broadcast => broadcast.Id).ToArray();

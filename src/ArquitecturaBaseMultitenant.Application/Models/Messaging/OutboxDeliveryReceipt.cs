@@ -9,10 +9,10 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Messaging;
 public sealed class OutboxDeliveryReceipt
 {
     private OutboxDeliveryReceipt(OutboxAttemptOutcome outcome, string? providerMessageId, string? safeCode,
-        string? providerScope, string? category)
+        string? providerScope, string? category, TimeSpan? deferDelay = null)
     {
         Outcome = outcome; ProviderMessageId = providerMessageId;
-        SafeCode = safeCode; ProviderScope = providerScope; Category = category;
+        SafeCode = safeCode; ProviderScope = providerScope; Category = category; DeferDelay = deferDelay;
     }
     public OutboxAttemptOutcome Outcome { get; }
     public bool IsAccepted => Outcome == OutboxAttemptOutcome.Accepted;
@@ -22,6 +22,7 @@ public sealed class OutboxDeliveryReceipt
     public string? SafeCode { get; }
     public string? ProviderScope { get; }
     public string? Category { get; }
+    public TimeSpan? DeferDelay { get; }
     public static OutboxDeliveryReceipt Accepted(string? providerMessageId = null,
         string? providerScope = null, string? category = null) =>
         new(OutboxAttemptOutcome.Accepted, providerMessageId, null, providerScope, category);
@@ -35,11 +36,15 @@ public sealed class OutboxDeliveryReceipt
         new(OutboxAttemptOutcome.Uncertain, null, RequireCode(safeCode), null, null);
 
     /// <summary>
-    /// El canal lo posterga sin llamar al transporte (una difusión de una organización con el módulo apagado): vuelve a
-    /// pendiente con su espera y no gasta el intento.
+    /// El canal lo posterga sin llamar al transporte (módulo apagado o tope de envío por segundo): vuelve a pendiente con su
+    /// espera (o la por defecto de reintento si es null) y no gasta el intento.
     /// </summary>
-    public static OutboxDeliveryReceipt Deferred(string safeCode) =>
-        new(OutboxAttemptOutcome.Deferred, null, RequireCode(safeCode), null, null);
+    public static OutboxDeliveryReceipt Deferred(string safeCode, TimeSpan? deferDelay = null)
+    {
+        if (deferDelay is { } wait && wait < TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(deferDelay));
+        return new(OutboxAttemptOutcome.Deferred, null, RequireCode(safeCode), null, null, deferDelay);
+    }
 
     private static string RequireCode(string safeCode)
     {

@@ -10,4 +10,6 @@ public interface IOutboxDispatchStore
     Task<string?> CompleteAsync(Guid messageId, Guid leaseId, OutboxDeliveryReceipt receipt, CancellationToken cancellationToken);
     /// <summary>Devuelve a pendiente una reserva que no llegó al transporte, sin gastar el intento.</summary>
     Task<bool> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken cancellationToken);
+    /// <summary>Próxima fecha programada de un mensaje listo para salir en esos canales, o null si la cola espera.</summary>
+    Task<DateTime?> FindNextDueAtUtcAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
 }

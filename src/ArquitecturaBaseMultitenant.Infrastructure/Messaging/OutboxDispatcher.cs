@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
@@ -17,17 +18,23 @@ internal sealed class OutboxDispatcher(
     ILogger<OutboxDispatcher> logger) : PeriodicWorker(TimeSpan.FromSeconds(options.Value.PollIntervalSeconds), timeProvider, logger)
 {
     internal const int MaxBatchesPerIteration = 100;
+    private static readonly TimeSpan MinWakeupDelay = TimeSpan.FromMilliseconds(250);
+    private string[] _channels = [];
+    private bool _keyRingsReady;
 
     protected override async Task RunIterationAsync(CancellationToken ct)
     {
         // 0064 §11: una copia con otro anillo no abre lo que guardaron las demás ni escribe lo que ellas no podrían abrir.
+        _keyRingsReady = false;
         foreach (var keyRing in keyRings) if (!await keyRing.MatchesAsync(ct)) return;
+        _keyRingsReady = true;
         var batchSize = options.Value.BatchSize;
         // Si un lote salió lleno, seguimos drenando enseguida sin dormir PollIntervalSeconds; cada lote renueva el scope del transporte.
         for (var batch = 0; batch < MaxBatchesPerIteration && !ct.IsCancellationRequested; batch++)
         {
             await using var senderScope = scopeFactory.CreateAsyncScope();
             var senders = senderScope.ServiceProvider.GetServices<IChannelSender>().ToArray();
+            _channels = [.. senders.Select(sender => sender.Key)];
             if (senders.Length == 0) return;
             var processor = senderScope.ServiceProvider.GetRequiredService<OutboxDeliveryProcessor>();
             var processed = 0;
@@ -35,5 +42,21 @@ internal sealed class OutboxDispatcher(
                 if (await processor.ProcessOnceAsync(senders, ct) == 0) break;
             if (processed < batchSize) break;
         }
+    }
+
+    protected override async ValueTask<bool> WaitForNextIterationAsync(PeriodicTimer timer, CancellationToken ct)
+    {
+        if (!_keyRingsReady || _channels.Length == 0) return await base.WaitForNextIterationAsync(timer, ct);
+        await using var scope = scopeFactory.CreateAsyncScope();
+        if (scope.ServiceProvider.GetService<IOutboxDispatchStore>() is not { } store)
+            return await base.WaitForNextIterationAsync(timer, ct);
+        if (await store.FindNextDueAtUtcAsync(_channels, ct) is not { } nextDueAtUtc)
+            return await base.WaitForNextIterationAsync(timer, ct);
+        var interval = TimeSpan.FromSeconds(options.Value.PollIntervalSeconds);
+        var remaining = nextDueAtUtc - Clock.GetUtcNow().UtcDateTime;
+        if (remaining >= interval) return await base.WaitForNextIterationAsync(timer, ct);
+        var delay = remaining < MinWakeupDelay ? MinWakeupDelay : remaining;
+        await Task.Delay(delay, Clock, ct);
+        return true;
     }
 }

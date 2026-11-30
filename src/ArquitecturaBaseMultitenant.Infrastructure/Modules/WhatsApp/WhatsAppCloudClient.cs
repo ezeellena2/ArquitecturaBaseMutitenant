@@ -29,7 +29,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// </list>
 /// </summary>
 internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOptions> options, TimeProvider clock,
-    WhatsAppChannelCredentials? credentials = null, ILogger<WhatsAppCloudClient>? logger = null, IWhatsAppModuleState? module = null)
+    WhatsAppChannelCredentials? credentials = null, ILogger<WhatsAppCloudClient>? logger = null, IWhatsAppModuleState? module = null,
+    WhatsAppBroadcastPacer? pacer = null)
 {
     /// <summary>El primer envío y dos reintentos: el tope de intentos del canal en la cola.</summary>
     internal const int MaxAttempts = 3;
@@ -39,6 +40,9 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
 
     /// <summary>El código técnico de la difusión que espera en la cola porque el módulo de su organización está apagado.</summary>
     internal const string ModuleOffCode = "WhatsApp.Broadcast.ModuleOff";
+
+    /// <summary>El código técnico de la difusión que espera al próximo segundo UTC por el tope por número.</summary>
+    internal const string BroadcastRateLimitCode = "WhatsApp.Broadcast.RateLimited";
 
     public async Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, CancellationToken ct)
     {
@@ -64,6 +68,7 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         }
         if (channel is null) return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.ReadOnly, retryable: false);
         if (await HoldBroadcastAsync(message, ct) is { } held) return held;
+        if (await PaceBroadcastAsync(message, ct) is { } paced) return paced;
         using var request = new HttpRequestMessage(HttpMethod.Post,
             options.Value.GraphApiVersion + "/" + Uri.EscapeDataString(channel.PhoneNumberId) + "/messages");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", channel.Token);
@@ -143,6 +148,22 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
             if (logger is not null) ExceptionLog.Write(logger, nameof(WhatsAppCloudClient), exception);
         }
         return OutboxDeliveryReceipt.Deferred(ModuleOffCode);
+    }
+
+    private async Task<OutboxDeliveryReceipt?> PaceBroadcastAsync(WhatsAppOutboundMessage message, CancellationToken ct)
+    {
+        if (message.BroadcastOrganizationId is null || pacer is null) return null;
+        try
+        {
+            return await pacer.TryAcquireAsync(message, ct) is { } delay
+                ? OutboxDeliveryReceipt.Deferred(BroadcastRateLimitCode, delay)
+                : null;
+        }
+        catch (Exception exception)
+        {
+            if (logger is not null) ExceptionLog.Write(logger, nameof(WhatsAppCloudClient), exception);
+            return OutboxDeliveryReceipt.Deferred(BroadcastRateLimitCode, TimeSpan.FromSeconds(1));
+        }
     }
 
     private static OutboxDeliveryReceipt Definitive(string code, string? providerScope = null) =>

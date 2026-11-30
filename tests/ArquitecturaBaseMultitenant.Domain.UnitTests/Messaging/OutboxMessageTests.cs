@@ -254,6 +254,43 @@ public sealed class OutboxMessageTests
     }
 
     [Fact]
+    public void Enqueue_with_future_not_before_defers_due_time_and_clamps_past_values()
+    {
+        var future = NowUtc.AddSeconds(3);
+        var scheduled = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc, notBeforeUtc: future);
+        Assert.Equal(future, scheduled.NextAttemptAtUtc);
+        Assert.False(scheduled.IsDue(NowUtc));
+        Assert.True(scheduled.IsDue(future));
+
+        var past = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc, notBeforeUtc: NowUtc.AddSeconds(-5));
+        Assert.Equal(NowUtc, past.NextAttemptAtUtc);
+        Assert.True(past.IsDue(NowUtc));
+
+        var local = new DateTime(2026, 9, 29, 12, 0, 5, DateTimeKind.Local);
+        Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc, notBeforeUtc: local));
+    }
+
+    [Fact]
+    public void Deferred_completion_uses_explicit_delay_without_spending_attempts()
+    {
+        var message = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc);
+        var lease = Guid.NewGuid();
+        Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 3));
+
+        Assert.True(message.TryComplete(lease, OutboxAttemptOutcome.Deferred, null, "WhatsApp.Broadcast.RateLimited",
+            NowUtc, TimeSpan.FromSeconds(30), 3, TimeSpan.FromMilliseconds(450)));
+        Assert.Equal(OutboxStatus.Pending, message.Status);
+        Assert.Equal(0, message.Attempts);
+        Assert.Equal("WhatsApp.Broadcast.RateLimited", message.LastErrorCode);
+        Assert.Equal(NowUtc.AddMilliseconds(450), message.NextAttemptAtUtc);
+
+        Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc.AddSeconds(1), TimeSpan.FromMinutes(5), 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            message.TryComplete(lease, OutboxAttemptOutcome.Deferred, null, "WhatsApp.Broadcast.RateLimited",
+                NowUtc.AddSeconds(1), TimeSpan.FromSeconds(30), 3, TimeSpan.FromMilliseconds(-1)));
+    }
+
+    [Fact]
     public void Outbox_instants_must_be_utc()
     {
         var local = new DateTime(2026, 9, 29, 12, 0, 0, DateTimeKind.Local);
