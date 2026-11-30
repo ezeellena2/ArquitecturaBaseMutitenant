@@ -12,6 +12,7 @@ using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -159,12 +160,17 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
     {
         var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
         var bodyTimeout = TimeSpan.FromMinutes(2);
+        var reads = new PreviewBodyReads();
         using var host = factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Forms:CatalogFiles:MaxPerOrganization", "2");
             builder.UseSetting("Forms:CatalogFiles:MaxPerInstallation", "4");
             builder.UseSetting("Forms:CatalogFiles:BodyTimeout", "00:02:00");
-            builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
+            builder.ConfigureTestServices(services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                services.AddSingleton<IStartupFilter>(reads);
+            });
         });
 
         // Dos organizaciones toman las 4 barreras de la instalación con cuerpos multipart que no terminan (KAN-147).
@@ -184,38 +190,28 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
             var inFlight = clients.Zip(stalled, (c, body) => c.PostAsync($"{Catalogs}{Guid.NewGuid():D}/imports/previews", body, Ct)).ToArray();
             await Task.WhenAll(stalled.Select(content => content.Started.WaitAsync(TimeSpan.FromSeconds(15), Ct)));
 
-            // Esperar a que las 4 subidas lentas hayan tomado sus barreras antes de probar la tercera organización.
+            // Esperar a que las 4 subidas lentas hayan tomado sus barreras y empezado a leer el cuerpo: el plazo del cuerpo se arma
+            // antes de la primera lectura, así un solo avance del reloj vence los cuatro.
             var takenAll = await TryWaitUntilAsync(async () =>
-                await ActiveLeasesAsync(tenant1, tenant2, clock.GetUtcNow().UtcDateTime) == 4);
+                await LeasesAsync(tenant1, tenant2, clock.GetUtcNow().UtcDateTime) == 4);
             Assert.True(takenAll, "The 4 stalled uploads should all acquire their catalog file leases.");
+            Assert.True(await TryWaitUntilAsync(() => Task.FromResult(reads.Count >= 4)), "The 4 stalled uploads should start reading.");
 
             // Mientras las 4 subidas lentas retienen sus barreras, una tercera organización recibe 429 TooManyAtOnce.
             using (var blocked = await org3User.PostAsync($"{Catalogs}{Guid.NewGuid():D}/imports/previews", Form(), Ct))
                 (await AssertProblemAsync(blocked, HttpStatusCode.TooManyRequests, FormCatalogImportErrors.TooManyAtOnceCode)).Dispose();
 
-            // Al adelantar el reloj más allá del plazo del cuerpo, las 4 subidas responden 408 y sueltan las barreras. Una subida arma
-            // su plazo apenas después de tomar la barrera: el reloj se adelanta otra vez mientras alguna siga esperando.
-            for (var round = 0; round < 5 && inFlight.Any(request => !request.IsCompleted); round++)
-            {
-                clock.Advance(bodyTimeout + TimeSpan.FromSeconds(1));
-                await Task.WhenAny(Task.WhenAll(inFlight), Task.Delay(TimeSpan.FromSeconds(3), Ct));
-            }
+            // Al adelantar el reloj más allá del plazo del cuerpo, las 4 subidas responden 408, sin cortar la conexión.
+            clock.Advance(bodyTimeout + TimeSpan.FromSeconds(1));
             foreach (var request in inFlight)
             {
-                try
-                {
-                    using var response = await request.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-                    Assert.Equal(HttpStatusCode.RequestTimeout, response.StatusCode);
-                }
-                catch (OperationCanceledException) when (!Ct.IsCancellationRequested)
-                {
-                    // Igual que AssistantUploadSlotTests: TestServer puede cortar el stream del cliente al cerrar la respuesta.
-                }
+                using var response = await request.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+                (await AssertProblemAsync(response, HttpStatusCode.RequestTimeout, "Request.Invalid")).Dispose();
             }
 
-            // Todas las barreras quedaron sueltas: la tercera organización entra y llega al servicio (404 por catálogo inexistente).
-            Assert.True(await TryWaitUntilAsync(async () =>
-                await ActiveLeasesAsync(tenant1, tenant2, clock.GetUtcNow().UtcDateTime) == 0));
+            // Las 4 soltaron su barrera (la fila se borra; una vencida sin soltar quedaría) y la tercera organización entra: llega
+            // al servicio, con 404 por el catálogo inexistente.
+            Assert.True(await TryWaitUntilAsync(async () => await LeasesAsync(tenant1, tenant2, aliveAtUtc: null) == 0));
             using var third = await org3User.PostAsync($"{Catalogs}{Guid.NewGuid():D}/imports/previews", Form(), Ct);
             Assert.Equal(HttpStatusCode.NotFound, third.StatusCode);
         }
@@ -364,18 +360,70 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
         return result.Value;
     }
 
-    private async Task<long> ActiveLeasesAsync(Guid tenant1, Guid tenant2, DateTime nowUtc)
+    /// <summary>Las barreras de las dos organizaciones: con <paramref name="aliveAtUtc"/>, solo las vigentes; sin él, todas las filas.</summary>
+    private async Task<long> LeasesAsync(Guid tenant1, Guid tenant2, DateTime? aliveAtUtc)
     {
         await using var admin = new NpgsqlConnection(factory.AdminConnectionString);
         await admin.OpenAsync(Ct);
         await using var command = new NpgsqlCommand("""
             SELECT count(*) FROM tenant."FormWorkLeases"
-            WHERE "TenantId" IN (@t1, @t2) AND "ExpiresAtUtc" > @now
+            WHERE "TenantId" IN (@t1, @t2) AND (@now IS NULL OR "ExpiresAtUtc" > @now)
             """, admin);
         command.Parameters.AddWithValue("t1", tenant1);
         command.Parameters.AddWithValue("t2", tenant2);
-        command.Parameters.AddWithValue("now", nowUtc);
+        command.Parameters.Add(new NpgsqlParameter("now", NpgsqlTypes.NpgsqlDbType.TimestampTz) { Value = (object?)aliveAtUtc ?? DBNull.Value });
         return (long)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    /// <summary>
+    /// Cuenta las vistas previas cuyo cuerpo empezó a leerse. La barrera arma el plazo del cuerpo antes de leerlo, así que
+    /// contadas todas, un avance del reloj las vence a todas.
+    /// </summary>
+    private sealed class PreviewBodyReads : IStartupFilter
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (context, nextMiddleware) =>
+            {
+                if (context.Request.Path.Value?.EndsWith("/imports/previews", StringComparison.Ordinal) == true)
+                    context.Request.Body = new FirstRead(context.Request.Body, () => Interlocked.Increment(ref _count));
+                await nextMiddleware(context);
+            });
+            next(app);
+        };
+
+        private sealed class FirstRead(Stream inner, Action started) : Stream
+        {
+            private int _started;
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            public override int Read(byte[] buffer, int offset, int count) => Started() ? inner.Read(buffer, offset, count) : 0;
+
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+                Started() ? inner.ReadAsync(buffer, cancellationToken) : ValueTask.FromResult(0);
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+                ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
+            private bool Started()
+            {
+                if (Interlocked.Exchange(ref _started, 1) == 0) started();
+                return true;
+            }
+        }
     }
 
     private async Task<long> ReservationsAsync(Guid key)

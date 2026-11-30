@@ -96,6 +96,9 @@ internal sealed class FormCatalogFileSlotAttribute(FormWorkLeaseKind kind) : Att
 
         var timeout = services.GetRequiredService<IOptions<FormsOptions>>().Value.CatalogFiles.BodyTimeout;
         using var deadline = new CancellationTokenSource(timeout, services.GetRequiredService<TimeProvider>());
+        // Con el cuerpo guardado desde el primer byte, la idempotencia vuelve al principio y su huella cubre el pedido entero,
+        // también el de un multipart mal formado que esta lectura ya recorrió.
+        http.Request.EnableBuffering();
         var body = new DeadlineBody(http.Request.Body, deadline.Token, http.RequestAborted);
         http.Request.Body = body;
         try

@@ -15,7 +15,8 @@ public interface IStructuredContactSource
 
     /// <summary>
     /// Si a la persona del pedido le falta el permiso del canal para ver sus contactos (KAN-158): las listas para editar un catálogo
-    /// llegan vacías, con su motivo. El permiso lo decide el canal, así Forms no nombra uno de WhatsApp; sin canal no hay qué pedir.
+    /// llegan vacías, con su motivo. El permiso lo decide el canal, así Forms no nombra uno de WhatsApp, y se mira aunque el canal
+    /// esté apagado para la organización. Sin el módulo del canal no hay permiso que pedir.
     /// </summary>
     Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct);
 

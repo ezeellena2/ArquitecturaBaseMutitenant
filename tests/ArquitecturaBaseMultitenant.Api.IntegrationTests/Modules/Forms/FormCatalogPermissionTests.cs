@@ -191,13 +191,13 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         using var owner = client;
         using var onlyRead = await FormsTestData.MemberAsync(factory, tenantId, Read);
 
-        // Sin WhatsApp no hay contactos ni permiso que pedir: la página llega vacía y sin motivo.
+        // El permiso se mira aunque WhatsApp esté apagado: si se prendiera entre el chequeo y la lectura, no saldría ningún cliente.
         using (var noChannel = await onlyRead.GetAsync(FormsTestData.Catalogs + "/sample-contacts", Ct))
         {
             Assert.Equal(HttpStatusCode.OK, noChannel.StatusCode);
             using var body = JsonDocument.Parse(await noChannel.Content.ReadAsStringAsync(Ct));
             Assert.Equal(0, body.RootElement.GetProperty("items").GetArrayLength());
-            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("restrictedReason").ValueKind);
+            Assert.Equal(FormCatalogSourceRestrictions.CustomersPermissionRequired, body.RootElement.GetProperty("restrictedReason").GetString());
         }
 
         await WhatsAppAttentionJourney.EnableAsync(factory, tenantId, Ct);
