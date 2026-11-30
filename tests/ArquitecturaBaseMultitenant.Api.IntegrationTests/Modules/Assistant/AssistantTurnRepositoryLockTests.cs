@@ -29,6 +29,8 @@ public sealed class AssistantTurnRepositoryLockTests
     {
         var connection = new CapturingDbConnection();
         await using var db = CreateDb(connection);
+        connection.Columns = db.Model.FindEntityType(typeof(AssistantTurnWork))!
+            .GetProperties().Select(property => property.GetColumnName()).ToArray();
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
         var repository = new AssistantTurnRepository(db, [], new UnusedAttachments(), new TenantStub());
         var turnId = Guid.CreateVersion7();
@@ -48,6 +50,8 @@ public sealed class AssistantTurnRepositoryLockTests
     {
         var connection = new CapturingDbConnection();
         await using var db = CreateDb(connection);
+        connection.Columns = db.Model.FindEntityType(typeof(AssistantTurnWork))!
+            .GetProperties().Select(property => property.GetColumnName()).ToArray();
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
         var low = Guid.Parse("00000000-0000-0000-0000-000000000001");
         var mid = Guid.Parse("00000000-0000-0000-0000-000000000002");
@@ -66,6 +70,29 @@ public sealed class AssistantTurnRepositoryLockTests
         Assert.Equal([low, mid, high], connection.Queries.SelectMany(query => query.GuidParameters).ToArray());
     }
 
+    [Fact]
+    public async Task ReserveReady_uses_for_update_skip_locked_with_deterministic_order_and_limit()
+    {
+        var connection = new CapturingDbConnection();
+        await using var db = CreateDb(connection);
+        connection.Columns = db.Model.FindEntityType(typeof(AssistantTurnWork))!
+            .GetProperties().Select(property => property.GetColumnName()).ToArray();
+        await using var tx = await db.Database.BeginTransactionAsync(Ct);
+        var repository = new AssistantTurnRepository(db, [], new UnusedAttachments(), new TenantStub());
+        var nowUtc = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+
+        var rows = await repository.ReserveReadyAsync(nowUtc, TimeSpan.FromSeconds(45), Ct);
+
+        Assert.Empty(rows);
+        var query = Assert.Single(connection.Queries);
+        Assert.Contains("AssistantTurnWorks", query.Sql, StringComparison.Ordinal);
+        Assert.Contains("ORDER BY \"CreatedAtUtc\", \"Id\"", query.Sql, StringComparison.Ordinal);
+        Assert.Contains("FOR UPDATE", query.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SKIP LOCKED", query.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("LIMIT", query.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(AssistantTechnicalLimits.TurnsPerCopy, query.IntParameters);
+    }
+
     private static ApplicationDbContext CreateDb(CapturingDbConnection connection)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -74,12 +101,13 @@ public sealed class AssistantTurnRepositoryLockTests
         return new ApplicationDbContext(options, new TenantStub());
     }
 
-    private sealed record CapturedQuery(string Sql, Guid[] GuidParameters);
+    private sealed record CapturedQuery(string Sql, Guid[] GuidParameters, int[] IntParameters);
 
     private sealed class CapturingDbConnection : DbConnection
     {
         private ConnectionState _state = ConnectionState.Closed;
         public List<CapturedQuery> Queries { get; } = [];
+        public string[] Columns { get; set; } = [];
         [System.Diagnostics.CodeAnalysis.AllowNull]
         public override string ConnectionString { get; set; } = string.Empty;
         public override string Database => "unused";
@@ -110,30 +138,16 @@ public sealed class AssistantTurnRepositoryLockTests
         public override int ExecuteNonQuery() => 0;
         public override object? ExecuteScalar() => null;
         public override void Prepare() { }
-        protected override DbParameter CreateDbParameter() => new CapturingDbParameter();
+        protected override DbParameter CreateDbParameter() => new Npgsql.NpgsqlParameter();
         protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
         {
             var guids = _parameters.Items.Select(parameter => parameter.Value).OfType<Guid>().ToArray();
-            connection.Queries.Add(new(CommandText, guids));
-            return new EmptyDbDataReader();
+            var ints = _parameters.Items.Select(parameter => parameter.Value).OfType<int>().ToArray();
+            connection.Queries.Add(new(CommandText, guids, ints));
+            return new EmptyDbDataReader(connection.Columns);
         }
         protected override Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken) =>
             Task.FromResult(ExecuteDbDataReader(behavior));
-    }
-
-    private sealed class CapturingDbParameter : DbParameter
-    {
-        public override DbType DbType { get; set; }
-        public override ParameterDirection Direction { get; set; }
-        public override bool IsNullable { get; set; }
-        [System.Diagnostics.CodeAnalysis.AllowNull]
-        public override string ParameterName { get; set; } = string.Empty;
-        public override int Size { get; set; }
-        [System.Diagnostics.CodeAnalysis.AllowNull]
-        public override string SourceColumn { get; set; } = string.Empty;
-        public override bool SourceColumnNullMapping { get; set; }
-        public override object? Value { get; set; }
-        public override void ResetDbType() { }
     }
 
     private sealed class CapturingParameterCollection : DbParameterCollection
@@ -168,9 +182,9 @@ public sealed class AssistantTurnRepositoryLockTests
         public override void Rollback() { }
     }
 
-    private sealed class EmptyDbDataReader : DbDataReader
+    private sealed class EmptyDbDataReader(string[] columns) : DbDataReader
     {
-        public override int FieldCount => 0;
+        public override int FieldCount => columns.Length;
         public override bool HasRows => false;
         public override bool IsClosed => false;
         public override int RecordsAffected => 0;
@@ -196,8 +210,8 @@ public sealed class AssistantTurnRepositoryLockTests
         public override short GetInt16(int ordinal) => throw new NotSupportedException();
         public override int GetInt32(int ordinal) => throw new NotSupportedException();
         public override long GetInt64(int ordinal) => throw new NotSupportedException();
-        public override string GetName(int ordinal) => throw new NotSupportedException();
-        public override int GetOrdinal(string name) => throw new NotSupportedException();
+        public override string GetName(int ordinal) => columns[ordinal];
+        public override int GetOrdinal(string name) => Array.IndexOf(columns, name);
         public override string GetString(int ordinal) => throw new NotSupportedException();
         public override object GetValue(int ordinal) => throw new NotSupportedException();
         public override int GetValues(object[] values) => 0;

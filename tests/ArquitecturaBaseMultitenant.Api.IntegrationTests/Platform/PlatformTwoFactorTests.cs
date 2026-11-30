@@ -283,18 +283,79 @@ public sealed class PlatformTwoFactorTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, challenge.StatusCode);
     }
 
+    [Fact]
+    public async Task Removing_an_operator_deletes_authenticator_recovery_codes_challenges_and_revokes_factor_sessions_atomically()
+    {
+        var (manager, managerId, managerEmail) = await OperatorAsync(PlatformOperators.All);
+        await SetUpAsync(manager, managerId, managerEmail);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+
+        var (target, targetId, targetEmail) = await OperatorAsync([PlatformPermissions.Tenants.Read]);
+        await SetUpAsync(target, targetId, targetEmail);
+        await AccountJourney.AuthorizeAsync(target, "platform", Ct);
+
+        // Un segundo navegador inicia un desafío pendiente antes de quitar al operador.
+        using var pendingChallenge = Client();
+        using (var first = await FirstFactorAsync(pendingChallenge, targetEmail))
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        uint version;
+        using (var detail = await manager.GetAsync($"/api/platform/accounts/{targetId:D}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+            version = (await JsonAsync(detail)).GetProperty("operatorVersion").GetUInt32();
+        }
+
+        // Si la transacción falla por versión vieja, el factor, los códigos, los desafíos y las sesiones siguen intactos.
+        using (var conflict = await DeleteOperatorAsync(manager, targetId, version + 1))
+            Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        Assert.True(await HasAuthenticatorAsync(targetId));
+
+        using (var removed = await DeleteOperatorAsync(manager, targetId, version))
+            Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+
+        // Sus tokens y su desafío pendiente dejaron de servir.
+        using (var me = await target.GetAsync("/api/me", Ct))
+            Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
+        await AssertErrorAsync(
+            await PostAsync(pendingChallenge, "/verify", new { method = "authenticator", code = "000000" }),
+            HttpStatusCode.Unauthorized, TwoFactorErrors.ChallengeExpiredCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = await db.Users.AsNoTracking().SingleAsync(item => item.Id == targetId, Ct);
+        Assert.False(user.IsPlatformOperator);
+        Assert.False(await db.PlatformPermissionAssignments.AnyAsync(item => item.UserId == targetId, Ct));
+        Assert.False(await db.PlatformAuthenticators.AnyAsync(item => item.UserId == targetId, Ct));
+        Assert.False(await db.PlatformRecoveryCodes.AnyAsync(item => item.UserId == targetId, Ct));
+        Assert.False(await db.PlatformFactorChallenges.AnyAsync(
+            item => item.UserId == targetId && item.CompletedAtUtc == null && item.InvalidatedAtUtc == null, Ct));
+        Assert.False(await db.PlatformSessions.AnyAsync(
+            item => item.UserId == targetId && item.RevokedAtUtc == null, Ct));
+    }
+
+    private static Task<HttpResponseMessage> DeleteOperatorAsync(HttpClient client, Guid targetId, uint version)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/platform/accounts/{targetId:D}/operator")
+        {
+            Content = JsonContent.Create(new { version, reason = "Baja de operador en prueba" }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        return client.SendAsync(request, Ct);
+    }
+
     private async Task SetUpAsync(HttpClient client, Guid userId, string email)
     {
         using (var verified = await FirstFactorAsync(client, email)) Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
         await PlatformFactorJourney.CompleteAsync(factory.Services, client, userId, Ct);
     }
 
-    private async Task<(HttpClient Client, Guid UserId, string Email)> OperatorAsync()
+    private async Task<(HttpClient Client, Guid UserId, string Email)> OperatorAsync(IReadOnlyCollection<string>? permissions = null)
     {
         var client = Client();
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
         await PlatformOperators.GrantAsync(factory.Services, account.UserId,
-            [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage], Ct);
+            permissions ?? [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage], Ct);
         return (client, account.UserId, account.Email.Value);
     }
 

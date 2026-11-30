@@ -54,6 +54,8 @@ jobs:
         run: |
           test -f docs/contracts/openapi.json
           git diff --exit-code -- docs/contracts/openapi.json
+          test -f docs/contracts/assistant-actions.json
+          git diff --exit-code -- docs/contracts/assistant-actions.json
 
       - name: Probar
         run: dotnet test --solution ArquitecturaBaseMultitenant.slnx --configuration Release --no-build

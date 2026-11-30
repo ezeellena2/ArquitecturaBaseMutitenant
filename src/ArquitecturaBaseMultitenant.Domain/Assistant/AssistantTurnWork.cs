@@ -87,7 +87,7 @@ public sealed class AssistantTurnWork : Entity
     public bool Claim(Guid lease, DateTime nowUtc, TimeSpan leaseDuration)
     {
         if (lease == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("A UTC lease is required.");
-        if (IsTerminal || LeaseExpiresAtUtc > nowUtc) return false;
+        if (IsTerminal || (LeaseExpiresAtUtc > nowUtc && LeaseId != lease)) return false;
         LeaseId = lease; LeaseExpiresAtUtc = nowUtc.Add(leaseDuration); Status = AssistantTurnStatus.Running;
         return true;
     }

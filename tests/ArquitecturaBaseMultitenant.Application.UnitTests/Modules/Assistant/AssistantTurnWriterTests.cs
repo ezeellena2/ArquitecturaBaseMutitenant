@@ -163,6 +163,7 @@ public sealed class AssistantTurnWriterTests
         public string? SavedSnapshotJson { get; private set; }
 
         public Task<IReadOnlyList<AssistantTurnDiscovery>> ListReadyAsync(DateTime now, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<AssistantTurnDiscovery>> ReserveReadyAsync(DateTime now, TimeSpan leaseDuration, CancellationToken ct) => throw new NotSupportedException();
         public Task<AssistantTurnWork?> GetWorkAsync(Guid turnId, bool forUpdate, CancellationToken ct) => Task.FromResult<AssistantTurnWork?>(turnId == work.Id ? work : null);
         public Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct) => Task.FromResult<IAssistantTurn?>(turnId == turn.Id ? turn : null);
         public Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => Task.FromResult<Guid?>(null);

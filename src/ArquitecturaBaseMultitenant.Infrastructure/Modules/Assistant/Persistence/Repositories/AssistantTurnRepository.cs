@@ -25,9 +25,38 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
             .Where(row => row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc)
             // 0064 §6: lo que selló un motor más nuevo espera a la copia que lo conoce; vencido, esta lo cierra y devuelve el cupo.
             .Where(row => row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc)
-            .OrderBy(row => row.CreatedAtUtc).Take(AssistantTechnicalLimits.TurnsPerCopy)
+            .OrderBy(row => row.CreatedAtUtc).ThenBy(row => row.Id).Take(AssistantTechnicalLimits.TurnsPerCopy)
             .Select(row => new AssistantTurnDiscovery(row.Id, new ExecutionActor(row.OwnerUserId, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
-            { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc }, row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent)).ToArrayAsync(ct);
+            { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc }, row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent, null)).ToArrayAsync(ct);
+
+    public async Task<IReadOnlyList<AssistantTurnDiscovery>> ReserveReadyAsync(DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        var rows = await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
+            SELECT * FROM platform."AssistantTurnWorks"
+            WHERE ("Status" = 'Pending' OR ("Status" = 'Running' AND "LeaseExpiresAtUtc" <= {nowUtc}))
+              AND ("EngineVersion" <= {AssistantTurnWork.CurrentEngineVersion} OR "DeadlineAtUtc" <= {nowUtc})
+            ORDER BY "CreatedAtUtc", "Id"
+            LIMIT {AssistantTechnicalLimits.TurnsPerCopy}
+            FOR UPDATE SKIP LOCKED
+            """).ToArrayAsync(ct);
+        if (rows.Length == 0) return [];
+        // Sin ReloadAsync: el scope del descubrimiento es nuevo y su lectura previa (ListReadyAsync) va sin tracking, así que esta
+        // lectura con lock es la primera que materializa las filas y ya trae la versión que quedó al tomarlo. La fila no tiene xmin.
+        var reserved = new List<AssistantTurnDiscovery>(rows.Length);
+        foreach (var row in rows)
+        {
+            var lease = Guid.NewGuid();
+            if (row.Claim(lease, nowUtc, leaseDuration))
+                reserved.Add(ToDiscovery(row, lease));
+        }
+        return reserved;
+    }
+
+    private static AssistantTurnDiscovery ToDiscovery(AssistantTurnWork row, Guid? leaseId = null) =>
+        new(row.Id, new ExecutionActor(row.OwnerUserId, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
+        { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc },
+            row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent, leaseId);
 
     public async Task<AssistantTurnWork?> GetWorkAsync(Guid id, bool forUpdate, CancellationToken ct)
     {
