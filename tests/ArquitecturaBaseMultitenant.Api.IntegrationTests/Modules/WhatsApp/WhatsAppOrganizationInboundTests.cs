@@ -23,7 +23,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
 /// B2 de la E11: la entrada de cada número va a su organización (por el identificador de Meta, nunca por el remitente), un
-/// miembro activo con ese teléfono va a Internos y uno que dejó de serlo, a Clientes; con el módulo apagado se conserva.
+/// miembro activo con ese teléfono va a Internos y uno que dejó de serlo, a Clientes. Con el módulo apagado el webhook ya no
+/// guarda la entrada (KAN-57, <c>WhatsAppWebhookTests</c>); la que ya estaba en la cola cuando se apagó se conserva sin procesar.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
@@ -89,17 +90,18 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task With_the_module_off_the_entry_is_kept_without_processing_or_spending_attempts()
+    public async Task An_entry_queued_before_the_module_is_turned_off_is_kept_without_processing_or_spending_attempts()
     {
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
         using var client = WhatsAppAttentionJourney.Client(host);
         var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
         var number = WhatsAppAttentionJourney.NewNumberId();
         (await WhatsAppAttentionJourney.ConnectAsync(client, number, Ct)).Dispose();
-        await DisableAsync(host, tenant);
         var wamid = "wamid.off." + Guid.NewGuid().ToString("N");
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         (await WhatsAppAttentionJourney.WebhookAsync(anonymous, Inbound((number, NewPhone(), wamid, "Hola")), Ct)).Dispose();
+        // Se apaga con la entrada ya en la cola: la cola la posterga sin gastar intentos.
+        await DisableAsync(host, tenant);
         await ProcessAsync(host);
 
         Assert.Empty(await ChatsAsync(host, tenant));

@@ -29,6 +29,7 @@ public static class AssistantModule
         services.AddScoped<AssistantSnapshotRetentionWriter>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, AssistantAccountDeletionParticipant>();
         services.AddScoped<IAssistantTurnService, AssistantTurnService>();
+        services.AddScoped<IAssistantTurnDiscoveryService, AssistantTurnDiscoveryService>();
         services.AddScoped<AssistantTurnPreparationBuilder>();
         services.AddScoped<AssistantTurnRequester>();
         services.AddScoped<AssistantTurnWriter>();

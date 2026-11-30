@@ -4,7 +4,6 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -31,12 +30,17 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
         if (!await keyRing.MatchesAsync(stoppingToken)) return;
         IReadOnlyList<AssistantTurnDiscovery> ready;
         await using (var discovery = scopes.CreateAsyncScope())
-            ready = await discovery.ServiceProvider.GetRequiredService<IAssistantTurnRepository>().ListReadyAsync(Clock.GetUtcNow().UtcDateTime, stoppingToken);
+        {
+            var reserved = await discovery.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>().ReserveReadyAsync(stoppingToken);
+            if (reserved.IsFailure) return;
+            ready = reserved.Value;
+        }
         await Parallel.ForEachAsync(ready, new ParallelOptions { MaxDegreeOfParallelism = AssistantTechnicalLimits.TurnsPerCopy, CancellationToken = stoppingToken },
             async (candidate, ct) =>
             {
-                // Un turno que falla fuera de su ejecución (sus datos, su cierre) se anota y se reintenta en la vuelta siguiente:
-                // si saliera, Parallel cancelaría los turnos de otras personas que corren a la par y los cerraría como cortados.
+                // Un turno que falla fuera de su ejecución (sus datos, su cierre) se anota y se reintenta cuando vence su reserva
+                // corta (ReservationLeaseDuration) o su lease: si saliera, Parallel cancelaría los turnos de otras personas que
+                // corren a la par y los cerraría como cortados.
                 try { await ProcessAsync(candidate, ct); }
                 catch (Exception exception) when (!ct.IsCancellationRequested) { ExceptionLog.Write(logger, "AssistantTurn", exception); }
             });
@@ -46,7 +50,7 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
     {
         // 0064 §11: una actividad por turno, hija de la traza de quien lo pidió; lo que llama adentro (el proveedor, la base) cuelga de ella.
         using var activity = AssistantTracing.StartTurn(candidate.TurnId, candidate.TraceParent);
-        var lease = Guid.NewGuid();
+        var lease = candidate.LeaseId ?? Guid.NewGuid();
         // Un turno de un motor más nuevo no se arma con este: solo se cierra, vencido y sin llamar al proveedor (0064 §6, B12).
         if (!candidate.KnownEngine) { await RecoverAsync(candidate, lease, activity); return; }
         await using var scope = scopes.CreateAsyncScope();
@@ -116,6 +120,7 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
     {
         var (service, turn, lease) = (run.Service, run.Turn, run.Lease);
         var messages = turn.Messages.ToList();
+        var emittedText = false;
         for (var sequence = 1; sequence <= AssistantTechnicalLimits.MaxCallsPerTurn; sequence++)
         {
             var authorized = await service.CheckExecutionAsync(turn.TurnId, lease, execution.Token);
@@ -125,7 +130,8 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
             var begun = await service.BeginCallAsync(turn.TurnId, lease, sequence, execution.Token);
             if (begun.IsFailure) { outcome.Fail(begun.Error.Code); return; }
             outcome.InFlight = true;
-            var (updates, counts, pendingDelta) = await StreamAsync(run, client, messages, outcome, execution);
+            var (updates, counts, pendingDelta) = await StreamWithRetryAsync(run, client, messages, outcome, execution,
+                () => emittedText, () => emittedText = true);
             // Cortado justo al terminar el stream (el plazo o el apagado): el paso salió y se cobra, así que es incierto.
             if (execution.IsCancellationRequested)
             {
@@ -150,6 +156,34 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
         }
     }
 
+    internal async Task<(List<ChatResponseUpdate> Updates, AssistantCallUsage? Counts, string? PendingDelta)> StreamWithRetryAsync(
+        TurnRun run, IChatClient client, List<ChatMessage> messages, TurnOutcome outcome, CancellationTokenSource execution,
+        Func<bool> hasEmittedText, Action markEmittedText)
+    {
+        var retries = 0;
+        while (true)
+        {
+            // Un intento que ya recibió algo del proveedor (texto, razonamiento o uso) no se repite: pudo cobrarse (KAN-120).
+            var received = false;
+            try
+            {
+                return await StreamAsync(run, client, messages, outcome, execution, () => received = true, markEmittedText);
+            }
+            catch (HttpRequestException failure) when (!execution.IsCancellationRequested && !received
+                && AssistantProviderFailureClassifier.TryGetRetryDelay(failure, retries, hasEmittedText(),
+                    run.Turn.DeadlineAtUtc - Clock.GetUtcNow().UtcDateTime, out var delay))
+            {
+                retries++;
+                if (delay > TimeSpan.Zero)
+                    await Task.Delay(delay, Clock, execution.Token);
+                // Antes de volver a mandar el contexto, el turno sigue autorizado y con este lease, como antes de cada llamada:
+                // si se detuvo, perdió el lease o la persona ya no puede, queda el 429 de este intento, sin reenviar nada.
+                var authorized = await run.Service.CheckExecutionAsync(run.Turn.TurnId, run.Lease, execution.Token);
+                if (authorized.IsFailure || !authorized.Value) throw;
+            }
+        }
+    }
+
     /// <summary>
     /// Una llamada al proveedor, en stream: acumula los fragmentos en memoria y persiste checkpoints acotados por
     /// intervalo o tamaño (el primer texto sale enseguida), devolviendo el resto pendiente para cerrarlo junto con el
@@ -158,7 +192,8 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
     /// durable storage.
     /// </summary>
     private async Task<(List<ChatResponseUpdate> Updates, AssistantCallUsage? Counts, string? PendingDelta)> StreamAsync(
-        TurnRun run, IChatClient client, List<ChatMessage> messages, TurnOutcome outcome, CancellationTokenSource execution)
+        TurnRun run, IChatClient client, List<ChatMessage> messages, TurnOutcome outcome, CancellationTokenSource execution,
+        Action markReceived, Action markEmittedText)
     {
         var updates = new List<ChatResponseUpdate>();
         var pending = new StringBuilder();
@@ -170,6 +205,7 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
         {
             var text = string.Concat(update.Contents.OfType<TextContent>().Select(content => content.Text));
             updates.Add(update);
+            markReceived();
             // El cliente no envía cache_control, así que no hay escrituras de caché (0, 0, 0) y el desglose está completo (KAN-73).
             foreach (var usage in update.Contents.OfType<UsageContent>())
                 counts = new AssistantCallUsage(usage.Details.InputTokenCount ?? counts?.InputTokens,
@@ -177,6 +213,7 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
                     usage.Details.CachedInputTokenCount ?? counts?.CacheReadTokens ?? 0,
                     0, 0, 0, usage.Details.ReasoningTokenCount ?? counts?.ReasoningTokens, true);
             if (text.Length == 0) continue;
+            markEmittedText();
             pending.Append(text);
             if (flushedFirstText && pending.Length < CheckpointMaxCharacters && Clock.GetElapsedTime(lastCheckpointAt) < CheckpointInterval)
                 continue;
@@ -236,7 +273,7 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
     }
 
     /// <summary>Lo que el turno usa mientras corre, del scope del actor que lo reclamó.</summary>
-    private sealed record TurnRun(IServiceProvider Services, IAssistantTurnService Service, AssistantTurnDiscovery Candidate,
+    internal sealed record TurnRun(IServiceProvider Services, IAssistantTurnService Service, AssistantTurnDiscovery Candidate,
         AssistantTurnExecution Turn, Guid Lease);
 
     /// <summary>
@@ -245,7 +282,7 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
     /// cobra (0064 §1), y la versión de la configuración de quien paga leída antes de armar el cliente: si alguien la guarda
     /// mientras el turno espera, lo que responda el proveedor es de la clave de antes y no se anota sobre la nueva (B13).
     /// </summary>
-    private sealed class TurnOutcome
+    internal sealed class TurnOutcome
     {
         internal string Terminal { get; private set; } = "Complete";
         internal string? Code { get; private set; }
