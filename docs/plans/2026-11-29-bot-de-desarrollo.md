@@ -1,7 +1,8 @@
 # Bot de desarrollo: un ticket de KAN hasta su PR, con agentes en GitHub Actions
 
-**Estado:** en curso · el bot está programado, con sus tests, y sin subir; faltan las credenciales, Jira, el push y el piloto con un
-ticket chico de KAN.
+**Estado:** en curso · el bot está programado, con sus tests, y sin subir; sigue el 2026-11-30 (lo pidió el usuario). Le falta al
+usuario: los cuatro secretos del back y un token fino nuevo para las dos reglas de KAN, que quedaron deshabilitadas (T5).
+Después, su sí para el push y el piloto con KAN-37 (T6).
 
 Es la [decisión 299](2026-10-12-formularios-dinamicos-hoja-de-ruta.md): el bot que ArquitecturaBase diseñó y armó el
 2026-11-29 (BD1 a BD10 y su ADR 0035), traído a este repo sin esperar sus pilotos. Las fuentes se leyeron de
