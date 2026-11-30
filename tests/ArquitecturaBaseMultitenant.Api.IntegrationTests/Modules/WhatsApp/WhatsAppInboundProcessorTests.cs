@@ -107,7 +107,8 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
     {
         await using var app = Host(); using var client = app.CreateClient();
         await ResetQueueAsync(app.Services);
-        var firstId = await SeedAsync(app.Services); var secondId = await SeedAsync(app.Services);
+        var firstId = await SeedAsync(app.Services, phone: "+5491134567891");
+        var secondId = await SeedAsync(app.Services, phone: "+5491134567892");
         await using var first = app.Services.CreateAsyncScope(); await using var second = app.Services.CreateAsyncScope();
         var claims = await Task.WhenAll(Service(first.ServiceProvider).ClaimAsync(Ct), Service(second.ServiceProvider).ClaimAsync(Ct));
         Assert.NotNull(claims[0].Value); Assert.NotNull(claims[1].Value);
@@ -134,8 +135,9 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
     {
         await using var app = Host(); using var client = app.CreateClient();
         await ResetQueueAsync(app.Services);
-        var poison = await SeedAsync(app.Services); _probe.Poison = poison;
-        var healthy = await SeedAsync(app.Services);
+        var poison = await SeedAsync(app.Services, phone: "+5491134567890"); _probe.Poison = poison;
+        var sameContactBlocked = await SeedAsync(app.Services, phone: "+5491134567890");
+        var healthyOtherContact = await SeedAsync(app.Services, phone: "+5491134567891");
         var worker = Worker(app.Services);
         Assert.Equal(1, await worker.ProcessPendingAsync(Ct));
         await using (var read = app.Services.CreateAsyncScope())
@@ -143,19 +145,86 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
             var context = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var failed = await context.Set<WhatsAppMessage>().AsNoTracking().SingleAsync(value => value.Id == poison, Ct);
             Assert.Equal(1, failed.Attempts); Assert.Equal(WhatsAppMessageStatus.Failed, failed.Status); Assert.NotNull(failed.NextAttemptAtUtc);
-            Assert.NotNull((await context.Set<WhatsAppMessage>().AsNoTracking().SingleAsync(value => value.Id == healthy, Ct)).ProcessedAtUtc);
+            // El siguiente mensaje del mismo contacto espera detrás del fallo reintentable; otro contacto sí avanza.
+            Assert.Null((await context.Set<WhatsAppMessage>().AsNoTracking().SingleAsync(value => value.Id == sameContactBlocked, Ct)).ProcessedAtUtc);
+            Assert.NotNull((await context.Set<WhatsAppMessage>().AsNoTracking().SingleAsync(value => value.Id == healthyOtherContact, Ct)).ProcessedAtUtc);
             Assert.Equal(1, await context.OutboxMessages.CountAsync(value => value.Channel == _probe.Channel, Ct));
         }
         _clock.Advance(TimeSpan.FromSeconds(7));
-        Assert.Equal(0, await worker.ProcessPendingAsync(Ct));
-        var next = await SeedAsync(app.Services);
-        Assert.Equal(1, await Worker(app.Services).ProcessPendingAsync(Ct));
+        // Agota el 2.º intento de poison (NextAttemptAtUtc queda en null) y en la misma pasada destraba al mismo contacto.
+        Assert.Equal(1, await worker.ProcessPendingAsync(Ct));
         await using var final = app.Services.CreateAsyncScope();
         var finalContext = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var exhausted = await finalContext.Set<WhatsAppMessage>().AsNoTracking().SingleAsync(value => value.Id == poison, Ct);
         Assert.Equal(2, exhausted.Attempts); Assert.Null(exhausted.NextAttemptAtUtc);
-        Assert.NotNull((await finalContext.Set<WhatsAppMessage>().AsNoTracking().SingleAsync(value => value.Id == next, Ct)).ProcessedAtUtc);
+        Assert.NotNull((await finalContext.Set<WhatsAppMessage>().AsNoTracking().SingleAsync(value => value.Id == sameContactBlocked, Ct)).ProcessedAtUtc);
         Assert.Equal(2, await finalContext.OutboxMessages.CountAsync(value => value.Channel == _probe.Channel, Ct));
+    }
+
+    [Fact]
+    public async Task Same_contact_messages_preserve_arrival_order_across_concurrent_replicas()
+    {
+        await using var app = Host(); using var client = app.CreateClient();
+        await ResetQueueAsync(app.Services);
+        var first = await SeedAsync(app.Services, phone: "+5491134567893", occurredOffsetSeconds: 1);
+        var second = await SeedAsync(app.Services, phone: "+5491134567893", occurredOffsetSeconds: 2);
+        var other = await SeedAsync(app.Services, phone: "+5491134567894", occurredOffsetSeconds: 3);
+
+        await using var replicaA = app.Services.CreateAsyncScope();
+        await using var replicaB = app.Services.CreateAsyncScope();
+        await using var replicaC = app.Services.CreateAsyncScope();
+
+        var claimA = (await Service(replicaA.ServiceProvider).ClaimAsync(Ct)).Value;
+        var claimB = (await Service(replicaB.ServiceProvider).ClaimAsync(Ct)).Value;
+        var claimC = (await Service(replicaC.ServiceProvider).ClaimAsync(Ct)).Value;
+
+        Assert.NotNull(claimA);
+        Assert.NotNull(claimB);
+        Assert.Null(claimC);
+        Assert.Equal([first, other], new[] { claimA!.MessageId, claimB!.MessageId });
+
+        Assert.True((await Service(replicaA.ServiceProvider).ProcessAsync(claimA, Ct)).IsSuccess);
+        var unlocked = (await Service(replicaC.ServiceProvider).ClaimAsync(Ct)).Value;
+        Assert.NotNull(unlocked);
+        Assert.Equal(second, unlocked!.MessageId);
+        Assert.True((await Service(replicaC.ServiceProvider).ProcessAsync(unlocked, Ct)).IsSuccess);
+        Assert.True((await Service(replicaB.ServiceProvider).ProcessAsync(claimB, Ct)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Disabled_platform_channel_postpones_message_without_spending_attempts()
+    {
+        await using var app = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("WhatsApp:ProcessInboundInBackground", "false");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_clock);
+                services.RemoveAll<IWhatsAppInboundSettings>();
+                services.AddSingleton<IWhatsAppInboundSettings>(new DisabledPlatformInboundSettings());
+                services.RemoveAll<IWhatsAppInboundConsumer>();
+                services.AddScoped<IWhatsAppInboundConsumer>(provider => new Consumer(provider.GetRequiredService<ApplicationDbContext>(), _probe, _clock));
+            });
+        });
+        using var client = app.CreateClient();
+        await ResetQueueAsync(app.Services);
+        var id = await SeedAsync(app.Services, phone: "+5491134567895");
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var claim = (await Service(scope.ServiceProvider).ClaimAsync(Ct)).Value!;
+        Assert.NotNull(claim);
+        Assert.True((await Service(scope.ServiceProvider).ProcessAsync(claim, Ct)).IsSuccess);
+
+        await using var read = app.Services.CreateAsyncScope();
+        var row = await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>()
+            .AsNoTracking().SingleAsync(value => value.Id == id, Ct);
+        Assert.Equal(0, row.Attempts);
+        Assert.Equal(WhatsAppMessageStatus.Pending, row.Status);
+        Assert.Null(row.LeaseId);
+        Assert.Null(row.LeaseUntilUtc);
+        Assert.Null(row.ProcessedAtUtc);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime.AddMinutes(15), row.NextAttemptAtUtc);
+        Assert.Empty(_probe.Contexts);
     }
 
     [Fact]
@@ -223,23 +292,24 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
         // Cada caso de esta clase comparte el contenedor, pero conserva su propia cola y efectos.
         context.Set<WhatsAppMessage>().RemoveRange(await context.Set<WhatsAppMessage>().Where(value => value.PhoneNumberId == "fixture-number").ToArrayAsync(ct));
     });
-    private async Task<Guid> SeedAsync(IServiceProvider provider, Guid? owner = null, Guid? method = null)
+    private async Task<Guid> SeedAsync(IServiceProvider provider, Guid? owner = null, Guid? method = null,
+        string phone = "+5491134567890", int occurredOffsetSeconds = 0)
     {
         var id = Guid.Empty;
         await TransactionAsync(provider, (scope, _) =>
         {
             var context = scope.GetRequiredService<ApplicationDbContext>();
-            var contact = WhatsAppContact.Create(PhoneNumber.Create("+5491134567890").Value, _clock.GetUtcNow().UtcDateTime);
-            // Todos usan el único contacto de este número: creado en una transacción previa si hace falta.
-            return SeedCoreAsync(context, contact, owner, method);
+            var contact = WhatsAppContact.Create(PhoneNumber.Create(phone).Value, _clock.GetUtcNow().UtcDateTime);
+            return SeedCoreAsync(context, contact, owner, method, occurredOffsetSeconds);
         });
         return id;
-        async Task SeedCoreAsync(ApplicationDbContext context, WhatsAppContact candidate, Guid? original, Guid? originalMethod)
+        async Task SeedCoreAsync(ApplicationDbContext context, WhatsAppContact candidate, Guid? original, Guid? originalMethod, int offsetSeconds)
         {
             var contact = await context.Set<WhatsAppContact>().SingleOrDefaultAsync(value => value.WaId == candidate.WaId, Ct);
             if (contact is null) { contact = candidate; context.Set<WhatsAppContact>().Add(contact); }
+            var nowUtc = _clock.GetUtcNow().UtcDateTime;
             var row = WhatsAppMessage.Create("fixture-number", Guid.NewGuid().ToString("N"), "inbound", WhatsAppMessageDirection.Inbound,
-                WhatsAppMessageKind.Text, WhatsAppMessageStatus.Pending, _clock.GetUtcNow().UtcDateTime, _clock.GetUtcNow().UtcDateTime,
+                WhatsAppMessageKind.Text, WhatsAppMessageStatus.Pending, nowUtc.AddSeconds(offsetSeconds), nowUtc,
                 contact.Id, originalUserId: original, originalMethodId: originalMethod);
             context.Set<WhatsAppMessage>().Add(row); id = row.Id;
         }
@@ -287,5 +357,12 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
         { probe.WaitingPhone?.TrySetResult(); return inner.LockPhoneAsync(phone, cancellationToken); }
         public Task LockEmailAsync(Email email, CancellationToken cancellationToken) => inner.LockEmailAsync(email, cancellationToken);
         public Task AcquireAsync(string providerSubject, Email? email, CancellationToken cancellationToken) => inner.AcquireAsync(providerSubject, email, cancellationToken);
+    }
+    private sealed class DisabledPlatformInboundSettings : IWhatsAppInboundSettings
+    {
+        public bool IsEnabled => false;
+        public TimeSpan LeaseLifetime => TimeSpan.FromMinutes(2);
+        public TimeSpan RetryDelay => TimeSpan.FromSeconds(5);
+        public int MaxAttempts => 2;
     }
 }

@@ -4,13 +4,16 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +73,44 @@ internal static class WhatsAppAttentionJourney
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty,
                 tenantId, "WhatsApp attention fixture", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
             return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, ct);
+    }
+
+    /// <summary>Apaga el módulo de la organización con el host que va a trabajar: su commit invalida la caché de ese host.</summary>
+    internal static async Task DisableAsync(WebApplicationFactory<Program> host, Guid tenantId, CancellationToken ct)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async c =>
+        {
+            var feature = await services.GetRequiredService<ApplicationDbContext>().TenantFeatures
+                .SingleAsync(value => value.TenantId == tenantId && value.FeatureKey == WhatsAppFeature.Key, c);
+            Assert.True(feature.Update(false, feature.Source, null).IsSuccess);
+            services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty,
+                tenantId, "WhatsApp attention fixture", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct);
+    }
+
+    /// <summary>Gasta los mensajes de servicio gratis del mes de ese número (D1): sin medio de pago, ya no puede responder.</summary>
+    internal static async Task SpendFreeServiceQuotaAsync(IServiceProvider root, Guid channelId, CancellationToken ct)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async c =>
+        {
+            var channels = services.GetRequiredService<IWhatsAppChannelRepository>();
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var channel = (await channels.GetAsync(channelId, c))!;
+            var month = WhatsAppChannel.UsageMonth(services.GetRequiredService<ITimeZoneService>().ConvertToLocal(nowUtc, channel.UsageTimeZoneId));
+            var usage = await channels.GetUsageAsync(channelId, month, c);
+            if (usage is null)
+            {
+                usage = WhatsAppChannelUsage.Create(channelId, month);
+                channels.Add(usage);
+            }
+            while (usage.ServiceDelivered < WhatsAppFeature.FreeServiceMessagesPerMonth) usage.RecordDelivered("service", "free");
+            return Result.Success();
         }, CommitPolicy.OnSuccess, ct);
     }
 

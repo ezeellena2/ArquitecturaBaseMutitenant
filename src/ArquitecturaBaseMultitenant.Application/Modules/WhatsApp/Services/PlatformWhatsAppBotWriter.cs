@@ -15,18 +15,21 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// que abre el ingreso, sin enlace secreto (179). Esa respuesta sale como el bot de ingreso, sin quedar en la conversación.
 /// </summary>
 internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository bots, WhatsAppBotResolver resolver,
-    IPlatformWhatsAppChatRepository chats, WhatsAppSignInReplyIssuer signIn, ITimeZoneService zones, WhatsAppBotReplyBuilder replies,
-    IOutbox outbox, TimeProvider clock)
+    IPlatformWhatsAppChatRepository chats, IWhatsAppChannelRepository channels, WhatsAppSignInReplyIssuer signIn, ITimeZoneService zones,
+    WhatsAppBotReplyBuilder replies, IOutbox outbox, TimeProvider clock)
 {
     internal async Task RespondAsync(WhatsAppInboundContext context, PlatformWhatsAppChat chat, bool newConversation, CancellationToken ct)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (context.Channel is not { } channel || chat.WindowOpenUntilUtc is not { } expiresAtUtc || nowUtc >= expiresAtUtc) return;
+        // Desconectado o con la ventana cerrada no hace nada; sin medio de pago y sin cupo, sigue sin mandar (D1).
+        if (await WhatsAppServiceReplyPolicy.BotWindowAsync(context.Channel, chat.WindowOpenUntilUtc, nowUtc, channels, zones, ct)
+            is not { } window) return;
+        var channel = context.Channel!;
         var replyId = context.Message.ReplyId;
         var optionId = BotButtons.ParseOption(replyId);
         if (optionId == PlatformWhatsAppBot.SignInOptionId || replyId is BotButtons.SignIn or BotButtons.Recover)
         {
-            await signIn.IssueAsync(context, chat.WaId, expiresAtUtc, consultations: true, ct);
+            if (window.CanSend) await signIn.IssueAsync(context, chat.WaId, window.ExpiresAtUtc, consultations: true, ct);
             return;
         }
         if (chat.IsTaken || chat.TeamId is not null) return;
@@ -35,20 +38,22 @@ internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository b
         if (optionId is { } id && bot.FindOption(id) is { } option)
         {
             if (option.Action == WhatsAppBotAction.Team) chat.RouteToTeam(option.TeamId!.Value);
-            else Send(channel, chat, option.Reply!, expiresAtUtc, profile, nowUtc);
+            else Send(channel, chat, option.Reply!, window, profile, nowUtc);
             return;
         }
         if (!newConversation) return;
         var body = bot.IsOpenAt(zones.ConvertToLocal(nowUtc, bot.TimeZoneId)) ? bot.Welcome : bot.OutOfHours;
-        Send(channel, chat, body, expiresAtUtc, profile, nowUtc,
+        Send(channel, chat, body, window, profile, nowUtc,
             [new(BotButtons.Option(PlatformWhatsAppBot.SignInOptionId), WhatsAppTexts.Get("Bot.SignInOption", profile)),
                 .. WhatsAppBotReplyBuilder.Rows(bot.Options)]);
     }
 
-    private void Send(WhatsAppInboundChannel channel, PlatformWhatsAppChat chat, string body, DateTime expiresAtUtc,
+    /// <summary>Lo que dice el bot: a la cola y a la conversación. Sin poder mandar, nada de eso.</summary>
+    private void Send(WhatsAppInboundChannel channel, PlatformWhatsAppChat chat, string body, WhatsAppBotReplyWindow window,
         Common.Formatting.CultureProfile profile, DateTime nowUtc, IReadOnlyList<WhatsAppReplyButton>? rows = null)
     {
-        var message = WhatsAppBotReplyBuilder.Attention(channel, chat.WaId, body, expiresAtUtc, profile, rows);
+        if (!window.CanSend) return;
+        var message = WhatsAppBotReplyBuilder.Attention(channel, chat.WaId, body, window.ExpiresAtUtc, profile, rows);
         var outboxId = outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply));
         chats.Add(PlatformWhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, null, null, body, outboxId, null, nowUtc));
         chat.RecordBotReply(nowUtc, body);

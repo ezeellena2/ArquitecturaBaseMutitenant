@@ -116,7 +116,8 @@ internal sealed class WhatsAppContactService(IWhatsAppContactReader reader, IWha
             {
                 await customers.LockAsync(ct);
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
-                var existing = (await customers.ListByWaIdsAsync([.. plan.Value.Valid.Select(row => row.WaId.Value)], ct))
+                // Las filas quedan bloqueadas: un contacto que escribe mientras tanto espera, y no revierte la importación por versión.
+                var existing = (await customers.ListByWaIdsForUpdateAsync([.. plan.Value.Valid.Select(row => row.WaId.Value)], ct))
                     .ToDictionary(customer => customer.WaId, StringComparer.Ordinal);
                 foreach (var row in plan.Value.Valid)
                 {

@@ -115,6 +115,37 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Without_payment_past_the_free_quota_the_bot_sends_nothing_but_still_records_the_team_and_the_consent()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph { HasPayment = false });
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
+        var numberId = await ConnectAsync(client);
+        var phoneNumberId = await PhoneNumberIdAsync(host, numberId);
+        var (sales, _) = await TeamsAsync(host, tenant);
+        using var saved = await client.PutAsJsonAsync($"/api/organization/whatsapp/numbers/{numberId}/bot",
+            Bot([Team("Ventas", sales)], 0, askPromotions: true), Ct);
+        var salesOption = (await WhatsAppAttentionJourney.JsonAsync(saved, Ct)).GetProperty("menu")[0].GetProperty("id").GetGuid();
+        await WhatsAppAttentionJourney.SpendFreeServiceQuotaAsync(host.Services, numberId, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = NewPhone();
+
+        // D1: el número no puede mandar nada, pero el pase al equipo y la respuesta a promociones quedan registrados.
+        await InboundAsync(host, anonymous, phoneNumberId, customer, Text("Hola"));
+        await InboundAsync(host, anonymous, phoneNumberId, customer, Choice("list_reply", BotButtons.Option(salesOption), "Ventas"));
+        var (routed, asked, _) = await CustomerChatAsync(host, tenant, customer);
+        Assert.Equal(sales, routed.TeamId);
+        // La pregunta por promociones no salió: no queda como hecha y va la próxima vez que pueda mandar.
+        Assert.Null(asked.PromotionsAskedAtUtc);
+
+        await InboundAsync(host, anonymous, phoneNumberId, customer, Choice("button_reply", BotButtons.PromotionsNo, "No"));
+        var (_, contact, messages) = await CustomerChatAsync(host, tenant, customer);
+        Assert.Equal((WhatsAppConsent.Declined, WhatsAppConsentSource.Bot), (contact.Consent, contact.ConsentSource));
+        Assert.DoesNotContain(messages, message => message.Direction == WhatsAppMessageDirection.Outbound);
+        Assert.Empty(await OutboxAsync(host, customer));
+    }
+
+    [Fact]
     public async Task Out_of_hours_the_customer_gets_that_text_and_after_24_hours_the_bot_stays_silent()
     {
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());

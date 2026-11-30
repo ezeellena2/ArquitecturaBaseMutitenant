@@ -66,17 +66,19 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 continue;
             }
             var type = Text(message, "type");
+            if (type == "reaction") continue;
             var kind = type switch { "text" => WhatsAppMessageKind.Text, "interactive" or "button" => WhatsAppMessageKind.Interactive, _ => WhatsAppMessageKind.Unsupported };
             string? text = null; string? reply = null;
-            if (type == "text" && Property(message, "text", out var content)) text = Text(content, "body");
-            if (type == "button" && Property(message, "button", out var button)) { reply = Text(button, "payload"); text = Text(button, "text"); }
+            if (type == "text" && Property(message, "text", out var content)) text = Truncate(Text(content, "body"));
+            if (type == "button" && Property(message, "button", out var button)) { reply = Text(button, "payload"); text = Truncate(Text(button, "text")); }
             if (type == "interactive" && Property(message, "interactive", out var interactive)
                 && (Property(interactive, "button_reply", out var choice) || Property(interactive, "list_reply", out choice)))
             {
                 reply = Text(choice, "id");
                 // Lo que eligió queda en la conversación con el texto que vio.
-                text = Text(choice, "title");
+                text = Truncate(Text(choice, "title"));
             }
+            text ??= Caption(message, type);
             // Solo identificadores de respuestas que ofrece el bot; nunca un token recibido.
             reply = BotButtons.IsKnown(reply) ? reply : null;
             // Lo que no es texto ni respuesta se informa por su tipo, sin el archivo (D7 de la E11).
@@ -106,13 +108,11 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 continue;
             }
             var type = Text(item, "type");
+            if (type == "reaction") continue;
             var kind = type == "text" ? WhatsAppMessageKind.Text : WhatsAppMessageKind.Unsupported;
-            string? text = null;
-            if (type == "text" && Property(item, "text", out var content))
-            {
-                text = Text(content, "body");
-                if (text?.Length > WhatsAppTextLimits.MessageText) text = text[..WhatsAppTextLimits.MessageText];
-            }
+            var text = type == "text" && Property(item, "text", out var content)
+                ? Truncate(Text(content, "body"))
+                : Caption(item, type);
             // Un archivo entra como hoy entra uno del cliente: el tipo, sin descarga hasta la E18.
             var contentType = kind == WhatsAppMessageKind.Unsupported ? Short(type) : null;
             echoes.Add(new(number, id, recipient.Value.Value, kind, text, time, contentType));
@@ -178,6 +178,13 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 profiles[waId] = name;
         return profiles;
     }
+    /// <summary>El texto que acompaña a una imagen, un video o un documento, limpio como texto libre y acotado al tope del mensaje.</summary>
+    private static string? Caption(JsonElement element, string? type) =>
+        type is "image" or "video" or "document" && Property(element, type, out var media)
+            ? Truncate(TextNormalizer.Clean(Text(media, "caption")))
+            : null;
+    private static string? Truncate(string? value) =>
+        value?.Length > WhatsAppTextLimits.MessageText ? value[..WhatsAppTextLimits.MessageText] : value;
     /// <summary>Solo claves técnicas cortas de Meta (por ejemplo «service», «regular»), nunca texto libre.</summary>
     private static string? Short(string? value) => value is { Length: > 0 and <= 40 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? value : null;
     private static string? Id(JsonElement element)
