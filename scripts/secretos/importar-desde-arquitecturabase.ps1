@@ -51,5 +51,22 @@ foreach ($clave in $claves) {
     $copiadas++
 }
 Remove-Variable lineas
+
+# La clave de los códigos de recuperación de operadores no existe en ArquitecturaBase: si falta, se genera una local
+# (32 bytes aleatorios) y se escribe sin mostrarla. Si ya estaba, no se toca.
+$clave = 'Authentication:PlatformRecovery:HashKey'
+$lineasDestino = dotnet user-secrets list --project $Destino
+if ($lineasDestino | Where-Object { $_.StartsWith("$clave = ") }) {
+    Write-Host "Ya estaba: $clave"
+}
+else {
+    $bytes = New-Object byte[] 32
+    $generador = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $generador.GetBytes($bytes)
+    $generador.Dispose()
+    dotnet user-secrets set $clave ([Convert]::ToBase64String($bytes)) --project $Destino | Out-Null
+    [Array]::Clear($bytes, 0, $bytes.Length)
+    Write-Host "Generada: $clave (clave local nueva)"
+}
+Remove-Variable lineasDestino
 Write-Host "`n$copiadas de $($claves.Count) secretos copiados. Verificá con: ./scripts/secretos/verificar.ps1"
-Write-Host "Nota: Authentication:PlatformRecovery:HashKey es propia del multitenant (no está en ArquitecturaBase); cargala aparte en user-secrets antes de arrancar."

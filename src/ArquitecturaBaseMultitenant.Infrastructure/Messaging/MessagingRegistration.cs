@@ -18,6 +18,9 @@ internal static class MessagingRegistration
         services.AddSingleton<OutboxOrderingKeyHasher>();
         services.AddSingleton<OutboxMetrics>();
         services.AddSingleton<OutboxFairnessCursor>();
+        // .NET solo lee shutdownTimeoutSeconds en la raíz: la sección HostOptions de appsettings se enlaza acá, y el
+        // validador del outbox compara contra ese mismo apagado.
+        services.AddOptions<HostOptions>().BindConfiguration("HostOptions");
         services.AddSingleton<IValidateOptions<OutboxOptions>, OutboxOptionsValidator>();
         services.AddScoped<IOutboxDispatchStore, OutboxDispatchStore>();
         services.AddScoped<OutboxDeliveryProcessor>();
