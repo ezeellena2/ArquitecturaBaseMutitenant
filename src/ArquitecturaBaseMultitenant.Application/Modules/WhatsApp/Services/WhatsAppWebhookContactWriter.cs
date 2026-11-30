@@ -43,9 +43,7 @@ internal sealed class WhatsAppWebhookContactWriter(
             contact = WhatsAppContact.Create(PhoneNumber.Create(phone).Value, nowUtc);
             contacts.Add(contact);
         }
-        var owner = await lookup.FindMethodAsync(LoginMethodType.Phone, phone, ct);
-        owners[phone] = owner is { VerifiedAtUtc: not null } ? owner : null;
-        if (owners[phone] is { } verified) contact.Link(verified.MethodId, verified.UserId);
+        if (owners.GetValueOrDefault(phone) is { } verified) contact.Link(verified.MethodId, verified.UserId);
         else contact.Unlink();
         resolved.Add(phone, contact);
         return contact;
