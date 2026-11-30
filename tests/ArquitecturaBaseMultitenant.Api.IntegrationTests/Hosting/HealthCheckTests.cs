@@ -92,7 +92,7 @@ public sealed class HealthCheckTests(ApiFactory factory)
     [Fact]
     public async Task Readiness_returns_503_when_postgres_fails_and_liveness_stays_ok()
     {
-        const string SecretConnection = "Host=127.0.0.1;Port=1;Database=appdb;Username=mt_app;Password=super-secret-pg-pwd";
+        const string SecretConnection = "Host=127.0.0.1;Port=1;Database=health_probe;Username=mt_app;Password=super-secret-pg-pwd";
         await using var deadSource = NpgsqlDataSource.Create(SecretConnection);
 
         var directResult = await new PostgresHealthCheck(deadSource, TimeProvider.System).CheckHealthAsync(new HealthCheckContext(), Ct);
@@ -150,7 +150,7 @@ public sealed class HealthCheckTests(ApiFactory factory)
         try
         {
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
-            var hangingConnection = $"Host=127.0.0.1;Port={port};Database=appdb;Username=mt_app;Password=test;Timeout=30";
+            var hangingConnection = $"Host=127.0.0.1;Port={port};Database=health_probe;Username=mt_app;Password=test;Timeout=30";
             await using var host = factory.WithWebHostBuilder(builder =>
                 builder.ConfigureTestServices(services =>
                 {
