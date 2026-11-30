@@ -13,9 +13,9 @@ Las migraciones productivas viven solo en `src/ArquitecturaBaseMultitenant.Infra
    ```
 
    EF genera `<ts>_<Nombre>.cs`, `<ts>_<Nombre>.Designer.cs` y actualiza `ApplicationDbContextModelSnapshot.cs`. Los tres archivos van en el mismo commit. El argumento de EventLog evita que las advertencias de EF impidan usar la herramienta en Windows sin permisos sobre el registro de eventos.
-4. Revisá `Up` y `Down`: tablas, columnas, FKs, índices, nombres y esquemas. Cada tabla nueva de `tenant`, `public_site` o `engagement` llama, después de `CreateTable`, a `migrationBuilder.EnableTenantRls`, `EnablePublicRls` o `EnablePartiesRls`, respectivamente. `AuditEntries` además llama a `PreventUpdateDelete`. Para cada campo de un `SortMap` privado, creá el índice `(TenantId, campo, Id)`; para cada columna buscable, el índice GIN trigram sobre `f_unaccent(lower(col))`. Para cualquier cambio sobre tablas ya existentes, cumplí [Migraciones sin bloqueos sobre tablas existentes](#migraciones-sin-bloqueos-sobre-tablas-existentes).
+4. Revisá `Up` y `Down`: tablas, columnas, FKs, índices, nombres y esquemas. Cada tabla nueva de `tenant`, `public_site` o `engagement` llama, después de `CreateTable`, a `migrationBuilder.EnableTenantRls`, `EnablePublicRls` o `EnablePartiesRls`, respectivamente. `AuditEntries` además llama a `PreventUpdateDelete`. Para cada campo de un `SortMap` privado, creá el índice `(TenantId, campo, Id)`; para cada columna buscable, el índice GIN trigram sobre `f_unaccent(lower(col))`. Toda migración nueva cumple [Migraciones sin bloqueos](#migraciones-sin-bloqueos).
 
-   Un `Down` que perdería datos se niega antes de cualquier DDL: `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` y un `DO $$ … RAISE EXCEPTION …` si los hay, sin borrar ni transformar nada para pasar la guarda. En una tabla con RLS forzada, la guarda mira entre `NO FORCE ROW LEVEL SECURITY` y `FORCE ROW LEVEL SECURITY`, en la misma transacción: `mt_owner` corre la migración sin organización y no saltea la RLS, así que sin eso no vería ninguna fila (`InvitationWhatsAppConsent`). El SQL de toda migración va en una línea, sin `\r` (`MigrationSqlTests`). Su test va y vuelve: el Up, el Down sin datos y el Down que se niega con datos (`InvitationWhatsAppConsentMigrationTests`, `NotificationReadsMigrationTests`).
+   Un `Down` que perdería datos se niega antes de cualquier otro DDL, después del `SET LOCAL lock_timeout`: `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` y un `DO $$ … RAISE EXCEPTION …` si los hay, sin borrar ni transformar nada para pasar la guarda. En una tabla con RLS forzada, la guarda mira entre `NO FORCE ROW LEVEL SECURITY` y `FORCE ROW LEVEL SECURITY`, en la misma transacción: `mt_owner` corre la migración sin organización y no saltea la RLS, así que sin eso no vería ninguna fila (`InvitationWhatsAppConsent`). El SQL de toda migración va en una línea, sin `\r` (`MigrationSqlTests`). Su test va y vuelve: el Up, el Down sin datos y el Down que se niega con datos (`InvitationWhatsAppConsentMigrationTests`, `NotificationReadsMigrationTests`).
 5. Revisá el SQL completo antes de commitear:
 
    ```text
@@ -29,23 +29,29 @@ Las migraciones productivas viven solo en `src/ArquitecturaBaseMultitenant.Infra
 6. **Con `core.autocrlf`,** que Git para Windows trae prendido, el snapshot puede salir con `\r\n` escapado dentro de un CHECK. Volvelo a LF antes de commitear, y escribí cada CHECK en una sola línea: así no depende del fin de línea de quien genera la migración.
 7. **Lo que EF no modela va en SQL dentro de la migración generada,** con un comentario en la migración y otro en la configuración de la entidad. Por ejemplo, una clave única o foránea diferida, para guardar en un solo paso dos filas nuevas que se apuntan entre sí (las de los catálogos de la E12). EF no la ve, así que la migración que quita el módulo la suelta a mano en su `Up` y la recrea, también diferida, en su `Down`, y la guía de quitar el módulo lo nombra ([modulos](../rules/modulos.md)).
 
-## Migraciones sin bloqueos sobre tablas existentes
+## Migraciones sin bloqueos
 
-En producción hay varias copias de la Api atendiendo a la vez. Un DDL sobre una tabla que ya existe puede pedir un bloqueo fuerte (`ACCESS EXCLUSIVE` o `SHARE ROW EXCLUSIVE`): si una consulta o transacción abierta está leyendo esa tabla, el DDL espera detrás de ella y **enfila detrás de sí todas las lecturas y escrituras nuevas**, dejando colgadas las réplicas. Para toda migración posterior a `20261130012201` rigen tres reglas obligatorias, controladas automáticamente por `MigrationSqlTests`:
+En producción hay varias copias de la Api atendiendo a la vez. Un DDL sobre una tabla que ya existe puede pedir un bloqueo fuerte (`ACCESS EXCLUSIVE` o `SHARE ROW EXCLUSIVE`): si una consulta o transacción abierta está leyendo esa tabla, el DDL espera detrás de ella y **enfila detrás de sí todas las lecturas y escrituras nuevas**, dejando colgadas las réplicas. Para toda migración posterior a `20261129182125` (`WhatsAppChatIndexes`) rigen estas cinco reglas, y las controla `MigrationSqlTests`.
 
-1. **`SET LOCAL lock_timeout` en DDL transaccional sobre tablas existentes.**
-   Antes de cualquier operación transaccional sobre una tabla que no se creó en el mismo método (`AddColumn`, `DropColumn`, `AlterColumn`, `RenameColumn`, `RenameTable`, `DropTable` sobre una tabla previa, `AddUniqueConstraint`, `DropUniqueConstraint`, `DropForeignKey`, `DropCheckConstraint`, `AddPrimaryKey`, `DropPrimaryKey`, `ALTER TABLE`, `LOCK TABLE`, triggers o políticas), fijá un límite corto en la transacción:
+**La única excepción** es `20261130012201_FormCatalogItemValueType` (Tanda 15A): hace `DropForeignKey`, `AddColumn`, `AlterColumn`, `AddUniqueConstraint`, `CreateIndex`, `AddCheckConstraint` y `AddForeignKey` sobre tablas existentes, y queda exenta porque `FormCatalogItems` tiene tres días, la migración no salió a ningún ambiente y no hay producción, y corre entera en una transacción, con `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` de `FormCatalogs` y `FormCatalogItems`. No se toca. Una excepción nueva se anota acá y en `ExemptAfterCutoff` de `MigrationSqlTests`, con su motivo.
+
+1. **Lo que va fuera de transacción va antes, o aparte.** EF corre cada `Up` y cada `Down` en una transacción, pero antes de cada sentencia con `suppressTransaction: true` confirma la que venía y abre otra para lo que sigue. Si algo se corta después, lo anterior ya quedó confirmado y la migración sin anotar, y volver a correrla falla: un `AddColumn` y después un `CREATE INDEX CONCURRENTLY` que vence dan, al reintentar, `42701 column already exists`. Además, el `SET LOCAL lock_timeout` del primer tramo no llega a lo que sigue. EF lo avisa con `NonTransactionalMigrationOperationWarning`. Por eso, en un mismo método, **después de la primera sentencia en transacción no va ninguna con `suppressTransaction: true`**. Lo suprimido va:
+   - **solo, en una migración propia**, como `20261128210643_OutboxRotationIndex` y `20261129182125_WhatsAppChatIndexes`; o
+   - **como prefijo repetible, antes de la parte en transacción**: cada sentencia aguanta correr dos veces (`IF EXISTS` o `IF NOT EXISTS`, el par `DROP INDEX CONCURRENTLY IF EXISTS` + `CREATE INDEX CONCURRENTLY`, `VALIDATE CONSTRAINT`, `SET` y `RESET`). Si la parte en transacción se corta, no queda nada confirmado de ella ni anotado, y volver a correr el bundle repite el prefijo sin error y la intenta de nuevo entera.
+
+   Cada llamada con `suppressTransaction: true` lleva **una sola sentencia**: Npgsql corre varias juntas en una transacción implícita, y con `CONCURRENTLY` fallan con `25001`. Para acotar la espera fuera de transacción, `SET lock_timeout = '5s';` y `RESET lock_timeout;` van en llamadas suprimidas aparte, dentro del prefijo.
+
+2. **`SET LOCAL lock_timeout` primero.** La parte en transacción de cada `Up` y cada `Down` que tenga DDL empieza con:
 
    ```csharp
    migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
    ```
 
-   Nunca fijes `'0'` ni lo coloques después del primer DDL sobre la tabla existente.
-   - **Fuera de transacción (`suppressTransaction: true`):** `SET LOCAL` solo aplica dentro de un bloque `BEGIN ... COMMIT` (en autocommit PostgreSQL lo descarta con una advertencia). No pongas `SET LOCAL` en sentencias con `suppressTransaction: true`. Además, en Npgsql cada llamada con `suppressTransaction: true` debe contener **una única sentencia SQL** (varias sentencias separadas por `;` crean una transacción implícita y fallan con `25001: CREATE INDEX CONCURRENTLY cannot run inside a transaction block`). Si necesitás acotar la espera en una sentencia fuera de transacción, ejecutá `SET lock_timeout = '5s';` y `RESET lock_timeout;` en llamadas `Sql(..., suppressTransaction: true)` separadas, o apoyate en el reintento seguro del bundle si vence `55P03 lock_not_available`.
+   Vale también para una tabla nueva: `CREATE TABLE … REFERENCES platform."Tenants"` toma `SHARE ROW EXCLUSIVE` sobre la tabla referida. El límite es positivo y de 30 s como mucho: nunca `'0'`, nunca después de otra sentencia y nunca con `suppressTransaction: true`, porque fuera de una transacción PostgreSQL lo descarta. Si vence (`55P03 lock_not_available`), la transacción se deshace entera y volver a correr el bundle la retoma.
 
-2. **Índices sobre tablas ya existentes con `CONCURRENTLY` (`suppressTransaction: true`).**
-   Está prohibido usar `migrationBuilder.CreateIndex(...)` o `migrationBuilder.DropIndex(...)` (o `CREATE INDEX` / `DROP INDEX` en `Sql`) sobre tablas que no se crean (`CreateTable`) o eliminan (`DropTable`) dentro del mismo método (`Up`/`Down`). Copiá el patrón de `20261128210643_OutboxRotationIndex.cs` y `20261129182125_WhatsAppChatIndexes.cs`:
-   - **Crear o reemplazar un índice:** primero `DROP INDEX CONCURRENTLY IF EXISTS`, luego `CREATE INDEX CONCURRENTLY`, cada uno en su propia llamada con `suppressTransaction: true`:
+3. **Índices sobre tablas ya existentes con `CONCURRENTLY` (`suppressTransaction: true`).**
+   Está prohibido usar `migrationBuilder.CreateIndex(...)` o `migrationBuilder.DropIndex(...)` (o `CREATE INDEX` / `DROP INDEX` en `Sql`, o la anotación `Npgsql:CreatedConcurrently`) sobre tablas que no se crean (`CreateTable`) o eliminan (`DropTable`) dentro del mismo método (`Up`/`Down`). Copiá el patrón de `20261128210643_OutboxRotationIndex.cs` y `20261129182125_WhatsAppChatIndexes.cs`:
+   - **Crear o reemplazar un índice:** primero `DROP INDEX CONCURRENTLY IF EXISTS`, luego `CREATE INDEX CONCURRENTLY`, cada uno en su propia llamada con `suppressTransaction: true`, solos en la migración o como prefijo:
 
      ```csharp
      migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS esquema."IX_Tabla_Nombre";""", suppressTransaction: true);
@@ -58,11 +64,12 @@ En producción hay varias copias de la Api atendiendo a la vez. Un DDL sobre una
      migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS esquema."IX_Tabla_Nombre";""", suppressTransaction: true);
      ```
 
-   El `DROP INDEX CONCURRENTLY IF EXISTS` previo vuelve idempotente el reintento si un corte o timeout dejó el índice inválido (`indisvalid = false`) sin anotar la migración (`OutboxMigrationTests`, `WhatsAppIndexQueryPlanTests`). La configuración EF y el snapshot conservan el índice para que `has-pending-model-changes` / `MigrationsTests` sigan en verde. *(Tip para restricciones `UNIQUE` sobre tablas grandes: creá primero el índice `CREATE UNIQUE INDEX CONCURRENTLY` y adjuntalo con `ADD CONSTRAINT ... UNIQUE USING INDEX` bajo `SET LOCAL lock_timeout = '5s'`.)*
+   El `DROP INDEX CONCURRENTLY IF EXISTS` previo vuelve repetible el `CREATE` si un corte o un timeout dejó el índice inválido (`indisvalid = false`) sin anotar la migración (`OutboxMigrationTests`, `WhatsAppIndexQueryPlanTests`). La configuración EF y el snapshot conservan el índice para que `has-pending-model-changes` / `MigrationsTests` sigan en verde.
+   - **Una restricción `UNIQUE` sobre una tabla existente** se arma sobre un índice, nunca con `AddUniqueConstraint`, que construye el índice con la tabla tomada. El `DROP INDEX CONCURRENTLY IF EXISTS` + `CREATE UNIQUE INDEX CONCURRENTLY` va en el prefijo suprimido o en una migración anterior, y `ALTER TABLE esquema."Tabla" ADD CONSTRAINT "AK_…" UNIQUE USING INDEX "IX_…";`, en la parte en transacción, después del `SET LOCAL lock_timeout`. Si esa parte se corta, el reintento borra el índice, que todavía no es de ninguna restricción, y lo vuelve a crear.
 
-3. **Claves foráneas y `CHECK` sobre tablas ya existentes en dos pasos (`NOT VALID` + `VALIDATE CONSTRAINT`).**
+4. **Claves foráneas y `CHECK` sobre tablas ya existentes en dos migraciones (`NOT VALID` y después `VALIDATE CONSTRAINT`).**
    Está prohibido usar `migrationBuilder.AddForeignKey(...)` o `migrationBuilder.AddCheckConstraint(...)` (o `ADD CONSTRAINT ... FOREIGN KEY / CHECK` directo sin `NOT VALID`) sobre tablas ya existentes, porque escanean toda la tabla reteniendo `ACCESS EXCLUSIVE` / `SHARE ROW EXCLUSIVE`. En su lugar:
-   - **Paso 1 (dentro de la transacción, con `SET LOCAL lock_timeout = '5s'`):** agregá la restricción con `NOT VALID`. Toma el bloqueo un instante sin recorrer filas viejas y empieza a validar toda escritura nueva de inmediato:
+   - **En una migración, en la parte en transacción, después del `SET LOCAL lock_timeout`:** agregá la restricción con `NOT VALID`. Toma el bloqueo un instante sin recorrer filas viejas y empieza a validar toda escritura nueva de inmediato:
 
      ```csharp
      migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
@@ -70,11 +77,15 @@ En producción hay varias copias de la Api atendiendo a la vez. Un DDL sobre una
      ```
 
      (Para una clave foránea: `ALTER TABLE esquema."Hija" ADD CONSTRAINT "FK_..." FOREIGN KEY (...) REFERENCES esquema."Padre" (...) ON DELETE ... NOT VALID;`).
-   - **Paso 2 (fuera de transacción para liberar el bloqueo fuerte antes del escaneo):** validá las filas existentes con `VALIDATE CONSTRAINT`, que toma solo `SHARE UPDATE EXCLUSIVE` y no bloquea lecturas ni escrituras:
+   - **En una migración posterior, que puede salir en el mismo despliegue:** validá las filas existentes con `VALIDATE CONSTRAINT` y `suppressTransaction: true`, solo o como prefijo. Toma solo `SHARE UPDATE EXCLUSIVE`, que no frena lecturas ni escrituras, y validar dos veces no hace nada:
 
      ```csharp
      migrationBuilder.Sql("""ALTER TABLE esquema."Tabla" VALIDATE CONSTRAINT "CK_Tabla_Regla";""", suppressTransaction: true);
      ```
+
+   Nunca en la misma migración: en la misma transacción, el `VALIDATE` recorre la tabla con el bloqueo fuerte del `ADD` tomado, y suprimido después del `ADD` es la mezcla de la regla 1. El control junta las migraciones: cada `NOT VALID` de un `Up` necesita su `VALIDATE CONSTRAINT` en el `Up` de una migración con un timestamp mayor. Un `Down` que vuelve a poner una restricción la deja `NOT VALID`: frena lo que se escriba desde ahí, y validarla va aparte.
+
+5. **El control tiene que poder leerla.** El SQL va en literales o constantes (`const`, y sumas o interpolaciones de constantes). Es violación un `Sql` con un string armado al correr o devuelto por un helper, un `suppressTransaction` que no sea `true` o `false` literal, y el builder dentro de un `if`, un `for`, una lambda o una variable: cada operación va en su propia sentencia, de arriba abajo. Un método de extensión del builder, o un helper que recibe `migrationBuilder`, cuenta como DDL en transacción: pide el `SET LOCAL lock_timeout` antes y nada suprimido después. La lista blanca son los helpers de RLS (`EnableTenantRls`, `EnablePublicRls`, `EnablePartiesRls` y `PreventUpdateDelete`), con el esquema y la tabla legibles, después del `CreateTable` de esa tabla.
 
 ## Convivencia de versiones
 
@@ -93,7 +104,7 @@ Lo comprobará `MigrationCoexistenceTests` (E10) en cada migración posterior a 
 
 En Development, `DatabaseBootstrapExtensions` prepara la base ICU `es-AR` y aplica las migraciones con `appdb-admin` antes del seed. En los demás ambientes, el despliegue aplica un migration bundle con el rol administrador antes de iniciar la Api. El runtime usa `mt_app` y nunca aplica migraciones.
 
-El bundle espera cada sentencia lo que diga el `Command Timeout` de su conexión, y sin él, los 30 s por defecto de Npgsql. Una migración con `CREATE INDEX CONCURRENTLY` sobre una tabla grande, como `OutboxRotationIndex` sobre `platform.OutboxMessages`, puede pasarlos: esa migración, y cada una que use `CONCURRENTLY`, pide un `Command Timeout` alto en la conexión del bundle (`--connection`), por ejemplo `Command Timeout=0`, que no corta. Si igual se corta, el índice queda inválido y la migración sin anotar, y volver a correr el bundle la termina (`OutboxMigrationTests`).
+El bundle espera cada sentencia lo que diga el `Command Timeout` de su conexión, y sin él, los 30 s por defecto de Npgsql. Una migración con `CREATE INDEX CONCURRENTLY` sobre una tabla grande, como `OutboxRotationIndex` sobre `platform.OutboxMessages`, puede pasarlos: esa migración, y cada una que use `CONCURRENTLY`, pide un `Command Timeout` alto en la conexión del bundle (`--connection`), por ejemplo `Command Timeout=0`, que no corta. Si igual se corta, el índice queda inválido y la migración sin anotar. Como lo suprimido va solo o como prefijo repetible ([regla 1](#migraciones-sin-bloqueos)), volver a correr el bundle suelta el índice inválido y la termina (`OutboxMigrationTests`). Una migración que mezcla no se termina así: lo confirmado antes del corte se revierte a mano.
 
 La migración inicial crea los cinco esquemas, `unaccent`, `pg_trgm`, `public.f_unaccent`, las funciones de triggers, grants para `mt_app`, las once tablas de referencia, `platform.IdempotencyKeys` y `tenant.AuditEntries`. Las tablas `Widget`, `Poster` y `Deal` de aislamiento viven únicamente en el proyecto de tests: `IsolationSchema.ApplyAsync` las crea después de aplicar las migraciones reales.
 

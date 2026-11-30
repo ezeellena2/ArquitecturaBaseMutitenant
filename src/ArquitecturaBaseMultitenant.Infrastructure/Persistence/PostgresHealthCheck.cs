@@ -4,9 +4,10 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
 /// <summary>
-/// Readiness de PostgreSQL (<c>SELECT 1</c> con timeout corto de 2 s). Nunca expone cadenas ni errores técnicos.
+/// Readiness de PostgreSQL (<c>SELECT 1</c> con timeout corto de 2 s, que cuenta el <see cref="TimeProvider"/> y corta
+/// aunque la conexión quede colgada). Nunca expone cadenas ni errores técnicos.
 /// </summary>
-internal sealed class PostgresHealthCheck(NpgsqlDataSource dataSource) : IHealthCheck
+internal sealed class PostgresHealthCheck(NpgsqlDataSource dataSource, TimeProvider timeProvider) : IHealthCheck
 {
     internal const string Name = "database";
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(2);
@@ -17,8 +18,8 @@ internal sealed class PostgresHealthCheck(NpgsqlDataSource dataSource) : IHealth
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        linked.CancelAfter(ProbeTimeout);
+        using var timeout = new CancellationTokenSource(ProbeTimeout, timeProvider);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 
         var probeTask = ProbeAsync(linked.Token);
         try

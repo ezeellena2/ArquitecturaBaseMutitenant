@@ -185,10 +185,14 @@ internal static class PersistenceRegistration
         services.AddScoped<LegalDocumentSeeder>();
         services.AddReferenceCatalogs();
 
+        // El pool propio del chequeo de la base (PostgresHealthCheck), de una conexión: /health comparte una sola
+        // actualización por copia, así que el sondeo nunca pide dos a la vez, y cada copia suma como mucho una conexión
+        // a las del pool de EF.
         var appDbConnectionString = configuration.GetConnectionString("appdb");
         if (!string.IsNullOrWhiteSpace(appDbConnectionString))
         {
-            services.TryAddSingleton(_ => NpgsqlDataSource.Create(appDbConnectionString));
+            services.TryAddSingleton(_ => NpgsqlDataSource.Create(
+                new NpgsqlConnectionStringBuilder(appDbConnectionString) { MaxPoolSize = 1 }));
         }
 
         services.AddHealthChecks()

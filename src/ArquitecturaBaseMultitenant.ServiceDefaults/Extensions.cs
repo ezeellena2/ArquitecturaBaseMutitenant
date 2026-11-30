@@ -124,7 +124,8 @@ public static class Extensions
         ArgumentNullException.ThrowIfNull(app);
 
         // Readiness: corre todos los checks registrados (base de datos, caché y módulos). El resultado HTTP de
-        // /health se guarda 2 s por instancia del host (backend.md §17), sin cachear HealthCheckService directo.
+        // /health se guarda 2 s por instancia del host (backend.md §17), sin cachear HealthCheckService directo, y la
+        // actualización que comparten los sondeos tiene un tope de 5 s.
         var timeProvider = app.Services.GetService<TimeProvider>() ?? TimeProvider.System;
         var readinessCache = new ReadinessEndpointCache(timeProvider);
         var stoppingToken = app.Lifetime.ApplicationStopping;
@@ -156,6 +157,11 @@ public static class Extensions
     private sealed class ReadinessEndpointCache(TimeProvider timeProvider)
     {
         private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(2);
+
+        // Tope de la actualización compartida, que esperan todos los sondeos: un check que no responde (el anillo de la IA
+        // con la base caída tarda de 15 a 30 s) no los deja colgados, y la copia sale del tráfico. Mayor que los 2 s del
+        // sondeo de la base, para que ese responda solo con su resultado.
+        private static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(5);
         private readonly Lock _gate = new();
         private CachedReadiness? _cached;
         private Task<CachedReadiness>? _inFlight;
@@ -189,8 +195,8 @@ public static class Extensions
         {
             try
             {
-                var report = await healthChecks.CheckHealthAsync(shutdownToken).ConfigureAwait(false);
-                var updated = new CachedReadiness(report.Status, timeProvider.GetTimestamp());
+                var status = await CheckWithinTimeoutAsync(healthChecks, shutdownToken).ConfigureAwait(false);
+                var updated = new CachedReadiness(status, timeProvider.GetTimestamp());
                 lock (_gate)
                 {
                     _cached = updated;
@@ -207,6 +213,29 @@ public static class Extensions
                 }
 
                 throw;
+            }
+        }
+
+        // Pasado el tope responde Unhealthy y lo guarda como cualquier resultado; los checks que siguen corriendo reciben
+        // la cancelación y terminan solos. El apagado de la app sí se propaga.
+        private async Task<HealthStatus> CheckWithinTimeoutAsync(HealthCheckService healthChecks, CancellationToken shutdownToken)
+        {
+            using var timeout = new CancellationTokenSource(RefreshTimeout, timeProvider);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(shutdownToken, timeout.Token);
+            var check = healthChecks.CheckHealthAsync(linked.Token);
+            try
+            {
+                var report = await check.WaitAsync(linked.Token).ConfigureAwait(false);
+                return report.Status;
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested && !shutdownToken.IsCancellationRequested)
+            {
+                _ = check.ContinueWith(
+                    static abandoned => _ = abandoned.Exception,
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                return HealthStatus.Unhealthy;
             }
         }
 
