@@ -1,6 +1,8 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
@@ -58,6 +60,46 @@ public sealed class OutboxOptionsValidatorTests
         Assert.True(result.Failed);
         Assert.Contains("Channels:email:MaxAttempts", result.FailureMessage, StringComparison.Ordinal);
         Assert.Contains("Channels:email:DeliveryTimeoutSeconds", result.FailureMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Api_appsettings_shutdown_timeout_and_outbox_options_pass_validation_in_production()
+    {
+        var apiDirectory = Path.Combine(FindRepositoryRoot(), "src", "ArquitecturaBaseMultitenant.Api");
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Production,
+            ContentRootPath = apiDirectory,
+        });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddJsonFile(Path.Combine(apiDirectory, "appsettings.json"), optional: false);
+        builder.Services.AddOptions<OutboxOptions>()
+            .BindConfiguration(OutboxOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<OutboxOptions>, OutboxOptionsValidator>();
+
+        Assert.Equal("00:00:30", builder.Configuration["HostOptions:ShutdownTimeout"]);
+
+        using var host = builder.Build();
+        var hostOptions = host.Services.GetRequiredService<IOptions<HostOptions>>().Value;
+        Assert.Equal(TimeSpan.FromSeconds(30), hostOptions.ShutdownTimeout);
+
+        var outboxOptions = host.Services.GetRequiredService<IOptions<OutboxOptions>>().Value;
+        var result = new OutboxOptionsValidator(Options.Create(hostOptions)).Validate(null, outboxOptions);
+        Assert.True(result.Succeeded, result.FailureMessage);
+        host.Services.GetRequiredService<IStartupValidator>().Validate();
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "ArquitecturaBaseMultitenant.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new DirectoryNotFoundException("Repository root was not found.");
     }
 
     private static OutboxOptions Bind(Dictionary<string, string?> values)
