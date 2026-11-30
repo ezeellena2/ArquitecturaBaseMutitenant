@@ -414,6 +414,7 @@ public sealed partial class MigrationSqlTests
     [InlineData("""migrationBuilder.Sql("SET lock_timeout = '5s'; ALTER TABLE tenant.\"Orders\" VALIDATE CONSTRAINT \"CK_Orders_Old\";", suppressTransaction: true);""", "única sentencia")]
     [InlineData("""migrationBuilder.Sql("ALTER TABLE IF EXISTS tenant.\"Orders\" ADD COLUMN \"Tag\" text;", suppressTransaction: true); migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddColumn<string>("Scope", "Orders", schema: "tenant");""", "repetible")]
     [InlineData("""migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD COLUMN IF NOT EXISTS \"Tag\" text, ADD COLUMN \"Note\" text;", suppressTransaction: true); migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddColumn<string>("Scope", "Orders", schema: "tenant");""", "repetible")]
+    [InlineData("""migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"IX_Orders_Tag\";", suppressTransaction: true); migrationBuilder.Sql("CREATE UNIQUE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");", suppressTransaction: true); migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddColumn<string>("Scope", "Orders", schema: "tenant");""", "índice único")]
     public void Safety_validator_keeps_suppressed_statements_before_the_transaction_and_repeatable(string upBody, string expectedFragment)
     {
         var violations = FindSafetyViolations("20261201000000_MixedTransaction.cs", MigrationWithUp(upBody));
@@ -434,6 +435,18 @@ public sealed partial class MigrationSqlTests
         var source = MigrationWithUp($$"""{{prefix}} migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.AddColumn<string>("Scope", "Orders", schema: "tenant");""");
 
         Assert.Empty(FindSafetyViolations("20261201000000_RepeatablePrefix.cs", source));
+    }
+
+    /// <summary>
+    /// El índice único va solo, en su propia migración (migracion.md, punto 3): así ningún reintento de una parte en
+    /// transacción lo borra cuando ya es válido.
+    /// </summary>
+    [Fact]
+    public void Safety_validator_accepts_a_unique_index_alone_in_its_migration()
+    {
+        var source = MigrationWithUp("""migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"IX_Orders_Tag\";", suppressTransaction: true); migrationBuilder.Sql("CREATE UNIQUE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");", suppressTransaction: true);""");
+
+        Assert.Empty(FindSafetyViolations("20261201000000_UniqueIndexAlone.cs", source));
     }
 
     /// <summary>
@@ -857,7 +870,8 @@ public sealed partial class MigrationSqlTests
         {
             InspectIndexSql(scan, statement, suppressed);
             InspectConstraintSql(scan, statement, suppressed);
-            scan.Add(Shorten(statement), suppressed, ReadStatementKind(scan, statement, suppressed), IsRepeatable(statement));
+            scan.Add(Shorten(statement), suppressed, ReadStatementKind(scan, statement, suppressed), IsRepeatable(statement),
+                UniqueIndexBuild().IsMatch(statement));
         }
     }
 
@@ -1423,7 +1437,7 @@ public sealed partial class MigrationSqlTests
         Data,
     }
 
-    private sealed record Step(string Label, bool Suppressed, StepKind Kind, bool Repeatable);
+    private sealed record Step(string Label, bool Suppressed, StepKind Kind, bool Repeatable, bool UniqueIndexBuild);
 
     /// <summary>Lo que el guardia leyó de un <c>Up</c> o un <c>Down</c>, en orden, y las reglas que dependen de ese orden.</summary>
     private sealed class MethodScan(
@@ -1448,8 +1462,8 @@ public sealed partial class MigrationSqlTests
 
         public void Violation(string message) => violations.Add($"{fileName} ({methodName}): {message}");
 
-        public void Add(string label, bool suppressed, StepKind kind, bool repeatable = false) =>
-            _steps.Add(new Step(label, suppressed, kind, repeatable));
+        public void Add(string label, bool suppressed, StepKind kind, bool repeatable = false, bool uniqueIndexBuild = false) =>
+            _steps.Add(new Step(label, suppressed, kind, repeatable, uniqueIndexBuild));
 
         /// <summary>
         /// Lo suprimido va antes de la primera sentencia en transacción y es repetible si el método tiene algo más; cada
@@ -1459,6 +1473,7 @@ public sealed partial class MigrationSqlTests
         {
             Step? firstTransactional = null;
             var mixed = false;
+            var hasTransactional = _steps.Exists(step => !step.Suppressed);
             var segment = new List<Step>();
             foreach (var step in _steps)
             {
@@ -1475,6 +1490,11 @@ public sealed partial class MigrationSqlTests
                 {
                     mixed = true;
                     Violation($"'{step.Label}' va con suppressTransaction: true después de '{firstTransactional.Label}', que corre en transacción: EF confirma esa transacción antes de la sentencia suprimida y abre otra para lo que sigue, así que si algo se corta la migración queda a medias, sin anotar, y no se puede volver a correr (NonTransactionalMigrationOperationWarning). Lo suprimido va solo, en su propia migración, o como prefijo repetible antes de la parte en transacción.");
+                }
+
+                if (step.UniqueIndexBuild && hasTransactional)
+                {
+                    Violation($"'{step.Label}' construye un índice único fuera de transacción en una migración que tiene parte en transacción: si esa parte se corta, el reintento borra con su DROP INDEX CONCURRENTLY IF EXISTS un índice único que ya era válido, y un duplicado que entre en ese momento impide volver a crearlo. El índice único va solo, en su propia migración (migracion.md, punto 3).");
                 }
 
                 if (!step.Repeatable && _steps.Count > 1)
@@ -1527,6 +1547,10 @@ public sealed partial class MigrationSqlTests
     // Lo que cambia lock_timeout fuera del SET LOCAL válido: SET, SET SESSION, RESET, set_config o RESET ALL.
     [GeneratedRegex(@"\block_timeout\b|^RESET\s+ALL\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LockTimeoutChange();
+
+    // Un índice único: va solo en su migración, nunca como prefijo de una parte en transacción (CheckOrder).
+    [GeneratedRegex(@"^CREATE\s+UNIQUE\s+INDEX\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UniqueIndexBuild();
 
     // Las operaciones repetibles fuera de ALTER TABLE, que se lee por acción (IsRepeatable).
     [GeneratedRegex(@"^(?:SET|RESET)\b|^CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\b|^(?:CREATE|DROP)\s+(?:\w+\s+){1,3}?IF\s+(?:NOT\s+)?EXISTS\b|^ALTER\s+TYPE\s+\S+\s+ADD\s+VALUE\s+IF\s+NOT\s+EXISTS\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
