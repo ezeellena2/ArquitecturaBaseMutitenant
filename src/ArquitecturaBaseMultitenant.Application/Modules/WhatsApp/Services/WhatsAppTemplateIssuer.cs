@@ -17,9 +17,7 @@ internal sealed class WhatsAppTemplateIssuer(IWhatsAppChannelReader channels, IW
     {
         var accounts = await channels.ListTemplateAccountsAsync(platform, ct);
         if (accounts.Count == 0) return WhatsAppErrors.TemplateNumberRequired;
-        var submission = new WhatsAppTemplateSubmission(template.MetaName, template.MetaLanguage, template.Category, template.Body,
-            [.. template.Variables.Select(variable => variable.Example)],
-            template.SendsUnsubscribeButton ? WhatsAppTexts.Get("Template.Unsubscribe.Button", template.Language) : null);
+        var submission = Submission(template);
         var issued = new List<WhatsAppIssuedTemplate>();
         Error? first = null;
         foreach (var account in accounts)
@@ -40,6 +38,19 @@ internal sealed class WhatsAppTemplateIssuer(IWhatsAppChannelReader channels, IW
             _ = await client.DeleteAsync(account.WabaId, protector.Unprotect(account.ChannelId, account.EncryptedToken), metaName, ct);
         return [.. accounts.Select(account => account.WabaId)];
     }
+
+    internal static WhatsAppTemplateSubmission Submission(WhatsAppTemplateBase template) =>
+        Submission(template.MetaName, template.MetaLanguage, template.Category, template.Language, template.Body,
+            template.Variables, template.SendsUnsubscribeButton);
+
+    internal static WhatsAppTemplateSubmission Submission(WhatsAppTemplateRow template) =>
+        Submission(template.MetaName, template.MetaLanguage, template.Category, template.Language, template.Body,
+            template.Variables, template.HasUnsubscribeButton);
+
+    private static WhatsAppTemplateSubmission Submission(string metaName, string metaLanguage, WhatsAppTemplateCategory category,
+        string language, string body, IEnumerable<WhatsAppTemplateVariable> variables, bool sendsUnsubscribeButton) =>
+        new(metaName, metaLanguage, category, body, [.. variables.Select(variable => variable.Example)],
+            sendsUnsubscribeButton ? WhatsAppTexts.Get("Template.Unsubscribe.Button", language) : null);
 }
 
 internal sealed record WhatsAppIssuedTemplate(string WabaId, WhatsAppMetaTemplate Meta);

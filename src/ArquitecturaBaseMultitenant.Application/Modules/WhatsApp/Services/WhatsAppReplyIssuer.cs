@@ -23,17 +23,12 @@ internal sealed class WhatsAppReplyIssuer(IWhatsAppChannelRepository channels, I
 {
     internal async Task<Result<Guid>> IssueAsync(WhatsAppChatBase chat, string text, CancellationToken ct)
     {
-        if (await channels.GetAsync(chat.ChannelId, ct) is not { IsDisconnected: false } channel) return WhatsAppErrors.ConversationReadOnly;
+        var channel = await channels.GetAsync(chat.ChannelId, ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (chat.WindowOpenUntilUtc is not { } expiresAtUtc || expiresAtUtc <= nowUtc) return WhatsAppErrors.ConversationWindowClosed;
-        if (channel.Status == WhatsAppNumberStatus.PaymentMissing)
-        {
-            var month = WhatsAppChannel.UsageMonth(zones.ConvertToLocal(nowUtc, channel.UsageTimeZoneId));
-            if ((await channels.GetUsageAsync(channel.Id, month, ct))?.ServiceDelivered >= WhatsAppFeature.FreeServiceMessagesPerMonth)
-                return WhatsAppErrors.ConversationPaymentRequired;
-        }
-        var message = new WhatsAppOutboundMessage(channel.PhoneNumberId, chat.WaId, string.Empty, string.Empty, [], Body: text,
-            ReplyExpiresAtUtc: expiresAtUtc, ChannelId: channel.Id);
+        var allowed = await WhatsAppServiceReplyPolicy.VerifyAsync(channel, chat.WindowOpenUntilUtc, nowUtc, channels, zones, ct);
+        if (allowed.IsFailure) return allowed.Error;
+        var message = new WhatsAppOutboundMessage(channel!.PhoneNumberId, chat.WaId, string.Empty, string.Empty, [], Body: text,
+            ReplyExpiresAtUtc: allowed.Value, ChannelId: channel.Id);
         return outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply));
     }
 

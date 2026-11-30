@@ -32,6 +32,18 @@ public static class TextNormalizer
         return cleaned.Length == 0 ? null : cleaned;
     }
 
+    /// <summary>Corta en <paramref name="maxLength"/> unidades UTF-16 sin partir un carácter de dos mitades (un emoji, por ejemplo).</summary>
+    public static string? Truncate(string? text, int maxLength)
+    {
+        if (text is null || text.Length <= maxLength)
+        {
+            return text;
+        }
+
+        var length = char.IsHighSurrogate(text[maxLength - 1]) ? maxLength - 1 : maxLength;
+        return text[..length];
+    }
+
     public static string? CleanName(string? text)
     {
         var cleaned = Clean(text);

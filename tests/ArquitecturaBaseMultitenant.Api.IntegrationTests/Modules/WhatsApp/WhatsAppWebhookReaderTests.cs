@@ -143,4 +143,73 @@ public sealed class WhatsAppWebhookReaderTests
             }
         });
     }
+
+    [Fact]
+    public void Media_captions_are_cleaned_and_truncated_while_emoji_reactions_are_ignored()
+    {
+        var logger = new FakeLogger<WhatsAppWebhookReader>();
+        var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), logger);
+        var longCaption = new string('x', WhatsAppTextLimits.MessageText + 50);
+        // El tope cae en medio de «👍»: el corte no deja su primera mitad sola.
+        var emojiAtLimit = new string('x', WhatsAppTextLimits.MessageText - 1) + "👍";
+        var body = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[]
+            {
+                new
+                {
+                    changes = new object[]
+                    {
+                        new
+                        {
+                            field = "messages",
+                            value = new
+                            {
+                                metadata = new { phone_number_id = "pn-media" },
+                                messages = new object[]
+                                {
+                                    new { id = "wamid.img.caption", from = "5491134567890", timestamp = "1791400010", type = "image", image = new { id = "media-1", caption = "  Este es el comprobante\u200B  " } },
+                                    new { id = "wamid.doc.caption", from = "5491134567890", timestamp = "1791400011", type = "document", document = new { id = "media-2", caption = longCaption } },
+                                    new { id = "wamid.vid.blank", from = "5491134567890", timestamp = "1791400012", type = "video", video = new { id = "media-3", caption = "   " } },
+                                    new { id = "wamid.aud.ignored", from = "5491134567890", timestamp = "1791400013", type = "audio", audio = new { id = "media-4", caption = "no aplica" } },
+                                    new { id = "wamid.reaction", from = "5491134567890", timestamp = "1791400014", type = "reaction", reaction = new { message_id = "wamid.prev", emoji = "👍" } },
+                                    new { id = "wamid.doc.emoji", from = "5491134567890", timestamp = "1791400017", type = "document", document = new { id = "media-6", caption = emojiAtLimit } },
+                                },
+                            },
+                        },
+                        new
+                        {
+                            field = "smb_message_echoes",
+                            value = new
+                            {
+                                metadata = new { phone_number_id = "pn-media" },
+                                message_echoes = new object[]
+                                {
+                                    new { id = "wamid.echo.video", from = "5491100000000", to = "5491134567890", timestamp = "1791400015", type = "video", video = new { id = "media-5", caption = "  Muestra del producto  " } },
+                                    new { id = "wamid.echo.reaction", from = "5491100000000", to = "5491134567890", timestamp = "1791400016", type = "reaction", reaction = new { message_id = "wamid.img.caption", emoji = "❤️" } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        var result = reader.Read(Encoding.UTF8.GetBytes(body));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(5, result.Value.Messages.Count);
+        Assert.DoesNotContain(result.Value.Messages, message => message.Wamid == "wamid.reaction");
+        Assert.Equal(("image", "Este es el comprobante", WhatsAppMessageKind.Unsupported),
+            (result.Value.Messages[0].ContentType, result.Value.Messages[0].Text, result.Value.Messages[0].Kind));
+        Assert.Equal(("document", WhatsAppTextLimits.MessageText),
+            (result.Value.Messages[1].ContentType, result.Value.Messages[1].Text?.Length));
+        Assert.Equal(("video", (string?)null), (result.Value.Messages[2].ContentType, result.Value.Messages[2].Text));
+        Assert.Equal(("audio", (string?)null), (result.Value.Messages[3].ContentType, result.Value.Messages[3].Text));
+        Assert.Equal(new string('x', WhatsAppTextLimits.MessageText - 1), result.Value.Messages[4].Text);
+        var echo = Assert.Single(result.Value.MessageEchoes);
+        Assert.Equal(("wamid.echo.video", "video", "Muestra del producto"), (echo.Wamid, echo.ContentType, echo.Text));
+        Assert.Empty(logger.Collector.GetSnapshot());
+    }
 }

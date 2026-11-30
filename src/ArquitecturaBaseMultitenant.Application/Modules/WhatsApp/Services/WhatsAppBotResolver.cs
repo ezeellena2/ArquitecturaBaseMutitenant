@@ -27,6 +27,9 @@ internal sealed class WhatsAppBotResolver(ITenantSettingsReader settings, ICultu
         return bot;
     }
 
+    internal async Task<CultureProfile> OrganizationCultureAsync(CancellationToken ct) =>
+        await new CultureProfiles(cultures).LoadAsync((await settings.FindCurrentAsync(ct))?.DefaultCulture, ct);
+
     internal async Task<PlatformWhatsAppBot> PlatformAsync(CancellationToken ct)
     {
         var profile = await new CultureProfiles(cultures).LoadAsync(null, ct);
