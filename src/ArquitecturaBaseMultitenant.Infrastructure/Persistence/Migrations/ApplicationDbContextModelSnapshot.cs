@@ -182,11 +182,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Month")
-                        .IsUnique()
-                        .HasDatabaseName("IX_AssistantBudgetMonths_Personal_Month")
-                        .HasFilter("\"Scope\" = 'Personal'");
-
                     b.HasIndex("TimeZoneId");
 
                     b.HasIndex("OrganizationId", "Month")

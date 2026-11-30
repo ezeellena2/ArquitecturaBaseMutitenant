@@ -39,7 +39,10 @@ internal sealed class AssistantBudgetAlertNoticeBuilder(ITenantAdminReader owner
         if (recipients.Count == 0) return [];
         var month = await finance.GetMonthAsync(alert.MonthId, ct)
             ?? throw new InvalidOperationException("The budget alert has no month.");
-        var isPersonal = alert.Scope == AssistantBudgetScope.Personal || alert.OrganizationId == Guid.Empty;
+        // El mes manda: con dos versiones a la vez, la vieja cierra un turno Personal que admitió la nueva y anota el aviso
+        // como de la organización del espacio personal, sin el alcance que no conoce (ADR 0060).
+        var isPersonal = month.Scope == AssistantBudgetScope.Personal || alert.Scope == AssistantBudgetScope.Personal;
+        var scope = isPersonal ? AssistantBudgetScope.Personal : AssistantBudgetScope.Business;
         var organizationName = string.Empty;
         if (!isPersonal)
         {
@@ -53,6 +56,6 @@ internal sealed class AssistantBudgetAlertNoticeBuilder(ITenantAdminReader owner
         return [.. recipients.Select(recipient => (recipient.UserId, new AssistantBudgetAlertNotice(recipient.Address, recipient.Name,
             alert.Funding, alert.Threshold, alert.Used, alert.Budget, organizationName, month.Month, url, recipient.Culture,
             recipient.Zone)
-        { Scope = alert.Scope }))];
+        { Scope = scope }))];
     }
 }

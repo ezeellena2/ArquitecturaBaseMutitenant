@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTur
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -114,6 +115,10 @@ public sealed class AssistantDeletedSubjectSavedConversationTests(ApiFactory fac
             Assert.Equal(HttpStatusCode.NotFound, unsavedGet.StatusCode);
         using (var unsavedExport = await ownerClient.GetAsync($"/api/organization/assistant/conversations/{unsavedDto.Id:D}/export?format=markdown", Ct))
             Assert.Equal(HttpStatusCode.NotFound, unsavedExport.StatusCode);
+        // Guardarla desde una pestaña vieja también es 404: no vuelve a aparecer ni sale de la retención.
+        using (var saveUnsaved = await ownerClient.PutAsJsonAsync($"/api/organization/assistant/conversations/{unsavedDto.Id:D}",
+            new { title = "Guardada desde otra pestaña", isSaved = true, version = unsavedDto.Version }, Ct))
+            await AssistantTurnTestSession.AssertProblemAsync(saveUnsaved, HttpStatusCode.NotFound, AssistantErrors.ConversationNotFoundCode);
 
         // Saved conversations remain listed with hasDeletedAccount = true and are readable via GET.
         using (var savedList = await ownerClient.GetFromJsonAsync<JsonDocument>("/api/organization/assistant/conversations?saved=true", Ct))
@@ -123,6 +128,7 @@ public sealed class AssistantDeletedSubjectSavedConversationTests(ApiFactory fac
             Assert.True(savedRow.GetProperty("hasDeletedAccount").GetBoolean());
             var legacyRow = Assert.Single(items, row => row.GetProperty("id").GetGuid() == legacyDto.Id);
             Assert.True(legacyRow.GetProperty("hasDeletedAccount").GetBoolean());
+            Assert.DoesNotContain(items, row => row.GetProperty("id").GetGuid() == unsavedDto.Id);
         }
 
         using var savedGet = await ownerClient.GetAsync($"/api/organization/assistant/conversations/{savedDto.Id:D}", Ct);
@@ -138,6 +144,10 @@ public sealed class AssistantDeletedSubjectSavedConversationTests(ApiFactory fac
             Guid.NewGuid());
         using var blockedTurnResponse = await ownerClient.SendAsync(blockedTurnRequest, Ct);
         Assert.Equal(HttpStatusCode.NotFound, blockedTurnResponse.StatusCode);
+        // Tampoco recibe adjuntos: es de solo lectura, igual que para un turno nuevo.
+        using var blockedUpload = await AssistantAttachmentsTests.UploadAsync(ownerClient, savedDto.Id, latestVersion, Guid.NewGuid(),
+            AssistantAttachmentsTests.Png, "image/png", root: "/api/organization/assistant");
+        await AssistantTurnTestSession.AssertProblemAsync(blockedUpload, HttpStatusCode.NotFound, AssistantErrors.ConversationNotFoundCode);
 
         // Exporting saved conversation to Markdown includes localized notice, anonymizes labels with boundary safety, and keeps escaping.
         using var mdExport = await ownerClient.GetAsync($"/api/organization/assistant/conversations/{savedDto.Id:D}/export?format=markdown", Ct);
@@ -164,5 +174,39 @@ public sealed class AssistantDeletedSubjectSavedConversationTests(ApiFactory fac
         Assert.Equal(HttpStatusCode.OK, legacyExport.StatusCode);
         var legacyMarkdown = await legacyExport.Content.ReadAsStringAsync(Ct);
         Assert.Contains("cuenta borrada", legacyMarkdown, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// KAN-51: el nombre que la exportación reemplaza por [Cuenta borrada] lo guarda el camino real, no una carga a mano: una
+    /// herramienta de personas dentro de un turno deja en la respuesta la cuenta citada y el nombre con que se la citó.
+    /// </summary>
+    [Fact]
+    public async Task A_people_tool_in_a_turn_saves_the_name_it_cited_for_the_export_to_redact()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business");
+        const string name = "Beto Citado del fixture";
+        var memberId = await OrganizationJourney.AddNamedMemberAsync(session.Factory, session.TenantId!.Value, name, Ct);
+        session.Provider.ToolKey = "org_users";
+        session.Provider.ToolArguments = new() { ["page"] = 1, ["pageSize"] = Application.Modules.Assistant.Models.AssistantTechnicalLimits.QuickRows };
+        var conversation = await session.ConversationAsync();
+        session.Provider.Release();
+        using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+        using var response = await session.OpenStreamAsync(send, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        Assert.Equal("start", (await stream.NextAsync(Ct)).Event);
+        Assert.Equal("done", (await stream.TerminalAsync(Ct)).Event);
+        Assert.Contains(name, Assert.Single(session.Provider.ToolResults), StringComparison.Ordinal);
+
+        using var scope = session.Host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(session.TenantId.Value);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var subject = (await db.Set<Member>().AsNoTracking().SingleAsync(row => row.Id == memberId, Ct)).UserId
+            ?? throw new InvalidOperationException("The fixture member must have a linked account.");
+        var answer = await db.Set<AssistantMessage>().AsNoTracking()
+            .SingleAsync(row => row.ConversationId == conversation.Id && row.Role == "Assistant", Ct);
+        Assert.Contains(subject, answer.SubjectUserIds);
+        Assert.Equal(new[] { name }, AssistantMessageBase.ParseSubjectLabels(answer.SubjectLabelsJson)[subject]);
     }
 }

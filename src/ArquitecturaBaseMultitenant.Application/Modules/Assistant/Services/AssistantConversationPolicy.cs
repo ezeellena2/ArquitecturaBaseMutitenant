@@ -28,7 +28,17 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
         var ids = subjects.Where(id => id != Guid.Empty).Append(ownerUserId).Distinct().ToArray();
         var states = await users.ListDeletionStatesAsync(ids, ct);
         if (states.IsFailure) return states.Error;
-        var map = states.Value.ToDictionary(row => row.UserId, row => row.HasDeletionStarted);
+        return InspectDeletedSubjects(ownerUserId, isSaved, subjects, states.Value);
+    }
+
+    /// <summary>
+    /// KAN-51: la regla de la lectura sobre estados ya leídos, o bloqueados por quien guarda. Sin el dueño, o sin guardar con
+    /// una cuenta citada que empezó la baja, la conversación no existe; guardada, devuelve esas cuentas y queda de solo lectura.
+    /// </summary>
+    internal static Result<IReadOnlySet<Guid>> InspectDeletedSubjects(Guid ownerUserId, bool isSaved,
+        IReadOnlyCollection<Guid> subjects, IReadOnlyList<UserDeletionStateRow> states)
+    {
+        var map = states.ToDictionary(row => row.UserId, row => row.HasDeletionStarted);
         if (!map.TryGetValue(ownerUserId, out var ownerDeleted) || ownerDeleted)
             return AssistantErrors.ConversationNotFound;
         var deletedSubjects = subjects

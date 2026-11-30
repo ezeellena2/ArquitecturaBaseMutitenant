@@ -178,9 +178,20 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         var admission1 = await ReserveAndCompleteAsync(factory, firstBinding, highPrice, budget: 10m, calls: 5, inputPerCall: 49_536, outputPerCall: 0, NowUtc);
         Assert.True(admission1.IsSuccess, admission1.Error.Code);
 
-        // Second consumer commits 1.3312 USD (5 * (51200 + 2048) * $5/1M) -> total 10.0000 USD >= 10.00 USD -> triggers 100% Personal alert.
-        var admission2 = await ReserveAndCompleteAsync(factory, secondBinding, smallPrice, budget: 10m, calls: 5, inputPerCall: 51_200, outputPerCall: 2_048, NowUtc.AddMinutes(5));
-        Assert.True(admission2.IsSuccess, admission2.Error.Code);
+        // Only one turn fits in the USD 1.3312 left (5 * (51200 + 2048) * $5/1M). Two consumers admitted at once from two hosts
+        // go through the global PersonalBudget advisory lock: exactly one is admitted and the other gets the Personal 429.
+        using var replica = factory.WithWebHostBuilder(_ => { });
+        _ = replica.Services;
+        var concurrent = await Task.WhenAll(
+            ReserveAsync(factory, firstBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, NowUtc.AddMinutes(5)),
+            ReserveAsync(replica, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, NowUtc.AddMinutes(5)));
+        var admitted = Assert.Single(concurrent, result => result.IsSuccess).Value;
+        Assert.Equal(AssistantErrors.LimitPersonalMonthlyReachedCode, Assert.Single(concurrent, result => result.IsFailure).Error.Code);
+
+        // The admitted turn commits that 1.3312 USD -> total 10.0000 USD >= 10.00 USD -> triggers 100% Personal alert.
+        var completed = await CompleteAsync(factory, admitted.IsBoundTo(firstBinding) ? firstBinding : secondBinding, admitted.Id,
+            calls: 5, inputPerCall: 51_200, outputPerCall: 2_048, NowUtc.AddMinutes(5));
+        Assert.True(completed.IsSuccess, completed.Error.Code);
 
         // Next reservation for any consumer user fails with LimitPersonalMonthlyReached until 2027-03-01T00:00:00Z.
         var blocked = await ReserveAsync(factory, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, NowUtc.AddMinutes(10));
@@ -188,18 +199,6 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         Assert.Equal(AssistantErrors.LimitPersonalMonthlyReachedCode, blocked.Error.Code);
         var expectedReset = new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         Assert.Equal(expectedReset, blocked.Error.Metadata!["monthlyResetAtUtc"]);
-
-        // Concurrently admitting across two hosts uses the global PersonalBudget advisory lock.
-        using var replica = factory.WithWebHostBuilder(_ => { });
-        _ = replica.Services;
-        var concurrent = await Task.WhenAll(
-            ReserveAsync(factory, firstBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, NowUtc.AddMinutes(11)),
-            ReserveAsync(replica, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, NowUtc.AddMinutes(11)));
-        Assert.All(concurrent, result =>
-        {
-            Assert.True(result.IsFailure);
-            Assert.Equal(AssistantErrors.LimitPersonalMonthlyReachedCode, result.Error.Code);
-        });
 
         // Next UTC month succeeds cleanly.
         var nextMonth = await ReserveAsync(factory, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, expectedReset);
@@ -293,6 +292,13 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         var opId = Guid.CreateVersion7();
         var reserved = await ReserveAsync(host, binding, price, opId, budget, nowUtc);
         if (reserved.IsFailure) return reserved;
+        var completed = await CompleteAsync(host, binding, opId, calls, inputPerCall, outputPerCall, nowUtc);
+        return completed.IsSuccess ? reserved : completed.Error;
+    }
+
+    private static async Task<Result> CompleteAsync(WebApplicationFactory<Program> host, AssistantFinancialBinding binding, Guid opId,
+        int calls, int inputPerCall, int outputPerCall, DateTime nowUtc)
+    {
         using var scope = host.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var tenant = binding.ScopeTenantId is { } id ? services.GetRequiredService<ITenantScope>().Enter(id) : null;
@@ -300,7 +306,7 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         var writer = new AssistantUsageWriter(services.GetRequiredService<IAssistantFinanceRepository>(), clock,
             services.GetRequiredService<AssistantBudgetNotifier>());
         var uow = services.GetRequiredService<IUnitOfWork>();
-        var completed = await uow.ExecuteInTransactionAsync(async ct =>
+        return await uow.ExecuteInTransactionAsync(async ct =>
         {
             for (var sequence = 1; sequence <= calls; sequence++)
             {
@@ -312,6 +318,5 @@ public sealed class AssistantPersonalMonthlyBudgetTests
             }
             return await writer.CompleteAsync(binding, opId, ct);
         }, CommitPolicy.OnSuccess, Ct);
-        return completed.IsSuccess ? reserved : completed.Error;
     }
 }

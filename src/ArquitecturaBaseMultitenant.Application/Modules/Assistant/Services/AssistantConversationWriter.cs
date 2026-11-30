@@ -99,8 +99,12 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
             var subjects = await policy.ListConversationSubjectsAsync(Owner, Access, id, ct);
             if (subjects.Length > 0)
             {
-                var safe = await privacy.LockAsync(Owner, subjects, ct);
-                if (safe.IsFailure) return safe.Error;
+                var states = await privacy.LockAsync(Owner, subjects, ct);
+                if (states.IsFailure) return states.Error;
+                // KAN-51: la regla del GET sobre los estados bloqueados. Si una cuenta citada empezó la baja, la conversación sin
+                // guardar ya no existe: guardarla desde una pestaña vieja la dejaría legible, exportable y fuera de la retención.
+                var visible = AssistantConversationPolicy.InspectDeletedSubjects(Owner, row.IsSaved, subjects, states.Value);
+                if (visible.IsFailure) return visible.Error;
             }
         }
         row.Update(input.Title, input.IsSaved!.Value, clock.GetUtcNow().UtcDateTime);

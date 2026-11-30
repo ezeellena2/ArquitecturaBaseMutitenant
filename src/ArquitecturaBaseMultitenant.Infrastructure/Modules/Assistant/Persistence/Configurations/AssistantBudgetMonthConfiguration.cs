@@ -17,8 +17,9 @@ internal sealed class AssistantBudgetMonthConfiguration : IEntityTypeConfigurati
             .IsRequired().HasDefaultValue(AssistantBudgetScope.Business);
         builder.Property(value => value.TimeZoneId).IsRequired();
         builder.HasOne<ReferenceTimeZone>().WithMany().HasForeignKey(value => value.TimeZoneId).OnDelete(DeleteBehavior.Restrict);
+        // KAN-49: un mes Personal por mes lo asegura este mismo índice, porque todo mes Personal va con OrganizationId vacío
+        // (AssistantBudgetMonth.CreatePersonal) y uno de organización nunca lo lleva vacío (Create lo rechaza).
         builder.HasIndex(value => new { value.OrganizationId, value.Month }).IsUnique();
-        builder.HasIndex(value => value.Month).HasFilter("\"Scope\" = 'Personal'").IsUnique().HasDatabaseName("IX_AssistantBudgetMonths_Personal_Month");
         builder.HasIndex(value => new { value.OrganizationId, value.StartUtc, value.EndUtc });
     }
 }
