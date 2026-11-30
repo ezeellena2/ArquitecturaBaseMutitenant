@@ -284,7 +284,6 @@ Lo que el usuario decidió el 2026-11-29 (decisiones 290 a 292 de la [hoja de ru
 - **Contraer el menú con un panel abierto (292):** hoy `F/src/layouts/components/Sidebar.tsx` esconde la flecha con un panel abierto (`anyPanelOpen`). Los chevrones «⋘» ya están en el renglón de Inicio de todos los tableros de compu con menú, también con un panel abierto (v191).
 - **Dos toques en «Crear» desde una propuesta del asistente:** en ArquitecturaBase el segundo toque encontraba el nombre del borrador que acababa de guardar el primero y respondía 400 `NameTaken`. Allá, con el nombre en uso, se vuelve a buscar lo que creó la propuesta y se rechaza solo si no hay nada. Revisar si pasa acá con las acciones que crean (`roles` y las de la E12).
 - **Tests más rápidos** (sin cambio de producción):
-  - las claves de OpenIddict y el certificado de Data Protection, una vez por proceso en `ApiFactory`: hoy cada host de Testing genera las suyas (`OpenIddictRegistration.cs`, `AddEphemeralSigningKey`). Allá era el 84 % de la CPU de levantar un host, y la integración bajó de 22,1 a 14,5 minutos;
   - en el front, los plazos de `src/test/setup.ts` (10 s para `findBy` y 20 s para cada test y gancho; hoy `asyncUtilTimeout: 3000`), `maxWorkers: "50%"` y cerrar los avisos de Sonner con sus temporizadores al terminar cada test;
   - los tests de plan de consulta (`WhatsAppIndexQueryPlanTests` y los de volumen de catálogos) siembran sus datos en la transacción que se deshace, así el `EXPLAIN` no depende de lo que dejaron otros tests.
 

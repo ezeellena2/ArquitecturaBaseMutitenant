@@ -5,7 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
 using Npgsql;
+using OpenIddict.Server;
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
@@ -20,6 +22,11 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    // Las claves de OpenIddict, una vez por proceso. En «Testing» cada host generaba dos RSA de 4096 bits (las efímeras, en su
+    // primer pedido), y la corrida levanta cientos de hosts. Cada host importa su copia: no comparten el objeto RSA.
+    private static readonly Lazy<RSAParameters> TokenEncryptionKey = new(CreateRsaKey);
+    private static readonly Lazy<RSAParameters> TokenSigningKey = new(CreateRsaKey);
+
     private readonly PostgreSqlContainer? _postgres;
     private readonly IsolatedDatabaseConnections? _external;
     private readonly string _ownerPassword = SharedPostgres.OwnerPassword;
@@ -174,11 +181,36 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:0", "https://localhost:5174/");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:1", "https://localhost:5174/invitacion");
         builder.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
+        // En «Testing» las claves del proceso reemplazan a las efímeras de OpenIddict, que así nunca llegan a generarse.
+        builder.ConfigureTestServices(services => services.AddOptions<OpenIddictServerOptions>()
+            .Configure<IHostEnvironment>((options, environment) =>
+            {
+                if (!environment.IsEnvironment("Testing")) return;
+                options.EncryptionCredentials.Clear();
+                options.SigningCredentials.Clear();
+                options.EncryptionCredentials.Add(new EncryptingCredentials(ImportRsaKey(TokenEncryptionKey.Value),
+                    SecurityAlgorithms.RsaOAEP, SecurityAlgorithms.Aes256CbcHmacSha512));
+                options.SigningCredentials.Add(new SigningCredentials(ImportRsaKey(TokenSigningKey.Value),
+                    SecurityAlgorithms.RsaSha256));
+            }));
         if (!BackgroundJobs) builder.ConfigureTestServices(services => services.RemoveAll<IHostedService>());
         if (_external is null)
             builder.ConfigureTestServices(services =>
                 services.AddControllers().ConfigureApplicationPartManager(parts =>
                     parts.ApplicationParts.Add(new TestControllerApplicationPart())));
+    }
+
+    private static RSAParameters CreateRsaKey()
+    {
+        using var rsa = RSA.Create(2048);
+        return rsa.ExportParameters(includePrivateParameters: true);
+    }
+
+    private static RsaSecurityKey ImportRsaKey(RSAParameters parameters)
+    {
+        var rsa = RSA.Create();
+        rsa.ImportParameters(parameters);
+        return new RsaSecurityKey(rsa);
     }
 
     private string ServerConnectionString => _postgres?.GetConnectionString() ?? SharedPostgres.ServerConnectionString;
