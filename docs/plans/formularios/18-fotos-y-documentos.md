@@ -52,7 +52,8 @@ Antes de empezar, en este orden:
 - verifica hash, tamaño y tipo real, con las dimensiones antes de decodificar, y arma la miniatura de una foto;
 - guarda en `IFileStore`, y le pasa a Forms las claves en la captura. Forms confirma los archivos junto con la respuesta. **Nada queda a medias:** si algo falla, no hay respuesta ni número;
 - tiene 90 s por captura y aguanta un día de caída de Meta (H11 de ArquitecturaBase): reintenta con esperas que crecen, desde 30 s y el doble cada vez, hasta una hora, y abandona solo con cinco fallas y el día cumplido. Igual lo que llega al chat con un archivo. Si sigue fallando, o si no coinciden hash, tamaño o tipo, queda rechazada y visible, nombrando la pregunta, y se puede mandar de nuevo;
-- cada intento sube de nuevo: lo que no quedó confirmado se borra enseguida o lo limpia el worker.
+- cada intento sube de nuevo: lo que no quedó confirmado se borra enseguida o lo limpia el worker;
+- **la respuesta que Meta no entrega** (300): un estado `failed` 131052 del wamid de un mensaje entrante se guarda como recibo, y en la misma transacción del webhook la app le reenvía a la persona cada formulario abierto que pide un archivo, del mismo remitente, con «No me llegó tu respuesta al formulario «X». Completalo de nuevo, por favor.», si ese remitente todavía puede mandarlo y la ventana de 24 horas sigue abierta.
 
 **Verificar un archivo** es una pieza del núcleo, que usan los dos módulos:
 - el tipo sale del contenido, nunca de la extensión ni de lo que declara Meta;
@@ -143,6 +144,7 @@ Cada punto lleva su test, escrito durante la etapa:
 3. **Meta omite la propiedad de una opcional vacía:** no manda `null`, `""` ni una lista vacía.
 4. **Limpieza cuadrática:** consultar por página, nunca una consulta por archivo.
 5. **Las dimensiones se miran antes de decodificar.**
+6. **Una respuesta con archivo desde WhatsApp Web puede no llegar nunca** (O49): Meta manda en su lugar un `failed` 131052 con el wamid del mensaje entrante, algo que su documentación no cuenta. Sus logs duran menos que el recibo guardado.
 
 ## Decisiones tomadas (no se vuelven a preguntar)
 
@@ -153,6 +155,7 @@ Cada punto lleva su test, escrito durante la etapa:
 - **Sin clave determinística:** el almacenamiento elige la clave, y el diario de `IFileStoreMaintenance` cierra lo que quedó sin confirmar.
 - **Un solo archivo por mensaje** en el chat, como en Meta.
 - **Del traspaso 18:** la respuesta se lee como el formulario, con «Fotos y documentos» al final (266), y el tope por archivo sale de la Configuración de Formularios (270).
+- **Del traspaso 19:** la respuesta que Meta no entrega se vuelve a pedir (300).
 
 ## Acciones del asistente
 

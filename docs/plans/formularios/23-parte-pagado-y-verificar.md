@@ -21,6 +21,7 @@ Y lo que vio la [prueba integral de allá](../../backlog.md#lo-que-vio-la-prueba
 12. **Una sugerencia armada antes de tomar la conversación y mandada después:** el servidor la rechaza con un 409 claro, y la pantalla no la muestra como un resultado incierto (O32).
 13. **Un audio que el proveedor devuelve vacío** contesta o deriva, y dice por qué (270). Allá el chat decía «No pudimos pasar este audio a texto», a la persona no le llegaba nada y no se derivaba.
 14. **Ante «quiero cargar el registro de lluvia y además decime a qué hora abren»,** el motor propone solo el formulario (154).
+15. **El asistente le dijo a la persona «La consulta devolvió una lista parcial de formularios.»** (O59): cuando una lectura con tope no entra entera, el modelo pregunta cuál quiere (por nombre o prefijo) o pide acotar, sin nombrar la consulta ni la lista parcial. Nunca le habla a la persona de sus límites técnicos.
 
 ## Qué verificar al arrancar
 

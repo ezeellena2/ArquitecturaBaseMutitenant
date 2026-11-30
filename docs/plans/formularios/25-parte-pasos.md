@@ -58,6 +58,9 @@ Lo que allá se encontró al programar «la IA arma formularios y catálogos», 
 Y lo que trajo el traspaso 15 (allá, del 13 al 16/11):
 10. **Cambiar de formulario releía el documento** y gastaba otra lectura: se vuelve a extraer con lo leído.
 11. **Un PDF que se infla o tarda frenaba la lectura** de todos: tope acumulado, plazo y los intentos contados.
+
+Y lo que trajo el traspaso 19 (allá, del 23 al 26/11):
+12. **El banco que solo se ve en el logo quedaba sin leer** cuando la cuenta no daba el código de entidad (O45): la lectura puede dar el nombre del banco como lo muestra el documento, y Formularios lo busca en la tabla del BCRA y completa la opción solo si coincide con una única entidad. Con dudas, queda marcado. El código de la cuenta sigue mandando.
 12. **Un documento propuesto quedaba para siempre** en la bandeja, con datos de clientes: vence a los 90 días (215).
 
 Y lo que vio la [prueba integral de allá](../../backlog.md#lo-que-vio-la-prueba-integral-de-arquitecturabase), del 19 al 23/11:
