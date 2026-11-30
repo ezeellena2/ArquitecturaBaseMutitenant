@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Http.Resilience;
@@ -119,8 +121,27 @@ public static class Extensions
     // qué dependencias tiene la aplicación ni por qué falló.
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
-        // Readiness: corre todos los checks registrados (el de la base se suma con persistencia en la E2).
-        app.MapHealthChecks(HealthEndpointPath);
+        ArgumentNullException.ThrowIfNull(app);
+
+        // Readiness: corre todos los checks registrados (base de datos, caché y módulos). El resultado HTTP de
+        // /health se guarda 2 s por instancia del host (backend.md §17), sin cachear HealthCheckService directo.
+        var timeProvider = app.Services.GetService<TimeProvider>() ?? TimeProvider.System;
+        var readinessCache = new ReadinessEndpointCache(timeProvider);
+        var stoppingToken = app.Lifetime.ApplicationStopping;
+
+        ((IEndpointRouteBuilder)app).Map(HealthEndpointPath, async context =>
+        {
+            var healthChecks = context.RequestServices.GetRequiredService<HealthCheckService>();
+            var status = await readinessCache.GetStatusAsync(healthChecks, stoppingToken, context.RequestAborted);
+            context.Response.StatusCode = status == HealthStatus.Unhealthy
+                ? StatusCodes.Status503ServiceUnavailable
+                : StatusCodes.Status200OK;
+            context.Response.Headers.CacheControl = "no-store, no-cache";
+            context.Response.Headers.Pragma = "no-cache";
+            context.Response.Headers.Expires = "Thu, 01 Jan 1970 00:00:00 GMT";
+            context.Response.ContentType = "text/plain";
+            await context.Response.WriteAsync(status.ToString(), context.RequestAborted);
+        }).WithDisplayName("Health checks");
 
         // Liveness: solo los checks con el tag "live", que no tocan dependencias externas. Responde si el proceso
         // sigue en pie; si esto falla, reiniciar el contenedor es la reacción correcta.
@@ -130,5 +151,65 @@ public static class Extensions
         });
 
         return app;
+    }
+
+    private sealed class ReadinessEndpointCache(TimeProvider timeProvider)
+    {
+        private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(2);
+        private readonly Lock _gate = new();
+        private CachedReadiness? _cached;
+        private Task<CachedReadiness>? _inFlight;
+
+        public async Task<HealthStatus> GetStatusAsync(
+            HealthCheckService healthChecks,
+            CancellationToken shutdownToken,
+            CancellationToken requestAborted)
+        {
+            Task<CachedReadiness> pending;
+            lock (_gate)
+            {
+                if (_cached is { } current)
+                {
+                    var elapsed = timeProvider.GetElapsedTime(current.Timestamp);
+                    if (elapsed >= TimeSpan.Zero && elapsed < CacheDuration)
+                    {
+                        return current.Status;
+                    }
+                }
+
+                _inFlight ??= RefreshAsync(healthChecks, shutdownToken);
+                pending = _inFlight;
+            }
+
+            var refreshed = await pending.WaitAsync(requestAborted).ConfigureAwait(false);
+            return refreshed.Status;
+        }
+
+        private async Task<CachedReadiness> RefreshAsync(HealthCheckService healthChecks, CancellationToken shutdownToken)
+        {
+            try
+            {
+                var report = await healthChecks.CheckHealthAsync(shutdownToken).ConfigureAwait(false);
+                var updated = new CachedReadiness(report.Status, timeProvider.GetTimestamp());
+                lock (_gate)
+                {
+                    _cached = updated;
+                    _inFlight = null;
+                }
+
+                return updated;
+            }
+            catch
+            {
+                lock (_gate)
+                {
+                    _inFlight = null;
+                }
+
+                throw;
+            }
+        }
+
+        private readonly record struct CachedReadiness(HealthStatus Status, long Timestamp);
     }
 }

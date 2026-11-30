@@ -1,24 +1,40 @@
+using System.Data.Common;
+using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
 /// <summary>
-/// Comprueba que la ruta de liveness responda correctamente y que la caída de Redis no saque la copia del tráfico.
-/// Protege las señales que usa el entorno para saber si la API está activa y si puede recibir pedidos.
+/// KAN-77: comprueba readiness real de PostgreSQL (<c>SELECT 1</c> con timeout corto de 2 s), liveness independiente,
+/// degradación de Redis (ADR 0058), chequeo de WhatsApp sin consultas a la base y caché HTTP de 2 s en <c>/health</c>
+/// por instancia del host sin cachear <see cref="HealthCheckService"/> directo.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class HealthCheckTests(ApiFactory factory)
 {
+    private const string DeadRedis = "127.0.0.1:1";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     [Fact]
     public async Task Liveness_endpoint_responds_ok()
     {
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync("/alive", TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync("/alive", Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -35,5 +51,333 @@ public sealed class HealthCheckTests(ApiFactory factory)
 
         Assert.Equal(HealthStatus.Degraded, cache.FailureStatus);
         Assert.DoesNotContain("live", cache.Tags);
+    }
+
+    [Fact]
+    public void Database_check_is_unhealthy_on_failure_and_stays_out_of_liveness()
+    {
+        var database = factory.Services.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations
+            .Single(registration => registration.Name == PostgresHealthCheck.Name);
+
+        Assert.Equal(HealthStatus.Unhealthy, database.FailureStatus);
+        Assert.DoesNotContain("live", database.Tags);
+    }
+
+    [Fact]
+    public async Task Readiness_returns_200_degraded_when_only_redis_is_down()
+    {
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.UseSetting("ConnectionStrings:cache", DeadRedis));
+        using var client = CreateClient(host);
+
+        using var alive = await client.GetAsync("/alive", Ct);
+        using var health = await client.GetAsync("/health", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, alive.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        Assert.Equal("Degraded", await health.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Readiness_returns_503_when_postgres_fails_and_liveness_stays_ok()
+    {
+        const string SecretConnection = "Host=127.0.0.1;Port=1;Database=appdb;Username=mt_app;Password=super-secret-pg-pwd";
+        await using var deadSource = NpgsqlDataSource.Create(SecretConnection);
+
+        var directResult = await new PostgresHealthCheck(deadSource).CheckHealthAsync(new HealthCheckContext(), Ct);
+        Assert.Equal(HealthStatus.Unhealthy, directResult.Status);
+        Assert.Null(directResult.Exception);
+        Assert.DoesNotContain("super-secret-pg-pwd", directResult.Description ?? string.Empty, StringComparison.Ordinal);
+        Assert.DoesNotContain("Host=", directResult.Description ?? string.Empty, StringComparison.Ordinal);
+
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:cache", DeadRedis);
+            builder.ConfigureTestServices(services =>
+                services.Replace(ServiceDescriptor.Singleton(_ => NpgsqlDataSource.Create(SecretConnection))));
+        });
+        using var client = CreateClient(host);
+
+        using var alive = await client.GetAsync("/alive", Ct);
+        using var health = await client.GetAsync("/health", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, alive.StatusCode);
+        Assert.Equal("Healthy", await alive.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, health.StatusCode);
+        Assert.Equal("Unhealthy", await health.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Readiness_times_out_within_two_seconds_when_postgres_hangs()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var acceptCts = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var pendingClients = new List<TcpClient>();
+        var acceptTask = Task.Run(async () =>
+        {
+            while (!acceptCts.IsCancellationRequested)
+            {
+                try
+                {
+                    pendingClients.Add(await listener.AcceptTcpClientAsync(acceptCts.Token));
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+            }
+        }, Ct);
+
+        try
+        {
+            var hangingConnection = $"Host=127.0.0.1;Port={port};Database=appdb;Username=mt_app;Password=test;Timeout=30";
+            await using var host = factory.WithWebHostBuilder(builder =>
+                builder.ConfigureTestServices(services =>
+                    services.Replace(ServiceDescriptor.Singleton(_ => NpgsqlDataSource.Create(hangingConnection)))));
+            using var client = CreateClient(host);
+
+            var started = Stopwatch.StartNew();
+            using var health = await client.GetAsync("/health", Ct);
+            started.Stop();
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, health.StatusCode);
+            Assert.Equal("Unhealthy", await health.Content.ReadAsStringAsync(Ct));
+            Assert.InRange(started.Elapsed, TimeSpan.FromMilliseconds(1500), TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            await acceptCts.CancelAsync();
+            listener.Stop();
+            await acceptTask;
+            foreach (var accepted in pendingClients)
+            {
+                accepted.Dispose();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task WhatsApp_health_check_reports_availability_without_querying_the_database()
+    {
+        var registration = factory.Services.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations
+            .Single(item => item.Name == "whatsapp");
+        using var scope = factory.Services.CreateScope();
+        var check = registration.Factory(scope.ServiceProvider);
+        var checkType = check.GetType();
+        Assert.Equal("WhatsAppHealthCheck", checkType.Name);
+
+        var ctor = Assert.Single(checkType.GetConstructors(
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
+        var availabilityType = Assert.Single(ctor.GetParameters()).ParameterType;
+
+        var enabledCheck = (IHealthCheck)ctor.Invoke([AvailabilityProxy.Create(availabilityType, enabled: true)]);
+        var disabledCheck = (IHealthCheck)ctor.Invoke([AvailabilityProxy.Create(availabilityType, enabled: false)]);
+
+        var enabledResult = await enabledCheck.CheckHealthAsync(new HealthCheckContext(), Ct);
+        var disabledResult = await disabledCheck.CheckHealthAsync(new HealthCheckContext(), Ct);
+
+        Assert.Equal(HealthStatus.Healthy, enabledResult.Status);
+        Assert.Equal("WhatsApp configured.", enabledResult.Description);
+        Assert.Empty(enabledResult.Data);
+        Assert.Equal(HealthStatus.Healthy, disabledResult.Status);
+        Assert.Equal("WhatsApp disabled.", disabledResult.Description);
+        Assert.Empty(disabledResult.Data);
+
+        var capture = new SqlOutboxProbe();
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton(
+                    availabilityType,
+                    AvailabilityProxy.Create(availabilityType, enabled: true)));
+                services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture));
+            }));
+        using var client = CreateClient(host);
+
+        capture.StartWatching();
+        var report = await host.Services.GetRequiredService<HealthCheckService>()
+            .CheckHealthAsync(item => item.Name == "whatsapp", Ct);
+        Assert.Equal(HealthStatus.Healthy, report.Status);
+        Assert.Equal("WhatsApp configured.", report.Entries["whatsapp"].Description);
+        Assert.Empty(report.Entries["whatsapp"].Data);
+
+        using var health = await client.GetAsync("/health", Ct);
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        Assert.Equal("Healthy", await health.Content.ReadAsStringAsync(Ct));
+        Assert.Empty(capture.OutboxCommands());
+    }
+
+    [Fact]
+    public async Task Readiness_endpoint_caches_for_two_seconds_per_host_without_caching_direct_health_service()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        var counter = new ProbeCounter();
+        await using var host = CreateCountedHost(clock, counter);
+        using var client = CreateClient(host);
+
+        var burst = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => client.GetAsync("/health", Ct)));
+        foreach (var response in burst)
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Equal("Healthy", await response.Content.ReadAsStringAsync(Ct));
+            }
+        }
+
+        Assert.Equal(1, counter.Calls);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1900));
+        using (var cached = await client.GetAsync("/health", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, cached.StatusCode);
+            Assert.Equal("Healthy", await cached.Content.ReadAsStringAsync(Ct));
+        }
+
+        Assert.Equal(1, counter.Calls);
+
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+        using (var refreshed = await client.GetAsync("/health", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+            Assert.Equal("Healthy", await refreshed.Content.ReadAsStringAsync(Ct));
+        }
+
+        Assert.Equal(2, counter.Calls);
+
+        var directHealth = host.Services.GetRequiredService<HealthCheckService>();
+        await directHealth.CheckHealthAsync(Ct);
+        await directHealth.CheckHealthAsync(Ct);
+        Assert.Equal(4, counter.Calls);
+
+        var secondCounter = new ProbeCounter();
+        await using var secondHost = CreateCountedHost(clock, secondCounter);
+        using var secondClient = CreateClient(secondHost);
+        using var secondResponse = await secondClient.GetAsync("/health", Ct);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        Assert.Equal(1, secondCounter.Calls);
+    }
+
+    private WebApplicationFactory<Program> CreateCountedHost(FakeTimeProvider clock, ProbeCounter counter) =>
+        factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock));
+                services.PostConfigure<HealthCheckServiceOptions>(options =>
+                {
+                    var current = options.Registrations.Single(registration => registration.Name == PostgresHealthCheck.Name);
+                    options.Registrations.Remove(current);
+                    options.Registrations.Add(new HealthCheckRegistration(
+                        current.Name,
+                        provider => new CountingHealthCheck(current.Factory(provider), counter),
+                        current.FailureStatus,
+                        current.Tags,
+                        current.Timeout));
+                });
+            }));
+
+    private static HttpClient CreateClient(WebApplicationFactory<Program> host) =>
+        host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+        });
+
+    private sealed class ProbeCounter
+    {
+        private int _calls;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public void Increment() => Interlocked.Increment(ref _calls);
+    }
+
+    private sealed class CountingHealthCheck(IHealthCheck inner, ProbeCounter counter) : IHealthCheck
+    {
+        public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+        {
+            counter.Increment();
+            return inner.CheckHealthAsync(context, cancellationToken);
+        }
+    }
+
+    public class AvailabilityProxy : DispatchProxy
+    {
+        private bool _enabled;
+
+        public static object Create(Type interfaceType, bool enabled)
+        {
+            var create = typeof(DispatchProxy)
+                .GetMethod(nameof(DispatchProxy.Create), 2, Type.EmptyTypes)!
+                .MakeGenericMethod(interfaceType, typeof(AvailabilityProxy));
+            var instance = (AvailabilityProxy)create.Invoke(null, null)!;
+            instance._enabled = enabled;
+            return instance;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            targetMethod?.Name switch
+            {
+                "get_IsEnabled" => _enabled,
+                "get_IsWebhookEnabled" => false,
+                _ => null,
+            };
+    }
+
+    private sealed class SqlOutboxProbe : DbCommandInterceptor
+    {
+        private readonly Lock _gate = new();
+        private readonly List<string> _commands = [];
+        private bool _watching;
+
+        public void StartWatching()
+        {
+            lock (_gate)
+            {
+                _commands.Clear();
+                _watching = true;
+            }
+        }
+
+        public string[] OutboxCommands()
+        {
+            lock (_gate)
+            {
+                return [.. _commands.Where(sql => sql.Contains("OutboxMessages", StringComparison.Ordinal))];
+            }
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Record(command.CommandText);
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<object> result,
+            CancellationToken cancellationToken = default)
+        {
+            Record(command.CommandText);
+            return ValueTask.FromResult(result);
+        }
+
+        private void Record(string sql)
+        {
+            lock (_gate)
+            {
+                if (_watching)
+                {
+                    _commands.Add(sql);
+                }
+            }
+        }
     }
 }

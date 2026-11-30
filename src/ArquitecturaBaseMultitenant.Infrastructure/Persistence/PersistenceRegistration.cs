@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
@@ -182,6 +184,15 @@ internal static class PersistenceRegistration
         services.AddScoped<PlatformSeeder>();
         services.AddScoped<LegalDocumentSeeder>();
         services.AddReferenceCatalogs();
+
+        var appDbConnectionString = configuration.GetConnectionString("appdb");
+        if (!string.IsNullOrWhiteSpace(appDbConnectionString))
+        {
+            services.TryAddSingleton(_ => NpgsqlDataSource.Create(appDbConnectionString));
+        }
+
+        services.AddHealthChecks()
+            .AddCheck<PostgresHealthCheck>(PostgresHealthCheck.Name, failureStatus: HealthStatus.Unhealthy);
 
         return services;
     }
