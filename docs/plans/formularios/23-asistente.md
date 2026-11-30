@@ -132,6 +132,7 @@ El recorrido guiado «Los casos del asistente» muestra a Lucía armando y proba
 - **Los temas se revisan antes de usarse con otros** (219), en las dos listas.
 - **El cupo, las fallas del proveedor y el apagado** siguen la [0064](../../decisions/0064-reglas-de-toda-la-ia.md), como en el Inicio, y el cupo diario de una persona es de cada organización (271).
 - **Un tope que corta contesta o deriva, y dice por qué** (270 y 278): ninguno deja a la persona sin respuesta ni al operador sin pista.
+- **Del traspaso 19:** las tarjetas del chat (291): la propuesta sin resumen gris y con pie, la muestra de un catálogo con sus columnas nombradas, las preguntas de un formulario en una tabla y las fuentes de una respuesta en la misma tarjeta, con los tableros que redibuje Diseño. Un formulario «Solo en la app» que la persona pide por su nombre se contesta con el enlace a su carga, sin registrarlo en «Formularios que faltan» (302).
 
 ## Acciones del asistente
 

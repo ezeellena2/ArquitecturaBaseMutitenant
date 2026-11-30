@@ -292,3 +292,7 @@ Lo que el usuario decidió el 2026-11-29 (decisiones 290 a 292 de la [hoja de ru
 ## De los traspasos 19 y 20 (tanda 2)
 
 - **Un conflicto no ofrece «Copiar código»** (O53 de ArquitecturaBase): el aviso de un 409 de revisión dice solo qué hacer («Revisar valores actuales»), y copiar el código queda para un 5xx. Hoy `toastGenericError` de `F/src/shared/api/queryClient.ts` lo ofrece ante cualquier error con `traceId` que llegue al aviso genérico, que no sea de red ni un 429. Hay que revisar qué 4xx llegan ahí y dejarlo solo para los 5xx, con su test.
+
+## De los traspasos 19 y 20 (tanda 4)
+
+- **El asistente de la web no le habla a la persona de sus límites técnicos** (O59 de ArquitecturaBase): revisar si alguna herramienta con tope (una lista que se corta, una lectura parcial) llega al modelo de modo que lo cuente («La consulta devolvió una lista parcial…»). Si pasa, el resultado le indica que pregunte cuál quiere o que pida acotar, con un caso en la batería del asistente.
