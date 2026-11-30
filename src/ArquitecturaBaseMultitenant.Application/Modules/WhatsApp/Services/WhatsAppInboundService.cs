@@ -25,17 +25,19 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
     public Task<Result> ProcessAsync(WhatsAppInboundClaim claim, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "ProcessWhatsAppInbound", async () =>
         {
-            if (claim.OrganizationId is { } organizationId && !await module.IsEnabledAsync(organizationId, ct))
-                return await unitOfWork.ExecuteInTransactionAsync(async c =>
+            if (!consumers.Any()) return Result.Success();
+            var postpone = claim.OrganizationId is { } organizationId
+                ? !await module.IsEnabledAsync(organizationId, ct)
+                : !settings.IsEnabled;
+            return await unitOfWork.ExecuteInTransactionAsync(async c =>
+            {
+                // El número de Plataforma solo se atiende mientras está vigente; con el módulo apagado tampoco se descarta.
+                if (postpone)
                 {
                     var postponed = await messages.GetForUpdateAsync(claim.MessageId, c);
                     postponed?.Postpone(claim.LeaseId, clock.GetUtcNow().UtcDateTime, settings.PostponeDelay);
                     return Result.Success();
-                }, CommitPolicy.OnSuccess, ct);
-            return await unitOfWork.ExecuteInTransactionAsync(async c =>
-            {
-                // El número de Plataforma solo se atiende mientras está conectado; los de organización, mientras siguen vigentes.
-                if (!consumers.Any() || claim.OrganizationId is null && !settings.IsEnabled) return Result.Success();
+                }
                 var context = await guard.LockAsync(claim, c);
                 if (context is null) return Result.Success();
                 foreach (var consumer in consumers) await consumer.ConsumeAsync(context, c);

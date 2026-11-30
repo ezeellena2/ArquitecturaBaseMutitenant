@@ -27,7 +27,7 @@ public sealed record AssistantHistoryMessageRow(Guid Id, string Role, bool Priva
 /// <c>KnownEngine</c>: false si lo selló un motor más nuevo; solo llega vencido, para cerrarlo y devolver el cupo (0064 §6).
 /// <c>TraceParent</c>: la traza de quien lo pidió, que continúa el worker (0064 §11).
 /// </summary>
-public sealed record AssistantTurnDiscovery(Guid TurnId, ExecutionActor Actor, bool KnownEngine, string? TraceParent = null);
+public sealed record AssistantTurnDiscovery(Guid TurnId, ExecutionActor Actor, bool KnownEngine, string? TraceParent = null, Guid? LeaseId = null);
 public sealed record AssistantTitleCall(AssistantChatBinding Binding, uint ConversationVersion, int Sequence,
     IReadOnlyList<ChatMessage> Messages);
 

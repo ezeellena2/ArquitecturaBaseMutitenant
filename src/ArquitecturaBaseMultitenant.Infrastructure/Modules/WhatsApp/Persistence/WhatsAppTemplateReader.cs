@@ -78,14 +78,29 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
         return new WhatsAppPlatformTemplateStates(connectedAtUtc, states);
     }
 
-    private IQueryable<TemplateProjection> Project(bool platform)
+    public async Task<IReadOnlyList<WhatsAppTemplateRow>> ListMissingInAccountAsync(string wabaId, CancellationToken ct)
     {
-        var accounts = Channels(platform).Select(channel => channel.WabaId);
-        var states = context.Set<WhatsAppTemplateState>().AsNoTracking().Where(state => accounts.Contains(state.WabaId));
-        return platform ? Project(context.Set<PlatformWhatsAppTemplate>().AsNoTracking(), states) : Project(Organization(), states);
+        var present = context.Set<WhatsAppTemplateState>().AsNoTracking().Where(state => state.WabaId == wabaId);
+        var rows = await Organization()
+            .Where(template => !present.Any(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage))
+            .OrderBy(template => template.CreatedAtUtc).ThenBy(template => template.Id)
+            .ToArrayAsync(ct);
+        return [.. rows.Select(template => new WhatsAppTemplateRow(template.Id, template.Name, template.MetaName, template.Language,
+            template.MetaLanguage, template.Category, template.SendsUnsubscribeButton, template.Body, [.. template.Variables],
+            WhatsAppTemplateStatus.Pending, null, template.ModifiedAtUtc ?? template.CreatedAtUtc, template.Version))];
     }
 
-    private static IQueryable<TemplateProjection> Project<T>(IQueryable<T> templates, IQueryable<WhatsAppTemplateState> states) where T : WhatsAppTemplateBase =>
+    private IQueryable<TemplateProjection> Project(bool platform)
+    {
+        var channels = Channels(platform);
+        var accounts = channels.Select(channel => channel.WabaId);
+        var states = context.Set<WhatsAppTemplateState>().AsNoTracking().Where(state => accounts.Contains(state.WabaId));
+        return platform ? Project(context.Set<PlatformWhatsAppTemplate>().AsNoTracking(), channels, states)
+            : Project(Organization(), channels, states);
+    }
+
+    private static IQueryable<TemplateProjection> Project<T>(IQueryable<T> templates, IQueryable<WhatsAppChannel> channels,
+        IQueryable<WhatsAppTemplateState> states) where T : WhatsAppTemplateBase =>
         templates.Select(template => new TemplateProjection
         {
             Id = template.Id,
@@ -103,9 +118,9 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
                     && state.Status == WhatsAppTemplateStatus.Rejected) ? WhatsAppTemplateStatus.Rejected
                 : states.Any(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage
                     && state.Status == WhatsAppTemplateStatus.Paused) ? WhatsAppTemplateStatus.Paused
-                : states.Any(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage)
-                    && !states.Any(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage
-                        && state.Status != WhatsAppTemplateStatus.Approved) ? WhatsAppTemplateStatus.Approved
+                : channels.Any() && !channels.Any(channel => !states.Any(state => state.WabaId == channel.WabaId
+                        && state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage
+                        && state.Status == WhatsAppTemplateStatus.Approved)) ? WhatsAppTemplateStatus.Approved
                 : WhatsAppTemplateStatus.Pending,
             RejectionReason = states.Where(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage
                     && state.Status == WhatsAppTemplateStatus.Rejected).OrderBy(state => state.WabaId).Select(state => state.RejectionReason).FirstOrDefault(),

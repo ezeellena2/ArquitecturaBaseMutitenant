@@ -16,9 +16,9 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
-/// Apagar no borra datos (ADR 0069): Plataforma apaga WhatsApp de una organización con su <c>PUT</c>, sus rutas dan 404 y sus
-/// chats, mensajes y contactos siguen en la base; la entrada que llega la guarda el webhook y el procesador no la atiende, la purga
-/// de siempre vacía solo lo que venció, y al prenderlo otra vez se ve igual.
+/// Apagar no borra datos (ADR 0069) ni acumula remitentes nuevos (KAN-57): Plataforma apaga WhatsApp de una organización con su
+/// <c>PUT</c>, sus rutas dan 404 y sus chats, mensajes y contactos siguen en la base; los mensajes entrantes que llegan luego
+/// reciben 200 sin guardar contacto ni mensaje, la purga de siempre vacía solo lo que venció, y al prenderlo otra vez se ve igual.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
@@ -60,21 +60,17 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
         }
         Assert.Equal(rows, await CountAsync(host, tenant));
 
-        // Los trabajos de fondo no lo atienden: el webhook guarda la entrada de un cliente nuevo (y su remitente, el contacto técnico
-        // global), pero el procesador no le abre chat, ni lo suma a los contactos de la organización, ni le agrega mensajes.
+        // Con el módulo apagado (KAN-57), el webhook responde 200 pero descarta la entrada de un remitente nuevo sin crear
+        // WhatsAppContact ni WhatsAppMessage ni tocar la organización.
         var sender = WhatsAppAttentionJourney.NewPhone();
         var wamid = await ReceiveAsync(host, phoneNumberId, sender, "Hola con el módulo apagado");
         Assert.Equal(rows, await CountAsync(host, tenant));
         await using (var scope = host.Services.CreateAsyncScope())
-            Assert.True(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppContact>().AsNoTracking()
+            Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppContact>().AsNoTracking()
                 .AnyAsync(value => value.WaId == sender, Ct));
         await using (var scope = host.Services.CreateAsyncScope())
-        {
-            var entry = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
-                .SingleAsync(value => value.Wamid == wamid, Ct);
-            Assert.Null(entry.ProcessedAtUtc);
-            Assert.NotNull(entry.EncryptedText);
-        }
+            Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
+                .AnyAsync(value => value.Wamid == wamid, Ct));
 
         // La purga de siempre sigue con el módulo apagado: vacía el chat vencido y no toca el otro ni borra filas.
         var runner = host.Services.GetRequiredService<TenantJobRunner>();

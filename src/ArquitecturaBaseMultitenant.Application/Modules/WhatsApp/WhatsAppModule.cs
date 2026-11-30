@@ -27,6 +27,7 @@ public static class WhatsAppModule
         // La cola de salida (Infrastructure) pregunta lo mismo, a la misma instancia del scope.
         services.AddScoped<Interfaces.Integrations.IWhatsAppModuleState>(provider => provider.GetRequiredService<WhatsAppModulePolicy>());
         services.AddScoped<WhatsAppBotReplyBuilder>();
+        services.AddScoped<WhatsAppWebhookContactWriter>();
         services.AddScoped<WhatsAppWebhookWriter>();
         services.AddScoped<IWhatsAppInboundService, WhatsAppInboundService>();
         services.AddScoped<WhatsAppInboundGuard>();

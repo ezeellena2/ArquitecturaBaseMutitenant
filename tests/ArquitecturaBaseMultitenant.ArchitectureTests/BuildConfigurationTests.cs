@@ -46,6 +46,18 @@ public sealed partial class BuildConfigurationTests
     }
 
     [Fact]
+    public void Backend_ci_verifies_versioned_openapi_and_assistant_actions_contracts()
+    {
+        var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
+
+        foreach (var path in new[] { "docs/contracts/openapi.json", "docs/contracts/assistant-actions.json" })
+        {
+            Assert.Contains($"test -f {path}", workflow, StringComparison.Ordinal);
+            Assert.Contains($"git diff --exit-code -- {path}", workflow, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void Backend_ci_fails_on_unformatted_code_before_building()
     {
         var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));

@@ -9,29 +9,55 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Trae de Meta las plantillas de cada cuenta de WhatsApp de los números vigentes y deja su estado como Meta lo tiene: cubre
-/// los webhooks perdidos y las plantillas del sistema creadas a mano en Meta. Las consultas a Meta van antes de la
-/// transacción; una cuenta que no responde queda como estaba.
+/// Trae de Meta las plantillas de una cuenta de WhatsApp vigente y deja su estado como Meta lo tiene, en su propia transacción:
+/// cubre los webhooks perdidos y las plantillas del sistema creadas a mano en Meta, sin que un fallo en una cuenta revierta las
+/// demás. Adentro de cada organización con el módulo prendido, además, crea en Meta las plantillas propias que falten en una
+/// cuenta activa; con el módulo apagado no la atiende (modulos-habilitados.md).
 /// </summary>
-internal sealed class WhatsAppTemplateSyncService(IWhatsAppChannelReader channels, IWhatsAppTemplateClient client, IWhatsAppTokenProtector protector,
-    WhatsAppTemplateStateWriter states, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppTemplateSyncService> logger) : IWhatsAppTemplateSyncService
+internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReader templates, IWhatsAppTemplateClient client,
+    IWhatsAppTokenProtector protector, WhatsAppTemplateStateWriter states, WhatsAppModulePolicy module, IUnitOfWork unitOfWork,
+    TimeProvider clock, ILogger<WhatsAppTemplateSyncService> logger) : IWhatsAppTemplateSyncService
 {
-    public Task<Result> SyncAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "WhatsAppTemplateSync", async () =>
+    public Task<Result<bool>> SyncAccountAsync(WhatsAppTemplateAccountRow account, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<bool>(logger, clock, "WhatsAppTemplateSyncAccount", async () =>
         {
-            var fetched = new List<(string WabaId, IReadOnlyList<WhatsAppMetaTemplate> Templates)>();
-            foreach (var account in await channels.ListAllTemplateAccountsAsync(cancellationToken))
-            {
-                if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { } token) continue;
-                var listed = await client.ListAsync(account.WabaId, token, cancellationToken);
-                if (listed.IsSuccess) fetched.Add((account.WabaId, listed.Value));
-            }
-            if (fetched.Count == 0) return Result.Success();
+            ArgumentNullException.ThrowIfNull(account);
+            if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { } token) return false;
+            var listed = await client.ListAsync(account.WabaId, token, cancellationToken);
+            if (listed.IsFailure) return listed.Error;
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                foreach (var (wabaId, templates) in fetched.OrderBy(value => value.WabaId, StringComparer.Ordinal))
-                    await states.ApplyAsync(wabaId, [.. templates], replaceAll: true, ct);
+                await states.ApplyAsync(account.WabaId, [.. listed.Value], replaceAll: true, ct);
+                return Result.Success(true);
+            }, CommitPolicy.OnSuccess, cancellationToken);
+        });
+
+    public Task<Result> SyncOrganizationMissingAsync(WhatsAppTemplateAccountRow account, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "WhatsAppTemplateSyncMissing", async () =>
+        {
+            ArgumentNullException.ThrowIfNull(account);
+            if (!await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success();
+            var missing = await templates.ListMissingInAccountAsync(account.WabaId, cancellationToken);
+            if (missing.Count == 0) return Result.Success();
+            if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { } token) return Result.Success();
+            var issued = new List<WhatsAppMetaTemplate>(missing.Count);
+            foreach (var template in missing)
+            {
+                var created = await client.CreateAsync(account.WabaId, token, WhatsAppTemplateIssuer.Submission(template), cancellationToken);
+                if (created.IsSuccess) issued.Add(created.Value);
+                // Se vuelve a intentar en la vuelta siguiente; sin rastro no se sabría por qué la cuenta sigue sin la plantilla.
+                else LogCreateFailed(logger, template.Id, account.ChannelId, created.Error.Code,
+                    created.Error.Metadata?.GetValueOrDefault("metaCode") as string ?? "none");
+            }
+            if (issued.Count == 0) return Result.Success();
+            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await states.ApplyAsync(account.WabaId, issued, replaceAll: false, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "WhatsApp template {TemplateId} could not be created in Meta for the account of number {ChannelId}: {ErrorCode} ({MetaCode})")]
+    private static partial void LogCreateFailed(ILogger logger, Guid templateId, Guid channelId, string errorCode, string metaCode);
 }

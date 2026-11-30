@@ -1,24 +1,23 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
-using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-internal sealed class WhatsAppWebhookWriter(IWhatsAppContactRepository contacts, IWhatsAppMessageRepository messages,
-    IUserLookup lookup, IExternalLoginLock identities, ILoginMethodRepository methods, IPayloadProtector protector,
-    WhatsAppChannelUsageWriter usage, WhatsAppDeliveryFailureWriter failures, TimeProvider clock)
+internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages, IPayloadProtector protector,
+    WhatsAppChannelUsageWriter usage, WhatsAppDeliveryFailureWriter failures, WhatsAppModulePolicy module,
+    WhatsAppWebhookContactWriter contactWriter, TimeProvider clock)
 {
     internal async Task<Result> WriteAsync(WhatsAppWebhookBatch received, CancellationToken ct)
     {
-        // Solo la entrada de un número vigente (de Plataforma o de una organización); los ecos solo de una organización; los estados bajo su lock.
-        var routes = await usage.FindActiveAsync(
+        // Solo la entrada de un número vigente (de Plataforma o de una organización con el módulo prendido); los ecos solo de una
+        // organización con el módulo prendido; los estados bajo su lock (KAN-57).
+        var candidates = await usage.FindActiveAsync(
             received.Messages.Select(value => value.PhoneNumberId)
                 .Concat(received.MessageEchoes.Select(value => value.PhoneNumberId)), ct);
+        var routes = await FilterEnabledRoutesAsync(candidates, ct);
         var batch = received with
         {
             Messages = [.. received.Messages.Where(value => routes.ContainsKey(value.PhoneNumberId))],
@@ -27,15 +26,7 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppContactRepository contacts,
         var phones = batch.Messages.Select(value => value.Sender)
             .Concat(batch.MessageEchoes.Select(value => value.Recipient))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        foreach (var phone in phones) await identities.LockPhoneAsync(PhoneNumber.Create(phone).Value, ct);
-        var owners = new Dictionary<string, LoginMethodLookup?>(StringComparer.Ordinal);
-        foreach (var phone in phones)
-        {
-            var owner = await lookup.FindMethodAsync(LoginMethodType.Phone, phone, ct);
-            owners[phone] = owner is { VerifiedAtUtc: not null } ? owner : null;
-        }
-        foreach (var userId in owners.Values.OfType<LoginMethodLookup>().Select(value => value.UserId).Distinct().Order()) await methods.LockUserAsync(userId, ct);
-        foreach (var phone in phones) await contacts.LockAsync(phone, ct);
+        var owners = await contactWriter.LockAndFindOwnersAsync(phones, ct);
         var streams = batch.Messages.Select(value => (value.PhoneNumberId, value.Wamid))
             .Concat(batch.MessageEchoes.Select(value => (value.PhoneNumberId, value.Wamid)))
             .Concat(batch.Statuses.Select(value => (value.PhoneNumberId, value.Wamid))).Distinct()
@@ -80,7 +71,7 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppContactRepository contacts,
         {
             if (!seen.Add((inbound.PhoneNumberId, inbound.Wamid, WhatsAppMessage.InboundEventType))
                 || await messages.GetEventAsync(inbound.PhoneNumberId, inbound.Wamid, WhatsAppMessage.InboundEventType, ct) is not null) continue;
-            var contact = await ResolveContactAsync(inbound.Sender, resolved, owners, nowUtc, ct);
+            var contact = await contactWriter.ResolveAsync(inbound.Sender, resolved, owners, nowUtc, ct);
             contact.RecordInbound(inbound.OccurredAtUtc > nowUtc ? nowUtc : inbound.OccurredAtUtc);
             var route = routes[inbound.PhoneNumberId];
             // El número de Plataforma no conserva códigos ni enlaces; el de una organización guarda el texto del cliente.
@@ -105,7 +96,7 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppContactRepository contacts,
         {
             if (!seen.Add((echo.PhoneNumberId, echo.Wamid, WhatsAppMessage.EchoEventType))
                 || await messages.GetEventAsync(echo.PhoneNumberId, echo.Wamid, WhatsAppMessage.EchoEventType, ct) is not null) continue;
-            var contact = await ResolveContactAsync(echo.Recipient, resolved, owners, nowUtc, ct);
+            var contact = await contactWriter.ResolveAsync(echo.Recipient, resolved, owners, nowUtc, ct);
             var route = routes[echo.PhoneNumberId];
             messages.Add(WhatsAppMessage.Create(echo.PhoneNumberId, echo.Wamid, WhatsAppMessage.EchoEventType, WhatsAppMessageDirection.Outbound,
                 echo.Kind, WhatsAppMessageStatus.Pending, echo.OccurredAtUtc, nowUtc, contact.Id,
@@ -113,18 +104,21 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppContactRepository contacts,
         }
     }
 
-    private async Task<WhatsAppContact> ResolveContactAsync(string phone, Dictionary<string, WhatsAppContact> resolved,
-        Dictionary<string, LoginMethodLookup?> owners, DateTime nowUtc, CancellationToken ct)
+    private async Task<IReadOnlyDictionary<string, WhatsAppChannel>> FilterEnabledRoutesAsync(
+        IReadOnlyDictionary<string, WhatsAppChannel> candidates, CancellationToken ct)
     {
-        if (resolved.TryGetValue(phone, out var contact)) return contact;
-        contact = await contacts.GetAsync(phone, ct);
-        if (contact is null) { contact = WhatsAppContact.Create(PhoneNumber.Create(phone).Value, nowUtc); contacts.Add(contact); }
-        var owner = await lookup.FindMethodAsync(LoginMethodType.Phone, phone, ct);
-        owners[phone] = owner is { VerifiedAtUtc: not null } ? owner : null;
-        if (owners[phone] is { } verified) contact.Link(verified.MethodId, verified.UserId);
-        else contact.Unlink();
-        resolved.Add(phone, contact);
-        return contact;
+        if (candidates.Count == 0) return candidates;
+        var enabledOrganizations = new Dictionary<Guid, bool>();
+        foreach (var organizationId in candidates.Values
+            .Select(route => route.OrganizationId)
+            .OfType<Guid>()
+            .Distinct())
+        {
+            enabledOrganizations[organizationId] = await module.IsEnabledAsync(organizationId, ct);
+        }
+        return candidates
+            .Where(pair => pair.Value.OrganizationId is not { } organizationId || enabledOrganizations[organizationId])
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
     }
 
     // El de Plataforma se anota acá; el de una organización queda en la cola durable, en esta misma transacción, y lo anota el

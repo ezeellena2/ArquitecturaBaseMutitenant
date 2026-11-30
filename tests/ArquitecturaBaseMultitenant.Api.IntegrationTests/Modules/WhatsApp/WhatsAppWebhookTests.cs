@@ -307,6 +307,156 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
         Assert.NotNull(message.EncryptedText); Assert.Null(message.EncryptedProfileName);
     }
 
+    [Fact]
+    public async Task Inbound_messages_and_echoes_for_an_organization_with_whatsapp_off_return_200_without_saving_contacts_or_messages_while_statuses_are_kept()
+    {
+        var orgNumberId = WhatsAppAttentionJourney.NewNumberId();
+        var wabaId = "waba-" + orgNumberId;
+        var graph = new FakeGraph();
+        await using var isolatedFactory = new ApiFactory();
+        await isolatedFactory.InitializeAsync();
+        await using var app = isolatedFactory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("WhatsApp:PhoneNumberId", "fixture-number");
+            builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
+            builder.UseSetting("WhatsApp:AppSecret", Secret);
+            builder.UseSetting("WhatsApp:VerifyToken", "fixture-verify");
+            builder.UseSetting("WhatsApp:AppId", "app-fixture");
+            builder.UseSetting("WhatsApp:EmbeddedSignupConfigId", "config-fixture");
+            builder.UseSetting("WhatsApp:ProcessInboundInBackground", "false");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppInboundConsumer>();
+                services.RemoveAll<IWhatsAppGraphClient>();
+                services.AddSingleton<IWhatsAppGraphClient>(graph);
+                services.RemoveAll<IWhatsAppTemplateClient>();
+                services.AddSingleton<IWhatsAppTemplateClient>(new FakeTemplates());
+            });
+        });
+
+        using var platform = app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var operatorAccount = await AccountJourney.RegisterAsync(app, platform, Ct);
+        await PlatformOperators.GrantAsync(app.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
+
+        using var ownerClient = app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(app, ownerClient, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(isolatedFactory, owner, "WA Off " + Guid.NewGuid().ToString("N")[..8], Ct);
+        await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct, tenantId);
+
+        // Prendemos WhatsApp, conectamos el número de la organización y dejamos un envío aceptado previo para probar el callback de estado.
+        uint version;
+        using (var enable = await platform.PutAsJsonAsync($"/api/platform/tenants/{tenantId:D}/features/{WhatsAppFeature.Key}",
+            new { enabled = true, source = "Manual", version = 0u, reason = "Habilitar para conectar" }, Ct))
+            version = await SavedVersion.ReadAsync(enable, Ct);
+        using (var connected = await WhatsAppAttentionJourney.PostAsync(ownerClient, "/api/organization/whatsapp/numbers",
+            new { code = "signup-code", phoneNumberId = orgNumberId, wabaId, coexistence = true }, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        var priorWamid = "wamid.prior." + Guid.NewGuid().ToString("N");
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            Guid outboxId = Guid.Empty;
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var outbox = OutboxMessage.Enqueue("whatsapp", "ciphertext", nowUtc, owner.UserId);
+                db.OutboxMessages.Add(outbox);
+                outboxId = outbox.Id;
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                await services.GetServices<IOutboxDeliveryObserver>().Single(value => value.Key == "whatsapp")
+                    .RecordAcceptedAsync(outboxId, OutboxDeliveryReceipt.Accepted(priorWamid, orgNumberId, "Utility"), nowUtc, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        // Apagamos el módulo de WhatsApp de la organización.
+        using (var disable = await platform.PutAsJsonAsync($"/api/platform/tenants/{tenantId:D}/features/{WhatsAppFeature.Key}",
+            new { enabled = false, source = "Manual", version, reason = "Apagar WhatsApp" }, Ct))
+            Assert.Equal(HttpStatusCode.OK, disable.StatusCode);
+
+        // Con el módulo apagado llegan un mensaje entrante de un remitente nuevo, un eco en coexistencia y un status del envío previo.
+        var inboundSender = WhatsAppAttentionJourney.NewPhone();
+        var echoRecipient = WhatsAppAttentionJourney.NewPhone();
+        var inboundWamid = "wamid.in.off." + Guid.NewGuid().ToString("N");
+        var echoWamid = "wamid.echo.off." + Guid.NewGuid().ToString("N");
+        var platformWamid = "wamid.plat." + Guid.NewGuid().ToString("N");
+        var batchBody = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[]
+            {
+                new
+                {
+                    id = wabaId,
+                    changes = new object[]
+                    {
+                        new
+                        {
+                            field = "messages",
+                            value = new
+                            {
+                                messaging_product = "whatsapp",
+                                metadata = new { display_phone_number = "5491100000000", phone_number_id = orgNumberId },
+                                contacts = new[] { new { profile = new { name = "Remitente Nuevo" }, wa_id = inboundSender[1..] } },
+                                messages = new[] { new { id = inboundWamid, from = inboundSender[1..], timestamp = "1791400000", type = "text", text = new { body = "Texto privado que no debe guardarse" } } },
+                                statuses = new[] { Status(priorWamid, "delivered", "1791400005") },
+                            },
+                        },
+                        new
+                        {
+                            field = "smb_message_echoes",
+                            value = new
+                            {
+                                messaging_product = "whatsapp",
+                                metadata = new { display_phone_number = "5491100000000", phone_number_id = orgNumberId },
+                                message_echoes = new[] { new { from = "5491100000000", to = echoRecipient[1..], id = echoWamid, timestamp = "1791400001", type = "text", text = new { body = "Eco que no debe guardarse" } } },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        using var anonymous = app.CreateClient();
+        using var offResponse = await SendAsync(anonymous, batchBody, signed: true);
+        Assert.Equal(HttpStatusCode.OK, offResponse.StatusCode);
+
+        // El número de Plataforma sigue atendiendo mensajes aunque otra organización tenga el módulo apagado.
+        using var platformResponse = await SendAsync(anonymous, Envelope([Message(platformWamid, "Hola plataforma")]), signed: true);
+        Assert.Equal(HttpStatusCode.OK, platformResponse.StatusCode);
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.False(await db.Set<WhatsAppContact>().AsNoTracking()
+                .AnyAsync(contact => contact.WaId == inboundSender || contact.WaId == echoRecipient, Ct));
+            Assert.False(await db.Set<WhatsAppMessage>().AsNoTracking()
+                .AnyAsync(row => row.Wamid == inboundWamid || row.Wamid == echoWamid, Ct));
+
+            var deliveryRows = await db.Set<WhatsAppMessage>().AsNoTracking()
+                .Where(row => row.Wamid == priorWamid).ToArrayAsync(Ct);
+            Assert.Contains(deliveryRows, row => row.EventType == "delivered");
+            Assert.Equal(WhatsAppMessageStatus.Delivered, Assert.Single(deliveryRows, row => row.EventType == "accepted").Status);
+
+            Assert.True(await db.Set<WhatsAppMessage>().AsNoTracking().AnyAsync(row => row.Wamid == platformWamid, Ct));
+        }
+
+        await using (var orgScope = app.Services.CreateAsyncScope())
+        {
+            using var entered = orgScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var db = orgScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Equal(0, await db.Set<WhatsAppChat>().CountAsync(Ct));
+            Assert.Equal(0, await db.Set<WhatsAppChatMessage>().CountAsync(Ct));
+            Assert.Equal(0, await db.Set<WhatsAppCustomer>().CountAsync(Ct));
+        }
+    }
+
     private static object Message(string id, string text) => new { id, from = "5491134567890", timestamp = "1791400000", type = "text", text = new { body = text } };
     private static object Status(string id, string state, string time) => new { id, status = state, timestamp = time };
     private static string Envelope(object[] messages, object[]? statuses = null, string number = "fixture-number") => JsonSerializer.Serialize(new

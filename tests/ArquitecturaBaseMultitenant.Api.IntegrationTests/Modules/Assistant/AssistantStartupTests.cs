@@ -29,6 +29,15 @@ public sealed class AssistantStartupTests
         var validator = new AssistantOptionsValidator(new EnvironmentStub());
         Assert.True(validator.Validate(null, options).Failed);
     }
+
+    [Fact]
+    public void A_discovery_reservation_is_positive_and_never_outlasts_the_claimed_lease()
+    {
+        var validator = new AssistantOptionsValidator(new EnvironmentStub());
+        Assert.False(validator.Validate(null, new AssistantOptions()).Failed);
+        Assert.True(validator.Validate(null, new AssistantOptions { ReservationLeaseDuration = TimeSpan.Zero }).Failed);
+        Assert.True(validator.Validate(null, new AssistantOptions { ReservationLeaseDuration = TimeSpan.FromSeconds(46) }).Failed);
+    }
     [Theory]
     [InlineData("Production", false, false)]
     [InlineData("Development", false, false)]

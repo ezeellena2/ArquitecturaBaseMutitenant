@@ -16,14 +16,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 /// handler que reutiliza el factory, así la clave de un pedido nunca queda en encabezados que comparta otro. El transporte
 /// no suma reintentos ni loggers HTTP, el SDK tampoco reintenta, y ningún cliente se arma con una transacción abierta.
 /// </summary>
-internal sealed class AnthropicChatClientBuilder(IHttpClientFactory transports, IOptions<AssistantOptions> options, ApplicationDbContext context)
+internal sealed class AnthropicChatClientBuilder(IHttpClientFactory transports, IOptions<AssistantOptions> options, ApplicationDbContext context,
+    TimeProvider? clock = null)
 {
     internal const string TransportName = "Assistant.Anthropic";
 
     public IChatClient Build(string key, string model, AssistantEffort effort, int maxOutputTokens)
     {
         context.RequireNoTransaction();
-        return Build(key, model, effort, maxOutputTokens, transports.CreateClient(TransportName), options.Value.ProviderTimeout);
+        return Build(key, model, effort, maxOutputTokens, transports.CreateClient(TransportName), options.Value.ProviderTimeout, clock);
     }
 
     public Task<Result> ValidateDraftAsync(string key, string model, CancellationToken cancellationToken, AssistantEffort effort = AssistantEffort.Low)
@@ -54,10 +55,11 @@ internal sealed class AnthropicChatClientBuilder(IHttpClientFactory transports, 
         _ => AssistantErrors.ProviderUnavailable,
     };
 
-    internal static IChatClient Build(string key, string model, AssistantEffort effort, int maxOutputTokens, HttpClient transport, TimeSpan? timeout = null)
+    internal static IChatClient Build(string key, string model, AssistantEffort effort, int maxOutputTokens, HttpClient transport,
+        TimeSpan? timeout = null, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         var client = new AnthropicClient { ApiKey = key, MaxRetries = 0, Timeout = timeout ?? new AssistantOptions().ProviderTimeout, HttpClient = transport };
-        return new AssistantChatClient(client.AsIChatClient(model, maxOutputTokens, AnthropicThinkingMode.Adaptive), client, transport, model, effort, maxOutputTokens);
+        return new AssistantChatClient(client.AsIChatClient(model, maxOutputTokens, AnthropicThinkingMode.Adaptive), client, transport, model, effort, maxOutputTokens, clock);
     }
 }

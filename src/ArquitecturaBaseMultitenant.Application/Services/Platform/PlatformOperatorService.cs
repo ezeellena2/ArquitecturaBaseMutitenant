@@ -19,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// Cambia o quita los permisos de un operador con la versión de su asignación y motivo, y guarda lo pedido más lo que
 /// incluye (decisión 260). Nadie actúa sobre sí mismo y
 /// siempre queda un operador activo con <c>platform.operators.manage</c> (lock global de <see cref="PlatformOperatorGuard"/>).
-/// Quitar el acceso cierra todas sus sesiones; la cuenta queda sin operador ni permisos. Una invitación sin aceptar
+/// Quitar el acceso cierra todas sus sesiones, borra su autenticador TOTP, sus códigos de recuperación y sus desafíos abiertos,
+/// revoca sus sesiones de factor y la cuenta queda sin operador ni permisos. Una invitación sin aceptar
 /// no se cambia ni se quita: se reenvía o se revoca (ADR 0042). Nadie da ni quita un permiso que no tiene, ni quita a
 /// un operador con permisos que no tiene, y el catálogo dice qué puede dar (ADR 0061, <see cref="PlatformDelegationGuard"/>).
 /// </summary>
@@ -28,6 +29,7 @@ internal sealed class PlatformOperatorService(
     PlatformOperatorGuard operators,
     PlatformDelegationGuard delegation,
     IUserRepository users,
+    IPlatformFactorRepository factors,
     ISignInService sessions,
     PlatformAuditWriter audit,
     IRequestValidator validator,
@@ -76,12 +78,17 @@ internal sealed class PlatformOperatorService(
             if (audit.CurrentOperatorId() == accountId) return UserErrors.CannotModifySelf;
             return await unitOfWork.ExecuteInTransactionAsync<Result>(async work =>
             {
-                var assignment = await LoadAsync(accountId, request.Version!.Value, work);
-                if (assignment.IsFailure) return assignment.Error;
                 if ((await operators.CheckAnotherManagerRemainsAsync(accountId, work)) is { IsFailure: true } last)
                     return last;
+                await factors.LockAccountAsync(accountId, work);
+                var assignment = await LoadAsync(accountId, request.Version!.Value, work);
+                if (assignment.IsFailure) return assignment.Error;
                 if (await delegation.CheckActOnAsync(accountId, work) is { IsFailure: true } denied) return denied;
                 var before = assignment.Value.Permissions.ToArray();
+                var nowUtc = clock.GetUtcNow().UtcDateTime;
+                await factors.RemoveFactorAsync(accountId, work);
+                await factors.InvalidateChallengesAsync(accountId, nowUtc, work);
+                await factors.RevokeSessionsAsync(accountId, nowUtc, work);
                 assignments.Remove(assignment.Value);
                 await users.SetPlatformOperatorAsync(accountId, false, work);
                 await sessions.RevokeSessionsAsync(accountId, work);

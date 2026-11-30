@@ -112,10 +112,15 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         public override string ToString() => nameof(Entry);
     }
 
+    /// <summary>
+    /// El contacto con su fila bloqueada hasta el commit: una importación o la entrada del mismo contacto por otro número de la
+    /// organización esperan a esta, en vez de chocar por versión. El lock de las altas se toma solo para crearlo.
+    /// </summary>
     private async Task<WhatsAppCustomer> CustomerAsync(PhoneNumber waId, DateTime nowUtc, CancellationToken ct)
     {
+        if (await customers.GetByWaIdForUpdateAsync(waId.Value, ct) is { } existing) return existing;
         await customers.LockAsync(ct);
-        if (await customers.GetByWaIdAsync(waId.Value, ct) is { } existing) return existing;
+        if (await customers.GetByWaIdForUpdateAsync(waId.Value, ct) is { } concurrent) return concurrent;
         var created = WhatsAppCustomer.Create(waId, nowUtc);
         customers.Add(created);
         return created;
