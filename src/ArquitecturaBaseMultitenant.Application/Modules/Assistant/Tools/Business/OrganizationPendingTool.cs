@@ -23,6 +23,7 @@ internal sealed class OrganizationPendingTool(AssistantAccessPolicy policy, IHom
         if (result.IsFailure) return result.Error;
         var pending = result.Value.Pending.Take(AssistantTechnicalLimits.QuickRows).ToArray();
         var subjects = new HashSet<Guid>();
+        var labels = new List<Domain.Assistant.AssistantSubjectLabel>();
         foreach (var item in pending.Where(item => item.Subject is not null))
         {
             if (item.Area == OrganizationDomainPendingItems.Area && item.Kind == OrganizationDomainPendingItems.DomainUnverified)
@@ -37,12 +38,18 @@ internal sealed class OrganizationPendingTool(AssistantAccessPolicy policy, IHom
             var expected = item.Kind == OrganizationUserPendingItems.DeletionRequested ? member.DisplayName : member.Email?.DisplayValue;
             if (!string.Equals(expected, item.Subject, StringComparison.Ordinal)) return AssistantErrors.QuickQueryNotAvailable;
             // TargetId is MemberId, never an inferred identity. A null UserId is an organization-owned invitation.
-            if (member.UserId is { } accountId) subjects.Add(accountId);
+            if (member.UserId is { } accountId)
+            {
+                subjects.Add(accountId);
+                if (!string.IsNullOrWhiteSpace(expected)) labels.Add(new(accountId, expected));
+                if (!string.IsNullOrWhiteSpace(member.DisplayName)) labels.Add(new(accountId, member.DisplayName));
+            }
         }
         return new AssistantPendingToolData([.. pending.Select(row => new AssistantPendingToolRow(row.Area, row.Kind, row.Subject, row.Urgent))], result.Value.Pending.Count > 20)
         {
             SubjectUserIds = subjects.Order().ToArray(),
             PrivacySubjectsKnown = true,
+            SubjectLabels = labels,
         };
     }
 }

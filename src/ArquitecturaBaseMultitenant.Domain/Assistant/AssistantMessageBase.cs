@@ -1,9 +1,12 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 
 public abstract class AssistantMessageBase : Entity, IVersioned
 {
+    private const int MaxStoredSubjectLabels = 256;
+    private const int MaxStoredLabelLength = 200;
     public uint Version { get; private set; }
     public Guid ConversationId { get; private set; }
     public string Role { get; private set; } = string.Empty;
@@ -16,6 +19,7 @@ public abstract class AssistantMessageBase : Entity, IVersioned
     public DateTime CreatedAtUtc { get; private set; }
     public string? LinksJson { get; private set; }
     public Guid[] SubjectUserIds { get; private set; } = [];
+    public string? SubjectLabelsJson { get; private set; }
     public bool PrivacySubjectsKnown { get; private set; }
     public void SetPrivacySubjects(IReadOnlyCollection<Guid> subjects)
     {
@@ -26,6 +30,51 @@ public abstract class AssistantMessageBase : Entity, IVersioned
     {
         if (!PrivacySubjectsKnown) throw new InvalidOperationException("Unknown message provenance cannot be upgraded by a later tool.");
         SetPrivacySubjects(SubjectUserIds.Concat(subjects).ToArray());
+    }
+    public void AddSubjectLabels(IReadOnlyCollection<AssistantSubjectLabel> labels)
+    {
+        if (labels.Count == 0) return;
+        var map = ParseSubjectLabelsMutable(SubjectLabelsJson);
+        var count = map.Values.Sum(set => set.Count);
+        foreach (var entry in labels)
+        {
+            if (entry.UserId == Guid.Empty || string.IsNullOrWhiteSpace(entry.Label)) continue;
+            var trimmed = entry.Label.Trim();
+            if (trimmed.Length > MaxStoredLabelLength) trimmed = trimmed[..MaxStoredLabelLength];
+            if (!map.TryGetValue(entry.UserId, out var set))
+            {
+                set = new HashSet<string>(StringComparer.Ordinal);
+                map[entry.UserId] = set;
+            }
+            if (count >= MaxStoredSubjectLabels && !set.Contains(trimmed)) continue;
+            if (set.Add(trimmed)) count++;
+        }
+        SubjectLabelsJson = map.Count == 0 ? null : JsonSerializer.Serialize(
+            map.OrderBy(pair => pair.Key).ToDictionary(pair => pair.Key, pair => pair.Value.Order(StringComparer.Ordinal).ToArray()));
+    }
+    public static IReadOnlyDictionary<Guid, IReadOnlyList<string>> ParseSubjectLabels(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new Dictionary<Guid, IReadOnlyList<string>>();
+        var map = ParseSubjectLabelsMutable(json);
+        return map.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value.ToArray());
+    }
+    private static Dictionary<Guid, HashSet<string>> ParseSubjectLabelsMutable(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            var raw = JsonSerializer.Deserialize<Dictionary<Guid, string[]>>(json);
+            if (raw is null) return [];
+            var map = new Dictionary<Guid, HashSet<string>>();
+            foreach (var (key, values) in raw)
+            {
+                if (key == Guid.Empty || values is null) continue;
+                var valid = values.Where(value => !string.IsNullOrWhiteSpace(value)).Select(value => value.Trim()).ToHashSet(StringComparer.Ordinal);
+                if (valid.Count > 0) map[key] = valid;
+            }
+            return map;
+        }
+        catch (JsonException) { return []; }
     }
 
     public void SetLinks(string linksJson) { ArgumentException.ThrowIfNullOrWhiteSpace(linksJson); LinksJson = linksJson; }

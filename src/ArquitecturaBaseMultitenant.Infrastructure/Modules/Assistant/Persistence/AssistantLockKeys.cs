@@ -13,6 +13,7 @@ internal static class AssistantLockKeys
     internal static string Policy(Guid tenantId) => AdvisoryLockKeys.For(tenantId, "assistant-policy", "singleton");
     internal static string AccountFinance(Guid owner) => AdvisoryLockKeys.Account(owner) + ":assistant:finance";
     internal static string Budget(Guid tenantId) => AdvisoryLockKeys.For(tenantId, "assistant:finance:budget", tenantId);
+    internal const string PersonalBudget = "global:assistant:finance:budget:personal";
     internal static string FinancialOperation(Guid operationId) => "global:assistant:finance:operation:" + operationId.ToString("N");
     internal static string BudgetAlert(Guid monthId) => "global:assistant:budget-alert:" + monthId.ToString("N");
     internal static string Resource(Guid owner, Access access, Guid? tenantId, string resource, Guid id) => access == Access.Platform

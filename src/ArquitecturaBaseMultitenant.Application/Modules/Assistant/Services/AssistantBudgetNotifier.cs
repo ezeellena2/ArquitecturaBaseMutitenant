@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -23,7 +24,9 @@ internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository al
             var alert = await alerts.FindAsync(monthId, operation.Funding, threshold, ct);
             if (alert is null)
             {
-                alert = AssistantBudgetAlert.Create(operation.ScopeTenantId!.Value, monthId, operation.Funding, threshold, used, budget);
+                alert = operation.Access == Access.Consumer
+                    ? AssistantBudgetAlert.CreatePersonal(monthId, threshold, used, budget)
+                    : AssistantBudgetAlert.Create(operation.ScopeTenantId!.Value, monthId, operation.Funding, threshold, used, budget);
                 alerts.Add(alert);
             }
             await EnqueueAsync(alert, ct);

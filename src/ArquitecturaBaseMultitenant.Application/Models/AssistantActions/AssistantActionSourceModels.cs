@@ -20,7 +20,11 @@ public sealed record AssistantActionResolution(
     /// si una se da de baja, la propuesta queda «ya no disponible» (ADR 0068 §8). Las conoce solo la fuente.
     /// </summary>
     public IReadOnlyList<Guid> SubjectUserIds { get; init; } = [];
+    public IReadOnlyList<AssistantActionSubjectLabel> SubjectLabels { get; init; } = [];
 }
+
+/// <summary>Etiqueta visible de una persona incluida al resolver una acción (KAN-51).</summary>
+public sealed record AssistantActionSubjectLabel(Guid UserId, string Label);
 
 /// <summary>
 /// El destino de una propuesta como está ahora: su id, su nombre leído del servidor y su versión. <c>Detail</c> es el dato que

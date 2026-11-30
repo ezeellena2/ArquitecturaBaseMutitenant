@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,7 @@ internal sealed class AssistantFinanceRepository(ApplicationDbContext db, ITenan
         var keys = new List<string> { AssistantLockKeys.AccountFinance(binding.UserId),
             AssistantLockKeys.FinancialOperation(operationId) };
         if (binding.ScopeTenantId is { } id) keys.Add(AssistantLockKeys.Budget(id));
+        if (binding.Access == Access.Consumer) keys.Add(AssistantLockKeys.PersonalBudget);
         return db.AcquireAdvisoryLocksAsync(keys, ct);
     }
     public async Task<AssistantFinancialOperation?> GetOperationAsync(AssistantFinancialBinding binding, Guid operationId, CancellationToken ct)
@@ -46,9 +48,18 @@ internal sealed class AssistantFinanceRepository(ApplicationDbContext db, ITenan
     public async Task<AssistantBudgetMonth?> GetLatestMonthAsync(Guid organizationId, DateTime nowUtc, CancellationToken ct)
     {
         db.RequireTransaction();
-        var local = db.Set<AssistantBudgetMonth>().Local.Where(row => row.OrganizationId == organizationId && row.StartUtc <= nowUtc)
+        var local = db.Set<AssistantBudgetMonth>().Local.Where(row => row.Scope == AssistantBudgetScope.Business && row.OrganizationId == organizationId && row.StartUtc <= nowUtc)
             .OrderByDescending(row => row.StartUtc).FirstOrDefault();
-        var persisted = await db.Set<AssistantBudgetMonth>().Where(row => row.OrganizationId == organizationId && row.StartUtc <= nowUtc)
+        var persisted = await db.Set<AssistantBudgetMonth>().Where(row => row.Scope == AssistantBudgetScope.Business && row.OrganizationId == organizationId && row.StartUtc <= nowUtc)
+            .OrderByDescending(row => row.StartUtc).FirstOrDefaultAsync(ct);
+        return local is not null && (persisted is null || local.StartUtc >= persisted.StartUtc) ? local : persisted;
+    }
+    public async Task<AssistantBudgetMonth?> GetLatestPersonalMonthAsync(DateTime nowUtc, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        var local = db.Set<AssistantBudgetMonth>().Local.Where(row => row.Scope == AssistantBudgetScope.Personal && row.OrganizationId == Guid.Empty && row.StartUtc <= nowUtc)
+            .OrderByDescending(row => row.StartUtc).FirstOrDefault();
+        var persisted = await db.Set<AssistantBudgetMonth>().Where(row => row.Scope == AssistantBudgetScope.Personal && row.OrganizationId == Guid.Empty && row.StartUtc <= nowUtc)
             .OrderByDescending(row => row.StartUtc).FirstOrDefaultAsync(ct);
         return local is not null && (persisted is null || local.StartUtc >= persisted.StartUtc) ? local : persisted;
     }

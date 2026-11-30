@@ -39,12 +39,20 @@ internal sealed class AssistantBudgetAlertNoticeBuilder(ITenantAdminReader owner
         if (recipients.Count == 0) return [];
         var month = await finance.GetMonthAsync(alert.MonthId, ct)
             ?? throw new InvalidOperationException("The budget alert has no month.");
-        var organization = await tenants.FindByIdAsync(alert.OrganizationId, ct)
-            ?? throw new InvalidOperationException("The budget alert has no organization.");
-        var url = origin.Absolute(AssistantBudgetAlertNotice.LeadsToSettings(alert.Funding, alert.Threshold) ? OrganizationSettings
-            : alert.Funding == AssistantKeyFunding.OwnKey ? OrganizationUsage : PlatformUsage);
+        var isPersonal = alert.Scope == AssistantBudgetScope.Personal || alert.OrganizationId == Guid.Empty;
+        var organizationName = string.Empty;
+        if (!isPersonal)
+        {
+            var organization = await tenants.FindByIdAsync(alert.OrganizationId, ct)
+                ?? throw new InvalidOperationException("The budget alert has no organization.");
+            organizationName = organization.Name;
+        }
+        var url = origin.Absolute(!isPersonal && AssistantBudgetAlertNotice.LeadsToSettings(alert.Funding, alert.Threshold)
+            ? OrganizationSettings
+            : !isPersonal && alert.Funding == AssistantKeyFunding.OwnKey ? OrganizationUsage : PlatformUsage);
         return [.. recipients.Select(recipient => (recipient.UserId, new AssistantBudgetAlertNotice(recipient.Address, recipient.Name,
-            alert.Funding, alert.Threshold, alert.Used, alert.Budget, organization.Name, month.Month, url, recipient.Culture,
-            recipient.Zone)))];
+            alert.Funding, alert.Threshold, alert.Used, alert.Budget, organizationName, month.Month, url, recipient.Culture,
+            recipient.Zone)
+        { Scope = alert.Scope }))];
     }
 }

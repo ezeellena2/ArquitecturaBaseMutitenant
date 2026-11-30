@@ -22,5 +22,11 @@ internal sealed class AssistantPlatformSettingsConfiguration : IEntityTypeConfig
                 .HasConversion(value => value.Value, value => CurrencyCode.Create(value).Value);
         });
         builder.Navigation(value => value.MonthlyOrganizationBudget).IsRequired();
+        builder.OwnsOne(value => value.MonthlyPersonalBudget, money =>
+        {
+            money.Property(value => value.Amount).HasColumnName("MonthlyPersonalBudgetAmount").HasPrecision(18, 6);
+            money.Property(value => value.Currency).HasColumnName("MonthlyPersonalBudgetCurrency").HasMaxLength(CurrencyCode.Length)
+                .HasConversion(value => value.Value, value => CurrencyCode.Create(value).Value);
+        });
     }
 }

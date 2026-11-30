@@ -31,7 +31,16 @@ internal sealed class AssistantFinanceReader(ApplicationDbContext db, ITenantCon
         var id = tenant.RequiredTenantId;
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC is required.", nameof(nowUtc));
         // Return an expired last period too: the caller continues from its immutable end without writing.
-        return db.Set<AssistantBudgetMonth>().AsNoTracking().Where(row => row.OrganizationId == id && row.StartUtc <= nowUtc)
+        return db.Set<AssistantBudgetMonth>().AsNoTracking().Where(row => row.Scope == AssistantBudgetScope.Business && row.OrganizationId == id && row.StartUtc <= nowUtc)
+            .OrderByDescending(row => row.StartUtc).ThenByDescending(row => row.Id)
+            .Select(row => new AssistantBudgetMonthRow(row.Id, row.Month, row.TimeZoneId, row.StartUtc, row.EndUtc))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public Task<AssistantBudgetMonthRow?> FindLatestPersonalMonthAsync(DateTime nowUtc, CancellationToken ct)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC is required.", nameof(nowUtc));
+        return db.Set<AssistantBudgetMonth>().AsNoTracking().Where(row => row.Scope == AssistantBudgetScope.Personal && row.OrganizationId == Guid.Empty && row.StartUtc <= nowUtc)
             .OrderByDescending(row => row.StartUtc).ThenByDescending(row => row.Id)
             .Select(row => new AssistantBudgetMonthRow(row.Id, row.Month, row.TimeZoneId, row.StartUtc, row.EndUtc))
             .FirstOrDefaultAsync(ct);
@@ -44,6 +53,22 @@ internal sealed class AssistantFinanceReader(ApplicationDbContext db, ITenantCon
         var completed = db.Set<AssistantFinancialOperation>().AsNoTracking().Where(row => row.ScopeTenantId == id
             && row.Access == Access.Business && row.BudgetMonthId == monthId && row.Funding == funding
             && row.State == AssistantFinancialState.Completed);
+        var (budget, cost) = await ReadMonthCostAsync(completed, ct);
+        return budget is not null ? new(budget, new Money(cost, budget.Currency)) : new(null, null);
+    }
+
+    public async Task<Money?> FindPersonalUsedCostAsync(Guid monthId, CancellationToken ct)
+    {
+        if (monthId == Guid.Empty) throw new ArgumentException("A month is required.", nameof(monthId));
+        var completed = db.Set<AssistantFinancialOperation>().AsNoTracking().Where(row => row.Access == Access.Consumer
+            && row.BudgetMonthId == monthId && row.Funding == AssistantKeyFunding.PlatformKey
+            && row.State == AssistantFinancialState.Completed);
+        var (budget, cost) = await ReadMonthCostAsync(completed, ct);
+        return budget is not null ? new Money(cost, budget.Currency) : null;
+    }
+
+    private async Task<(Money? Budget, decimal Cost)> ReadMonthCostAsync(IQueryable<AssistantFinancialOperation> completed, CancellationToken ct)
+    {
         // The technical ledger survives content deletion; a private fact is deliberately not recreated then.
         // Budget and cost share one statement snapshot even when a newer admission completes concurrently.
         var snapshot = await completed.OrderByDescending(row => row.CreatedAtUtc).ThenByDescending(row => row.Id)
@@ -55,7 +80,7 @@ internal sealed class AssistantFinanceReader(ApplicationDbContext db, ITenantCon
                         where operation.BudgetMonthId == row.BudgetMonthId && operation.Funding == row.Funding
                         select call.Cost.Amount).Sum()
             }).FirstOrDefaultAsync(ct);
-        return snapshot?.Budget is { } budget ? new(budget, new Money(snapshot.Cost, budget.Currency)) : new(null, null);
+        return (snapshot?.Budget, snapshot?.Cost ?? 0m);
     }
 
     public Task<decimal> FindCommittedAndReservedAmountAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct)
@@ -64,6 +89,13 @@ internal sealed class AssistantFinanceReader(ApplicationDbContext db, ITenantCon
         if (monthId == Guid.Empty || !Enum.IsDefined(funding)) throw new ArgumentException("A month and a valid funding are required.");
         return AssistantBudgetUsageQuery.SumAsync(db, db.Set<AssistantFinancialOperation>().AsNoTracking().Where(row => row.ScopeTenantId == id
             && row.Access == Access.Business && row.BudgetMonthId == monthId && row.Funding == funding), ct);
+    }
+
+    public Task<decimal> FindPersonalCommittedAndReservedAmountAsync(Guid monthId, CancellationToken ct)
+    {
+        if (monthId == Guid.Empty) throw new ArgumentException("A month is required.", nameof(monthId));
+        return AssistantBudgetUsageQuery.SumAsync(db, db.Set<AssistantFinancialOperation>().AsNoTracking().Where(row =>
+            row.Access == Access.Consumer && row.BudgetMonthId == monthId && row.Funding == AssistantKeyFunding.PlatformKey), ct);
     }
 
     public async Task<IReadOnlyList<AssistantFinancialAggregateRow>> ListPlatformAsync(DateTime startUtc, DateTime endUtc, CancellationToken ct)

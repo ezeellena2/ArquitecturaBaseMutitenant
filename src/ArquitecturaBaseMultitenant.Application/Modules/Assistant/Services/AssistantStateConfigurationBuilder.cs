@@ -48,7 +48,8 @@ internal sealed class AssistantStateConfigurationBuilder(IAssistantSettingsReade
         var organizationId = business ? tenant.TenantId : null;
         var (dailyLimit, budget) = mode == AssistantMode.PlatformKey
             ? ((await limits.ResolveAsync(AssistantModuleLimitContributor.DailyMessagesKey, organizationId, ct)).Effective(null),
-                business ? (await limits.ResolveAsync(AssistantModuleLimitContributor.MonthlyBudgetKey, organizationId, ct)).Amount : null)
+                business ? (await limits.ResolveAsync(AssistantModuleLimitContributor.MonthlyBudgetKey, organizationId, ct)).Amount
+                : user.Access == Access.Consumer ? platform.MonthlyPersonalBudget : null)
             : (organization!.DailyMessageLimit, organization!.MonthlyBudget);
         return new(connected && ownAllowed && recipient && options.Any(model => model.Id == modelId), canConfigure, mode, options,
             dailyLimit, budget, platform.RetentionDays);

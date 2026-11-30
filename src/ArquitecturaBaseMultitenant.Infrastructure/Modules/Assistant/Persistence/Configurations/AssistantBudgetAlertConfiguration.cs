@@ -13,6 +13,8 @@ internal sealed class AssistantBudgetAlertConfiguration : IEntityTypeConfigurati
         builder.ToTable("AssistantBudgetAlerts", Schemas.Platform);
         builder.HasKey(row => row.Id);
         builder.HasIndex(row => new { row.MonthId, row.Funding, row.Threshold }).IsUnique();
+        builder.Property(row => row.Scope).HasConversion<string>().HasMaxLength(TextLimits.ShortCode)
+            .IsRequired().HasDefaultValue(AssistantBudgetScope.Business);
         builder.Property(row => row.Funding).HasConversion<string>().HasMaxLength(TextLimits.ShortCode);
         builder.OwnsOne(row => row.Used, money => AssistantFinancialMapping.Money(money, "Used"));
         AssistantFinancialMapping.CurrencyReference(builder, "Used");

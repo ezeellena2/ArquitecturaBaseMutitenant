@@ -48,7 +48,9 @@ internal sealed class AssistantSettingsWriter(IAssistantSettingsRepository repos
         // 0064 §6: como en la organización, guardar sin tocar la clave de un proveedor desconocido la descarta.
         var discard = request.KeyAction == AssistantKeyAction.Keep && row?.EncryptedApiKey is not null
             && await connection.IsUnsupportedAsync(row.DefaultModelId, ct);
-        row ??= AssistantPlatformSettings.Create(false, request.MonthlyOrganizationBudget!);
+        row ??= AssistantPlatformSettings.Create(false, request.MonthlyOrganizationBudget!, request.MonthlyPersonalBudget);
+        var personalBudget = request.MonthlyPersonalBudget ?? row.MonthlyPersonalBudget
+            ?? new Domain.ValueObjects.Money(AssistantFeature.DefaultMonthlyPersonalBudget, request.MonthlyOrganizationBudget!.Currency);
         var changes = new SecurityEventChanges();
         changes.AddBoolean("assistant.personalEnabled", row.PersonalEnabled, request.PersonalEnabled);
         changes.AddCount("assistant.dailyMessageLimit", row.DailyMessageLimit, request.DailyMessageLimit);
@@ -57,9 +59,10 @@ internal sealed class AssistantSettingsWriter(IAssistantSettingsRepository repos
         changes.AddBoolean("assistant.modelSelectionChanged", false,
             row.DefaultModelId != request.DefaultModelId || !row.AllowedModelIds.Order().SequenceEqual(allowedIds.Order()));
         changes.AddBoolean("assistant.budgetChanged", false, row.MonthlyOrganizationBudget != request.MonthlyOrganizationBudget);
+        changes.AddBoolean("assistant.personalBudgetChanged", false, row.MonthlyPersonalBudget != personalBudget);
         changes.AddBoolean("assistant.keyChanged", false, request.KeyAction != AssistantKeyAction.Keep || discard);
         row.Update(request.DefaultModelId!.Value, allowedIds.ToArray(), request.Effort.Value.ToString(),
-            request.DailyMessageLimit!.Value, request.MonthlyOrganizationBudget!, request.PersonalEnabled!.Value, request.RetentionDays!.Value);
+            request.DailyMessageLimit!.Value, request.MonthlyOrganizationBudget!, personalBudget, request.PersonalEnabled!.Value, request.RetentionDays!.Value);
         if (request.KeyAction == AssistantKeyAction.Replace) row.ReplaceKey(protector.ProtectPlatform(request.ApiKey!), Suffix(request.ApiKey!));
         if (request.KeyAction == AssistantKeyAction.Clear || discard) row.ReplaceKey(null, null);
         (await repository.FindPlatformIssueAsync(ct))?.Record(null, clock.GetUtcNow().UtcDateTime);

@@ -2,7 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
-public sealed record PlatformAssistantSettingsResponse(Guid DefaultModelId, IReadOnlyList<Guid> AllowedModelIds, AssistantEffort Effort, int DailyMessageLimit, Money MonthlyOrganizationBudget, bool PersonalEnabled, int RetentionDays, bool HasKey, string? MaskedKeySuffix, uint Version)
+public sealed record PlatformAssistantSettingsResponse(Guid DefaultModelId, IReadOnlyList<Guid> AllowedModelIds, AssistantEffort Effort, int DailyMessageLimit, Money MonthlyOrganizationBudget, Money MonthlyPersonalBudget, bool PersonalEnabled, int RetentionDays, bool HasKey, string? MaskedKeySuffix, uint Version)
 {
     /// <summary>La última falla del proveedor que arregla quien ve esta configuración (ADR 0064 §7, B13); null sin falla.</summary>
     public string? ProviderIssue { get; init; }

@@ -79,7 +79,8 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
         var messages = new List<AssistantMessageResponse>();
         var question = AddMessage(row.Id, AssistantMessageRole.User, composition.Value.Title, [], nowUtc);
         messages.Add(question);
-        messages.Add(AddMessage(row.Id, AssistantMessageRole.Assistant, composition.Value.Result.Text, composition.Value.Result.Links, nowUtc.AddTicks(10), composition.Value.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray()));
+        messages.Add(AddMessage(row.Id, AssistantMessageRole.Assistant, composition.Value.Result.Text, composition.Value.Result.Links, nowUtc.AddTicks(10),
+            composition.Value.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray(), composition.Value.SubjectLabels));
         var snapshot = new AssistantDurableSnapshot(AssistantSnapshotBuilder.Summary(row), messages, composition.Value.Result);
         return Stage(request, row, "assistant.quick", 200, null, snapshot, key,
             composition.Value.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray());
@@ -93,6 +94,15 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
         if (allowed.IsFailure) return allowed.Error;
         if (row is null) return AssistantErrors.ConversationNotFound;
         CheckVersion(row, input.Version);
+        if (!row.IsSaved)
+        {
+            var subjects = await policy.ListConversationSubjectsAsync(Owner, Access, id, ct);
+            if (subjects.Length > 0)
+            {
+                var safe = await privacy.LockAsync(Owner, subjects, ct);
+                if (safe.IsFailure) return safe.Error;
+            }
+        }
         row.Update(input.Title, input.IsSaved!.Value, clock.GetUtcNow().UtcDateTime);
         MarkUpdated(row);
         return Result.Success(row);
@@ -165,7 +175,8 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
     {
         if (version is { } expected && row.Version != expected) throw new ConcurrencyConflictException("The row changed since it was read.");
     }
-    private AssistantMessageResponse AddMessage(Guid id, AssistantMessageRole role, string text, IReadOnlyList<AssistantLinkResponse> links, DateTime nowUtc, IReadOnlyCollection<Guid>? subjects = null)
+    private AssistantMessageResponse AddMessage(Guid id, AssistantMessageRole role, string text, IReadOnlyList<AssistantLinkResponse> links, DateTime nowUtc,
+        IReadOnlyCollection<Guid>? subjects = null, IReadOnlyCollection<AssistantSubjectLabel>? subjectLabels = null)
     {
         Entity row;
         if (Access == Access.Platform)
@@ -173,6 +184,7 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
             var message = PlatformAssistantMessage.Create(id, role.ToString(), nameof(AssistantMessageStatus.Complete), text, nowUtc);
             message.SetLinks(JsonSerializer.Serialize(links));
             message.SetPrivacySubjects(subjects ?? []);
+            if (subjectLabels is { Count: > 0 }) message.AddSubjectLabels(subjectLabels);
             platform.Add(message);
             row = message;
         }
@@ -181,6 +193,7 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
             var message = AssistantMessage.Create(id, role.ToString(), nameof(AssistantMessageStatus.Complete), text, nowUtc);
             message.SetLinks(JsonSerializer.Serialize(links));
             message.SetPrivacySubjects(subjects ?? []);
+            if (subjectLabels is { Count: > 0 }) message.AddSubjectLabels(subjectLabels);
             repository.Add(message);
             row = message;
         }

@@ -47,9 +47,11 @@ internal sealed class AssistantReferenceDataSeed(ApplicationDbContext context, I
             var allowedIds = models.Where(value => value.Provider == nameof(AssistantProvider.Anthropic)
                 && references.InitialModels.Any(reference => reference.InitialAllowed && reference.ProviderModelId == value.ProviderModelId))
                 .Select(value => value.Id).ToArray();
-            var settings = AssistantPlatformSettings.Create(false, new Money(100m, currency));
+            var settings = AssistantPlatformSettings.Create(false, new Money(100m, currency),
+                new Money(AssistantFeature.DefaultMonthlyPersonalBudget, currency));
             settings.Update(defaultId, allowedIds, nameof(AssistantEffort.Low), AssistantFeature.DefaultDailyMessageLimit,
-                new Money(100m, currency), false, AssistantFeature.DefaultRetentionDays);
+                new Money(100m, currency), new Money(AssistantFeature.DefaultMonthlyPersonalBudget, currency), false,
+                AssistantFeature.DefaultRetentionDays);
             context.Add(settings);
             changed = true;
         }

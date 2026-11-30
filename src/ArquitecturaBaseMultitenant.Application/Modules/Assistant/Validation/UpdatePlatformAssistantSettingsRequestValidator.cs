@@ -14,6 +14,7 @@ internal sealed class UpdatePlatformAssistantSettingsRequestValidator : Abstract
         RuleFor(request => request.Effort).Must(value => value is not null && Enum.IsDefined(value.Value)).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.SelectionInvalid"));
         RuleFor(request => request.DailyMessageLimit).Must(value => value is >= 1).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.LimitsInvalid"));
         RuleFor(request => request.MonthlyOrganizationBudget).Must(AssistantContractPolicy.IsValidBudget).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.PriceInvalid"));
+        RuleFor(request => request.MonthlyPersonalBudget).Must(value => value is null || AssistantContractPolicy.IsValidBudget(value)).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.PriceInvalid"));
         RuleFor(request => request.PersonalEnabled).NotNull().WithMessage(_ => AssistantTexts.Get("Assistant.Validation.Required"));
         RuleFor(request => request.RetentionDays).Must(value => value is >= 1 and <= AssistantFeature.MaxRetentionDays).WithMessage(_ => AssistantTexts.Get("Assistant.Validation.LimitsInvalid"));
         this.KeyAndVersion(request => request.KeyAction, request => request.ApiKey, request => request.Version);

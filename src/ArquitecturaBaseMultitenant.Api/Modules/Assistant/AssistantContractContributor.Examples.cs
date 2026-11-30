@@ -17,11 +17,11 @@ internal sealed partial class AssistantContractContributor
             : path.EndsWith("/policy", StringComparison.Ordinal) ? "{\"allowOwnKey\":false,\"version\":0,\"reason\":\"Política revisada\"}"
             : path.Contains("/models", StringComparison.Ordinal) ? "{\"name\":\"Modelo de ejemplo\",\"provider\":\"Anthropic\",\"providerModelId\":\"model-contract-example\",\"inputPricePerMillion\":{\"amount\":3},\"outputPricePerMillion\":{\"amount\":15},\"isActive\":true" + (method == HttpMethod.Put ? ",\"version\":1}" : "}")
             : path.EndsWith("/settings", StringComparison.Ordinal) ? path.StartsWith("/api/platform/", StringComparison.Ordinal)
-                ? "{\"defaultModelId\":\"10000000-0000-0000-0000-000000000001\",\"allowedModelIds\":[\"10000000-0000-0000-0000-000000000001\"],\"effort\":\"medium\",\"dailyMessageLimit\":50,\"monthlyOrganizationBudget\":{\"amount\":20},\"personalEnabled\":false,\"retentionDays\":30,\"keyAction\":\"keep\",\"version\":1}"
+                ? "{\"defaultModelId\":\"10000000-0000-0000-0000-000000000001\",\"allowedModelIds\":[\"10000000-0000-0000-0000-000000000001\"],\"effort\":\"medium\",\"dailyMessageLimit\":50,\"monthlyOrganizationBudget\":{\"amount\":20},\"monthlyPersonalBudget\":{\"amount\":50},\"personalEnabled\":false,\"retentionDays\":30,\"keyAction\":\"keep\",\"version\":1}"
                 : "{\"mode\":\"PlatformKey\",\"modelId\":\"10000000-0000-0000-0000-000000000001\",\"effort\":\"medium\",\"keyAction\":\"keep\",\"version\":1}"
             : method == HttpMethod.Put ? "{\"title\":\"Personas activas\",\"isSaved\":true,\"version\":1}" : "{}";
         var example = JsonNode.Parse(body)!;
-        foreach (var field in new[] { "inputPricePerMillion", "outputPricePerMillion", "monthlyOrganizationBudget" })
+        foreach (var field in new[] { "inputPricePerMillion", "outputPricePerMillion", "monthlyOrganizationBudget", "monthlyPersonalBudget" })
             if (example[field] is JsonObject money) money["currency"] = AssistantContractPolicy.BillingCurrency;
         if (path.Contains("/models", StringComparison.Ordinal))
         {
@@ -69,6 +69,28 @@ internal sealed partial class AssistantContractContributor
                             Value = state,
                         };
                     }
+                }
+            }
+            if (reference.Reference.Id == "AssistantStateResponse" && path == "/api/me/assistant")
+            {
+                foreach (var language in new[] { "es", "en" })
+                {
+                    var state = media.Examples["success"].Value!.DeepClone().AsObject();
+                    state["configured"] = true;
+                    state["models"] = new JsonArray(new JsonObject
+                    {
+                        ["id"] = "10000000-0000-0000-0000-000000000001",
+                        ["name"] = language == "es" ? "Modelo de ejemplo" : "Example model",
+                    });
+                    state["monthlyLimitReached"] = true;
+                    state["monthlyResetAtUtc"] = "2026-11-01T00:00:00Z";
+                    media.Examples["personalMonthlyReached." + language] = new OpenApiExample
+                    {
+                        Description = language == "es"
+                            ? "Muestra contractual Personal con tope mensual global alcanzado: monthlyBudget/usedCost/monthlyBudgetProgress permanecen null por privacidad."
+                            : "Personal contract sample with global monthly cap reached: monthlyBudget/usedCost/monthlyBudgetProgress stay null for privacy.",
+                        Value = state,
+                    };
                 }
             }
             if (path == "/api/platform/assistant/models")

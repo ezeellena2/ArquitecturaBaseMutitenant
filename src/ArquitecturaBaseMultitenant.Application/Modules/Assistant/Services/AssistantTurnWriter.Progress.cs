@@ -47,13 +47,13 @@ internal sealed partial class AssistantTurnWriter
     }
     /// <summary>Ata los sujetos de una herramienta al turno y a su mensaje; <paramref name="also"/> escribe con ellos, como la propuesta.</summary>
     internal async Task<Result> BindSubjectsAsync(Guid id, Guid lease, IReadOnlyList<Guid> subjects,
-        Func<IAssistantTurn, CancellationToken, Task<Result>>? also, CancellationToken ct)
+        IReadOnlyList<AssistantSubjectLabel> subjectLabels, Func<IAssistantTurn, CancellationToken, Task<Result>>? also, CancellationToken ct)
     {
         var loaded = await LoadAsync(id, lease, true, ct, subjects);
         if (loaded.IsFailure) return loaded.Error;
         var (turn, work) = loaded.Value;
         if (work.StopRequested) return AssistantErrors.TurnInProgress;
-        await turns.AddSubjectsAsync(Owner, Access, turn.BindingId, subjects, ct);
+        await turns.AddSubjectsAsync(Owner, Access, turn.BindingId, subjects, subjectLabels, ct);
         return also is null ? Result.Success() : await also(turn, ct);
     }
 }
