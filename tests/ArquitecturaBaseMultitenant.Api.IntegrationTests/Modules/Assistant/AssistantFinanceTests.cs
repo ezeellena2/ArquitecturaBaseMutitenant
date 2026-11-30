@@ -384,8 +384,9 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         await WriteAsync(factory, binding, async services =>
         {
             var db = services.GetRequiredService<ApplicationDbContext>();
-            // Only this bounded 48,000-fact seed gets extra time; readers keep their normal timeout.
-            db.Database.SetCommandTimeout(180);
+            // Only this bounded 48,000-fact seed gets extra time; readers keep their normal timeout. With the collections in
+            // parallel on the 4-core CI it took more than three minutes, so the margin only catches a hang.
+            db.Database.SetCommandTimeout(600);
             await db.Database.ExecuteSqlAsync($"""
                 CREATE TEMP TABLE finance_capacity_users ON COMMIT DROP AS
                     SELECT gen_random_uuid() AS id FROM generate_series(1,8);

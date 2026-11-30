@@ -1,7 +1,8 @@
 # Bot de desarrollo: un ticket de KAN hasta su PR, con agentes en GitHub Actions
 
-**Estado:** en curso · el bot está programado, con sus tests, y sin subir; faltan las credenciales, Jira, el push y el piloto con un
-ticket chico de KAN.
+**Estado:** en curso · el bot está programado, con sus tests, y sin subir; sigue el 2026-11-30 (lo pidió el usuario). Le falta al
+usuario: los cuatro secretos del back y un token fino nuevo para las dos reglas de KAN, que quedaron deshabilitadas (T5).
+Después, su sí para el push y el piloto con KAN-37 (T6).
 
 Es la [decisión 299](2026-10-12-formularios-dinamicos-hoja-de-ruta.md): el bot que ArquitecturaBase diseñó y armó el
 2026-11-29 (BD1 a BD10 y su ADR 0035), traído a este repo sin esperar sus pilotos. Las fuentes se leyeron de
@@ -116,6 +117,6 @@ cobran porque los repos son públicos.
 | T2 | El orquestador en `.github/bot/` con sus tests, adaptado según A1 a A12 | Claude, con TDD | Hecha el 2026-11-29: 103 tests en verde |
 | T3 | Los workflows `bot-planificar.yml`, `bot-programar.yml` y `bot-pruebas.yml` | Claude | Hecha el 2026-11-29, sin subir |
 | T4 | La [guía](../guides/bot-de-desarrollo.md), la [decisión 0073](../decisions/0073-bot-de-desarrollo-en-github-actions.md) y las reglas de su carpeta | Claude | Hecha el 2026-11-29 |
-| T5 | Las credenciales, Jira y la regla de `main` | El usuario, guiado; Claude en su Chrome lo que no es un secreto | En curso: las columnas «Para el bot» (10011) y «Plan por aprobar» (10012), creadas el 2026-11-29 entre «To Do» e «In Progress», en todos los tipos; las variables `BOT_JIRA_URL` y `BOT_APP_ID`, copiadas de ArquitecturaBase. Faltan la App, los secretos, las dos reglas de Jira y la regla de `main` |
+| T5 | Las credenciales, Jira y la regla de `main` | El usuario, guiado; Claude en su Chrome lo que no es un secreto | En curso: las columnas «Para el bot» (10011) y «Plan por aprobar» (10012), creadas el 2026-11-29 entre «To Do» e «In Progress», en todos los tipos; las variables `BOT_JIRA_URL` y `BOT_APP_ID`, copiadas de ArquitecturaBase; la App del bot, con los dos repos de acá sumados; y las dos reglas de Jira, copiadas de las de AB con el alcance, el disparo y la URL de KAN, guardadas deshabilitadas. Jira no copia el valor oculto del encabezado: falta un token fino nuevo, sólo para este repo y con Actions en escritura, que el usuario pega en el `Authorization` de las dos (`Bearer <token>`) antes de habilitarlas. Faltan además los cuatro secretos y la regla de `main` |
 | T6 | El piloto con un ticket chico de KAN, del back, sin pantalla ni migración, con `bot-piloto` (frena después de cada subtarea) | El usuario y Claude | Pendiente |
 | T7 | La fila del bot en `AGENTS.md` y este plan retirado | Claude, después del piloto | Pendiente |
