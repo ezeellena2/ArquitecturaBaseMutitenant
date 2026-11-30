@@ -12,6 +12,8 @@ internal sealed class DisabledStructuredContactSource : IStructuredContactSource
 {
     public Task<bool> IsAvailableAsync(CancellationToken ct) => Task.FromResult(false);
 
+    public Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct) => Task.FromResult(false);
+
     public Task<StructuredContactPage> ListAsync(StructuredContactQuery query, CancellationToken ct) =>
         Task.FromResult(new StructuredContactPage([], 0, ExceedsLimit: false));
 

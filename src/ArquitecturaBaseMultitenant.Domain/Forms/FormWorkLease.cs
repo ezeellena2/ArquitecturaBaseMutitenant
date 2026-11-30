@@ -11,6 +11,8 @@ public sealed class FormWorkLease : Entity, ITenantOwned
 {
     /// <summary>Cuánto vive una barrera si el proceso se cae sin soltarla.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
+    /// <summary>Cuánto puede durar como máximo una barrera aunque siga renovándose (KAN-147): al llegar, deja de renovarse y vence sola.</summary>
+    public static readonly TimeSpan MaxDuration = TimeSpan.FromMinutes(5);
 
     private FormWorkLease() { }
     public Guid TenantId { get; private set; }

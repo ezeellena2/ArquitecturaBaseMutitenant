@@ -70,8 +70,9 @@ public sealed class FormCatalogActionSourceTests
 
         Assert.True(fields.IsSuccess, fields.IsFailure ? fields.Error.Code : null);
         var columns = Assert.Single(fields.Value).ItemFields!;
-        // El quitado no es columna, y «active» tampoco: es la columna fija del estado.
-        Assert.Equal(["code", "text", "detail", "active", "cuit", "nota", "plazo", "peso", "alta", "iva", "zona"], columns.Select(column => column.Name));
+        // El quitado no es columna; el campo guardado con clave «active» va como «field_active» sin chocar con el estado (KAN-176).
+        Assert.Equal(["code", "text", "detail", "active", "cuit", "nota", "plazo", "peso", "alta", "iva", "zona", "field_active"],
+            columns.Select(column => column.Name));
         Assert.Single(columns, column => column.Name == "active");
         var byName = columns.Skip(4).ToDictionary(column => column.Name);
         Assert.Equal((AssistantActionFieldType.Text, (int?)13, false), (byName["cuit"].Type, byName["cuit"].MaxLength, byName["cuit"].Required));
@@ -82,7 +83,53 @@ public sealed class FormCatalogActionSourceTests
         Assert.Equal((AssistantActionFieldType.Date, (decimal?)null, (decimal?)null), (byName["alta"].Type, byName["alta"].Minimum, byName["alta"].Maximum));
         Assert.Equal(AssistantActionFieldType.Boolean, byName["iva"].Type);
         Assert.Equal(AssistantActionFieldType.Record, byName["zona"].Type);
+        Assert.Equal(AssistantActionFieldType.Boolean, byName["field_active"].Type);
         Assert.All(byName.Values, column => Assert.False(column.Required));
+    }
+
+    [Fact]
+    public async Task An_existing_active_field_reaches_resolve_validate_and_review_without_colliding_with_status()
+    {
+        FormCatalogField[] fields =
+        [
+            new(Guid.NewGuid(), "active", "Active", FormCatalogFieldType.YesNo, null, Required: true, Unique: false, null, null, null, 0, true),
+            new(Guid.NewGuid(), "field_active", "Campo auxiliar", FormCatalogFieldType.Text, null, false, false, 20, null, null, 1, true),
+        ];
+        var reader = new CatalogReader([], fields);
+        var source = Source(reader);
+
+        // Si ya existe un campo con clave «field_active», el de clave «active» toma «field_active_2» sin pisarlo.
+        var targetFields = await source.ReadTargetFieldsAsync(FormCatalogActionSource.Actions[0], Catalog, Ct);
+        Assert.True(targetFields.IsSuccess);
+        Assert.Equal(["code", "text", "detail", "active", "field_active_2", "field_active"],
+            Assert.Single(targetFields.Value).ItemFields!.Select(column => column.Name));
+
+        object[] options = [new { op = "add", row = new Dictionary<string, object?>
+        {
+            ["code"] = "AC1", ["text"] = "Acme Norte", ["active"] = true, ["field_active_2"] = false, ["field_active"] = "nota",
+        } }];
+        var resolved = await source.ResolveAsync(new AssistantActionDraft(FormCatalogActionSource.Actions[0], Catalog,
+            [new(FormCatalogActionSource.OptionsField, JsonSerializer.SerializeToElement(options))]), Ct);
+        Assert.True(resolved.IsSuccess, resolved.IsFailure ? resolved.Error.Code : null);
+
+        var validated = await source.ValidateAsync(resolved.Value, Ct);
+        Assert.True(validated.IsSuccess, validated.IsFailure ? validated.Error.Code : null);
+
+        var review = await source.ReviewAsync(resolved.Value, Ct);
+        Assert.True(review.IsSuccess, review.IsFailure ? review.Error.Code : null);
+        var row = Assert.Single(review.Value.Values).Value.GetProperty("row");
+        Assert.True(row.GetProperty("active").GetBoolean());
+        Assert.False(row.GetProperty("field_active_2").GetBoolean());
+        Assert.Equal("nota", row.GetProperty("field_active").GetString());
+
+        // Si falta el campo obligatorio «active», el error señala su columna mapeada («field_active_2»), no el estado.
+        object[] missingRequired = [new { op = "add", row = new Dictionary<string, object?> { ["code"] = "AC2", ["text"] = "Sin valor", ["active"] = true } }];
+        var missingResolved = await source.ResolveAsync(new AssistantActionDraft(FormCatalogActionSource.Actions[0], Catalog,
+            [new(FormCatalogActionSource.OptionsField, JsonSerializer.SerializeToElement(missingRequired))]), Ct);
+        Assert.True(missingResolved.IsSuccess);
+        var missingValidation = await source.ValidateAsync(missingResolved.Value, Ct);
+        Assert.Equal([FormCatalogErrors.FieldValueRequiredCode],
+            Assert.IsType<ValidationError>(missingValidation.Error).Errors[$"{FormCatalogActionSource.OptionsField}[0].field_active_2"]);
     }
 
     [Fact]

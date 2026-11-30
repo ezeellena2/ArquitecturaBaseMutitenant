@@ -153,8 +153,22 @@ public sealed class FormCatalogImportPolicyTests
         Assert.Equal((2, 10, 12), (second.Added.Page, second.Added.PageSize, second.Added.TotalCount));
         Assert.Equal(["N10", "N11"], second.Added.Items.Select(row => row.Code));
         Assert.Equal(["S10", "S11"], second.Deactivated.Items.Select(row => row.Code));
+        Assert.Equal(0, second.ErrorRows);
         Assert.Equal(1m, second.DeactivationShare);
         Assert.True(second.ConfirmDeactivations);
+    }
+
+    [Fact]
+    public void Preview_reports_error_rows_separately_from_total_cell_errors()
+    {
+        var file = File(hasDetail: false, Row(2, null, new string('x', 31), null), Row(3, "OK", "Bien", null));
+        var plan = FormCatalogImportPolicy.Decide(FormCatalogValueType.Text, FormCatalogImportMode.Append, file, [], 0);
+        var preview = plan.ToPreview(1, "hash", null, page: 1, pageSize: 10);
+
+        Assert.Equal(1, preview.ErrorRows);
+        Assert.Equal(2, preview.Errors.TotalCount);
+        Assert.Equal(0.5m, preview.ErrorShare);
+        Assert.True(preview.ConfirmErrors);
     }
 
     [Fact]

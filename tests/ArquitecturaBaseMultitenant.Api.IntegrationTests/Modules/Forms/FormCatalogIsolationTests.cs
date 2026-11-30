@@ -35,21 +35,21 @@ public sealed class FormCatalogIsolationTests(ApiFactory factory)
     public async Task Members_come_only_from_the_organization_without_emails_and_a_foreign_sample_is_not_found()
     {
         var ct = TestContext.Current.CancellationToken;
-        var (_, tenantA) = await OrganizationAsync(ct);
+        var (ownerA, tenantA) = await OrganizationAsync(ct);
         var (_, tenantB) = await OrganizationAsync(ct);
         var mark = Guid.NewGuid().ToString("N")[..8];
         var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantA, "Ana " + mark, ct);
         var beto = await OrganizationJourney.AddNamedMemberAsync(factory, tenantA, "Beto " + mark, ct);
         var foreign = await OrganizationJourney.AddNamedMemberAsync(factory, tenantB, "Ajena " + mark, ct);
 
-        var preview = Value(await RunAsync(tenantA, service => service.PreviewAsync(new FormCatalogPreviewRequest(FormCatalogSource.Members,
+        var preview = Value(await AsBusinessAsync(ownerA, tenantA, service => service.PreviewAsync(new FormCatalogPreviewRequest(FormCatalogSource.Members,
             new FormCatalogFiltersInput(MembersCatalogSource.Version, [], true, null, null), null, null), ct)));
         Assert.Equal(["Ana " + mark, "Beto " + mark], preview.Options.Select(option => option.Text).Where(text => text.EndsWith(mark, StringComparison.Ordinal)));
         Assert.Equal(preview.Options.Count, preview.Total);
         Assert.False(preview.ExceedsLimit);
         Assert.All(preview.Options, option => Assert.DoesNotContain('@', option.Text + option.Detail));
 
-        var samples = Value(await RunAsync(tenantA, service => service.ListSampleMembersAsync(new ListFormCatalogLookupsRequest { PageSize = 100 }, ct)));
+        var samples = Value(await AsBusinessAsync(ownerA, tenantA, service => service.ListSampleMembersAsync(new ListFormCatalogLookupsRequest { PageSize = 100 }, ct)));
         Assert.Contains(samples.Items, row => row.MemberId == ana);
         Assert.Contains(samples.Items, row => row.MemberId == beto);
         Assert.DoesNotContain(samples.Items, row => row.MemberId == foreign);
@@ -58,10 +58,10 @@ public sealed class FormCatalogIsolationTests(ApiFactory factory)
         // La persona de ejemplo de otra organización no existe para esta, aunque el id sea real.
         var active = new FormCatalogFiltersInput(MembersCatalogSource.Version,
             [new FormCatalogConditionInput(MembersCatalogSource.Active, FormCatalogOperators.Is, ["true"])], true, null, null);
-        var foreignSample = await RunAsync(tenantA, service => service.PreviewAsync(
+        var foreignSample = await AsBusinessAsync(ownerA, tenantA, service => service.PreviewAsync(
             new FormCatalogPreviewRequest(FormCatalogSource.Members, active, foreign, null), ct));
         Assert.Equal(FormCatalogErrors.SampleMemberNotFoundCode, foreignSample.Error.Code);
-        var excluded = Value(await RunAsync(tenantA, service => service.PreviewAsync(
+        var excluded = Value(await AsBusinessAsync(ownerA, tenantA, service => service.PreviewAsync(
             new FormCatalogPreviewRequest(FormCatalogSource.Members, active, ana, null), ct)));
         Assert.DoesNotContain(excluded.Options, option => option.Text == "Ana " + mark);
         Assert.Contains(excluded.Options, option => option.Text == "Beto " + mark);
@@ -318,14 +318,6 @@ public sealed class FormCatalogIsolationTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, ct);
         Assert.True(saved.IsSuccess);
         return catalog.Id;
-    }
-
-    private async Task<T> RunAsync<T>(Guid tenantId, Func<IFormCatalogSourceService, Task<T>> run)
-    {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
-        return await run(services.GetRequiredService<IFormCatalogSourceService>());
     }
 
     private async Task<T> RunCatalogsAsync<T>(Guid tenantId, Func<IFormCatalogService, Task<T>> run)

@@ -1,14 +1,22 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
@@ -65,6 +73,241 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
         Assert.Equal(FormWorkLeaseStore.RetryAfterSeconds, problem.RootElement.GetProperty("retryAfter").GetInt32());
     }
 
+    [Fact]
+    public async Task A_multipart_body_over_eleven_mib_returns_413_file_invalid_on_file_for_preview_and_apply()
+    {
+        var (client, tenantId, userId) = await BusinessAsync();
+        using var http = client;
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Grande", ("A", "Uno"));
+        var oversized = new byte[SpreadsheetLimits.MaxRequestBytes + 1024 * 1024];
+        Array.Fill(oversized, (byte)'a');
+
+        // Preview con Content-Length > 11 MiB y Apply en streaming (sin Content-Length): ambos responden 413 FileInvalid en file (KAN-146).
+        using (var previewForm = OversizedForm(oversized, withLength: true))
+        using (var preview = await client.PostAsync($"{Catalogs}{catalog.Id:D}/imports/previews", previewForm, Ct))
+        {
+            using var problem = await AssertProblemAsync(preview, HttpStatusCode.RequestEntityTooLarge, FormCatalogImportErrors.FileInvalidCode);
+            var fileErrors = problem.RootElement.GetProperty("errors").GetProperty("file");
+            Assert.Equal(1, fileErrors.GetArrayLength());
+            Assert.NotEmpty(fileErrors[0].GetString()!);
+        }
+
+        var key = Guid.NewGuid();
+        using (var applyForm = OversizedForm(oversized, withLength: false))
+        {
+            using var applyRequest = new HttpRequestMessage(HttpMethod.Post, $"{Catalogs}{catalog.Id:D}/imports") { Content = applyForm };
+            applyRequest.Headers.Add("Idempotency-Key", key.ToString("D"));
+            using var apply = await client.SendAsync(applyRequest, Ct);
+            using var problem = await AssertProblemAsync(apply, HttpStatusCode.RequestEntityTooLarge, FormCatalogImportErrors.FileInvalidCode);
+            var fileErrors = problem.RootElement.GetProperty("errors").GetProperty("file");
+            Assert.Equal(1, fileErrors.GetArrayLength());
+            Assert.NotEmpty(fileErrors[0].GetString()!);
+        }
+
+        // La barrera se soltó y la idempotencia no reservó la clave.
+        Assert.Equal(0L, await ReservationsAsync(key));
+        await using var after = Taken(await TakeAsync(tenantId, userId, FormWorkLeaseKind.Preview));
+    }
+
+    [Fact]
+    public async Task The_minimum_upload_rate_applies_on_http1_and_is_skipped_on_http2_where_kestrel_refuses_it()
+    {
+        var kestrel = new KestrelRequestFeatures();
+        using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(kestrel)));
+        var (client, _, _) = await BusinessAsync(host);
+        using var http = client;
+
+        // Las dos llegan al servicio (el catálogo no existe): en HTTP/2 la velocidad por pedido no se fija, en vez de dar 500.
+        foreach (var protocol in new[] { "HTTP/2", "HTTP/1.1" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{Catalogs}{Guid.NewGuid():D}/imports/previews") { Content = Form() };
+            request.Headers.Add(KestrelRequestFeatures.ProtocolHeader, protocol);
+            using var response = await client.SendAsync(request, Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"{protocol}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(Ct)}");
+        }
+
+        var rate = Assert.Single(kestrel.Rates);
+        Assert.Equal(FormCatalogLimits.MinUploadBytesPerSecond, rate.BytesPerSecond);
+        Assert.Equal(FormCatalogLimits.MinUploadGracePeriod, rate.GracePeriod);
+    }
+
+    [Fact]
+    public async Task Four_stalled_uploads_across_two_organizations_time_out_and_free_the_installation_for_a_third_organization()
+    {
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var bodyTimeout = TimeSpan.FromMinutes(2);
+        using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Forms:CatalogFiles:MaxPerOrganization", "2");
+            builder.UseSetting("Forms:CatalogFiles:MaxPerInstallation", "4");
+            builder.UseSetting("Forms:CatalogFiles:BodyTimeout", "00:02:00");
+            builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
+        });
+
+        // Dos organizaciones toman las 4 barreras de la instalación con cuerpos multipart que no terminan (KAN-147).
+        var (org1User1, tenant1, _) = await BusinessAsync(host);
+        using var u1 = org1User1;
+        using var org1User2 = await MemberOnHostAsync(host, tenant1, Domain.Authorization.Permissions.Forms.CatalogsManage);
+        var (org2User1, tenant2, _) = await BusinessAsync(host);
+        using var u3 = org2User1;
+        using var org2User2 = await MemberOnHostAsync(host, tenant2, Domain.Authorization.Permissions.Forms.CatalogsManage);
+        var (org3User, _, _) = await BusinessAsync(host);
+        using var u5 = org3User;
+
+        var stalled = new[] { new HeldMultipartContent(), new HeldMultipartContent(), new HeldMultipartContent(), new HeldMultipartContent() };
+        try
+        {
+            var clients = new[] { org1User1, org1User2, org2User1, org2User2 };
+            var inFlight = clients.Zip(stalled, (c, body) => c.PostAsync($"{Catalogs}{Guid.NewGuid():D}/imports/previews", body, Ct)).ToArray();
+            await Task.WhenAll(stalled.Select(content => content.Started.WaitAsync(TimeSpan.FromSeconds(15), Ct)));
+
+            // Esperar a que las 4 subidas lentas hayan tomado sus barreras antes de probar la tercera organización.
+            var takenAll = await TryWaitUntilAsync(async () =>
+                await ActiveLeasesAsync(tenant1, tenant2, clock.GetUtcNow().UtcDateTime) == 4);
+            Assert.True(takenAll, "The 4 stalled uploads should all acquire their catalog file leases.");
+
+            // Mientras las 4 subidas lentas retienen sus barreras, una tercera organización recibe 429 TooManyAtOnce.
+            using (var blocked = await org3User.PostAsync($"{Catalogs}{Guid.NewGuid():D}/imports/previews", Form(), Ct))
+                (await AssertProblemAsync(blocked, HttpStatusCode.TooManyRequests, FormCatalogImportErrors.TooManyAtOnceCode)).Dispose();
+
+            // Al adelantar el reloj más allá del plazo del cuerpo, las 4 subidas se cortan (408 o corte del servidor) y sueltan las barreras.
+            clock.Advance(bodyTimeout + TimeSpan.FromSeconds(1));
+            foreach (var request in inFlight)
+            {
+                try
+                {
+                    using var response = await request.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+                    Assert.Equal(HttpStatusCode.RequestTimeout, response.StatusCode);
+                }
+                catch (OperationCanceledException) when (!Ct.IsCancellationRequested)
+                {
+                    // Igual que AssistantUploadSlotTests: TestServer puede cortar el stream del cliente al cerrar la respuesta.
+                }
+            }
+
+            // Todas las barreras quedaron sueltas: la tercera organización entra y llega al servicio (404 por catálogo inexistente).
+            Assert.True(await TryWaitUntilAsync(async () =>
+                await ActiveLeasesAsync(tenant1, tenant2, clock.GetUtcNow().UtcDateTime) == 0));
+            using var third = await org3User.PostAsync($"{Catalogs}{Guid.NewGuid():D}/imports/previews", Form(), Ct);
+            Assert.Equal(HttpStatusCode.NotFound, third.StatusCode);
+        }
+        finally
+        {
+            foreach (var content in stalled) content.Dispose();
+        }
+    }
+
+    private static HttpContent OversizedForm(byte[] fileBytes, bool withLength)
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(fileBytes), "file", "grande.csv" },
+            { new StringContent("Replace"), "mode" },
+            { new StringContent("1"), "version" },
+            { new StringContent(new string('0', 64)), "sha256" },
+        };
+        if (withLength) return form;
+        var stream = new MemoryStream();
+        form.CopyTo(stream, null, CancellationToken.None);
+        stream.Position = 0;
+        var content = new KestrelRequestFeatures.ChunkedContent(stream, form.Headers.ContentType!);
+        form.Dispose();
+        return content;
+    }
+
+    private sealed class HeldMultipartContent : HttpContent
+    {
+        private const string Boundary = "held-catalog-upload";
+        private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public HeldMultipartContent()
+        {
+            Headers.ContentType = MediaTypeHeaderValue.Parse($"multipart/form-data; boundary={Boundary}");
+        }
+
+        public Task Started => _started.Task;
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            var start = $"--{Boundary}\r\nContent-Disposition: form-data; name=\"mode\"\r\n\r\nAppend\r\n"
+                + $"--{Boundary}\r\nContent-Disposition: form-data; name=\"version\"\r\n\r\n1\r\n"
+                + $"--{Boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"lento.csv\"\r\nContent-Type: text/csv\r\n\r\ncode,text\n";
+            await stream.WriteAsync(Encoding.UTF8.GetBytes(start));
+            await stream.FlushAsync();
+            _started.TrySetResult();
+            await _released.Task;
+        }
+
+        protected override bool TryComputeLength(out long length) { length = 0; return false; }
+
+        protected override void Dispose(bool disposing)
+        {
+            _released.TrySetResult();
+            base.Dispose(disposing);
+        }
+    }
+
+    private static async Task<bool> TryWaitUntilAsync(Func<Task<bool>> condition)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        while (!deadline.IsCancellationRequested)
+        {
+            if (await condition()) return true;
+            try { await Task.Delay(50, deadline.Token); }
+            catch (OperationCanceledException) when (!Ct.IsCancellationRequested) { return false; }
+        }
+        return false;
+    }
+
+    private Task<(HttpClient Client, Guid TenantId, Guid UserId)> BusinessAsync() => BusinessAsync(factory);
+
+    private async Task<(HttpClient Client, Guid TenantId, Guid UserId)> BusinessAsync(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> host)
+    {
+        var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Barrera " + Guid.NewGuid().ToString("N")[..8], Ct);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<ITenantFeatureRepository>().Add(
+                    TenantFeature.Create(tenantId, "forms", true, TenantFeatureSource.Manual, null).Value);
+                services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System,
+                    Guid.Empty, tenantId, "Forms file slot fixture", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        return (client, tenantId, owner.UserId);
+    }
+
+    private async Task<HttpClient> MemberOnHostAsync(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> host, Guid tenantId, string permission)
+    {
+        var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(host, client, Ct);
+        var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var role = Domain.Authorization.Role.Create("Rol " + Guid.NewGuid().ToString("N")[..8], null, Domain.Authorization.RoleScope.Organization, null, [permission]).Value;
+                var db = services.GetRequiredService<Infrastructure.Persistence.ApplicationDbContext>();
+                db.Add(role);
+                db.Add(Domain.Authorization.RoleAssignment.Assign(memberId, role.Id, role.Scope, null, null).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        }
+        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
+        return client;
+    }
+
     private static MultipartFormDataContent Form() => new()
     {
         { new ByteArrayContent("code,text\nA,Uno\n"u8.ToArray()), "file", "opciones.csv" },
@@ -94,6 +337,20 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
         return result.Value;
     }
 
+    private async Task<long> ActiveLeasesAsync(Guid tenant1, Guid tenant2, DateTime nowUtc)
+    {
+        await using var admin = new NpgsqlConnection(factory.AdminConnectionString);
+        await admin.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM tenant."FormWorkLeases"
+            WHERE "TenantId" IN (@t1, @t2) AND "ExpiresAtUtc" > @now
+            """, admin);
+        command.Parameters.AddWithValue("t1", tenant1);
+        command.Parameters.AddWithValue("t2", tenant2);
+        command.Parameters.AddWithValue("now", nowUtc);
+        return (long)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
     private async Task<long> ReservationsAsync(Guid key)
     {
         await using var admin = new NpgsqlConnection(factory.AdminConnectionString);
@@ -101,26 +358,5 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
         await using var command = new NpgsqlCommand("""SELECT count(*) FROM platform."IdempotencyKeys" WHERE "Key" = @key""", admin);
         command.Parameters.AddWithValue("key", key);
         return (long)(await command.ExecuteScalarAsync(Ct))!;
-    }
-
-    private async Task<(HttpClient Client, Guid TenantId, Guid UserId)> BusinessAsync()
-    {
-        var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
-        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Barrera " + Guid.NewGuid().ToString("N")[..8], Ct);
-        using (var scope = factory.Services.CreateScope())
-        {
-            var services = scope.ServiceProvider;
-            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
-            {
-                services.GetRequiredService<ITenantFeatureRepository>().Add(
-                    TenantFeature.Create(tenantId, "forms", true, TenantFeatureSource.Manual, null).Value);
-                services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System,
-                    Guid.Empty, tenantId, "Forms file slot fixture", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
-                return Task.FromResult(Result.Success());
-            }, CommitPolicy.OnSuccess, Ct);
-        }
-        await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
-        return (client, tenantId, owner.UserId);
     }
 }

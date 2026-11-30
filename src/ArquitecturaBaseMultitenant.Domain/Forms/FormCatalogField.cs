@@ -21,9 +21,12 @@ public sealed record FormCatalogField(Guid Id, string Key, string Name, FormCata
     /// <summary>La clave de un nombre que no empieza con una letra: «2024 · Ventas» da <c>campo_2024_ventas</c>.</summary>
     private const string KeyFallback = "campo";
 
-    /// <summary>Los lugares de la presentación que no pueden ser la clave de un campo: una clave así suma un número.</summary>
+    /// <summary>
+    /// Los lugares de la presentación y la columna fija del estado en el asistente que no pueden ser la clave de un campo nuevo:
+    /// una clave así suma un número (<c>active_2</c>). Los campos ya guardados con esa clave la conservan.
+    /// </summary>
     public static IReadOnlyList<string> ReservedKeys { get; } =
-        [FormCatalogPresentation.Text, FormCatalogPresentation.Code, FormCatalogPresentation.Value, FormCatalogPresentation.Detail];
+        [FormCatalogPresentation.Text, FormCatalogPresentation.Code, FormCatalogPresentation.Value, FormCatalogPresentation.Detail, "active"];
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {

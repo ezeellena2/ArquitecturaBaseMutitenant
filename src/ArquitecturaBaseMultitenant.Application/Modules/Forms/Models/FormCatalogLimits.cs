@@ -11,6 +11,12 @@ public static class FormCatalogLimits
 {
     /// <summary>Opciones de un catálogo a mano, entre activas y dadas de baja (§3).</summary>
     public const int MaxItems = 10_000;
+    /// <summary>El tamaño máximo del cuerpo JSON al crear o guardar un catálogo (512 KiB, KAN-136).</summary>
+    public const long MaxSaveRequestBytes = 512 * 1024;
+    /// <summary>Velocidad mínima del cuerpo multipart en subidas de catálogos (10 KiB/s, KAN-147), para que una subida lenta no retenga la barrera.</summary>
+    public const double MinUploadBytesPerSecond = 10 * 1024;
+    /// <summary>Plazo de gracia de la velocidad mínima al empezar a subir una planilla de catálogo (KAN-147).</summary>
+    public static readonly TimeSpan MinUploadGracePeriod = TimeSpan.FromSeconds(10);
     /// <summary>Movimientos y opciones por borrar en un guardado (C3 y 129).</summary>
     public const int MaxMoves = 500;
     public const int MaxDeleteItems = 500;

@@ -1,11 +1,15 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
 
@@ -15,11 +19,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// Las fuentes de los catálogos con filtros (E12, C2, C12, §4 y §4b), sin SQL configurable (ADR 0053): la definición cerrada de
 /// «Miembros», las listas de roles, empresas, etiquetas y ejemplos, y la vista previa, que valida los filtros contra la fuente y
 /// no escribe nada. Los miembros los lee el núcleo y los contactos llegan por un puerto neutral: Forms nunca referencia a
-/// WhatsApp, y sin el canal no hay contactos. Ninguna lista lleva correos ni teléfonos.
+/// WhatsApp, y sin el canal no hay contactos. Ninguna lista lleva correos ni teléfonos. Quien no tiene los permisos de la fuente
+/// (KAN-158 y KAN-159) recibe los datos acotados o una respuesta vacía con su motivo en lugar de 403: el de los contactos lo decide
+/// el canal por el mismo puerto, y el de los miembros, el núcleo.
 /// </summary>
 internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, IStructuredContactSource contacts,
-    FormCatalogFiltersPolicy filters, FormCatalogPreviewBuilder preview, IRequestValidator validator, TimeProvider clock,
-    ILogger<FormCatalogSourceService> logger) : IFormCatalogSourceService
+    FormCatalogFiltersPolicy filters, FormCatalogPreviewBuilder preview, IPermissionService permissions, ICurrentUser user,
+    IRequestValidator validator, TimeProvider clock, ILogger<FormCatalogSourceService> logger) : IFormCatalogSourceService
 {
     public Task<Result<FormCatalogSourceResponse>> GetMembersSourceAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "GetFormCatalogMembersSource", () => Task.FromResult(Result.Success(MembersCatalogSource.Definition)));
@@ -67,21 +73,26 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         return OperationLog.RunAsync(logger, clock, "ListFormCatalogSampleMembers", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            var canReadUsers = await HasPermissionAsync(Permissions.Users.Read, cancellationToken);
             var page = await members.ListSamplesAsync(request, cancellationToken);
             return Result.Success(page.Map(row => new FormCatalogSampleMemberRow(row.MemberId, row.Name,
-                [.. row.Companies.Take(FormCatalogLimits.MaxSampleMemberNames)], [.. row.Roles.Take(FormCatalogLimits.MaxSampleMemberNames)])));
+                canReadUsers ? [.. row.Companies.Take(FormCatalogLimits.MaxSampleMemberNames)] : [],
+                canReadUsers ? [.. row.Roles.Take(FormCatalogLimits.MaxSampleMemberNames)] : [])));
         });
     }
 
-    public Task<Result<PagedResult<FormCatalogSampleContactRow>>> ListSampleContactsAsync(ListFormCatalogLookupsRequest request,
+    public Task<Result<FormCatalogSampleContactsResponse>> ListSampleContactsAsync(ListFormCatalogLookupsRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return OperationLog.RunAsync(logger, clock, "ListFormCatalogSampleContacts", async () =>
+        return OperationLog.RunAsync<FormCatalogSampleContactsResponse>(logger, clock, "ListFormCatalogSampleContacts", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (await contacts.IsRestrictedForCurrentUserAsync(cancellationToken))
+                return FormCatalogSampleContactsResponse.Restricted(request.Page, request.PageSize,
+                    FormCatalogSourceRestrictions.CustomersPermissionRequired);
             var page = await contacts.ListPageAsync(request, cancellationToken);
-            return Result.Success(page.Map(contact => new FormCatalogSampleContactRow(contact.Id, contact.Name)));
+            return FormCatalogSampleContactsResponse.FromPage(page.Map(contact => new FormCatalogSampleContactRow(contact.Id, contact.Name)));
         });
     }
 
@@ -92,10 +103,23 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var source = request.Source!.Value;
+            if (source == FormCatalogSource.Contacts && await contacts.IsRestrictedForCurrentUserAsync(cancellationToken))
+                return new FormCatalogPreviewResponse([], 0, false, FormCatalogSourceRestrictions.CustomersPermissionRequired);
+            if (source == FormCatalogSource.Members
+                && !await HasPermissionAsync(Permissions.Users.Read, cancellationToken)
+                && !await HasPermissionAsync(Permissions.Forms.CatalogsManage, cancellationToken))
+            {
+                return new FormCatalogPreviewResponse([], 0, false, FormCatalogSourceRestrictions.MembersPreviewPermissionRequired);
+            }
             var decided = await filters.DecideAsync(source, request.Filters!,
                 FormCatalogFiltersPolicy.SampleOf(source, request.SampleMemberId, request.SampleContactId), cancellationToken);
             if (decided.IsFailure) return decided.Error;
             return await preview.BuildAsync(source, decided.Value, cancellationToken);
         });
     }
+
+    private Task<bool> HasPermissionAsync(string permission, CancellationToken cancellationToken) =>
+        user.UserId is { } userId
+            ? permissions.HasPermissionAsync(userId, permission, cancellationToken)
+            : Task.FromResult(false);
 }

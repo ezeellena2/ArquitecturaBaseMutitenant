@@ -34,6 +34,8 @@ ArquitecturaBaseMultitenant.Api.Modules.Assistant.AssistantApiModule.AddAssistan
     ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantModule.AddAssistantModule(
         ArquitecturaBaseMultitenant.Application.Modules.Assistant.AssistantModule.AddAssistantModule(builder.Services)));
 
+builder.Services.AddRequestTimeouts();
+
 ArquitecturaBaseMultitenant.Api.Modules.Forms.FormsApiModule.AddFormsModule(
     ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormsModule.AddFormsModule(
         ArquitecturaBaseMultitenant.Application.Modules.Forms.FormsModule.AddFormsModule(builder.Services)));
@@ -99,6 +101,7 @@ app.UseMiddleware<RateLimitMiddleware>();
 app.UseMiddleware<LegalAcceptanceMiddleware>();
 app.UseMiddleware<FeatureGateMiddleware>();
 app.UseAuthorization();
+app.UseRequestTimeouts();
 
 if (app.Environment.IsDevelopment())
 {

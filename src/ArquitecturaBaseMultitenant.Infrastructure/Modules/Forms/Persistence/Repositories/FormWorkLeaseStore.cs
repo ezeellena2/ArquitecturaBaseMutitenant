@@ -77,7 +77,7 @@ internal sealed partial class FormWorkLeaseStore(
             await transaction.CommitAsync(ct);
         }
 
-        return Result.Success<IAsyncDisposable>(new Lease(connectionString, tenantId, lease.Id, timeProvider, logger));
+        return Result.Success<IAsyncDisposable>(new Lease(connectionString, tenantId, lease.Id, nowUtc, timeProvider, logger));
     }
 
     private static async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
@@ -103,24 +103,26 @@ internal sealed partial class FormWorkLeaseStore(
     }
 
     /// <summary>
-    /// La barrera tomada: la renueva mientras dura la operación y la suelta por su id, una sola vez y aunque el pedido se haya
-    /// cortado. Si venció y la persona ya tomó otra, esa tiene otro id: ni se renueva ni se suelta. Si la base no responde al
-    /// soltarla, se avisa y vence sola.
+    /// La barrera tomada: la renueva mientras dura la operación hasta <see cref="FormWorkLease.MaxDuration"/> desde la toma (KAN-147),
+    /// y la suelta por su id una sola vez y aunque el pedido o la renovación hayan fallado. Si venció y la persona ya tomó otra, esa
+    /// tiene otro id: ni se renueva ni se suelta. Si la base no responde al soltarla, se avisa y vence sola.
     /// </summary>
     private sealed class Lease : IAsyncDisposable
     {
         private readonly string _connectionString;
         private readonly Guid _tenantId;
         private readonly Guid _leaseId;
+        private readonly DateTime _maxExpiresAtUtc;
         private readonly TimeProvider _clock;
         private readonly ILogger _logger;
         private readonly CancellationTokenSource _stop = new();
         private readonly Task _renewal;
         private int _released;
 
-        public Lease(string connectionString, Guid tenantId, Guid leaseId, TimeProvider clock, ILogger logger)
+        public Lease(string connectionString, Guid tenantId, Guid leaseId, DateTime startedAtUtc, TimeProvider clock, ILogger logger)
         {
-            (_connectionString, _tenantId, _leaseId, _clock, _logger) = (connectionString, tenantId, leaseId, clock, logger);
+            (_connectionString, _tenantId, _leaseId, _maxExpiresAtUtc, _clock, _logger) =
+                (connectionString, tenantId, leaseId, startedAtUtc + FormWorkLease.MaxDuration, clock, logger);
             // Sin el contexto del pedido; la primera espera queda anotada antes de devolver la barrera.
             using (ExecutionContext.SuppressFlow()) _renewal = RenewAsync();
         }
@@ -128,9 +130,20 @@ internal sealed partial class FormWorkLeaseStore(
         public async ValueTask DisposeAsync()
         {
             if (Interlocked.Exchange(ref _released, 1) == 1) return;
-            await _stop.CancelAsync();
-            await _renewal;
-            _stop.Dispose();
+            try
+            {
+                await _stop.CancelAsync();
+                await _renewal;
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // Aunque la renovación haya fallado con otro error, la barrera se suelta igual.
+                LogRenewalFailed(_logger, exception.GetType().Name);
+            }
+            finally
+            {
+                _stop.Dispose();
+            }
             try
             {
                 await using var connection = new NpgsqlConnection(_connectionString);
@@ -152,8 +165,9 @@ internal sealed partial class FormWorkLeaseStore(
         }
 
         /// <summary>
-        /// Corre el vencimiento cada <see cref="RenewEvery"/> hasta que se suelta. La espera siguiente se anota antes de renovar;
-        /// una renovación que falla se avisa y se reintenta en la siguiente; si la barrera ya no es suya, deja de renovar.
+        /// Corre el vencimiento cada <see cref="RenewEvery"/> hasta que se suelta o alcanza <see cref="FormWorkLease.MaxDuration"/>.
+        /// La espera siguiente se anota antes de renovar; una renovación que falla se avisa y se reintenta en la siguiente; si la
+        /// barrera ya no es suya o llegó al tope máximo, deja de renovar.
         /// </summary>
         private async Task RenewAsync()
         {
@@ -163,14 +177,20 @@ internal sealed partial class FormWorkLeaseStore(
                 while (true)
                 {
                     await next;
-                    next = Task.Delay(RenewEvery, _clock, _stop.Token);
+                    var nowUtc = _clock.GetUtcNow().UtcDateTime;
+                    if (nowUtc >= _maxExpiresAtUtc) return;
+                    var targetUtc = nowUtc + FormWorkLease.Lifetime;
+                    var capped = targetUtc >= _maxExpiresAtUtc;
+                    var expiresAtUtc = capped ? _maxExpiresAtUtc : targetUtc;
+                    next = capped ? Task.CompletedTask : Task.Delay(RenewEvery, _clock, _stop.Token);
                     try
                     {
-                        if (!await RenewOnceAsync()) return;
+                        if (!await RenewOnceAsync(expiresAtUtc) || capped) return;
                     }
                     catch (Exception exception) when (exception is NpgsqlException or TimeoutException)
                     {
                         LogRenewalFailed(_logger, exception.GetType().Name);
+                        if (capped) next = Task.Delay(RenewEvery, _clock, _stop.Token);
                     }
                 }
             }
@@ -180,9 +200,8 @@ internal sealed partial class FormWorkLeaseStore(
             }
         }
 
-        private async Task<bool> RenewOnceAsync()
+        private async Task<bool> RenewOnceAsync(DateTime expiresAtUtc)
         {
-            var expiresAtUtc = _clock.GetUtcNow().UtcDateTime + FormWorkLease.Lifetime;
             await using var connection = new NpgsqlConnection(_connectionString);
             await connection.OpenAsync(_stop.Token);
             await using var transaction = await connection.BeginTransactionAsync(_stop.Token);
