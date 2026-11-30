@@ -233,7 +233,7 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
 
         // Simula un corte de CREATE INDEX CONCURRENTLY dejando un índice inválido antes de reintentar el bundle.
         await using (var superuser = new NpgsqlConnection(
-            new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = "appdb" }.ConnectionString))
+            new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = isolated.DatabaseName }.ConnectionString))
         {
             await superuser.OpenAsync(Ct);
             await using var cut = new NpgsqlCommand($"""
