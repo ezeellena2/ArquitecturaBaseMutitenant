@@ -6,8 +6,8 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
 /// <summary>
-/// El alta marca los ids locales repetidos de una pasada: un pedido con más opciones que el tope llega rápido al servicio, que
-/// responde <c>TooManyItems</c> (409).
+/// El alta marca los ids locales repetidos de una pasada y rechaza de una vez más de 10.000 opciones (KAN-136) o valores de
+/// filtro por encima de su tope (KAN-138).
 /// </summary>
 public sealed class CreateFormCatalogRequestValidatorTests
 {
@@ -16,14 +16,42 @@ public sealed class CreateFormCatalogRequestValidatorTests
     [Fact(Timeout = 30_000)]
     public async Task Many_items_are_checked_in_one_pass_and_only_the_repeated_local_ids_are_marked()
     {
-        var items = Enumerable.Range(0, 100_000).Select(index => new FormCatalogItemInput(null, $"n{index}", $"C{index}", "Texto", null, null, true))
+        var items = Enumerable.Range(0, FormCatalogLimits.MaxItems - 1).Select(index => new FormCatalogItemInput(null, $"n{index}", $"C{index}", "Texto", null, null, true))
             .Append(new FormCatalogItemInput(null, "n3", "R", "Repetida", null, null, true)).ToList();
 
         var failure = await Task.Run(() => ValidateAsync(Request(items)), TestContext.Current.CancellationToken);
 
         Assert.NotNull(failure);
-        Assert.Equal(["items.100000", "items.3"], failure.Errors.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["items.3", $"items.{FormCatalogLimits.MaxItems - 1}"], failure.Errors.Keys.Order(StringComparer.Ordinal));
         Assert.Equal([FormCatalogInputRules.Repeated], failure.Errors["items.3"]);
+    }
+
+    [Fact]
+    public async Task More_than_ten_thousand_items_are_rejected_whole_without_checking_each_entry()
+    {
+        var items = Enumerable.Range(0, FormCatalogLimits.MaxItems + 1)
+            .Select(index => new FormCatalogItemInput(null, index == 0 ? null : $"n{index}", index == 0 ? "" : $"C{index}", "Texto", null, null, true))
+            .ToList();
+
+        var failure = await ValidateAsync(Request(items));
+
+        Assert.NotNull(failure);
+        Assert.Equal(["items"], failure.Errors.Keys);
+        Assert.Equal([FormCatalogInputRules.TooMany], failure.Errors["items"]);
+    }
+
+    [Fact]
+    public async Task A_condition_value_over_the_maximum_length_fails_on_its_field()
+    {
+        var filters = new FormCatalogFiltersInput(1,
+            [new FormCatalogConditionInput("name", "contains", [new string('a', FormCatalogLimits.MaxConditionValueLength + 1)])],
+            true, null, null);
+        var request = new CreateFormCatalogRequest("Vendedores", null, FormCatalogSource.Members, null, null, filters, null, null);
+
+        var failure = await ValidateAsync(request);
+
+        Assert.NotNull(failure);
+        Assert.Equal(["filters.conditions.0.values.0"], failure.Errors.Keys);
     }
 
     /// <summary>

@@ -219,7 +219,8 @@
         "totalCount": 0,
         "totalPages": 0,
         "hasPrevious": false,
-        "hasNext": false
+        "hasNext": false,
+        "restrictedReason": null
       }
     },
     {
@@ -254,7 +255,8 @@
           }
         ],
         "total": 1,
-        "exceedsLimit": false
+        "exceedsLimit": false,
+        "restrictedReason": null
       }
     },
     {
@@ -834,17 +836,17 @@
       }
     },
     {
-      "name": "Alta con más de 10.000 opciones",
+      "name": "Alta con un cuerpo de más de 512 KiB",
       "method": "POST",
       "path": "/api/organization/forms/catalogs",
-      "status": 409,
+      "status": 413,
       "body": {
-        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-        "title": "Conflicto",
-        "status": 409,
-        "detail": "Llegó a 10.000 opciones, el máximo de un catálogo.",
-        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
-        "code": "Forms.Catalog.TooManyItems"
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+        "title": "Datos inválidos",
+        "status": 413,
+        "detail": "La solicitud tiene un formato inválido.",
+        "code": "Request.Invalid",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
       }
     },
     {
@@ -2134,6 +2136,7 @@
         "sheetName": null,
         "rowsRead": 1,
         "unchanged": 0,
+        "errorRows": 0,
         "deactivationShare": 0,
         "errorShare": 0,
         "confirmDeactivations": false,
@@ -2193,6 +2196,7 @@
         "sheetName": null,
         "rowsRead": 2,
         "unchanged": 0,
+        "errorRows": 1,
         "deactivationShare": 0,
         "errorShare": 0.5,
         "confirmDeactivations": false,
@@ -2264,6 +2268,25 @@
         "errors": {
           "file": [
             "El archivo no es un XLSX ni un CSV en UTF-8."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Revisar un archivo de más de 11 MiB",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/imports/previews",
+      "status": 413,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+        "title": "Datos inválidos",
+        "status": 413,
+        "detail": "El archivo no es un XLSX ni un CSV en UTF-8.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.CatalogImport.FileInvalid",
+        "errors": {
+          "file": [
+            "El archivo pasa los topes."
           ]
         }
       }
@@ -2456,6 +2479,25 @@
         "errors": {
           "file": [
             "El archivo no es un XLSX ni un CSV en UTF-8."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Aplicar un archivo de más de 11 MiB",
+      "method": "POST",
+      "path": "/api/organization/forms/catalogs/{id}/imports",
+      "status": 413,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+        "title": "Datos inválidos",
+        "status": 413,
+        "detail": "El archivo no es un XLSX ni un CSV en UTF-8.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.CatalogImport.FileInvalid",
+        "errors": {
+          "file": [
+            "El archivo pasa los topes."
           ]
         }
       }

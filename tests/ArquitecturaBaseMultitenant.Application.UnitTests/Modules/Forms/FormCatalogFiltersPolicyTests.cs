@@ -169,6 +169,8 @@ public sealed class FormCatalogFiltersPolicyTests
     {
         public Task<bool> IsAvailableAsync(CancellationToken ct) => Task.FromResult(channel);
 
+        public Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct) => Task.FromResult(false);
+
         public Task<StructuredContactPage> ListAsync(StructuredContactQuery query, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<StructuredContact?> FindAsync(Guid contactId, CancellationToken ct) =>

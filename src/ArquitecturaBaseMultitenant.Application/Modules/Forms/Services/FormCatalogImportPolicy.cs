@@ -551,7 +551,7 @@ internal sealed record FormCatalogImportPlan(int RowsRead, int Unchanged, int Er
 
     /// <summary>La revisión, con las cuatro listas en la misma página y las proporciones como fracción de cuatro decimales.</summary>
     public FormCatalogImportPreviewResponse ToPreview(uint version, string sha256, string? sheetName, int page, int pageSize) =>
-        new(version, sha256, sheetName, RowsRead, Unchanged, Math.Round(DeactivationShare, 4, MidpointRounding.AwayFromZero),
+        new(version, sha256, sheetName, RowsRead, Unchanged, ErrorRows, Math.Round(DeactivationShare, 4, MidpointRounding.AwayFromZero),
             Math.Round(ErrorShare, 4, MidpointRounding.AwayFromZero), ConfirmDeactivations, ConfirmErrors,
             PagedResult.Slice(Lists.Errors, page, pageSize),
             PagedResult.Slice(Lists.Added, page, pageSize),

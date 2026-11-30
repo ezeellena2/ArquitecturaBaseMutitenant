@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.OpenApi;
@@ -27,6 +28,7 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         ("FormCatalogFiltersHttpInput", "conditions", FormCatalogLimits.MaxConditions), ("FormCatalogConditionHttpInput", "values", FormCatalogLimits.MaxConditionValues),
         ("FormCatalogSourceResponse", "columns", FormCatalogLimits.MaxSourceColumns), ("FormCatalogSourceColumn", "operators", FormCatalogLimits.MaxColumnOperators),
         ("FormCatalogSampleMemberRow", "companies", FormCatalogLimits.MaxSampleMemberNames), ("FormCatalogSampleMemberRow", "roles", FormCatalogLimits.MaxSampleMemberNames),
+        ("FormCatalogSampleContactsResponse", "items", PagedRequest.MaxPageSize),
         ("FormCatalogPreviewResponse", "options", FormCatalogLimits.PreviewOptions),
         ("CreateFormCatalogHttpRequest", "items", FormCatalogLimits.MaxItems), ("UpdateFormCatalogHttpRequest", "items", FormCatalogLimits.MaxItems),
         ("UpdateFormCatalogHttpRequest", "moves", FormCatalogLimits.MaxMoves), ("UpdateFormCatalogHttpRequest", "deleteItems", FormCatalogLimits.MaxDeleteItems),
@@ -59,6 +61,18 @@ internal sealed class FormsContractContributor : IHttpContractContributor
                 if (Property(schemas, schema, property) is { } value) value.MaxItems = maxItems;
             foreach (var (schema, property, maxLength) in Lengths)
                 if (Property(schemas, schema, property) is { } value) value.MaxLength = maxLength;
+            if (Property(schemas, "FormCatalogConditionHttpInput", "values")?.Items is OpenApiSchema conditionValue)
+                conditionValue.MaxLength = FormCatalogLimits.MaxConditionValueLength;
+            // Sin restricción llega null: va en el enum, como en los demás enums que aceptan null.
+            if (Property(schemas, "FormCatalogSampleContactsResponse", "restrictedReason") is { } sampleReason)
+                sampleReason.Enum = [JsonValue.Create(FormCatalogSourceRestrictions.CustomersPermissionRequired)!, null!];
+            if (Property(schemas, "FormCatalogPreviewResponse", "restrictedReason") is { } previewReason)
+                previewReason.Enum =
+                [
+                    JsonValue.Create(FormCatalogSourceRestrictions.CustomersPermissionRequired)!,
+                    JsonValue.Create(FormCatalogSourceRestrictions.MembersPreviewPermissionRequired)!,
+                    null!,
+                ];
             DescribeFields(schemas);
             // Los datos de DuplicateCode (n, la opción que ya tiene el código) y de ItemInUse (uses, quién la usa) van en el problema.
             if (schemas.TryGetValue("ProblemDetails", out var problemSchema) && problemSchema is OpenApiSchema problem)
@@ -137,8 +151,8 @@ internal sealed class FormsContractContributor : IHttpContractContributor
             HttpContractDocumentation.CoreError(404, "Http.NotFound"),
             HttpContractDocumentation.CoreError(500, "General.Unexpected"),
         };
-        void Add(int status, string code, string? field = null) => errors.Add(new HttpContractError(status, code, field,
-            Resources.GetString(code, CultureInfo.GetCultureInfo("es")) ?? code, Resources.GetString(code, CultureInfo.GetCultureInfo("en")) ?? code));
+        void Add(int status, string code, string? field = null, string? textKey = null) => errors.Add(new HttpContractError(status, code, field,
+            Resources.GetString(textKey ?? code, CultureInfo.GetCultureInfo("es")) ?? code, Resources.GetString(textKey ?? code, CultureInfo.GetCultureInfo("en")) ?? code));
         var withId = path.Contains("{id}", StringComparison.Ordinal);
         var create = path == Prefix && method == HttpMethod.Post;
         var update = withId && method == HttpMethod.Put;
@@ -167,13 +181,13 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         }
         if (create || update)
         {
+            errors.Add(HttpContractDocumentation.CoreError(413, ApiErrorCodes.InvalidRequest));
             Add(400, FormCatalogErrors.DuplicateCodeCode, "items.{i}.code");
             Add(400, FormCatalogErrors.ValueRequiredCode, "items.{i}.value");
             Add(400, FormCatalogErrors.ValueInvalidCode, "items.{i}.value");
             Add(400, FormCatalogErrors.ItemTextTooLongCode, "items.{i}.text");
             Add(400, FormCatalogErrors.ItemDetailTooLongCode, "items.{i}.detail");
             Add(409, FormCatalogErrors.WrongSourceCode);
-            Add(409, FormCatalogErrors.TooManyItemsCode);
             // Los campos de las opciones y la presentación (E13).
             Add(400, FormCatalogErrors.TooManyFieldsCode, "fields");
             Add(400, FormCatalogErrors.FieldKeyDuplicateCode, "fields.{i}.key");
@@ -186,6 +200,7 @@ internal sealed class FormsContractContributor : IHttpContractContributor
             Add(409, FormCatalogErrors.ItemInUseCode, "deleteItems.{i}");
             Add(409, FormCatalogErrors.MoveOutOfRangeCode);
             Add(409, FormCatalogErrors.InactiveCode);
+            Add(409, FormCatalogErrors.TooManyItemsCode);
             Add(400, FormCatalogErrors.FieldRemovalNotConfirmedCode, "fields.{i}");
             Add(400, FormCatalogErrors.FieldTypeNotConvertibleCode, "fields.{i}.type");
             Add(400, FormCatalogErrors.FieldValuesIncompatibleCode, "fields.{i}");
@@ -198,9 +213,11 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         if (preview || apply)
         {
             Add(400, FormCatalogImportErrors.FileInvalidCode, "file");
+            errors.Add(HttpContractDocumentation.CoreError(408, ApiErrorCodes.InvalidRequest));
             Add(409, FormCatalogImportErrors.BusyCode);
             Add(409, FormCatalogErrors.InactiveCode);
             Add(409, FormCatalogErrors.WrongSourceCode);
+            Add(413, FormCatalogImportErrors.FileInvalidCode, "file", FormCatalogImportErrors.FileOverLimitsMessage);
             Add(429, FormCatalogImportErrors.TooManyAtOnceCode);
         }
         if (apply)
@@ -211,6 +228,7 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         }
         if (export)
         {
+            errors.Add(HttpContractDocumentation.CoreError(408, ApiErrorCodes.InvalidRequest));
             Add(409, FormCatalogImportErrors.BusyCode);
             Add(409, FormCatalogErrors.WrongSourceCode);
             Add(429, FormCatalogImportErrors.TooManyAtOnceCode);
@@ -231,9 +249,9 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         if (path.EndsWith("/template", StringComparison.Ordinal)) return "XLSX de la plantilla para el valueType pedido, sin barrera (C11); con catalogId, también las columnas de los campos activos de ese catálogo (E13), y uno ajeno o que no existe es 404.";
         if (path.EndsWith("/sources/members", StringComparison.Ordinal)) return "La fuente «Miembros»: su versión y el catálogo cerrado de columnas y operadores (§4).";
         if (path.Contains("/sources/", StringComparison.Ordinal)) return "Lista paginada con search y orden por name, para editar los filtros.";
-        if (path.EndsWith("/sample-members", StringComparison.Ordinal)) return "Personas de ejemplo de la organización, sin correo, con los nombres de sus empresas y sus roles.";
-        if (path.EndsWith("/sample-contacts", StringComparison.Ordinal)) return "Clientes de ejemplo de Clientes, sin teléfono (C12).";
-        if (path.EndsWith("/previews", StringComparison.Ordinal)) return "Vista previa de unos filtros sin guardar con la persona o el cliente de ejemplo como destinatario; no escribe. Hasta 200 opciones, total exacto y exceedsLimit.";
+        if (path.EndsWith("/sample-members", StringComparison.Ordinal)) return "Personas de ejemplo de la organización, sin correo, con los nombres de sus empresas y sus roles (vacíos sin users.read, KAN-159).";
+        if (path.EndsWith("/sample-contacts", StringComparison.Ordinal)) return "Clientes de ejemplo de Clientes, sin teléfono (C12). Sin whatsapp.customers, devuelve página vacía y restrictedReason en lugar de 403 (KAN-158).";
+        if (path.EndsWith("/previews", StringComparison.Ordinal)) return "Vista previa de unos filtros sin guardar con la persona o el cliente de ejemplo como destinatario; no escribe. Hasta 200 opciones, total exacto y exceedsLimit; sin permiso sobre la fuente (whatsapp.customers para Contacts; users.read o formcatalogs.manage para Members), devuelve lista vacía y restrictedReason en lugar de 403 (KAN-158, KAN-159).";
         return method == HttpMethod.Get
             ? "Detalle con los nombres de los roles y las empresas del filtro, la persona o el cliente de ejemplo, canManage, itemCounts y quién lo guardó por última vez. Desde la E13, fields (los campos en su orden, también los quitados, con valuesCount), presentation y presentationIssues ({count, examples}, hasta tres)."
             : "Guarda todo junto con su versión (C3): items solo con lo nuevo o cambiado (con el delta de sus fields: ausente conserva y null limpia), moves, sort o deleteItems (hasta 500), que no se combinan entre sí. sort.column es Text, Code o el id de un campo activo guardado. fields es la lista entera de los campos activos si cambió, con id o localId; confirmedFieldRemovals, los campos con valores que se quitan; presentation, qué va en WhatsApp (E13). Devuelve la versión y los mapas de ids de las opciones y de los campos nuevos.";

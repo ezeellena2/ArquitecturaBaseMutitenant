@@ -22715,7 +22715,7 @@
             }
           },
           "409": {
-            "description": "Conflict; Request.InProgress; Forms.Catalog.WrongSource; Forms.Catalog.TooManyItems",
+            "description": "Conflict; Request.InProgress; Forms.Catalog.WrongSource",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22761,24 +22761,36 @@
                       "code": "Forms.Catalog.WrongSource",
                       "traceId": "example-trace-id"
                     }
-                  },
-                  "Forms.Catalog.TooManyItems.es": {
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large; Request.Invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.Invalid.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "Llegó a 10.000 opciones, el máximo de un catálogo.",
-                      "code": "Forms.Catalog.TooManyItems",
+                      "status": 413,
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   },
-                  "Forms.Catalog.TooManyItems.en": {
+                  "Request.Invalid.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
-                      "status": 409,
-                      "detail": "It reached 10,000 options, the maximum for a catalog.",
-                      "code": "Forms.Catalog.TooManyItems",
+                      "status": 413,
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -22991,6 +23003,13 @@
             "en": "That customer is no longer in Customers."
           },
           {
+            "status": 413,
+            "code": "Request.Invalid",
+            "field": null,
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
+          },
+          {
             "status": 400,
             "code": "Forms.Catalog.DuplicateCode",
             "field": "items.{i}.code",
@@ -23031,13 +23050,6 @@
             "field": null,
             "es": "Eso no corresponde al origen de este catálogo.",
             "en": "That doesn't match this catalog's source."
-          },
-          {
-            "status": 409,
-            "code": "Forms.Catalog.TooManyItems",
-            "field": null,
-            "es": "Llegó a 10.000 opciones, el máximo de un catálogo.",
-            "en": "It reached 10,000 options, the maximum for a catalog."
           },
           {
             "status": 400,
@@ -24494,7 +24506,7 @@
             }
           },
           "409": {
-            "description": "Conflict; General.ConcurrencyConflict; Forms.Catalog.WrongSource; Forms.Catalog.TooManyItems; Forms.Catalog.ItemInUse; Forms.Catalog.MoveOutOfRange; Forms.Catalog.Inactive; Forms.Catalog.SourceInUse",
+            "description": "Conflict; General.ConcurrencyConflict; Forms.Catalog.WrongSource; Forms.Catalog.ItemInUse; Forms.Catalog.MoveOutOfRange; Forms.Catalog.Inactive; Forms.Catalog.TooManyItems; Forms.Catalog.SourceInUse",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24548,26 +24560,6 @@
                       "status": 409,
                       "detail": "That doesn't match this catalog's source.",
                       "code": "Forms.Catalog.WrongSource",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Catalog.TooManyItems.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "Llegó a 10.000 opciones, el máximo de un catálogo.",
-                      "code": "Forms.Catalog.TooManyItems",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Forms.Catalog.TooManyItems.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "It reached 10,000 options, the maximum for a catalog.",
-                      "code": "Forms.Catalog.TooManyItems",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -24641,6 +24633,26 @@
                       "traceId": "example-trace-id"
                     }
                   },
+                  "Forms.Catalog.TooManyItems.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Llegó a 10.000 opciones, el máximo de un catálogo.",
+                      "code": "Forms.Catalog.TooManyItems",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Catalog.TooManyItems.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "It reached 10,000 options, the maximum for a catalog.",
+                      "code": "Forms.Catalog.TooManyItems",
+                      "traceId": "example-trace-id"
+                    }
+                  },
                   "Forms.Catalog.SourceInUse.es": {
                     "value": {
                       "type": "about:blank",
@@ -24658,6 +24670,38 @@
                       "status": 409,
                       "detail": "Fields in other catalogs use it. Remove them before deactivating it.",
                       "code": "Forms.Catalog.SourceInUse",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large; Request.Invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 413,
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 413,
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -24831,6 +24875,13 @@
             "en": "That customer is no longer in Customers."
           },
           {
+            "status": 413,
+            "code": "Request.Invalid",
+            "field": null,
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
+          },
+          {
             "status": 400,
             "code": "Forms.Catalog.DuplicateCode",
             "field": "items.{i}.code",
@@ -24871,13 +24922,6 @@
             "field": null,
             "es": "Eso no corresponde al origen de este catálogo.",
             "en": "That doesn't match this catalog's source."
-          },
-          {
-            "status": 409,
-            "code": "Forms.Catalog.TooManyItems",
-            "field": null,
-            "es": "Llegó a 10.000 opciones, el máximo de un catálogo.",
-            "en": "It reached 10,000 options, the maximum for a catalog."
           },
           {
             "status": 400,
@@ -24934,6 +24978,13 @@
             "field": null,
             "es": "El catálogo está dado de baja. Reactivalo para cambiar sus opciones.",
             "en": "The catalog is deactivated. Reactivate it to change its options."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Catalog.TooManyItems",
+            "field": null,
+            "es": "Llegó a 10.000 opciones, el máximo de un catálogo.",
+            "en": "It reached 10,000 options, the maximum for a catalog."
           },
           {
             "status": 400,
@@ -25651,6 +25702,38 @@
               }
             }
           },
+          "408": {
+            "description": "Request Timeout; Request.Invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 408,
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 408,
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict; General.ConcurrencyConflict; Forms.CatalogImport.Busy; Forms.Catalog.Inactive; Forms.Catalog.WrongSource",
             "content": {
@@ -25754,11 +25837,43 @@
             }
           },
           "413": {
-            "description": "Payload Too Large",
+            "description": "Payload Too Large; Forms.CatalogImport.FileInvalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Forms.CatalogImport.FileInvalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 413,
+                      "detail": "El archivo pasa los topes.",
+                      "code": "Forms.CatalogImport.FileInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "El archivo pasa los topes."
+                        ]
+                      }
+                    }
+                  },
+                  "Forms.CatalogImport.FileInvalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 413,
+                      "detail": "The file is over the limits.",
+                      "code": "Forms.CatalogImport.FileInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "The file is over the limits."
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -25930,6 +26045,13 @@
             "en": "The file isn't an XLSX or a UTF-8 CSV."
           },
           {
+            "status": 408,
+            "code": "Request.Invalid",
+            "field": null,
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
+          },
+          {
             "status": 409,
             "code": "Forms.CatalogImport.Busy",
             "field": null,
@@ -25949,6 +26071,13 @@
             "field": null,
             "es": "Eso no corresponde al origen de este catálogo.",
             "en": "That doesn't match this catalog's source."
+          },
+          {
+            "status": 413,
+            "code": "Forms.CatalogImport.FileInvalid",
+            "field": "file",
+            "es": "El archivo pasa los topes.",
+            "en": "The file is over the limits."
           },
           {
             "status": 429,
@@ -26280,6 +26409,38 @@
               }
             }
           },
+          "408": {
+            "description": "Request Timeout; Request.Invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 408,
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 408,
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict; Request.InProgress; General.ConcurrencyConflict; Forms.CatalogImport.Busy; Forms.Catalog.Inactive; Forms.Catalog.WrongSource; Forms.CatalogImport.FileChanged; Forms.Catalog.TooManyItems",
             "content": {
@@ -26443,11 +26604,43 @@
             }
           },
           "413": {
-            "description": "Payload Too Large",
+            "description": "Payload Too Large; Forms.CatalogImport.FileInvalid",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Forms.CatalogImport.FileInvalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 413,
+                      "detail": "El archivo pasa los topes.",
+                      "code": "Forms.CatalogImport.FileInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "El archivo pasa los topes."
+                        ]
+                      }
+                    }
+                  },
+                  "Forms.CatalogImport.FileInvalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 413,
+                      "detail": "The file is over the limits.",
+                      "code": "Forms.CatalogImport.FileInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "file": [
+                          "The file is over the limits."
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -26672,6 +26865,13 @@
             "en": "The file isn't an XLSX or a UTF-8 CSV."
           },
           {
+            "status": 408,
+            "code": "Request.Invalid",
+            "field": null,
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
+          },
+          {
             "status": 409,
             "code": "Forms.CatalogImport.Busy",
             "field": null,
@@ -26691,6 +26891,13 @@
             "field": null,
             "es": "Eso no corresponde al origen de este catálogo.",
             "en": "That doesn't match this catalog's source."
+          },
+          {
+            "status": 413,
+            "code": "Forms.CatalogImport.FileInvalid",
+            "field": "file",
+            "es": "El archivo pasa los topes.",
+            "en": "The file is over the limits."
           },
           {
             "status": 429,
@@ -26901,6 +27108,38 @@
               }
             }
           },
+          "408": {
+            "description": "Request Timeout; Request.Invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.Invalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 408,
+                      "detail": "La solicitud tiene un formato inválido.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.Invalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 408,
+                      "detail": "The request has an invalid format.",
+                      "code": "Request.Invalid",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict; Forms.CatalogImport.Busy; Forms.Catalog.WrongSource",
             "content": {
@@ -27097,6 +27336,13 @@
             "field": null,
             "es": "No encontramos este catálogo.",
             "en": "We couldn't find this catalog."
+          },
+          {
+            "status": 408,
+            "code": "Request.Invalid",
+            "field": null,
+            "es": "La solicitud tiene un formato inválido.",
+            "en": "The request has an invalid format."
           },
           {
             "status": 409,
@@ -28774,7 +29020,7 @@
         "tags": [
           "Forms Catalogs"
         ],
-        "description": "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. Personas de ejemplo de la organización, sin correo, con los nombres de sus empresas y sus roles.",
+        "description": "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. Personas de ejemplo de la organización, sin correo, con los nombres de sus empresas y sus roles (vacíos sin users.read, KAN-159).",
         "parameters": [
           {
             "name": "Page",
@@ -29115,7 +29361,7 @@
         "tags": [
           "Forms Catalogs"
         ],
-        "description": "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. Clientes de ejemplo de Clientes, sin teléfono (C12).",
+        "description": "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. Clientes de ejemplo de Clientes, sin teléfono (C12). Sin whatsapp.customers, devuelve página vacía y restrictedReason en lugar de 403 (KAN-158).",
         "parameters": [
           {
             "name": "Page",
@@ -29160,7 +29406,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfFormCatalogSampleContactRow"
+                  "$ref": "#/components/schemas/FormCatalogSampleContactsResponse"
                 }
               }
             }
@@ -29456,7 +29702,7 @@
         "tags": [
           "Forms Catalogs"
         ],
-        "description": "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. Vista previa de unos filtros sin guardar con la persona o el cliente de ejemplo como destinatario; no escribe. Hasta 200 opciones, total exacto y exceedsLimit.",
+        "description": "Catálogos de Formularios (E12). La organización sale del token; un catálogo ajeno o con forms apagada es 404. Vista previa de unos filtros sin guardar con la persona o el cliente de ejemplo como destinatario; no escribe. Hasta 200 opciones, total exacto y exceedsLimit; sin permiso sobre la fuente (whatsapp.customers para Contacts; users.read o formcatalogs.manage para Members), devuelve lista vacía y restrictedReason en lugar de 403 (KAN-158, KAN-159).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -100450,6 +100696,7 @@
               "array"
             ],
             "items": {
+              "maxLength": 100,
               "type": "string"
             }
           }
@@ -100917,6 +101164,7 @@
           "sha256",
           "rowsRead",
           "unchanged",
+          "errorRows",
           "deactivationShare",
           "errorShare",
           "confirmDeactivations",
@@ -100949,6 +101197,10 @@
             "type": "integer",
             "format": "int32"
           },
+          "errorRows": {
+            "type": "integer",
+            "format": "int32"
+          },
           "deactivationShare": {
             "type": "number",
             "format": "double"
@@ -100976,7 +101228,7 @@
             "$ref": "#/components/schemas/PagedResultOfFormCatalogImportDeactivatedRow"
           }
         },
-        "description": "La revisión de pegar o importar (C7), sin escribir: la versión leída, el SHA-256 de lo revisado y las cuatro listas paginadas\ncon el page y el pageSize del pedido. Las proporciones son fracciones."
+        "description": "La revisión de pegar o importar (C7), sin escribir: la versión leída, el SHA-256 de lo revisado, cuántas filas tuvieron algún\nerror (int FormCatalogImportPreviewResponse.ErrorRows) y las cuatro listas paginadas con el page y el pageSize del pedido. Las proporciones son\nfracciones."
       },
       "FormCatalogItemCounts": {
         "required": [
@@ -101373,9 +101625,20 @@
           },
           "exceedsLimit": {
             "type": "boolean"
+          },
+          "restrictedReason": {
+            "enum": [
+              "Forms.Catalog.CustomersPermissionRequired",
+              "Forms.Catalog.MembersPreviewPermissionRequired",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "description": "La vista previa de unos filtros sin guardar, con la persona o el cliente de ejemplo como destinatario. Trae hasta 200 opciones;\nint FormCatalogPreviewResponse.Total es la cantidad exacta y bool FormCatalogPreviewResponse.ExceedsLimit avisa que pasan el tope."
+        "description": "La vista previa de unos filtros sin guardar, con la persona o el cliente de ejemplo como destinatario. Trae hasta 200 opciones;\nint FormCatalogPreviewResponse.Total es la cantidad exacta y bool FormCatalogPreviewResponse.ExceedsLimit avisa que pasan el tope. Sin el permiso necesario sobre\nla fuente (KAN-158, KAN-159), llega vacía con string? FormCatalogPreviewResponse.RestrictedReason en lugar de 403."
       },
       "FormCatalogReference": {
         "required": [
@@ -101618,6 +101881,60 @@
         },
         "description": "Un cliente de ejemplo de Clientes, sin teléfono (C12)."
       },
+      "FormCatalogSampleContactsResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages",
+          "hasPrevious",
+          "hasNext"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormCatalogSampleContactRow"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasPrevious": {
+            "type": "boolean"
+          },
+          "hasNext": {
+            "type": "boolean"
+          },
+          "restrictedReason": {
+            "enum": [
+              "Forms.Catalog.CustomersPermissionRequired",
+              null
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Página de clientes de ejemplo de Clientes, sin teléfono (C12). Sin `whatsapp.customers`, llega vacía con\nstring? FormCatalogSampleContactsResponse.RestrictedReason (KAN-158), sin 403, para que la pantalla siga andando y diga por qué."
+      },
       "FormCatalogSampleMemberRow": {
         "required": [
           "memberId",
@@ -101649,7 +101966,7 @@
             }
           }
         },
-        "description": "Una persona de ejemplo, sin correo, con los nombres de sus empresas y sus roles."
+        "description": "Una persona de ejemplo, sin correo, con los nombres de sus empresas y sus roles (vacíos sin `users.read`, KAN-159)."
       },
       "FormCatalogSource": {
         "enum": [
@@ -103861,46 +104178,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FormCatalogRow"
-            }
-          },
-          "page": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalPages": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "hasPrevious": {
-            "type": "boolean"
-          },
-          "hasNext": {
-            "type": "boolean"
-          }
-        },
-        "description": "Representa una página y el total de resultados para que el consumidor pueda mostrar navegación anterior y siguiente."
-      },
-      "PagedResultOfFormCatalogSampleContactRow": {
-        "required": [
-          "items",
-          "page",
-          "pageSize",
-          "totalCount"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FormCatalogSampleContactRow"
             }
           },
           "page": {

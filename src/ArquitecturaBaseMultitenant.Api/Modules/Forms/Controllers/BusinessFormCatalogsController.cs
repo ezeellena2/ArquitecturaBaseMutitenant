@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
 
@@ -32,7 +33,7 @@ public sealed class BusinessFormCatalogsController(
     IFormCatalogSourceService sources) : ControllerBase
 {
     private const string Spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    private const long MaxImportRequestBytes = (long)FormCatalogLimits.MaxFileBytes + SpreadsheetLimits.MultipartOverheadBytes;
+    private const long MaxImportRequestBytes = SpreadsheetLimits.MaxRequestBytes;
 
     [HttpGet]
     [HasPermission(Permissions.Forms.CatalogsRead)]
@@ -65,6 +66,7 @@ public sealed class BusinessFormCatalogsController(
 
     [HttpPost]
     [Idempotent]
+    [RequestSizeLimit(FormCatalogLimits.MaxSaveRequestBytes)]
     [HasPermission(Permissions.Forms.CatalogsManage)]
     [ProducesResponseType<FormCatalogCreatedResponse>(201)]
     [ProducesProblem(400)]
@@ -72,6 +74,7 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(409)]
+    [ProducesProblem(413)]
     [ProducesProblem(422)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Create([FromBody] CreateFormCatalogHttpRequest request, CancellationToken cancellationToken) =>
@@ -92,6 +95,7 @@ public sealed class BusinessFormCatalogsController(
 
     [HttpPut("{id:guid}")]
     [ResponseVersion("Version")]
+    [RequestSizeLimit(FormCatalogLimits.MaxSaveRequestBytes)]
     [HasPermission(Permissions.Forms.CatalogsManage)]
     [ProducesResponseType<FormCatalogUpdatedResponse>(200)]
     [ProducesProblem(400)]
@@ -99,6 +103,7 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(409)]
+    [ProducesProblem(413)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Update([FromRoute] Guid id, [FromBody] UpdateFormCatalogHttpRequest request,
         CancellationToken cancellationToken) =>
@@ -129,6 +134,7 @@ public sealed class BusinessFormCatalogsController(
 
     [HttpPost("{id:guid}/imports/previews")]
     [FormCatalogFileSlot(FormWorkLeaseKind.Preview)]
+    [RequestTimeout(FormCatalogFileSlotAttribute.TimeoutPolicy)]
     [RequestSizeLimit(MaxImportRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxImportRequestBytes)]
     [Consumes("multipart/form-data")]
@@ -139,6 +145,7 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(401)]
     [ProducesProblem(403)]
     [ProducesProblem(404)]
+    [ProducesProblem(408)]
     [ProducesProblem(409)]
     [ProducesProblem(413)]
     [ProducesProblem(429)]
@@ -159,6 +166,7 @@ public sealed class BusinessFormCatalogsController(
     [HttpPost("{id:guid}/imports")]
     [Idempotent]
     [FormCatalogFileSlot(FormWorkLeaseKind.Apply)]
+    [RequestTimeout(FormCatalogFileSlotAttribute.TimeoutPolicy)]
     [RequestSizeLimit(MaxImportRequestBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxImportRequestBytes)]
     [Consumes("multipart/form-data")]
@@ -168,6 +176,7 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(401)]
     [ProducesProblem(403)]
     [ProducesProblem(404)]
+    [ProducesProblem(408)]
     [ProducesProblem(409)]
     [ProducesProblem(413)]
     [ProducesProblem(422)]
@@ -179,11 +188,13 @@ public sealed class BusinessFormCatalogsController(
             request.Sha256, request.Version, request.SkipErrorRows, request.ConfirmedDeactivations), cancellationToken)).ToActionResult(this);
 
     [HttpGet("{id:guid}/export")]
+    [RequestTimeout(FormCatalogFileSlotAttribute.TimeoutPolicy)]
     [HasPermission(Permissions.Forms.CatalogsRead)]
     [ProducesResponseType<byte[]>(200, Spreadsheet)]
     [ProducesProblem(401)]
     [ProducesProblem(403)]
     [ProducesProblem(404)]
+    [ProducesProblem(408)]
     [ProducesProblem(409)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
@@ -257,7 +268,7 @@ public sealed class BusinessFormCatalogsController(
 
     [HttpGet("sample-contacts")]
     [HasPermission(Permissions.Forms.CatalogsRead)]
-    [ProducesResponseType<PagedResult<FormCatalogSampleContactRow>>(200)]
+    [ProducesResponseType<FormCatalogSampleContactsResponse>(200)]
     [ProducesProblem(400)]
     [ProducesProblem(401)]
     [ProducesProblem(403)]

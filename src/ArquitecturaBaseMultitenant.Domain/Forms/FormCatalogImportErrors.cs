@@ -12,8 +12,10 @@ public static class FormCatalogImportErrors
     public const string FileOverLimitsMessage = FileInvalidCode + ".Limits";
     /// <summary>El formato o la codificación del archivo, o con <paramref name="overLimits"/> sus topes (C8); los dos van en <c>file</c>.</summary>
     public static Error FileInvalid(bool overLimits) => overLimits
-        ? FileField(FileOverLimitsMessage, "The file is over the limits.")
-        : FileField(FileInvalidCode, "The file isn't an XLSX or a UTF-8 CSV.");
+        ? FileField(FileOverLimitsMessage, "The file is over the limits.", ErrorType.Validation)
+        : FileField(FileInvalidCode, "The file isn't an XLSX or a UTF-8 CSV.", ErrorType.Validation);
+    /// <summary>El pedido multipart pasa el tope de tamaño (KAN-146): 413 con el mismo código y el error en el campo <c>file</c>.</summary>
+    public static Error FileTooLarge { get; } = FileField(FileOverLimitsMessage, "The file is over the limits.", ErrorType.PayloadTooLarge);
     /// <summary>Un número o una fecha que se lee de dos formas (C9): va en la fila y la columna de la revisión, nunca como respuesta.</summary>
     public const string ValueAmbiguousCode = "Forms.CatalogImport.ValueAmbiguous";
     /// <summary>Falta un dato obligatorio de la fila: va en la revisión, nunca como respuesta.</summary>
@@ -26,6 +28,6 @@ public static class FormCatalogImportErrors
     public static Error TooManyAtOnce(int retryAfter) => Error.TooManyRequests(TooManyAtOnceCode, "There are too many imports and exports in progress.",
         new Dictionary<string, object?> { ["retryAfter"] = retryAfter });
 
-    private static ValidationError FileField(string message, string description) =>
-        new(FileInvalidCode, description, new Dictionary<string, string[]> { ["file"] = [message] }, ErrorType.Validation);
+    private static ValidationError FileField(string message, string description, ErrorType type) =>
+        new(FileInvalidCode, description, new Dictionary<string, string[]> { ["file"] = [message] }, type);
 }

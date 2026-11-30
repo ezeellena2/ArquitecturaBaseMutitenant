@@ -87,7 +87,30 @@ public sealed class FormCatalogFieldTests
 
         Change(catalog, Saved(fields[0]), Saved(fields[1]));
         Assert.Equal("cuit_3", Change(catalog, New("cuit"))[0].Key);
-        Assert.Equal(["text", "code", "value", "detail"], FormCatalogField.ReservedKeys);
+        Assert.Equal(["text", "code", "value", "detail", "active"], FormCatalogField.ReservedKeys);
+    }
+
+    [Fact]
+    public void A_new_field_named_active_gets_active_2_while_an_existing_one_keeps_its_key()
+    {
+        var catalog = Manual();
+        var active = Change(catalog, New("Active"))[0];
+        Assert.Equal("active_2", active.Key);
+        FieldErrorAssert.Same(FormCatalogErrors.FieldKeyDuplicate(1, "taken by Active"),
+            catalog.ChangeFields([Saved(active), New("Estado", key: "active")], KeyTakenBy).Error);
+
+        Change(catalog);
+        Assert.Equal("active_3", Change(catalog, New("Active"))[0].Key);
+
+        // Un campo ya guardado con clave «active» (anterior a KAN-176) la conserva al editarlo.
+        var existingId = Guid.CreateVersion7();
+        var legacy = Manual();
+        var legacyFieldsJson = FormCatalogField.ToJson(
+            [new FormCatalogField(existingId, "active", "Active", FormCatalogFieldType.YesNo, null, false, false, null, null, null, 0, true)]);
+        typeof(FormCatalog).GetProperty(nameof(FormCatalog.FieldsJson))!.SetValue(legacy, legacyFieldsJson);
+
+        var kept = Change(legacy, Saved(legacy.ReadFields()[0], name: "Activo en ERP"))[0];
+        Assert.Equal((existingId, "active", "Activo en ERP"), (kept.Id, kept.Key, kept.Name));
     }
 
     [Fact]

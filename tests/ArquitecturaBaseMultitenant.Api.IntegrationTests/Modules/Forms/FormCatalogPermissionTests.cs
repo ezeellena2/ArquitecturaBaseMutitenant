@@ -1,10 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -170,6 +178,167 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
             Assert.Equal((true, current), (detail!.RootElement.GetProperty("isActive").GetBoolean(), detail.RootElement.GetProperty("version").GetUInt32()));
         using var corrected = await owner.PutAsJsonAsync(path, Save(current), Ct);
         Assert.True(corrected.StatusCode == HttpStatusCode.OK, await corrected.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>
+    /// KAN-158: en un catálogo de contactos, <c>sample-contacts</c> y <c>previews</c> piden además <c>whatsapp.customers</c>; sin
+    /// ese permiso responden 200 con la lista vacía y <c>restrictedReason</c>, sin 403.
+    /// </summary>
+    [Fact]
+    public async Task Sample_contacts_and_contacts_preview_require_whatsapp_customers_or_return_empty_with_reason()
+    {
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Permisos contactos");
+        using var owner = client;
+        using var onlyRead = await FormsTestData.MemberAsync(factory, tenantId, Read);
+
+        // El permiso se mira aunque WhatsApp esté apagado: si se prendiera entre el chequeo y la lectura, no saldría ningún cliente.
+        using (var noChannel = await onlyRead.GetAsync(FormsTestData.Catalogs + "/sample-contacts", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, noChannel.StatusCode);
+            using var body = JsonDocument.Parse(await noChannel.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(0, body.RootElement.GetProperty("items").GetArrayLength());
+            Assert.Equal(FormCatalogSourceRestrictions.CustomersPermissionRequired, body.RootElement.GetProperty("restrictedReason").GetString());
+        }
+
+        await WhatsAppAttentionJourney.EnableAsync(factory, tenantId, Ct);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var customer = WhatsAppCustomer.Create(PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, nowUtc);
+            customer.Rename("Cliente VIP");
+            customer.ReplaceTags(["VIP"]);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<IWhatsAppCustomerRepository>().Add(customer);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        using var withCustomers = await FormsTestData.MemberAsync(factory, tenantId, Read, Permissions.WhatsApp.Customers);
+        object previewRequest = new
+        {
+            source = "Contacts",
+            filters = new
+            {
+                sourceVersion = ContactsCatalogSource.Version,
+                conditions = new[] { new { column = ContactsCatalogSource.Tags, @operator = FormCatalogOperators.HasAny, values = new[] { "VIP" } } },
+                excludeRecipient = false,
+            },
+        };
+
+        using (var restrictedSamples = await onlyRead.GetAsync(FormsTestData.Catalogs + "/sample-contacts", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, restrictedSamples.StatusCode);
+            using var body = JsonDocument.Parse(await restrictedSamples.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(0, body.RootElement.GetProperty("items").GetArrayLength());
+            Assert.Equal(0, body.RootElement.GetProperty("totalCount").GetInt32());
+            Assert.Equal(FormCatalogSourceRestrictions.CustomersPermissionRequired, body.RootElement.GetProperty("restrictedReason").GetString());
+        }
+        using (var restrictedPreview = await onlyRead.PostAsJsonAsync(FormsTestData.Catalogs + "/previews", previewRequest, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, restrictedPreview.StatusCode);
+            using var body = JsonDocument.Parse(await restrictedPreview.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(0, body.RootElement.GetProperty("options").GetArrayLength());
+            Assert.Equal(0, body.RootElement.GetProperty("total").GetInt32());
+            Assert.Equal(FormCatalogSourceRestrictions.CustomersPermissionRequired, body.RootElement.GetProperty("restrictedReason").GetString());
+        }
+
+        using (var allowedSamples = await withCustomers.GetAsync(FormsTestData.Catalogs + "/sample-contacts", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, allowedSamples.StatusCode);
+            using var body = JsonDocument.Parse(await allowedSamples.Content.ReadAsStringAsync(Ct));
+            Assert.Equal("Cliente VIP", Assert.Single(body.RootElement.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("restrictedReason").ValueKind);
+        }
+        using (var allowedPreview = await withCustomers.PostAsJsonAsync(FormsTestData.Catalogs + "/previews", previewRequest, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, allowedPreview.StatusCode);
+            using var body = JsonDocument.Parse(await allowedPreview.Content.ReadAsStringAsync(Ct));
+            Assert.Equal("Cliente VIP", Assert.Single(body.RootElement.GetProperty("options").EnumerateArray()).GetProperty("text").GetString());
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("restrictedReason").ValueKind);
+        }
+    }
+
+    /// <summary>
+    /// KAN-159: en un catálogo de miembros, sin <c>users.read</c>, <c>sample-members</c> devuelve solo los nombres (sin roles ni
+    /// empresas), y <c>previews</c> sin <c>users.read</c> ni <c>formcatalogs.manage</c> devuelve lista vacía con <c>restrictedReason</c>.
+    /// </summary>
+    [Fact]
+    public async Task Sample_members_strips_companies_and_roles_without_users_read_and_preview_requires_users_read_or_catalogs_manage()
+    {
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Permisos miembros");
+        using var owner = client;
+        var companyId = await OrganizationJourney.CreateCompanyAsync(owner, "Delta S.A.", Ct);
+        var anaId = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana Gómez", Ct);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var role = Role.Create("Vendedor", null, RoleScope.Organization, null, [Permissions.Companies.Read]).Value;
+                db.Add(role);
+                db.Add(RoleAssignment.Assign(anaId, role.Id, role.Scope, null, null).Value);
+                db.Add(Domain.Tenancy.CompanyMembership.Create(companyId, anaId).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        using var onlyRead = await FormsTestData.MemberAsync(factory, tenantId, Read);
+        using var withUsersRead = await FormsTestData.MemberAsync(factory, tenantId, Read, Permissions.Users.Read);
+        using var withManage = await FormsTestData.MemberAsync(factory, tenantId, Manage);
+        object previewRequest = new
+        {
+            source = "Members",
+            filters = new
+            {
+                sourceVersion = MembersCatalogSource.Version,
+                conditions = Array.Empty<object>(),
+                excludeRecipient = false,
+            },
+        };
+
+        // Con solo formcatalogs.read: sample-members trae los nombres, pero companies y roles vacíos; previews llega vacío con motivo.
+        using (var stripped = await onlyRead.GetAsync(FormsTestData.Catalogs + "/sample-members?pageSize=100", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, stripped.StatusCode);
+            using var body = JsonDocument.Parse(await stripped.Content.ReadAsStringAsync(Ct));
+            var ana = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray(),
+                row => row.GetProperty("memberId").GetGuid() == anaId);
+            Assert.Equal("Ana Gómez", ana.GetProperty("name").GetString());
+            Assert.Equal(0, ana.GetProperty("companies").GetArrayLength());
+            Assert.Equal(0, ana.GetProperty("roles").GetArrayLength());
+        }
+        using (var restrictedPreview = await onlyRead.PostAsJsonAsync(FormsTestData.Catalogs + "/previews", previewRequest, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, restrictedPreview.StatusCode);
+            using var body = JsonDocument.Parse(await restrictedPreview.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(0, body.RootElement.GetProperty("options").GetArrayLength());
+            Assert.Equal(0, body.RootElement.GetProperty("total").GetInt32());
+            Assert.Equal(FormCatalogSourceRestrictions.MembersPreviewPermissionRequired, body.RootElement.GetProperty("restrictedReason").GetString());
+        }
+
+        // Con users.read: sample-members trae empresas y roles, y previews devuelve los miembros.
+        using (var fullSamples = await withUsersRead.GetAsync(FormsTestData.Catalogs + "/sample-members?pageSize=100", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, fullSamples.StatusCode);
+            using var body = JsonDocument.Parse(await fullSamples.Content.ReadAsStringAsync(Ct));
+            var ana = Assert.Single(body.RootElement.GetProperty("items").EnumerateArray(),
+                row => row.GetProperty("memberId").GetGuid() == anaId);
+            Assert.Equal(["Delta S.A."], ana.GetProperty("companies").EnumerateArray().Select(item => item.GetString()));
+            Assert.Equal(["Vendedor"], ana.GetProperty("roles").EnumerateArray().Select(item => item.GetString()));
+        }
+        foreach (var allowed in new[] { withUsersRead, withManage })
+        {
+            using var preview = await allowed.PostAsJsonAsync(FormsTestData.Catalogs + "/previews", previewRequest, Ct);
+            Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+            using var body = JsonDocument.Parse(await preview.Content.ReadAsStringAsync(Ct));
+            Assert.Contains(body.RootElement.GetProperty("options").EnumerateArray(), option => option.GetProperty("text").GetString() == "Ana Gómez");
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("restrictedReason").ValueKind);
+        }
     }
 
     private static async Task<(HttpStatusCode Status, string? Code)> CodeAsync(HttpResponseMessage response)
