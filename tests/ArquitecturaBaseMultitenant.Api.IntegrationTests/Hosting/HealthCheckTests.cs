@@ -201,12 +201,12 @@ public sealed class HealthCheckTests(ApiFactory factory)
     }
 
     [Fact]
-    public void Database_check_pools_its_one_connection_even_when_the_app_connection_disables_pooling()
+    public void Database_check_pools_its_one_connection_whatever_pooling_the_app_connection_asks_for()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:appdb"] = "Host=127.0.0.1;Port=1;Database=health_probe;Username=mt_app;Password=test;Pooling=false",
+                ["ConnectionStrings:appdb"] = "Host=127.0.0.1;Port=1;Database=health_probe;Username=mt_app;Password=test;Pooling=false;Minimum Pool Size=2",
             })
             .Build();
         using var provider = new ServiceCollection()
@@ -218,6 +218,7 @@ public sealed class HealthCheckTests(ApiFactory factory)
         var pool = new NpgsqlConnectionStringBuilder(provider.GetRequiredService<NpgsqlDataSource>().ConnectionString);
 
         Assert.True(pool.Pooling);
+        Assert.Equal(0, pool.MinPoolSize);
         Assert.Equal(1, pool.MaxPoolSize);
     }
 
