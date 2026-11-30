@@ -124,6 +124,52 @@ public sealed class OutboxClaimVolumeTests
     }
 
     /// <summary>
+    /// KAN-108: el despacho se despierta cuando vence lo próximo. Cada copia pregunta eso en cada vuelta (cada segundo durante una
+    /// difusión), así que la consulta es una sonda de <c>IX_OutboxMessages_Status_NextAttemptAtUtc_Id</c> por estado: con miles
+    /// de avisos listos, lo que espera su reintento y el historial, no ordena la cola ni la recorre, y lo ya vencido no cuenta.
+    /// </summary>
+    [Fact]
+    public async Task The_next_due_lookup_probes_the_index_and_does_not_read_the_queue()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var tenant = Guid.CreateVersion7();
+        await using (var connection = new NpgsqlConnection(isolated.AdminConnectionString))
+        {
+            await connection.OpenAsync(Ct);
+            await SeedAsync(connection, [tenant], Broadcast, OutboxPriority.Notice, Row.Ready, "ready");
+            await SeedAsync(connection, [tenant], Waiting, OutboxPriority.Notice, Row.Waiting, "waiting");
+            await SeedAsync(connection, [null], History, OutboxPriority.Notice, Row.History, "history");
+            await using var analyze = new NpgsqlCommand("""ANALYZE platform."OutboxMessages" """, connection);
+            await analyze.ExecuteNonQueryAsync(Ct);
+        }
+
+        var plans = new List<string>();
+        using var meters = new ServiceCollection().AddMetrics().BuildServiceProvider();
+        await using var context = await ExplainingContextAsync(isolated, plans);
+        var store = new OutboxDispatchStore(context, _clock, Options.Create(new OutboxOptions()), new NoAfterCommit(),
+            new OutboxMetrics(meters.GetRequiredService<IMeterFactory>()), new OutboxFairnessCursor());
+
+        var next = await store.FindNextDueAtUtcAsync([Channel], Ct);
+
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime.AddHours(1), next);
+        var notice = Assert.Single(plans, plan => plan.Contains("LEAST(", StringComparison.Ordinal));
+        using var document = JsonDocument.Parse(notice[notice.IndexOf('{', StringComparison.Ordinal)..]);
+        var nodes = Nodes(document.RootElement.GetProperty("Plan")).ToArray();
+        Assert.DoesNotContain(nodes, node => node.GetProperty("Node Type").GetString() is "Sort" or "Incremental Sort" or "Seq Scan");
+        // Una sonda por estado: p (pendientes) y f (fallidos que esperan su reintento).
+        var scans = nodes.Where(node => node.TryGetProperty("Alias", out var alias) && alias.GetString() is "p" or "f").ToArray();
+        Assert.Equal(2, scans.Length);
+        Assert.All(scans, scan =>
+        {
+            Assert.Equal("IX_OutboxMessages_Status_NextAttemptAtUtc_Id", scan.GetProperty("Index Name").GetString());
+            var read = scan.GetProperty("Actual Rows").GetDouble() * scan.GetProperty("Actual Loops").GetDouble()
+                + (scan.TryGetProperty("Rows Removed by Filter", out var removed) ? removed.GetDouble() : 0);
+            Assert.True(read <= 1, $"El despertador mira {read} filas:\n{scan}");
+        });
+    }
+
+    /// <summary>
     /// Reserva como el despacho, con el plan real de cada consulta en <paramref name="plans"/>: lo que sale deja de estar en la
     /// cola. Para en la primera reserva que no da nada y devuelve de qué prioridad y organización era cada una.
     /// </summary>

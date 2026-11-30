@@ -10,6 +10,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Excepción a la migración sin bloqueos (KAN-33): agrega y exige el tipo en el mismo despliegue sobre tablas de tres
+            // días, sin producción, con las dos tablas tomadas primero (catálogo y después opciones, el orden de la aplicación) para
+            // que soltar la FK no se cruce con una edición. La versión anterior convive por el backfill y el trigger de abajo.
+            migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s'; LOCK TABLE tenant."FormCatalogs", tenant."FormCatalogItems" IN ACCESS EXCLUSIVE MODE;""");
+
             migrationBuilder.DropForeignKey(
                 name: "FK_FormCatalogItems_FormCatalogs_TenantId_CatalogId",
                 schema: "tenant",

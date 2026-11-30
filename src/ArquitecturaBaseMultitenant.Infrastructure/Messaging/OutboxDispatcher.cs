@@ -21,6 +21,7 @@ internal sealed class OutboxDispatcher(
     private static readonly TimeSpan MinWakeupDelay = TimeSpan.FromMilliseconds(250);
     private string[] _channels = [];
     private bool _keyRingsReady;
+    private bool _queueLeftDue;
 
     protected override async Task RunIterationAsync(CancellationToken ct)
     {
@@ -28,9 +29,11 @@ internal sealed class OutboxDispatcher(
         _keyRingsReady = false;
         foreach (var keyRing in keyRings) if (!await keyRing.MatchesAsync(ct)) return;
         _keyRingsReady = true;
+        _queueLeftDue = false;
         var batchSize = options.Value.BatchSize;
         // Si un lote salió lleno, seguimos drenando enseguida sin dormir PollIntervalSeconds; cada lote renueva el scope del transporte.
-        for (var batch = 0; batch < MaxBatchesPerIteration && !ct.IsCancellationRequested; batch++)
+        var batch = 0;
+        for (; batch < MaxBatchesPerIteration && !ct.IsCancellationRequested; batch++)
         {
             await using var senderScope = scopeFactory.CreateAsyncScope();
             var senders = senderScope.ServiceProvider.GetServices<IChannelSender>().ToArray();
@@ -42,11 +45,18 @@ internal sealed class OutboxDispatcher(
                 if (await processor.ProcessOnceAsync(senders, ct) == 0) break;
             if (processed < batchSize) break;
         }
+        // La vuelta cortó con todos los lotes llenos: lo vencido que quedó no tiene fecha futura que lo despierte.
+        _queueLeftDue = batch == MaxBatchesPerIteration;
     }
 
     protected override async ValueTask<bool> WaitForNextIterationAsync(PeriodicTimer timer, CancellationToken ct)
     {
         if (!_keyRingsReady || _channels.Length == 0) return await base.WaitForNextIterationAsync(timer, ct);
+        if (_queueLeftDue)
+        {
+            await Task.Delay(MinWakeupDelay, Clock, ct);
+            return true;
+        }
         await using var scope = scopeFactory.CreateAsyncScope();
         if (scope.ServiceProvider.GetService<IOutboxDispatchStore>() is not { } store)
             return await base.WaitForNextIterationAsync(timer, ct);

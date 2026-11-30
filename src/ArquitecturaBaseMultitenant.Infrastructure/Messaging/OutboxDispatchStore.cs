@@ -112,21 +112,18 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         if (channels.Count == 0) return null;
         var channelArray = channels as string[] ?? [.. channels];
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var rows = await context.Database.SqlQuery<DateTime>($"""
-            SELECT m."NextAttemptAtUtc" AS "Value" FROM platform."OutboxMessages" m
-            WHERE m."Status" IN ('Pending', 'Failed') AND m."NextAttemptAtUtc" IS NOT NULL
-              AND (m."LeaseExpiresAtUtc" IS NULL OR m."LeaseExpiresAtUtc" <= {nowUtc})
-              AND m."Channel" = ANY({channelArray})
-              AND (m."OrderingKey" IS NULL OR NOT EXISTS (
-                SELECT 1 FROM platform."OutboxMessages" e
-                WHERE e."OrderingKey" = m."OrderingKey" AND e."Status" IN ('Pending', 'Failed')
-                  AND e."NextAttemptAtUtc" IS NOT NULL
-                  AND (e."DiscardAfterUtc" IS NULL OR e."DiscardAfterUtc" > {nowUtc} OR e."LeaseId" IS NOT NULL)
-                  AND (e."CreatedAtUtc", e."Id") < (m."CreatedAtUtc", m."Id")))
-            ORDER BY m."NextAttemptAtUtc"
-            LIMIT 1
+        // Solo el próximo instante futuro: una sonda de IX_OutboxMessages_Status_NextAttemptAtUtc_Id por estado, sin ordenar ni
+        // recorrer la cola (guardado.md, KAN-113). Lo ya vencido lo retoma la vuelta del despacho, que no espera si quedó llena.
+        var rows = await context.Database.SqlQuery<DateTime?>($"""
+            SELECT LEAST(
+              (SELECT p."NextAttemptAtUtc" FROM platform."OutboxMessages" p
+               WHERE p."Status" = 'Pending' AND p."NextAttemptAtUtc" > {nowUtc} AND p."Channel" = ANY({channelArray})
+               ORDER BY p."NextAttemptAtUtc" LIMIT 1),
+              (SELECT f."NextAttemptAtUtc" FROM platform."OutboxMessages" f
+               WHERE f."Status" = 'Failed' AND f."NextAttemptAtUtc" > {nowUtc} AND f."Channel" = ANY({channelArray})
+               ORDER BY f."NextAttemptAtUtc" LIMIT 1)) AS "Value"
             """).ToListAsync(ct);
-        return rows.Count == 0 ? null : DateTime.SpecifyKind(rows[0], DateTimeKind.Utc);
+        return rows.Count == 0 || rows[0] is not { } next ? null : DateTime.SpecifyKind(next, DateTimeKind.Utc);
     }
 
     private async Task<OutboxMessage?> LockAsync(Guid messageId, CancellationToken ct)
