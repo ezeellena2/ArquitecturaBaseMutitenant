@@ -43,7 +43,7 @@ public sealed class OpenIddictMigrationScriptTests
     }
 }
 
-[Collection(ApiTestGroup.Name)]
+[Collection(DevelopmentHostTestGroup.Name)]
 public sealed class OpenIddictMigrationTests(ApiFactory factory)
 {
     [Fact]

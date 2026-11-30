@@ -7,6 +7,10 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 ```text
 ├── .codex/  el MCP de Meta para Codex (config.toml); el de Claude va en .mcp.json, en la raíz
 ├── .github/
+│   ├── bot/  el bot de desarrollo (ADR 0073): bot.mjs, la entrada de los workflows, y config.mjs
+│   │   ├── lib/  Jira, GitHub, git, los agentes, los sobres y los pasos
+│   │   ├── prompts/  el pedido de cada agente
+│   │   └── tests/  dobles de Jira, GitHub y los agentes, y git real en carpetas temporales
 │   └── workflows/
 ├── docs/
 │   ├── architecture/
@@ -420,6 +424,7 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 
 | Carpeta | Qué va | Fichas | Copiá de | Puntero |
 |---|---|---|---|---|
+| `.github/bot/` | el orquestador del bot de desarrollo: lee Jira, prepara la rama y llama a cada agente. | [docs/rules/tests.md](../rules/tests.md) | `.github/bot/lib/steps.mjs` | [AGENTS.md](../../.github/bot/AGENTS.md) |
 | `scripts/arneses/` | arneses ejecutables: detectan, arreglan lo mecánico y llaman a un modelo barato. | [docs/rules/tests.md](../rules/tests.md) | `scripts/datos-de-referencia/generar.test.mjs` | [AGENTS.md](../../scripts/arneses/AGENTS.md) |
 | `scripts/datos-de-referencia/` | fuentes editables, snapshots/lock fijados y generador de los cinco JSON. | [docs/rules/datos-de-referencia.md](../rules/datos-de-referencia.md) | `scripts/datos-de-referencia/generar.mjs` | [AGENTS.md](../../scripts/datos-de-referencia/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Api/` | Composición de la API HTTP, endpoints y adaptadores de la petición. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Api/Authentication/OpenIdPrincipalFactory.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Api/AGENTS.md) |

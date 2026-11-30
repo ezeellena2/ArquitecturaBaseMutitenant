@@ -1,0 +1,29 @@
+name: Bot · Pruebas
+
+# Los tests del orquestador del bot de desarrollo, sin red ni modelo: dobles de Jira, GitHub y los agentes, y git real en
+# carpetas temporales. Va aparte de ci.yml porque sólo cambia con el bot.
+on:
+  push:
+    paths: ['.github/bot/**', '.github/workflows/bot-*.yml']
+  pull_request:
+    paths: ['.github/bot/**', '.github/workflows/bot-*.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    name: Probar el orquestador
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+
+      - name: Probar
+        run: node --test .github/bot/tests/*.test.mjs

@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// Comprueba qué rutas abren la SPA y cuáles pertenecen al backend. Evita devolver HTML de la aplicación
 /// ante una ruta de API inexistente.
 /// </summary>
-[Collection(ApiTestGroup.Name)]
+[Collection(DevelopmentHostTestGroup.Name)]
 public sealed class SpaHostingTests(ApiFactory factory)
 {
     private const string SpaMarker = "<!doctype html><title>spa test</title>";

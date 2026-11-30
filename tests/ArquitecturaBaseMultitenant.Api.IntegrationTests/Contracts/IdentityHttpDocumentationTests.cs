@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Contracts;
 
-[Collection(ApiTestGroup.Name)]
+[Collection(DevelopmentHostTestGroup.Name)]
 public sealed class IdentityHttpDocumentationTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

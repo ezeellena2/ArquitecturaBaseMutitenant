@@ -6,7 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Contracts;
 
 /// <summary>Contrato E8: rutas exportables, formas congeladas y rechazo sin sesiones cuando falta una prueba o canal.</summary>
-[Collection(ApiTestGroup.Name)]
+[Collection(DevelopmentHostTestGroup.Name)]
 public sealed partial class Etapa8ContractTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

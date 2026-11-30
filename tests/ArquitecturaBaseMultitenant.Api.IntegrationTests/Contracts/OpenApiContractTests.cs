@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Contracts;
 /// Comprueba que el OpenAPI versionado coincida con las rutas productivas y sus tipos. Detecta cambios del
 /// contrato público que no se hayan actualizado.
 /// </summary>
-[Collection(ApiTestGroup.Name)]
+[Collection(DevelopmentHostTestGroup.Name)]
 public sealed class OpenApiContractTests(ApiFactory factory)
 {
     [Fact]

@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Contracts;
 /// Comprueba Swagger y la descripción generada de rutas, respuestas y errores. Protege los esquemas que
 /// usan los clientes de la API.
 /// </summary>
-[Collection(ApiTestGroup.Name)]
+[Collection(DevelopmentHostTestGroup.Name)]
 public sealed class OpenApiTests(ApiFactory factory)
 {
     [Fact]
