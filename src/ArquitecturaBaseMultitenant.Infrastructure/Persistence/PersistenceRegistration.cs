@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
@@ -182,6 +184,20 @@ internal static class PersistenceRegistration
         services.AddScoped<PlatformSeeder>();
         services.AddScoped<LegalDocumentSeeder>();
         services.AddReferenceCatalogs();
+
+        // El pool propio del chequeo de la base (PostgresHealthCheck), de una conexión: /health comparte una sola
+        // actualización por copia, así que el sondeo nunca pide dos a la vez, y cada copia suma como mucho una conexión
+        // a las del pool de EF. El pool va prendido y sin mínimo aunque la cadena de la app traiga Pooling=false o un
+        // MinPoolSize: sin pool, Npgsql no aplica MaxPoolSize, y con un mínimo mayor que 1 rechaza el pool y /health falla.
+        var appDbConnectionString = configuration.GetConnectionString("appdb");
+        if (!string.IsNullOrWhiteSpace(appDbConnectionString))
+        {
+            services.TryAddSingleton(_ => NpgsqlDataSource.Create(
+                new NpgsqlConnectionStringBuilder(appDbConnectionString) { Pooling = true, MinPoolSize = 0, MaxPoolSize = 1 }));
+        }
+
+        services.AddHealthChecks()
+            .AddCheck<PostgresHealthCheck>(PostgresHealthCheck.Name, failureStatus: HealthStatus.Unhealthy);
 
         return services;
     }

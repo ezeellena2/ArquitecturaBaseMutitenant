@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Configuration;
 
@@ -50,6 +51,20 @@ internal static class CertificateLoader
                 $"'{CertificatesSection}:{purpose}:Base64' is not valid base64.", exception);
         }
 
-        return X509CertificateLoader.LoadPkcs12(pfx, password);
+        return LoadPkcs12AndClear(pfx, password);
+    }
+
+    internal static X509Certificate2 LoadPkcs12AndClear(byte[] pfx, string? password)
+    {
+        ArgumentNullException.ThrowIfNull(pfx);
+
+        try
+        {
+            return X509CertificateLoader.LoadPkcs12(pfx, password);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(pfx);
+        }
     }
 }

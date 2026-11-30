@@ -9,15 +9,27 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 /// sale del registro (<see cref="CachingRegistration"/>), así una excepción que no se atrapa también degrada.
 /// <c>/alive</c> no lo incluye.
 /// </summary>
-internal sealed class RedisHealthCheck(RedisConnection connection) : IHealthCheck
+internal sealed class RedisHealthCheck(RedisConnection connection, TimeProvider timeProvider) : IHealthCheck
 {
+    // Menor que el tope de 5 s de la actualización de /health: una conexión o un PING que no contestan dejan la copia en
+    // Degraded antes de que ese tope la saque del tráfico con 503, aunque ConnectTimeoutMilliseconds llegue a 10 s (en
+    // Development son 5). Lo cuenta el TimeProvider, como el sondeo de la base.
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(2);
+
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
+        var ping = PingAsync();
+        // El PING que se deja de esperar sigue hasta su propio timeout; su falla se observa para que no quede suelta.
+        _ = ping.ContinueWith(
+            static abandoned => _ = abandoned.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
         try
         {
-            await (await connection.GetAsync()).GetDatabase().PingAsync();
+            await ping.WaitAsync(ProbeTimeout, timeProvider, cancellationToken).ConfigureAwait(false);
             return HealthCheckResult.Healthy();
         }
         catch (Exception exception) when (exception is RedisException or TimeoutException)
@@ -25,4 +37,6 @@ internal sealed class RedisHealthCheck(RedisConnection connection) : IHealthChec
             return new HealthCheckResult(context.Registration.FailureStatus, "The shared cache is unavailable.");
         }
     }
+
+    private async Task PingAsync() => await (await connection.GetAsync()).GetDatabase().PingAsync();
 }
