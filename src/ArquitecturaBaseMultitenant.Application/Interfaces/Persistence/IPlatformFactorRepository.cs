@@ -16,7 +16,8 @@ public interface IPlatformFactorRepository
 
     void Add(PlatformAuthenticator authenticator);
 
-    Task<PlatformRecoveryCode?> GetRecoveryCodeAsync(Guid userId, string codeHash, CancellationToken cancellationToken);
+    Task<PlatformRecoveryCode?> FindRecoveryCodeAsync(Guid userId, IReadOnlyCollection<string> codeHashes,
+        CancellationToken cancellationToken);
 
     void Add(IEnumerable<PlatformRecoveryCode> codes);
 

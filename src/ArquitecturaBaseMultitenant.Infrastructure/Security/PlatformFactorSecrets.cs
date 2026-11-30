@@ -13,10 +13,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Security;
 /// <summary>
 /// El material del segundo factor de los operadores (E9). La clave TOTP (RFC 6238: HMAC-SHA1, 30 segundos y seis
 /// dígitos, con un intervalo de tolerancia por lado) se guarda protegida con Data Protection y ligada a la cuenta; las
-/// réplicas comparten el anillo de claves. Los códigos de recuperación se guardan con HMAC-SHA256 y la misma clave
-/// secreta de los códigos de ingreso, ligados a la cuenta; mientras el alta no termina viajan protegidos en el desafío.
+/// réplicas comparten el anillo de claves. Los códigos de recuperación se emiten con HMAC-SHA256 usando la clave dedicada
+/// y rotacionable <c>Authentication:PlatformRecovery:HashKey</c> y verifican también contra <c>PreviousKeys</c> y el
+/// respaldo transitorio de <c>Authentication:LoginCode:HashKey</c> (ADR 0060).
 /// </summary>
-internal sealed class PlatformFactorSecrets(IDataProtectionProvider provider, IOptions<LoginCodeHashOptions> hashOptions,
+internal sealed class PlatformFactorSecrets(IDataProtectionProvider provider,
+    IOptions<PlatformRecoveryHashOptions> recoveryHashOptions, IOptions<LoginCodeHashOptions> loginCodeHashOptions,
     IOptions<EmailOptions> emailOptions) : IPlatformFactorSecrets
 {
     private const string SecretPurpose = "ArquitecturaBaseMultitenant.PlatformFactor.Secret.v1";
@@ -29,7 +31,9 @@ internal sealed class PlatformFactorSecrets(IDataProtectionProvider provider, IO
     private const string RecoveryAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-    private readonly byte[] _hashKey = Convert.FromBase64String(hashOptions.Value.HashKey);
+    private readonly byte[] _recoveryHashKey = DecodeRequiredKey(recoveryHashOptions.Value.HashKey);
+    private readonly byte[][] _previousRecoveryHashKeys = DecodePreviousKeys(recoveryHashOptions.Value.PreviousKeys);
+    private readonly byte[]? _legacyLoginCodeHashKey = TryDecodeOptionalKey(loginCodeHashOptions.Value.HashKey);
 
     public byte[] NewProtectedSecret(Guid userId)
     {
@@ -102,8 +106,25 @@ internal sealed class PlatformFactorSecrets(IDataProtectionProvider provider, IO
     public string HashRecoveryCode(Guid userId, string normalizedCode)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(normalizedCode);
-        var message = Encoding.UTF8.GetBytes(string.Join('\n', userId.ToString("N"), "PlatformRecoveryCode", normalizedCode));
-        return Convert.ToHexString(HMACSHA256.HashData(_hashKey, message));
+        return Convert.ToHexString(HMACSHA256.HashData(_recoveryHashKey, RecoveryMessage(userId, normalizedCode)));
+    }
+
+    public IReadOnlyList<string> HashRecoveryCodesForVerification(Guid userId, string normalizedCode)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(normalizedCode);
+        var message = RecoveryMessage(userId, normalizedCode);
+        var candidates = new List<string>(1 + _previousRecoveryHashKeys.Length + (_legacyLoginCodeHashKey is null ? 0 : 1));
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        AddCandidate(_recoveryHashKey);
+        foreach (var previousKey in _previousRecoveryHashKeys) AddCandidate(previousKey);
+        if (_legacyLoginCodeHashKey is not null) AddCandidate(_legacyLoginCodeHashKey);
+        return candidates;
+
+        void AddCandidate(byte[] key)
+        {
+            var hash = Convert.ToHexString(HMACSHA256.HashData(key, message));
+            if (seen.Add(hash)) candidates.Add(hash);
+        }
     }
 
     public byte[] ProtectRecoveryCodes(Guid challengeId, IReadOnlyList<string> codes)
@@ -166,4 +187,34 @@ internal sealed class PlatformFactorSecrets(IDataProtectionProvider provider, IO
     }
 
     private IDataProtector Protector(string purpose, Guid scope) => provider.CreateProtector(purpose, scope.ToString("N"));
+
+    private static byte[] RecoveryMessage(Guid userId, string normalizedCode) =>
+        Encoding.UTF8.GetBytes(string.Join('\n', userId.ToString("N"), "PlatformRecoveryCode", normalizedCode));
+
+    private static byte[] DecodeRequiredKey(string hashKey)
+    {
+        if (!PlatformRecoveryHashOptions.IsValidKey(hashKey))
+            throw new ArgumentException("Authentication:PlatformRecovery:HashKey must be at least 32 bytes encoded in base64.",
+                nameof(hashKey));
+        return Convert.FromBase64String(hashKey);
+    }
+
+    private static byte[][] DecodePreviousKeys(string[]? keys)
+    {
+        if (keys is null || keys.Length == 0) return [];
+        var decoded = new List<byte[]>(keys.Length);
+        foreach (var key in keys)
+        {
+            if (!PlatformRecoveryHashOptions.IsValidKey(key))
+                throw new ArgumentException(
+                    "Each Authentication:PlatformRecovery:PreviousKeys entry must be at least 32 bytes encoded in base64.",
+                    nameof(keys));
+            decoded.Add(Convert.FromBase64String(key));
+        }
+
+        return [.. decoded];
+    }
+
+    private static byte[]? TryDecodeOptionalKey(string? hashKey) =>
+        PlatformRecoveryHashOptions.IsValidKey(hashKey) ? Convert.FromBase64String(hashKey!) : null;
 }

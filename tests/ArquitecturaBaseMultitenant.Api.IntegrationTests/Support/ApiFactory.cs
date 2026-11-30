@@ -168,6 +168,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Authentication:Issuer", "https://localhost:5174/");
         builder.UseSetting("Authentication:LoginCode:HashKey",
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        builder.UseSetting("Authentication:PlatformRecovery:HashKey",
+            Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         // La suite comparte la IP del TestServer entre casos; las pruebas de cuotas fijan las suyas en una base y un
         // ambiente de Redis propios (E9).
         foreach (var (key, value) in TestRateLimits.Settings) builder.UseSetting(key, value);

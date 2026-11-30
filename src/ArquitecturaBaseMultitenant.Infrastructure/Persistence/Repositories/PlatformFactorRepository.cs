@@ -24,11 +24,22 @@ internal sealed class PlatformFactorRepository(ApplicationDbContext context) : I
         context.PlatformAuthenticators.Add(authenticator);
     }
 
-    public Task<PlatformRecoveryCode?> GetRecoveryCodeAsync(Guid userId, string codeHash, CancellationToken cancellationToken)
+    public async Task<PlatformRecoveryCode?> FindRecoveryCodeAsync(Guid userId, IReadOnlyCollection<string> codeHashes,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(codeHashes);
         context.RequireTransaction();
-        return context.PlatformRecoveryCodes.SingleOrDefaultAsync(
-            code => code.UserId == userId && code.CodeHash == codeHash, cancellationToken);
+        if (codeHashes.Count == 0) return null;
+        var matches = await context.PlatformRecoveryCodes
+            .Where(code => code.UserId == userId && codeHashes.Contains(code.CodeHash))
+            .ToArrayAsync(cancellationToken);
+        foreach (var hash in codeHashes)
+        {
+            if (matches.FirstOrDefault(code => string.Equals(code.CodeHash, hash, StringComparison.Ordinal)) is { } match)
+                return match;
+        }
+
+        return null;
     }
 
     public void Add(IEnumerable<PlatformRecoveryCode> codes)

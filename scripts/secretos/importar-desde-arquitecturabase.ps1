@@ -15,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 
 # Las mismas claves que ArquitecturaBase (docs/operations/configuracion.md).
 # La Base conserva HashKey en appsettings.Development.json; aquí sólo se escribe en user-secrets.
+# Authentication:PlatformRecovery:HashKey es propia del multitenant y no existe en ArquitecturaBase.
 $claves = @(
     'Authentication:Google:ClientSecret',
     'Authentication:LoginCode:HashKey',
@@ -51,3 +52,4 @@ foreach ($clave in $claves) {
 }
 Remove-Variable lineas
 Write-Host "`n$copiadas de $($claves.Count) secretos copiados. Verificá con: ./scripts/secretos/verificar.ps1"
+Write-Host "Nota: Authentication:PlatformRecovery:HashKey es propia del multitenant (no está en ArquitecturaBase); cargala aparte en user-secrets antes de arrancar."

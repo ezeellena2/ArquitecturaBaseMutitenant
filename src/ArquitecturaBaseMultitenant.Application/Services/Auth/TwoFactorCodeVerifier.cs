@@ -53,7 +53,8 @@ internal sealed class TwoFactorCodeVerifier(IPlatformFactorRepository factors, I
     private async Task<Result> UseRecoveryCodeAsync(Guid userId, string code, DateTime nowUtc, CancellationToken ct)
     {
         if (TwoFactorCodeFormat.NormalizeRecoveryCode(code) is not { } normalized) return TwoFactorErrors.RecoveryInvalid;
-        var stored = await factors.GetRecoveryCodeAsync(userId, secrets.HashRecoveryCode(userId, normalized), ct);
+        var stored = await factors.FindRecoveryCodeAsync(userId,
+            secrets.HashRecoveryCodesForVerification(userId, normalized), ct);
         return stored is null ? TwoFactorErrors.RecoveryInvalid : stored.Use(nowUtc);
     }
 
