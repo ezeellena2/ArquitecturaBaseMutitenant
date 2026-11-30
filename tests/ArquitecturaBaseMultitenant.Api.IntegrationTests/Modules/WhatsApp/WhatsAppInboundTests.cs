@@ -42,7 +42,8 @@ public sealed class WhatsAppInboundTests(ApiFactory factory)
 
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         var customer = WhatsAppAttentionJourney.NewPhone();
-        var at = new DateTimeOffset(2026, 11, 29, 14, 0, 0, TimeSpan.Zero);
+        // Con el reloj del host: una fecha fija deja la ventana de 24 h cerrada al día siguiente y la respuesta da 409.
+        var at = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().AddMinutes(-1);
 
         // 1) Una reacción suelta no abre conversación ni dispara bienvenida del bot.
         await SendWebhookAsync(host, anonymous, numberId, new

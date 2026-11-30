@@ -53,6 +53,17 @@ public sealed class TextNormalizerTests
     }
 
     [Fact]
+    public void Truncate_cuts_at_the_limit_without_splitting_a_surrogate_pair()
+    {
+        Assert.Null(TextNormalizer.Truncate(null, 4));
+        Assert.Equal("abc", TextNormalizer.Truncate("abc", 4));
+        Assert.Equal("abcd", TextNormalizer.Truncate("abcdef", 4));
+        // «👍» son dos unidades UTF-16: cortar en 4 dejaría su primera mitad sola.
+        Assert.Equal("abc", TextNormalizer.Truncate("abc👍", 4));
+        Assert.Equal("ab👍", TextNormalizer.Truncate("ab👍c", 4));
+    }
+
+    [Fact]
     public void CleanName_collapses_whitespace_only_for_names()
     {
         const string input = " Grupo  La\tCosecha\nSur ";

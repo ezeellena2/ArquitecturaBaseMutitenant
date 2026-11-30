@@ -150,6 +150,8 @@ public sealed class WhatsAppWebhookReaderTests
         var logger = new FakeLogger<WhatsAppWebhookReader>();
         var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), logger);
         var longCaption = new string('x', WhatsAppTextLimits.MessageText + 50);
+        // El tope cae en medio de «👍»: el corte no deja su primera mitad sola.
+        var emojiAtLimit = new string('x', WhatsAppTextLimits.MessageText - 1) + "👍";
         var body = JsonSerializer.Serialize(new
         {
             @object = "whatsapp_business_account",
@@ -172,6 +174,7 @@ public sealed class WhatsAppWebhookReaderTests
                                     new { id = "wamid.vid.blank", from = "5491134567890", timestamp = "1791400012", type = "video", video = new { id = "media-3", caption = "   " } },
                                     new { id = "wamid.aud.ignored", from = "5491134567890", timestamp = "1791400013", type = "audio", audio = new { id = "media-4", caption = "no aplica" } },
                                     new { id = "wamid.reaction", from = "5491134567890", timestamp = "1791400014", type = "reaction", reaction = new { message_id = "wamid.prev", emoji = "👍" } },
+                                    new { id = "wamid.doc.emoji", from = "5491134567890", timestamp = "1791400017", type = "document", document = new { id = "media-6", caption = emojiAtLimit } },
                                 },
                             },
                         },
@@ -196,7 +199,7 @@ public sealed class WhatsAppWebhookReaderTests
         var result = reader.Read(Encoding.UTF8.GetBytes(body));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(4, result.Value.Messages.Count);
+        Assert.Equal(5, result.Value.Messages.Count);
         Assert.DoesNotContain(result.Value.Messages, message => message.Wamid == "wamid.reaction");
         Assert.Equal(("image", "Este es el comprobante", WhatsAppMessageKind.Unsupported),
             (result.Value.Messages[0].ContentType, result.Value.Messages[0].Text, result.Value.Messages[0].Kind));
@@ -204,6 +207,7 @@ public sealed class WhatsAppWebhookReaderTests
             (result.Value.Messages[1].ContentType, result.Value.Messages[1].Text?.Length));
         Assert.Equal(("video", (string?)null), (result.Value.Messages[2].ContentType, result.Value.Messages[2].Text));
         Assert.Equal(("audio", (string?)null), (result.Value.Messages[3].ContentType, result.Value.Messages[3].Text));
+        Assert.Equal(new string('x', WhatsAppTextLimits.MessageText - 1), result.Value.Messages[4].Text);
         var echo = Assert.Single(result.Value.MessageEchoes);
         Assert.Equal(("wamid.echo.video", "video", "Muestra del producto"), (echo.Wamid, echo.ContentType, echo.Text));
         Assert.Empty(logger.Collector.GetSnapshot());

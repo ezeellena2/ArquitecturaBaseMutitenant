@@ -183,8 +183,8 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
         type is "image" or "video" or "document" && Property(element, type, out var media)
             ? Truncate(TextNormalizer.Clean(Text(media, "caption")))
             : null;
-    private static string? Truncate(string? value) =>
-        value?.Length > WhatsAppTextLimits.MessageText ? value[..WhatsAppTextLimits.MessageText] : value;
+    /// <summary>Al tope del mensaje, sin partir un emoji en dos mitades.</summary>
+    private static string? Truncate(string? value) => TextNormalizer.Truncate(value, WhatsAppTextLimits.MessageText);
     /// <summary>Solo claves técnicas cortas de Meta (por ejemplo «service», «regular»), nunca texto libre.</summary>
     private static string? Short(string? value) => value is { Length: > 0 and <= 40 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? value : null;
     private static string? Id(JsonElement element)
