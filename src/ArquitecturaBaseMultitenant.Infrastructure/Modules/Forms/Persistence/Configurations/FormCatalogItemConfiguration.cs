@@ -17,13 +17,19 @@ internal sealed class FormCatalogItemConfiguration : IEntityTypeConfiguration<Fo
 {
     public void Configure(EntityTypeBuilder<FormCatalogItem> builder)
     {
+        // CK_FormCatalogItems_SingleValue va antes alfabéticamente que CK_FormCatalogItems_ValueType_Value; el trigger fill_form_catalog_item_value_type completa ValueType en altas de la versión anterior (ADR 0060).
         builder.ToTable("FormCatalogItems", Schemas.Tenant, table =>
-            table.HasCheckConstraint("CK_FormCatalogItems_SingleValue", "\"NumberValue\" IS NULL OR \"DateValue\" IS NULL"));
+        {
+            table.HasCheckConstraint("CK_FormCatalogItems_SingleValue", "\"NumberValue\" IS NULL OR \"DateValue\" IS NULL");
+            table.HasCheckConstraint("CK_FormCatalogItems_ValueType_Value",
+                $"(\"ValueType\" = '{nameof(FormCatalogValueType.Text)}' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.WholeNumber)}' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.DecimalNumber)}' AND \"NumberValue\" IS NOT NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = '{nameof(FormCatalogValueType.Date)}' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
+        });
         builder.HasKey(value => new { value.TenantId, value.Id });
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<FormCatalog>().WithMany().HasForeignKey(value => new { value.TenantId, value.CatalogId })
-            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<FormCatalog>().WithMany().HasForeignKey(value => new { value.TenantId, value.CatalogId, value.ValueType })
+            .HasPrincipalKey(value => new { value.TenantId, value.Id, value.ValueType }).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(value => value.ValueType).HasConversion<string>().HasMaxLength(ArquitecturaBaseMultitenant.Domain.Common.TextLimits.ShortName).IsRequired();
         builder.Property(value => value.Code).HasMaxLength(FormsTextLimits.OptionCode).IsRequired();
         builder.Property(value => value.CodeNormalized).HasMaxLength(FormsTextLimits.OptionCode).IsRequired();
         builder.Property(value => value.Text).HasMaxLength(FormsTextLimits.OptionText).IsRequired();

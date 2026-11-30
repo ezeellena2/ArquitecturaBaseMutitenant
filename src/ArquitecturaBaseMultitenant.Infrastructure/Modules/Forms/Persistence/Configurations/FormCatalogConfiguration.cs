@@ -25,6 +25,7 @@ internal sealed class FormCatalogConfiguration : IEntityTypeConfiguration<FormCa
                 $"\"Source\" = '{nameof(FormCatalogSource.Manual)}' OR \"ValueType\" = '{nameof(FormCatalogValueType.Text)}'");
         });
         builder.HasKey(value => new { value.TenantId, value.Id });
+        builder.HasAlternateKey(value => new { value.TenantId, value.Id, value.ValueType });
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.Property(value => value.Name).HasMaxLength(TextLimits.ShortName).IsRequired();

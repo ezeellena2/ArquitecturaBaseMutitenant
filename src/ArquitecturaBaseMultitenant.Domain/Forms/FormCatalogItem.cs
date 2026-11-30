@@ -20,6 +20,7 @@ public sealed class FormCatalogItem : Entity, ITenantOwned, IAuditable
     private FormCatalogItem() { }
     public Guid TenantId { get; private set; }
     public Guid CatalogId { get; private set; }
+    public FormCatalogValueType ValueType { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public Guid? CreatedBy { get; private set; }
     public DateTime? ModifiedAtUtc { get; private set; }
@@ -47,7 +48,7 @@ public sealed class FormCatalogItem : Entity, ITenantOwned, IAuditable
         ArgumentNullException.ThrowIfNull(catalog);
         if (catalog.Source != FormCatalogSource.Manual) throw new InvalidOperationException("Only a manual catalog has options.");
         ArgumentOutOfRangeException.ThrowIfNegative(position);
-        var item = new FormCatalogItem { CatalogId = catalog.Id, Position = position, IsActive = isActive };
+        var item = new FormCatalogItem { CatalogId = catalog.Id, ValueType = catalog.ValueType, Position = position, IsActive = isActive };
         var edited = item.Apply(catalog.ValueType, index, code, text, detail, value);
         return edited.IsFailure ? edited.Error : item;
     }
@@ -56,6 +57,7 @@ public sealed class FormCatalogItem : Entity, ITenantOwned, IAuditable
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (catalog.Id != CatalogId) throw new InvalidOperationException("The option belongs to another catalog.");
+        if (catalog.ValueType != ValueType) throw new InvalidOperationException("The option value type does not match its catalog.");
         return Apply(catalog.ValueType, index, code, text, detail, value);
     }
 
