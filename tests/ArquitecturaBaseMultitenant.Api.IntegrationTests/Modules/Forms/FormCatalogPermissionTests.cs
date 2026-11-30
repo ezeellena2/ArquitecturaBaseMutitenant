@@ -189,6 +189,17 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
     {
         var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Permisos contactos");
         using var owner = client;
+        using var onlyRead = await FormsTestData.MemberAsync(factory, tenantId, Read);
+
+        // Sin WhatsApp no hay contactos ni permiso que pedir: la página llega vacía y sin motivo.
+        using (var noChannel = await onlyRead.GetAsync(FormsTestData.Catalogs + "/sample-contacts", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, noChannel.StatusCode);
+            using var body = JsonDocument.Parse(await noChannel.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(0, body.RootElement.GetProperty("items").GetArrayLength());
+            Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("restrictedReason").ValueKind);
+        }
+
         await WhatsAppAttentionJourney.EnableAsync(factory, tenantId, Ct);
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -205,7 +216,6 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        using var onlyRead = await FormsTestData.MemberAsync(factory, tenantId, Read);
         using var withCustomers = await FormsTestData.MemberAsync(factory, tenantId, Read, Permissions.WhatsApp.Customers);
         object previewRequest = new
         {

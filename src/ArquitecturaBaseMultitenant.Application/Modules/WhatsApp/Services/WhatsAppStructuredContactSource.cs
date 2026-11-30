@@ -19,8 +19,10 @@ internal sealed class WhatsAppStructuredContactSource(IFeatureService features, 
 {
     public Task<bool> IsAvailableAsync(CancellationToken ct) => features.IsEnabledAsync(WhatsAppFeature.Key, ct);
 
+    // Con WhatsApp apagado no hay contactos que restringir: la lista vacía no dice que falta un permiso.
     public async Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct) =>
-        user.UserId is not { } userId || !await permissions.HasPermissionAsync(userId, Permissions.WhatsApp.Customers, ct);
+        await IsAvailableAsync(ct)
+        && (user.UserId is not { } userId || !await permissions.HasPermissionAsync(userId, Permissions.WhatsApp.Customers, ct));
 
     public async Task<StructuredContactPage> ListAsync(StructuredContactQuery query, CancellationToken ct) =>
         await IsAvailableAsync(ct) ? await contacts.ListStructuredAsync(query, ct) : new StructuredContactPage([], 0, ExceedsLimit: false);

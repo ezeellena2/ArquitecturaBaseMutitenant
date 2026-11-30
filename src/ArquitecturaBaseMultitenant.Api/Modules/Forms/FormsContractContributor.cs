@@ -63,13 +63,15 @@ internal sealed class FormsContractContributor : IHttpContractContributor
                 if (Property(schemas, schema, property) is { } value) value.MaxLength = maxLength;
             if (Property(schemas, "FormCatalogConditionHttpInput", "values")?.Items is OpenApiSchema conditionValue)
                 conditionValue.MaxLength = FormCatalogLimits.MaxConditionValueLength;
+            // Sin restricción llega null: va en el enum, como en los demás enums que aceptan null.
             if (Property(schemas, "FormCatalogSampleContactsResponse", "restrictedReason") is { } sampleReason)
-                sampleReason.Enum = [JsonValue.Create(FormCatalogSourceRestrictions.CustomersPermissionRequired)!];
+                sampleReason.Enum = [JsonValue.Create(FormCatalogSourceRestrictions.CustomersPermissionRequired)!, null!];
             if (Property(schemas, "FormCatalogPreviewResponse", "restrictedReason") is { } previewReason)
                 previewReason.Enum =
                 [
                     JsonValue.Create(FormCatalogSourceRestrictions.CustomersPermissionRequired)!,
                     JsonValue.Create(FormCatalogSourceRestrictions.MembersPreviewPermissionRequired)!,
+                    null!,
                 ];
             DescribeFields(schemas);
             // Los datos de DuplicateCode (n, la opción que ya tiene el código) y de ItemInUse (uses, quién la usa) van en el problema.

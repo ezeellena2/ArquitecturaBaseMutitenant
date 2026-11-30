@@ -133,6 +133,28 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_request_timeout_while_the_body_is_still_arriving_answers_408_and_frees_the_barrier()
+    {
+        // El plazo del cuerpo va con un reloj quieto, así vence antes el del pedido: dos segundos de verdad.
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Forms:CatalogFiles:BodyTimeout", "00:00:02");
+            builder.UseSetting("Forms:CatalogFiles:RequestTimeout", "00:00:02");
+            builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
+        });
+        var (client, tenantId, userId) = await BusinessAsync(host);
+        using var http = client;
+        using var stalled = new HeldMultipartContent();
+
+        // La cancelación del plazo llega al middleware, que responde 408: no un 200 vacío.
+        using var response = await client.PostAsync($"{Catalogs}{Guid.NewGuid():D}/imports/previews", stalled, Ct)
+            .WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        (await AssertProblemAsync(response, HttpStatusCode.RequestTimeout, "Request.Invalid")).Dispose();
+        await using var after = Taken(await TakeAsync(tenantId, userId, FormWorkLeaseKind.Preview));
+    }
+
+    [Fact]
     public async Task Four_stalled_uploads_across_two_organizations_time_out_and_free_the_installation_for_a_third_organization()
     {
         var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
@@ -171,8 +193,13 @@ public sealed class FormCatalogFileSlotTests(ApiFactory factory)
             using (var blocked = await org3User.PostAsync($"{Catalogs}{Guid.NewGuid():D}/imports/previews", Form(), Ct))
                 (await AssertProblemAsync(blocked, HttpStatusCode.TooManyRequests, FormCatalogImportErrors.TooManyAtOnceCode)).Dispose();
 
-            // Al adelantar el reloj más allá del plazo del cuerpo, las 4 subidas se cortan (408 o corte del servidor) y sueltan las barreras.
-            clock.Advance(bodyTimeout + TimeSpan.FromSeconds(1));
+            // Al adelantar el reloj más allá del plazo del cuerpo, las 4 subidas responden 408 y sueltan las barreras. Una subida arma
+            // su plazo apenas después de tomar la barrera: el reloj se adelanta otra vez mientras alguna siga esperando.
+            for (var round = 0; round < 5 && inFlight.Any(request => !request.IsCompleted); round++)
+            {
+                clock.Advance(bodyTimeout + TimeSpan.FromSeconds(1));
+                await Task.WhenAny(Task.WhenAll(inFlight), Task.Delay(TimeSpan.FromSeconds(3), Ct));
+            }
             foreach (var request in inFlight)
             {
                 try

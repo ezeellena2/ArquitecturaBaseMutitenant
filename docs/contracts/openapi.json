@@ -101629,7 +101629,8 @@
           "restrictedReason": {
             "enum": [
               "Forms.Catalog.CustomersPermissionRequired",
-              "Forms.Catalog.MembersPreviewPermissionRequired"
+              "Forms.Catalog.MembersPreviewPermissionRequired",
+              null
             ],
             "type": [
               "null",
@@ -101923,7 +101924,8 @@
           },
           "restrictedReason": {
             "enum": [
-              "Forms.Catalog.CustomersPermissionRequired"
+              "Forms.Catalog.CustomersPermissionRequired",
+              null
             ],
             "type": [
               "null",
