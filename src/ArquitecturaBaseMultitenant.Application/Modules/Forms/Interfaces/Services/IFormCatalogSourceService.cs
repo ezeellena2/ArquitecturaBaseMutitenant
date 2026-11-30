@@ -16,7 +16,7 @@ public interface IFormCatalogSourceService
     Task<Result<PagedResult<FormCatalogTagRow>>> ListContactTagsAsync(ListFormCatalogLookupsRequest request, CancellationToken cancellationToken);
     Task<Result<PagedResult<FormCatalogSampleMemberRow>>> ListSampleMembersAsync(ListFormCatalogLookupsRequest request,
         CancellationToken cancellationToken);
-    Task<Result<PagedResult<FormCatalogSampleContactRow>>> ListSampleContactsAsync(ListFormCatalogLookupsRequest request,
+    Task<Result<FormCatalogSampleContactsResponse>> ListSampleContactsAsync(ListFormCatalogLookupsRequest request,
         CancellationToken cancellationToken);
     Task<Result<FormCatalogPreviewResponse>> PreviewAsync(FormCatalogPreviewRequest request, CancellationToken cancellationToken);
 }

@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -40,10 +41,18 @@ internal static class FormsTestData
     }
 
     /// <summary>Una organización nueva con <c>forms</c> prendido y el cliente de su dueño, que entra como empresa.</summary>
-    internal static async Task<(HttpClient Client, Guid TenantId, Guid OwnerId)> BusinessAsync(ApiFactory factory, string name)
+    internal static Task<(HttpClient Client, Guid TenantId, Guid OwnerId)> BusinessAsync(ApiFactory factory, string name) =>
+        BusinessAsync(factory, factory, name);
+
+    /// <summary>
+    /// Lo mismo con la cuenta en un host propio (por ejemplo, con <see cref="KestrelRequestFeatures"/>): el cliente entra por ese
+    /// host y los datos van a la base de <paramref name="factory"/>, la misma.
+    /// </summary>
+    internal static async Task<(HttpClient Client, Guid TenantId, Guid OwnerId)> BusinessAsync(ApiFactory factory,
+        WebApplicationFactory<Program> host, string name)
     {
-        var client = Client(factory);
-        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenantId = await OrganizationJourney.StageAsync(factory, owner, name + " " + Guid.NewGuid().ToString("N")[..8], Ct);
         await EnableAsync(factory, tenantId);
         await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
@@ -70,19 +79,23 @@ internal static class FormsTestData
     }
 
     /// <summary>Un miembro de la organización que entra como empresa, sin roles o con un rol que da solo ese permiso.</summary>
-    internal static async Task<HttpClient> MemberAsync(ApiFactory factory, Guid tenantId, string? permission)
+    internal static Task<HttpClient> MemberAsync(ApiFactory factory, Guid tenantId, string? permission) =>
+        MemberAsync(factory, tenantId, permission is null ? [] : [permission]);
+
+    /// <summary>Un miembro de la organización que entra como empresa, sin roles o con un rol que da exactamente esos permisos.</summary>
+    internal static async Task<HttpClient> MemberAsync(ApiFactory factory, Guid tenantId, params string[] permissions)
     {
         var client = Client(factory);
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
         var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
-        if (permission is not null)
+        if (permissions.Length > 0)
         {
             using var scope = factory.Services.CreateScope();
             var services = scope.ServiceProvider;
             using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
             var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
             {
-                var role = Role.Create("Solo " + permission, null, RoleScope.Organization, null, [permission]).Value;
+                var role = Role.Create("Rol " + Guid.NewGuid().ToString("N")[..8], null, RoleScope.Organization, null, permissions).Value;
                 var db = services.GetRequiredService<ApplicationDbContext>();
                 db.Add(role);
                 db.Add(RoleAssignment.Assign(memberId, role.Id, role.Scope, null, null).Value);

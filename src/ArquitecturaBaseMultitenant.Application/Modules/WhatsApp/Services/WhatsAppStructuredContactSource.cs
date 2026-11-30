@@ -1,8 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -10,11 +12,17 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>
 /// Los contactos de la bandeja Clientes para las listas de otra área (C12 de la E12), sin teléfono. Hay contactos solo si WhatsApp
 /// está prendido para la organización: lo dice <see cref="IFeatureService"/>, que pasa por la regla de la habilitación de cada
-/// organización, nunca una lectura propia de sus funcionalidades.
+/// organización, nunca una lectura propia de sus funcionalidades. Verlos para editar un catálogo pide «Clientes» (KAN-158).
 /// </summary>
-internal sealed class WhatsAppStructuredContactSource(IFeatureService features, IWhatsAppContactReader contacts) : IStructuredContactSource
+internal sealed class WhatsAppStructuredContactSource(IFeatureService features, IWhatsAppContactReader contacts,
+    IPermissionService permissions, ICurrentUser user) : IStructuredContactSource
 {
     public Task<bool> IsAvailableAsync(CancellationToken ct) => features.IsEnabledAsync(WhatsAppFeature.Key, ct);
+
+    // El permiso se mira aunque el canal esté apagado: si se prendiera entre este chequeo y la lectura, la lista no puede salir
+    // sin «Clientes».
+    public async Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct) =>
+        user.UserId is not { } userId || !await permissions.HasPermissionAsync(userId, Permissions.WhatsApp.Customers, ct);
 
     public async Task<StructuredContactPage> ListAsync(StructuredContactQuery query, CancellationToken ct) =>
         await IsAvailableAsync(ct) ? await contacts.ListStructuredAsync(query, ct) : new StructuredContactPage([], 0, ExceedsLimit: false);

@@ -97,6 +97,22 @@ public sealed class FormCatalogImportServiceTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Preview_counts_error_rows_separately_from_errors_total_count()
+    {
+        var organization = await OrganizationAsync();
+        var catalog = await CreateManualAsync(organization, "Motivos", [("A", "Uno")]);
+        // Una sola fila sin código y con un texto de más de 30 caracteres: 2 errores, 1 fila con error (KAN-148).
+        var csv = Csv([";" + new string('x', 31), "B;Dos"]);
+
+        var preview = Value(await RunAsync(organization, service => service.PreviewAsync(Preview(catalog, csv, FormCatalogImportMode.Append), Ct)));
+
+        Assert.Equal(1, preview.ErrorRows);
+        Assert.Equal(2, preview.Errors.TotalCount);
+        Assert.Equal(0.5m, preview.ErrorShare);
+        Assert.True(preview.ConfirmErrors);
+    }
+
+    [Fact]
     public async Task More_than_a_quarter_of_deactivations_needs_their_exact_count()
     {
         var organization = await OrganizationAsync();

@@ -13,6 +13,13 @@ public interface IStructuredContactSource
     /// <summary>Si la organización tiene el canal; sin él, el origen no se ofrece.</summary>
     Task<bool> IsAvailableAsync(CancellationToken ct);
 
+    /// <summary>
+    /// Si a la persona del pedido le falta el permiso del canal para ver sus contactos (KAN-158): las listas para editar un catálogo
+    /// llegan vacías, con su motivo. El permiso lo decide el canal, así Forms no nombra uno de WhatsApp, y se mira aunque el canal
+    /// esté apagado para la organización. Sin el módulo del canal no hay permiso que pedir.
+    /// </summary>
+    Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct);
+
     /// <summary>Los que cumplen las condiciones, por nombre, hasta el tope; cuenta el total solo si lo pasan.</summary>
     Task<StructuredContactPage> ListAsync(StructuredContactQuery query, CancellationToken ct);
 

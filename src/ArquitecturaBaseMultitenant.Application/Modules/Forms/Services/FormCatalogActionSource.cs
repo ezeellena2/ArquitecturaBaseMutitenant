@@ -28,7 +28,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <item>Cada campo activo del catálogo (E13) es una columna más de la fila, con su clave como nombre, su tipo de la lista cerrada y
 /// sus reglas como límites; ninguno es obligatorio en la propuesta. Su valor se guarda como lo pide el <c>PUT</c> (un número como
 /// texto, la fecha ISO, sí/no y la identidad de la opción de la fuente, que el modelo nombra por su código o su texto), y
-/// <c>null</c> lo limpia. Un campo cuya clave es una columna fija (solo puede pasar con <c>active</c>) no es columna.</item>
+/// <c>null</c> lo limpia. Un campo ya guardado cuya clave coincide con una columna fija (como <c>active</c>) va con su nombre sin
+/// colisión (<c>field_active</c>, KAN-176) en lugar de descartarse.</item>
 /// </list>
 /// Elegir por nombre y leer una fila es de <see cref="AssistantActionInputs"/>, igual para todas las fuentes.
 /// </summary>
@@ -47,8 +48,9 @@ internal sealed class FormCatalogActionSource(
     private const string TargetPath = "target";
     private const string DateFormat = "yyyy-MM-dd";
 
-    /// <summary>Las columnas fijas de la fila: un campo con una de estas claves no es columna de la propuesta, como en el front.</summary>
+    /// <summary>Las columnas fijas de la fila: un campo ya guardado con una de estas claves se mapea sin colisión (<c>field_*</c>, KAN-176).</summary>
     private static readonly HashSet<string> FixedColumns = new([CodeField, TextField, DetailField, ActiveField, ValueField], StringComparer.Ordinal);
+    private const string CollisionPrefix = "field_";
 
     public static IReadOnlyList<AssistantActionDefinition> Actions { get; } =
     [
@@ -130,7 +132,7 @@ internal sealed class FormCatalogActionSource(
         var saved = await SavedAsync(catalog.Id, ops, cancellationToken);
         if (ops.Any(op => op.Id is { } id && op.Op != AssistantActionInputs.Remove && !saved.ContainsKey(id)))
             return FormCatalogErrors.ItemNotFound(OptionsField);
-        var fields = (await TargetFieldsAsync(catalog.Id, cancellationToken)).ToDictionary(field => field.Key, StringComparer.Ordinal);
+        var fields = (await TargetFieldsAsync(catalog.Id, cancellationToken)).ToDictionary(field => field.Field.Key, StringComparer.Ordinal);
 
         var views = ops.Where(op => op.Id is not { } id || saved.ContainsKey(id)).Select(op => op.Id is { } id
             ? new AssistantActionValueView(OptionsField, JsonSerializer.SerializeToElement(new RowView(op.Op, id.ToString("D"),
@@ -152,7 +154,7 @@ internal sealed class FormCatalogActionSource(
         var ops = OpsOf(resolution);
         var saved = await SavedAsync(catalog.Id, ops, cancellationToken);
         if (ops.Any(op => op.Id is { } id && !saved.ContainsKey(id))) return Invalid(OptionsField, FormCatalogErrors.ItemNotFoundCode);
-        var fields = (await TargetFieldsAsync(catalog.Id, cancellationToken)).ToDictionary(field => field.Key, StringComparer.Ordinal);
+        var fields = (await TargetFieldsAsync(catalog.Id, cancellationToken)).ToDictionary(field => field.Field.Key, StringComparer.Ordinal);
 
         var items = new List<(int Index, FormCatalogItemInput Input)>();
         for (var index = 0; index < ops.Length; index++)
@@ -188,15 +190,15 @@ internal sealed class FormCatalogActionSource(
 
     // El delta de los campos de una fila por la identidad de cada campo, como lo manda el editor: una clave que ya no es de un campo
     // activo vuelve con su ruta.
-    private static Result<IReadOnlyDictionary<Guid, JsonElement?>?> FieldDelta(OptionRow row, Dictionary<string, FormCatalogField> fields,
+    private static Result<IReadOnlyDictionary<Guid, JsonElement?>?> FieldDelta(OptionRow row, Dictionary<string, ActionField> fields,
         int index)
     {
         if (row.Fields is not { Count: > 0 } proposed) return Result.Success<IReadOnlyDictionary<Guid, JsonElement?>?>(null);
         var delta = new Dictionary<Guid, JsonElement?>();
         foreach (var (key, value) in proposed)
         {
-            if (!fields.TryGetValue(key, out var field)) return Invalid($"{OptionsField}[{index}].{key}", FormCatalogErrors.FieldValueInvalidCode);
-            delta[field.Id] = value;
+            if (!fields.TryGetValue(key, out var actionField)) return Invalid($"{OptionsField}[{index}].{key}", FormCatalogErrors.FieldValueInvalidCode);
+            delta[actionField.Field.Id] = value;
         }
         return Result.Success<IReadOnlyDictionary<Guid, JsonElement?>?>(delta);
     }
@@ -205,16 +207,17 @@ internal sealed class FormCatalogActionSource(
     // activa tenga el de cada campo obligatorio, con lo propuesto o lo guardado, y que una opción nueva de una fuente esté activa
     // (la guardada se conserva aunque esté dada de baja, lección 1). Que un valor único no se repita lo decide la ruta al guardar.
     private async Task<Result> CheckFieldValuesAsync(IReadOnlyList<(int Index, FormCatalogItemInput Input)> items,
-        Dictionary<Guid, FormCatalogStoredItemRow> saved, Dictionary<string, FormCatalogField> fields, CancellationToken cancellationToken)
+        Dictionary<Guid, FormCatalogStoredItemRow> saved, Dictionary<string, ActionField> fields, CancellationToken cancellationToken)
     {
         if (fields.Count == 0) return Result.Success();
         var options = new List<(string Path, FormCatalogFieldOptionValue Value)>();
         foreach (var (index, input) in items)
         {
             var stored = input.ItemId is { } id ? FormCatalogItem.FieldValuesFromJson(saved[id].FieldValuesJson) : null;
-            foreach (var field in fields.Values)
+            foreach (var actionField in fields.Values)
             {
-                var path = $"{OptionsField}[{index}].{field.Key}";
+                var field = actionField.Field;
+                var path = $"{OptionsField}[{index}].{actionField.Column}";
                 JsonElement? kept = stored is not null && stored.TryGetValue(field.Key, out var before) ? before : null;
                 JsonElement? written = null;
                 var proposed = input.Fields is not null && input.Fields.TryGetValue(field.Id, out written);
@@ -241,10 +244,10 @@ internal sealed class FormCatalogActionSource(
 
     // Las filas que escribió el modelo, en orden. Los parecidos de todas las claves se leen juntos, en una sola consulta: hasta 500
     // filas no hacen una lectura cada una.
-    private async Task<List<OptionOp>> ResolveOptionsAsync(FormCatalogStoredRow catalog, IReadOnlyList<FormCatalogField> fields,
+    private async Task<List<OptionOp>> ResolveOptionsAsync(FormCatalogStoredRow catalog, IReadOnlyList<ActionField> fields,
         IReadOnlyList<JsonElement> elements, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
     {
-        var byKey = fields.ToDictionary(field => field.Key, StringComparer.Ordinal);
+        var byColumn = fields.ToDictionary(field => field.Column, StringComparer.Ordinal);
         var records = new List<RecordValue>();
         var read = new List<(string Path, string Op, string? Key, JsonElement? Written)>();
         for (var index = 0; index < elements.Count; index++)
@@ -282,7 +285,7 @@ internal sealed class FormCatalogActionSource(
             }
 
             OptionRow? row = null;
-            if (written is { } cells && (row = ReadRow(catalog.ValueType, byKey, cells, path, op == AssistantActionInputs.Add, errors, records)) is null)
+            if (written is { } cells && (row = ReadRow(catalog.ValueType, byColumn, cells, path, op == AssistantActionInputs.Add, errors, records)) is null)
                 continue;
             resolved.Add(new OptionOp(op, itemId, row, doubt));
         }
@@ -298,7 +301,7 @@ internal sealed class FormCatalogActionSource(
         CancellationToken cancellationToken)
     {
         var doubtful = new HashSet<OptionRow>(ReferenceEqualityComparer.Instance);
-        foreach (var source in records.GroupBy(record => record.Field.SourceCatalogId!.Value))
+        foreach (var source in records.GroupBy(record => record.Target.Field.SourceCatalogId!.Value))
         {
             string[] searches = [.. source.Select(record => AssistantActionInputs.SearchOf(record.Text)).Distinct(StringComparer.Ordinal)];
             var candidates = (await catalogs.ListItemCandidatesAsync(source.Key, searches, AssistantActionLimits.Candidates, cancellationToken))
@@ -307,10 +310,10 @@ internal sealed class FormCatalogActionSource(
             {
                 if (AssistantActionInputs.Match([.. candidates[AssistantActionInputs.SearchOf(record.Text)]], OptionNames, record.Text) is not { } match)
                 {
-                    errors[$"{record.Path}.{record.Field.Key}"] = [FormCatalogErrors.FieldValueInvalidCode];
+                    errors[$"{record.Path}.{record.Target.Column}"] = [FormCatalogErrors.FieldValueInvalidCode];
                     continue;
                 }
-                record.Row.Fields![record.Field.Key] = JsonSerializer.SerializeToElement(match.Item.Id.ToString("D"));
+                record.Row.Fields![record.Target.Field.Key] = JsonSerializer.SerializeToElement(match.Item.Id.ToString("D"));
                 if (match.Doubt is not null) doubtful.Add(record.Row);
             }
         }
@@ -319,7 +322,7 @@ internal sealed class FormCatalogActionSource(
 
     // Lo que escribió el modelo en una fila, con los límites y el tipo de cada columna; el valor queda como texto canónico (C6), y el
     // de cada campo, como lo pide el PUT. La opción de un campo «De un catálogo» queda pendiente en records, que se resuelven juntos.
-    private static OptionRow? ReadRow(FormCatalogValueType valueType, Dictionary<string, FormCatalogField> catalogFields, JsonElement fields,
+    private static OptionRow? ReadRow(FormCatalogValueType valueType, Dictionary<string, ActionField> catalogFields, JsonElement fields,
         string path, bool added, Dictionary<string, string[]> errors, List<RecordValue> records)
     {
         var failed = false;
@@ -332,7 +335,7 @@ internal sealed class FormCatalogActionSource(
         string? code = null, text = null, detail = null, value = null;
         bool? active = null;
         var values = new Dictionary<string, JsonElement?>(StringComparer.Ordinal);
-        var pending = new List<(FormCatalogField Field, string Text)>();
+        var pending = new List<(ActionField Target, string Text)>();
         foreach (var property in fields.EnumerateObject())
         {
             var cell = property.Value;
@@ -363,16 +366,17 @@ internal sealed class FormCatalogActionSource(
                     if (value is null) Fail(ValueField, valueType == FormCatalogValueType.Text ? ValidationError.ErrorCode : FormCatalogErrors.ValueInvalidCode);
                     break;
                 default:
-                    if (catalogFields.TryGetValue(property.Name, out var field))
+                    if (catalogFields.TryGetValue(property.Name, out var target))
                     {
+                        var field = target.Field;
                         if (cell.ValueKind == JsonValueKind.Null) values[field.Key] = null;
                         else if (field.Type == FormCatalogFieldType.Catalog)
                         {
-                            if (cell.ValueKind == JsonValueKind.String && AssistantActionInputs.IsWritten(cell.GetString())) pending.Add((field, cell.GetString()!));
-                            else Fail(field.Key, FormCatalogErrors.FieldValueInvalidCode);
+                            if (cell.ValueKind == JsonValueKind.String && AssistantActionInputs.IsWritten(cell.GetString())) pending.Add((target, cell.GetString()!));
+                            else Fail(target.Column, FormCatalogErrors.FieldValueInvalidCode);
                         }
                         else if (ContractValue(field, cell) is { } contract && field.Check(contract).Canonical is { } canonical) values[field.Key] = canonical;
-                        else Fail(field.Key, FormCatalogErrors.FieldValueInvalidCode);
+                        else Fail(target.Column, FormCatalogErrors.FieldValueInvalidCode);
                         break;
                     }
                     // Una columna que el editor no tiene.
@@ -395,7 +399,7 @@ internal sealed class FormCatalogActionSource(
         }
         if (failed) return null;
         var row = new OptionRow(code, text, detail, active, value, values.Count == 0 && pending.Count == 0 ? null : values);
-        records.AddRange(pending.Select(item => new RecordValue(path, item.Field, item.Text, row)));
+        records.AddRange(pending.Select(item => new RecordValue(path, item.Target, item.Text, row)));
         return row;
     }
 
@@ -425,9 +429,9 @@ internal sealed class FormCatalogActionSource(
     };
 
     // La fila como la dibuja el editor: el valor, un número o una fecha ISO como sus campos (C6), y solo lo que se propone. El valor
-    // de cada campo va por su clave, como lo lee el adaptador: un número como número, la fecha ISO, sí/no, la identidad de la opción
-    // de la fuente y null, que limpia.
-    private static Dictionary<string, object?>? RowOf(OptionRow? row, FormCatalogValueType valueType, Dictionary<string, FormCatalogField> fields)
+    // de cada campo va por su columna en la acción (su clave, o field_* si choca con una fija, KAN-176), como lo lee el adaptador:
+    // un número como número, la fecha ISO, sí/no, la identidad de la opción de la fuente y null, que limpia.
+    private static Dictionary<string, object?>? RowOf(OptionRow? row, FormCatalogValueType valueType, Dictionary<string, ActionField> fields)
     {
         if (row is null) return null;
         var view = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -441,10 +445,11 @@ internal sealed class FormCatalogActionSource(
                 : decimal.Parse(value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
         if (row.Fields is { } cells)
             foreach (var (key, cell) in cells)
-                view[key] = cell is { ValueKind: JsonValueKind.String } number && fields.TryGetValue(key, out var field)
-                    && field.Type is FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber
-                    && decimal.TryParse(number.GetString(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var parsed)
-                        ? parsed : cell;
+                if (fields.TryGetValue(key, out var target))
+                    view[target.Column] = cell is { ValueKind: JsonValueKind.String } number
+                        && target.Field.Type is FormCatalogFieldType.WholeNumber or FormCatalogFieldType.DecimalNumber
+                        && decimal.TryParse(number.GetString(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var parsed)
+                            ? parsed : cell;
         return view;
     }
 
@@ -492,12 +497,47 @@ internal sealed class FormCatalogActionSource(
         catalogId is { } id && await catalogs.FindAsync(id, cancellationToken) is { Source: FormCatalogSource.Manual, IsActive: true } catalog
             ? catalog : null;
 
-    // Los campos activos del catálogo, en su orden, que son columna de la fila: sin los que tienen la clave de una columna fija.
-    private async Task<FormCatalogField[]> TargetFieldsAsync(Guid catalogId, CancellationToken cancellationToken) =>
+    // Los campos activos del catálogo, en su orden, cada uno con su columna sin chocar con las fijas (KAN-176): un campo normal usa
+    // su clave; uno ya guardado cuya clave es una columna fija (como «active») usa «field_<clave>» (o «field_<clave>_2» si ya está).
+    private async Task<ActionField[]> TargetFieldsAsync(Guid catalogId, CancellationToken cancellationToken) =>
         await catalogs.FindPresentationAsync(catalogId, cancellationToken) is { } stored
-            ? [.. FormCatalogField.ListFromJson(stored.FieldsJson).Where(field => field.IsActive && !FixedColumns.Contains(field.Key))
-                .OrderBy(field => field.Position)]
+            ? MapActionFields(FormCatalogField.ListFromJson(stored.FieldsJson))
             : [];
+
+    private static ActionField[] MapActionFields(IEnumerable<FormCatalogField> stored)
+    {
+        FormCatalogField[] active = [.. stored.Where(field => field.IsActive).OrderBy(field => field.Position)];
+        var taken = new HashSet<string>(FixedColumns, StringComparer.Ordinal);
+        foreach (var field in active)
+            if (!FixedColumns.Contains(field.Key)) taken.Add(field.Key);
+
+        var mapped = new ActionField[active.Length];
+        for (var index = 0; index < active.Length; index++)
+        {
+            var field = active[index];
+            if (!FixedColumns.Contains(field.Key))
+            {
+                mapped[index] = new ActionField(field, field.Key);
+                continue;
+            }
+
+            var column = FreeColumn(CollisionPrefix + field.Key, taken);
+            taken.Add(column);
+            mapped[index] = new ActionField(field, column);
+        }
+
+        return mapped;
+    }
+
+    private static string FreeColumn(string baseName, HashSet<string> taken)
+    {
+        if (!taken.Contains(baseName)) return baseName;
+        for (var number = 2; ; number++)
+        {
+            var candidate = baseName + "_" + FormCatalogValueText.Number(number);
+            if (!taken.Contains(candidate)) return candidate;
+        }
+    }
 
     // Las opciones guardadas que nombra la propuesta que siguen en el catálogo, leídas por id.
     private async Task<Dictionary<Guid, FormCatalogStoredItemRow>> SavedAsync(Guid catalogId, IReadOnlyList<OptionOp> ops,
@@ -507,7 +547,7 @@ internal sealed class FormCatalogActionSource(
         return (await catalogs.ListItemsByIdsAsync(catalogId, ids, cancellationToken)).ToDictionary(item => item.Id);
     }
 
-    private static AssistantActionField[] FieldsOf(FormCatalogValueType valueType, IReadOnlyList<FormCatalogField> fields) =>
+    private static AssistantActionField[] FieldsOf(FormCatalogValueType valueType, IReadOnlyList<ActionField> fields) =>
     [
         new()
         {
@@ -530,31 +570,31 @@ internal sealed class FormCatalogActionSource(
     // Un campo como columna de la fila (spec 13, «Acciones del asistente»): su tipo en la lista cerrada y sus reglas como límites, el
     // largo de un texto (300 sin regla) y el rango de un número. Una fecha no lleva límites: el contrato solo tiene mínimo y máximo
     // numéricos. «De un catálogo» es un registro, que el modelo escribe como texto y resuelve el servidor.
-    private static AssistantActionField FieldInput(FormCatalogField field) => field.Type switch
+    private static AssistantActionField FieldInput(ActionField target) => target.Field.Type switch
     {
         FormCatalogFieldType.Text => new()
         {
-            Name = field.Key,
+            Name = target.Column,
             Type = AssistantActionFieldType.Text,
-            MaxLength = field.MaxLength ?? FormsTextLimits.FieldTextLength
+            MaxLength = target.Field.MaxLength ?? FormsTextLimits.FieldTextLength
         },
         FormCatalogFieldType.WholeNumber => new()
         {
-            Name = field.Key,
+            Name = target.Column,
             Type = AssistantActionFieldType.WholeNumber,
-            Minimum = Bound(field.Min),
-            Maximum = Bound(field.Max)
+            Minimum = Bound(target.Field.Min),
+            Maximum = Bound(target.Field.Max)
         },
         FormCatalogFieldType.DecimalNumber => new()
         {
-            Name = field.Key,
+            Name = target.Column,
             Type = AssistantActionFieldType.DecimalNumber,
-            Minimum = Bound(field.Min),
-            Maximum = Bound(field.Max)
+            Minimum = Bound(target.Field.Min),
+            Maximum = Bound(target.Field.Max)
         },
-        FormCatalogFieldType.Date => new() { Name = field.Key, Type = AssistantActionFieldType.Date },
-        FormCatalogFieldType.YesNo => new() { Name = field.Key, Type = AssistantActionFieldType.Boolean },
-        _ => new() { Name = field.Key, Type = AssistantActionFieldType.Record },
+        FormCatalogFieldType.Date => new() { Name = target.Column, Type = AssistantActionFieldType.Date },
+        FormCatalogFieldType.YesNo => new() { Name = target.Column, Type = AssistantActionFieldType.Boolean },
+        _ => new() { Name = target.Column, Type = AssistantActionFieldType.Record },
     };
 
     private static decimal? Bound(string? canonical) => canonical is null ? null
@@ -612,8 +652,11 @@ internal sealed class FormCatalogActionSource(
         [property: JsonPropertyName("value")] string? Value,
         [property: JsonPropertyName("fields")] Dictionary<string, JsonElement?>? Fields = null);
 
+    /// <summary>Un campo activo del catálogo y su nombre de columna en la acción (su clave, o <c>field_*</c> si choca con una fija).</summary>
+    private sealed record ActionField(FormCatalogField Field, string Column);
+
     /// <summary>La opción de la fuente que nombra el modelo en un campo «De un catálogo» de una fila, por resolver.</summary>
-    private sealed record RecordValue(string Path, FormCatalogField Field, string Text, OptionRow Row);
+    private sealed record RecordValue(string Path, ActionField Target, string Text, OptionRow Row);
 
     /// <summary>Una fila de la propuesta como la dibuja el editor.</summary>
     private sealed record RowView(

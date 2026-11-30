@@ -8,6 +8,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
@@ -30,7 +32,10 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
     [Fact]
     public async Task A_real_run_records_every_response_and_business_error_of_the_catalogs()
     {
-        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Ejemplos de catálogos");
+        // Con el tope del cuerpo de Kestrel, que TestServer no trae: el 413 del alta de más de 512 KiB sale como en producción.
+        using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(new KestrelRequestFeatures())));
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Ejemplos de catálogos");
         using var http = client;
         _client = client;
         using (var me = await client.GetFromJsonAsync<JsonDocument>("/api/me", Ct))
@@ -162,8 +167,8 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         await PostAsync("Alta de miembros con opciones", Root, Root,
             new { name = "Equipo", source = "Members", filters = Filters(), sampleMemberId = memberId, items = Manual(("A", "Uno")).Items },
             idempotent: true);
-        await PostAsync("Alta con más de 10.000 opciones", Root, Root,
-            Manual([.. Enumerable.Range(1, FormCatalogLimits.MaxItems + 1).Select(index => ($"C{index}", $"Opción {index}"))]), idempotent: true);
+        await PostAsync("Alta con un cuerpo de más de 512 KiB", Root, Root,
+            new { name = "Grande", description = new string('x', (int)FormCatalogLimits.MaxSaveRequestBytes + 1_024), source = "Manual" }, idempotent: true);
 
         // El listado, su resumen, el detalle y las opciones.
         await GetAsync("Listado", Root, Root + "?sort=name");
@@ -455,6 +460,10 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         await PreviewAsync("Revisar con una fila con errores", catalogId, withErrors, "Append", catalogVersion);
         await PreviewAsync("Revisar un archivo que no es una planilla", catalogId, "no es una planilla"u8.ToArray(), "Replace", catalogVersion,
             fileName: "opciones.xlsx");
+        var oversizedImport = new byte[Application.Models.Common.SpreadsheetLimits.MaxRequestBytes + 1024];
+        Array.Fill(oversizedImport, (byte)'a');
+        await PreviewAsync("Revisar un archivo de más de 11 MiB", catalogId, oversizedImport, "Replace", catalogVersion,
+            fileName: "grande.csv");
         await PreviewAsync("Revisar sin el modo", catalogId, pasted, null, catalogVersion);
         await PreviewAsync("Revisar en un catálogo que no está", Guid.NewGuid(), pasted, "Append", catalogVersion);
         await PreviewAsync("Revisar en un catálogo dado de baja", inactive.Id, pasted, "Append", inactiveVersion);
@@ -479,6 +488,8 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             errorsReview.GetProperty("sha256").GetString()!, catalogVersion);
         await ApplyAsync("Aplicar un archivo que no es una planilla", catalogId, "no es una planilla"u8.ToArray(), "Replace", sha, catalogVersion,
             fileName: "opciones.xlsx");
+        await ApplyAsync("Aplicar un archivo de más de 11 MiB", catalogId, oversizedImport, "Replace", sha, catalogVersion,
+            fileName: "grande.csv");
         await ApplyAsync("Aplicar sin el SHA-256 de la revisión", catalogId, pasted, "Append", null, catalogVersion);
         await ApplyAsync("Aplicar en un catálogo que no está", Guid.NewGuid(), pasted, "Append", sha, catalogVersion);
         await ApplyAsync("Aplicar en un catálogo dado de baja", inactive.Id, pasted, "Append", sha, inactiveVersion);

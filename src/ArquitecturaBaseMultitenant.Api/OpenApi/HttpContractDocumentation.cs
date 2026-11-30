@@ -127,6 +127,7 @@ public static class HttpContractDocumentation
         401 => "401",
         403 => "403",
         404 => "404",
+        408 => "408",
         409 => "409",
         413 => "413",
         422 => "422",

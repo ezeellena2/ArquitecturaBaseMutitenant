@@ -88,6 +88,35 @@ public sealed class FormWorkLeaseTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Renewal_stops_after_max_duration_so_a_stuck_operation_cannot_hold_a_barrier_forever()
+    {
+        var clock = Clock();
+        var tenantId = await OrganizationAsync();
+        var store = Store(tenantId, clock);
+        var person = Guid.NewGuid();
+        var startedAtUtc = clock.GetUtcNow().UtcDateTime;
+        var maxExpiresAtUtc = startedAtUtc + FormWorkLease.MaxDuration;
+        await using var stuck = Taken(await store.TryTakeAsync(person, FormWorkLeaseKind.Preview, Ct));
+
+        // Renueva mientras no llega al tope total; al alcanzar MaxDuration, el vencimiento se topa y deja de extenderse (KAN-147).
+        for (var elapsed = FormWorkLeaseStore.RenewEvery; elapsed < FormWorkLease.MaxDuration; elapsed += FormWorkLeaseStore.RenewEvery)
+        {
+            clock.Advance(FormWorkLeaseStore.RenewEvery);
+            var expected = clock.GetUtcNow().UtcDateTime + FormWorkLease.Lifetime;
+            if (expected > maxExpiresAtUtc) expected = maxExpiresAtUtc;
+            await WaitUntilAsync(async () => await ExpiresAtAsync(tenantId, person) >= expected.AddMilliseconds(-1));
+        }
+
+        Assert.True(await ExpiresAtAsync(tenantId, person) <= maxExpiresAtUtc.AddMilliseconds(1));
+        clock.Advance(FormWorkLeaseStore.RenewEvery - TimeSpan.FromSeconds(1));
+        Assert.Equal(FormCatalogImportErrors.BusyCode, Refused(await store.TryTakeAsync(person, FormWorkLeaseKind.Export, Ct)).Code);
+
+        // Al cumplir MaxDuration desde la toma, la barrera venció sola aunque la operación siga viva.
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await using var next = Taken(await store.TryTakeAsync(person, FormWorkLeaseKind.Export, Ct));
+    }
+
+    [Fact]
     public async Task A_release_the_database_does_not_answer_does_not_fail_the_operation_and_the_barrier_expires_alone()
     {
         var clock = Clock();

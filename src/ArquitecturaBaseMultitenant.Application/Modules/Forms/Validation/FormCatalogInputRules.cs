@@ -20,8 +20,8 @@ internal static class FormCatalogInputRules
     public static string Repeated => FormsTexts.Get("Forms.Validation.Repeated");
 
     /// <summary>
-    /// Las opciones del pedido, igual en el alta y en el guardado: cada una presente y con lo suyo (<see cref="Item"/>; en el alta
-    /// todas son nuevas), y ningún id ni id local repetido (<see cref="IsRepeated"/>).
+    /// Las opciones del pedido, igual en el alta y en el guardado: hasta 10.000 de una vez (KAN-136), y con eso cada una presente y
+    /// con lo suyo (<see cref="Item"/>; en el alta todas son nuevas) y ningún id ni id local repetido (<see cref="IsRepeated"/>).
     /// </summary>
     internal static void Items<T>(this AbstractValidator<T> validator, Expression<Func<T, IReadOnlyList<FormCatalogItemInput>?>> items,
         bool created)
@@ -31,11 +31,16 @@ internal static class FormCatalogInputRules
 
         var each = Each(items);
         var itemsOf = items.Compile();
+        validator.RuleFor(items).Must(FewEnoughItems).WithMessage(_ => TooMany);
         validator.RuleForEach(each).NotNull().WithMessage(_ => ValidationTexts.Required)
-            .ChildRules(item => Item(item, created));
+            .ChildRules(item => Item(item, created))
+            .When(request => FewEnoughItems(itemsOf(request)));
         validator.RuleForEach(each).Must((request, item, context) => !IsRepeated(itemsOf(request), item, context))
-            .WithMessage(_ => Repeated);
+            .WithMessage(_ => Repeated)
+            .When(request => FewEnoughItems(itemsOf(request)));
     }
+
+    private static bool FewEnoughItems(IReadOnlyList<FormCatalogItemInput>? items) => items is not { Count: > FormCatalogLimits.MaxItems };
 
     /// <summary>
     /// Los campos y la presentación (E13), igual en el alta y en el guardado: hasta 20 campos (<see cref="FewEnoughFields"/>), y
@@ -164,7 +169,9 @@ internal static class FormCatalogInputRules
             condition.RuleFor(input => input.Values).Cascade(CascadeMode.Stop)
                 .NotNull().WithMessage(_ => ValidationTexts.Required)
                 .Must(values => values!.Count <= FormCatalogLimits.MaxConditionValues).WithMessage(_ => TooMany);
-            condition.RuleForEach(input => input.Values).NotEmpty().WithMessage(_ => ValidationTexts.Required);
+            condition.RuleForEach(input => input.Values).Cascade(CascadeMode.Stop)
+                .NotEmpty().WithMessage(_ => ValidationTexts.Required)
+                .MaximumLength(FormCatalogLimits.MaxConditionValueLength).WithMessage(_ => ValidationTexts.MaxLength);
         });
         filters.RuleFor(input => input.Sort).ChildRules(sort =>
         {

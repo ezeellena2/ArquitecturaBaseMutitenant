@@ -136,7 +136,7 @@ public sealed class UpdateFormCatalogRequestValidatorTests
     public async Task Many_items_and_deletions_are_checked_in_one_pass_and_only_the_repeated_ones_are_marked()
     {
         var saved = Guid.NewGuid();
-        var items = Enumerable.Range(0, 100_000).Select(index => new FormCatalogItemInput(null, $"n{index}", $"C{index}", "Texto", null, null, true))
+        var items = Enumerable.Range(0, FormCatalogLimits.MaxItems - 2).Select(index => new FormCatalogItemInput(null, $"n{index}", $"C{index}", "Texto", null, null, true))
             .Append(new FormCatalogItemInput(null, "n7", "R", "Repetida", null, null, true))
             .Append(new FormCatalogItemInput(saved, null, "S", "Guardada", null, null, true)).ToList();
 
@@ -147,7 +147,34 @@ public sealed class UpdateFormCatalogRequestValidatorTests
         }), TestContext.Current.CancellationToken);
 
         Assert.NotNull(failure);
-        Assert.Equal(["deleteItems.499", "items.100000", "items.7"], failure.Errors.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["deleteItems.499", "items.7", $"items.{FormCatalogLimits.MaxItems - 2}"], failure.Errors.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task More_than_ten_thousand_items_are_rejected_whole_without_checking_each_entry()
+    {
+        var items = Enumerable.Range(0, FormCatalogLimits.MaxItems + 1)
+            .Select(index => new FormCatalogItemInput(null, index == 0 ? null : $"n{index}", index == 0 ? "" : $"C{index}", "Texto", null, null, true))
+            .ToList();
+
+        var failure = await ValidateAsync(Request() with { Items = items });
+
+        Assert.NotNull(failure);
+        Assert.Equal(["items"], failure.Errors.Keys);
+        Assert.Equal([FormCatalogInputRules.TooMany], failure.Errors["items"]);
+    }
+
+    [Fact]
+    public async Task A_condition_value_over_the_maximum_length_fails_on_its_field()
+    {
+        var filters = new FormCatalogFiltersInput(1,
+            [new FormCatalogConditionInput("name", "contains", [new string('a', FormCatalogLimits.MaxConditionValueLength + 1)])],
+            true, null, null);
+
+        var failure = await ValidateAsync(Request() with { Filters = filters });
+
+        Assert.NotNull(failure);
+        Assert.Equal(["filters.conditions.0.values.0"], failure.Errors.Keys);
     }
 
     [Fact]

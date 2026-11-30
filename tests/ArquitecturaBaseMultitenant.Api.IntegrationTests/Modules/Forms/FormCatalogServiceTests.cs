@@ -1,4 +1,8 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
@@ -14,6 +18,9 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -63,6 +70,54 @@ public sealed class FormCatalogServiceTests(ApiFactory factory)
         Assert.Null(rows.Single(row => row.Id == members.Id).OptionsCount);
         Assert.Equal(new FormCatalogFilterCountsResponse(4, 3), Value(await RunAsync(tenantId, service => service.GetFilterCountsAsync(ct))));
         Assert.NotNull(Value(await RunAsync(tenantId, service => service.GetAsync(members.Id, ct))).Filters);
+    }
+
+    [Fact]
+    public async Task Create_and_update_reject_bodies_larger_than_512_kib_with_413_problem_details()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        foreach (var actionName in new[] { nameof(BusinessFormCatalogsController.Create), nameof(BusinessFormCatalogsController.Update) })
+        {
+            var method = typeof(BusinessFormCatalogsController).GetMethod(actionName);
+            Assert.NotNull(method);
+            var sizeLimit = Assert.Single(method.GetCustomAttributes(inherit: false).OfType<IRequestSizeLimitMetadata>());
+            Assert.Equal(FormCatalogLimits.MaxSaveRequestBytes, sizeLimit.MaxRequestBodySize);
+        }
+
+        // TestServer no aplica [RequestSizeLimit]: el host lleva el tope del cuerpo como Kestrel.
+        using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(new KestrelRequestFeatures())));
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Tope 512 KiB");
+        using var owner = client;
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Motivos", ("A", "Uno"));
+        var bigPadding = new string('x', (int)FormCatalogLimits.MaxSaveRequestBytes + 1_024);
+
+        using (var post = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Catalogs)
+        {
+            Content = new StringContent($$"""{"name":"Grande","description":"{{bigPadding}}","source":"Manual"}""", Encoding.UTF8, "application/json"),
+        })
+        {
+            post.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            using var postResponse = await owner.SendAsync(post, ct);
+            var postBody = await postResponse.Content.ReadAsStringAsync(ct);
+            Assert.True(postResponse.StatusCode == HttpStatusCode.RequestEntityTooLarge, $"POST: {(int)postResponse.StatusCode} {postBody}");
+            using var problem = JsonDocument.Parse(postBody);
+            Assert.Equal("Request.Invalid", problem.RootElement.GetProperty("code").GetString());
+            Assert.True(problem.RootElement.TryGetProperty("traceId", out _));
+        }
+
+        // También sin Content-Length (chunked): el stream corta al superar los 512 KiB.
+        var putBytes = Encoding.UTF8.GetBytes($$"""{"name":"Motivos","description":"{{bigPadding}}","isActive":true,"version":{{catalog.Version}}}""");
+        using var put = new HttpRequestMessage(HttpMethod.Put, $"{FormsTestData.Catalogs}/{catalog.Id:D}")
+        {
+            Content = new KestrelRequestFeatures.ChunkedContent(new MemoryStream(putBytes), new MediaTypeHeaderValue("application/json")),
+        };
+        using var putResponse = await owner.SendAsync(put, ct);
+        var putBody = await putResponse.Content.ReadAsStringAsync(ct);
+        Assert.True(putResponse.StatusCode == HttpStatusCode.RequestEntityTooLarge, $"PUT: {(int)putResponse.StatusCode} {putBody}");
+        using var putProblem = JsonDocument.Parse(putBody);
+        Assert.Equal("Request.Invalid", putProblem.RootElement.GetProperty("code").GetString());
+        Assert.True(putProblem.RootElement.TryGetProperty("traceId", out _));
     }
 
     [Fact]
