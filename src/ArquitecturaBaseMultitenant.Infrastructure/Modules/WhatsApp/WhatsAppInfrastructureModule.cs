@@ -71,6 +71,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<Application.Modules.WhatsApp.Interfaces.Integrations.IWhatsAppWaitingEmailRenderer, Email.WhatsAppWaitingEmailRenderer>();
         services.AddSingleton<IWhatsAppTokenProtector, WhatsAppTokenProtector>();
         services.AddScoped<WhatsAppChannelCredentials>();
+        services.AddScoped<WhatsAppBroadcastPacer>();
         services.AddSingleton<WhatsAppPlatformChannelState>();
         services.AddSingleton<IWhatsAppChannelCache>(provider => provider.GetRequiredService<WhatsAppPlatformChannelState>());
         services.AddHostedService<WhatsAppPlatformChannelWorker>();

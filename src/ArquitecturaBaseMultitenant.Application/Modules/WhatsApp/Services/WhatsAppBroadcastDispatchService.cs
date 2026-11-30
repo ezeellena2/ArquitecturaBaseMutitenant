@@ -59,6 +59,11 @@ internal sealed class WhatsAppBroadcastDispatchService(IWhatsAppBroadcastReader 
                     foreach (var recipient in pending) recipient.Fail(channel.Error.Code, nowUtc);
                 else
                 {
+                    var currentSecondStartUtc = WhatsAppFeature.TruncateToSecond(nowUtc);
+                    var queueWindow = await reader.FindQueueWindowAsync(channel.Value.Id, currentSecondStartUtc, ct);
+                    var perSecondLimit = WhatsAppFeature.MessagesPerSecond(queueWindow.Coexistence);
+                    var slotSecondUtc = queueWindow.TailAtUtc is { } tail ? WhatsAppFeature.TruncateToSecond(tail) : currentSecondStartUtc;
+                    var countInSlot = queueWindow.TailAtUtc is null ? 0 : queueWindow.TailCount;
                     var consents = await contacts.ListConsentsAsync([.. pending.Select(recipient => recipient.CustomerId)], ct);
                     foreach (var recipient in pending)
                     {
@@ -67,11 +72,19 @@ internal sealed class WhatsAppBroadcastDispatchService(IWhatsAppBroadcastReader 
                             recipient.MarkUnsubscribed(nowUtc);
                             continue;
                         }
+                        if (countInSlot >= perSecondLimit)
+                        {
+                            slotSecondUtc = slotSecondUtc.AddSeconds(1);
+                            countInSlot = 0;
+                        }
+                        var notBeforeUtc = slotSecondUtc <= currentSecondStartUtc ? nowUtc : slotSecondUtc;
                         // Lleva la organización: la cola no lo manda mientras su módulo esté apagado.
                         var message = new WhatsAppOutboundMessage(channel.Value.PhoneNumberId, recipient.WaId, template!.MetaName, template.MetaLanguage,
                             broadcast.Variables, ChannelId: channel.Value.Id,
                             QuickReplyPayload: template.HasUnsubscribeButton ? BotButtons.Unsubscribe : null, BroadcastOrganizationId: broadcast.TenantId);
-                        recipient.MarkSent(outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Notice)), nowUtc);
+                        recipient.MarkSent(outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message),
+                            options: message.QueueOptions(OutboxPriority.Notice, notBeforeUtc)), nowUtc);
+                        countInSlot++;
                     }
                 }
                 if (!hasMore) broadcast.Finish(nowUtc);

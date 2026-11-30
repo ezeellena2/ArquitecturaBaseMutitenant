@@ -10,4 +10,10 @@ public interface IOutboxDispatchStore
     Task<string?> CompleteAsync(Guid messageId, Guid leaseId, OutboxDeliveryReceipt receipt, CancellationToken cancellationToken);
     /// <summary>Devuelve a pendiente una reserva que no llegó al transporte, sin gastar el intento.</summary>
     Task<bool> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken cancellationToken);
+    /// <summary>
+    /// El primer vencimiento posterior a <paramref name="afterUtc"/> (el comienzo de la vuelta del despacho) de un mensaje de esos
+    /// canales, o null si no hay ninguno. Lo que venció antes ya lo intentó la vuelta; lo que venció mientras drenaba se devuelve,
+    /// así el despacho no espera el sondeo completo.
+    /// </summary>
+    Task<DateTime?> FindNextDueAtUtcAsync(IReadOnlyCollection<string> channels, DateTime afterUtc, CancellationToken cancellationToken);
 }

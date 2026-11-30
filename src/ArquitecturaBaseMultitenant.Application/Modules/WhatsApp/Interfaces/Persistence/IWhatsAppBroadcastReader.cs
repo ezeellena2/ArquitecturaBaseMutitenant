@@ -21,6 +21,10 @@ public interface IWhatsAppBroadcastReader
     Task<Guid?> FindNextQueuedAsync(CancellationToken ct);
     /// <summary>A cuántos contactos distintos les salió una difusión desde esa fecha (el tope de Meta es por 24 horas).</summary>
     Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct);
+    /// <summary>Tope de coexistencia del número y último segundo con difusiones pendientes en la cola para continuarlo.</summary>
+    Task<WhatsAppBroadcastQueueRow> FindQueueWindowAsync(Guid channelId, DateTime fromSecondUtc, CancellationToken ct);
 }
 
 public sealed record WhatsAppDueBroadcast(Guid Id, Guid TemplateId, IReadOnlyList<string> Variables);
+
+public sealed record WhatsAppBroadcastQueueRow(bool Coexistence, DateTime? TailAtUtc, int TailCount);

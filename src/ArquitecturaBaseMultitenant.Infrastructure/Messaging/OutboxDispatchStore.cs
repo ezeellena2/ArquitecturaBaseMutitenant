@@ -98,7 +98,7 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         var message = await LockAsync(messageId, ct);
         if (message is null || !message.TryComplete(leaseId, receipt.Outcome, receipt.ProviderMessageId, receipt.SafeCode,
                 clock.GetUtcNow().UtcDateTime, TimeSpan.FromSeconds(options.Value.RetryBaseDelaySeconds),
-                options.Value.MaxAttemptsFor(message.Channel))) return null;
+                options.Value.MaxAttemptsFor(message.Channel), receipt.DeferDelay)) return null;
         var channel = message.Channel;
         if (receipt.IsAccepted) afterCommit.Add(() => metrics.Sent(channel));
         return channel;
@@ -106,6 +106,24 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
 
     public async Task<bool> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken ct) =>
         await LockAsync(messageId, ct) is { } message && message.TryRelease(leaseId);
+
+    public async Task<DateTime?> FindNextDueAtUtcAsync(IReadOnlyCollection<string> channels, DateTime afterUtc, CancellationToken ct)
+    {
+        if (channels.Count == 0) return null;
+        var channelArray = channels as string[] ?? [.. channels];
+        // Una sonda de IX_OutboxMessages_Status_NextAttemptAtUtc_Id por estado, sin ordenar ni recorrer la cola (guardado.md,
+        // KAN-113). Lo vencido antes de la vuelta no cuenta (la vuelta lo intentó, y si quedó llena el despacho no espera).
+        var rows = await context.Database.SqlQuery<DateTime?>($"""
+            SELECT LEAST(
+              (SELECT p."NextAttemptAtUtc" FROM platform."OutboxMessages" p
+               WHERE p."Status" = 'Pending' AND p."NextAttemptAtUtc" > {afterUtc} AND p."Channel" = ANY({channelArray})
+               ORDER BY p."NextAttemptAtUtc" LIMIT 1),
+              (SELECT f."NextAttemptAtUtc" FROM platform."OutboxMessages" f
+               WHERE f."Status" = 'Failed' AND f."NextAttemptAtUtc" > {afterUtc} AND f."Channel" = ANY({channelArray})
+               ORDER BY f."NextAttemptAtUtc" LIMIT 1)) AS "Value"
+            """).ToListAsync(ct);
+        return rows.Count == 0 || rows[0] is not { } next ? null : DateTime.SpecifyKind(next, DateTimeKind.Utc);
+    }
 
     private async Task<OutboxMessage?> LockAsync(Guid messageId, CancellationToken ct)
     {

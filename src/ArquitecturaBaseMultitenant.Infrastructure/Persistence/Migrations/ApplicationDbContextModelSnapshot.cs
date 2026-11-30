@@ -2424,6 +2424,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<string>("ValueType")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.HasKey("TenantId", "Id");
 
                     b.HasIndex("FieldValuesJson");
@@ -2431,11 +2436,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("FieldValuesJson"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("FieldValuesJson"), new[] { "jsonb_path_ops" });
 
-                    b.HasIndex("TenantId", "CatalogId");
+                    b.HasIndex("TenantId", "CatalogId", "ValueType");
 
                     b.ToTable("FormCatalogItems", "tenant", t =>
                         {
                             t.HasCheckConstraint("CK_FormCatalogItems_SingleValue", "\"NumberValue\" IS NULL OR \"DateValue\" IS NULL");
+
+                            t.HasCheckConstraint("CK_FormCatalogItems_ValueType_Value", "(\"ValueType\" = 'Text' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'WholeNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'DecimalNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'Date' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
                         });
                 });
 
@@ -2809,11 +2816,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_OutboxMessages_Due")
                         .HasFilter("\"Status\" IN ('Pending', 'Failed')");
 
+                    b.HasIndex("Status", "NextAttemptAtUtc", "Id");
+
                     b.HasIndex("Priority", "TenantId", "NextAttemptAtUtc", "Id")
                         .HasDatabaseName("IX_OutboxMessages_Rotation")
                         .HasFilter("\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL");
-
-                    b.HasIndex("Status", "NextAttemptAtUtc", "Id");
 
                     b.ToTable("OutboxMessages", "platform");
                 });
@@ -8570,7 +8577,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalog", null)
                         .WithMany()
-                        .HasForeignKey("TenantId", "CatalogId")
+                        .HasForeignKey("TenantId", "CatalogId", "ValueType")
+                        .HasPrincipalKey("TenantId", "Id", "ValueType")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

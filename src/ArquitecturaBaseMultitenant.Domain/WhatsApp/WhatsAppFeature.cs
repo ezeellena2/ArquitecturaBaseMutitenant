@@ -14,7 +14,16 @@ public static class WhatsAppFeature
     public const int MaxTeamMembers = 200;
     public const int MaxTemplateLanguages = 10;
     public const int MaxMemberPreview = 3;
+    /// <summary>Tope de mensajes por segundo por número en la Cloud API (estándar y aplicación WhatsApp Business en coexistencia).</summary>
+    public const int StandardMessagesPerSecond = 80;
+    public const int CoexistenceMessagesPerSecond = 20;
     public static IReadOnlyList<int> NotifyAfterMinutesOptions { get; } = [10, 15, 30];
+
+    public static int MessagesPerSecond(bool coexistence) =>
+        coexistence ? CoexistenceMessagesPerSecond : StandardMessagesPerSecond;
+
+    public static DateTime TruncateToSecond(DateTime utc) =>
+        new(utc.Ticks - (utc.Ticks % TimeSpan.TicksPerSecond), DateTimeKind.Utc);
 }
 
 /// <summary>Largos de los textos de atención; los de Meta salen de sus límites publicados.</summary>
