@@ -176,6 +176,10 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
                 retries++;
                 if (delay > TimeSpan.Zero)
                     await Task.Delay(delay, Clock, execution.Token);
+                // Antes de volver a mandar el contexto, el turno sigue autorizado y con este lease, como antes de cada llamada:
+                // si se detuvo, perdió el lease o la persona ya no puede, queda el 429 de este intento, sin reenviar nada.
+                var authorized = await run.Service.CheckExecutionAsync(run.Turn.TurnId, run.Lease, execution.Token);
+                if (authorized.IsFailure || !authorized.Value) throw;
             }
         }
     }

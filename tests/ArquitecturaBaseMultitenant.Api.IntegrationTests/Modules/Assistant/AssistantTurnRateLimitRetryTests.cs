@@ -242,6 +242,33 @@ public sealed class AssistantTurnRateLimitRetryTests
         Assert.Equal(1, attempt);
     }
 
+    [Fact]
+    public async Task Stream_does_not_resend_after_the_wait_when_the_turn_is_no_longer_authorized()
+    {
+        var clock = new ManualClock();
+        var worker = CreateWorker(clock);
+        var attempt = 0;
+        var client = new ScriptedChatClient(_ =>
+        {
+            attempt++;
+            return attempt == 1 ? ScriptedOutcome.RateLimited(TimeSpan.FromSeconds(1)) : ScriptedOutcome.TextOnly(["Hola"]);
+        });
+        // Mientras espera el Retry-After, la persona detiene el turno: el chequeo de antes de cada llamada da falso.
+        var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3), new SucceedingTurnService(authorized: false));
+        var outcome = new AssistantTurnWorker.TurnOutcome();
+        using var execution = new CancellationTokenSource();
+        var emittedText = false;
+
+        var streaming = worker.StreamWithRetryAsync(run, client, [.. run.Turn.Messages], outcome, execution,
+            () => emittedText, () => emittedText = true);
+        await clock.WaitForTimerAsync(Ct);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var failure = await Assert.ThrowsAsync<HttpRequestException>(() => streaming.WaitAsync(TimeSpan.FromSeconds(5), Ct));
+        Assert.Equal(HttpStatusCode.TooManyRequests, failure.StatusCode);
+        Assert.Equal(1, attempt);
+    }
+
     private static AssistantTurnWorker CreateWorker(TimeProvider clock)
     {
         var scopes = new EmptyScopeFactory();
@@ -249,7 +276,7 @@ public sealed class AssistantTurnRateLimitRetryTests
         return new AssistantTurnWorker(scopes, clock, Options.Create(new AssistantOptions()), keyRing, NullLogger<AssistantTurnWorker>.Instance);
     }
 
-    private static AssistantTurnWorker.TurnRun CreateTurnRun(DateTime deadlineAtUtc)
+    private static AssistantTurnWorker.TurnRun CreateTurnRun(DateTime deadlineAtUtc, SucceedingTurnService? service = null)
     {
         var actor = new ExecutionActor(Guid.CreateVersion7(), Access.Consumer, null, "es-AR", "America/Argentina/Buenos_Aires");
         var discovery = new AssistantTurnDiscovery(Guid.CreateVersion7(), actor, true);
@@ -257,7 +284,7 @@ public sealed class AssistantTurnRateLimitRetryTests
         var lease = Guid.CreateVersion7();
         var execution = new AssistantTurnExecution(discovery.TurnId, lease, [new ChatMessage(ChatRole.User, "Hola")],
             Array.Empty<AITool>(), binding, false, Guid.CreateVersion7(), null, deadlineAtUtc);
-        return new AssistantTurnWorker.TurnRun(new EmptyServiceProvider(), new SucceedingTurnService(), discovery, execution, lease);
+        return new AssistantTurnWorker.TurnRun(new EmptyServiceProvider(), service ?? new SucceedingTurnService(), discovery, execution, lease);
     }
 
     private sealed class ManualClock : TimeProvider
@@ -331,7 +358,7 @@ public sealed class AssistantTurnRateLimitRetryTests
             send(request, cancellationToken);
     }
 
-    private sealed class SucceedingTurnService : IAssistantTurnService
+    private sealed class SucceedingTurnService(bool authorized = true) : IAssistantTurnService
     {
         public Task<Result<AssistantTurnExecution>> ClaimAsync(Guid turnId, Guid leaseId, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result> BeginCallAsync(Guid turnId, Guid leaseId, int sequence, CancellationToken ct) => throw new NotSupportedException();
@@ -343,7 +370,7 @@ public sealed class AssistantTurnRateLimitRetryTests
         public Task<Result> RecordToolAsync(Guid turnId, Guid leaseId, string key, AssistantToolState state, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<AssistantToolExecution>> ExecuteToolAsync(Guid turnId, Guid leaseId, string key, JsonElement arguments, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result> CompleteAsync(Guid turnId, Guid leaseId, string status, string? code, CancellationToken ct) => throw new NotSupportedException();
-        public Task<Result<bool>> CheckExecutionAsync(Guid turnId, Guid leaseId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<bool>> CheckExecutionAsync(Guid turnId, Guid leaseId, CancellationToken ct) => Task.FromResult(Result.Success(authorized));
         public Task<Result<AssistantTurnRead>> ReadAsync(Guid turnId, int afterSequence, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<IdempotentReplayResponse>> ReplayAsync(IdempotentReference reference, CancellationToken ct) => throw new NotSupportedException();
     }
