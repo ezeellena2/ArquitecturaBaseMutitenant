@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -22,8 +23,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla;</item>
 /// <item>una FK o un CHECK sobre una tabla existente entra con <c>NOT VALID</c>, en la transacción, y su <c>VALIDATE
 /// CONSTRAINT</c>, suprimido, va en una migración posterior;</item>
-/// <item>lo que el guardia no puede leer es violación (también un comentario SQL dentro del string), y un helper o una
-/// extensión del builder que no conoce cuenta como DDL en transacción.</item>
+/// <item>lo que el guardia no puede leer es violación (también un comentario SQL o un texto <c>E'…'</c> dentro del string,
+/// y un esquema explícito), y un helper o una extensión del builder que no conoce cuenta como DDL en transacción.</item>
 /// </list></item>
 /// </list>
 /// </summary>
@@ -153,6 +154,7 @@ public sealed partial class MigrationSqlTests
                         columns: table => new { Id = table.Column<Guid>(nullable: false), TenantId = table.Column<Guid>(nullable: false) },
                         constraints: table => table.ForeignKey(name: "FK_NewItems_Tenants_TenantId", column: x => x.TenantId, principalSchema: "platform", principalTable: "Tenants", principalColumn: "Id"));
                     migrationBuilder.CreateIndex(name: "IX_NewItems_TenantId", schema: Schema, table: "NewItems", column: "TenantId");
+                    migrationBuilder.CreateIndex("IX_NewItems_Id", "NewItems", "Id", Schema);
                     migrationBuilder.EnableTenantRls(Schema, "NewItems");
                     migrationBuilder.AddColumn<string>(name: "Notes", schema: Schema, table: "ExistingItems", type: "text", nullable: true);
                     migrationBuilder.Sql($"""ALTER TABLE {Schema}."ExistingItems" ADD CONSTRAINT "CK_ExistingItems_Notes" CHECK ("Notes" <> '') NOT VALID;""");
@@ -348,6 +350,43 @@ public sealed partial class MigrationSqlTests
             && message.Contains("NOT VALID", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// <c>NOT VALID</c> cuenta solo como cláusula de la acción. Dentro de un texto entre comillas o de la expresión del
+    /// <c>CHECK</c> no lo es, y la restricción recorrería la tabla con el bloqueo tomado aunque se valide después.
+    /// </summary>
+    [Theory]
+    [InlineData("""CHECK (\"Status\" <> 'NOT VALID')""")]
+    [InlineData("""CHECK (NOT valid)""")]
+    public void Safety_validator_reads_not_valid_only_as_a_clause_of_the_action(string check)
+    {
+        var add = MigrationWithUp($$"""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"CK_Orders_Status\" {{check}};");""");
+        var addNotValid = MigrationWithUp($$"""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"CK_Orders_Status\" {{check}} NOT VALID;");""");
+        var validate = MigrationWithUp("""migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" VALIDATE CONSTRAINT \"CK_Orders_Status\";", suppressTransaction: true);""");
+
+        Assert.Contains(
+            FindSafetyViolations([new MigrationSource("20261201000000_Add.cs", add), new MigrationSource("20261201000100_Validate.cs", validate)]),
+            message => message.Contains("'CK_Orders_Status'", StringComparison.Ordinal) && message.Contains("debe agregarse con NOT VALID", StringComparison.Ordinal));
+        Assert.Empty(FindSafetyViolations([new MigrationSource("20261201000000_Add.cs", addNotValid), new MigrationSource("20261201000100_Validate.cs", validate)]));
+    }
+
+    /// <summary>
+    /// Un esquema explícito, con nombre o en su posición, que el guardia no lee no es el de siempre: si lo fuera, el
+    /// <c>CreateTable</c> de una tabla nueva eximiría el índice sobre la existente del mismo nombre en otro esquema.
+    /// </summary>
+    [Theory]
+    [InlineData("""migrationBuilder.CreateTable(name: "Orders", schema: NewSchema, columns: table => new { Id = table.Column<Guid>() }); migrationBuilder.CreateIndex(name: "IX_Orders_Tag", schema: ExistingSchema, table: "Orders", column: "Tag");""", "no puede leer el esquema")]
+    [InlineData("""migrationBuilder.CreateTable(name: "Orders", columns: table => new { Id = table.Column<Guid>() }); migrationBuilder.CreateIndex("IX_Orders_Tag", "Orders", "Tag", "tenant");""", "CreateIndex 'IX_Orders_Tag'")]
+    public void Safety_validator_never_takes_an_explicit_schema_for_the_default_one(string ddl, string expectedFragment)
+    {
+        var source = MigrationWithUp(
+            $$"""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); {{ddl}}""",
+            """private static readonly string NewSchema = "scratch"; private static readonly string ExistingSchema = "tenant";""");
+
+        var violations = FindSafetyViolations("20261201000000_ExplicitSchema.cs", source);
+
+        Assert.Contains(violations, message => message.Contains(expectedFragment, StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("""migrationBuilder.AddColumn<string>("Tag", "Orders", schema: "tenant");""", "lock_timeout")]
     [InlineData("""migrationBuilder.AddColumn<string>("Tag", "Orders", schema: "tenant"); migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';");""", "antes")]
@@ -494,39 +533,46 @@ public sealed partial class MigrationSqlTests
         Assert.Contains(violations, message => message.Contains(expectedFragment, StringComparison.Ordinal));
     }
 
-    /// <summary>Una variable que se llama como una constante de la clase la tapa: el guardia no lee ninguna de las dos.</summary>
-    [Fact]
-    public void Safety_validator_does_not_read_a_local_that_shadows_a_class_constant()
+    /// <summary>
+    /// En un texto <c>E'…'</c> la barra invertida escapa la comilla, y el guardia corta cada texto en su comilla:
+    /// <c>E'it\'s'</c> le escondería el <c>ALTER TABLE</c> que sigue. Es ilegible, como un comentario SQL. Con comillas
+    /// comunes la comilla se duplica (<c>'it''s'</c>), el guardia lee lo que sigue y <c>'E'</c> es un texto más.
+    /// </summary>
+    [Theory]
+    [InlineData("""migrationBuilder.Sql("SELECT 'it''s', 'E'; ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Tag\" text;");""", "sin SET LOCAL lock_timeout")]
+    [InlineData("""migrationBuilder.Sql("SELECT E'it\\'s'; ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Tag\" text;");""", "texto E'")]
+    [InlineData("""migrationBuilder.Sql("SELECT e'it\\'s'; ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Tag\" text;");""", "texto E'")]
+    public void Safety_validator_reads_past_doubled_quotes_and_rejects_escape_strings(string upBody, string expectedFragment)
     {
-        const string shadowed = """
-            using Microsoft.EntityFrameworkCore.Migrations;
+        var violations = FindSafetyViolations("20261201000000_Quotes.cs", MigrationWithUp(upBody));
 
-            public partial class Shadowed : Migration
-            {
-                private const string Command = "SELECT 1;";
+        Assert.Contains(violations, message => message.Contains(expectedFragment, StringComparison.Ordinal));
+        Assert.Equal(expectedFragment == "texto E'", violations.Any(message => message.Contains("texto E'", StringComparison.Ordinal)));
+    }
 
-                protected override void Up(MigrationBuilder migrationBuilder)
-                {
-                    var Command = "CREATE INDEX \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");";
-                    migrationBuilder.Sql(Command);
-                }
-
-                protected override void Down(MigrationBuilder migrationBuilder)
-                {
-                }
-            }
-            """;
+    /// <summary>
+    /// Una variable, o una constante local que el guardia no puede leer, que se llama como una constante de la clase la
+    /// tapa: el guardia no lee ninguna de las dos.
+    /// </summary>
+    [Theory]
+    [InlineData("""var Command = "CREATE INDEX \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");";""")]
+    [InlineData("""const string Command = SqlCommands.BlockingIndex;""")]
+    public void Safety_validator_does_not_read_a_local_that_shadows_a_class_constant(string local)
+    {
+        var shadowed = MigrationWithUp($$"""{{local}} migrationBuilder.Sql(Command);""", """private const string Command = "SELECT 1;";""");
 
         var violations = FindSafetyViolations("20261201000000_Shadowed.cs", shadowed);
 
         Assert.Contains(violations, message => message.Contains("no puede leer", StringComparison.Ordinal));
     }
 
-    private static string MigrationWithUp(string upBody) => $$"""
+    private static string MigrationWithUp(string upBody, string members = "") => $$"""
         using Microsoft.EntityFrameworkCore.Migrations;
 
         public partial class Example : Migration
         {
+            {{members}}
+
             protected override void Up(MigrationBuilder migrationBuilder)
             {
                 {{upBody}}
@@ -731,14 +777,14 @@ public sealed partial class MigrationSqlTests
                 return;
 
             case "CreateTable":
-                if (TryReadTable(invocation, scan.Constants, 0, "name", "schema", out var created))
+                if (TryReadTable(scan, invocation, 0, "name", 2, out var created))
                 {
                     scan.CreatedTables.Add(created);
                 }
                 break;
 
             case "DropTable":
-                if (TryReadTable(invocation, scan.Constants, 0, "name", "schema", out var dropped))
+                if (TryReadTable(scan, invocation, 0, "name", 1, out var dropped))
                 {
                     scan.DroppedTables.Add(dropped);
                 }
@@ -796,6 +842,11 @@ public sealed partial class MigrationSqlTests
             scan.Violation($"el guardia no puede leer el SQL de '{Shorten(invocation.ToString())}': lleva -- o /*, y un comentario SQL puede esconder o partir una sentencia (dentro de un texto entre comillas no es comentario, y el guardia no lo distingue). El comentario va en C#, fuera del string.");
         }
 
+        if (EscapeStringMarker().IsMatch(rawSql))
+        {
+            scan.Violation($"el guardia no puede leer el SQL de '{Shorten(invocation.ToString())}': lleva un texto E'…', donde la barra invertida escapa la comilla y el guardia no la sigue, así que puede esconderle una sentencia. Va con comillas comunes y la comilla duplicada ('it''s').");
+        }
+
         var statements = SplitStatements(rawSql);
         if (suppressed && statements.Length > 1)
         {
@@ -819,14 +870,12 @@ public sealed partial class MigrationSqlTests
     /// </summary>
     private static bool IsRepeatable(string statement) =>
         AlterTableHead().Match(statement) is { Success: true, Index: 0 } alter
-            ? ReadAlterTableActions(statement, alter.Length).TrueForAll(action => RepeatableAlterTableAction().IsMatch(action))
+            ? ReadAlterTableActions(statement, alter.Length).TrueForAll(action => RepeatableAlterTableAction().IsMatch(action.Text))
             : RepeatableStatement().IsMatch(statement);
 
     private static bool ReadSuppressTransaction(MethodScan scan, InvocationExpressionSyntax invocation)
     {
-        var args = invocation.ArgumentList.Arguments;
-        var arg = args.FirstOrDefault(item => item.NameColon?.Name.Identifier.ValueText == "suppressTransaction")
-            ?? (args.Count > 1 && args[1].NameColon is null ? args[1] : null);
+        var arg = FindArgument(invocation, 1, "suppressTransaction");
         if (arg is null || arg.Expression.IsKind(SyntaxKind.FalseLiteralExpression))
         {
             return false;
@@ -872,7 +921,7 @@ public sealed partial class MigrationSqlTests
 
     private static void CheckCreateIndexCall(MethodScan scan, InvocationExpressionSyntax invocation)
     {
-        if (TryReadTable(invocation, scan.Constants, 1, "table", "schema", out var table) && scan.CreatedTables.Contains(table))
+        if (TryReadTable(scan, invocation, 1, "table", 3, out var table) && scan.CreatedTables.Contains(table))
         {
             return;
         }
@@ -883,7 +932,7 @@ public sealed partial class MigrationSqlTests
 
     private static void CheckDropIndexCall(MethodScan scan, InvocationExpressionSyntax invocation)
     {
-        if (TryReadTable(invocation, scan.Constants, 1, "table", "schema", out var table)
+        if (TryReadTable(scan, invocation, 1, "table", 2, out var table)
             && (scan.CreatedTables.Contains(table) || scan.DroppedTables.Contains(table)))
         {
             return;
@@ -895,7 +944,8 @@ public sealed partial class MigrationSqlTests
 
     private static void CheckAddConstraintCall(MethodScan scan, string operation, InvocationExpressionSyntax invocation)
     {
-        if (TryReadTable(invocation, scan.Constants, 1, "table", "schema", out var table) && scan.CreatedTables.Contains(table))
+        // AddForeignKey(name, table, column, principalTable, schema, ...) y AddCheckConstraint(name, table, sql, schema).
+        if (TryReadTable(scan, invocation, 1, "table", operation == "AddForeignKey" ? 4 : 3, out var table) && scan.CreatedTables.Contains(table))
         {
             return;
         }
@@ -906,13 +956,13 @@ public sealed partial class MigrationSqlTests
 
     private static void CheckAddKeyCall(MethodScan scan, string operation, InvocationExpressionSyntax invocation)
     {
-        if (TryReadTable(invocation, scan.Constants, 1, "table", "schema", out var table) && scan.CreatedTables.Contains(table))
+        if (TryReadTable(scan, invocation, 1, "table", 3, out var table) && scan.CreatedTables.Contains(table))
         {
             return;
         }
 
         var keyName = TryReadStringArg(invocation, scan.Constants, 0, "name") ?? "<sin nombre>";
-        scan.Violation($"{operation} '{keyName}' sobre tabla existente construye su índice con la tabla tomada: creá el índice con CREATE UNIQUE INDEX CONCURRENTLY (en el prefijo o en una migración anterior) y adjuntalo con ADD CONSTRAINT ... USING INDEX.");
+        scan.Violation($"{operation} '{keyName}' sobre tabla existente construye su índice con la tabla tomada: creá el índice con CREATE UNIQUE INDEX CONCURRENTLY en una migración anterior y adjuntalo con ADD CONSTRAINT ... USING INDEX.");
     }
 
     private static void InspectIndexSql(MethodScan scan, string statement, bool suppressed)
@@ -981,11 +1031,11 @@ public sealed partial class MigrationSqlTests
             var table = new TableRef(NormalizeIdentifier(head.Groups["schema"].Value), NormalizeIdentifier(head.Groups["table"].Value));
             foreach (var action in ReadAlterTableActions(statement, head.Index + head.Length))
             {
-                if (AddConstraintAction().Match(action) is { Success: true } add)
+                if (AddConstraintAction().Match(action.Text) is { Success: true } add)
                 {
-                    CheckAddedConstraint(scan, table, NormalizeIdentifier(add.Groups["cname"].Value), action, suppressed);
+                    CheckAddedConstraint(scan, table, NormalizeIdentifier(add.Groups["cname"].Value), action.Clauses, suppressed);
                 }
-                else if (ValidateConstraintAction().Match(action) is { Success: true } validate)
+                else if (ValidateConstraintAction().Match(action.Text) is { Success: true } validate)
                 {
                     CheckValidatedConstraint(scan, new ConstraintKey(table, NormalizeIdentifier(validate.Groups["cname"].Value)), suppressed);
                 }
@@ -993,7 +1043,11 @@ public sealed partial class MigrationSqlTests
         }
     }
 
-    private static void CheckAddedConstraint(MethodScan scan, TableRef table, string constraintName, string action, bool suppressed)
+    /// <summary>
+    /// <c>NOT VALID</c> se busca en las cláusulas de la acción, con lo que va entre comillas y entre paréntesis tapado: un
+    /// <c>'NOT VALID'</c> o la expresión del <c>CHECK</c> no son la cláusula.
+    /// </summary>
+    private static void CheckAddedConstraint(MethodScan scan, TableRef table, string constraintName, string clauses, bool suppressed)
     {
         var displayName = string.IsNullOrEmpty(constraintName) ? "<sin nombre>" : constraintName;
         if (suppressed)
@@ -1006,7 +1060,7 @@ public sealed partial class MigrationSqlTests
             return;
         }
 
-        if (!NotValidClause().IsMatch(action))
+        if (!NotValidClause().IsMatch(clauses))
         {
             scan.Violation($"restricción '{displayName}' sobre tabla existente '{table}' debe agregarse con NOT VALID.");
         }
@@ -1050,11 +1104,16 @@ public sealed partial class MigrationSqlTests
                 continue;
             }
 
+            // Una constante local que no se puede leer también tapa a la de la clase: su nombre deja de leerse.
             foreach (var variable in declaration.Declaration.Variables)
             {
                 if (variable.Initializer?.Value is { } expr && TryEvaluateString(expr, merged, out var value))
                 {
                     merged[variable.Identifier.ValueText] = value;
+                }
+                else
+                {
+                    merged.Remove(variable.Identifier.ValueText);
                 }
             }
         }
@@ -1078,22 +1137,33 @@ public sealed partial class MigrationSqlTests
         return merged;
     }
 
+    /// <summary>
+    /// La tabla de una operación de EF y su esquema, con nombre o en <paramref name="schemaPosition"/>. El esquema omitido
+    /// es el de siempre (vacío); uno explícito que no se puede leer es violación y no se toma por ese.
+    /// </summary>
     private static bool TryReadTable(
+        MethodScan scan,
         InvocationExpressionSyntax invocation,
-        IReadOnlyDictionary<string, string> constants,
-        int defaultTablePosition,
+        int tablePosition,
         string tableParamName,
-        string schemaParamName,
+        int schemaPosition,
         out TableRef table)
     {
-        var tableName = TryReadStringArg(invocation, constants, defaultTablePosition, tableParamName);
+        table = default;
+        var tableName = TryReadStringArg(invocation, scan.Constants, tablePosition, tableParamName);
         if (string.IsNullOrWhiteSpace(tableName))
         {
-            table = default;
             return false;
         }
 
-        var schemaName = TryReadStringArg(invocation, constants, -1, schemaParamName);
+        var schemaName = string.Empty;
+        if (FindArgument(invocation, schemaPosition, "schema") is { } schema
+            && !TryEvaluateString(schema.Expression, scan.Constants, out schemaName))
+        {
+            scan.Violation($"el guardia no puede leer el esquema de '{Shorten(invocation.ToString())}': va en un literal o en una constante.");
+            return false;
+        }
+
         table = new TableRef(NormalizeIdentifier(schemaName), NormalizeIdentifier(tableName));
         return true;
     }
@@ -1112,20 +1182,21 @@ public sealed partial class MigrationSqlTests
         string paramName,
         out string value)
     {
-        var args = invocation.ArgumentList.Arguments;
-        var named = args.FirstOrDefault(arg => arg.NameColon?.Name.Identifier.ValueText == paramName);
-        if (named is not null)
+        if (FindArgument(invocation, positionalIndex, paramName) is { } arg)
         {
-            return TryEvaluateString(named.Expression, constants, out value);
-        }
-
-        if (positionalIndex >= 0 && positionalIndex < args.Count && args[positionalIndex].NameColon is null)
-        {
-            return TryEvaluateString(args[positionalIndex].Expression, constants, out value);
+            return TryEvaluateString(arg.Expression, constants, out value);
         }
 
         value = string.Empty;
         return false;
+    }
+
+    /// <summary>El argumento <paramref name="paramName"/>, con nombre o en su posición; <c>null</c> si se omitió.</summary>
+    private static ArgumentSyntax? FindArgument(InvocationExpressionSyntax invocation, int positionalIndex, string paramName)
+    {
+        var args = invocation.ArgumentList.Arguments;
+        return args.FirstOrDefault(arg => arg.NameColon?.Name.Identifier.ValueText == paramName)
+            ?? (positionalIndex >= 0 && positionalIndex < args.Count && args[positionalIndex].NameColon is null ? args[positionalIndex] : null);
     }
 
     /// <summary>Un literal, una constante, una suma de esas o una interpolación de esas; lo demás no se puede leer.</summary>
@@ -1267,11 +1338,13 @@ public sealed partial class MigrationSqlTests
 
     /// <summary>
     /// Las acciones de un <c>ALTER TABLE</c> que empiezan en <paramref name="start"/>: los tramos entre comas fuera de
-    /// paréntesis y de comillas, hasta el <c>;</c> que lo cierra dentro de un bloque <c>DO</c> o hasta el final.
+    /// paréntesis y de comillas, hasta el <c>;</c> que lo cierra dentro de un bloque <c>DO</c> o hasta el final. Cada una
+    /// trae también sus cláusulas: el mismo texto con lo que va entre comillas y entre paréntesis tapado con espacios.
     /// </summary>
-    private static List<string> ReadAlterTableActions(string sql, int start)
+    private static List<AlterTableAction> ReadAlterTableActions(string sql, int start)
     {
-        var actions = new List<string>();
+        var actions = new List<AlterTableAction>();
+        var clauses = new StringBuilder();
         var actionStart = start;
         var depth = 0;
         var index = start;
@@ -1280,29 +1353,40 @@ public sealed partial class MigrationSqlTests
             var skipped = SkipQuoted(sql, index);
             if (skipped != index)
             {
+                clauses.Append(' ', skipped - index);
                 index = skipped;
                 continue;
             }
 
-            if (sql[index] == '(')
+            var current = sql[index];
+            if (current == '(')
             {
                 depth++;
             }
-            else if (sql[index] == ')')
+            else if (current == ')')
             {
                 depth = Math.Max(0, depth - 1);
             }
-            else if (sql[index] == ',' && depth == 0)
+            else if (current == ',' && depth == 0)
             {
-                actions.Add(sql[actionStart..index].Trim());
+                AddAction(index);
                 actionStart = index + 1;
+                index++;
+                continue;
             }
 
+            clauses.Append(depth == 0 && current != ')' ? current : ' ');
             index++;
         }
 
-        actions.Add(sql[actionStart..index].Trim());
+        AddAction(index);
         return actions;
+
+        void AddAction(int end)
+        {
+            actions.Add(new AlterTableAction(sql[actionStart..end].Trim(), clauses.ToString()));
+            clauses.Clear();
+        }
     }
 
     private static string Shorten(string text)
@@ -1329,6 +1413,8 @@ public sealed partial class MigrationSqlTests
     }
 
     private readonly record struct ConstraintKey(TableRef Table, string Name);
+
+    private readonly record struct AlterTableAction(string Text, string Clauses);
 
     private enum StepKind
     {
@@ -1423,6 +1509,11 @@ public sealed partial class MigrationSqlTests
     // Un comentario SQL, o lo que lo parece dentro de un texto entre comillas: el guardia no lo distingue y lo rechaza.
     [GeneratedRegex(@"--|/\*", RegexOptions.CultureInvariant)]
     private static partial Regex SqlCommentMarker();
+
+    // El comienzo de un texto E'…': una E suelta pegada a la comilla. Después de una comilla no lo es ('E' es un texto común,
+    // y dos textos pegados no son SQL válido); lo que lo parece al final de un texto ('Plan E'), el guardia no lo distingue.
+    [GeneratedRegex(@"(?<![\w$'])[Ee]'", RegexOptions.CultureInvariant)]
+    private static partial Regex EscapeStringMarker();
 
     [GeneratedRegex(@"\G\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$", RegexOptions.CultureInvariant)]
     private static partial Regex DollarQuoteTag();
