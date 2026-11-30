@@ -113,9 +113,9 @@ cobran porque los repos son públicos.
 | # | Qué | Quién | Estado |
 |---|---|---|---|
 | T1 | Este plan y el tercer freno decidido | El usuario | Hecha el 2026-11-29: probar la rama antes de unir |
-| T2 | El orquestador en `.github/bot/` con sus tests, adaptado según A1 a A12 | Claude, con TDD | Hecha el 2026-11-29: 103 tests en verde; faltan los ids de las dos columnas nuevas (T5) |
+| T2 | El orquestador en `.github/bot/` con sus tests, adaptado según A1 a A12 | Claude, con TDD | Hecha el 2026-11-29: 103 tests en verde |
 | T3 | Los workflows `bot-planificar.yml`, `bot-programar.yml` y `bot-pruebas.yml` | Claude | Hecha el 2026-11-29, sin subir |
 | T4 | La [guía](../guides/bot-de-desarrollo.md), la [decisión 0073](../decisions/0073-bot-de-desarrollo-en-github-actions.md) y las reglas de su carpeta | Claude | Hecha el 2026-11-29 |
-| T5 | Las credenciales, Jira y la regla de `main` | El usuario, guiado; Claude en su Chrome lo que no es un secreto | Pendiente |
+| T5 | Las credenciales, Jira y la regla de `main` | El usuario, guiado; Claude en su Chrome lo que no es un secreto | En curso: las columnas «Para el bot» (10011) y «Plan por aprobar» (10012), creadas el 2026-11-29 entre «To Do» e «In Progress», en todos los tipos. Faltan la App, los secretos, las variables, las dos reglas de Jira y la regla de `main` |
 | T6 | El piloto con un ticket chico de KAN, del back, sin pantalla ni migración, con `bot-piloto` (frena después de cada subtarea) | El usuario y Claude | Pendiente |
 | T7 | La fila del bot en `AGENTS.md` y este plan retirado | Claude, después del piloto | Pendiente |

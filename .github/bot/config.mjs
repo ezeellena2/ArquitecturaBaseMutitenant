@@ -18,12 +18,12 @@ export const STATUS = {
 };
 
 // Los ids de los estados de KAN, los mismos para todos los tipos de ticket, leídos con el conector de Atlassian el
-// 2026-11-29. «Para el bot» y «Plan por aprobar» se crean en el tablero y su id se anota acá después: mientras falte uno,
-// el bot no arranca (`missingStatusIds`). Un id nunca se supone.
+// 2026-11-29. «Para el bot» y «Plan por aprobar» se crearon ese día entre «To Do» e «In Progress». Una columna nueva suma
+// acá su id; mientras falte uno, el bot no arranca (`missingStatusIds`). Un id nunca se supone.
 export const STATUS_IDS = {
   [STATUS.todo]: '10000',
-  [STATUS.forBot]: null,
-  [STATUS.planReview]: null,
+  [STATUS.forBot]: '10011',
+  [STATUS.planReview]: '10012',
   [STATUS.inProgress]: '3',
   [STATUS.inReview]: '10002',
   [STATUS.done]: '10001',

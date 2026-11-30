@@ -26,12 +26,13 @@ const at = (status) => ({ body: { fields: { status } } });
 
 test('the ids of KAN are the ones read with the Atlassian connector, and a missing one is named', () => {
   assert.deepEqual(
-    [STATUS.todo, STATUS.inProgress, STATUS.inReview, STATUS.done].map((name) => STATUS_IDS[name]),
-    ['10000', '3', '10002', '10001'],
+    [STATUS.todo, STATUS.forBot, STATUS.planReview, STATUS.inProgress, STATUS.inReview, STATUS.done].map((name) => STATUS_IDS[name]),
+    ['10000', '10011', '10012', '3', '10002', '10001'],
   );
   assert.deepEqual(ISSUE_TYPE_IDS, { Subtask: '10002', Error: '10006' });
   assert.deepEqual(missingStatusIds({ Uno: '10000', Dos: null, Tres: 'x', Cuatro: '3' }), ['Dos', 'Tres']);
-  for (const name of Object.values(STATUS)) assert.ok(/^\d+$/.test(STATUS_IDS[name] ?? '') || missingStatusIds().includes(name), name);
+  assert.deepEqual(missingStatusIds(), []);
+  assert.doesNotThrow(() => assertConfigured());
 });
 
 test('no step starts while a status has no id, and the message says which ones', () => {
