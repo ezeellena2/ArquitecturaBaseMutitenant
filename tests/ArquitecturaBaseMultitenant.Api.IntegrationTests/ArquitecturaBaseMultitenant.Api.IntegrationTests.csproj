@@ -8,6 +8,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- El algoritmo conservador de xUnit con todos los hilos (ApiTestCollectionFactory). -->
+    <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Lo que tardó cada clase en la última medición: ApiTestCollectionOrderer larga primero las colecciones más lentas. -->
+    <EmbeddedResource Include="Support\api-test-durations.json" LogicalName="ApiTestDurations.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ArquitecturaBaseMultitenant.Api\ArquitecturaBaseMultitenant.Api.csproj" />
     <Compile Include="..\ArquitecturaBaseMultitenant.ArchitectureTests\PersistenceModelComparison.cs" Link="Support\PersistenceModelComparison.cs" />
     <Compile Include="..\..\tools\ArquitecturaBaseMultitenant.RealE2ESetup\LegalVersionCommand.cs" Link="TestFeatures\Recorrido\LegalVersionCommand.cs" />

@@ -16,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// Comprueba encabezados de seguridad en respuestas exitosas y errores. También verifica qué datos puede
 /// reenviar un proxy confiable.
 /// </summary>
-[Collection(ApiTestGroup.Name)]
+[Collection(DevelopmentHostTestGroup.Name)]
 public sealed class SecurityHeadersTests(ApiFactory factory)
 {
     [Theory]

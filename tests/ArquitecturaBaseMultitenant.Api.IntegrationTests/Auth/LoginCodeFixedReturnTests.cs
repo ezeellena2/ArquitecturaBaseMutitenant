@@ -21,7 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Auth;
 
 /// <summary>Prueba el cuerpo HTTP literal y la continuación fija antes de una autorización nueva.</summary>
-[Collection(ApiTestGroup.Name)]
+[Collection(DevelopmentHostTestGroup.Name)]
 public sealed class LoginCodeFixedReturnTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
