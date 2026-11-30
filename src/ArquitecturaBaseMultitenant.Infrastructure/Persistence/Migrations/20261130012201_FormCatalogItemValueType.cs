@@ -64,7 +64,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 name: "CK_FormCatalogItems_ValueType_Value",
                 schema: "tenant",
                 table: "FormCatalogItems",
-                sql: "(\"ValueType\" = 'Text' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'WholeNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'DecimalNumber' AND \"NumberValue\" IS NOT NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'Date' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
+                sql: "(\"ValueType\" = 'Text' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'WholeNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'DecimalNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'Date' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
 
             migrationBuilder.AddForeignKey(
                 name: "FK_FormCatalogItems_FormCatalogs_TenantId_CatalogId_ValueType",

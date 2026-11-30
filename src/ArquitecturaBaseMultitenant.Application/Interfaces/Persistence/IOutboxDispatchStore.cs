@@ -11,8 +11,9 @@ public interface IOutboxDispatchStore
     /// <summary>Devuelve a pendiente una reserva que no llegó al transporte, sin gastar el intento.</summary>
     Task<bool> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken cancellationToken);
     /// <summary>
-    /// El próximo instante futuro en que vence un mensaje de esos canales, o null si no hay ninguno programado. Lo ya vencido no
-    /// cuenta: lo retoma la vuelta del despacho.
+    /// El primer vencimiento posterior a <paramref name="afterUtc"/> (el comienzo de la vuelta del despacho) de un mensaje de esos
+    /// canales, o null si no hay ninguno. Lo que venció antes ya lo intentó la vuelta; lo que venció mientras drenaba se devuelve,
+    /// así el despacho no espera el sondeo completo.
     /// </summary>
-    Task<DateTime?> FindNextDueAtUtcAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
+    Task<DateTime?> FindNextDueAtUtcAsync(IReadOnlyCollection<string> channels, DateTime afterUtc, CancellationToken cancellationToken);
 }
