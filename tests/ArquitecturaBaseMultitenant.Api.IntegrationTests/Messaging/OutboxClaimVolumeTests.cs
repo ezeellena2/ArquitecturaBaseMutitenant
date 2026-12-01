@@ -41,11 +41,11 @@ public sealed class OutboxClaimVolumeTests
 
     /// <summary>
     /// El costo conocido de lo trabado: cada fila que la lectura filtra cuesta la de la tabla y la búsqueda de lo anterior de su
-    /// chat en <c>IX_OutboxMessages_Ordering</c>, unas cuatro páginas (con mil, cada reserva midió 1.001 filas y 4.039 páginas).
+    /// chat en <c>IX_OutboxMessages_OrderingStillToGo</c>, unas cuatro páginas (con mil, cada reserva midió 1.001 filas y 4.039 páginas).
     /// </summary>
     private const int StuckPages = (5 * Stuck) + LargestPages;
     private const string RotationIndex = "IX_OutboxMessages_Rotation";
-    private const string OrderingIndex = "IX_OutboxMessages_Ordering";
+    private const string OrderingIndex = "IX_OutboxMessages_OrderingStillToGo";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
 
@@ -126,7 +126,7 @@ public sealed class OutboxClaimVolumeTests
 
     /// <summary>
     /// KAN-185: un mismo destino (<c>OrderingKey</c>) acumula miles de filas en historial fallido definitivo
-    /// (<c>Status = 'Failed', NextAttemptAtUtc IS NULL</c>). Como <c>IX_OutboxMessages_Ordering</c> excluye lo que ya no sale,
+    /// (<c>Status = 'Failed', NextAttemptAtUtc IS NULL</c>). Como <c>IX_OutboxMessages_OrderingStillToGo</c> excluye lo que ya no sale,
     /// la comprobación de orden anterior (<c>e</c>) no recorre ese historial.
     /// </summary>
     [Fact]
@@ -168,9 +168,9 @@ public sealed class OutboxClaimVolumeTests
                 Assert.Equal(OrderingIndex, scan.GetProperty("Index Name").GetString());
                 var read = scan.GetProperty("Actual Rows").GetDouble() * scan.GetProperty("Actual Loops").GetDouble()
                     + (scan.TryGetProperty("Rows Removed by Filter", out var removed) ? removed.GetDouble() : 0);
-                Assert.True(read <= 1, $"IX_OutboxMessages_Ordering recorrió {read} filas del historial fallido:\n{scan}");
+                Assert.True(read <= 1, $"{OrderingIndex} recorrió {read} filas del historial fallido:\n{scan}");
                 var pages = scan.GetProperty("Shared Hit Blocks").GetInt64() + scan.GetProperty("Shared Read Blocks").GetInt64();
-                Assert.True(pages <= LargestPages, $"IX_OutboxMessages_Ordering leyó {pages} páginas del historial fallido:\n{scan}");
+                Assert.True(pages <= LargestPages, $"{OrderingIndex} leyó {pages} páginas del historial fallido:\n{scan}");
             }
         }
         Assert.True(orderingChecks >= readyCount, $"Se esperaban al menos {readyCount} búsquedas en {OrderingIndex}, hubo {orderingChecks}.");

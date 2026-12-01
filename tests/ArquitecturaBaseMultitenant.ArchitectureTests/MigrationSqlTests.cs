@@ -20,7 +20,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// <item>la parte en transacción, si tiene DDL, empieza con <c>SET LOCAL lock_timeout</c>, también sobre tablas nuevas, y
 /// nada después lo cambia;</item>
 /// <item>un índice sobre una tabla existente va con nombre y con <c>CONCURRENTLY</c>, después de su <c>DROP INDEX
-/// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla;</item>
+/// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla, y uno que ya existe se reemplaza con otro nombre, nunca
+/// borrándolo primero;</item>
 /// <item>una FK o un CHECK sobre una tabla existente entra con <c>NOT VALID</c>, en la transacción, y su <c>VALIDATE
 /// CONSTRAINT</c>, suprimido, va en una migración posterior;</item>
 /// <item>lo que el guardia no puede leer es violación (también un comentario SQL o un texto <c>E'…'</c> dentro del string,
@@ -96,6 +97,24 @@ public sealed partial class MigrationSqlTests
             .ToArray();
 
         Assert.Empty(FindSafetyViolations(subject));
+    }
+
+    /// <summary>
+    /// docs/guides/migracion.md, punto 3: un índice que ya existe se reemplaza con otro nombre, y el viejo sale recién después.
+    /// El par <c>DROP INDEX CONCURRENTLY IF EXISTS</c> + <c>CREATE INDEX CONCURRENTLY</c> con el nombre de uno que ya estaba lo
+    /// borra primero: mientras se construye el nuevo no hay ninguno, y si el <c>CREATE</c> se corta queda solo uno inválido
+    /// (KAN-185). Para saber qué índices había, el guardia recorre todas las migraciones, también las anteriores al corte.
+    /// </summary>
+    [Fact]
+    public void Migrations_after_cutoff_replace_an_existing_index_under_another_name()
+    {
+        var all = Directory.EnumerateFiles(MigrationsPath, "*.cs")
+            .Where(path => TimestampedMigration().IsMatch(Path.GetFileName(path)))
+            .Select(path => new MigrationSource(Path.GetFileName(path), File.ReadAllText(path)))
+            .ToArray();
+
+        Assert.Contains(all, source => source.FileName.StartsWith(NonBlockingCutoff, StringComparison.Ordinal));
+        Assert.Empty(FindIndexesReplacedInPlace(all));
     }
 
     [Theory]
@@ -579,6 +598,74 @@ public sealed partial class MigrationSqlTests
         Assert.Contains(violations, message => message.Contains("no puede leer", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Index_guard_rejects_dropping_an_existing_index_to_build_it_again_with_the_same_name()
+    {
+        var violations = FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_NarrowTag.cs", MigrationWithUp("""
+                migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"IX_Orders_Tag\";", suppressTransaction: true);
+                migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\") WHERE \"Tag\" IS NOT NULL;", suppressTransaction: true);
+                """)),
+        ]);
+
+        Assert.Contains(violations, message => message.Contains("20261201000100_NarrowTag.cs (Up)", StringComparison.Ordinal)
+            && message.Contains("IX_Orders_Tag", StringComparison.Ordinal) && message.Contains("otro nombre", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// El nuevo con otro nombre y el viejo después, como <c>DropOutboxDueAndNarrowOrderingIndex</c>; el <c>Down</c> parte de lo
+    /// que deja su <c>Up</c>, donde el viejo ya no está, y lo vuelve a crear con su par.
+    /// </summary>
+    [Fact]
+    public void Index_guard_accepts_a_replacement_under_another_name_and_its_symmetric_down()
+    {
+        const string narrowTag = """"
+            using Microsoft.EntityFrameworkCore.Migrations;
+
+            public partial class NarrowTag : Migration
+            {
+                protected override void Up(MigrationBuilder migrationBuilder)
+                {
+                    migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_Orders_TagSet";""", suppressTransaction: true);
+                    migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY "IX_Orders_TagSet" ON tenant."Orders" ("Tag") WHERE "Tag" IS NOT NULL;""", suppressTransaction: true);
+                    migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_Orders_Tag";""", suppressTransaction: true);
+                }
+
+                protected override void Down(MigrationBuilder migrationBuilder)
+                {
+                    migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_Orders_Tag";""", suppressTransaction: true);
+                    migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY "IX_Orders_Tag" ON tenant."Orders" ("Tag");""", suppressTransaction: true);
+                    migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_Orders_TagSet";""", suppressTransaction: true);
+                }
+            }
+            """";
+
+        Assert.Empty(FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_NarrowTag.cs", narrowTag),
+        ]));
+    }
+
+    private const string AddTag = """
+        using Microsoft.EntityFrameworkCore.Migrations;
+
+        public partial class AddTag : Migration
+        {
+            protected override void Up(MigrationBuilder migrationBuilder)
+            {
+                migrationBuilder.CreateIndex(name: "IX_Orders_Tag", schema: "tenant", table: "Orders", column: "Tag");
+            }
+
+            protected override void Down(MigrationBuilder migrationBuilder)
+            {
+                migrationBuilder.DropIndex(name: "IX_Orders_Tag", schema: "tenant", table: "Orders");
+            }
+        }
+        """;
+
     private static string MigrationWithUp(string upBody, string members = "") => $$"""
         using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -651,6 +738,130 @@ public sealed partial class MigrationSqlTests
         }
 
         return violations;
+    }
+
+    /// <summary>
+    /// Sigue los índices de las migraciones por nombre, en su orden: los que crean (<c>CreateIndex</c> o <c>CREATE INDEX</c>),
+    /// sueltan (<c>DropIndex</c>, <c>DROP INDEX</c> o la tabla con <c>DropTable</c>) y renombran. En cada método de una
+    /// posterior al corte, un índice que estaba, que el método suelta y después vuelve a crear con el mismo nombre, se reemplazó
+    /// borrándolo primero. El <c>Up</c> parte de lo que dejaron las anteriores, y el <c>Down</c>, de lo que deja su <c>Up</c>.
+    /// Lo que no puede leer no lo sigue: en una posterior al corte, eso ya es violación de <c>FindSafetyViolations</c>.
+    /// </summary>
+    internal static IReadOnlyList<string> FindIndexesReplacedInPlace(IEnumerable<MigrationSource> sources)
+    {
+        var violations = new List<string>();
+        var indexes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (fileName, source) in sources.OrderBy(item => item.FileName, StringComparer.Ordinal))
+        {
+            var subject = IsSubjectToSafetyRules(fileName);
+            foreach (var migration in MigrationClasses(source))
+            {
+                if (FindMethod(migration, "Up") is not { } up)
+                {
+                    continue;
+                }
+
+                var constants = CollectStringConstants(migration);
+                var afterUp = new Dictionary<string, string>(indexes, StringComparer.Ordinal);
+                var replaced = TrackIndexes(up, constants, afterUp).Select(index => (Method: "Up", Index: index)).ToList();
+                if (FindMethod(migration, "Down") is { } down)
+                {
+                    replaced.AddRange(TrackIndexes(down, constants, new Dictionary<string, string>(afterUp, StringComparer.Ordinal))
+                        .Select(index => (Method: "Down", Index: index)));
+                }
+
+                if (subject)
+                {
+                    violations.AddRange(replaced.Select(item => $"{fileName} ({item.Method}): DROP INDEX y CREATE INDEX de '{item.Index}', que ya existía, lo reemplazan borrándolo primero. El nuevo va con otro nombre, y el viejo sale con DROP INDEX CONCURRENTLY IF EXISTS recién después (migracion.md, punto 3)."));
+                }
+
+                indexes = afterUp;
+            }
+        }
+
+        return violations;
+    }
+
+    /// <summary>
+    /// Aplica a <paramref name="indexes"/> (índice → tabla) lo que hace el método y devuelve los que reemplazó borrándolos
+    /// primero.
+    /// </summary>
+    private static List<string> TrackIndexes(
+        MethodDeclarationSyntax method,
+        IReadOnlyDictionary<string, string> classConstants,
+        Dictionary<string, string> indexes)
+    {
+        var constants = MergeLocalConstants(method, classConstants);
+        var builder = method.ParameterList.Parameters.FirstOrDefault()?.Identifier.ValueText ?? "migrationBuilder";
+        var existing = indexes.Keys.ToHashSet(StringComparer.Ordinal);
+        var droppedExisting = new HashSet<string>(StringComparer.Ordinal);
+        var replaced = new List<string>();
+        foreach (var invocation in method.DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Where(call => call.Expression is MemberAccessExpressionSyntax access && IsBuilder(access.Expression, builder)))
+        {
+            switch (MethodName(invocation))
+            {
+                case "CreateIndex" when TryReadStringArg(invocation, constants, 0, "name", out var created):
+                    Created(created, TryReadStringArg(invocation, constants, 1, "table") ?? string.Empty);
+                    break;
+                case "DropIndex" when TryReadStringArg(invocation, constants, 0, "name", out var dropped):
+                    Dropped(dropped);
+                    break;
+                case "RenameIndex" when TryReadStringArg(invocation, constants, 0, "name", out var oldName)
+                    && TryReadStringArg(invocation, constants, 1, "newName", out var newName):
+                    if (indexes.Remove(oldName, out var renamedTable))
+                    {
+                        indexes[newName] = renamedTable;
+                    }
+
+                    break;
+                case "DropTable" when TryReadStringArg(invocation, constants, 0, "name", out var table):
+                    foreach (var index in indexes.Where(pair => pair.Value == table).Select(pair => pair.Key).ToArray())
+                    {
+                        indexes.Remove(index);
+                    }
+
+                    break;
+                case "Sql" when TryReadStringArg(invocation, constants, 0, "sql", out var sql):
+                    foreach (var statement in SplitStatements(sql))
+                    {
+                        foreach (Match drop in DropIndexSql().Matches(statement))
+                        {
+                            Dropped(NormalizeIdentifier(drop.Groups["idx"].Value));
+                        }
+
+                        foreach (Match create in CreateIndexSql().Matches(statement))
+                        {
+                            if (NormalizeIdentifier(create.Groups["idx"].Value) is { Length: > 0 } name)
+                            {
+                                Created(name, NormalizeIdentifier(create.Groups["table"].Value));
+                            }
+                        }
+                    }
+
+                    break;
+            }
+        }
+
+        return replaced;
+
+        void Dropped(string name)
+        {
+            if (indexes.Remove(name) && existing.Contains(name))
+            {
+                droppedExisting.Add(name);
+            }
+        }
+
+        void Created(string name, string table)
+        {
+            if (droppedExisting.Contains(name))
+            {
+                replaced.Add(name);
+            }
+
+            indexes[name] = table;
+        }
     }
 
     private static IEnumerable<ClassDeclarationSyntax> MigrationClasses(string source) =>

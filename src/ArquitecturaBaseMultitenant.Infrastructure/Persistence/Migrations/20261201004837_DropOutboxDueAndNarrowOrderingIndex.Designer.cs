@@ -2832,7 +2832,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.HasIndex("OrderingKey", "CreatedAtUtc", "Id")
-                        .HasDatabaseName("IX_OutboxMessages_Ordering")
+                        .HasDatabaseName("IX_OutboxMessages_OrderingStillToGo")
                         .HasFilter("\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL");
 
                     b.HasIndex("Status", "NextAttemptAtUtc", "Id");

@@ -24,13 +24,14 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         // organización, la primera que puede salir de cada turno en su orden (§6, KAN-113), y el otro, lo anterior de un mismo
         // destino. Ambos guardan solo lo que todavía puede salir, sin el historial de lo que agotó sus intentos o falló para
         // siempre (que queda en la tabla con su motivo): si no, cada turno o búsqueda de orden lo recorrería entero
-        // (OutboxRotationIndex, KAN-185).
+        // (OutboxRotationIndex, KAN-185). El de orden se llama OrderingStillToGo porque reemplazó a IX_OutboxMessages_Ordering,
+        // que guardaba también el historial: un índice que ya existe se reemplaza con otro nombre (docs/guides/migracion.md).
         builder.Property(message => message.OrderingKey).HasMaxLength(OutboxMessage.OrderingKeyMaxLength);
         builder.Property(message => message.Priority).HasDefaultValue(OutboxPriority.Notice).HasSentinel((OutboxPriority)(-1));
         builder.HasIndex(message => new { message.Priority, message.TenantId, message.NextAttemptAtUtc, message.Id })
             .HasDatabaseName("IX_OutboxMessages_Rotation").HasFilter(StillToGo);
         builder.HasIndex(message => new { message.OrderingKey, message.CreatedAtUtc, message.Id })
-            .HasDatabaseName("IX_OutboxMessages_Ordering").HasFilter(StillToGo);
+            .HasDatabaseName("IX_OutboxMessages_OrderingStillToGo").HasFilter(StillToGo);
     }
 
     private const string StillToGo = "\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL";
