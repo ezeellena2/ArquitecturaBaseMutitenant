@@ -36,7 +36,7 @@
 | `Authentication:Google:ClientId` | id del cliente OAuth; sin él, el botón de Google no aparece | Google Cloud Console › Credenciales (el mismo cliente de ArquitecturaBase) |
 | `Email:Smtp:UserName` / `FromAddress` | la cuenta de Gmail que manda los correos y su remitente | tu cuenta de Gmail, la misma de ArquitecturaBase |
 | `WhatsApp:PhoneNumberId` | el número de Plataforma. Desde la E11 **solo sirve para el arranque**: si no hay número de Plataforma, se crea uno con este valor y `WhatsApp:AccessToken`; mientras nadie lo reemplace desde Plataforma › WhatsApp › Número, sigue a la configuración. Sin número conectado, WhatsApp queda apagado y la app arranca igual | Meta for Developers › la app › WhatsApp › Configuración de la API |
-| `WhatsApp:AppId`, `WhatsApp:EmbeddedSignupConfigId` | la app de Meta del alta embebida y la configuración de Facebook Login for Business (E11, §7). Sin las dos, las pantallas de números no ofrecen conectar. `AppSecret` canjea el código del alta en el servidor | Meta for Developers › la app › Configuración › Básica, y Facebook Login for Business › Configuraciones |
+| `WhatsApp:AppId`, `WhatsApp:EmbeddedSignupConfigId` | la app de Meta del alta embebida y la configuración de Facebook Login for Business (E11, §7). Sin las dos, las pantallas de números no ofrecen conectar. Van juntas y piden `AppSecret` y `VerifyToken` (§5): `AppSecret` canjea el código del alta en el servidor | Meta for Developers › la app › Configuración › Básica, y Facebook Login for Business › Configuraciones |
 
 ### Tres formas de cargarlos
 
@@ -178,8 +178,9 @@ Las opciones se validan **al arrancar**, como en ArquitecturaBase:
 | Fuera de Development y Testing sin `DataProtection:Certificate:Base64`, o con PFX inválido o sin clave privada | la Api no arranca y nombra la clave del certificado |
 | `Authentication:Google:ClientId` sin `ClientSecret` | la Api no arranca. Sin `ClientId`, el botón de Google no aparece (`GET /api/auth/methods`) |
 | `WhatsApp:PhoneNumberId` sin `AccessToken` | la Api no arranca |
-| WhatsApp encendido con `Authentication:LoginCode:LifetimeMinutes` distinto de `10` | la Api no arranca: debe coincidir con los diez minutos de la plantilla Authentication aprobada. Con el canal apagado no se aplica esta restricción |
+| `Authentication:LoginCode:LifetimeMinutes` distinto de `10` (su valor por defecto) con el módulo WhatsApp instalado | la Api no arranca, aunque no haya número conectado: debe coincidir con los diez minutos de la plantilla Authentication aprobada |
 | `AppSecret` sin `VerifyToken`, o al revés | la Api no arranca. Sin ninguno, el webhook queda apagado, con un Warning, y el envío funciona igual |
+| `AppId` sin `EmbeddedSignupConfigId`, o al revés, o las dos sin `AppSecret` y `VerifyToken` | la Api no arranca y nombra la clave que falta: el alta embebida («Conectar número») canjea su código con `AppSecret` y recibe los avisos por el webhook (KAN-55) |
 | `VerifyToken` de menos de 32 caracteres fuera de Development y Testing | la Api no arranca: el mensaje nombra la clave, nunca el valor |
 | Sin `WhatsApp:PhoneNumberId` | WhatsApp apagado: el login y el registro muestran solo correo y Google |
 | `Authentication:PlatformRecovery:HashKey` ausente o menor a 32 bytes base64, o una entrada inválida en `PreviousKeys` | la Api no arranca (`ValidateOnStart`): el mensaje nombra `HashKey` o `PreviousKeys`, nunca el secreto. Durante la transición de 1 despliegue (`ADR 0060`) los códigos legados siguen verificándose contra `Authentication:LoginCode:HashKey` además de `HashKey` y `PreviousKeys`, pero los códigos nuevos se emiten siempre con `Authentication:PlatformRecovery:HashKey` |
