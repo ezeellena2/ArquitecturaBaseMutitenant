@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using Microsoft.Extensions.DependencyInjection;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
@@ -24,6 +25,7 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
             retentionDays = await repository.RetentionDaysAsync(ct);
         }
         var cutoffUtc = Clock.GetUtcNow().UtcDateTime.AddDays(-retentionDays);
+        var unboundBeforeUtc = Clock.GetUtcNow().UtcDateTime - AssistantTechnicalLimits.UnboundAttachmentLifetime;
         var total = 0;
         await using (var global = scopes.CreateAsyncScope()) await PurgeScopeAsync(global.ServiceProvider, ct);
         await jobs.RunAsync(tenantIds, PurgeScopeAsync, ct);
@@ -43,6 +45,7 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
                 if (rows.Count < 100) break;
                 after = rows[^1].Id;
             }
+            await PurgeUnboundAttachmentsAsync(repository, service, unboundBeforeUtc, token);
             // Physical deletion is idempotent and outside UoW. Failed keys remain durable for the next pass.
             foreach (var row in await repository.ListCleanupAsync(token))
             {
@@ -111,5 +114,21 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
     }
 
     protected override async Task RunIterationAsync(CancellationToken ct) => await RunOnceAsync(ct);
+
+    // ADR 0064 §5: un adjunto que quedó sin mensaje un día (un envío cortado) se borra; su archivo lo borra después la limpieza
+    // de esta misma pasada. Cada uno se relee bajo el lock de su conversación, así dos copias no lo borran dos veces.
+    private static async Task PurgeUnboundAttachmentsAsync(IAssistantRetentionRepository repository, IAssistantRetentionService service,
+        DateTime createdBeforeUtc, CancellationToken ct)
+    {
+        Guid? after = null;
+        IReadOnlyList<AssistantUnboundAttachmentRetentionRow> page;
+        do
+        {
+            page = await repository.ListUnboundAttachmentsAsync(createdBeforeUtc, after, ct);
+            foreach (var attachment in page) await service.PurgeUnboundAttachmentAsync(attachment, ct);
+            if (page.Count > 0) after = page[^1].Id;
+        }
+        while (page.Count == 100);
+    }
 
 }

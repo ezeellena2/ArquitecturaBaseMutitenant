@@ -1,9 +1,12 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using CatalogCondition = ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogCondition;
@@ -18,11 +21,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <item>al crear, guardar o ver la vista previa, que cada condición use una columna y un operador de la fuente, con valores que
 /// existen en la organización, y la persona o el cliente de ejemplo;</item>
 /// <item>al leer, el estado «No se puede usar» de cada catálogo con su motivo, y los roles y las empresas con nombre que usan
-/// sus filtros: un id que ya no existe no viene, y el catálogo queda <c>RoleMissing</c> o <c>CompanyMissing</c>.</item>
+/// sus filtros: un id que ya no existe no viene, y el catálogo queda <c>RoleMissing</c> o <c>CompanyMissing</c>;</item>
+/// <item>qué ve quien pide de la persona o el cliente de ejemplo (KAN-158 y KAN-159), con la misma regla en las listas y en el
+/// detalle.</item>
 /// </list>
 /// Forms nunca referencia a WhatsApp: los contactos llegan por <see cref="IStructuredContactSource"/>.
 /// </summary>
-internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, IStructuredContactSource contacts)
+internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, IStructuredContactSource contacts,
+    IPermissionService permissions, ICurrentUser user)
 {
     /// <summary>La persona de ejemplo en uno de miembros y el cliente de ejemplo en uno de contactos; se guarda en los filtros.</summary>
     public static Guid? SampleOf(FormCatalogSource source, Guid? sampleMemberId, Guid? sampleContactId) => source switch
@@ -86,6 +92,28 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
         var contact = await contacts.FindAsync(sampleId, ct);
         return contact is null ? null : new FormCatalogSample(contact.Id, contact.Name, null);
     }
+
+    /// <summary>
+    /// La muestra guardada como la ve quien pide, con las reglas de <c>sample-contacts</c> y <c>sample-members</c> (KAN-158 y
+    /// KAN-159): sin el permiso del canal, el cliente de ejemplo llega sin nombre, y sin <c>users.read</c>, la persona de ejemplo
+    /// llega sin sus empresas. Conserva el id, así guardar el catálogo no la pierde.
+    /// </summary>
+    public async Task<FormCatalogSample?> FindVisibleSampleAsync(FormCatalogSource source, Guid sampleId, CancellationToken ct)
+    {
+        var sample = await FindSampleAsync(source, sampleId, ct);
+        if (sample is null) return null;
+        if (source == FormCatalogSource.Contacts)
+            return await contacts.IsRestrictedForCurrentUserAsync(ct) ? sample with { Name = string.Empty } : sample;
+        return sample.Detail is null || await CanReadMemberDetailsAsync(ct) ? sample : sample with { Detail = null };
+    }
+
+    /// <summary>
+    /// Si quien pide ve las empresas y los roles de los miembros (<c>users.read</c>, KAN-159): sin ese permiso, los ejemplos llegan
+    /// solo con el nombre.
+    /// </summary>
+    public Task<bool> CanReadMemberDetailsAsync(CancellationToken ct) => user.UserId is { } userId
+        ? permissions.HasPermissionAsync(userId, Permissions.Users.Read, ct)
+        : Task.FromResult(false);
 
     /// <summary>Si el canal de los contactos está disponible para la organización activa.</summary>
     public Task<bool> IsContactsChannelAvailableAsync(CancellationToken ct) => contacts.IsAvailableAsync(ct);

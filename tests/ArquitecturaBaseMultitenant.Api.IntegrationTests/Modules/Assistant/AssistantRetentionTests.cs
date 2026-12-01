@@ -239,6 +239,71 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
         }
     }
 
+    /// <summary>
+    /// ADR 0064 §5 y KAN-79: un adjunto que quedó sin mensaje más de un día (un envío cortado) lo borra la retención, con su archivo,
+    /// aunque su conversación esté guardada; uno más nuevo sigue, porque todavía lo puede atar un envío.
+    /// </summary>
+    [Fact]
+    public async Task Retention_removes_pending_attachments_older_than_a_day_with_their_files_and_keeps_newer_ones()
+    {
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenant = await AssistantTestData.ActiveTenantAsync(client);
+        var conversation = await AssistantTestData.ConversationAsync(factory, tenant, account.UserId, Access.Consumer);
+        var files = factory.Services.GetRequiredService<IFileStore>();
+        var maintenance = factory.Services.GetRequiredService<IFileStoreMaintenance>();
+        var now = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var keys = new List<string>();
+        try
+        {
+            for (var index = 0; index < 2; index++)
+            {
+                await using var stream = new MemoryStream([4, 5, (byte)index]);
+                var stored = await files.PutAsync(new FileObject(Guid.NewGuid(), "image/png", 3, "assistant"), stream, Ct);
+                await maintenance.ConfirmAsync(stored.StorageKey, "assistant", Ct);
+                keys.Add(stored.StorageKey);
+            }
+            var stale = AssistantAttachment.Create(conversation.Id, "cortado.png", "image/png", keys[0], 3,
+                now - AssistantTechnicalLimits.UnboundAttachmentLifetime - TimeSpan.FromMinutes(1));
+            var recent = AssistantAttachment.Create(conversation.Id, "reciente.png", "image/png", keys[1], 3,
+                now - AssistantTechnicalLimits.UnboundAttachmentLifetime + TimeSpan.FromMinutes(5));
+            using (var scope = factory.Services.CreateScope())
+            {
+                using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+                {
+                    var saved = await db.Set<AssistantConversation>().SingleAsync(row => row.Id == conversation.Id, ct);
+                    saved.Update(null, true, now);
+                    db.AddRange(stale, recent);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, Ct);
+            }
+
+            await ActivatorUtilities.CreateInstance<AssistantRetentionWorker>(factory.Services).RunOnceAsync(Ct);
+
+            using (var scope = factory.Services.CreateScope())
+            {
+                using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                Assert.False(await db.Set<AssistantAttachment>().AnyAsync(row => row.Id == stale.Id, Ct));
+                Assert.True(await db.Set<AssistantAttachment>().AnyAsync(row => row.Id == recent.Id, Ct));
+                Assert.True(await db.Set<AssistantConversation>().AnyAsync(row => row.Id == conversation.Id, Ct));
+                // La limpieza de la misma pasada ya borró el archivo y completó su registro.
+                var staleKey = keys[0];
+                Assert.False(await db.Set<AssistantFileCleanup>().AnyAsync(row => row.StorageKey == staleKey, Ct));
+            }
+            Assert.Null(await files.OpenReadAsync(keys[0], Ct));
+            await using (var kept = await files.OpenReadAsync(keys[1], Ct))
+                Assert.NotNull(kept);
+        }
+        finally
+        {
+            foreach (var key in keys)
+                await files.DeleteAsync(key, Ct);
+        }
+    }
+
     [Fact]
     public async Task Unconfirmed_file_cleanup_preserves_unverified_candidates_when_a_tenant_check_fails()
     {
@@ -329,6 +394,9 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
             DateTime cutoffUtc, Guid? after, CancellationToken ct) => inner.ListExpiredAsync(cutoffUtc, after, ct);
 
         public Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(CancellationToken ct) => inner.ListCleanupAsync(ct);
+
+        public Task<IReadOnlyList<AssistantUnboundAttachmentRetentionRow>> ListUnboundAttachmentsAsync(DateTime createdBeforeUtc, Guid? after,
+            CancellationToken ct) => inner.ListUnboundAttachmentsAsync(createdBeforeUtc, after, ct);
 
         public Task RemoveCleanupAsync(Guid id, CancellationToken ct) => inner.RemoveCleanupAsync(id, ct);
 

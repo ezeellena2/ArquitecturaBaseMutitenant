@@ -32,6 +32,27 @@ internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITen
         : await db.Set<PlatformAssistantFileCleanup>().AsNoTracking().OrderBy(row => row.CreatedAtUtc).ThenBy(row => row.Id).Take(100)
             .Select(row => new AssistantFileCleanupRow(row.Id, row.StorageKey)).ToArrayAsync(ct);
 
+    public async Task<IReadOnlyList<AssistantUnboundAttachmentRetentionRow>> ListUnboundAttachmentsAsync(DateTime createdBeforeUtc, Guid? after,
+        CancellationToken ct)
+    {
+        // IX_AssistantAttachments_Unconfirmed e IX_PlatformAssistantAttachments_Unconfirmed: solo los sin mensaje, por su fecha.
+        if (tenant.TenantId is { } tenantId)
+            return await db.Set<AssistantAttachment>().AsNoTracking()
+                .Where(row => row.TenantId == tenantId && row.MessageId == null && row.CreatedAtUtc < createdBeforeUtc &&
+                    (after == null || row.Id.CompareTo(after.Value) > 0))
+                .Join(db.Set<AssistantConversation>(), row => new { row.TenantId, row.ConversationId },
+                    parent => new { parent.TenantId, ConversationId = parent.Id },
+                    (row, parent) => new { row.Id, row.ConversationId, parent.OwnerUserId, parent.Access })
+                .OrderBy(row => row.Id).Take(100)
+                .Select(row => new AssistantUnboundAttachmentRetentionRow(row.Id, row.ConversationId, row.OwnerUserId, row.Access)).ToArrayAsync(ct);
+        return await db.Set<PlatformAssistantAttachment>().AsNoTracking()
+            .Where(row => row.MessageId == null && row.CreatedAtUtc < createdBeforeUtc && (after == null || row.Id.CompareTo(after.Value) > 0))
+            .Join(db.Set<PlatformAssistantConversation>(), row => row.ConversationId, parent => parent.Id,
+                (row, parent) => new { row.Id, row.ConversationId, parent.OwnerUserId })
+            .OrderBy(row => row.Id).Take(100)
+            .Select(row => new AssistantUnboundAttachmentRetentionRow(row.Id, row.ConversationId, row.OwnerUserId, Access.Platform)).ToArrayAsync(ct);
+    }
+
     public async Task RemoveCleanupAsync(Guid id, CancellationToken ct)
     {
         db.RequireTransaction();
