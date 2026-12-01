@@ -37,13 +37,10 @@ internal sealed class MemberAccessNotifier(IRoleReader roles, IEnumerable<IMembe
             || !previousPermissions.Except(role.Permissions, StringComparer.Ordinal).Any()) return;
         var holders = await roles.ListActiveHoldersAsync(role.Id, ct);
         if (holders.Count == 0) return;
-        var otherRoleIds = holders
-            .SelectMany(holder => holder.OrganizationRoleIds.Concat(holder.CompanyRoleIds.Values.SelectMany(ids => ids)))
-            .Where(id => id != role.Id).Distinct().ToArray();
+        var otherRoleIds = holders.SelectMany(holder => holder.RoleIds).Where(id => id != role.Id).Distinct().ToArray();
         var granted = await roles.ListPermissionsByRoleAsync(otherRoleIds, ct);
         IEnumerable<string> Of(Guid roleId) => roleId == role.Id ? role.Permissions : granted.GetValueOrDefault(roleId) ?? [];
         await NotifyAsync(holders.ToDictionary(holder => holder.UserId,
-            holder => (IReadOnlyCollection<string>)Permissions.OrganizationEffective(holder.OrganizationRoleIds.SelectMany(Of),
-                holder.CompanyRoleIds.Values.Select(ids => ids.SelectMany(Of)))), ct);
+            holder => (IReadOnlyCollection<string>)holder.OrganizationEffective(Of)), ct);
     }
 }

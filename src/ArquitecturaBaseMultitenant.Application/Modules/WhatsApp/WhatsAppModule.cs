@@ -62,6 +62,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppTeamWriter>();
         services.AddScoped<WhatsAppConversationEditor>();
         services.AddScoped<WhatsAppTransferOptionsBuilder>();
+        services.AddScoped<WhatsAppAttendancePolicy>();
         // Las bandejas y el contador de sin tomar comparten la instancia del scope.
         services.AddScoped<WhatsAppConversationService>();
         services.AddScoped<IWhatsAppConversationService>(provider => provider.GetRequiredService<WhatsAppConversationService>());

@@ -170,6 +170,8 @@ public sealed class RoleServiceTests
                     : new Dictionary<Guid, IReadOnlyList<string>>());
         public Task<IReadOnlyList<RoleHolderRow>> ListActiveHoldersAsync(Guid roleId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<RoleHolderRow>>([]);
+        public Task<IReadOnlyList<RoleHolderRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<RoleHolderRow>>([]);
     }
 
     internal sealed class FakeRoleRepository : IRoleRepository

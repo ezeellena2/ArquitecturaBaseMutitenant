@@ -92,12 +92,6 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     /// <summary>El nombre de una cuenta (quien tomó el chat o quien escribe); null si la cuenta ya no lo muestra.</summary>
     internal async Task<string?> NameAsync(Guid userId, CancellationToken ct) => (await names.FindAsync([userId], ct)).GetValueOrDefault(userId);
 
-    /// <summary>Si esa persona u operador puede atender la bandeja indicada con sus permisos vigentes (B12).</summary>
-    internal Task<bool> CanAttendAsync(Guid userId, WhatsAppInbox? inbox, CancellationToken ct) =>
-        inbox is { } box
-            ? permissions.HasPermissionAsync(userId, WhatsAppMemberAccessObserver.AttendPermission(box), ct)
-            : platformPermissions.HasPermissionAsync(userId, PlatformPermissions.WhatsApp.Attend, ct);
-
     private Guid Me => user.UserId ?? throw new InvalidOperationException("An authenticated user is required.");
 
     /// <summary>

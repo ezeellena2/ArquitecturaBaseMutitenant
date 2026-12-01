@@ -160,8 +160,9 @@ public sealed class WhatsAppAttentionParityUnitTests
         var reader = new StubConversationReader(chat);
         var responses = new WhatsAppConversationResponseBuilder(reader, new EmptyDisplayNames(), new FixedUser(actorId), null!,
             platformPermissions, new EmptyUserLookup(), null!, null!, fixture.TimeProvider);
+        var attendance = new WhatsAppAttendancePolicy(new ActiveAccounts(), null!, platformPermissions);
         var editor = new WhatsAppConversationEditor(null!, platformChats, new RecordingTeamReader(unitOfWork), responses, null!,
-            null!, new FixedUser(actorId), fixture.TimeProvider);
+            null!, attendance, new FixedUser(actorId), fixture.TimeProvider);
         var service = new PlatformWhatsAppConversationService(editor, null!, responses, unitOfWork, fixture.Validator,
             fixture.TimeProvider, fixture.Logger);
 
@@ -180,6 +181,18 @@ public sealed class WhatsAppAttentionParityUnitTests
         Assert.Equal(2, platformChats.OperatorLocks);
         Assert.Equal(2, platformPermissions.AttendChecksInsideTransaction);
         Assert.Equal(attendOperator, chat.AssigneeUserId);
+    }
+
+    /// <summary>Todas las cuentas activas: el permiso de atender es lo que decide en esta prueba.</summary>
+    private sealed class ActiveAccounts : IUserStatusReader
+    {
+        public Task<UserStatus?> GetStatusAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyCollection<Guid>> ListActiveAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+            Task.FromResult(userIds);
+        public Task<Result<IReadOnlyList<UserDeletionStateRow>>> ListDeletionStatesAsync(IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<IReadOnlyList<UserDeletionStateRow>>> LockDeletionStatesAsync(IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class DisabledGoogle : IGoogleAvailability

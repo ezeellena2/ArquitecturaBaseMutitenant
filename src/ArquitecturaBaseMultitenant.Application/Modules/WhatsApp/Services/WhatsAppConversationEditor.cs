@@ -12,11 +12,12 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// Mecánica común de atención de conversaciones de organización (<c>inbox</c> con valor) y consultas de Plataforma
 /// (<c>inbox</c> nulo): tomar bajo lock, responder, dejar notas, enviar plantillas, pasar a equipo o persona/operador con
 /// permiso vigente y revisar envíos «Sin confirmar». Corre dentro de la transacción abierta por el servicio de entrada; las
-/// opciones de «Pasar», que solo leen, las arma <see cref="WhatsAppTransferOptionsBuilder"/>.
+/// opciones de «Pasar», que solo leen, las arma <see cref="WhatsAppTransferOptionsBuilder"/>, con el mismo control que el pase
+/// (<see cref="WhatsAppAttendancePolicy"/>).
 /// </summary>
 internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
     IWhatsAppTeamReader teamReader, WhatsAppConversationResponseBuilder responses, WhatsAppReplyIssuer replies,
-    WhatsAppConversationLinkWriter links, ICurrentUser user, TimeProvider clock)
+    WhatsAppConversationLinkWriter links, WhatsAppAttendancePolicy attendance, ICurrentUser user, TimeProvider clock)
 {
     internal async Task<Result> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
         await GetForUpdateAsync(inbox, id, null, ct) is { } chat
@@ -82,8 +83,8 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
 
         if (await GetForUpdateAsync(inbox, id, request.Version, ct) is not { } chat)
             return Result.Failure(WhatsAppErrors.ConversationNotFound);
-        // Solo quien sigue activa y puede atender esta bandeja, leído después del lock.
-        if (request.MemberId is not null && (assigneeUserId is not { } userId || !await responses.CanAttendAsync(userId, inbox, ct)))
+        // Solo quien sigue activa, con la cuenta activa, y puede atender esta bandeja, leído después del lock (KAN-86).
+        if (request.MemberId is not null && (assigneeUserId is not { } userId || !await attendance.CanAttendAsync(userId, inbox, ct)))
             return Result.Failure(FieldErrors.Validation("memberId", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid")));
         // Un equipo de la otra bandeja, o de la organización en Plataforma, no existe para esta conversación.
         if (request.TeamId is { } teamId && !await TeamExistsInScopeAsync(inbox, teamId, ct))
