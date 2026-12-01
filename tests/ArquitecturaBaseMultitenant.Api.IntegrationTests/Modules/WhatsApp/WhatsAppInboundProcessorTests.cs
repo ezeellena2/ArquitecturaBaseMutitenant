@@ -282,6 +282,27 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
         Assert.Equal(120, await context.OutboxMessages.CountAsync(value => value.Channel == _probe.Channel, Ct));
     }
 
+    [Fact]
+    public async Task Inbound_message_goes_before_a_backlog_of_delivery_statuses()
+    {
+        // Una difusión grande deja miles de «entregado» y «leído» en la cola: lo que una persona escribe después no espera
+        // detrás de ellos (KAN-63, M2). El lote de 50 toma primero lo entrante y los ecos.
+        await using var app = Host(); using var client = app.CreateClient();
+        await ResetQueueAsync(app.Services);
+        await SeedDeliveriesAsync(app.Services, 200);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var inbound = await SeedAsync(app.Services, phone: "+5491134567896");
+
+        var (claimed, _) = await Worker(app.Services).ProcessBatchAsync(Ct);
+
+        Assert.Equal(50, claimed);
+        Assert.Equal(inbound, _probe.Contexts[0].Message.Id);
+        await using var read = app.Services.CreateAsyncScope();
+        var row = await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
+            .SingleAsync(value => value.Id == inbound, Ct);
+        Assert.NotNull(row.ProcessedAtUtc);
+    }
+
     private WhatsAppInboundProcessor Worker(IServiceProvider provider) => new(provider.GetRequiredService<WhatsAppInboundSignal>(),
         provider.GetRequiredService<IServiceScopeFactory>(),
         Options.Create(new WhatsAppOptions { PhoneNumberId = "fixture-number", InboundMaxAttempts = 2 }), [], _clock, NullLogger<WhatsAppInboundProcessor>.Instance);
@@ -326,6 +347,19 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
             context.Set<WhatsAppMessage>().Add(WhatsAppMessage.Create("fixture-number", Guid.NewGuid().ToString("N"), "inbound",
                 WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Text, WhatsAppMessageStatus.Pending, nowUtc, nowUtc, contact.Id));
         }
+    });
+    private Task SeedDeliveriesAsync(IServiceProvider provider, int count) => TransactionAsync(provider, (scope, _) =>
+    {
+        var context = scope.GetRequiredService<ApplicationDbContext>();
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        // A la cola le alcanza el tipo de la fila para ordenarla; el número de la organización no cambia el turno.
+        for (var index = 0; index < count; index++)
+        {
+            context.Set<WhatsAppMessage>().Add(WhatsAppMessage.Create("fixture-number", Guid.NewGuid().ToString("N"),
+                WhatsAppMessage.DeliveryDeliveredEventType, WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Delivery,
+                WhatsAppMessageStatus.Pending, nowUtc, nowUtc, outboxMessageId: Guid.NewGuid()));
+        }
+        return Task.CompletedTask;
     });
     private static async Task TransactionAsync(IServiceProvider services, Func<IServiceProvider, CancellationToken, Task> work)
     {

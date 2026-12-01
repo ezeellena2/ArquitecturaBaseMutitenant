@@ -35,7 +35,7 @@ internal sealed class WhatsAppInboundProcessor(WhatsAppInboundSignal signal, ISe
         _hasMorePending = !ct.IsCancellationRequested;
         return totalProcessed;
     }
-    private async Task<(int Claimed, int Processed)> ProcessBatchAsync(CancellationToken ct)
+    internal async Task<(int Claimed, int Processed)> ProcessBatchAsync(CancellationToken ct)
     {
         var claimed = 0;
         var processed = 0;

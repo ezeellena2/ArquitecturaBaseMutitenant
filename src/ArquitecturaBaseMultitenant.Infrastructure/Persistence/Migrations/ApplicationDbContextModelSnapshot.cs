@@ -5081,6 +5081,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Direction", "NextAttemptAtUtc", "LeaseUntilUtc", "ReceivedAtUtc");
 
+                    b.HasIndex("NextAttemptAtUtc", "ReceivedAtUtc", "OccurredAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppMessages_PendingConversation")
+                        .HasFilter("\"ProcessedAtUtc\" IS NULL AND \"NextAttemptAtUtc\" IS NOT NULL AND \"EventType\" IN ('inbound', 'echo')");
+
                     b.ToTable("WhatsAppMessages", "identity");
                 });
 
