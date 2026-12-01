@@ -75,8 +75,9 @@ public sealed class PlatformFactorSecretsTests
         Assert.Equal(hash, secrets.HashRecoveryCode(userId, codes[0]));
         Assert.NotEqual(hash, secrets.HashRecoveryCode(Guid.NewGuid(), codes[0]));
         Assert.NotEqual(hash, Create(key: 7).HashRecoveryCode(userId, codes[0]));
-        // La clave de recuperación es independiente de Authentication:LoginCode:HashKey al emitir.
-        Assert.NotEqual(hash, Create(key: 7, loginCodeKey: 1).HashRecoveryCode(userId, codes[0]));
+        // La clave de recuperación es independiente de Authentication:LoginCode:HashKey al emitir: con la misma clave de
+        // recuperación y otra de los códigos de ingreso, el hash no cambia.
+        Assert.Equal(hash, Create(loginCodeKey: 7).HashRecoveryCode(userId, codes[0]));
 
         var challengeId = Guid.NewGuid();
         var protectedCodes = secrets.ProtectRecoveryCodes(challengeId, codes);
