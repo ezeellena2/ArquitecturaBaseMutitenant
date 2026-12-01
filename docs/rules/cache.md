@@ -37,6 +37,7 @@
 - Cachear entidades, datos personales o una clave privada leída desde otra organización.
 - Guardar la falla de un proveedor externo: si la carga puede devolver la falla de un tercero (un padrón caído, por ejemplo), ese resultado no se guarda y el próximo pedido vuelve a probar.
 - Leer las generaciones con el contexto de quien llama: vería lo que todavía no se confirmó.
+- Leer de una caché nueva en el mismo despliegue que suma a `CacheTags.Changed` la etiqueta que la invalida, si sus datos los escribe una tabla que ya existía: la versión con la que convive guarda sin avanzarla, y la nueva sirve lo viejo hasta que la entrada vence (KAN-288). El avance va un despliegue antes que la lectura cacheada ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)).
 - Filtrar lo que se guarda en una entrada por el catálogo que conoce esta versión: en cada despliegue la comparte la versión con la que convive ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)), que perdería lo que solo ella conoce hasta que la entrada venza. Se guarda lo leído y cada versión filtra al usarlo, como `RolePermissionCache` y `PermissionService` con los permisos.
 
 ## Copiá de
