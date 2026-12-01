@@ -493,6 +493,39 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_take_that_waited_for_the_person_to_lose_access_does_not_keep_the_chat()
+    {
+        // KAN-82 (revisión del #32): «Tomar» pasa la autorización con lo de antes y espera el lock de la persona mientras la
+        // organización la suspende; cuando sigue, mira con lo confirmado y ya no puede atender la bandeja: no se queda el chat.
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<Member>()
+            .Any(entry => entry.Entity.Status == MemberStatus.Inactive));
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithWebHostBuilder(hold.Install);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var roleId = await CreateOrgRoleAsync(owner, "Atención clientes", Permissions.WhatsApp.Customers);
+        var agent = await AgentWithRolesAsync(host, tenant, roleId);
+        using var agentClient = agent.Client;
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, customer, "Hola", Ct);
+        var chatId = Id(Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer));
+        var version = (await JsonAsync(await owner.GetAsync($"/api/users/{agent.MemberId}", Ct))).GetProperty("version").GetUInt32();
+
+        var (deactivated, taken) = await hold.RaceAsync(host.Services,
+            () => owner.PutAsJsonAsync($"/api/users/{agent.MemberId}/status", new { isActive = false, version }, Ct),
+            () => agentClient.PostAsync($"{Customers}/conversations/{chatId}/take", null, Ct), Ct);
+
+        Assert.True(hold.SecondWaited, "Taking a chat did not wait for the change that takes the person's lock.");
+        using (var response = await deactivated) Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using (var response = await taken) Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var row = Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("assignee").ValueKind);
+    }
+
+    [Fact]
     public async Task Transfer_rejects_a_member_without_the_inbox_permission_and_accepts_one_with_it()
     {
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());

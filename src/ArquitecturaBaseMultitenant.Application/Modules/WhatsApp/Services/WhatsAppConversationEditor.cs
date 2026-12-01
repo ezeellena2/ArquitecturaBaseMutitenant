@@ -151,14 +151,18 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
     }
 
     /// <summary>
-    /// La conversación con su lock para tomarla (responder o mandar una plantilla también la toman). En la organización, antes
-    /// el lock de quien la toma, el mismo que toman «Transferir», la pérdida de acceso y el suelte de una cuenta suspendida
-    /// (KAN-82), y en el mismo orden (la persona, después la conversación): así un suelte en curso termina antes de que la
-    /// persona tome otra, y no le saca lo que tomó recién reactivada.
+    /// La conversación con su lock para tomarla (responder o mandar una plantilla también la toman). Antes, el lock de quien la
+    /// toma, el mismo que toman «Transferir», la pérdida de acceso y el suelte de una cuenta suspendida (KAN-82), y en el mismo
+    /// orden (la persona, después la conversación): en la organización, el de esa persona; en Plataforma, el global de los
+    /// operadores. Bajo ese lock vuelve a mirar, con lo confirmado, si todavía puede atender la bandeja (cuenta activa y
+    /// permiso): un pedido que pasó la autorización antes de una suspensión o de perder el permiso no se queda con el chat
+    /// que se acaba de soltar. Para quien ya no puede atenderla, la conversación no existe (404, como el resto de la bandeja).
     /// </summary>
     private async Task<WhatsAppChatBase?> GetForTakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct)
     {
         if (inbox is not null) await chats.LockAssigneesAsync([Me], ct);
+        else await platformChats.LockOperatorsAsync(ct);
+        if (!await attendance.CanAttendAsync(Me, inbox, ct)) return null;
         return await GetForUpdateAsync(inbox, id, null, ct);
     }
 
