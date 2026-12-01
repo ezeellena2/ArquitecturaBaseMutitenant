@@ -5,6 +5,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -427,6 +428,17 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
         using (var reply = await WhatsAppAttentionJourney.PostAsync(agent1.Client, $"{Customers}/conversations/{chatId}/messages",
             new { text = "Ya te atiendo" }, Ct))
             Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+
+        // Un suelte que llega tarde, con la cuenta activa (por ejemplo, reactivada mientras se soltaban sus otras
+        // organizaciones), no le saca el chat (KAN-82).
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+            var released = await scope.ServiceProvider.GetRequiredService<IWhatsAppAccountSuspensionService>()
+                .ReleaseTakenChatsAsync(agent1.UserId, Ct);
+            Assert.True(released.IsSuccess);
+        }
+        await AssertTakenByAsync(owner, Customers, chatId, agent1.MemberId, salesTeamId);
 
         // Plataforma suspende la cuenta global del miembro: su chat en la organización vuelve a «Sin tomar» en su equipo.
         using (var suspended = await PlatformJourney.PostAsync(platform, $"/api/platform/accounts/{agent1.UserId:D}/suspend",
