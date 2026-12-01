@@ -41,6 +41,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppBroadcastPacingTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static int _nextNumberRange = 99;
 
     [Fact]
     public async Task Enqueue_spaces_standard_at_80_and_coexistence_at_20_per_second_and_continues_tail()
@@ -356,7 +357,8 @@ public sealed class WhatsAppBroadcastPacingTests
                 WhatsAppAudienceKind.AllAccepting, null, null, customerCount + unsubscribedCount, new Money(1m, usd));
             context.Set<WhatsAppBroadcast>().Add(broadcast);
 
-            var offset = Random.Shared.Next(100, 899);
+            // Cada llamada usa su propio rango: dos difusiones de la misma organización no repiten números ((TenantId, WaId) es único).
+            var offset = Interlocked.Increment(ref _nextNumberRange);
             for (var i = 0; i < customerCount + unsubscribedCount; i++)
             {
                 var phone = PhoneNumber.Create($"+54911{offset:D3}{i + 1:D5}").Value;

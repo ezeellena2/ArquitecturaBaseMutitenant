@@ -16,6 +16,7 @@ public sealed partial class BuildConfigurationTests
             ["checkout"] = ("11bd71901bbe5b1630ceea73d27597364c9af683", "v4.2.2"),
             ["setup-dotnet"] = ("67a3573c9a986a3f9c594539f4ab511d57bb3ce9", "v4.3.1"),
             ["setup-node"] = ("49933ea5288caeca8642d1e84afbd3f7d6820020", "v4.4.0"),
+            ["upload-artifact"] = ("ea165f8d65b6e75b540449e92b4886f43607fa02", "v4.6.2"),
         };
 
     [Fact]
@@ -42,7 +43,21 @@ public sealed partial class BuildConfigurationTests
         var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
 
         Assert.Contains("dotnet test --solution ArquitecturaBaseMultitenant.slnx", workflow, StringComparison.Ordinal);
-        AssertActionPins(workflow, ["checkout", "setup-dotnet", "setup-node"]);
+        AssertActionPins(workflow, ["checkout", "setup-dotnet", "setup-node", "upload-artifact"]);
+    }
+
+    /// <summary>
+    /// Un test colgado dejaba la corrida esperando las 6 horas que da GitHub sin decir cuál era (1/12): el job tiene su
+    /// tope y el hangdump corta a los 10 minutos sin avance y deja la lista de los que seguían corriendo.
+    /// </summary>
+    [Fact]
+    public void Backend_ci_cuts_a_hung_run_and_names_the_hung_tests()
+    {
+        var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
+
+        Assert.Matches(@"(?m)^    timeout-minutes: \d+\r?$", workflow);
+        Assert.Contains("--hangdump --hangdump-timeout", workflow, StringComparison.Ordinal);
+        Assert.Contains("*_hang.log", workflow, StringComparison.Ordinal);
     }
 
     [Fact]
