@@ -209,6 +209,39 @@ public sealed class AssistantActionCatalogTests
         Assert.Equal(AssistantErrors.ActionNotAvailableCode, withoutTarget.Code);
     }
 
+    /// <summary>
+    /// KAN-177: lo que escribe el modelo entra limpio, como un pedido HTTP: un invisible como U+200B no pasa como un valor escrito
+    /// y falla recién al guardar. Un texto que queda vacío llega como "" (la fuente lo rechaza si es obligatorio) y no como null.
+    /// </summary>
+    [Fact]
+    public async Task A_proposal_reaches_the_source_with_its_texts_cleaned_like_an_http_request()
+    {
+        var source = new FakeSource(Invite, Option);
+        var tools = new AssistantActionTools(Catalog([Qualified(Invite), Qualified(Option)], out _, sources: [source]));
+        var invite = Json(new
+        {
+            action = Invite.Key,
+            values = new object[]
+            {
+                new { field = "email", value = " ana@example.com\uFEFF " },
+                new { field = "roles", value = new object[] { "Vende\u200Bdora", new { op = "remove", value = "\u200B" } } },
+            },
+        });
+        var option = Json(new { action = Option.Key, target = " Talles\u200B ", values = new object[] { new { field = "size", value = "M\u200B" } } });
+
+        var accepted = await tools.ProposeAsync(invite, new AssistantActionTurn([Invite.Key], FakeModel, false), Ct);
+        var fromTarget = await tools.ProposeAsync(option, new AssistantActionTurn([Option.Key], FakeModel, false), Ct);
+
+        Assert.Equal(AssistantActionToolData.Accepted, accepted.Outcome);
+        var written = accepted.Resolution!.Values.ToDictionary(value => value.Field, value => value.Written.GetRawText());
+        Assert.Equal("\"ana@example.com\"", written["email"]);
+        Assert.Equal("""["Vendedora",{"op":"remove","value":""}]""", written["roles"]);
+        Assert.Equal(AssistantActionToolData.Accepted, fromTarget.Outcome);
+        Assert.Equal("Talles", source.TargetRead);
+        Assert.Equal("Talles", fromTarget.WrittenTarget);
+        Assert.Equal("\"M\"", Assert.Single(fromTarget.Resolution!.Values).Written.GetRawText());
+    }
+
     [Fact]
     public void Action_tool_data_is_a_closed_projection_without_subjects()
     {

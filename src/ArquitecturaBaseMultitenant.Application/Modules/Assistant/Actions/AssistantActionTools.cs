@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -270,7 +271,7 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
         {
             var limit = property.Name switch { "action" or "area" or "field" => NameLength, "search" => TextLength, "target" => TargetLength, _ => 0 };
             if (limit == 0 || property.Value.ValueKind != JsonValueKind.String || values.ContainsKey(property.Name)) return false;
-            var text = property.Value.GetString()!.Trim();
+            var text = TextNormalizer.Clean(property.Value.GetString()) ?? string.Empty;
             if (text.Length == 0 || text.Length > limit) return false;
             values[property.Name] = text;
         }
@@ -295,7 +296,7 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
                     action = property.Value.GetString()!.Trim();
                     break;
                 case "target" when target is null && property.Value.ValueKind is JsonValueKind.String or JsonValueKind.Null:
-                    target = property.Value.ValueKind == JsonValueKind.Null ? null : property.Value.GetString()!.Trim();
+                    target = property.Value.ValueKind == JsonValueKind.Null ? null : TextNormalizer.Clean(property.Value.GetString()) ?? string.Empty;
                     break;
                 case "values" when values is null && property.Value.ValueKind == JsonValueKind.Array
                     && property.Value.GetArrayLength() <= AssistantTechnicalLimits.MaxProposalFields:
@@ -307,7 +308,9 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
                             || !item.TryGetProperty("value", out var value)) return false;
                         var name = field.GetString()!.Trim();
                         if (name.Length == 0 || name.Length > NameLength) return false;
-                        values.Add(new(name, value.Clone()));
+                        // Lo que escribió el modelo se limpia al entrar, como un pedido HTTP (KAN-177): un invisible que el PUT
+                        // limpia no pasa como un valor escrito al validar la propuesta.
+                        values.Add(new(name, TextNormalizer.CleanJson(value)));
                     }
                     break;
                 default:
