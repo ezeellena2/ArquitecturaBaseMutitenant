@@ -398,6 +398,54 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Suspending_a_global_account_releases_its_taken_organization_chats_for_next_inbound_and_colleague()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        var salesTeamId = await CreateTeamAsync(owner, "Ventas", "Customers");
+        var roleId = await CreateOrgRoleAsync(owner, "Atención clientes", Permissions.WhatsApp.Customers);
+        var agent1 = await AgentWithRolesAsync(host, tenant, roleId);
+        var agent2 = await AgentWithRolesAsync(host, tenant, roleId);
+        using var _1 = agent1.Client;
+        using var _2 = agent2.Client;
+
+        using var platform = WhatsAppAttentionJourney.Client(host);
+        var platformOperator = await AccountJourney.RegisterAsync(host, platform, Ct);
+        await PlatformOperators.GrantAsync(host.Services, platformOperator.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, customer, "Hola", Ct);
+        var chat = Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer);
+        var chatId = await AssignAndTakeAsync(owner, agent1.Client, Customers, chat, salesTeamId);
+        using (var reply = await WhatsAppAttentionJourney.PostAsync(agent1.Client, $"{Customers}/conversations/{chatId}/messages",
+            new { text = "Ya te atiendo" }, Ct))
+            Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+
+        // Plataforma suspende la cuenta global del miembro: su chat en la organización vuelve a «Sin tomar» en su equipo.
+        using (var suspended = await PlatformJourney.PostAsync(platform, $"/api/platform/accounts/{agent1.UserId:D}/suspend",
+            new { reason = "Suspensión global de cuenta" }, Ct))
+            Assert.Equal(HttpStatusCode.NoContent, suspended.StatusCode);
+
+        await AssertUntakenInTeamAsync(owner, Customers, chatId, salesTeamId);
+        Assert.Null(await OrganizationWaitingSinceAsync(host, tenant, chatId));
+
+        // El próximo mensaje entrante vuelve a marcar WaitingSinceUtc y permite que un compañero lo tome.
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, customer, "Sigo acá", Ct);
+        Assert.NotNull(await OrganizationWaitingSinceAsync(host, tenant, chatId));
+
+        using var takenByColleague = await agent2.Client.PostAsync($"{Customers}/conversations/{chatId}/take", null, Ct);
+        Assert.Equal(HttpStatusCode.OK, takenByColleague.StatusCode);
+        await AssertTakenByAsync(owner, Customers, chatId, agent2.MemberId, salesTeamId);
+    }
+
+    [Fact]
     public async Task Transfer_rejects_a_member_without_the_inbox_permission_and_accepts_one_with_it()
     {
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
@@ -650,6 +698,14 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
         using var updated = await owner.PutAsJsonAsync($"/api/organization/whatsapp/contacts/{Id(contact)}",
             new { name = "Cliente", tags = Array.Empty<string>(), consent = "Accepted", version = contact.GetProperty("version").GetUInt32() }, Ct);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+    }
+
+    private static async Task<DateTime?> OrganizationWaitingSinceAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid chatId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChat>().AsNoTracking()
+            .SingleAsync(chat => chat.Id == chatId, Ct)).WaitingSinceUtc;
     }
 
     private static async Task<DateTime?> LastConversationAtAsync(WebApplicationFactory<Program> host, Guid tenantId, string phone)

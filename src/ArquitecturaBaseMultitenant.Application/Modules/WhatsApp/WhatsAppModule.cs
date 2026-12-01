@@ -41,6 +41,8 @@ public static class WhatsAppModule
         services.AddScoped<IOutboxDeliveryObserver, WhatsAppDeliveryObserver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity.IPhoneLinkObserver, WhatsAppPhoneLinkObserver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization.IMemberAccessObserver, WhatsAppMemberAccessObserver>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform.IPlatformOperatorAccessObserver, PlatformWhatsAppOperatorAccessObserver>();
+        services.AddScoped<IWhatsAppAccountSuspensionService, WhatsAppAccountSuspensionService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, WhatsAppAccountDeletionParticipant>();
         services.AddSingleton<IErrorTextSource, WhatsAppErrorTextSource>();
         services.AddSingleton<IAuditTextSource, WhatsAppAuditTextSource>();

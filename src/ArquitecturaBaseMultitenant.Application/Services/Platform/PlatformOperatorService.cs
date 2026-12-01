@@ -31,6 +31,7 @@ internal sealed class PlatformOperatorService(
     IUserRepository users,
     IPlatformFactorRepository factors,
     ISignInService sessions,
+    PlatformAccessNotifier access,
     PlatformAuditWriter audit,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
@@ -63,6 +64,9 @@ internal sealed class PlatformOperatorService(
                 if (delegated.IsFailure) return delegated.Error;
                 var changed = assignment.Value.ChangePermissions(granted);
                 if (changed.IsFailure) return changed.Error;
+                // KAN-82: si perdió algún permiso, lo que tenía tomado y ya no puede atender queda libre en esta transacción.
+                if (before.Except(granted, StringComparer.Ordinal).Any())
+                    await access.OperatorAccessChangedAsync(accountId, granted, work);
                 audit.RecordOperator(accountId, SecurityEventType.PlatformOperatorPermissionsChanged, request.Reason!,
                     PlatformOperatorChanges.Between(before, granted));
                 return assignment.Value;
@@ -91,6 +95,7 @@ internal sealed class PlatformOperatorService(
                 await factors.RevokeSessionsAsync(accountId, nowUtc, work);
                 assignments.Remove(assignment.Value);
                 await users.SetPlatformOperatorAsync(accountId, false, work);
+                await access.OperatorAccessChangedAsync(accountId, [], work);
                 await sessions.RevokeSessionsAsync(accountId, work);
                 audit.RecordOperator(accountId, SecurityEventType.PlatformOperatorRemoved, request.Reason!,
                     PlatformOperatorChanges.Between(before, []));
