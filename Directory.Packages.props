@@ -28,6 +28,8 @@
 
   <ItemGroup Label="Tests">
     <PackageVersion Include="xunit.v3" Version="4.0.1" />
+    <!-- El CI corre los tests con la opción hangdump: si uno se cuelga, el log dice cuál. Misma versión que la Microsoft.Testing.Platform de xunit.v3. -->
+    <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.4.0" />
     <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
     <PackageVersion Include="Mono.Cecil" Version="0.11.3" />
     <!-- DuplicateCodeTests lee el C# de src/; la misma versión que ya trae Microsoft.EntityFrameworkCore.Design. -->
