@@ -25,6 +25,9 @@ internal sealed class CommitHold(Func<DbContext, bool> holds) : DbTransactionInt
     private int _state;
     private int _firstProcessId;
 
+    /// <summary>Si el segundo actor quedó esperando algo que tenía la transacción retenida del primero.</summary>
+    internal bool SecondWaited { get; private set; }
+
     /// <summary>Suma este interceptor al contexto de la app del host.</summary>
     public void Install(IWebHostBuilder builder) => builder.ConfigureTestServices(services =>
         services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(this)));
@@ -55,8 +58,15 @@ internal sealed class CommitHold(Func<DbContext, bool> holds) : DbTransactionInt
         Assert.True(_held.Task.IsCompleted, "The first actor never reached its commit.");
         var two = second();
         var waited = Stopwatch.StartNew();
-        while (!two.IsCompleted && waited.Elapsed < Patience && !await BlockedByFirstAsync(services, Volatile.Read(ref _firstProcessId), ct))
+        while (!two.IsCompleted && waited.Elapsed < Patience)
+        {
+            if (await BlockedByFirstAsync(services, Volatile.Read(ref _firstProcessId), ct))
+            {
+                SecondWaited = true;
+                break;
+            }
             await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+        }
         _released.TrySetResult();
         await Task.WhenAll(one, two).ContinueWith(_ => { }, ct, TaskContinuationOptions.None, TaskScheduler.Default).WaitAsync(Patience, ct);
         return (one, two);

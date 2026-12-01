@@ -20,7 +20,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
     WhatsAppConversationLinkWriter links, WhatsAppAttendancePolicy attendance, ICurrentUser user, TimeProvider clock)
 {
     internal async Task<Result> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
-        await GetForUpdateAsync(inbox, id, null, ct) is { } chat
+        await GetForTakeAsync(inbox, id, ct) is { } chat
             ? await TakeAsync(chat, ct)
             : Result.Failure(WhatsAppErrors.ConversationNotFound);
 
@@ -28,7 +28,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         CancellationToken ct)
     {
         var text = request.Text!.Trim();
-        if (await GetForUpdateAsync(inbox, id, null, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
+        if (await GetForTakeAsync(inbox, id, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
         var taken = await TakeAsync(chat, ct);
         if (taken.IsFailure) return taken.Error;
         var issued = await replies.IssueAsync(chat, text, ct);
@@ -97,7 +97,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         SendWhatsAppTemplateRequest request, CancellationToken ct)
     {
         var variables = request.Variables?.Select(value => value.Trim()).ToList() ?? [];
-        if (await GetForUpdateAsync(inbox, id, null, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
+        if (await GetForTakeAsync(inbox, id, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
         var taken = await TakeAsync(chat, ct);
         if (taken.IsFailure) return taken.Error;
         var issued = await replies.IssueTemplateAsync(chat, inbox is null, request.TemplateId!.Value, variables, ct);
@@ -148,6 +148,18 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         platformChats.Add(platformMessage);
         chat.RecordOutbound(nowUtc, text);
         return platformMessage;
+    }
+
+    /// <summary>
+    /// La conversación con su lock para tomarla (responder o mandar una plantilla también la toman). En la organización, antes
+    /// el lock de quien la toma, el mismo que toman «Transferir», la pérdida de acceso y el suelte de una cuenta suspendida
+    /// (KAN-82), y en el mismo orden (la persona, después la conversación): así un suelte en curso termina antes de que la
+    /// persona tome otra, y no le saca lo que tomó recién reactivada.
+    /// </summary>
+    private async Task<WhatsAppChatBase?> GetForTakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct)
+    {
+        if (inbox is not null) await chats.LockAssigneesAsync([Me], ct);
+        return await GetForUpdateAsync(inbox, id, null, ct);
     }
 
     private async Task<WhatsAppChatBase?> GetForUpdateAsync(WhatsAppInbox? inbox, Guid id, uint? expectedVersion, CancellationToken ct) =>

@@ -458,6 +458,41 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Taking_a_chat_waits_for_a_suspension_release_in_progress_for_that_person()
+    {
+        // KAN-82 (revisión del #32): el suelte de una cuenta suspendida toma el lock de la persona, relee su estado y suelta lo
+        // que tiene; tomar un chat (o responder, que lo toma) pide ese mismo lock antes que el del chat, así una cuenta recién
+        // reactivada no pierde lo que toma mientras el suelte todavía corre.
+        DbContext? release = null;
+        var hold = new CommitHold(context => ReferenceEquals(context, release));
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithWebHostBuilder(hold.Install);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var roleId = await CreateOrgRoleAsync(owner, "Atención clientes", Permissions.WhatsApp.Customers);
+        var agent = await AgentWithRolesAsync(host, tenant, roleId);
+        using var agentClient = agent.Client;
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, customer, "Hola", Ct);
+        var chatId = Id(Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+        release = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var releases = scope.ServiceProvider.GetRequiredService<IWhatsAppAccountSuspensionService>();
+        var (released, taken) = await hold.RaceAsync<object>(host.Services,
+            async () => await releases.ReleaseTakenChatsAsync(agent.UserId, Ct),
+            async () => await agentClient.PostAsync($"{Customers}/conversations/{chatId}/take", null, Ct), Ct);
+
+        Assert.True(hold.SecondWaited, "Taking a chat did not wait for the release that holds the person's lock.");
+        Assert.True(((Result)await released).IsSuccess);
+        using (var response = (HttpResponseMessage)await taken) Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Transfer_rejects_a_member_without_the_inbox_permission_and_accepts_one_with_it()
     {
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
