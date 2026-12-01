@@ -1,6 +1,15 @@
 name: Compilar y probar
 
-on: [push, pull_request]
+# Una corrida por cambio: cada PR corre en `pull_request` y main en `push`. Antes corría dos veces por push de un PR.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Un push nuevo a un PR corta la corrida vieja de ese PR; en main cada commit tiene su grupo y se verifica entero.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -8,8 +17,8 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    # Una corrida normal tarda unos 20 minutos: un test colgado corta el CI acá y no a las 6 horas de GitHub.
-    timeout-minutes: 60
+    # Una corrida sana tarda unos 25 minutos. Un cuelgue se corta acá, no a las 6 horas que da GitHub.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -59,6 +68,19 @@ jobs:
           test -f docs/contracts/assistant-actions.json
           git diff --exit-code -- docs/contracts/assistant-actions.json
 
+      # Si ningún test avanza en 10 minutos, el hangdump corta la corrida y deja la lista de los que seguían corriendo.
       - name: Probar
-        timeout-minutes: 40
-        run: dotnet test --solution ArquitecturaBaseMultitenant.slnx --configuration Release --no-build
+        run: dotnet test --solution ArquitecturaBaseMultitenant.slnx --configuration Release --no-build --hangdump --hangdump-timeout 10m --hangdump-type Mini
+
+      - name: Mostrar los tests colgados
+        if: failure()
+        run: find . -name '*_hang.log' -print -exec cat {} \;
+
+      - name: Guardar el volcado de un cuelgue
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: volcado-del-cuelgue
+          path: '**/*_hang.dmp'
+          if-no-files-found: ignore
+          retention-days: 7
