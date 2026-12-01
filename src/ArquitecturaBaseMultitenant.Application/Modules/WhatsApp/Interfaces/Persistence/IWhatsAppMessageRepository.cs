@@ -13,8 +13,12 @@ public interface IWhatsAppMessageRepository
     Task<WhatsAppInboundHint?> GetProcessingHintAsync(Guid messageId, CancellationToken ct);
     Task<WhatsAppMessage?> GetForUpdateAsync(Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppMessage>> ListPendingAsync(DateTime nowUtc, int limit, CancellationToken ct);
-    /// <summary>Hasta <paramref name="limit"/> filas con llegada anterior o igual a <paramref name="receivedBeforeOrAtUtc"/>, las más viejas primero.</summary>
-    Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit, CancellationToken ct);
+    /// <summary>
+    /// Hasta <paramref name="limit"/> filas con llegada anterior o igual a <paramref name="receivedBeforeOrAtUtc"/>, las más viejas
+    /// primero, sin las de <paramref name="excludedIds"/>.
+    /// </summary>
+    Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit, IReadOnlyCollection<Guid> excludedIds,
+        CancellationToken ct);
     /// <summary>Reclama bajo lock (<c>FOR UPDATE SKIP LOCKED</c>) las filas de <paramref name="ids"/> que siguen vencidas.</summary>
     Task<IReadOnlyList<WhatsAppExpiredMessage>> LockExpiredByIdsAsync(IReadOnlyCollection<Guid> ids, DateTime receivedBeforeOrAtUtc, CancellationToken ct);
     /// <summary>Borra físicamente las filas bloqueadas del lote y devuelve cuántas eliminó.</summary>

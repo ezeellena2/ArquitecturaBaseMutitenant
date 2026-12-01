@@ -32,14 +32,14 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
         messages.Add(message);
         if (await platformChats.GetOutboundAsync(messageId, cancellationToken) is { } platformChat)
         {
-            var chatStatus = WhatsAppDeliveryMapping.ToChatStatus(message.Status);
+            var chatStatus = WhatsAppDeliveryStatusPolicy.ToChatStatus(message.Status);
             var failureReason = chatStatus == WhatsAppChatMessageStatus.Failed ? WhatsAppSendFailures.Rejected : null;
             platformChat.ConsolidateOutbox(chatStatus, receipt.ProviderMessageId, failureReason);
         }
         if (message.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read
             && await channels.GetActiveAsync(receipt.ProviderScope, cancellationToken) is { OrganizationId: not null } channel)
         {
-            var eventType = WhatsAppDeliveryMapping.ToQueuedEventType(message.Status);
+            var eventType = WhatsAppDeliveryStatusPolicy.ToQueuedEventType(message.Status);
             if (!await messages.ExistsDeliveryEventAsync(messageId, eventType, cancellationToken))
             {
                 messages.Add(WhatsAppMessage.DeliveryStatus(receipt.ProviderScope, receipt.ProviderMessageId, messageId, channel.Id,

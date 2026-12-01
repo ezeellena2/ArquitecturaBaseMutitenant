@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -6,24 +8,40 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Purga física diaria de los mensajes terminados del outbox vencidos (30 días), consolidando antes su estado en cada
-/// organización con <see cref="TenantJobRunner"/> y en Plataforma (KAN-63).
+/// organización con <see cref="TenantJobRunner"/> y en Plataforma (KAN-63). Corre una vez por día entre todas las copias
+/// (<see cref="ExclusiveCycle"/>). Una organización que no puede consolidar retiene solo sus filas, por el resto de la vuelta,
+/// y el lote siguiente sigue sin ellas.
 /// </summary>
 internal sealed partial class OutboxRetentionWorker(
     IServiceScopeFactory scopeFactory,
     TenantJobRunner runner,
+    IExclusiveSlots slots,
     TimeProvider timeProvider,
-    ILogger<OutboxRetentionWorker> logger) : PeriodicWorker(TimeSpan.FromDays(1), timeProvider, logger)
+    ILogger<OutboxRetentionWorker> logger) : PeriodicWorker(Period, timeProvider, logger)
 {
+    private static readonly TimeSpan Period = TimeSpan.FromDays(1);
+    private readonly ExclusiveCycle _cycle = new(slots, "outbox-retention", 0x4F55_5442_5852_4554UL, Period, timeProvider);
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        await _cycle.ReleaseAsync();
+    }
+
+    internal Task<bool> RunCycleAsync(CancellationToken ct) => _cycle.TryRunAsync(RunOnceAsync, ct);
+
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
         var removed = 0;
+        var failedOrganizations = new HashSet<Guid>();
+        var retained = new HashSet<Guid>();
         while (!ct.IsCancellationRequested)
         {
             OutboxRetentionPlan plan;
             await using (var planScope = scopeFactory.CreateAsyncScope())
             {
                 var result = await planScope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
-                    .PlanExpiredBatchAsync(ct);
+                    .PlanExpiredBatchAsync(retained, ct);
                 if (result.IsFailure)
                 {
                     LogFailed(Logger, result.Error.Code);
@@ -33,12 +51,10 @@ internal sealed partial class OutboxRetentionWorker(
             }
             if (plan.Items.Count == 0) break;
 
-            var failedOrganizations = await ConsolidateOrganizationsAsync(plan, ct);
-            Guid[] eligibleIds = [.. plan.Items
-                .Where(item => !(item.TenantId is { } orgId && failedOrganizations.Contains(orgId))
-                    && !(failedOrganizations.Count > 0 && item.TenantId is null && item.Channel == "whatsapp"))
-                .Select(item => item.Id)];
-            if (eligibleIds.Length == 0) break;
+            await ConsolidateOrganizationsAsync(plan, failedOrganizations, retained, ct);
+            Guid[] eligibleIds = [.. plan.Items.Select(item => item.Id).Where(id => !retained.Contains(id))];
+            // Todo el lote quedó retenido: el plan siguiente ya no lo trae.
+            if (eligibleIds.Length == 0) continue;
 
             await using var purgeScope = scopeFactory.CreateAsyncScope();
             var purged = await purgeScope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
@@ -55,30 +71,42 @@ internal sealed partial class OutboxRetentionWorker(
         return removed;
     }
 
-    private async Task<HashSet<Guid>> ConsolidateOrganizationsAsync(OutboxRetentionPlan plan, CancellationToken ct)
+    /// <summary>Consolida cada organización del lote; las filas de una que falla, o que ya falló en la vuelta, quedan retenidas.</summary>
+    private async Task ConsolidateOrganizationsAsync(OutboxRetentionPlan plan, HashSet<Guid> failedOrganizations, HashSet<Guid> retained,
+        CancellationToken ct)
     {
-        var failed = new HashSet<Guid>();
-        foreach (var organizationId in plan.OrganizationIds)
+        foreach (var organization in plan.Organizations)
         {
-            try
-            {
-                await runner.RunForTenantAsync(organizationId, async (services, token) =>
-                {
-                    var result = await services.GetRequiredService<IOutboxRetentionService>()
-                        .ConsolidateOrganizationBatchAsync(organizationId, plan.Items, token);
-                    if (result.IsFailure) throw new InvalidOperationException(result.Error.Code);
-                }, ct);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
-            {
-                failed.Add(organizationId);
-                LogOrganizationConsolidationFailed(Logger, exception.GetType().Name);
-            }
+            if (!failedOrganizations.Contains(organization.OrganizationId) && await TryConsolidateAsync(organization, plan.Items, ct))
+                continue;
+            failedOrganizations.Add(organization.OrganizationId);
+            retained.UnionWith(organization.ItemIds);
         }
-        return failed;
     }
 
-    protected override Task RunIterationAsync(CancellationToken ct) => RunOnceAsync(ct);
+    private async Task<bool> TryConsolidateAsync(OutboxRetentionOrganization organization, IReadOnlyList<OutboxRetentionItem> batch,
+        CancellationToken ct)
+    {
+        var itemIds = organization.ItemIds.ToHashSet();
+        OutboxRetentionItem[] items = [.. batch.Where(item => itemIds.Contains(item.Id))];
+        try
+        {
+            await runner.RunForTenantAsync(organization.OrganizationId, async (services, token) =>
+            {
+                var result = await services.GetRequiredService<IOutboxRetentionService>()
+                    .ConsolidateOrganizationBatchAsync(organization.OrganizationId, items, token);
+                if (result.IsFailure) throw new InvalidOperationException(result.Error.Code);
+            }, ct);
+            return true;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            LogOrganizationConsolidationFailed(Logger, exception.GetType().Name);
+            return false;
+        }
+    }
+
+    protected override Task RunIterationAsync(CancellationToken ct) => RunCycleAsync(ct);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Outbox retention removed {Count} expired messages")]
     private static partial void LogRemoved(ILogger logger, int count);

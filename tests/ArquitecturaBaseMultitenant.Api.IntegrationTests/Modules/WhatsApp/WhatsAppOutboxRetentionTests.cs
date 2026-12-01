@@ -3,6 +3,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -218,6 +219,109 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         Assert.Equal(1, summary.GetProperty("uncertain").GetInt32());
         Assert.Equal(1, summary.GetProperty("replied").GetInt32());
         Assert.Equal(1, summary.GetProperty("unsubscribed").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_whatsapp_row_without_organization_nor_acceptance_is_from_platform_and_does_not_sweep_every_organization()
+    {
+        await fixture.Factory.Services.SeedDatabaseAsync(Ct);
+        await using var host = WhatsAppAttentionJourney.Host(fixture.Factory, new FakeGraph());
+        var organizations = new List<Guid>();
+        for (var index = 0; index < 3; index++)
+        {
+            using var client = WhatsAppAttentionJourney.Client(host);
+            var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(fixture.Factory, host, client, Ct);
+            using (var connected = await WhatsAppAttentionJourney.ConnectAsync(client, WhatsAppAttentionJourney.NewNumberId(), Ct))
+                Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+            organizations.Add(tenantId);
+        }
+
+        // Un código vencido, rechazado o incierto: sin organización (desde KAN-113, la de una organización la lleva) y sin
+        // «accepted» que lo ubique. Es el más viejo, así entra en el primer lote.
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var unscoped = OutboxMessage.Enqueue("whatsapp", "expired-code", nowUtc.AddDays(-4000));
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(unscoped);
+            return Task.CompletedTask;
+        }, Ct);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+                UPDATE platform."OutboxMessages"
+                SET "Status" = 'Failed', "NextAttemptAtUtc" = NULL, "LastErrorCode" = {WhatsAppSendFailures.Rejected}, "LeaseId" = NULL
+                WHERE "Id" = {unscoped.Id}
+                """, Ct);
+        }
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var plan = await scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PlanExpiredBatchAsync([], Ct);
+            Assert.True(plan.IsSuccess);
+            var item = Assert.Single(plan.Value.Items, row => row.Id == unscoped.Id);
+            Assert.DoesNotContain(plan.Value.Organizations, organization => organization.ItemIds.Contains(unscoped.Id));
+            Assert.Empty(plan.Value.Organizations.Select(organization => organization.OrganizationId).Intersect(organizations));
+            // Con esa fila sola, el participante de WhatsApp no nombra ninguna organización: la consolida solo lo global.
+            var participant = Assert.Single(scope.ServiceProvider.GetServices<IOutboxRetentionParticipant>());
+            Assert.Empty(await participant.ResolveOrganizationsAsync([item], Ct));
+        }
+
+        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
+        await worker.RunOnceAsync(Ct);
+        await using var verify = host.Services.CreateAsyncScope();
+        Assert.False(await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
+            .AnyAsync(row => row.Id == unscoped.Id, Ct));
+    }
+
+    [Fact]
+    public async Task Live_delivery_webhooks_propagate_delivered_and_read_to_platform_chats()
+    {
+        // Base propia: el número de Plataforma es uno solo, y la primera prueba de la clase deja el suyo en la base compartida.
+        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await isolated.InitializeAsync();
+        await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph());
+        await host.Services.SeedDatabaseAsync(Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var numberId = WhatsAppAttentionJourney.NewNumberId();
+        var wamid = "wamid.live.platform." + Guid.NewGuid().ToString("N");
+
+        var channel = WhatsAppChannel.Connect(null, null, numberId, "waba-" + numberId,
+            PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, "Plataforma en vivo", false, true,
+            WhatsAppChannelSource.Configuration, WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc);
+        var outbox = OutboxMessage.Enqueue("whatsapp", "platform-live", nowUtc);
+        outbox.MarkSent(nowUtc);
+        var chat = PlatformWhatsAppChat.Create(channel.Id, PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, nowUtc);
+        var reply = PlatformWhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, null, null, "Hola", outbox.Id, null, nowUtc);
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ISecurityEventRepository>().Add(
+                SecurityEvent.ForPlatformSettings(AuditActorKind.System, Guid.Empty, "Test platform channel", nowUtc));
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(channel, chat, reply);
+            db.OutboxMessages.Add(outbox);
+            return Task.CompletedTask;
+        }, Ct);
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, ct) => services.GetServices<IOutboxDeliveryObserver>()
+            .Single(observer => observer.Key == "whatsapp")
+            .RecordAcceptedAsync(outbox.Id, OutboxDeliveryReceipt.Accepted(wamid, numberId, "Text"), nowUtc, ct), Ct);
+        Assert.Equal(WhatsAppChatMessageStatus.Sent, await StatusAsync());
+
+        // Lo del número de Plataforma se anota en la misma transacción del webhook, sin la cola de entrada.
+        foreach (var (status, expected) in new[] { ("delivered", WhatsAppChatMessageStatus.Delivered), ("read", WhatsAppChatMessageStatus.Read) })
+        {
+            using (var response = await WhatsAppAttentionJourney.WebhookAsync(anonymous,
+                WhatsAppAttentionJourney.Statuses(numberId, WhatsAppAttentionJourney.Status(wamid, status)), Ct))
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal(expected, await StatusAsync());
+        }
+
+        async Task<WhatsAppChatMessageStatus> StatusAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<PlatformWhatsAppChatMessage>().AsNoTracking()
+                .SingleAsync(message => message.Id == reply.Id, Ct)).Status;
+        }
     }
 
     [Fact]

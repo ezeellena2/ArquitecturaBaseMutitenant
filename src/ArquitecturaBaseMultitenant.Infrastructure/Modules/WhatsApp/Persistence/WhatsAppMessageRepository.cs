@@ -32,11 +32,13 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
             .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id).Take(limit).ToArrayAsync(ct);
     }
 
-    public async Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit,
+        IReadOnlyCollection<Guid> excludedIds, CancellationToken ct)
     {
+        var excluded = excludedIds.ToArray();
         return await context.Set<WhatsAppMessage>()
             .AsNoTracking()
-            .Where(value => value.ReceivedAtUtc <= receivedBeforeOrAtUtc)
+            .Where(value => value.ReceivedAtUtc <= receivedBeforeOrAtUtc && !excluded.Contains(value.Id))
             .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id)
             .Take(limit)
             .Select(value => new WhatsAppExpiredMessage(value.Id, value.OutboxMessageId, value.ChannelId, value.PhoneNumberId,

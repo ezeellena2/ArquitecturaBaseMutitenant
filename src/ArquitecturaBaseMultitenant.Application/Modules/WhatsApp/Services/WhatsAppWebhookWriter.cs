@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages, IPayloadProtector protector,
-    WhatsAppChannelUsageWriter usage, WhatsAppDeliveryFailureWriter failures, WhatsAppModulePolicy module,
+    WhatsAppChannelUsageWriter usage, WhatsAppDeliveryStatusWriter deliveryStatuses, WhatsAppModulePolicy module,
     WhatsAppWebhookContactWriter contactWriter, TimeProvider clock)
 {
     internal async Task<Result> WriteAsync(WhatsAppWebhookBatch received, CancellationToken ct)
@@ -131,7 +131,7 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
             ? WhatsAppSendFailures.ForWebhookError(status.ErrorCode)
             : null;
         if (channel.OrganizationId is null)
-            return failures.RecordPlatformStatusAsync(outboxMessageId, status.Status, status.Wamid, failureReason, ct);
+            return deliveryStatuses.RecordPlatformStatusAsync(outboxMessageId, status.Status, status.Wamid, failureReason, ct);
         var queued = status.Status == WhatsAppMessageStatus.Failed
             ? WhatsAppMessage.DeliveryFailure(status.PhoneNumberId, status.Wamid, outboxMessageId, channel.Id, failureReason!,
                 status.OccurredAtUtc, nowUtc)

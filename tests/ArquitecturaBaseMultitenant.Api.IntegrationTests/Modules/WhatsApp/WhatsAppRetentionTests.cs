@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -34,13 +36,13 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         {
             Assert.False(scope.ServiceProvider.GetRequiredService<IWhatsAppAvailability>().IsEnabled);
             var service = scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>();
-            var plan = await service.PlanExpiredMessagesAsync(Ct);
+            var plan = await service.PlanExpiredMessagesAsync([], Ct);
             Assert.True(plan.IsSuccess);
             Assert.Equal(100, plan.Value.MessageIds.Count);
             Assert.Equal(100, (await service.PurgeExpiredMessagesAsync(plan.Value.MessageIds, Ct)).Value);
         }
         using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
-            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
         Assert.True(await worker.RunOnceAsync(Ct) >= 107); Assert.Equal(0, await worker.RunOnceAsync(Ct));
         await using var read = host.Services.CreateAsyncScope(); var database = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var ids = messages.Select(value => value.Id).ToArray();
@@ -73,7 +75,7 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         { services.GetRequiredService<ApplicationDbContext>().AddRange(expired, recent); return Task.CompletedTask; }, Ct);
         using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
-            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<IExclusiveSlots>(),
             host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
         Assert.True(await worker.RunOnceAsync(Ct) >= 1);
         await using var read = host.Services.CreateAsyncScope();
@@ -165,7 +167,7 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         }
 
         using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
-            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<IExclusiveSlots>(),
             clock, NullLogger<RetentionWorker>.Instance);
         Assert.True(await worker.RunOnceAsync(Ct) >= 3);
 
@@ -183,6 +185,118 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         var savedRecipient = await readDb.Set<WhatsAppBroadcastRecipient>().AsNoTracking().SingleAsync(r => r.Id == broadcastRecipientId, Ct);
         Assert.Equal((WhatsAppChatMessageStatus.Read, "wamid-90-org"), (savedOrg.Status, savedOrg.Wamid));
         Assert.Equal(WhatsAppRecipientStatus.Delivered, savedRecipient.Status);
+    }
+
+    [Fact]
+    public async Task At_90_days_an_organization_that_cannot_consolidate_retains_only_its_messages_and_the_rest_are_deleted()
+    {
+        var gate = new ConsolidationGate();
+        await using var host = WhatsAppPrivacyFixture.Host(factory).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var original = services.Last(descriptor => descriptor.ServiceType == typeof(IWhatsAppMessageRetentionService));
+            services.Remove(original);
+            services.AddScoped<IWhatsAppMessageRetentionService>(provider => new GatedRetentionService(
+                (IWhatsAppMessageRetentionService)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!),
+                provider.GetRequiredService<ITenantContext>(), gate));
+        }));
+        Guid userId = Guid.Empty;
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, async (services, ct) =>
+        {
+            userId = (await services.GetRequiredService<IUserRepository>().CreateAsync("Dueña 90d", "es-AR",
+                "America/Argentina/Buenos_Aires", ct)).Id;
+        }, Ct);
+        var owner = new AccountJourney(userId, Email.Create("wa90-gate-" + Guid.NewGuid().ToString("N")[..6] + "@example.test").Value);
+        gate.FailingOrganizationId = await OrganizationJourney.StageAsync(factory, owner, "WA90 Falla", Ct);
+        var workingOrganizationId = await OrganizationJourney.StageAsync(factory, owner, "WA90 Sigue", Ct);
+        var oldAtUtc = WhatsAppPrivacyFixture.NowUtc.AddDays(-91);
+        var failingChannel = OrganizationChannel(gate.FailingOrganizationId, oldAtUtc);
+        var workingChannel = OrganizationChannel(workingOrganizationId, oldAtUtc);
+
+        // Lo de la organización que falla es lo más viejo y llena el primer lote entero, y algo más.
+        WhatsAppMessage[] failing = [.. Enumerable.Range(0, 105).Select(_ => Accepted(failingChannel.PhoneNumberId, oldAtUtc.AddDays(-5)))];
+        WhatsAppMessage[] others =
+        [
+            .. Enumerable.Range(0, 3).Select(_ => Accepted(workingChannel.PhoneNumberId, oldAtUtc)),
+            Message(91, true),
+            Message(91, true),
+        ];
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            var events = services.GetRequiredService<ISecurityEventRepository>();
+            events.Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, gate.FailingOrganizationId, "Test org channel", oldAtUtc));
+            events.Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, workingOrganizationId, "Test org channel", oldAtUtc));
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(failingChannel, workingChannel);
+            db.AddRange(failing);
+            db.AddRange(others);
+            return Task.CompletedTask;
+        }, Ct);
+
+        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(),
+            NullLogger<RetentionWorker>.Instance);
+        await worker.RunOnceAsync(Ct);
+
+        Guid[] failingIds = [.. failing.Select(row => row.Id)];
+        Guid[] otherIds = [.. others.Select(row => row.Id)];
+        Assert.Equal((failing.Length, 0), (await CountAsync(host.Services, failingIds), await CountAsync(host.Services, otherIds)));
+        // Una organización que falló no se reintenta en la misma vuelta: el segundo lote retiene lo suyo sin volver a probar.
+        Assert.Equal(1, gate.FailedAttempts);
+
+        // Cuando vuelve a poder consolidar, la vuelta siguiente borra lo que había retenido.
+        gate.FailingOrganizationId = Guid.Empty;
+        await worker.RunOnceAsync(Ct);
+        Assert.Equal(0, await CountAsync(host.Services, failingIds));
+    }
+
+    private static async Task<int> CountAsync(IServiceProvider services, Guid[] ids)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
+            .CountAsync(row => ids.Contains(row.Id), Ct);
+    }
+
+    private static WhatsAppChannel OrganizationChannel(Guid organizationId, DateTime connectedAtUtc)
+    {
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        return WhatsAppChannel.Connect(organizationId, null, phoneNumberId, "waba-" + phoneNumberId,
+            PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, "Org 90", false, true, WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires", connectedAtUtc);
+    }
+
+    private static WhatsAppMessage Accepted(string phoneNumberId, DateTime receivedAtUtc) => WhatsAppMessage.Create(phoneNumberId,
+        "wamid.90." + Guid.NewGuid().ToString("N"), "accepted", WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Text,
+        WhatsAppMessageStatus.Delivered, receivedAtUtc, receivedAtUtc, outboxMessageId: Guid.NewGuid());
+
+    private sealed class ConsolidationGate
+    {
+        public Guid FailingOrganizationId { get; set; }
+        public int FailedAttempts { get; set; }
+    }
+
+    /// <summary>La retención de siempre, salvo que la organización del alcance no puede consolidar.</summary>
+    private sealed class GatedRetentionService(IWhatsAppMessageRetentionService inner, ITenantContext tenant, ConsolidationGate gate)
+        : IWhatsAppMessageRetentionService
+    {
+        public Task<Result<WhatsAppExpiredMessagesPlan>> PlanExpiredMessagesAsync(IReadOnlyCollection<Guid> excludedIds, CancellationToken ct) =>
+            inner.PlanExpiredMessagesAsync(excludedIds, ct);
+
+        public Task<Result> ConsolidateOrganizationMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct)
+        {
+            if (tenant.TenantId != gate.FailingOrganizationId) return inner.ConsolidateOrganizationMessagesAsync(outboxMessageIds, ct);
+            gate.FailedAttempts++;
+            throw new InvalidOperationException("Simulated organization consolidation failure.");
+        }
+
+        public Task<Result<int>> PurgeExpiredMessagesAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct) =>
+            inner.PurgeExpiredMessagesAsync(candidateIds, ct);
+
+        public Task<Result<int>> PurgeExpiredQuotaIpsAsync(CancellationToken ct) => inner.PurgeExpiredQuotaIpsAsync(ct);
+
+        public Task<Result<int>> ClearExpiredOrganizationChatsAsync(CancellationToken ct) => inner.ClearExpiredOrganizationChatsAsync(ct);
+
+        public Task<Result<int>> ClearExpiredPlatformChatsAsync(CancellationToken ct) => inner.ClearExpiredPlatformChatsAsync(ct);
     }
 
     /// <summary>Una foto sin texto: lo único personal que guarda es el nombre del perfil (C14 de la E12).</summary>
