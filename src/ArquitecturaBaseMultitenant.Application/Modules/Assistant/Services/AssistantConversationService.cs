@@ -37,12 +37,21 @@ internal sealed class AssistantConversationService(IAssistantConversationReader 
             if (allowed.IsFailure) return allowed.Error;
             var ownerId = user.UserId ?? throw new InvalidOperationException("A session is required.");
             var access = user.Access ?? throw new InvalidOperationException("An access is required.");
-            var page = await reader.ListAsync(ownerId, access, request, cancellationToken);
-            var ids = page.Items.Where(item => item.Available).Select(item => item.Id).ToArray();
-            if (ids.Length == 0) return page;
-            var subjects = await reader.ListPageSubjectsAsync(ownerId, access, ids, cancellationToken);
-            var filtered = await policy.FilterDeletedListAsync(ownerId, page.Items, subjects, cancellationToken);
-            return filtered.IsFailure ? filtered.Error : page with { Items = filtered.Value };
+            // KAN-51: las que citan una cuenta con la baja empezada no salen, y la página se completa con las que siguen. Cada lote
+            // pide solo lo que falta: así nunca sobra una visible y el cursor del último lote sigue la página sin saltear nada.
+            var limit = request.Limit ?? AssistantTechnicalLimits.QuickRows;
+            var items = new List<AssistantConversationSummaryResponse>(limit);
+            var cursor = request.Cursor;
+            for (var batch = 0; batch < AssistantTechnicalLimits.ConversationListBatches; batch++)
+            {
+                var page = await reader.ListAsync(ownerId, access, request with { Cursor = cursor, Limit = limit - items.Count }, cancellationToken);
+                var visible = await policy.FilterDeletedListAsync(ownerId, access, page.Items, cancellationToken);
+                if (visible.IsFailure) return visible.Error;
+                items.AddRange(visible.Value);
+                if (!page.HasMore || items.Count == limit) return page with { Items = items };
+                cursor = page.NextCursor;
+            }
+            return new CursorResult<AssistantConversationSummaryResponse>(items, cursor, true);
         });
 
     public Task<Result<IdempotentReplayResponse<AssistantConversationSummaryResponse>>> CreateAsync(CreateAssistantConversationRequest request, CancellationToken cancellationToken) =>
