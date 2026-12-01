@@ -24,7 +24,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// <summary>
 /// KAN-110: mide la contención concurrente de webhooks del mismo teléfono hacia dos organizaciones y de múltiples
 /// teléfonos en paralelo, verificando 0 deadlocks, 0 duplicados de <see cref="WhatsAppContact"/>, preservación de
-/// <c>OriginalUserId</c>/<c>OriginalMethodId</c> ante desvinculación y ausencia de consultas duplicadas en <c>ResolveAsync</c>.
+/// <c>OriginalUserId</c>/<c>OriginalMethodId</c> ante desvinculación y que el dueño de cada teléfono se lee una vez para bloquear
+/// su cuenta y otra con los locks tomados, nunca por mensaje.
 /// </summary>
 public sealed class WhatsAppWebhookConcurrencyTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
@@ -184,7 +185,7 @@ public sealed class WhatsAppWebhookConcurrencyTests(ApiFactory factory) : IClass
     }
 
     [Fact]
-    public async Task Webhook_queries_login_method_once_per_distinct_sender_phone_in_batch()
+    public async Task Webhook_reads_the_owner_of_each_distinct_sender_once_to_lock_and_once_to_confirm()
     {
         var lookupProbe = new LookupProbe();
         await using var app = Host(lookupProbe);
@@ -205,7 +206,8 @@ public sealed class WhatsAppWebhookConcurrencyTests(ApiFactory factory) : IClass
         lookupProbe.Reset();
         using var response = await SendSignedAsync(client, body);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1, lookupProbe.FindMethodCalls);
+        // Una lectura para saber qué cuenta bloquear y otra con los locks tomados, por si la cuenta se borró mientras tanto.
+        Assert.Equal(2, lookupProbe.FindMethodCalls);
 
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
