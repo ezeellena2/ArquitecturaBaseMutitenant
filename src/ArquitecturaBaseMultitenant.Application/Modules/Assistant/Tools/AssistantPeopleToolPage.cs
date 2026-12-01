@@ -24,6 +24,8 @@ internal static class AssistantPeopleToolPage
         {
             SubjectCopies = [.. rows.Where(row => row.AccountId != null && row.Person.DisplayName != null).Select(row =>
                 new AssistantSnapshotSubjectCopy(row.AccountId!.Value, AssistantSnapshotCopyKind.PeopleDisplayName, row.Person.Id))],
+            SubjectLabels = [.. rows.Where(row => row.AccountId != null && !string.IsNullOrWhiteSpace(row.Person.DisplayName)).Select(row =>
+                new Domain.Assistant.AssistantSubjectLabel(row.AccountId!.Value, row.Person.DisplayName!))],
         };
     }
 }

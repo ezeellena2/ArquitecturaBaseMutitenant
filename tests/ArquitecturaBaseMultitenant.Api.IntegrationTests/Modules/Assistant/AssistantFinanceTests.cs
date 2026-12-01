@@ -79,7 +79,7 @@ public sealed class AssistantFinanceTests(ApiFactory factory)
         Assert.Equal(new DateTime(2026, 10, 11, 4, 0, 0, DateTimeKind.Utc), stillToday.Error.Metadata!["dailyResetAtUtc"]);
         var nextDay = await ReserveAsync(factory, personal, Guid.CreateVersion7(), NowUtc.Date.AddDays(1).AddHours(4), zone: "America/New_York");
         Assert.True(nextDay.IsSuccess);
-        Assert.Null(nextDay.Value.MonthlyBudget); // Platform runtime carries a budget even for Consumer: binding discards it.
+        Assert.Equal(Usd(1000m), nextDay.Value.MonthlyBudget); // KAN-49: Consumer binds the global Personal monthly budget (scope Global/Personal).
     }
 
     [Fact]

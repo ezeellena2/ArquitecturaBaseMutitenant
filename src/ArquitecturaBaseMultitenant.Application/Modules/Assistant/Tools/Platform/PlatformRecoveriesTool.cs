@@ -25,6 +25,8 @@ internal sealed class PlatformRecoveriesTool(AssistantAccessPolicy policy, IPlat
         {
             SubjectCopies = [.. rows.Where(row => row.AccountId != null && row.AccountName != null).Select(row =>
                 new AssistantSnapshotSubjectCopy(row.AccountId!.Value, AssistantSnapshotCopyKind.RecoveryDisplayName, row.Id))],
+            SubjectLabels = [.. rows.Where(row => row.AccountId != null && !string.IsNullOrWhiteSpace(row.AccountName)).Select(row =>
+                new Domain.Assistant.AssistantSubjectLabel(row.AccountId!.Value, row.AccountName!))],
         };
     }
 }

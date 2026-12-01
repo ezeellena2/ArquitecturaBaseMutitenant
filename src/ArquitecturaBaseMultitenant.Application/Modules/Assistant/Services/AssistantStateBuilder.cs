@@ -29,10 +29,15 @@ internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurr
         var day = await days.CurrentAsync(nowUtc, ct) ?? days.Of(null, nowUtc, TimeZoneInfo.Utc.Id);
         var usage = await finance.FindDailyQuotaAsync(owner, day.OrganizationId, current.Mode, day.Day, ct);
         var quota = AssistantLimitGuard.Describe(usage.ConsumedQueries, usage.ReservedQueries, current.DailyLimit, day.ResetAtUtc);
-        var (budget, cost) = user.Access == Access.Business
-            ? await ReadMonthAsync(current, nowUtc, ct) : (null, null);
+        var (budget, cost, monthResetAtUtc) = user.Access == Access.Business
+            ? await ReadMonthAsync(current, nowUtc, ct) : (null, null, null);
         var progress = budget is { Amount: > 0 } && cost is not null
             ? DescribeBudget(cost, budget) : null;
+        var (monthlyLimitReached, monthlyResetAtUtc) = user.Access == Access.Consumer
+            ? await ReadPersonalMonthlyStateAsync(current, nowUtc, ct)
+            : progress?.Status == AssistantBudgetStatus.LimitReached
+                ? (true, monthResetAtUtc)
+                : (false, (DateTime?)null);
         // Recheck live authorization and consent after every projection; GET never records acceptance.
         authorized = await notices.CheckVersionAsync(version, ct);
         if (authorized.IsFailure) return authorized.Error;
@@ -41,22 +46,36 @@ internal sealed class AssistantStateBuilder(AssistantNoticePolicy notices, ICurr
         if (authorized.IsFailure) return authorized.Error;
         return new AssistantStateResponse(current.Configured, current.CanConfigure, current.Models,
             accepted ? quick : [], quota.Limit, quota.ResetAtUtc, quota.Remaining, budget, cost,
-            version, accepted, current.RetentionDays, AssistantTechnicalLimits.MaxAttachmentBytes, AssistantTechnicalLimits.MaxAttachments, progress, day.TimeZoneId);
+            version, accepted, current.RetentionDays, AssistantTechnicalLimits.MaxAttachmentBytes, AssistantTechnicalLimits.MaxAttachments, progress, day.TimeZoneId)
+        {
+            MonthlyLimitReached = monthlyLimitReached,
+            MonthlyResetAtUtc = monthlyResetAtUtc,
+        };
     }
 
-    private async Task<(Money? Budget, Money? Cost)> ReadMonthAsync(AssistantStateConfigurationRow current, DateTime nowUtc, CancellationToken ct)
+    private async Task<(bool LimitReached, DateTime? ResetAtUtc)> ReadPersonalMonthlyStateAsync(AssistantStateConfigurationRow current, DateTime nowUtc, CancellationToken ct)
+    {
+        if (!current.Configured || current.MonthlyBudget is not { } personalBudget) return (false, null);
+        if (personalBudget.Amount <= 0m) return (true, new DateTime(nowUtc.Year, nowUtc.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1));
+        var month = await finance.FindLatestPersonalMonthAsync(nowUtc, ct);
+        if (month is null || nowUtc >= month.EndUtc) return (false, null);
+        var used = await finance.FindPersonalUsedCostAsync(month.Id, ct);
+        return used is not null && used.Amount >= personalBudget.Amount ? (true, month.EndUtc) : (false, null);
+    }
+
+    private async Task<(Money? Budget, Money? Cost, DateTime? ResetAtUtc)> ReadMonthAsync(AssistantStateConfigurationRow current, DateTime nowUtc, CancellationToken ct)
     {
         var month = await finance.FindLatestMonthAsync(nowUtc, ct);
         if (month is not null && nowUtc < month.EndUtc)
         {
             var funding = current.Mode == AssistantMode.OwnKey ? AssistantKeyFunding.OwnKey : AssistantKeyFunding.PlatformKey;
             var recorded = await finance.FindMonthCostAsync(month.Id, funding, ct);
-            if (recorded.MonthlyBudget is not null) return (recorded.MonthlyBudget, recorded.UsedCost);
+            if (recorded.MonthlyBudget is not null) return (recorded.MonthlyBudget, recorded.UsedCost, month.EndUtc);
         }
         // Admission owns the consecutive zone transition. With no opened current period there is no recorded cost;
         // GET must neither reopen the expired snapshot nor materialize empty intermediate periods.
-        if (!current.Configured || current.MonthlyBudget is null) return (null, null);
-        return (current.MonthlyBudget, new Money(0m, current.MonthlyBudget.Currency));
+        if (!current.Configured || current.MonthlyBudget is null) return (null, null, null);
+        return (current.MonthlyBudget, new Money(0m, current.MonthlyBudget.Currency), month is not null && nowUtc < month.EndUtc ? month.EndUtc : null);
     }
 
     internal static AssistantBudgetProgressResponse DescribeBudget(Money cost, Money budget)

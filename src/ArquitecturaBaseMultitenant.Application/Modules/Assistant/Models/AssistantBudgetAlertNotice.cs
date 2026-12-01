@@ -12,6 +12,8 @@ public sealed record AssistantBudgetAlertNotice(string Recipient, string? Recipi
     int Threshold, Money Used, Money Budget, string OrganizationName, DateOnly Month, string ActionUrl, string Culture,
     string TimeZoneId)
 {
+    public AssistantBudgetScope Scope { get; init; } = AssistantBudgetScope.Business;
+
     /// <summary>El tope alcanzado con la clave propia lleva a la configuración, donde el Dueño lo sube; los demás, al uso.</summary>
     public static bool LeadsToSettings(AssistantKeyFunding funding, int threshold) =>
         funding == AssistantKeyFunding.OwnKey && threshold >= AssistantBudgetAlert.ReachedThreshold;

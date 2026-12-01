@@ -122,6 +122,72 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
             && context.Set<AssistantConversation>().Any(conversation => conversation.TenantId == value.TenantId && conversation.Id == value.ConversationId && conversation.OwnerUserId == ownerUserId && conversation.Access == access), ct);
     }
 
+    public async Task<Guid[]> ListConversationSubjectsAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct)
+    {
+        Validate(ownerUserId, access);
+        var rows = access == Access.Platform
+            ? await context.Set<PlatformAssistantMessage>().AsNoTracking()
+                .Where(m => m.ConversationId == conversationId && m.SubjectUserIds.Length > 0
+                    && context.Set<PlatformAssistantConversation>().Any(c => c.Id == m.ConversationId && c.OwnerUserId == ownerUserId))
+                .Select(m => m.SubjectUserIds)
+                .ToArrayAsync(ct)
+            : await context.Set<AssistantMessage>().AsNoTracking()
+                .Where(m => m.TenantId == tenant.RequiredTenantId && m.ConversationId == conversationId && m.SubjectUserIds.Length > 0
+                    && context.Set<AssistantConversation>().Any(c => c.TenantId == m.TenantId && c.Id == m.ConversationId && c.OwnerUserId == ownerUserId && c.Access == access))
+                .Select(m => m.SubjectUserIds)
+                .ToArrayAsync(ct);
+        return rows.SelectMany(list => list).Where(id => id != Guid.Empty).Distinct().Order().ToArray();
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, Guid[]>> ListPageSubjectsAsync(Guid ownerUserId, Access access, IReadOnlyList<Guid> conversationIds, CancellationToken ct)
+    {
+        Validate(ownerUserId, access);
+        if (conversationIds.Count == 0) return new Dictionary<Guid, Guid[]>();
+        var rows = access == Access.Platform
+            ? await context.Set<PlatformAssistantMessage>().AsNoTracking()
+                .Where(m => conversationIds.Contains(m.ConversationId) && m.SubjectUserIds.Length > 0
+                    && context.Set<PlatformAssistantConversation>().Any(c => c.Id == m.ConversationId && c.OwnerUserId == ownerUserId))
+                .Select(m => new { m.ConversationId, m.SubjectUserIds })
+                .ToArrayAsync(ct)
+            : await context.Set<AssistantMessage>().AsNoTracking()
+                .Where(m => m.TenantId == tenant.RequiredTenantId && conversationIds.Contains(m.ConversationId) && m.SubjectUserIds.Length > 0
+                    && context.Set<AssistantConversation>().Any(c => c.TenantId == m.TenantId && c.Id == m.ConversationId && c.OwnerUserId == ownerUserId && c.Access == access))
+                .Select(m => new { m.ConversationId, m.SubjectUserIds })
+                .ToArrayAsync(ct);
+        return rows.GroupBy(row => row.ConversationId).ToDictionary(
+            group => group.Key,
+            group => group.SelectMany(row => row.SubjectUserIds).Where(id => id != Guid.Empty).Distinct().Order().ToArray());
+    }
+
+    public async Task<IReadOnlyList<string>> ListDeletedSubjectLabelsAsync(Guid ownerUserId, Access access, Guid conversationId,
+        IReadOnlyCollection<Guid> deletedSubjectIds, CancellationToken ct)
+    {
+        Validate(ownerUserId, access);
+        if (deletedSubjectIds.Count == 0) return [];
+        var deleted = deletedSubjectIds.ToHashSet();
+        var payloads = access == Access.Platform
+            ? await context.Set<PlatformAssistantMessage>().AsNoTracking()
+                .Where(m => m.ConversationId == conversationId && m.SubjectLabelsJson != null
+                    && context.Set<PlatformAssistantConversation>().Any(c => c.Id == m.ConversationId && c.OwnerUserId == ownerUserId))
+                .Select(m => m.SubjectLabelsJson!)
+                .ToArrayAsync(ct)
+            : await context.Set<AssistantMessage>().AsNoTracking()
+                .Where(m => m.TenantId == tenant.RequiredTenantId && m.ConversationId == conversationId && m.SubjectLabelsJson != null
+                    && context.Set<AssistantConversation>().Any(c => c.TenantId == m.TenantId && c.Id == m.ConversationId && c.OwnerUserId == ownerUserId && c.Access == access))
+                .Select(m => m.SubjectLabelsJson!)
+                .ToArrayAsync(ct);
+        var collected = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var json in payloads)
+        {
+            foreach (var (userId, labels) in Domain.Assistant.AssistantMessageBase.ParseSubjectLabels(json))
+            {
+                if (!deleted.Contains(userId)) continue;
+                foreach (var label in labels) collected.Add(label);
+            }
+        }
+        return collected.OrderByDescending(label => label.Length).ThenBy(label => label, StringComparer.Ordinal).ToArray();
+    }
+
     private static void Validate(Guid ownerUserId, Access access)
     {
         if (ownerUserId == Guid.Empty) throw new ArgumentException("An owner is required.", nameof(ownerUserId));

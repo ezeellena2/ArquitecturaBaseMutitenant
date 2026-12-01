@@ -44,13 +44,16 @@ public sealed class AssistantSettingsTests
         var modelId = Guid.CreateVersion7();
         var normal = new Money(100m, amount.Currency);
         var organization = new UpdateOrganizationAssistantSettingsRequest(AssistantMode.OwnKey, modelId, AssistantEffort.Low, 50, normal, AssistantKeyAction.Keep, null, 1);
-        var platform = new UpdatePlatformAssistantSettingsRequest(modelId, [modelId], AssistantEffort.Low, 50, normal, false, 30, AssistantKeyAction.Keep, null, 1);
+        var platform = new UpdatePlatformAssistantSettingsRequest(modelId, [modelId], AssistantEffort.Low, 50, normal, normal, false, 30, AssistantKeyAction.Keep, null, 1);
         var organizationValidator = new UpdateOrganizationAssistantSettingsRequestValidator();
         var platformValidator = new UpdatePlatformAssistantSettingsRequestValidator();
         Assert.True(organizationValidator.Validate(organization).IsValid);
         Assert.True(platformValidator.Validate(platform).IsValid);
         Assert.Contains(organizationValidator.Validate(organization with { MonthlyBudget = amount }).Errors, error => error.PropertyName == "MonthlyBudget");
         Assert.Contains(platformValidator.Validate(platform with { MonthlyOrganizationBudget = amount }).Errors, error => error.PropertyName == "MonthlyOrganizationBudget");
+        Assert.Contains(platformValidator.Validate(platform with { MonthlyPersonalBudget = amount }).Errors, error => error.PropertyName == "MonthlyPersonalBudget");
+        // ADR 0060: omitting monthlyPersonalBudget from an older client remains valid and preserves the configured value.
+        Assert.True(platformValidator.Validate(platform with { MonthlyPersonalBudget = null }).IsValid);
     }
 
     [Theory]
@@ -62,7 +65,7 @@ public sealed class AssistantSettingsTests
     {
         var modelId = Guid.CreateVersion7();
         var budget = new Money(100m, CurrencyCode.Create("USD").Value);
-        var request = new UpdatePlatformAssistantSettingsRequest(modelId, [modelId], AssistantEffort.Low, 50, budget, false, days, AssistantKeyAction.Keep, null, 1);
+        var request = new UpdatePlatformAssistantSettingsRequest(modelId, [modelId], AssistantEffort.Low, 50, budget, budget, false, days, AssistantKeyAction.Keep, null, 1);
         var result = new UpdatePlatformAssistantSettingsRequestValidator().Validate(request);
         Assert.Equal(valid, result.IsValid);
         if (!valid) Assert.Contains(result.Errors, error => error.PropertyName == "RetentionDays");
@@ -249,7 +252,7 @@ public sealed class AssistantSettingsTests
         Assert.Equal(0, uow.Transactions);
 
         var platformResult = await service.UpdatePlatformAsync(new UpdatePlatformAssistantSettingsRequest(
-            chosenModel.Id, [fixture.Model.Id, chosenModel.Id], AssistantEffort.Low, 50, fixture.Price, false, 30, AssistantKeyAction.Replace, "isolated-platform-key", 1), ct);
+            chosenModel.Id, [fixture.Model.Id, chosenModel.Id], AssistantEffort.Low, 50, fixture.Price, fixture.Price, false, 30, AssistantKeyAction.Replace, "isolated-platform-key", 1), ct);
         Assert.True(platformResult.IsFailure);
         Assert.Equal(AssistantErrors.ProviderModelRejectedCode, platformResult.Error.Code);
         Assert.Equal(chosenModel.Id, clients.LastModelId);
@@ -276,7 +279,7 @@ public sealed class AssistantSettingsTests
         public Fixture()
         {
             Model = new(Guid.CreateVersion7(), "Fixture", AssistantProvider.Anthropic, "fixture-model", Price, Price, true, 1, AssistantModelReferenceBuilder.ToResponse(AssistantModelReferenceBuilder.ToDomain(Technical())));
-            Platform = new(Model.Id, [Model.Id], AssistantEffort.Low, 50, Price, false, 30, true, "0000", 1);
+            Platform = new(Model.Id, [Model.Id], AssistantEffort.Low, 50, Price, Price, false, 30, true, "0000", 1);
             var connection = new AssistantConnectionPolicy(this, this, this);
             var limits = new ModuleLimitResolver([new AssistantModuleLimitContributor(this)]);
             Policy = new(this, this, this, this, this, connection, limits);

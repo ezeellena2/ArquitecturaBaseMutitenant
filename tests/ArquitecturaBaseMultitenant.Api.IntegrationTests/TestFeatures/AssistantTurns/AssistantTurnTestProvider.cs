@@ -30,6 +30,8 @@ internal sealed class AssistantTurnTestProvider
     internal bool IsReleased => _release.Task.IsCompleted;
     internal ConcurrentQueue<Invocation> Invocations { get; } = new();
     internal string? ToolKey { get; set; }
+    /// <summary>Los argumentos de cada llamada a <see cref="ToolKey"/>; sin ninguno, por defecto.</summary>
+    internal Dictionary<string, object?> ToolArguments { get; set; } = [];
     internal int ToolCycles { get; set; } = 1;
     internal int ToolCallsPerRound { get; set; } = 1;
     internal int ToolCallIdSize { get; set; }
@@ -117,7 +119,7 @@ internal sealed class AssistantTurnTestProvider
                         var callId = probe.ToolCallIdSize == 0
                             ? (probe.ToolCallsPerRound == 1 ? "isolated-turn-tool" : "isolated-turn-tool-" + ordinal)
                             : new string('x', probe.ToolCallIdSize) + "-" + ordinal;
-                        return (AIContent)new FunctionCallContent(callId, toolKey, new Dictionary<string, object?>());
+                        return (AIContent)new FunctionCallContent(callId, toolKey, new Dictionary<string, object?>(probe.ToolArguments));
                     }).ToList();
                     yield return new ChatResponseUpdate
                     {

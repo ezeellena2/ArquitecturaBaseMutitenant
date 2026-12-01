@@ -196,6 +196,12 @@ internal sealed class OrganizationUserActionSource(
         return new AssistantActionResolution(action, target?.MemberId, target?.Version, values)
         {
             SubjectUserIds = target?.UserId is { } userId ? [userId] : [],
+            SubjectLabels = target?.UserId is { } targetUser
+                ? new[] { target.DisplayName, target.Email?.DisplayValue }
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => new AssistantActionSubjectLabel(targetUser, value!))
+                    .ToArray()
+                : [],
         };
     }
 

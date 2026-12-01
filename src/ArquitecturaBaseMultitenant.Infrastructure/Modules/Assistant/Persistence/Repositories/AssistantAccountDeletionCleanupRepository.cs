@@ -22,11 +22,16 @@ internal sealed class AssistantAccountDeletionCleanupRepository(ApplicationDbCon
             ORDER BY "Id" FOR UPDATE
             """).ToArrayAsync(ct);
     }
-    public Task LockFinanceAsync(Guid userId, Guid? tenantId, CancellationToken ct)
+    public async Task LockFinanceAsync(Guid userId, Guid? tenantId, CancellationToken ct)
     {
         var keys = new List<string> { AssistantLockKeys.AccountFinance(userId) };
-        if (tenantId is { } id) keys.Add(AssistantLockKeys.Budget(id));
-        return db.AcquireAdvisoryLocksAsync(keys, ct);
+        if (tenantId is { } id)
+        {
+            keys.Add(AssistantLockKeys.Budget(id));
+            if (await db.Tenants.AsNoTracking().AnyAsync(row => row.Id == id && row.Kind == Domain.Tenancy.TenantKind.Personal, ct))
+                keys.Add(AssistantLockKeys.PersonalBudget);
+        }
+        await db.AcquireAdvisoryLocksAsync(keys, ct);
     }
     public async Task<IReadOnlyList<AssistantFinancialOperation>> ListFinancialOperationsAsync(Guid userId, Guid? tenantId, CancellationToken ct) =>
         await db.Set<AssistantFinancialOperation>().Where(row => row.UserId == userId && row.ScopeTenantId == tenantId).ToArrayAsync(ct);

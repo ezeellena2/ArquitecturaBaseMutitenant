@@ -11,6 +11,11 @@ public static class AssistantTechnicalLimits
     public const int MaxProposalFields = 40;
     public const long MaxProviderPayloadBytes = 32L * 1024 * 1024;
     public const int QuickRows = 20;
+    /// <summary>
+    /// Lotes que lee como mucho una página de conversaciones para completarse cuando las que citan una cuenta borrada no salen
+    /// (KAN-51). Al llegar al tope devuelve lo que juntó con <c>hasMore</c> y el cursor, y la página siguiente sigue desde ahí.
+    /// </summary>
+    public const int ConversationListBatches = 10;
     public const int SmallQuickPageSize = 10;
     public const int RemainingMessagesNotice = 10;
     public const int BudgetNearPercent = Domain.Assistant.AssistantBudgetAlert.NearThreshold;

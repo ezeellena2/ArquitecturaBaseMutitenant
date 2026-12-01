@@ -95,7 +95,7 @@ public sealed class AssistantSharedValidationTests
             Errors(new UpdateOrganizationAssistantSettingsRequestValidator().Validate(new UpdateOrganizationAssistantSettingsRequest(
                 AssistantMode.OwnKey, model, AssistantEffort.Low, 50, Budget, action, key, version))),
             Errors(new UpdatePlatformAssistantSettingsRequestValidator().Validate(new UpdatePlatformAssistantSettingsRequest(
-                model, [model], AssistantEffort.Low, 50, Budget, false, 30, action, key, version))),
+                model, [model], AssistantEffort.Low, 50, Budget, Budget, false, 30, action, key, version))),
         ];
     }
 

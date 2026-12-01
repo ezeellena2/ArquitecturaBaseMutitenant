@@ -148,8 +148,20 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
             Outcome = AssistantActionToolData.Accepted,
             ProposalId = Guid.CreateVersion7(),
             Resolution = resolved.Value,
-            WrittenTarget = proposal.Target
+            WrittenTarget = proposal.Target,
+            SubjectLabels = LabelsOf(resolved.Value, proposal.Target),
         };
+    }
+
+    private static List<Domain.Assistant.AssistantSubjectLabel> LabelsOf(AssistantActionResolution resolved, string? target)
+    {
+        if (resolved.SubjectLabels.Count == 0 && (resolved.SubjectUserIds.Count != 1 || string.IsNullOrWhiteSpace(target))) return [];
+        var labels = resolved.SubjectLabels
+            .Select(value => new Domain.Assistant.AssistantSubjectLabel(value.UserId, value.Label))
+            .ToList();
+        if (resolved.SubjectUserIds.Count == 1 && !string.IsNullOrWhiteSpace(target))
+            labels.Add(new(resolved.SubjectUserIds[0], target));
+        return labels;
     }
 
     private async Task<bool> HoldsInCompanyAsync(AssistantActionDefinition action, AssistantActionResolution resolution, string companyField,

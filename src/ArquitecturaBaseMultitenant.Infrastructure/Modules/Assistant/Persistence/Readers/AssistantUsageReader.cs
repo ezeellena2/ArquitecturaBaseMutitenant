@@ -86,7 +86,9 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
         var periods = db.Set<AssistantBudgetMonth>().AsNoTracking().Where(value => value.Month == month);
         var operations = Completed().Where(value => value.Access == Access.Business
             ? periods.Any(period => period.Id == value.BudgetMonthId && period.OrganizationId == value.ScopeTenantId)
-            : value.CreatedAtUtc >= startUtc && (lastMonth || value.CreatedAtUtc < endUtc));
+            : value.Access == Access.Consumer && value.BudgetMonthId != null
+                ? periods.Any(period => period.Id == value.BudgetMonthId && period.Scope == AssistantBudgetScope.Personal)
+                : value.CreatedAtUtc >= startUtc && (lastMonth || value.CreatedAtUtc < endUtc));
         var source = from operation in operations
                      join call in db.Set<AssistantFinancialCall>().AsNoTracking() on operation.Id equals call.OperationId
                      select new UsageSource
@@ -115,9 +117,12 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
                 Read = rows.Sum(value => value.Read),
                 Write = rows.Sum(value => value.Write),
                 Cost = rows.Sum(value => value.Cost),
-                Budget = rows.Key.Access == Access.Business
-                    ? operations.Where(value => value.Access == Access.Business && value.ScopeTenantId == rows.Key.OrganizationId
-                        && value.Funding == rows.Key.Funding)
+                Budget = (rows.Key.Access == Access.Business || rows.Key.Access == Access.Consumer)
+                    ? operations.Where(value => value.Access == rows.Key.Access
+                        && (rows.Key.Access == Access.Business ? value.ScopeTenantId == rows.Key.OrganizationId : true)
+                        && value.Funding == rows.Key.Funding
+                        // ADR 0060: la versión anterior anota las de Personas sin tope; no tapan el de la última que lo tiene.
+                        && value.MonthlyBudget != null)
                         .OrderByDescending(value => value.CreatedAtUtc).ThenByDescending(value => value.Id)
                         .Select(value => (decimal?)value.MonthlyBudget!.Amount).FirstOrDefault() : null
             });
