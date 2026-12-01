@@ -14,6 +14,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
@@ -86,7 +87,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var service = scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>();
-            var plan = await service.PlanExpiredBatchAsync(Ct);
+            var plan = await service.PlanExpiredBatchAsync([], Ct);
             Assert.True(plan.IsSuccess);
             Assert.Equal(100, plan.Value.Items.Count);
         }
@@ -257,14 +258,167 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             .OutboxMessages.AsNoTracking().CountAsync(x => x.Id == okOutbox.Id, Ct));
     }
 
+    [Fact]
+    public async Task An_organization_that_cannot_consolidate_retains_only_its_rows_and_does_not_hold_back_the_next_batch()
+    {
+        var participant = new OrganizationRowsParticipant { FailingOrganizationId = Guid.CreateVersion7(), WorkingOrganizationId = Guid.CreateVersion7() };
+        await using var host = fixture.Factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IOutboxRetentionParticipant>(participant)));
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+
+        // Las de la organización que falla son las más viejas y llenan el primer lote entero, y algunas más.
+        var failing = Enumerable.Range(0, 105)
+            .Select(_ => Sent(OutboxMessage.Enqueue("email", "failing", nowUtc.AddDays(-60), tenantId: participant.FailingOrganizationId), nowUtc.AddDays(-59)))
+            .ToArray();
+        var working = Enumerable.Range(0, 3)
+            .Select(_ => Sent(OutboxMessage.Enqueue("email", "working", nowUtc.AddDays(-40), tenantId: participant.WorkingOrganizationId), nowUtc.AddDays(-39)))
+            .ToArray();
+        var platform = Enumerable.Range(0, 2)
+            .Select(_ => Sent(OutboxMessage.Enqueue("email", "platform", nowUtc.AddDays(-40)), nowUtc.AddDays(-39)))
+            .ToArray();
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AddRange([.. failing, .. working, .. platform]);
+            return Task.CompletedTask;
+        }, Ct);
+
+        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
+        Assert.True(await worker.RunOnceAsync(Ct) >= working.Length + platform.Length);
+
+        Guid[] failingIds = [.. failing.Select(row => row.Id)];
+        Guid[] othersIds = [.. working.Select(row => row.Id), .. platform.Select(row => row.Id)];
+        await using (var check = host.Services.CreateAsyncScope())
+        {
+            var db = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Equal(0, await db.OutboxMessages.AsNoTracking().CountAsync(row => othersIds.Contains(row.Id), Ct));
+            Assert.Equal(failing.Length, await db.OutboxMessages.AsNoTracking().CountAsync(row => failingIds.Contains(row.Id), Ct));
+        }
+        // Una organización que falló no se reintenta en la misma vuelta: el segundo lote retiene sus filas sin volver a probar.
+        Assert.Equal(1, participant.FailedAttempts);
+        Assert.Contains(participant.WorkingOrganizationId, participant.Consolidated);
+
+        // Cuando vuelve a poder consolidar (acá, sin nada que consolidar), la vuelta siguiente borra lo que había retenido.
+        participant.FailingOrganizationId = Guid.Empty;
+        await worker.RunOnceAsync(Ct);
+        await using var verify = host.Services.CreateAsyncScope();
+        Assert.Equal(0, await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
+            .CountAsync(row => failingIds.Contains(row.Id), Ct));
+    }
+
+    [Fact]
+    public async Task The_purge_skips_a_row_locked_by_another_transaction_without_waiting_for_it()
+    {
+        await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var locked = Sent(OutboxMessage.Enqueue("email", "locked", nowUtc.AddDays(-40)), nowUtc.AddDays(-39));
+        var free = Sent(OutboxMessage.Enqueue("email", "free", nowUtc.AddDays(-40)), nowUtc.AddDays(-39));
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AddRange(locked, free);
+            return Task.CompletedTask;
+        }, Ct);
+
+        await using (var lockConnection = new NpgsqlConnection(fixture.Factory.ConnectionString))
+        {
+            await lockConnection.OpenAsync(Ct);
+            await using var lockTransaction = await lockConnection.BeginTransactionAsync(Ct);
+            await using (var lockRow = new NpgsqlCommand("""
+                SELECT "Id" FROM platform."OutboxMessages" WHERE "Id" = @id FOR UPDATE
+                """, lockConnection, lockTransaction))
+            {
+                lockRow.Parameters.AddWithValue("id", locked.Id);
+                Assert.Equal(locked.Id, await lockRow.ExecuteScalarAsync(Ct));
+            }
+
+            // Con la fila tomada por otra transacción, la purga no la espera: borra la otra y sigue.
+            await using var scope = host.Services.CreateAsyncScope();
+            var purged = await scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
+                .PurgeBatchAsync([locked.Id, free.Id], Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.Equal(1, purged.Value);
+            await lockTransaction.RollbackAsync(Ct);
+        }
+
+        await using (var check = host.Services.CreateAsyncScope())
+        {
+            var db = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Equal([locked.Id], await db.OutboxMessages.AsNoTracking()
+                .Where(row => row.Id == locked.Id || row.Id == free.Id).Select(row => row.Id).ToArrayAsync(Ct));
+        }
+        await using var retry = host.Services.CreateAsyncScope();
+        Assert.Equal(1, (await retry.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PurgeBatchAsync([locked.Id], Ct)).Value);
+    }
+
+    [Fact]
+    public async Task Two_copies_run_the_daily_purge_once_and_the_one_that_ran_it_does_not_repeat_it_that_day()
+    {
+        // Un día propio: los hosts de las otras colecciones corren la purga instalada con el reloj real.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2044, 2, 29, 9, 0, 0, TimeSpan.Zero));
+        await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
+        using var first = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services, (TimeProvider)clock);
+        using var second = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services, (TimeProvider)clock);
+        try
+        {
+            var results = await Task.WhenAll(first.RunCycleAsync(Ct), second.RunCycleAsync(Ct));
+            Assert.Equal([false, true], results.Order().ToArray());
+            clock.Advance(TimeSpan.FromHours(10));
+            Assert.False(await first.RunCycleAsync(Ct));
+            Assert.False(await second.RunCycleAsync(Ct));
+        }
+        finally
+        {
+            await first.StopAsync(Ct);
+            await second.StopAsync(Ct);
+        }
+    }
+
+    private static OutboxMessage Sent(OutboxMessage message, DateTime sentAtUtc)
+    {
+        message.MarkSent(sentAtUtc);
+        return message;
+    }
+
+    /// <summary>El mapa de fila a organización por <c>TenantId</c>, con una organización que no puede consolidar.</summary>
+    private sealed class OrganizationRowsParticipant : IOutboxRetentionParticipant
+    {
+        public Guid FailingOrganizationId { get; set; }
+        public Guid WorkingOrganizationId { get; init; }
+        public int FailedAttempts { get; private set; }
+        public List<Guid> Consolidated { get; } = [];
+
+        public Task<IReadOnlyList<OutboxRetentionOrganization>> ResolveOrganizationsAsync(IReadOnlyList<OutboxRetentionItem> batch,
+            CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<OutboxRetentionOrganization>>([.. batch
+                .Where(item => item.TenantId is { } organizationId
+                    && (organizationId == WorkingOrganizationId || organizationId == FailingOrganizationId))
+                .GroupBy(item => item.TenantId!.Value)
+                .Select(group => new OutboxRetentionOrganization(group.Key, [.. group.Select(item => item.Id)]))]);
+
+        public Task ConsolidateOrganizationAsync(Guid organizationId, IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct)
+        {
+            if (organizationId == FailingOrganizationId)
+            {
+                FailedAttempts++;
+                throw new InvalidOperationException("Simulated tenant consolidation failure");
+            }
+            Assert.All(batch, item => Assert.Equal(organizationId, item.TenantId));
+            Consolidated.Add(organizationId);
+            return Task.CompletedTask;
+        }
+
+        public Task ConsolidateGlobalAsync(IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct) => Task.CompletedTask;
+    }
+
     private sealed class ProbeParticipant : IOutboxRetentionParticipant
     {
         public Guid TargetOrganizationId { get; set; }
         public bool FailOrganizationConsolidation { get; set; }
         public List<string> Calls { get; } = [];
 
-        public Task<IReadOnlyList<Guid>> ResolveOrganizationIdsAsync(IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<Guid>>(batch.Any(i => i.TenantId == TargetOrganizationId) ? [TargetOrganizationId] : []);
+        public Task<IReadOnlyList<OutboxRetentionOrganization>> ResolveOrganizationsAsync(IReadOnlyList<OutboxRetentionItem> batch,
+            CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<OutboxRetentionOrganization>>(batch.Any(i => i.TenantId == TargetOrganizationId)
+                ? [new(TargetOrganizationId, [.. batch.Where(i => i.TenantId == TargetOrganizationId).Select(i => i.Id)])]
+                : []);
 
         public Task ConsolidateOrganizationAsync(Guid organizationId, IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct)
         {

@@ -1,37 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
-
-internal static class WhatsAppDeliveryMapping
-{
-    internal static WhatsAppChatMessageStatus ToChatStatus(WhatsAppMessageStatus status) => status switch
-    {
-        WhatsAppMessageStatus.Read => WhatsAppChatMessageStatus.Read,
-        WhatsAppMessageStatus.Delivered => WhatsAppChatMessageStatus.Delivered,
-        WhatsAppMessageStatus.Failed => WhatsAppChatMessageStatus.Failed,
-        WhatsAppMessageStatus.Sent => WhatsAppChatMessageStatus.Sent,
-        _ => WhatsAppChatMessageStatus.Pending,
-    };
-
-    internal static WhatsAppRecipientStatus ToRecipientStatus(WhatsAppMessageStatus status) => status switch
-    {
-        WhatsAppMessageStatus.Read => WhatsAppRecipientStatus.Read,
-        WhatsAppMessageStatus.Delivered => WhatsAppRecipientStatus.Delivered,
-        WhatsAppMessageStatus.Failed => WhatsAppRecipientStatus.Failed,
-        _ => WhatsAppRecipientStatus.Sent,
-    };
-
-    internal static string ToQueuedEventType(WhatsAppMessageStatus status) => status switch
-    {
-        WhatsAppMessageStatus.Delivered => WhatsAppMessage.DeliveryDeliveredEventType,
-        WhatsAppMessageStatus.Read => WhatsAppMessage.DeliveryReadEventType,
-        WhatsAppMessageStatus.Failed => WhatsAppMessage.DeliveryFailureEventType,
-        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unsupported queued delivery status."),
-    };
-}
 
 internal sealed record WhatsAppConsolidatedOutcome(
     WhatsAppChatMessageStatus ChatStatus,
@@ -54,43 +27,66 @@ internal sealed class WhatsAppOutboxRetentionWriter(
 {
     internal const string WhatsAppOutboxChannel = "whatsapp";
 
-    internal async Task<IReadOnlyList<Guid>> ResolveOrganizationIdsFromOutboxAsync(IReadOnlyList<OutboxRetentionItem> batch,
+    /// <summary>
+    /// El mapa de fila a organización de un lote del outbox. Desde KAN-113 una fila de una organización lleva su <c>TenantId</c>
+    /// (<c>Outbox.Enqueue</c> lo toma del alcance); una sin él se ubica por el número que la aceptó (<c>accepted</c> o su estado)
+    /// y, si nada la ubica, es de Plataforma: la consolida solo lo global, sin recorrer las organizaciones. Lo anterior a KAN-113
+    /// no se barre: la plantilla no tiene un despliegue con filas de entonces.
+    /// </summary>
+    internal async Task<IReadOnlyList<OutboxRetentionOrganization>> ResolveOrganizationsFromOutboxAsync(IReadOnlyList<OutboxRetentionItem> batch,
         CancellationToken ct)
     {
         var whatsappItems = batch.Where(item => string.Equals(item.Channel, WhatsAppOutboxChannel, StringComparison.Ordinal)).ToArray();
         if (whatsappItems.Length == 0) return [];
-        var organizations = whatsappItems.Where(item => item.TenantId is not null).Select(item => item.TenantId!.Value).ToHashSet();
+        var itemsByOrganization = whatsappItems.Where(item => item.TenantId is not null)
+            .GroupBy(item => item.TenantId!.Value)
+            .ToDictionary(group => group.Key, group => group.Select(item => item.Id).ToHashSet());
         Guid[] unscopedIds = [.. whatsappItems.Where(item => item.TenantId is null).Select(item => item.Id).Distinct()];
-        if (unscopedIds.Length > 0)
+        WhatsAppMessage[] accepted = [.. (await messages.ListDeliverySnapshotsByOutboxAsync(unscopedIds, ct))
+            .Where(row => row.Kind != WhatsAppMessageKind.Authentication && row.OutboxMessageId is not null)];
+        foreach (var (organizationId, rows) in await GroupByOwnerAsync(accepted, row => row.PhoneNumberId, row => row.ChannelId, ct))
         {
-            var deliveryRows = await messages.ListDeliverySnapshotsByOutboxAsync(unscopedIds, ct);
-            var nonAuthDeliveries = deliveryRows.Where(row => row.Kind != WhatsAppMessageKind.Authentication).ToArray();
-            var platformChatOutboxIds = (await platformChats.ListOutboundByOutboxIdsAsync(unscopedIds, ct))
-                .Where(row => row.OutboxMessageId is not null).Select(row => row.OutboxMessageId!.Value).ToHashSet();
-            var authOutboxIds = deliveryRows.Where(row => row.Kind == WhatsAppMessageKind.Authentication && row.OutboxMessageId is not null)
-                .Select(row => row.OutboxMessageId!.Value).ToHashSet();
-            var matchedIds = nonAuthDeliveries.Where(row => row.OutboxMessageId is not null).Select(row => row.OutboxMessageId!.Value)
-                .Concat(platformChatOutboxIds).Concat(authOutboxIds).ToHashSet();
-            var includeAllOrgs = unscopedIds.Any(id => !matchedIds.Contains(id));
-            string[] phoneIds = [.. nonAuthDeliveries.Select(row => row.PhoneNumberId).Distinct()];
-            Guid[] channelIds = [.. nonAuthDeliveries.Where(row => row.ChannelId is not null).Select(row => row.ChannelId!.Value).Distinct()];
-            if (phoneIds.Length > 0 || channelIds.Length > 0 || includeAllOrgs)
-            {
-                foreach (var orgId in await channels.ListOrganizationIdsAsync(phoneIds, channelIds, includeAllOrgs, ct))
-                    organizations.Add(orgId);
-            }
+            if (!itemsByOrganization.TryGetValue(organizationId, out var itemIds)) itemsByOrganization.Add(organizationId, itemIds = []);
+            itemIds.UnionWith(rows.Select(row => row.OutboxMessageId!.Value));
         }
-        return [.. organizations.OrderBy(id => id)];
+        return [.. itemsByOrganization.OrderBy(pair => pair.Key)
+            .Select(pair => new OutboxRetentionOrganization(pair.Key, [.. pair.Value.Order()]))];
     }
 
-    internal async Task<IReadOnlyList<Guid>> ResolveOrganizationIdsFromMessagesAsync(IReadOnlyList<WhatsAppExpiredMessage> batch,
-        CancellationToken ct)
+    /// <summary>El mapa de fila a organización de un lote de mensajes de Meta vencidos: lo saliente, por el número que lo envió.</summary>
+    internal async Task<IReadOnlyList<WhatsAppExpiredOrganizationMessages>> ResolveOrganizationsFromMessagesAsync(
+        IReadOnlyList<WhatsAppExpiredMessage> batch, CancellationToken ct)
     {
-        var outbound = batch.Where(row => row.OutboxMessageId is not null).ToArray();
-        if (outbound.Length == 0) return [];
-        string[] phoneIds = [.. outbound.Select(row => row.PhoneNumberId).Distinct()];
-        Guid[] channelIds = [.. outbound.Where(row => row.ChannelId is not null).Select(row => row.ChannelId!.Value).Distinct()];
-        return await channels.ListOrganizationIdsAsync(phoneIds, channelIds, includeAllWithOrganization: false, ct);
+        WhatsAppExpiredMessage[] outbound = [.. batch.Where(row => row.OutboxMessageId is not null)];
+        var rowsByOrganization = await GroupByOwnerAsync(outbound, row => row.PhoneNumberId, row => row.ChannelId, ct);
+        return [.. rowsByOrganization.OrderBy(pair => pair.Key)
+            .Select(pair => new WhatsAppExpiredOrganizationMessages(pair.Key, [.. pair.Value.Select(row => row.Id)],
+                [.. pair.Value.Select(row => row.OutboxMessageId!.Value).Distinct()]))];
+    }
+
+    /// <summary>
+    /// Las filas de cada organización dueña del canal o del número de Meta de cada una (también uno desconectado: un número que
+    /// pasó de una organización a otra cuenta para las dos, y cada una consolida lo suyo).
+    /// </summary>
+    private async Task<Dictionary<Guid, List<T>>> GroupByOwnerAsync<T>(IReadOnlyList<T> rows, Func<T, string> phoneNumberId,
+        Func<T, Guid?> channelId, CancellationToken ct)
+    {
+        var rowsByOrganization = new Dictionary<Guid, List<T>>();
+        if (rows.Count == 0) return rowsByOrganization;
+        var owners = await channels.ListOrganizationChannelsAsync([.. rows.Select(phoneNumberId).Distinct(StringComparer.Ordinal)],
+            [.. rows.Select(channelId).OfType<Guid>().Distinct()], ct);
+        foreach (var row in rows)
+        {
+            var (phone, channel) = (phoneNumberId(row), channelId(row));
+            foreach (var organizationId in owners
+                .Where(owner => owner.ChannelId == channel || string.Equals(owner.PhoneNumberId, phone, StringComparison.Ordinal))
+                .Select(owner => owner.OrganizationId).Distinct())
+            {
+                if (!rowsByOrganization.TryGetValue(organizationId, out var owned)) rowsByOrganization.Add(organizationId, owned = []);
+                owned.Add(row);
+            }
+        }
+        return rowsByOrganization;
     }
 
     internal Task ConsolidateGlobalOutboxAsync(IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct) =>

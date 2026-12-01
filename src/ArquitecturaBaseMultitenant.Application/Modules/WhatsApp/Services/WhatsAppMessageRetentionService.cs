@@ -22,15 +22,14 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
     internal const int RetentionDays = 90;
     internal const int BatchSize = 100;
 
-    public Task<Result<WhatsAppExpiredMessagesPlan>> PlanExpiredMessagesAsync(CancellationToken ct) =>
+    public Task<Result<WhatsAppExpiredMessagesPlan>> PlanExpiredMessagesAsync(IReadOnlyCollection<Guid> excludedIds, CancellationToken ct) =>
         OperationLog.RunAsync<WhatsAppExpiredMessagesPlan>(logger, clock, "PlanRetainWhatsAppMessages", async () =>
         {
             var beforeUtc = clock.GetUtcNow().UtcDateTime.AddDays(-RetentionDays);
-            var expired = await messages.ListExpiredAsync(beforeUtc, BatchSize, ct);
-            if (expired.Count == 0) return new WhatsAppExpiredMessagesPlan([], [], []);
-            var organizations = await retentionWriter.ResolveOrganizationIdsFromMessagesAsync(expired, ct);
-            Guid[] outboxIds = [.. expired.Where(row => row.OutboxMessageId is not null).Select(row => row.OutboxMessageId!.Value).Distinct()];
-            return new WhatsAppExpiredMessagesPlan([.. expired.Select(row => row.Id)], organizations, outboxIds);
+            var expired = await messages.ListExpiredAsync(beforeUtc, BatchSize, excludedIds, ct);
+            if (expired.Count == 0) return new WhatsAppExpiredMessagesPlan([], []);
+            var organizations = await retentionWriter.ResolveOrganizationsFromMessagesAsync(expired, ct);
+            return new WhatsAppExpiredMessagesPlan([.. expired.Select(row => row.Id)], organizations);
         });
 
     public Task<Result> ConsolidateOrganizationMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct) =>

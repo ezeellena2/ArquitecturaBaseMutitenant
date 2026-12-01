@@ -8,8 +8,12 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 /// </summary>
 public interface IOutboxRetentionRepository
 {
-    /// <summary>Devuelve hasta <paramref name="limit"/> filas terminadas elegibles anteriores a <paramref name="cutoffUtc"/>.</summary>
-    Task<IReadOnlyList<OutboxRetentionItem>> ListExpiredBatchAsync(DateTime cutoffUtc, int limit, CancellationToken cancellationToken);
+    /// <summary>
+    /// Devuelve hasta <paramref name="limit"/> filas terminadas elegibles anteriores a <paramref name="cutoffUtc"/>, sin las de
+    /// <paramref name="excludedIds"/> (las retenidas en la vuelta porque su organización no pudo consolidar).
+    /// </summary>
+    Task<IReadOnlyList<OutboxRetentionItem>> ListExpiredBatchAsync(DateTime cutoffUtc, int limit, IReadOnlyCollection<Guid> excludedIds,
+        CancellationToken cancellationToken);
 
     /// <summary>Reclama bajo lock (<c>FOR UPDATE SKIP LOCKED</c>) las filas de <paramref name="ids"/> que siguen siendo elegibles.</summary>
     Task<IReadOnlyList<OutboxRetentionItem>> LockExpiredBatchByIdsAsync(IReadOnlyCollection<Guid> ids, DateTime cutoffUtc, CancellationToken cancellationToken);

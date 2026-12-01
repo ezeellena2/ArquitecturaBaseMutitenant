@@ -56,19 +56,17 @@ internal sealed class WhatsAppChannelRepository(ApplicationDbContext context, IT
         return context.Set<WhatsAppChannel>().SingleOrDefaultAsync(value => value.Id == id, ct);
     }
 
-    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(IReadOnlyCollection<string> phoneNumberIds,
-        IReadOnlyCollection<Guid> channelIds, bool includeAllWithOrganization, CancellationToken ct)
+    public async Task<IReadOnlyList<WhatsAppChannelOwnerRow>> ListOrganizationChannelsAsync(IReadOnlyCollection<string> phoneNumberIds,
+        IReadOnlyCollection<Guid> channelIds, CancellationToken ct)
     {
-        if (!includeAllWithOrganization && phoneNumberIds.Count == 0 && channelIds.Count == 0) return [];
-        IQueryable<WhatsAppChannel> query = context.Set<WhatsAppChannel>().AsNoTracking()
-            .Where(channel => channel.OrganizationId != null);
-        if (!includeAllWithOrganization)
-        {
-            var phones = phoneNumberIds.ToArray();
-            var ids = channelIds.ToArray();
-            query = query.Where(channel => phones.Contains(channel.PhoneNumberId) || ids.Contains(channel.Id));
-        }
-        return await query.Select(channel => channel.OrganizationId!.Value).Distinct().OrderBy(id => id).ToArrayAsync(ct);
+        if (phoneNumberIds.Count == 0 && channelIds.Count == 0) return [];
+        var phones = phoneNumberIds.ToArray();
+        var ids = channelIds.ToArray();
+        return await context.Set<WhatsAppChannel>().AsNoTracking()
+            .Where(channel => channel.OrganizationId != null && (phones.Contains(channel.PhoneNumberId) || ids.Contains(channel.Id)))
+            .OrderBy(channel => channel.Id)
+            .Select(channel => new WhatsAppChannelOwnerRow(channel.Id, channel.PhoneNumberId, channel.OrganizationId!.Value))
+            .ToArrayAsync(ct);
     }
 
     public async Task<WhatsAppChannelUsage?> GetUsageAsync(Guid channelId, DateOnly month, CancellationToken ct)

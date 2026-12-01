@@ -1,16 +1,24 @@
 using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 
-/// <summary>Lote de mensajes de Meta vencidos (90 días) junto con las organizaciones y envíos del outbox por consolidar.</summary>
+/// <summary>Una organización que consolida antes del borrado: sus mensajes vencidos del lote y los envíos del outbox de esos mensajes.</summary>
+public sealed record WhatsAppExpiredOrganizationMessages(
+    Guid OrganizationId,
+    IReadOnlyList<Guid> MessageIds,
+    IReadOnlyList<Guid> OutboxMessageIds);
+
+/// <summary>Lote de mensajes de Meta vencidos (90 días) y, por organización, lo que consolida antes de borrarlos.</summary>
 public sealed record WhatsAppExpiredMessagesPlan(
     IReadOnlyList<Guid> MessageIds,
-    IReadOnlyList<Guid> OrganizationIds,
-    IReadOnlyList<Guid> OutboxMessageIds);
+    IReadOnlyList<WhatsAppExpiredOrganizationMessages> Organizations);
 
 public interface IWhatsAppMessageRetentionService
 {
-    /// <summary>Selecciona un lote de mensajes vencidos (90 días fijos) y las organizaciones cuyos chats o difusiones consolidan antes.</summary>
-    Task<Result<WhatsAppExpiredMessagesPlan>> PlanExpiredMessagesAsync(CancellationToken ct);
+    /// <summary>
+    /// Selecciona un lote de mensajes vencidos (90 días fijos), sin los de <paramref name="excludedIds"/>, y las organizaciones cuyos
+    /// chats o difusiones consolidan antes.
+    /// </summary>
+    Task<Result<WhatsAppExpiredMessagesPlan>> PlanExpiredMessagesAsync(IReadOnlyCollection<Guid> excludedIds, CancellationToken ct);
 
     /// <summary>Consolida en la organización activa los chats y difusiones pendientes antes de borrar los mensajes del lote.</summary>
     Task<Result> ConsolidateOrganizationMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);

@@ -9,8 +9,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 
 internal sealed class OutboxRetentionRepository(ApplicationDbContext context) : IOutboxRetentionRepository
 {
-    public async Task<IReadOnlyList<OutboxRetentionItem>> ListExpiredBatchAsync(DateTime cutoffUtc, int limit, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OutboxRetentionItem>> ListExpiredBatchAsync(DateTime cutoffUtc, int limit, IReadOnlyCollection<Guid> excludedIds,
+        CancellationToken cancellationToken)
     {
+        var excluded = excludedIds.ToArray();
         var rows = await context.Database.SqlQuery<OutboxRetentionRow>($"""
             SELECT o."Id", o."Channel", o."Status", o."LastErrorCode", o."TenantId",
                    COALESCE(o."SentAtUtc", o."CreatedAtUtc") AS "SentOrCreatedAtUtc"
@@ -18,6 +20,7 @@ internal sealed class OutboxRetentionRepository(ApplicationDbContext context) : 
             WHERE (o."Status" IN ('Sent', 'Cancelled', 'Uncertain') OR (o."Status" = 'Failed' AND o."NextAttemptAtUtc" IS NULL))
               AND o."LeaseId" IS NULL
               AND COALESCE(o."SentAtUtc", o."CreatedAtUtc") < {cutoffUtc}
+              AND NOT (o."Id" = ANY({excluded}))
               AND NOT EXISTS (
                   SELECT 1 FROM identity."LoginInvitations" li
                   WHERE li."OutboxMessageId" = o."Id"
