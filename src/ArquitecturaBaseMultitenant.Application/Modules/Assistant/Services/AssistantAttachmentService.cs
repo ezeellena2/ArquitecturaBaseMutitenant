@@ -81,6 +81,9 @@ internal sealed class AssistantAttachmentService(AssistantAttachmentWriter write
             if (allowed.IsFailure) return allowed.Error;
             var row = await repository.GetAsync(user.UserId!.Value, user.Access!.Value, id, attachmentId, ct);
             if (row is null) return AssistantErrors.AttachmentNotFound;
+            // KAN-51: la regla de la lectura de su conversación; si está oculta por una cuenta borrada, su adjunto no se baja.
+            var visible = await policy.InspectConversationAsync(user.UserId.Value, user.Access.Value, id, ct);
+            if (visible.IsFailure) return visible.Error;
             var content = await files.OpenReadAsync(row.StorageKey, ct);
             if (content is null) return AssistantErrors.AttachmentNotFound;
             allowed = await policy.AuthorizeAsync(ct);

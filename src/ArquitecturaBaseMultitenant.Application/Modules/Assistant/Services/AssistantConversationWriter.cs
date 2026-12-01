@@ -88,25 +88,25 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
 
     internal async Task<Result<IAssistantConversation>> UpdateAsync(Guid id, UpdateAssistantConversationRequest input, CancellationToken ct)
     {
+        // Identity shares precede every durable/conversation lock, as in every other writer: the cited accounts are read
+        // without a lock and fenced before the conversation lock, so a deletion that holds one is waited for first.
+        var subjects = await policy.ListConversationSubjectsAsync(Owner, Access, id, ct);
+        var states = await privacy.LockAsync(Owner, subjects, ct);
+        if (states.IsFailure) return states.Error;
         await durable.LockAsync(Owner, Access, Guid.Empty, id, ct);
         var row = await GetAsync(id, input.Version, ct);
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         if (row is null) return AssistantErrors.ConversationNotFound;
         CheckVersion(row, input.Version);
-        if (!row.IsSaved)
-        {
-            var subjects = await policy.ListConversationSubjectsAsync(Owner, Access, id, ct);
-            if (subjects.Length > 0)
-            {
-                var states = await privacy.LockAsync(Owner, subjects, ct);
-                if (states.IsFailure) return states.Error;
-                // KAN-51: la regla del GET sobre los estados bloqueados. Si una cuenta citada empezó la baja, la conversación sin
-                // guardar ya no existe: guardarla desde una pestaña vieja la dejaría legible, exportable y fuera de la retención.
-                var visible = AssistantConversationPolicy.InspectDeletedSubjects(Owner, row.IsSaved, subjects, states.Value);
-                if (visible.IsFailure) return visible.Error;
-            }
-        }
+        // A turn that ended between the read and the lock can cite someone new: retry from a fresh read, never take late shares.
+        if ((await policy.ListConversationSubjectsAsync(Owner, Access, id, ct)).Except(subjects).Any()) return RequestErrors.InProgress;
+        // KAN-51: la regla del GET sobre los estados bloqueados. Si una cuenta citada empezó la baja, la conversación sin
+        // guardar ya no existe: guardarla desde una pestaña vieja la dejaría legible, exportable y fuera de la retención.
+        var deleted = AssistantConversationPolicy.InspectDeletedSubjects(Owner, row.IsSaved, subjects, states.Value);
+        if (deleted.IsFailure) return deleted.Error;
+        // Guardada, es de solo lectura, como para un turno o una subida: dejar de guardarla la haría desaparecer sin aviso.
+        if (deleted.Value.Count > 0 && input.IsSaved == false) return AssistantErrors.ConversationNotFound;
         row.Update(input.Title, input.IsSaved!.Value, clock.GetUtcNow().UtcDateTime);
         MarkUpdated(row);
         return Result.Success(row);
@@ -134,6 +134,9 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         if (await GetAsync(id, null, ct) is null) return AssistantErrors.ConversationNotFound;
+        // KAN-51: la regla de la lectura; la que está oculta por una cuenta borrada tampoco se valora.
+        var visible = await policy.InspectConversationAsync(Owner, Access, id, ct);
+        if (visible.IsFailure) return visible.Error;
         if (Access == Access.Platform)
         {
             var row = await platform.GetMessageAsync(Owner, id, messageId, input.Version, ct);

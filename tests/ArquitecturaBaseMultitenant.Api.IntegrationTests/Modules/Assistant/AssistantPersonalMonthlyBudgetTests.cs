@@ -272,6 +272,47 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         Assert.True(personalRow.GetProperty("budgetProgress").GetProperty("fraction").GetDecimal() >= 1m);
     }
 
+    /// <summary>
+    /// KAN-49 y ADR 0060: mientras conviven las dos versiones, la anterior anota las operaciones de Personas sin mes ni tope.
+    /// La más nueva de esas no tapa en Plataforma › Uso el tope que trae la última operación que lo tiene.
+    /// </summary>
+    [Fact]
+    public async Task A_personal_operation_without_budget_from_the_previous_version_does_not_hide_the_current_budget()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        using var consumerClient = AssistantTestData.Client(factory);
+        var consumer = await AccountJourney.RegisterAsync(factory, consumerClient, Ct);
+        var binding = new AssistantFinancialBinding(consumer.UserId, Access.Consumer, await AssistantTestData.ActiveTenantAsync(consumerClient));
+        using var operatorClient = AssistantTestData.Client(factory);
+        var operatorAccount = await AccountJourney.RegisterAsync(factory, operatorClient, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(operatorClient, "platform", Ct);
+
+        var current = await ReserveAndCompleteAsync(factory, binding, Price(), budget: 10m, calls: 1, inputPerCall: 1_000, outputPerCall: 0, NowUtc);
+        Assert.True(current.IsSuccess, current.IsFailure ? current.Error.Code : null);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(binding.ScopeTenantId!.Value);
+            var previous = AssistantFinancialOperation.Create(Guid.CreateVersion7(), binding, AssistantKeyFunding.PlatformKey,
+                DateOnly.FromDateTime(NowUtc), 50, null, null, Usd(0m), Price(), null, NowUtc.AddMinutes(1));
+            previous.MarkInvoked();
+            previous.Complete(NowUtc.AddMinutes(1));
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<IAssistantFinanceRepository>().Add(previous);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+        }
+
+        using var usage = await operatorClient.GetFromJsonAsync<JsonDocument>("/api/platform/assistant/usage?month=2027-02", Ct);
+        var personal = Assert.Single(usage!.RootElement.GetProperty("rows").GetProperty("items").EnumerateArray(),
+            row => row.GetProperty("kind").GetString() == "personal");
+        Assert.Equal(JsonValueKind.Object, personal.GetProperty("monthlyBudget").ValueKind);
+        Assert.Equal(10m, personal.GetProperty("monthlyBudget").GetProperty("amount").GetDecimal());
+    }
+
     private static async Task<Result<AssistantFinancialOperation>> ReserveAsync(WebApplicationFactory<Program> host,
         AssistantFinancialBinding binding, AssistantPriceSnapshot price, Guid operationId, decimal budget, DateTime nowUtc)
     {

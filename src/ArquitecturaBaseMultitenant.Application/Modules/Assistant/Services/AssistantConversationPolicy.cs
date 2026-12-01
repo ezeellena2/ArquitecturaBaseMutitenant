@@ -49,10 +49,25 @@ internal sealed class AssistantConversationPolicy(AssistantNoticePolicy notices,
         return Result.Success<IReadOnlySet<Guid>>(deletedSubjects);
     }
 
-    internal async Task<Result<IReadOnlyList<AssistantConversationSummaryResponse>>> FilterDeletedListAsync(
-        Guid ownerUserId, IReadOnlyList<AssistantConversationSummaryResponse> items,
-        IReadOnlyDictionary<Guid, Guid[]> subjectsByConversation, CancellationToken ct)
+    /// <summary>
+    /// KAN-51: la misma regla para lo que cuelga de una conversación por su id (un adjunto, una valoración): sin ella, o sin
+    /// guardar con una cuenta citada que empezó la baja, no existe; guardada, devuelve esas cuentas.
+    /// </summary>
+    internal async Task<Result<IReadOnlySet<Guid>>> InspectConversationAsync(Guid ownerUserId, Access currentAccess, Guid id,
+        CancellationToken ct)
     {
+        if (await conversations.FindByIdAsync(ownerUserId, currentAccess, id, ct) is not { } conversation)
+            return AssistantErrors.ConversationNotFound;
+        return await InspectDeletedSubjectsAsync(ownerUserId, conversation.IsSaved,
+            await conversations.ListConversationSubjectsAsync(ownerUserId, currentAccess, id, ct), ct);
+    }
+
+    internal async Task<Result<IReadOnlyList<AssistantConversationSummaryResponse>>> FilterDeletedListAsync(
+        Guid ownerUserId, Access currentAccess, IReadOnlyList<AssistantConversationSummaryResponse> items, CancellationToken ct)
+    {
+        var ids = items.Where(item => item.Available).Select(item => item.Id).ToArray();
+        if (ids.Length == 0) return Result.Success(items);
+        var subjectsByConversation = await conversations.ListPageSubjectsAsync(ownerUserId, currentAccess, ids, ct);
         var distinctSubjects = items
             .Where(item => item.Available && subjectsByConversation.TryGetValue(item.Id, out var list) && list.Length > 0)
             .SelectMany(item => subjectsByConversation[item.Id])

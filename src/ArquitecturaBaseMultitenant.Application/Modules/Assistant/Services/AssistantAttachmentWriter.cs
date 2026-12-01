@@ -59,6 +59,9 @@ internal sealed class AssistantAttachmentWriter(ICurrentUser user, IAssistantCon
         if (allowed.IsFailure) return allowed;
         var row = await attachments.GetAsync(Owner, Access, conversationId, attachmentId, ct);
         if (row is null) return AssistantErrors.AttachmentNotFound;
+        // KAN-51: la regla de la lectura de su conversación; si está oculta por una cuenta borrada, no se toca.
+        var visible = await policy.InspectConversationAsync(Owner, Access, conversationId, ct);
+        if (visible.IsFailure) return visible.Error;
         if (row.MessageId is not null) return AssistantErrors.AttachmentAlreadyUsed;
         await attachments.RemoveAsync(Owner, Access, row, version, clock.GetUtcNow().UtcDateTime, ct);
         return Result.Success();

@@ -120,7 +120,9 @@ internal sealed class AssistantUsageReader(ApplicationDbContext db, ITenantConte
                 Budget = (rows.Key.Access == Access.Business || rows.Key.Access == Access.Consumer)
                     ? operations.Where(value => value.Access == rows.Key.Access
                         && (rows.Key.Access == Access.Business ? value.ScopeTenantId == rows.Key.OrganizationId : true)
-                        && value.Funding == rows.Key.Funding)
+                        && value.Funding == rows.Key.Funding
+                        // ADR 0060: la versión anterior anota las de Personas sin tope; no tapan el de la última que lo tiene.
+                        && value.MonthlyBudget != null)
                         .OrderByDescending(value => value.CreatedAtUtc).ThenByDescending(value => value.Id)
                         .Select(value => (decimal?)value.MonthlyBudget!.Amount).FirstOrDefault() : null
             });
