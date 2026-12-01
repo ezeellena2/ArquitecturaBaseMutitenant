@@ -32,6 +32,11 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     public DateTime? WindowOpenUntilUtc => LastInboundAtUtc + Window;
     public bool IsWindowOpen(DateTime nowUtc) => WindowOpenUntilUtc > nowUtc;
     public bool IsTaken => AssigneeUserId is not null;
+    /// <summary>
+    /// Alguien la sigue: la tomó una persona o la espera un equipo. El bot no se mete, y la respuesta a la plantilla de un
+    /// operador sigue sin bot solo así (B11); sin nadie, vuelve al bot (KAN-38).
+    /// </summary>
+    public bool IsAttended => IsTaken || TeamId is not null;
 
     protected void Initialize(Guid channelId, PhoneNumber waId, DateTime nowUtc)
     {

@@ -57,7 +57,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
             return;
         }
         // Una persona ya la atiende o la espera un equipo: el bot no se mete.
-        if (chat.IsTaken || chat.TeamId is not null) return;
+        if (chat.IsAttended) return;
         if (BotButtons.ParseOption(replyId) is { } optionId && bot.FindOption(optionId) is { } option)
         {
             if (option.Action == WhatsAppBotAction.Team) chat.RouteToTeam(option.TeamId!.Value);

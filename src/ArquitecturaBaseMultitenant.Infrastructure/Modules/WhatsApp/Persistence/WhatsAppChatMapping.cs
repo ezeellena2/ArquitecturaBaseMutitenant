@@ -18,6 +18,7 @@ internal static class WhatsAppChatMapping
         builder.Property(value => value.LastMessagePreview).HasConversion(content).HasColumnType("bytea");
         builder.Ignore(value => value.WindowOpenUntilUtc);
         builder.Ignore(value => value.IsTaken);
+        builder.Ignore(value => value.IsAttended);
         builder.HasOne<WhatsAppChannel>().WithMany().HasForeignKey(value => value.ChannelId).OnDelete(DeleteBehavior.Restrict);
     }
 

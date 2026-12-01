@@ -12,8 +12,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// La entrada a un número de la organización, dentro de su alcance y de la transacción del procesador (decisión 4 de la
 /// E11): un miembro activo con ese teléfono verificado va a Internos; los demás, a Clientes con su contacto. Una entrada
 /// con la ventana de 24 horas cerrada empieza otra conversación, que vuelve a pasar por el bot salvo que responda a una
-/// plantilla enviada por un operador en las últimas 24 horas (B11). La copia global se purga al pasar a las tablas de la
-/// organización. Por la misma cola llegan los ecos del celular (B10) y el motivo de un envío que Meta informó fallido (B5).
+/// plantilla enviada por un operador en las últimas 24 horas y alguien la siga (B11, KAN-38). La copia global se purga al
+/// pasar a las tablas de la organización. Por la misma cola llegan los ecos del celular (B10) y el motivo de un envío que Meta
+/// informó fallido (B5).
 /// </summary>
 internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository chats, IWhatsAppCustomerRepository customers,
     IActiveMemberPhoneReader members, IPayloadProtector protector, WhatsAppAttentionBotWriter bot, WhatsAppConversationLinkWriter links,
@@ -51,7 +52,8 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
             entry.Customer.TakeProfileName(protector.Unprotect(profile), nowUtc);
         var chat = entry.Chat;
         var newConversation = chat is null || !chat.IsWindowOpen(entry.OccurredAtUtc);
-        var continuesWithOperator = chat is not null && newConversation
+        // Sigue con el operador solo si el chat todavía lo tiene alguien o un equipo: sin nadie, vuelve al bot (KAN-38).
+        var continuesWithOperator = chat is not null && newConversation && chat.IsAttended
             && await chats.HasOperatorTemplateSinceAsync(chat.Id, entry.OccurredAtUtc - WhatsAppChatBase.Window, ct);
         entry.StartsWithBot = newConversation && !continuesWithOperator;
         if (chat is null) chat = entry.Chat = Open(channel, entry, nowUtc);

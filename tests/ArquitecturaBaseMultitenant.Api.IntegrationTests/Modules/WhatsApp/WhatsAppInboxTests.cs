@@ -276,6 +276,37 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
         Assert.Equal(JsonValueKind.Null, broadcastAfter.GetProperty("assignee").ValueKind);
         Assert.Equal(JsonValueKind.Null, broadcastAfter.GetProperty("team").ValueKind);
         Assert.True(await OutboxCountAsync(host) > outboxBeforeBroadcast);
+
+        // Caso 4 (KAN-38): plantilla reciente en un chat sin equipo que después quedó sin tomar (a quien lo tenía la dieron de
+        // baja o perdió el permiso) → no hay con quién seguir: reinicia con el bot.
+        var released = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, released, "Hola 4", Ct, TimeProvider.System.GetUtcNow().AddHours(-25));
+        var releasedChat = Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), released);
+        using (var sentToReleased = await WhatsAppAttentionJourney.PostAsync(owner, $"{Customers}/conversations/{Id(releasedChat)}/templates",
+            new { templateId = followUpId, variables = new[] { "Ana" } }, Ct))
+            Assert.Equal(HttpStatusCode.Created, sentToReleased.StatusCode);
+        await ReleaseAsync(host, tenant, Id(releasedChat));
+        var outboxBeforeReleased = await OutboxCountAsync(host);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, released, "Sigo esperando", Ct);
+
+        var releasedAfter = (await JsonAsync(await owner.GetAsync($"{Customers}/conversations/{Id(releasedChat)}", Ct))).GetProperty("conversation");
+        Assert.Equal(JsonValueKind.Null, releasedAfter.GetProperty("assignee").ValueKind);
+        Assert.Equal(JsonValueKind.Null, releasedAfter.GetProperty("team").ValueKind);
+        Assert.True(await OutboxCountAsync(host) > outboxBeforeReleased);
+    }
+
+    /// <summary>Lo que hace la baja de quien tenía el chat (KAN-82): queda sin tomar, con su equipo si tenía.</summary>
+    private static async Task ReleaseAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid chatId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var chat = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChat>().SingleAsync(value => value.Id == chatId, ct);
+            Assert.True(chat.IsTaken);
+            chat.Transfer(null, null, TimeProvider.System.GetUtcNow().UtcDateTime);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
     }
 
     [Fact]
