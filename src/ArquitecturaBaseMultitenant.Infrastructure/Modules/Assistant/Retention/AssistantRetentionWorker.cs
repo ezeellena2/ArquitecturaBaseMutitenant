@@ -116,8 +116,9 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
     protected override async Task RunIterationAsync(CancellationToken ct) => await RunOnceAsync(ct);
 
     // ADR 0064 §5: un adjunto que quedó sin mensaje un día (un envío cortado) se borra; su archivo lo borra después la limpieza
-    // de esta misma pasada. Cada uno se relee bajo el lock de su conversación, así dos copias no lo borran dos veces.
-    private static async Task PurgeUnboundAttachmentsAsync(IAssistantRetentionRepository repository, IAssistantRetentionService service,
+    // de esta misma pasada. Cada uno se relee bajo el lock de su conversación, así dos copias no lo borran dos veces. Uno que falla
+    // queda para la pasada siguiente y no frena a los demás ni la limpieza de archivos de su alcance.
+    private async Task PurgeUnboundAttachmentsAsync(IAssistantRetentionRepository repository, IAssistantRetentionService service,
         DateTime createdBeforeUtc, CancellationToken ct)
     {
         Guid? after = null;
@@ -125,7 +126,12 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
         do
         {
             page = await repository.ListUnboundAttachmentsAsync(createdBeforeUtc, after, ct);
-            foreach (var attachment in page) await service.PurgeUnboundAttachmentAsync(attachment, ct);
+            foreach (var attachment in page)
+            {
+                try { await service.PurgeUnboundAttachmentAsync(attachment, ct); }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnboundAttachmentRetention", exception); }
+            }
             if (page.Count > 0) after = page[^1].Id;
         }
         while (page.Count == 100);
