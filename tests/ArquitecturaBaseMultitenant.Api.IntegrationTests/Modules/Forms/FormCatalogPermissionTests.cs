@@ -341,6 +341,80 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         }
     }
 
+    /// <summary>
+    /// KAN-159, después de la auditoría: la persona de ejemplo guardada en un catálogo de miembros sale en <c>GET /catalogs/{id}</c>
+    /// y en la respuesta del <c>POST</c> con sus empresas en <c>sample.detail</c> solo para quien tiene <c>users.read</c>, como en
+    /// <c>sample-members</c>; sin él, solo el nombre, también con <c>formcatalogs.manage</c>. Guardarla sigue andando sin ese permiso.
+    /// </summary>
+    [Fact]
+    public async Task Members_catalog_detail_hides_sample_companies_without_users_read()
+    {
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Permisos ejemplo miembro");
+        using var owner = client;
+        var companyId = await OrganizationJourney.CreateCompanyAsync(owner, "Delta S.A.", Ct);
+        var anaId = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana Gómez", Ct);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().Add(Domain.Tenancy.CompanyMembership.Create(companyId, anaId).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        using var onlyRead = await FormsTestData.MemberAsync(factory, tenantId, Read);
+        using var withUsersRead = await FormsTestData.MemberAsync(factory, tenantId, Read, Permissions.Users.Read);
+        using var manageWithoutUsers = await FormsTestData.MemberAsync(factory, tenantId, Manage);
+        object MemberFilters(bool exclude) => new
+        {
+            sourceVersion = MembersCatalogSource.Version,
+            conditions = new[] { new { column = MembersCatalogSource.Active, @operator = FormCatalogOperators.Is, values = new[] { "true" } } },
+            excludeRecipient = exclude,
+        };
+
+        Guid catalogId;
+        uint version;
+        using (var create = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Catalogs))
+        {
+            create.Content = JsonContent.Create(new { name = "Miembros activos", source = "Members", filters = MemberFilters(false), sampleMemberId = anaId });
+            create.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            using var created = await manageWithoutUsers.SendAsync(create, Ct);
+            Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+            using var body = JsonDocument.Parse(await created.Content.ReadAsStringAsync(Ct));
+            var catalog = body.RootElement.GetProperty("catalog");
+            catalogId = catalog.GetProperty("id").GetGuid();
+            version = catalog.GetProperty("version").GetUInt32();
+            Assert.Equal("Ana Gómez", catalog.GetProperty("sample").GetProperty("name").GetString());
+            Assert.Equal(JsonValueKind.Null, catalog.GetProperty("sample").GetProperty("detail").ValueKind);
+        }
+
+        // Guardar con la misma persona de ejemplo no depende de users.read: la política la busca para validarla, no para mostrarla.
+        using (var saved = await manageWithoutUsers.PutAsJsonAsync($"{FormsTestData.Catalogs}/{catalogId:D}",
+            new { name = "Miembros activos", isActive = true, version, filters = MemberFilters(true), sampleMemberId = anaId }, Ct))
+        {
+            Assert.True(saved.StatusCode == HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+        }
+
+        foreach (var withoutUsers in new[] { onlyRead, manageWithoutUsers })
+        {
+            using var detail = await withoutUsers.GetAsync($"{FormsTestData.Catalogs}/{catalogId:D}", Ct);
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+            using var body = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(Ct));
+            var sample = body.RootElement.GetProperty("sample");
+            Assert.Equal((anaId, "Ana Gómez"), (sample.GetProperty("id").GetGuid(), sample.GetProperty("name").GetString()));
+            Assert.Equal(JsonValueKind.Null, sample.GetProperty("detail").ValueKind);
+        }
+
+        using (var full = await withUsersRead.GetAsync($"{FormsTestData.Catalogs}/{catalogId:D}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, full.StatusCode);
+            using var body = JsonDocument.Parse(await full.Content.ReadAsStringAsync(Ct));
+            Assert.Equal("Delta S.A.", body.RootElement.GetProperty("sample").GetProperty("detail").GetString());
+        }
+    }
+
     private static async Task<(HttpStatusCode Status, string? Code)> CodeAsync(HttpResponseMessage response)
     {
         using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));

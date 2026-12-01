@@ -34,7 +34,7 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
         ArgumentNullException.ThrowIfNull(catalog);
         var state = (await filters.DecideStatesAsync([catalog], ct))[catalog.Id];
         var reason = state.Reason;
-        var sample = catalog.Filters?.SampleId is { } sampleId ? await filters.FindSampleAsync(catalog.Source, sampleId, ct) : null;
+        var sample = await SampleAsync(catalog, ct);
         string? modifiedBy = null;
         if (catalog.ModifiedBy is { } modifierId) modifiedBy = (await names.FindAsync([modifierId], ct)).GetValueOrDefault(modifierId);
         var canManage = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.CatalogsManage, ct);
@@ -43,6 +43,19 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
             ToResponse(catalog.Filters), state.Roles, state.Companies, sample, catalog.IsActive, catalog.IsActive && reason is null,
             reason, canManage, new FormCatalogItemCounts(catalog.TotalItems, catalog.ActiveItems), catalog.ModifiedAtUtc, modifiedBy,
             catalog.Version, fields, presentation, issues);
+    }
+
+    /// <summary>
+    /// La persona o el cliente de ejemplo guardado. Las empresas de la persona (<c>detail</c>) van solo a quien tiene
+    /// <c>users.read</c>, como en <c>sample-members</c> (KAN-159): sin él, solo el nombre, también con <c>formcatalogs.manage</c>.
+    /// </summary>
+    private async Task<FormCatalogSample?> SampleAsync(FormCatalogStoredRow catalog, CancellationToken ct)
+    {
+        if (catalog.Filters?.SampleId is not { } sampleId) return null;
+        var sample = await filters.FindSampleAsync(catalog.Source, sampleId, ct);
+        if (catalog.Source != FormCatalogSource.Members || sample?.Detail is null) return sample;
+        var canReadUsers = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Users.Read, ct);
+        return canReadUsers ? sample : sample with { Detail = null };
     }
 
     /// <summary>La página de opciones con el aviso de lo que no entra en WhatsApp en cada una (<c>presentationIssue</c>).</summary>
