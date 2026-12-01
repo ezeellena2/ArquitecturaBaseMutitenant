@@ -55,12 +55,18 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         // Sigue con el operador solo si el chat todavía lo tiene alguien o un equipo: sin nadie, vuelve al bot (KAN-38).
         var continuesWithOperator = chat is not null && newConversation && chat.IsAttended
             && await chats.HasOperatorTemplateSinceAsync(chat.Id, entry.OccurredAtUtc - WhatsAppChatBase.Window, ct);
-        entry.StartsWithBot = newConversation && !continuesWithOperator;
+        // Meta puede entregar el eco de la respuesta desde el celular antes que el mensaje que responde (KAN-44): ese mensaje
+        // ya está respondido. Abre la ventana y, si empieza otra conversación, la reinicia, pero no vuelve a esperar ni el bot
+        // saluda encima de la respuesta. Solo cuentan los ecos, que llevan la hora de Meta, como este mensaje.
+        var answeredFromPhone = chat is not null && entry.OccurredAtUtc <= chat.LastMessageAtUtc
+            && await chats.HasPhoneEchoSinceAsync(chat.Id, entry.OccurredAtUtc, ct);
+        var restarts = newConversation && !continuesWithOperator;
+        entry.StartsWithBot = restarts && !answeredFromPhone;
         if (chat is null) chat = entry.Chat = Open(channel, entry, nowUtc);
-        else if (entry.StartsWithBot) chat.RestartWithBot();
+        else if (restarts) chat.RestartWithBot();
         entry.Customer?.RecordConversation(entry.OccurredAtUtc);
         chats.Add(WhatsAppChatMessage.Inbound(chat.Id, message.Wamid, entry.Text, entry.Media, entry.OccurredAtUtc));
-        chat.RecordInbound(entry.OccurredAtUtc, entry.Text);
+        chat.RecordInbound(entry.OccurredAtUtc, entry.Text, answeredFromPhone);
     }
 
     /// <summary>
