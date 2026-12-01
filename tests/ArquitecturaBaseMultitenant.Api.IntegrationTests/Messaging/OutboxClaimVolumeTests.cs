@@ -45,6 +45,7 @@ public sealed class OutboxClaimVolumeTests
     /// </summary>
     private const int StuckPages = (5 * Stuck) + LargestPages;
     private const string RotationIndex = "IX_OutboxMessages_Rotation";
+    private const string OrderingIndex = "IX_OutboxMessages_Ordering";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
 
@@ -121,6 +122,58 @@ public sealed class OutboxClaimVolumeTests
         var reads = ClaimPlans(plans, StuckClaims).Select(plan => AssertBounded(plan, Stuck + LargestRead, StuckPages)).ToArray();
         // Lo trabado se lee: si no, la prueba no estaría midiendo el caso.
         Assert.Contains(reads, read => read.Rows >= Stuck);
+    }
+
+    /// <summary>
+    /// KAN-185: un mismo destino (<c>OrderingKey</c>) acumula miles de filas en historial fallido definitivo
+    /// (<c>Status = 'Failed', NextAttemptAtUtc IS NULL</c>). Como <c>IX_OutboxMessages_Ordering</c> excluye lo que ya no sale,
+    /// la comprobación de orden anterior (<c>e</c>) no recorre ese historial.
+    /// </summary>
+    [Fact]
+    public async Task Ordering_lookup_skips_thousands_of_terminal_failed_rows_for_the_same_destination()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var tenant = Guid.CreateVersion7();
+        const int readyCount = 5;
+        await using (var connection = new NpgsqlConnection(isolated.AdminConnectionString))
+        {
+            await connection.OpenAsync(Ct);
+            await SeedAsync(connection, [tenant], Broadcast, OutboxPriority.Notice, Row.History, "failed-history",
+                chat: "heavy-failed-chat", age: TimeSpan.FromHours(3));
+            await SeedAsync(connection, [tenant], readyCount, OutboxPriority.Notice, Row.Ready, "failed-ready",
+                chat: "heavy-failed-chat", age: TimeSpan.FromHours(1));
+            await using var analyze = new NpgsqlCommand("""ANALYZE platform."OutboxMessages" """, connection);
+            await analyze.ExecuteNonQueryAsync(Ct);
+        }
+
+        var plans = new List<string>();
+        var turns = await DispatchAsync(isolated, plans, readyCount);
+        Assert.Equal(Enumerable.Repeat<(OutboxPriority, Guid?)>((OutboxPriority.Notice, tenant), readyCount), turns);
+
+        var claims = ClaimPlans(plans, readyCount);
+        var orderingChecks = 0;
+        foreach (var plan in claims)
+        {
+            AssertBounded(plan, LargestRead, LargestPages);
+            using var document = JsonDocument.Parse(plan[plan.IndexOf('{', StringComparison.Ordinal)..]);
+            var root = document.RootElement.GetProperty("Plan");
+            foreach (var scan in Nodes(root).Where(node =>
+                node.TryGetProperty("Alias", out var alias) && alias.GetString() == "e"
+                && node.GetProperty("Actual Loops").GetDouble() > 0))
+            {
+                orderingChecks++;
+                Assert.True(scan.GetProperty("Node Type").GetString() is "Index Scan" or "Index Only Scan",
+                    $"La subconsulta de orden no usa índice:\n{scan}");
+                Assert.Equal(OrderingIndex, scan.GetProperty("Index Name").GetString());
+                var read = scan.GetProperty("Actual Rows").GetDouble() * scan.GetProperty("Actual Loops").GetDouble()
+                    + (scan.TryGetProperty("Rows Removed by Filter", out var removed) ? removed.GetDouble() : 0);
+                Assert.True(read <= 1, $"IX_OutboxMessages_Ordering recorrió {read} filas del historial fallido:\n{scan}");
+                var pages = scan.GetProperty("Shared Hit Blocks").GetInt64() + scan.GetProperty("Shared Read Blocks").GetInt64();
+                Assert.True(pages <= LargestPages, $"IX_OutboxMessages_Ordering leyó {pages} páginas del historial fallido:\n{scan}");
+            }
+        }
+        Assert.True(orderingChecks >= readyCount, $"Se esperaban al menos {readyCount} búsquedas en {OrderingIndex}, hubo {orderingChecks}.");
     }
 
     /// <summary>
@@ -215,16 +268,10 @@ public sealed class OutboxClaimVolumeTests
     }
 
     /// <summary>
-    /// Ninguna reserva ordena la cola ni la recorre: lee la tabla por el índice de los turnos, en su orden, y no mira más que
-    /// <paramref name="largestRead"/> filas (las que pasan la condición del índice, salgan o no) ni más que
+    /// Ninguna reserva ordena la cola ni la recorre: todas leen la tabla por <see cref="RotationIndex"/> en su orden y no miran
+    /// más que <paramref name="largestRead"/> filas (las que pasan la condición del índice, salgan o no) ni más que
     /// <paramref name="largestPages"/> páginas (el historial, que el índice no guarda, no se recorre) para dar la que sigue.
     /// Devuelve lo que más miró y leyó una lectura de la reserva.
-    /// <para>
-    /// Mientras convive con la versión anterior, la tabla tiene además <c>IX_OutboxMessages_Due</c>, que se borra en el despliegue
-    /// siguiente (ADR 0066 §6). Para un turno que las estadísticas dan casi vacío el planificador puede elegirlo y ordenar lo que
-    /// lee: si no lee nada, no recorre ni ordena la cola. Por eso la forma del plan se exige a cada lectura que lee alguna fila, y
-    /// las cotas, a todas.
-    /// </para>
     /// </summary>
     private static (double Rows, long Pages) AssertBounded(string notice, double largestRead, long largestPages)
     {
@@ -239,8 +286,8 @@ public sealed class OutboxClaimVolumeTests
         {
             var read = scan.GetProperty("Actual Rows").GetDouble() * scan.GetProperty("Actual Loops").GetDouble()
                 + (scan.TryGetProperty("Rows Removed by Filter", out var removed) ? removed.GetDouble() : 0);
-            Assert.True(read == 0 || (scan.GetProperty("Node Type").GetString() == "Index Scan"
-                && scan.GetProperty("Index Name").GetString() == RotationIndex), $"La reserva no lee la cola por {RotationIndex}:\n{scan}");
+            Assert.True(scan.GetProperty("Node Type").GetString() == "Index Scan"
+                && scan.GetProperty("Index Name").GetString() == RotationIndex, $"La reserva no lee la cola por {RotationIndex}:\n{scan}");
             Assert.True(read <= largestRead, $"La reserva mira {read} filas para dar una:\n{scan}");
             var pages = scan.GetProperty("Shared Hit Blocks").GetInt64() + scan.GetProperty("Shared Read Blocks").GetInt64();
             Assert.True(pages <= largestPages, $"La reserva lee {pages} páginas para dar una:\n{scan}");

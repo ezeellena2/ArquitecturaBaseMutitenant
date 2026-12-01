@@ -102,9 +102,12 @@ public sealed class OutboxMigrationTests
 
     private const string BeforeRotation = "20261128120500_OutboxFairnessTenantId";
     private const string RotationMigration = "20261128210643_OutboxRotationIndex";
+    private const string BeforeDropDue = "20261201004121_RestrictRuntimeReferenceAndAuditPrivileges";
+    private const string DropDueMigration = "20261201004837_DropOutboxDueAndNarrowOrderingIndex";
     private const string Rotation = "IX_OutboxMessages_Rotation";
     private const string Fairness = "IX_OutboxMessages_Fairness";
     private const string Due = "IX_OutboxMessages_Due";
+    private const string Ordering = "IX_OutboxMessages_Ordering";
 
     /// <summary>
     /// KAN-113: el Up deja el índice de los turnos sin el historial (<c>NextAttemptAtUtc</c> nulo) y saca el de la equidad, que
@@ -121,6 +124,7 @@ public sealed class OutboxMigrationTests
         await using var context = AdminContext(isolated);
         var migrator = context.GetService<IMigrator>();
 
+        await migrator.MigrateAsync(RotationMigration, ct);
         var up = await OutboxIndexesAsync(isolated, ct);
         Assert.Contains("\"NextAttemptAtUtc\" IS NOT NULL", up[Rotation], StringComparison.Ordinal);
         Assert.DoesNotContain(Fairness, up.Keys);
@@ -132,9 +136,70 @@ public sealed class OutboxMigrationTests
         Assert.Contains(Fairness, down.Keys);
         Assert.Equal(up[Due], down[Due]);
 
+        await migrator.MigrateAsync(RotationMigration, ct);
+        Assert.Equal(up, await OutboxIndexesAsync(isolated, ct));
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    /// <summary>
+    /// KAN-185: el Up borra <c>IX_OutboxMessages_Due</c> y estrecha <c>IX_OutboxMessages_Ordering</c> con
+    /// <c>NextAttemptAtUtc IS NOT NULL</c> fuera de transacción (<c>CONCURRENTLY</c>); el Down los restaura simétricamente.
+    /// </summary>
+    [Fact]
+    public async Task Drops_due_and_narrows_ordering_index_concurrently_and_leaves_valid_indexes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var context = AdminContext(isolated);
+        var migrator = context.GetService<IMigrator>();
+
+        var up = await OutboxIndexesAsync(isolated, ct);
+        Assert.DoesNotContain(Due, up.Keys);
+        Assert.Contains("\"NextAttemptAtUtc\" IS NOT NULL", up[Rotation], StringComparison.Ordinal);
+        Assert.Contains("\"NextAttemptAtUtc\" IS NOT NULL", up[Ordering], StringComparison.Ordinal);
+
+        await migrator.MigrateAsync(BeforeDropDue, ct);
+        var down = await OutboxIndexesAsync(isolated, ct);
+        Assert.Contains(Due, down.Keys);
+        Assert.DoesNotContain("\"NextAttemptAtUtc\" IS NOT NULL", down[Due], StringComparison.Ordinal);
+        Assert.DoesNotContain("\"NextAttemptAtUtc\" IS NOT NULL", down[Ordering], StringComparison.Ordinal);
+
         await migrator.MigrateAsync(cancellationToken: ct);
         Assert.Equal(up, await OutboxIndexesAsync(isolated, ct));
         Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    /// <summary>
+    /// KAN-185: si la recreación de <c>IX_OutboxMessages_Ordering</c> se corta a mitad de <c>CONCURRENTLY</c> dejando un
+    /// índice inválido sin anotar la migración, volver a correr el migrador suelta el inválido y deja el esquema limpio.
+    /// </summary>
+    [Fact]
+    public async Task Drop_due_and_ordering_migration_recovers_after_a_cut_concurrently()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var context = AdminContext(isolated);
+        var migrator = context.GetService<IMigrator>();
+        var migrated = await OutboxIndexesAsync(isolated, ct);
+
+        await migrator.MigrateAsync(BeforeDropDue, ct);
+        await using (var superuser = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = isolated.DatabaseName }.ConnectionString))
+        {
+            await superuser.OpenAsync(ct);
+            await using var cut = new NpgsqlCommand($"""DROP INDEX IF EXISTS platform."{Due}"; UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'platform."{Ordering}"'::regclass;""", superuser);
+            await cut.ExecuteNonQueryAsync(ct);
+        }
+
+        Assert.False(await IsValidAsync(isolated, Ordering, ct));
+        Assert.DoesNotContain(DropDueMigration, await context.Database.GetAppliedMigrationsAsync(ct));
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        Assert.Equal(migrated, await OutboxIndexesAsync(isolated, ct));
+        Assert.Contains(DropDueMigration, await context.Database.GetAppliedMigrationsAsync(ct));
     }
 
     /// <summary>

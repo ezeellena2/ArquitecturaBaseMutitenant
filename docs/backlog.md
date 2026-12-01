@@ -46,7 +46,7 @@ El [panorama vigente](architecture/backend.md) describe la arquitectura; los pen
 
 - **7.** La cadena real de interceptores con auditoría compartida nunca se prueba contra la base
 - **8.** El diff de auditoría enmascara por nombre de propiedad, no por tipo
-- **9.** Los grants de mt_app solo cubren las tablas de E2 y dan DML completo sobre los catálogos globales
+- **9.** *(Resuelto en KAN-23)* Revocado `DELETE` a `mt_app` sobre las 11 tablas globales de referencia en `platform` y `UPDATE`/`DELETE` sobre `tenant."AuditEntries"` (`RuntimeRoleTableGrantsTests`). Permanecen `SELECT`, `INSERT` y `UPDATE` sobre las tablas de referencia porque `SeedDatabaseAsync` al arrancar en Producción sincroniza `ReferenceDataSeeder` con `mt_app` avanzando generaciones de caché (ADR 0052).
 - **13.** Ningún test verifica que las claves de HybridCache salgan de CacheKeys
 - **16.** NoManualFormattingTests sigue sin ver la interpolación sin formato (`$"{monto}"`) ni con alineación
 - **17.** SensitiveToStringLoggingTests da verde con contratos que sí filtran datos en ToString()
