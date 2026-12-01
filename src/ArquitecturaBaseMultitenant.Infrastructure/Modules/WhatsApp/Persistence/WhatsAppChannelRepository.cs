@@ -43,13 +43,6 @@ internal sealed class WhatsAppChannelRepository(ApplicationDbContext context, IT
             && value.Status != WhatsAppNumberStatus.Disconnected, ct);
     }
 
-    public async Task<IReadOnlyList<WhatsAppChannel>> ListActiveByWabaAsync(string wabaId, CancellationToken ct)
-    {
-        context.RequireTransaction();
-        return await context.Set<WhatsAppChannel>().Where(value => value.WabaId == wabaId && value.Status != WhatsAppNumberStatus.Disconnected)
-            .OrderBy(value => value.Id).ToArrayAsync(ct);
-    }
-
     public Task<WhatsAppChannel?> GetAsync(Guid id, CancellationToken ct)
     {
         context.RequireTransaction();
