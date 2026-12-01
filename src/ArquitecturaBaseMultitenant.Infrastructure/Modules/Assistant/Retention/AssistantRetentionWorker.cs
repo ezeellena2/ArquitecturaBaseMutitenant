@@ -116,25 +116,30 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
     protected override async Task RunIterationAsync(CancellationToken ct) => await RunOnceAsync(ct);
 
     // ADR 0064 §5: un adjunto que quedó sin mensaje un día (un envío cortado) se borra; su archivo lo borra después la limpieza
-    // de esta misma pasada. Cada uno se relee bajo el lock de su conversación, así dos copias no lo borran dos veces. Uno que falla
-    // queda para la pasada siguiente y no frena a los demás ni la limpieza de archivos de su alcance.
+    // de esta misma pasada. Cada uno se relee bajo el lock de su conversación, así dos copias no lo borran dos veces. Lo que falla
+    // (uno o la lista entera) queda para la pasada siguiente y no frena a los demás ni la limpieza de archivos de su alcance.
     private async Task PurgeUnboundAttachmentsAsync(IAssistantRetentionRepository repository, IAssistantRetentionService service,
         DateTime createdBeforeUtc, CancellationToken ct)
     {
         Guid? after = null;
         IReadOnlyList<AssistantUnboundAttachmentRetentionRow> page;
-        do
+        try
         {
-            page = await repository.ListUnboundAttachmentsAsync(createdBeforeUtc, after, ct);
-            foreach (var attachment in page)
+            do
             {
-                try { await service.PurgeUnboundAttachmentAsync(attachment, ct); }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-                catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnboundAttachmentRetention", exception); }
+                page = await repository.ListUnboundAttachmentsAsync(createdBeforeUtc, after, ct);
+                foreach (var attachment in page)
+                {
+                    try { await service.PurgeUnboundAttachmentAsync(attachment, ct); }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                    catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnboundAttachmentRetention", exception); }
+                }
+                if (page.Count > 0) after = page[^1].Id;
             }
-            if (page.Count > 0) after = page[^1].Id;
+            while (page.Count == 100);
         }
-        while (page.Count == 100);
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnboundAttachmentRetention", exception); }
     }
 
 }

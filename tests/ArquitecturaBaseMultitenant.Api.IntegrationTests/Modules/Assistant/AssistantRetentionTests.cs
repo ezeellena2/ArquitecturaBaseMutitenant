@@ -205,7 +205,7 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
 
             var checkedScopes = new ConcurrentQueue<Guid?>();
             var countingScopes = new CountingScopeFactory(
-                factory.Services.GetRequiredService<IServiceScopeFactory>(), checkedScopes, failOnTenant: null);
+                factory.Services.GetRequiredService<IServiceScopeFactory>(), checkedScopes, new RetentionFaults());
             var runner = new TenantJobRunner(
                 countingScopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>());
             var worker = new AssistantRetentionWorker(
@@ -345,7 +345,7 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
                 }, CommitPolicy.OnSuccess, Ct);
             }
             var scopes = new CountingScopeFactory(factory.Services.GetRequiredService<IServiceScopeFactory>(), new ConcurrentQueue<Guid?>(),
-                failOnTenant: null, failOnAttachment: failing.Id);
+                new RetentionFaults(PendingAttachment: failing.Id));
             var worker = new AssistantRetentionWorker(
                 scopes,
                 new TenantJobRunner(scopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>()),
@@ -373,6 +373,60 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
         }
     }
 
+    /// <summary>
+    /// Si la lista de los adjuntos pendientes de una organización falla, la pasada sigue: la limpieza de archivos de esa organización
+    /// corre igual.
+    /// </summary>
+    [Fact]
+    public async Task Retention_still_cleans_the_files_of_an_organization_whose_pending_attachment_listing_fails()
+    {
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenant = await AssistantTestData.ActiveTenantAsync(client);
+        var files = factory.Services.GetRequiredService<IFileStore>();
+        var maintenance = factory.Services.GetRequiredService<IFileStoreMaintenance>();
+        var clock = factory.Services.GetRequiredService<TimeProvider>();
+
+        await using var stream = new MemoryStream([8, 9, 1]);
+        var stored = await files.PutAsync(new FileObject(Guid.NewGuid(), "image/png", 3, "assistant"), stream, Ct);
+        try
+        {
+            await maintenance.ConfirmAsync(stored.StorageKey, "assistant", Ct);
+            var cleanup = AssistantFileCleanup.Create(Guid.NewGuid(), account.UserId, stored.StorageKey, clock.GetUtcNow().UtcDateTime);
+            using (var scope = factory.Services.CreateScope())
+            {
+                using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+                await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+                {
+                    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Add(cleanup);
+                    return Task.FromResult(Result.Success());
+                }, CommitPolicy.OnSuccess, Ct);
+            }
+            var scopes = new CountingScopeFactory(factory.Services.GetRequiredService<IServiceScopeFactory>(), new ConcurrentQueue<Guid?>(),
+                new RetentionFaults(PendingListingTenant: tenant));
+            var worker = new AssistantRetentionWorker(
+                scopes,
+                new TenantJobRunner(scopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>()),
+                clock,
+                factory.Services.GetRequiredService<IOptions<AssistantOptions>>(),
+                factory.Services.GetRequiredService<ILogger<AssistantRetentionWorker>>());
+
+            await worker.RunOnceAsync(Ct);
+
+            using (var scope = factory.Services.CreateScope())
+            {
+                using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                Assert.False(await db.Set<AssistantFileCleanup>().AnyAsync(row => row.Id == cleanup.Id, Ct));
+            }
+            Assert.Null(await files.OpenReadAsync(stored.StorageKey, Ct));
+        }
+        finally
+        {
+            await files.DeleteAsync(stored.StorageKey, Ct);
+        }
+    }
+
     [Fact]
     public async Task Unconfirmed_file_cleanup_preserves_unverified_candidates_when_a_tenant_check_fails()
     {
@@ -391,7 +445,7 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
 
             var checkedScopes = new ConcurrentQueue<Guid?>();
             var countingScopes = new CountingScopeFactory(
-                factory.Services.GetRequiredService<IServiceScopeFactory>(), checkedScopes, failOnTenant: failingOrg);
+                factory.Services.GetRequiredService<IServiceScopeFactory>(), checkedScopes, new RetentionFaults(StorageCheckTenant: failingOrg));
             var runner = new TenantJobRunner(
                 countingScopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>());
             var worker = new AssistantRetentionWorker(
@@ -412,23 +466,27 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
         }
     }
 
+    /// <summary>
+    /// Las fallas simuladas de una pasada: la revisión de archivos de una organización, la purga de un adjunto pendiente o la lista
+    /// de los pendientes de una organización.
+    /// </summary>
+    private sealed record RetentionFaults(Guid? StorageCheckTenant = null, Guid? PendingAttachment = null, Guid? PendingListingTenant = null);
+
     private sealed class CountingScopeFactory(
         IServiceScopeFactory inner,
         ConcurrentQueue<Guid?> checkedScopes,
-        Guid? failOnTenant,
-        Guid? failOnAttachment = null) : IServiceScopeFactory
+        RetentionFaults faults) : IServiceScopeFactory
     {
-        public IServiceScope CreateScope() => new CountingScope(inner.CreateScope(), checkedScopes, failOnTenant, failOnAttachment);
+        public IServiceScope CreateScope() => new CountingScope(inner.CreateScope(), checkedScopes, faults);
     }
 
     private sealed class CountingScope(
         IServiceScope inner,
         ConcurrentQueue<Guid?> checkedScopes,
-        Guid? failOnTenant,
-        Guid? failOnAttachment) : IServiceScope, IAsyncDisposable
+        RetentionFaults faults) : IServiceScope, IAsyncDisposable
     {
         public IServiceProvider ServiceProvider { get; } =
-            new CountingServiceProvider(inner.ServiceProvider, checkedScopes, failOnTenant, failOnAttachment);
+            new CountingServiceProvider(inner.ServiceProvider, checkedScopes, faults);
 
         public void Dispose() => inner.Dispose();
 
@@ -439,8 +497,7 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
     private sealed class CountingServiceProvider(
         IServiceProvider inner,
         ConcurrentQueue<Guid?> checkedScopes,
-        Guid? failOnTenant,
-        Guid? failOnAttachment) : IServiceProvider
+        RetentionFaults faults) : IServiceProvider
     {
         public object? GetService(Type serviceType) =>
             serviceType == typeof(IAssistantRetentionRepository)
@@ -448,8 +505,8 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
                     inner.GetRequiredService<IAssistantRetentionRepository>(),
                     inner.GetRequiredService<ITenantContext>(),
                     checkedScopes,
-                    failOnTenant)
-                : serviceType == typeof(IAssistantRetentionService) && failOnAttachment is { } attachment
+                    faults)
+                : serviceType == typeof(IAssistantRetentionService) && faults.PendingAttachment is { } attachment
                     ? new FailingRetentionService(inner.GetRequiredService<IAssistantRetentionService>(), attachment)
                     : inner.GetService(serviceType);
     }
@@ -471,7 +528,7 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
         IAssistantRetentionRepository inner,
         ITenantContext tenant,
         ConcurrentQueue<Guid?> checkedScopes,
-        Guid? failOnTenant) : IAssistantRetentionRepository
+        RetentionFaults faults) : IAssistantRetentionRepository
     {
         public Task<IReadOnlyList<Guid>> ListTenantIdsAsync(CancellationToken ct) => inner.ListTenantIdsAsync(ct);
 
@@ -483,7 +540,10 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
         public Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(CancellationToken ct) => inner.ListCleanupAsync(ct);
 
         public Task<IReadOnlyList<AssistantUnboundAttachmentRetentionRow>> ListUnboundAttachmentsAsync(DateTime createdBeforeUtc, Guid? after,
-            CancellationToken ct) => inner.ListUnboundAttachmentsAsync(createdBeforeUtc, after, ct);
+            CancellationToken ct) =>
+            faults.PendingListingTenant is { } target && tenant.TenantId == target
+                ? throw new InvalidOperationException("Simulated pending attachment listing failure.")
+                : inner.ListUnboundAttachmentsAsync(createdBeforeUtc, after, ct);
 
         public Task RemoveCleanupAsync(Guid id, CancellationToken ct) => inner.RemoveCleanupAsync(id, ct);
 
@@ -491,7 +551,7 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
             IReadOnlyCollection<string> storageKeys, CancellationToken ct)
         {
             checkedScopes.Enqueue(tenant.TenantId);
-            if (failOnTenant is { } target && tenant.TenantId == target)
+            if (faults.StorageCheckTenant is { } target && tenant.TenantId == target)
                 throw new InvalidOperationException("Simulated organization storage check failure.");
             return inner.ListReferencedStorageKeysAsync(storageKeys, ct);
         }
