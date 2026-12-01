@@ -182,6 +182,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
             {
                 Add(400, WhatsAppErrors.BroadcastNoRecipientsCode, "audience");
                 Add(409, WhatsAppErrors.TemplateNotApprovedCode, "templateId");
+                Add(409, WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode, "templateId");
             }
             if (path.EndsWith("/broadcasts", StringComparison.Ordinal) && method == HttpMethod.Post) Add(409, WhatsAppErrors.ConversationPaymentRequiredCode);
             if (path.EndsWith("/cancel", StringComparison.Ordinal)) Add(409, WhatsAppErrors.BroadcastNotCancellableCode);

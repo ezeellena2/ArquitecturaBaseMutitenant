@@ -303,6 +303,9 @@
   <data name="WhatsApp.Broadcast.NoRecipients" xml:space="preserve">
     <value>None of those contacts accepts promotions.</value>
   </data>
+  <data name="WhatsApp.Broadcast.TemplateWithoutUnsubscribe" xml:space="preserve">
+    <value>That template can't be used for broadcasts: Meta moved it to Marketing and it has no "Stop promotions" button. Create a Marketing template.</value>
+  </data>
   <data name="WhatsApp.Broadcast.NotCancellable" xml:space="preserve">
     <value>That broadcast can no longer be cancelled.</value>
   </data>
