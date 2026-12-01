@@ -649,6 +649,41 @@ public sealed partial class MigrationSqlTests
         ]));
     }
 
+    /// <summary>
+    /// PostgreSQL acota el nombre de un índice a su esquema: el par de <c>identity</c> no toca el <c>IX_Orders_Tag</c> de
+    /// <c>tenant</c>, así que crea uno nuevo y no reemplaza nada.
+    /// </summary>
+    [Fact]
+    public void Index_guard_tracks_the_same_index_name_in_another_schema_as_another_index()
+    {
+        Assert.Empty(FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_AddIdentityTag.cs", MigrationWithUp("""
+                migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS identity.\"IX_Orders_Tag\";", suppressTransaction: true);
+                migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON identity.\"Orders\" (\"Tag\");", suppressTransaction: true);
+                """)),
+        ]));
+    }
+
+    /// <summary>Soltar la tabla de otro esquema con el mismo nombre no borra los índices de la de <c>tenant</c>.</summary>
+    [Fact]
+    public void Index_guard_keeps_the_indexes_of_a_same_named_table_in_another_schema_when_one_is_dropped()
+    {
+        var violations = FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_NarrowTag.cs", MigrationWithUp("""
+                migrationBuilder.DropTable(name: "Orders", schema: "identity");
+                migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"IX_Orders_Tag\";", suppressTransaction: true);
+                migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\") WHERE \"Tag\" IS NOT NULL;", suppressTransaction: true);
+                """)),
+        ]);
+
+        Assert.Contains(violations, message => message.Contains("20261201000100_NarrowTag.cs (Up)", StringComparison.Ordinal)
+            && message.Contains("IX_Orders_Tag", StringComparison.Ordinal));
+    }
+
     private const string AddTag = """
         using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -741,16 +776,18 @@ public sealed partial class MigrationSqlTests
     }
 
     /// <summary>
-    /// Sigue los índices de las migraciones por nombre, en su orden: los que crean (<c>CreateIndex</c> o <c>CREATE INDEX</c>),
-    /// sueltan (<c>DropIndex</c>, <c>DROP INDEX</c> o la tabla con <c>DropTable</c>) y renombran. En cada método de una
-    /// posterior al corte, un índice que estaba, que el método suelta y después vuelve a crear con el mismo nombre, se reemplazó
-    /// borrándolo primero. El <c>Up</c> parte de lo que dejaron las anteriores, y el <c>Down</c>, de lo que deja su <c>Up</c>.
-    /// Lo que no puede leer no lo sigue: en una posterior al corte, eso ya es violación de <c>FindSafetyViolations</c>.
+    /// Sigue los índices de las migraciones por esquema y nombre, en su orden: los que crean (<c>CreateIndex</c> o
+    /// <c>CREATE INDEX</c>), sueltan (<c>DropIndex</c>, <c>DROP INDEX</c> o la tabla con <c>DropTable</c>) y renombran.
+    /// PostgreSQL acota el nombre de un índice al esquema de su tabla: el mismo nombre en otro esquema es otro índice. En cada
+    /// método de una posterior al corte, un índice que estaba, que el método suelta y después vuelve a crear con el mismo
+    /// nombre, se reemplazó borrándolo primero. El <c>Up</c> parte de lo que dejaron las anteriores, y el <c>Down</c>, de lo
+    /// que deja su <c>Up</c>. Lo que no puede leer no lo sigue: en una posterior al corte, eso ya es violación de
+    /// <c>FindSafetyViolations</c>.
     /// </summary>
     internal static IReadOnlyList<string> FindIndexesReplacedInPlace(IEnumerable<MigrationSource> sources)
     {
         var violations = new List<string>();
-        var indexes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var indexes = new Dictionary<string, TableRef>(StringComparer.Ordinal);
         foreach (var (fileName, source) in sources.OrderBy(item => item.FileName, StringComparer.Ordinal))
         {
             var subject = IsSubjectToSafetyRules(fileName);
@@ -762,11 +799,11 @@ public sealed partial class MigrationSqlTests
                 }
 
                 var constants = CollectStringConstants(migration);
-                var afterUp = new Dictionary<string, string>(indexes, StringComparer.Ordinal);
+                var afterUp = new Dictionary<string, TableRef>(indexes, StringComparer.Ordinal);
                 var replaced = TrackIndexes(up, constants, afterUp).Select(index => (Method: "Up", Index: index)).ToList();
                 if (FindMethod(migration, "Down") is { } down)
                 {
-                    replaced.AddRange(TrackIndexes(down, constants, new Dictionary<string, string>(afterUp, StringComparer.Ordinal))
+                    replaced.AddRange(TrackIndexes(down, constants, new Dictionary<string, TableRef>(afterUp, StringComparer.Ordinal))
                         .Select(index => (Method: "Down", Index: index)));
                 }
 
@@ -783,13 +820,15 @@ public sealed partial class MigrationSqlTests
     }
 
     /// <summary>
-    /// Aplica a <paramref name="indexes"/> (índice → tabla) lo que hace el método y devuelve los que reemplazó borrándolos
-    /// primero.
+    /// Aplica a <paramref name="indexes"/> (esquema.índice → tabla) lo que hace el método y devuelve los que reemplazó
+    /// borrándolos primero. Las operaciones de EF llevan el esquema en su posición: <c>CreateIndex(name, table, column,
+    /// schema)</c>, <c>DropIndex(name, table, schema)</c>, <c>RenameIndex(name, newName, table, schema)</c> y
+    /// <c>DropTable(name, schema)</c>.
     /// </summary>
     private static List<string> TrackIndexes(
         MethodDeclarationSyntax method,
         IReadOnlyDictionary<string, string> classConstants,
-        Dictionary<string, string> indexes)
+        Dictionary<string, TableRef> indexes)
     {
         var constants = MergeLocalConstants(method, classConstants);
         var builder = method.ParameterList.Parameters.FirstOrDefault()?.Identifier.ValueText ?? "migrationBuilder";
@@ -801,22 +840,27 @@ public sealed partial class MigrationSqlTests
         {
             switch (MethodName(invocation))
             {
-                case "CreateIndex" when TryReadStringArg(invocation, constants, 0, "name", out var created):
-                    Created(created, TryReadStringArg(invocation, constants, 1, "table") ?? string.Empty);
+                case "CreateIndex" when TryReadStringArg(invocation, constants, 0, "name", out var created)
+                    && TryReadSchema(invocation, constants, 3, out var createdSchema):
+                    Created(created, new TableRef(createdSchema, NormalizeIdentifier(TryReadStringArg(invocation, constants, 1, "table"))));
                     break;
-                case "DropIndex" when TryReadStringArg(invocation, constants, 0, "name", out var dropped):
-                    Dropped(dropped);
+                case "DropIndex" when TryReadStringArg(invocation, constants, 0, "name", out var dropped)
+                    && TryReadSchema(invocation, constants, 2, out var droppedSchema):
+                    Dropped(NormalizeIndexKey(droppedSchema, dropped));
                     break;
                 case "RenameIndex" when TryReadStringArg(invocation, constants, 0, "name", out var oldName)
-                    && TryReadStringArg(invocation, constants, 1, "newName", out var newName):
-                    if (indexes.Remove(oldName, out var renamedTable))
+                    && TryReadStringArg(invocation, constants, 1, "newName", out var newName)
+                    && TryReadSchema(invocation, constants, 3, out var renamedSchema):
+                    if (indexes.Remove(NormalizeIndexKey(renamedSchema, oldName), out var renamedTable))
                     {
-                        indexes[newName] = renamedTable;
+                        indexes[NormalizeIndexKey(renamedSchema, newName)] = renamedTable;
                     }
 
                     break;
-                case "DropTable" when TryReadStringArg(invocation, constants, 0, "name", out var table):
-                    foreach (var index in indexes.Where(pair => pair.Value == table).Select(pair => pair.Key).ToArray())
+                case "DropTable" when TryReadStringArg(invocation, constants, 0, "name", out var table)
+                    && TryReadSchema(invocation, constants, 1, out var tableSchema):
+                    var droppedTable = new TableRef(tableSchema, NormalizeIdentifier(table));
+                    foreach (var index in indexes.Where(pair => pair.Value == droppedTable).Select(pair => pair.Key).ToArray())
                     {
                         indexes.Remove(index);
                     }
@@ -827,14 +871,14 @@ public sealed partial class MigrationSqlTests
                     {
                         foreach (Match drop in DropIndexSql().Matches(statement))
                         {
-                            Dropped(NormalizeIdentifier(drop.Groups["idx"].Value));
+                            Dropped(NormalizeIndexKey(drop.Groups["schema"].Value, drop.Groups["idx"].Value));
                         }
 
                         foreach (Match create in CreateIndexSql().Matches(statement))
                         {
                             if (NormalizeIdentifier(create.Groups["idx"].Value) is { Length: > 0 } name)
                             {
-                                Created(name, NormalizeIdentifier(create.Groups["table"].Value));
+                                Created(name, new TableRef(NormalizeIdentifier(create.Groups["schema"].Value), NormalizeIdentifier(create.Groups["table"].Value)));
                             }
                         }
                     }
@@ -845,22 +889,24 @@ public sealed partial class MigrationSqlTests
 
         return replaced;
 
-        void Dropped(string name)
+        void Dropped(string key)
         {
-            if (indexes.Remove(name) && existing.Contains(name))
+            if (indexes.Remove(key) && existing.Contains(key))
             {
-                droppedExisting.Add(name);
+                droppedExisting.Add(key);
             }
         }
 
-        void Created(string name, string table)
+        // El índice vive en el esquema de su tabla.
+        void Created(string name, TableRef table)
         {
-            if (droppedExisting.Contains(name))
+            var key = NormalizeIndexKey(table.Schema, name);
+            if (droppedExisting.Contains(key))
             {
-                replaced.Add(name);
+                replaced.Add(key);
             }
 
-            indexes[name] = table;
+            indexes[key] = table;
         }
     }
 
@@ -1381,15 +1427,35 @@ public sealed partial class MigrationSqlTests
             return false;
         }
 
-        var schemaName = string.Empty;
-        if (FindArgument(invocation, schemaPosition, "schema") is { } schema
-            && !TryEvaluateString(schema.Expression, scan.Constants, out schemaName))
+        if (!TryReadSchema(invocation, scan.Constants, schemaPosition, out var schemaName))
         {
             scan.Violation($"el guardia no puede leer el esquema de '{Shorten(invocation.ToString())}': va en un literal o en una constante.");
             return false;
         }
 
-        table = new TableRef(NormalizeIdentifier(schemaName), NormalizeIdentifier(tableName));
+        table = new TableRef(schemaName, NormalizeIdentifier(tableName));
+        return true;
+    }
+
+    /// <summary>El esquema de una operación de EF, con nombre o en <paramref name="position"/>: vacío si se omitió.</summary>
+    private static bool TryReadSchema(
+        InvocationExpressionSyntax invocation,
+        IReadOnlyDictionary<string, string> constants,
+        int position,
+        out string schemaName)
+    {
+        schemaName = string.Empty;
+        if (FindArgument(invocation, position, "schema") is not { } argument)
+        {
+            return true;
+        }
+
+        if (!TryEvaluateString(argument.Expression, constants, out var value))
+        {
+            return false;
+        }
+
+        schemaName = NormalizeIdentifier(value);
         return true;
     }
 
