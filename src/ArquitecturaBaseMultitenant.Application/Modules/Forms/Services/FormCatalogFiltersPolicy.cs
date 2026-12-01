@@ -50,8 +50,16 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
     /// Los filtros del dominio, con su persona o cliente de ejemplo, si corresponden a la fuente; si no, el error de su campo. Uno
     /// de miembros con condiciones pide la persona de ejemplo (<see cref="FormCatalogErrors.SampleRequired"/>).
     /// </summary>
+    public Task<Result<CatalogFilters>> DecideAsync(FormCatalogSource source, FormCatalogFiltersInput input, Guid? sampleId,
+        CancellationToken ct) =>
+        DecideAsync(source, input, sampleId, storedSampleId: null, ct);
+
+    /// <summary>
+    /// Igual que <see cref="DecideAsync(FormCatalogSource, FormCatalogFiltersInput, Guid?, CancellationToken)"/> al guardar un
+    /// catálogo que ya existe: sin ejemplo en el pedido queda <paramref name="storedSampleId"/>, el guardado.
+    /// </summary>
     public async Task<Result<CatalogFilters>> DecideAsync(FormCatalogSource source, FormCatalogFiltersInput input, Guid? sampleId,
-        CancellationToken ct)
+        Guid? storedSampleId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (DefinitionOf(source) is not { } definition) return FormCatalogErrors.WrongSource;
@@ -69,13 +77,14 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
         if (source == FormCatalogSource.Members && await MissingReferenceAsync(conditions, ct) is { } missing)
             return FormCatalogErrors.FiltersInvalid(missing);
 
-        var sample = await CheckSampleAsync(source, conditions.Count, sampleId, ct);
+        var chosen = sampleId ?? storedSampleId;
+        var sample = await CheckSampleAsync(source, conditions.Count, chosen, kept: chosen is not null && chosen == storedSampleId, ct);
         if (sample.IsFailure) return sample.Error;
         return new CatalogFilters(definition.Version,
             [.. conditions.Select(condition => new CatalogCondition(condition.Column!, condition.Operator!,
                 [.. condition.Values!]))],
             input.ExcludeRecipient!.Value, string.IsNullOrWhiteSpace(input.Detail) ? null : input.Detail,
-            input.Sort is null ? null : new CatalogFilterSort(input.Sort.Column!, input.Sort.Descending!.Value), sampleId);
+            input.Sort is null ? null : new CatalogFilterSort(input.Sort.Column!, input.Sort.Descending!.Value), chosen);
     }
 
     /// <summary>La persona o el cliente de ejemplo guardado, con su nombre; <c>null</c> si ya no está o no hay canal.</summary>
@@ -194,10 +203,18 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
         return null;
     }
 
-    private async Task<Result> CheckSampleAsync(FormCatalogSource source, int conditions, Guid? sampleId, CancellationToken ct)
+    /// <summary>
+    /// Que la persona o el cliente de ejemplo sea de la organización. Sin el permiso del canal, un cliente no se elige ni se lee
+    /// (KAN-158): el guardado que queda, sin elegir o reenviado, pasa sin leerse, así quien no lo ve no lo borra al guardar; otro
+    /// da el mismo error que uno que no existe, así no dice si existe.
+    /// </summary>
+    private async Task<Result> CheckSampleAsync(FormCatalogSource source, int conditions, Guid? sampleId, bool kept,
+        CancellationToken ct)
     {
         if (sampleId is not { } id)
             return source == FormCatalogSource.Members && conditions > 0 ? FormCatalogErrors.SampleRequired : Result.Success();
+        if (source == FormCatalogSource.Contacts && await contacts.IsRestrictedForCurrentUserAsync(ct))
+            return kept ? Result.Success() : FormCatalogErrors.SampleContactNotFound;
         if (await FindSampleAsync(source, id, ct) is not null) return Result.Success();
         return source == FormCatalogSource.Members ? FormCatalogErrors.SampleMemberNotFound : FormCatalogErrors.SampleContactNotFound;
     }

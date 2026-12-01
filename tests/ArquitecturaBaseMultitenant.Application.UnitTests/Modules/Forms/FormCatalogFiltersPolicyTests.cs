@@ -154,6 +154,50 @@ public sealed class FormCatalogFiltersPolicyTests
         Assert.Null(await Policy().FindVisibleSampleAsync(FormCatalogSource.Members, Guid.NewGuid(), Ct));
     }
 
+    [Fact]
+    public async Task Saving_without_a_sample_keeps_the_stored_one_and_still_checks_it()
+    {
+        var tags = Filters(Condition(ContactsCatalogSource.Tags, FormCatalogOperators.HasAny, "VIP"));
+        var kept = await Policy().DecideAsync(FormCatalogSource.Contacts, tags, null, Customer, Ct);
+        Assert.True(kept.IsSuccess, kept.IsFailure ? kept.Error.Code : null);
+        Assert.Equal(Customer, kept.Value.SampleId);
+        AssertField(await Policy().DecideAsync(FormCatalogSource.Contacts, tags, null, Guid.NewGuid(), Ct),
+            FormCatalogErrors.SampleContactNotFoundCode, "sampleContactId");
+
+        var conditions = Filters(Condition(MembersCatalogSource.Active, FormCatalogOperators.Is, "true"));
+        Assert.Equal(Laura, (await Policy().DecideAsync(FormCatalogSource.Members, conditions, null, Laura, Ct)).Value.SampleId);
+        AssertField(await Policy().DecideAsync(FormCatalogSource.Members, conditions, null, Guid.NewGuid(), Ct),
+            FormCatalogErrors.SampleMemberNotFoundCode, "sampleMemberId");
+    }
+
+    /// <summary>
+    /// KAN-158 al guardar: sin el permiso del canal, elegir un cliente de ejemplo da el mismo error exista o no, y el guardado, sin
+    /// elegir o reenviado como lo deja el detalle, queda sin leerse, así quien no lo ve no lo borra ni lo cambia.
+    /// </summary>
+    [Fact]
+    public async Task Without_the_channel_permission_a_customer_cannot_be_chosen_and_the_stored_one_stays()
+    {
+        var restricted = Policy(restricted: true);
+        var tags = Filters(Condition(ContactsCatalogSource.Tags, FormCatalogOperators.HasAny, "VIP"));
+        var unknown = Guid.NewGuid();
+        foreach (var chosen in new[] { Customer, unknown })
+        {
+            AssertField(await restricted.DecideAsync(FormCatalogSource.Contacts, tags, chosen, Ct),
+                FormCatalogErrors.SampleContactNotFoundCode, "sampleContactId");
+        }
+        AssertField(await restricted.DecideAsync(FormCatalogSource.Contacts, tags, Customer, unknown, Ct),
+            FormCatalogErrors.SampleContactNotFoundCode, "sampleContactId");
+
+        // El guardado puede no existir más: sin el permiso no se lee, así que tampoco se sabe.
+        foreach (var (sent, stored) in new (Guid? Sent, Guid Stored)[] { (null, Customer), (Customer, Customer), (null, unknown), (unknown, unknown) })
+        {
+            var kept = await restricted.DecideAsync(FormCatalogSource.Contacts, tags, sent, stored, Ct);
+            Assert.True(kept.IsSuccess, kept.IsFailure ? kept.Error.Code : null);
+            Assert.Equal(stored, kept.Value.SampleId);
+        }
+        Assert.True((await restricted.DecideAsync(FormCatalogSource.Contacts, tags, null, null, Ct)).IsSuccess);
+    }
+
     private static FormCatalogFiltersPolicy Policy(bool channel = true, bool restricted = false, string? granted = null,
         bool signedIn = true) =>
         new(new Directory(), new Contacts(channel, restricted), new Granted(granted), new Signed(signedIn ? Guid.NewGuid() : null));

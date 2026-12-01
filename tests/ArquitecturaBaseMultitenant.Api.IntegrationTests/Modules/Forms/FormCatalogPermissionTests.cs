@@ -181,6 +181,97 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
     }
 
     /// <summary>
+    /// KAN-158 al guardar: sin <c>whatsapp.customers</c>, crear con un cliente de ejemplo, o guardar con otro, da 400 exista o no,
+    /// así no se fija uno que no se ve ni se sabe si existe; y guardar con el id que trae el detalle, como hace la pantalla, o sin
+    /// ninguno, conserva el que eligió un compañero con el permiso.
+    /// </summary>
+    [Fact]
+    public async Task Without_whatsapp_customers_a_sample_customer_cannot_be_chosen_and_the_saved_one_survives_a_save()
+    {
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Permisos cliente de ejemplo al guardar");
+        using var owner = client;
+        await WhatsAppAttentionJourney.EnableAsync(factory, tenantId, Ct);
+        Guid vipId, otherId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var vip = WhatsAppCustomer.Create(PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, nowUtc);
+            vip.Rename("Juan Pérez");
+            vip.ReplaceTags(["VIP"]);
+            var other = WhatsAppCustomer.Create(PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, nowUtc);
+            other.Rename("Otra Clienta");
+            (vipId, otherId) = (vip.Id, other.Id);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var customers = services.GetRequiredService<IWhatsAppCustomerRepository>();
+                customers.Add(vip);
+                customers.Add(other);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        using var manager = await FormsTestData.MemberAsync(factory, tenantId, Manage);
+        using var withCustomers = await FormsTestData.MemberAsync(factory, tenantId, Read, Permissions.WhatsApp.Customers);
+        object Filters(bool excludeRecipient) => new
+        {
+            sourceVersion = ContactsCatalogSource.Version,
+            conditions = new[] { new { column = ContactsCatalogSource.Tags, @operator = FormCatalogOperators.HasAny, values = new[] { "VIP" } } },
+            excludeRecipient,
+        };
+
+        Guid catalogId;
+        uint version;
+        using (var created = await AccountJourney.PostAsync(owner, FormsTestData.Catalogs,
+            new { name = "Clientes VIP", source = "Contacts", filters = Filters(false), sampleContactId = vipId }, Ct))
+        {
+            Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+            using var body = JsonDocument.Parse(await created.Content.ReadAsStringAsync(Ct));
+            var catalog = body.RootElement.GetProperty("catalog");
+            (catalogId, version) = (catalog.GetProperty("id").GetGuid(), catalog.GetProperty("version").GetUInt32());
+        }
+
+        var path = $"{FormsTestData.Catalogs}/{catalogId:D}";
+        Assert.Equal((vipId, string.Empty, (string?)null), await SampleAsync(manager, catalogId));
+
+        // Elegir un cliente sin el permiso da el mismo 400 exista o no, así no dice si existe ni se fija uno que no se ve.
+        foreach (var chosen in new[] { vipId, otherId, Guid.NewGuid() })
+        {
+            using var create = await AccountJourney.PostAsync(manager, FormsTestData.Catalogs,
+                new { name = "Sondeo", source = "Contacts", filters = Filters(false), sampleContactId = chosen }, Ct);
+            Assert.Equal((HttpStatusCode.BadRequest, FormCatalogErrors.SampleContactNotFoundCode), await CodeAsync(create));
+        }
+        foreach (var chosen in new[] { otherId, Guid.NewGuid() })
+        {
+            using var save = await manager.PutAsJsonAsync(path,
+                new { name = "Clientes VIP", isActive = true, version, filters = Filters(false), sampleContactId = chosen }, Ct);
+            Assert.Equal((HttpStatusCode.BadRequest, FormCatalogErrors.SampleContactNotFoundCode), await CodeAsync(save));
+        }
+
+        // La pantalla reenvía el id que le dio el detalle: no es elegir otro.
+        using (var resent = await manager.PutAsJsonAsync(path,
+            new { name = "Clientes VIP editado", isActive = true, version, filters = Filters(true), sampleContactId = vipId }, Ct))
+        {
+            Assert.True(resent.StatusCode == HttpStatusCode.OK, await resent.Content.ReadAsStringAsync(Ct));
+            using var body = JsonDocument.Parse(await resent.Content.ReadAsStringAsync(Ct));
+            version = body.RootElement.GetProperty("version").GetUInt32();
+        }
+        using (var withoutSample = await manager.PutAsJsonAsync(path,
+            new { name = "Clientes VIP editado", isActive = true, version, filters = Filters(true), sampleContactId = (Guid?)null }, Ct))
+            Assert.True(withoutSample.StatusCode == HttpStatusCode.OK, await withoutSample.Content.ReadAsStringAsync(Ct));
+
+        using (var created = await AccountJourney.PostAsync(manager, FormsTestData.Catalogs,
+            new { name = "Clientes sin ejemplo", source = "Contacts", filters = Filters(false), sampleContactId = (Guid?)null }, Ct))
+            Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+
+        using var after = await withCustomers.GetFromJsonAsync<JsonDocument>(path, Ct);
+        Assert.Equal(("Clientes VIP editado", true), (after!.RootElement.GetProperty("name").GetString(),
+            after.RootElement.GetProperty("filters").GetProperty("excludeRecipient").GetBoolean()));
+        Assert.Equal((vipId, "Juan Pérez", (string?)null), await SampleAsync(withCustomers, catalogId));
+    }
+
+    /// <summary>
     /// KAN-158: en un catálogo de contactos, <c>sample-contacts</c> y <c>previews</c> piden además <c>whatsapp.customers</c>; sin
     /// ese permiso responden 200 con la lista vacía y <c>restrictedReason</c>, sin 403. El detalle de un catálogo de contactos trae
     /// su cliente de ejemplo con la misma regla: sin ese permiso, con su id y sin su nombre.
