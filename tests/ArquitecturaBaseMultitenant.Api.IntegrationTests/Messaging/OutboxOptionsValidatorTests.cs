@@ -107,6 +107,25 @@ public sealed class OutboxOptionsValidatorTests
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), host.Services.GetRequiredService<IOptions<HostOptions>>().Value.ShutdownTimeout);
     }
 
+    [Fact]
+    public void The_root_shutdownTimeoutSeconds_of_the_host_wins_over_the_HostOptions_section()
+    {
+        // La clave raíz que documenta .NET, si el despliegue la fija, manda sobre los 30 s de appsettings: antes la
+        // sección la tapaba sin aviso.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["HostOptions:ShutdownTimeout"] = "00:00:30",
+            ["shutdownTimeoutSeconds"] = "60",
+        });
+        builder.Services.AddMessaging(builder.Configuration, builder.Environment);
+
+        using var host = builder.Build();
+
+        Assert.Equal(TimeSpan.FromSeconds(60), host.Services.GetRequiredService<IOptions<HostOptions>>().Value.ShutdownTimeout);
+    }
+
     private static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
