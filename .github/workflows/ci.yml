@@ -8,6 +8,8 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    # Una corrida normal tarda unos 20 minutos: un test colgado corta el CI acá y no a las 6 horas de GitHub.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -58,4 +60,5 @@ jobs:
           git diff --exit-code -- docs/contracts/assistant-actions.json
 
       - name: Probar
+        timeout-minutes: 40
         run: dotnet test --solution ArquitecturaBaseMultitenant.slnx --configuration Release --no-build
