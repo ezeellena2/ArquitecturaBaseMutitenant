@@ -403,6 +403,24 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         // Lo que escribe después de la respuesta sí espera.
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, open, "¿Siguen ahí?", Ct, nowUtc);
         Assert.True(ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), open).GetProperty("unread").GetBoolean());
+
+        // Una conversación nueva (la ventana estaba cerrada) que ya se respondió desde el celular sigue con quien la tenía:
+        // no vuelve al bot ni se queda sin nadie.
+        var returning = NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, returning, "Hola", Ct, nowUtc.AddHours(-30));
+        var returningId = ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), returning).GetProperty("id").GetGuid();
+        using (var taken = await owner.PostAsync($"{customers}/conversations/{returningId}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, taken.StatusCode);
+        var outboxBeforeReturn = await WhatsAppOutboxCountAsync(host);
+        using (var echo = await WhatsAppAttentionJourney.WebhookAsync(anonymous,
+            EchoWebhook(number, TextEcho(returning, "wamid.echo.back." + Guid.NewGuid().ToString("N"), "¡Qué bueno verte!", nowUtc.AddMinutes(-2))), Ct))
+            Assert.Equal(HttpStatusCode.OK, echo.StatusCode);
+        await ProcessAsync(host);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, returning, "Volví", Ct, nowUtc.AddMinutes(-3));
+        Assert.Equal(outboxBeforeReturn, await WhatsAppOutboxCountAsync(host));
+        var returningRow = ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), returning);
+        Assert.NotEqual(JsonValueKind.Null, returningRow.GetProperty("assignee").ValueKind);
+        Assert.False(returningRow.GetProperty("unread").GetBoolean());
     }
 
     [Fact]
