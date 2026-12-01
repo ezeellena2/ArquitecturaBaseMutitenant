@@ -23,6 +23,9 @@ public interface IPlatformFactorSecrets
 
     string HashRecoveryCode(Guid userId, string normalizedCode);
 
+    /// <summary>Los hashes candidatos en orden de precedencia para verificar un código existente al rotar claves (ADR 0060).</summary>
+    IReadOnlyList<string> HashRecoveryCodesForVerification(Guid userId, string normalizedCode);
+
     byte[] ProtectRecoveryCodes(Guid challengeId, IReadOnlyList<string> codes);
 
     IReadOnlyList<string> UnprotectRecoveryCodes(Guid challengeId, byte[] protectedCodes);

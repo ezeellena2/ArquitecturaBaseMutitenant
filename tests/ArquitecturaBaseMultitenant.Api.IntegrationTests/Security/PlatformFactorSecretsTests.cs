@@ -75,11 +75,52 @@ public sealed class PlatformFactorSecretsTests
         Assert.Equal(hash, secrets.HashRecoveryCode(userId, codes[0]));
         Assert.NotEqual(hash, secrets.HashRecoveryCode(Guid.NewGuid(), codes[0]));
         Assert.NotEqual(hash, Create(key: 7).HashRecoveryCode(userId, codes[0]));
+        // La clave de recuperación es independiente de Authentication:LoginCode:HashKey al emitir: con la misma clave de
+        // recuperación y otra de los códigos de ingreso, el hash no cambia.
+        Assert.Equal(hash, Create(loginCodeKey: 7).HashRecoveryCode(userId, codes[0]));
 
         var challengeId = Guid.NewGuid();
         var protectedCodes = secrets.ProtectRecoveryCodes(challengeId, codes);
         Assert.Equal(codes, secrets.UnprotectRecoveryCodes(challengeId, protectedCodes));
         Assert.ThrowsAny<CryptographicException>(() => secrets.UnprotectRecoveryCodes(Guid.NewGuid(), protectedCodes));
+    }
+
+    [Fact]
+    public void Recovery_code_verification_candidates_follow_rotation_order_without_duplicates_and_include_login_code_fallback()
+    {
+        var userId = Guid.NewGuid();
+        const string code = "ABCD-2345";
+        var primaryOnly = Create(key: 10);
+        var previousFirstOnly = Create(key: 11);
+        var previousSecondOnly = Create(key: 12);
+        var loginFallbackOnly = Create(key: 13);
+
+        var rotated = Create(key: 10, previousKeys: [11, 12, 11, 10], loginCodeKey: 13);
+        var candidates = rotated.HashRecoveryCodesForVerification(userId, code);
+
+        Assert.Equal(
+        [
+            primaryOnly.HashRecoveryCode(userId, code),
+            previousFirstOnly.HashRecoveryCode(userId, code),
+            previousSecondOnly.HashRecoveryCode(userId, code),
+            loginFallbackOnly.HashRecoveryCode(userId, code),
+        ], candidates);
+
+        // Si el respaldo heredado coincide con la clave actual o una anterior, no se repite.
+        var deduped = Create(key: 10, previousKeys: [11], loginCodeKey: 11).HashRecoveryCodesForVerification(userId, code);
+        Assert.Equal(
+        [
+            primaryOnly.HashRecoveryCode(userId, code),
+            previousFirstOnly.HashRecoveryCode(userId, code),
+        ], deduped);
+
+        // Sin LoginCode:HashKey configurada, solo devuelve clave activa y anteriores.
+        var withoutLoginFallback = Create(key: 10, previousKeys: [11], loginCodeKey: null).HashRecoveryCodesForVerification(userId, code);
+        Assert.Equal(
+        [
+            primaryOnly.HashRecoveryCode(userId, code),
+            previousFirstOnly.HashRecoveryCode(userId, code),
+        ], withoutLoginFallback);
     }
 
     [Theory]
@@ -93,9 +134,20 @@ public sealed class PlatformFactorSecretsTests
     public void Recovery_codes_are_read_in_any_case_with_or_without_the_dash(string? typed, string? expected) =>
         Assert.Equal(expected, TwoFactorCodeFormat.NormalizeRecoveryCode(typed));
 
-    private static PlatformFactorSecrets Create(int key = 1) => new(new EphemeralDataProtectionProvider(),
-        Options.Create(new LoginCodeHashOptions { HashKey = Convert.ToBase64String(Enumerable.Repeat((byte)key, 32).ToArray()) }),
+    private static PlatformFactorSecrets Create(int key = 1, int[]? previousKeys = null, int? loginCodeKey = 99) => new(
+        new EphemeralDataProtectionProvider(),
+        Options.Create(new PlatformRecoveryHashOptions
+        {
+            HashKey = Key(key),
+            PreviousKeys = previousKeys?.Select(Key).ToArray() ?? [],
+        }),
+        Options.Create(new LoginCodeHashOptions
+        {
+            HashKey = loginCodeKey is { } value ? Key(value) : string.Empty,
+        }),
         Options.Create(new EmailOptions()));
+
+    private static string Key(int fill) => Convert.ToBase64String(Enumerable.Repeat((byte)fill, 32).ToArray());
 
     private static byte[] Decode(string base32)
     {

@@ -53,6 +53,14 @@ public static class DependencyInjection
         services.AddOptions<LoginCodeHashOptions>()
             .BindConfiguration(LoginCodeHashOptions.SectionName)
             .ValidateDataAnnotations();
+        var platformRecovery = services.AddOptions<PlatformRecoveryHashOptions>()
+            .BindConfiguration(PlatformRecoveryHashOptions.SectionName)
+            .ValidateDataAnnotations();
+        // La exportación OpenAPI arma el host sin user-secrets ni secretos reales.
+        if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is not "GetDocument.Insider")
+        {
+            platformRecovery.ValidateOnStart();
+        }
         services.AddSingleton<ILoginCodeGenerator, LoginCodeGenerator>();
         services.AddSingleton<ILoginCodeHasher, LoginCodeHasher>();
         services.AddSingleton<IRateLimitIpHasher, RateLimitIpHasher>();

@@ -22,16 +22,24 @@ internal sealed class WhatsAppWebhookContactWriter(
     {
         foreach (var phone in phones) await identities.LockPhoneAsync(PhoneNumber.Create(phone).Value, ct);
         var owners = new Dictionary<string, LoginMethodLookup?>(StringComparer.Ordinal);
+        foreach (var phone in phones) owners[phone] = await FindVerifiedOwnerAsync(phone, ct);
+        var locked = owners.Values.OfType<LoginMethodLookup>().Select(value => value.UserId).Distinct().Order().ToArray();
+        foreach (var userId in locked) await methods.LockUserAsync(userId, ct);
+        foreach (var phone in phones) await contacts.LockAsync(phone, ct);
+        // El borrado definitivo de una cuenta quita sus métodos con el lock de la cuenta, sin el del teléfono: lo leído antes de
+        // esperarlo se confirma ahora. Solo vale un dueño cuya cuenta quedó bloqueada; si no, el contacto queda sin vincular y
+        // el próximo mensaje lo vincula. Sin dueño no hay relectura: verificar un teléfono pide su lock, que ya está tomado.
         foreach (var phone in phones)
         {
-            var owner = await lookup.FindMethodAsync(LoginMethodType.Phone, phone, ct);
-            owners[phone] = owner is { VerifiedAtUtc: not null } ? owner : null;
+            if (owners[phone] is null) continue;
+            var confirmed = await FindVerifiedOwnerAsync(phone, ct);
+            owners[phone] = confirmed is not null && locked.Contains(confirmed.UserId) ? confirmed : null;
         }
-        foreach (var userId in owners.Values.OfType<LoginMethodLookup>().Select(value => value.UserId).Distinct().Order())
-            await methods.LockUserAsync(userId, ct);
-        foreach (var phone in phones) await contacts.LockAsync(phone, ct);
         return owners;
     }
+
+    private async Task<LoginMethodLookup?> FindVerifiedOwnerAsync(string phone, CancellationToken ct) =>
+        await lookup.FindMethodAsync(LoginMethodType.Phone, phone, ct) is { VerifiedAtUtc: not null } owner ? owner : null;
 
     internal async Task<WhatsAppContact> ResolveAsync(string phone, Dictionary<string, WhatsAppContact> resolved,
         Dictionary<string, LoginMethodLookup?> owners, DateTime nowUtc, CancellationToken ct)
@@ -43,9 +51,7 @@ internal sealed class WhatsAppWebhookContactWriter(
             contact = WhatsAppContact.Create(PhoneNumber.Create(phone).Value, nowUtc);
             contacts.Add(contact);
         }
-        var owner = await lookup.FindMethodAsync(LoginMethodType.Phone, phone, ct);
-        owners[phone] = owner is { VerifiedAtUtc: not null } ? owner : null;
-        if (owners[phone] is { } verified) contact.Link(verified.MethodId, verified.UserId);
+        if (owners.GetValueOrDefault(phone) is { } verified) contact.Link(verified.MethodId, verified.UserId);
         else contact.Unlink();
         resolved.Add(phone, contact);
         return contact;

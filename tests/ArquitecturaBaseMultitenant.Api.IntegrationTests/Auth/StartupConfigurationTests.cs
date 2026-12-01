@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Application;
+using ArquitecturaBaseMultitenant.Infrastructure;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -62,6 +65,8 @@ public sealed class StartupConfigurationTests
             var node = JsonNode.Parse(File.ReadAllText(Path.Combine(apiDirectory, file)))!;
             Assert.Null(node["Authentication"]?["Google"]?["ClientSecret"]);
             Assert.Null(node["Authentication"]?["LoginCode"]?["HashKey"]);
+            Assert.Null(node["Authentication"]?["PlatformRecovery"]?["HashKey"]);
+            Assert.Null(node["Authentication"]?["PlatformRecovery"]?["PreviousKeys"]);
             Assert.Null(node["Email"]?["Smtp"]?["Password"]);
             Assert.Null(node["WhatsApp"]?["AccessToken"]);
             Assert.Null(node["WhatsApp"]?["AppSecret"]);
@@ -128,6 +133,68 @@ public sealed class StartupConfigurationTests
         var exception = Assert.ThrowsAny<Exception>(
             () => provider.GetRequiredService<IStartupValidator>().Validate());
         Assert.Contains("Authentication:Google:ClientSecret", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Platform_recovery_hash_key_is_validated_at_startup_and_errors_never_leak_secrets()
+    {
+        var validKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var previousKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        const string invalidSecret = "too-short-secret-sentinel-value";
+
+        // Falta HashKey -> falla al arrancar nombrando la propiedad.
+        var missing = ValidateInfrastructure(new Dictionary<string, string?>());
+        var missingError = Assert.Throws<OptionsValidationException>(missing);
+        Assert.Contains("HashKey", missingError.Message, StringComparison.Ordinal);
+
+        // HashKey inválida -> falla sin filtrar el valor configurado.
+        var invalidPrimary = ValidateInfrastructure(new Dictionary<string, string?>
+        {
+            ["Authentication:PlatformRecovery:HashKey"] = invalidSecret,
+        });
+        var primaryError = Assert.Throws<OptionsValidationException>(invalidPrimary);
+        Assert.Contains("HashKey", primaryError.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(invalidSecret, primaryError.Message, StringComparison.Ordinal);
+
+        // PreviousKeys con entrada inválida -> falla nombrando PreviousKeys[0] sin filtrar el secreto.
+        var invalidPrevious = ValidateInfrastructure(new Dictionary<string, string?>
+        {
+            ["Authentication:PlatformRecovery:HashKey"] = validKey,
+            ["Authentication:PlatformRecovery:PreviousKeys:0"] = Convert.ToBase64String(new byte[16]),
+        });
+        var previousError = Assert.Throws<OptionsValidationException>(invalidPrevious);
+        Assert.Contains("PreviousKeys[0]", previousError.Message, StringComparison.Ordinal);
+
+        // HashKey + PreviousKeys válidas -> arranca limpio.
+        ValidateInfrastructure(new Dictionary<string, string?>
+        {
+            ["Authentication:PlatformRecovery:HashKey"] = validKey,
+            ["Authentication:PlatformRecovery:PreviousKeys:0"] = previousKey,
+        })();
+
+        static Action ValidateInfrastructure(Dictionary<string, string?> overrides)
+        {
+            var settings = new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["ConnectionStrings:cache"] = "localhost:6379",
+                ["Authentication:Issuer"] = "https://localhost:5174/",
+                ["Authentication:Clients:Web:RedirectUris:0"] = "https://localhost:5174/auth/callback",
+                ["Authentication:Clients:Web:PostLogoutRedirectUris:0"] = "https://localhost:5174/",
+            };
+            foreach (var (key, value) in overrides) settings[key] = value;
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddSingleton<IConfiguration>(configuration);
+            var environment = new TestHostEnvironment();
+            services.AddSingleton<IHostEnvironment>(environment);
+            services.AddApplication().AddInfrastructure(configuration, environment);
+            var provider = services.BuildServiceProvider();
+            return () =>
+            {
+                using (provider) provider.GetRequiredService<IStartupValidator>().Validate();
+            };
+        }
     }
 
     private static string FindRepositoryRoot()

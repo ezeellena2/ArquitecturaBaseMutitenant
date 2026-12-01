@@ -69,6 +69,8 @@ public sealed class ConcurrentDevelopmentSeedTests
                 builder.UseSetting("ConnectionStrings:appdb", runtime);
                 builder.UseSetting("ConnectionStrings:cache", cache);
                 builder.UseSetting("Authentication:Issuer", "https://example.test/");
+                builder.UseSetting("Authentication:PlatformRecovery:HashKey",
+                    Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
                 builder.UseSetting("Authentication:Clients:Web:RedirectUris:0", "https://example.test/auth/callback");
                 builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:0", "https://example.test/");
                 builder.UseSetting("Email:Delivery", "PickupDirectory");

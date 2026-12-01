@@ -68,7 +68,7 @@ public sealed class ConnectLogoutServiceTests
         public Task LockAccountAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<PlatformAuthenticator?> GetAuthenticatorAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public void Add(PlatformAuthenticator authenticator) => throw new NotSupportedException();
-        public Task<PlatformRecoveryCode?> GetRecoveryCodeAsync(Guid userId, string codeHash, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<PlatformRecoveryCode?> FindRecoveryCodeAsync(Guid userId, IReadOnlyCollection<string> codeHashes, CancellationToken cancellationToken) => throw new NotSupportedException();
         public void Add(IEnumerable<PlatformRecoveryCode> codes) => throw new NotSupportedException();
         public Task<PlatformFactorChallenge?> GetChallengeForUpdateAsync(Guid challengeId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public void Add(PlatformFactorChallenge challenge) => throw new NotSupportedException();
