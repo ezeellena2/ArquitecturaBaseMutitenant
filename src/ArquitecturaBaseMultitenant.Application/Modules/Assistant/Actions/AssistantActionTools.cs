@@ -117,7 +117,8 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
         }
         return new()
         {
-            Action = new(entry.Action.Key, Text(ActionTexts.NameKey(entry.Action), culture), Text(ActionTexts.DescriptionKey(entry.Action), culture),
+            Action = new(entry.Action.Key, Text(entry.Action, ActionTexts.NameKey(entry.Action), culture),
+                Text(entry.Action, ActionTexts.DescriptionKey(entry.Action), culture),
                 entry.Action.Kind.ToString(), entry.Action.Target is not null || entry.Action.FieldsFromTarget,
                 fields.Where(field => field.Type != AssistantActionFieldType.Consent).Select(field => Describe(entry.Action, field, culture)).ToArray()),
         };
@@ -233,11 +234,11 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
     private static bool InRange(AssistantActionField field, decimal value) =>
         (field.Minimum is not { } minimum || value >= minimum) && (field.Maximum is not { } maximum || value <= maximum);
 
-    private static AssistantActionToolRow[] Rows(IReadOnlyList<AssistantActionDefinition> actions, CultureInfo culture) =>
-        actions.Select(action => new AssistantActionToolRow(action.Key, Text(ActionTexts.NameKey(action), culture))).ToArray();
+    private AssistantActionToolRow[] Rows(IReadOnlyList<AssistantActionDefinition> actions, CultureInfo culture) =>
+        actions.Select(action => new AssistantActionToolRow(action.Key, Text(action, ActionTexts.NameKey(action), culture))).ToArray();
 
-    private static AssistantActionToolField Describe(AssistantActionDefinition action, AssistantActionField field, CultureInfo culture) =>
-        new(field.Name, Text(ActionTexts.FieldKey(action, field.Name), culture), field.Type, field.Required)
+    private AssistantActionToolField Describe(AssistantActionDefinition action, AssistantActionField field, CultureInfo culture) =>
+        new(field.Name, Text(action, ActionTexts.FieldKey(action, field.Name), culture), field.Type, field.Required)
         {
             MaxLength = field.MaxLength,
             MaxItems = field.MaxItems,
@@ -255,8 +256,10 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
 
     private static string AreaOf(string key) => key[..key.IndexOf('.', StringComparison.Ordinal)];
 
-    // Las acciones de un módulo leen sus textos de sus recursos; sin texto, va el id, que no es un dato de nadie.
-    private static string Text(string key, CultureInfo culture) => ActionTexts.ResourceManager.GetString(key, culture) ?? key;
+    // Cada acción lee sus textos de los recursos que declara su fuente: los del núcleo o los de su módulo (KAN-218). Sin texto,
+    // va el id, que no es un dato de nadie.
+    private string Text(AssistantActionDefinition action, string key, CultureInfo culture) =>
+        catalog.TextsOf(action).GetString(key, culture) ?? key;
 
     private sealed record ReadArguments(string? Action, string? Area, string? Field, string? Search, string? Target);
 

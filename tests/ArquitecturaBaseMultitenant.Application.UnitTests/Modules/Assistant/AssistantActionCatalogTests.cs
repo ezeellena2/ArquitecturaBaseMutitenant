@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Resources;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -9,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -242,6 +244,27 @@ public sealed class AssistantActionCatalogTests
         Assert.Equal("\"M\"", Assert.Single(fromTarget.Resolution!.Values).Written.GetRawText());
     }
 
+    /// <summary>KAN-218: una acción de un módulo se nombra con los textos que declara su fuente, nunca con la clave cruda.</summary>
+    [Fact]
+    public async Task A_module_action_is_named_with_the_texts_its_source_declares()
+    {
+        var texts = new FixedTexts(new Dictionary<string, string>
+        {
+            [ActionTexts.NameKey(Modular)] = "Cambiar algo del módulo",
+            [ActionTexts.DescriptionKey(Modular)] = "Lo que hace la acción del módulo.",
+            [ActionTexts.FieldKey(Modular, "email")] = "Correo del módulo",
+        });
+        var tools = new AssistantActionTools(Catalog([Qualified(Modular)], out _, sources: [new FakeSource(Modular) { Texts = texts }]));
+        var turn = new AssistantActionTurn([Modular.Key], FakeModel, false);
+
+        var list = await tools.ListAsync(turn, Spanish, Ct);
+        var read = await tools.ReadAsync(Json(new { action = Modular.Key }), turn, Spanish, Ct);
+
+        Assert.Equal("Cambiar algo del módulo", Assert.Single(list.Actions!).Name);
+        Assert.Equal(("Cambiar algo del módulo", "Lo que hace la acción del módulo."), (read.Action!.Name, read.Action.Description));
+        Assert.Equal("Correo del módulo", read.Action.Fields.Single(field => field.Name == "email").Label);
+    }
+
     [Fact]
     public void Action_tool_data_is_a_closed_projection_without_subjects()
     {
@@ -264,6 +287,12 @@ public sealed class AssistantActionCatalogTests
     }
 
     private sealed record UnknownToolData : AssistantToolData;
+
+    /// <summary>Los recursos de un módulo de prueba: solo los textos que trae.</summary>
+    private sealed class FixedTexts(IReadOnlyDictionary<string, string> texts) : ResourceManager
+    {
+        public override string? GetString(string name, CultureInfo? culture) => texts.GetValueOrDefault(name);
+    }
 
     private static AssistantActionQualification Qualified(AssistantActionDefinition action) =>
         new(action.Id, action.Version, FakeModel, new DateOnly(2026, 11, 26), new Money(0.01m, CurrencyCode.Create("USD").Value));
@@ -312,6 +341,7 @@ public sealed class AssistantActionCatalogTests
         internal Error? Validation { get; init; }
         internal string? TargetRead { get; private set; }
         internal int ChoiceCount { get; init; } = 1;
+        public ResourceManager Texts { get; init; } = ActionTexts.ResourceManager;
 
         public IReadOnlyList<AssistantActionDefinition> Definitions => actions;
 

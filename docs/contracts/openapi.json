@@ -102058,7 +102058,7 @@
             ]
           }
         },
-        "description": "Una fila del listado. int? FormCatalogRow.OptionsCount: en uno a mano, todas sus opciones; en uno de miembros, los que cumplen los\nfiltros; en uno de contactos o que no se puede usar, `null`."
+        "description": "Una fila del listado. int? FormCatalogRow.OptionsCount: en uno a mano, todas sus opciones, también las dadas de baja, aunque no se\npueda usar; en uno de miembros o de contactos, `null`: el listado no los cuenta."
       },
       "FormCatalogSample": {
         "required": [

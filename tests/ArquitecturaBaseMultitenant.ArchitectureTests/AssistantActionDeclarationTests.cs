@@ -117,13 +117,20 @@ public sealed partial class AssistantActionDeclarationTests
         Assert.Empty(violations);
     }
 
+    // Donde los lee el asistente: en los recursos que declara la fuente (IAssistantActionSource.Texts), no en cualquiera del
+    // ensamblado, que daba por buena una acción de un módulo cuyos textos el asistente no encontraba (KAN-218).
     [Fact]
-    public void Every_action_has_its_texts_in_spanish_and_english()
+    public void Every_action_has_its_texts_in_spanish_and_english_where_its_source_declares_them()
     {
-        var texts = SourceTypes().Select(source => source.Assembly).Distinct().SelectMany(TextSets).ToArray();
-
-        var missing = DeclaredActions().SelectMany(TextKeys)
-            .Where(key => !texts.Any(set => set.Spanish.Contains(key) && set.English.Contains(key)));
+        var missing = new List<string>();
+        foreach (var type in SourceTypes())
+        {
+            var source = (IAssistantActionSource)RuntimeHelpers.GetUninitializedObject(type);
+            var (spanish, english) = (Keys(source.Texts, CultureInfo.InvariantCulture), Keys(source.Texts, CultureInfo.GetCultureInfo("en")));
+            missing.AddRange(source.Definitions.SelectMany(TextKeys)
+                .Where(key => !spanish.Contains(key) || !english.Contains(key))
+                .Select(key => $"{type.Name}: {key}"));
+        }
 
         Assert.Empty(missing);
     }
@@ -561,12 +568,6 @@ public sealed partial class AssistantActionDeclarationTests
 
     private static bool Under(string template, string prefix) =>
         template == prefix || template.StartsWith(prefix + "/", StringComparison.Ordinal);
-
-    private static IEnumerable<(HashSet<string> Spanish, HashSet<string> English)> TextSets(Assembly assembly) =>
-        assembly.GetManifestResourceNames()
-            .Where(name => name.EndsWith(".resources", StringComparison.Ordinal))
-            .Select(name => new ResourceManager(name[..^".resources".Length], assembly))
-            .Select(manager => (Keys(manager, CultureInfo.InvariantCulture), Keys(manager, CultureInfo.GetCultureInfo("en"))));
 
     private static HashSet<string> Keys(ResourceManager manager, CultureInfo culture) =>
         manager.GetResourceSet(culture, createIfNotExists: true, tryParents: false) is { } set

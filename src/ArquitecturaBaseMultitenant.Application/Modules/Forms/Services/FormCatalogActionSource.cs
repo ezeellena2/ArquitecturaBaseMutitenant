@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Resources;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -7,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -70,6 +72,9 @@ internal sealed class FormCatalogActionSource(
     ];
 
     public IReadOnlyList<AssistantActionDefinition> Definitions => Actions;
+
+    // Sus textos (Action.catalogoptions.edit@1.*) son del módulo y se van con él.
+    public ResourceManager Texts => FormsTexts.ResourceManager;
 
     // Ningún campo es un Choice ni un Choices: las opciones se nombran como texto.
     public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request,
