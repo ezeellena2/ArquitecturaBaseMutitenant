@@ -18,6 +18,7 @@ public interface IWhatsAppBroadcastRepository
     Task<WhatsAppBroadcastRecipient?> FindLatestSentAsync(Guid customerId, DateTime sinceUtc, CancellationToken ct);
     /// <summary>El destinatario asociado a un mensaje del outbox, para anotar el motivo de un fallo informado por webhook.</summary>
     Task<WhatsAppBroadcastRecipient?> GetByOutboxMessageAsync(Guid outboxMessageId, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListByOutboxMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
     void Add(WhatsAppBroadcast broadcast);
     void AddRecipients(IEnumerable<WhatsAppBroadcastRecipient> recipients);
 }

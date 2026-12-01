@@ -7,7 +7,8 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messages, WhatsAppChannelUsageWriter usage,
-    IWhatsAppChannelCache cache, IAfterCommit afterCommit) : IOutboxDeliveryObserver
+    IWhatsAppChannelCache cache, IAfterCommit afterCommit, IPlatformWhatsAppChatRepository platformChats,
+    IWhatsAppChannelRepository channels, IWhatsAppInboundSignal signal) : IOutboxDeliveryObserver
 {
     public string Key => "whatsapp";
     public async Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc, CancellationToken cancellationToken)
@@ -29,6 +30,23 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
         foreach (var callback in await messages.ListDeliveryEventsAsync(receipt.ProviderScope, receipt.ProviderMessageId, cancellationToken))
             message.ApplyDeliveryStatus(callback.Status, callback.OccurredAtUtc);
         messages.Add(message);
+        if (await platformChats.GetOutboundAsync(messageId, cancellationToken) is { } platformChat)
+        {
+            var chatStatus = WhatsAppDeliveryMapping.ToChatStatus(message.Status);
+            var failureReason = chatStatus == WhatsAppChatMessageStatus.Failed ? WhatsAppSendFailures.Rejected : null;
+            platformChat.ConsolidateOutbox(chatStatus, receipt.ProviderMessageId, failureReason);
+        }
+        if (message.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read
+            && await channels.GetActiveAsync(receipt.ProviderScope, cancellationToken) is { OrganizationId: not null } channel)
+        {
+            var eventType = WhatsAppDeliveryMapping.ToQueuedEventType(message.Status);
+            if (!await messages.ExistsDeliveryEventAsync(messageId, eventType, cancellationToken))
+            {
+                messages.Add(WhatsAppMessage.DeliveryStatus(receipt.ProviderScope, receipt.ProviderMessageId, messageId, channel.Id,
+                    message.Status, message.OccurredAtUtc, acceptedAtUtc));
+                afterCommit.Add(_ => { signal.Notify(); return Task.CompletedTask; });
+            }
+        }
     }
 
     public async Task RecordRejectedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime rejectedAtUtc, CancellationToken cancellationToken)

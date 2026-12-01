@@ -24,22 +24,73 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         return await context.Set<WhatsAppMessage>().Where(value =>
             ((value.Direction == WhatsAppMessageDirection.Inbound && value.EventType == WhatsAppMessage.InboundEventType)
                 || (value.Direction == WhatsAppMessageDirection.Outbound && (value.EventType == WhatsAppMessage.EchoEventType
-                    || value.EventType == WhatsAppMessage.DeliveryFailureEventType)))
+                    || value.EventType == WhatsAppMessage.DeliveryFailureEventType
+                    || value.EventType == WhatsAppMessage.DeliveryDeliveredEventType
+                    || value.EventType == WhatsAppMessage.DeliveryReadEventType)))
             && value.ProcessedAtUtc == null && value.NextAttemptAtUtc != null && value.NextAttemptAtUtc <= nowUtc
             && (value.LeaseUntilUtc == null || value.LeaseUntilUtc <= nowUtc))
             .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id).Take(limit).ToArrayAsync(ct);
     }
-    public async Task<IReadOnlyList<WhatsAppMessage>> ListExpiredTextAsync(DateTime beforeUtc, int limit, CancellationToken ct)
+
+    public async Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit, CancellationToken ct)
+    {
+        return await context.Set<WhatsAppMessage>()
+            .AsNoTracking()
+            .Where(value => value.ReceivedAtUtc <= receivedBeforeOrAtUtc)
+            .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id)
+            .Take(limit)
+            .Select(value => new WhatsAppExpiredMessage(value.Id, value.OutboxMessageId, value.ChannelId, value.PhoneNumberId,
+                value.EventType, value.Status, value.Wamid, value.FailureReason, value.OccurredAtUtc))
+            .ToArrayAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppExpiredMessage>> LockExpiredByIdsAsync(IReadOnlyCollection<Guid> ids,
+        DateTime receivedBeforeOrAtUtc, CancellationToken ct)
     {
         context.RequireTransaction();
-        var rows = await context.Set<WhatsAppMessage>().FromSqlInterpolated($"""
-            SELECT *, xmin FROM identity."WhatsAppMessages"
-            WHERE ("EncryptedText" IS NOT NULL OR "EncryptedProfileName" IS NOT NULL) AND "ReceivedAtUtc" <= {beforeUtc}
-            ORDER BY "ReceivedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
+        if (ids.Count == 0) return [];
+        var idArray = ids.ToArray();
+        var rows = await context.Database.SqlQuery<WhatsAppExpiredRow>($"""
+            SELECT "Id", "OutboxMessageId", "ChannelId", "PhoneNumberId", "EventType", "Status", "Wamid", "FailureReason", "OccurredAtUtc"
+            FROM identity."WhatsAppMessages"
+            WHERE "Id" = ANY({idArray}) AND "ReceivedAtUtc" <= {receivedBeforeOrAtUtc}
+            ORDER BY "Id" FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct);
-        foreach (var row in rows) await context.Entry(row).ReloadAsync(ct);
-        return rows;
+        return [.. rows.Select(row => new WhatsAppExpiredMessage(row.Id, row.OutboxMessageId, row.ChannelId, row.PhoneNumberId,
+            row.EventType, Enum.Parse<WhatsAppMessageStatus>(row.Status), row.Wamid, row.FailureReason, row.OccurredAtUtc))];
     }
+
+    public Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (ids.Count == 0) return Task.FromResult(0);
+        var idArray = ids.ToArray();
+        return context.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity."WhatsAppMessages"
+            WHERE "Id" = ANY({idArray})
+            """, ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppMessage>> ListDeliverySnapshotsByOutboxAsync(IReadOnlyCollection<Guid> outboxMessageIds,
+        CancellationToken ct)
+    {
+        if (outboxMessageIds.Count == 0) return [];
+        var ids = outboxMessageIds.ToArray();
+        return await context.Set<WhatsAppMessage>()
+            .AsNoTracking()
+            .Where(value => value.OutboxMessageId != null && ids.Contains(value.OutboxMessageId.Value)
+                && (value.EventType == "accepted"
+                    || value.EventType == WhatsAppMessage.DeliveryFailureEventType
+                    || value.EventType == WhatsAppMessage.DeliveryDeliveredEventType
+                    || value.EventType == WhatsAppMessage.DeliveryReadEventType))
+            .ToArrayAsync(ct);
+    }
+
+    public Task<bool> ExistsDeliveryEventAsync(Guid outboxMessageId, string eventType, CancellationToken ct) =>
+        context.Set<WhatsAppMessage>().AnyAsync(value => value.OutboxMessageId == outboxMessageId && value.EventType == eventType, ct);
+
+    private sealed record WhatsAppExpiredRow(Guid Id, Guid? OutboxMessageId, Guid? ChannelId, string PhoneNumberId,
+        string EventType, string Status, string Wamid, string? FailureReason, DateTime OccurredAtUtc);
     public async Task<IReadOnlyList<WhatsAppMessage>> ListOriginalForUpdateAsync(Guid userId, Guid? methodId, CancellationToken ct)
     {
         context.RequireTransaction();
@@ -83,7 +134,8 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
             var skip = exhausted.ToArray();
             var rows = await context.Set<WhatsAppMessage>().FromSqlInterpolated($"""
                 SELECT m.*, m.xmin FROM identity."WhatsAppMessages" m
-                WHERE ((m."Direction" = 'Inbound' AND m."EventType" = 'inbound') OR (m."Direction" = 'Outbound' AND m."EventType" IN ('echo', 'delivery_failure')))
+                WHERE ((m."Direction" = 'Inbound' AND m."EventType" = 'inbound')
+                       OR (m."Direction" = 'Outbound' AND m."EventType" IN ('echo', 'delivery_failure', 'delivery_delivered', 'delivery_read')))
                   AND m."ProcessedAtUtc" IS NULL
                   AND m."NextAttemptAtUtc" <= {nowUtc} AND (m."LeaseUntilUtc" IS NULL OR m."LeaseUntilUtc" <= {nowUtc})
                   AND NOT (m."Id" = ANY({skip}))

@@ -46,7 +46,7 @@ internal sealed class WhatsAppWebhookService(IWhatsAppSignatureValidator signatu
             { return await replay.ReplayAsync(request, ct); }
             // Lo que dejó en la cola durable (lo entrante, los ecos y los fallos de una organización) lo toma el procesador.
             if (result.IsSuccess && (batch.Value.Messages.Count > 0 || batch.Value.MessageEchoes.Count > 0
-                || batch.Value.Statuses.Any(value => value.Status == WhatsAppMessageStatus.Failed))) signal.Notify();
+                || batch.Value.Statuses.Any(value => value.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read or WhatsAppMessageStatus.Failed))) signal.Notify();
             // Meta informó que un número quedó sin medio de pago: ingreso y avisos de Plataforma lo ven enseguida.
             if (result.IsSuccess && batch.Value.Statuses.Any(value => value.ErrorCode == WhatsAppChannelUsageWriter.PaymentRequiredError))
                 await channels.RefreshAsync(ct);

@@ -28,4 +28,5 @@ public interface IWhatsAppChatRepository
     void Add(WhatsAppChatMessage message);
     /// <summary>Un mensaje de esa conversación, para cambiarlo; null si es de otra.</summary>
     Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct);
+    Task<IReadOnlyList<WhatsAppChatMessage>> ListOutboundByOutboxIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
 }

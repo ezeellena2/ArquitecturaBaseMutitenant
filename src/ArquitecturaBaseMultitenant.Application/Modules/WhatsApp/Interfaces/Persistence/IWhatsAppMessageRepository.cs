@@ -13,7 +13,28 @@ public interface IWhatsAppMessageRepository
     Task<WhatsAppInboundHint?> GetProcessingHintAsync(Guid messageId, CancellationToken ct);
     Task<WhatsAppMessage?> GetForUpdateAsync(Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppMessage>> ListPendingAsync(DateTime nowUtc, int limit, CancellationToken ct);
-    Task<IReadOnlyList<WhatsAppMessage>> ListExpiredTextAsync(DateTime beforeUtc, int limit, CancellationToken ct);
+    /// <summary>Hasta <paramref name="limit"/> filas con llegada anterior o igual a <paramref name="receivedBeforeOrAtUtc"/>, las más viejas primero.</summary>
+    Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit, CancellationToken ct);
+    /// <summary>Reclama bajo lock (<c>FOR UPDATE SKIP LOCKED</c>) las filas de <paramref name="ids"/> que siguen vencidas.</summary>
+    Task<IReadOnlyList<WhatsAppExpiredMessage>> LockExpiredByIdsAsync(IReadOnlyCollection<Guid> ids, DateTime receivedBeforeOrAtUtc, CancellationToken ct);
+    /// <summary>Borra físicamente las filas bloqueadas del lote y devuelve cuántas eliminó.</summary>
+    Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    /// <summary>Las filas de aceptación y estado de entrega (<c>accepted</c> / <c>delivery_*</c>) de estos outbox.</summary>
+    Task<IReadOnlyList<WhatsAppMessage>> ListDeliverySnapshotsByOutboxAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
+    /// <summary>Si ya existe un evento encolado de ese tipo para ese envío de outbox.</summary>
+    Task<bool> ExistsDeliveryEventAsync(Guid outboxMessageId, string eventType, CancellationToken ct);
+    /// <summary>Filas entrantes o aceptadas cuyo usuario origen sigue siendo esa cuenta (C6b de E9).</summary>
     Task<IReadOnlyList<WhatsAppMessage>> ListOriginalForUpdateAsync(Guid userId, Guid? methodId, CancellationToken ct);
     void Add(WhatsAppMessage message);
 }
+
+public sealed record WhatsAppExpiredMessage(
+    Guid Id,
+    Guid? OutboxMessageId,
+    Guid? ChannelId,
+    string PhoneNumberId,
+    string EventType,
+    WhatsAppMessageStatus Status,
+    string Wamid,
+    string? FailureReason,
+    DateTime OccurredAtUtc);

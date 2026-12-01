@@ -74,16 +74,44 @@ public abstract class WhatsAppChatMessageBase : Entity
         Status = WhatsAppChatMessageStatus.Sent;
     }
 
-    /// <summary>Lo que Meta informa del envío; nunca vuelve atrás (entregado no pasa a enviado).</summary>
+    /// <summary>Lo que Meta informa del envío; nunca vuelve atrás (entregado no pasa a enviado ni fallo pisa entregado).</summary>
     public bool ApplyDelivery(WhatsAppChatMessageStatus status, string? wamid, string? failureReason)
     {
         if (Direction != WhatsAppMessageDirection.Outbound || Kind == WhatsAppChatMessageKind.Note) return false;
+        if (status is WhatsAppChatMessageStatus.Pending or WhatsAppChatMessageStatus.Uncertain) return false;
         if (wamid is not null) Wamid ??= wamid;
+        if (Status == WhatsAppChatMessageStatus.Failed && status == WhatsAppChatMessageStatus.Sent) return false;
+        if (Status == WhatsAppChatMessageStatus.Failed && status == WhatsAppChatMessageStatus.Failed)
+        {
+            if (FailureReason is not null || string.IsNullOrWhiteSpace(failureReason)) return false;
+            FailureReason = failureReason;
+            return true;
+        }
         if (Rank(status) <= Rank(Status) && status != WhatsAppChatMessageStatus.Failed) return false;
         if (status == WhatsAppChatMessageStatus.Failed && Rank(Status) >= Rank(WhatsAppChatMessageStatus.Delivered)) return false;
         Status = status;
         FailureReason = status == WhatsAppChatMessageStatus.Failed ? failureReason : null;
         return true;
+    }
+
+    /// <summary>
+    /// Consolida sobre la fila del chat el último estado conocido desde el outbox y sus eventos de entrega antes de purgarlos.
+    /// Permite pasar de <see cref="WhatsAppChatMessageStatus.Pending"/> a <see cref="WhatsAppChatMessageStatus.Uncertain"/>
+    /// para conservar la revisión manual cuando la cola ya no esté.
+    /// </summary>
+    public bool ConsolidateOutbox(WhatsAppChatMessageStatus status, string? wamid, string? failureReason)
+    {
+        if (Direction != WhatsAppMessageDirection.Outbound || Kind == WhatsAppChatMessageKind.Note) return false;
+        if (wamid is not null) Wamid ??= wamid;
+        if (status == WhatsAppChatMessageStatus.Pending) return false;
+        if (status == WhatsAppChatMessageStatus.Uncertain)
+        {
+            if (Status != WhatsAppChatMessageStatus.Pending) return false;
+            Status = WhatsAppChatMessageStatus.Uncertain;
+            FailureReason = failureReason;
+            return true;
+        }
+        return ApplyDelivery(status, wamid: null, failureReason);
     }
 
     /// <summary>Borra el texto y el autor (retención y bajas); el mensaje queda como hecho sin contenido.</summary>

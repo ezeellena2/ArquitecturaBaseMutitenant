@@ -213,26 +213,32 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
     {
         var (status, reason) = row.Direction == WhatsAppMessageDirection.Inbound || row.Kind == WhatsAppChatMessageKind.Note
             ? (row.Status, row.FailureReason)
-            : row.OutboxStatus is OutboxStatus.Failed or OutboxStatus.Cancelled ? (WhatsAppChatMessageStatus.Failed, row.OutboxError)
-            : row.Delivery switch
-            {
-                WhatsAppMessageStatus.Read => (WhatsAppChatMessageStatus.Read, null),
-                WhatsAppMessageStatus.Delivered => (WhatsAppChatMessageStatus.Delivered, null),
-                WhatsAppMessageStatus.Failed => (WhatsAppChatMessageStatus.Failed, row.FailureReason),
-                not null => (WhatsAppChatMessageStatus.Sent, null),
-                null => row.OutboxStatus switch
-                {
-                    OutboxStatus.Sent => (WhatsAppChatMessageStatus.Sent, null),
-                    OutboxStatus.Uncertain => (WhatsAppChatMessageStatus.Uncertain, null),
-                    _ => (row.Status, row.FailureReason),
-                },
-            };
+            : ResolveOutboundStatus(row);
         return new(row.Id, row.Kind, row.Direction, row.Author, row.Text, row.MediaKind, status, reason, row.CreatedAtUtc)
         {
             ReviewedByName = row.ReviewedByName,
             ReviewedAtUtc = row.ReviewedAtUtc,
             SentFromPhone = row.SentFromPhone,
         };
+    }
+
+    private static (WhatsAppChatMessageStatus Status, string? Reason) ResolveOutboundStatus(MessageProjection row)
+    {
+        if (row.Status == WhatsAppChatMessageStatus.Read || row.Delivery == WhatsAppMessageStatus.Read)
+            return (WhatsAppChatMessageStatus.Read, null);
+        if (row.Status == WhatsAppChatMessageStatus.Delivered || row.Delivery == WhatsAppMessageStatus.Delivered)
+            return (WhatsAppChatMessageStatus.Delivered, null);
+        if (row.Status == WhatsAppChatMessageStatus.Failed)
+            return (WhatsAppChatMessageStatus.Failed, row.FailureReason);
+        if (row.Delivery == WhatsAppMessageStatus.Failed)
+            return (WhatsAppChatMessageStatus.Failed, row.FailureReason);
+        if (row.OutboxStatus is OutboxStatus.Failed or OutboxStatus.Cancelled)
+            return (WhatsAppChatMessageStatus.Failed, row.OutboxError);
+        if (row.Status == WhatsAppChatMessageStatus.Sent || row.Delivery is not null || row.OutboxStatus == OutboxStatus.Sent)
+            return (WhatsAppChatMessageStatus.Sent, null);
+        if (row.Status == WhatsAppChatMessageStatus.Uncertain || row.OutboxStatus == OutboxStatus.Uncertain)
+            return (WhatsAppChatMessageStatus.Uncertain, null);
+        return (row.Status, row.FailureReason);
     }
 
     private sealed class ConversationProjection

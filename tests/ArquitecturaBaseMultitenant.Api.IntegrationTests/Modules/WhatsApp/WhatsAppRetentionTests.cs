@@ -1,9 +1,14 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,12 +29,15 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         var pending = OutboxMessage.Enqueue("whatsapp", "keep-encrypted-delivery", WhatsAppPrivacyFixture.NowUtc.AddDays(-100));
         await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         { var db = services.GetRequiredService<ApplicationDbContext>(); db.AddRange(messages); db.Add(pending); return Task.CompletedTask; }, Ct);
-        var metadata = messages.Select(Snapshot).ToArray();
+        var expected = Snapshot(messages[205]);
         await using (var scope = host.Services.CreateAsyncScope())
         {
             Assert.False(scope.ServiceProvider.GetRequiredService<IWhatsAppAvailability>().IsEnabled);
             var service = scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>();
-            Assert.Equal(100, (await service.ClearExpiredTextsAsync(Ct)).Value);
+            var plan = await service.PlanExpiredMessagesAsync(Ct);
+            Assert.True(plan.IsSuccess);
+            Assert.Equal(100, plan.Value.MessageIds.Count);
+            Assert.Equal(100, (await service.PurgeExpiredMessagesAsync(plan.Value.MessageIds, Ct)).Value);
         }
         using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
@@ -37,9 +45,8 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         await using var read = host.Services.CreateAsyncScope(); var database = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var ids = messages.Select(value => value.Id).ToArray();
         var rows = await database.Set<WhatsAppMessage>().AsNoTracking().Where(value => ids.Contains(value.Id)).ToArrayAsync(Ct);
-        Assert.Equal(metadata.Order(), rows.Select(Snapshot).Order());
-        Assert.All(rows.Where(value => value.Id != messages[205].Id), value => Assert.Null(value.EncryptedText));
-        Assert.NotNull(rows.Single(value => value.Id == messages[205].Id).EncryptedText);
+        var survivor = Assert.Single(rows);
+        Assert.Equal((messages[205].Id, expected, "encrypted-human-text"), (survivor.Id, Snapshot(survivor), survivor.EncryptedText));
         var outbox = await database.OutboxMessages.AsNoTracking().SingleAsync(value => value.Id == pending.Id, Ct);
         Assert.Equal(OutboxStatus.Pending, outbox.Status); Assert.Equal("keep-encrypted-delivery", outbox.EncryptedPayload);
     }
@@ -54,29 +61,130 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         await using var running = WhatsAppPrivacyFixture.Host(factory, clock).WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddHostedService<RetentionWorker>()));
         Assert.False(running.Services.GetRequiredService<IWhatsAppAvailability>().IsEnabled);
         Assert.Single(running.Services.GetServices<IHostedService>(), service => service is RetentionWorker);
-        await WaitUntilClearedAsync(running.Services, old.Id);
+        await WaitUntilDeletedAsync(running.Services, old.Id);
         clock.Advance(TimeSpan.FromDays(1));
-        await WaitUntilClearedAsync(running.Services, almost.Id);
+        await WaitUntilDeletedAsync(running.Services, almost.Id);
     }
     [Fact]
-    public async Task The_purge_also_clears_the_profile_name_of_a_media_message_without_text()
+    public async Task The_purge_physically_deletes_expired_media_with_profile_name_and_keeps_recent()
     {
         await using var host = WhatsAppPrivacyFixture.Host(factory);
         var expired = MediaWithProfile(91); var recent = MediaWithProfile(89);
         await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         { services.GetRequiredService<ApplicationDbContext>().AddRange(expired, recent); return Task.CompletedTask; }, Ct);
-        await using (var scope = host.Services.CreateAsyncScope())
-        {
-            var service = scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>();
-            while ((await service.ClearExpiredTextsAsync(Ct)).Value > 0) { }
-        }
+        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
+        Assert.True(await worker.RunOnceAsync(Ct) >= 1);
         await using var read = host.Services.CreateAsyncScope();
         var rows = await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
             .Where(value => value.Id == expired.Id || value.Id == recent.Id).ToDictionaryAsync(value => value.Id, Ct);
-        Assert.Null(rows[expired.Id].EncryptedProfileName);
-        Assert.Equal(("image", Snapshot(expired)), (rows[expired.Id].ContentType, Snapshot(rows[expired.Id])));
-        Assert.Equal("encrypted-profile-name", rows[recent.Id].EncryptedProfileName);
+        Assert.False(rows.ContainsKey(expired.Id));
+        Assert.Equal(("image", "encrypted-profile-name", Snapshot(recent)),
+            (rows[recent.Id].ContentType, rows[recent.Id].EncryptedProfileName, Snapshot(rows[recent.Id])));
     }
+
+    [Fact]
+    public async Task Physical_purge_at_90_days_consolidates_delivery_status_before_deleting()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(WhatsAppPrivacyFixture.NowUtc));
+        // Base propia: el número de Plataforma que conecta encendería WhatsApp en los demás tests de la clase, que lo esperan apagado.
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var host = WhatsAppPrivacyFixture.Host(isolated, clock);
+        await host.Services.SeedDatabaseAsync(Ct);
+        var email = Email.Create("due-wa-90-" + Guid.NewGuid().ToString("N")[..6] + "@example.test").Value;
+        Guid userId = Guid.Empty;
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, async (services, ct) =>
+        {
+            userId = (await services.GetRequiredService<IUserRepository>().CreateAsync("Dueña 90d", "es-AR",
+                "America/Argentina/Buenos_Aires", ct)).Id;
+        }, Ct);
+        var owner = new AccountJourney(userId, email);
+        var organizationId = await OrganizationJourney.StageAsync(isolated, owner, "WA90 Retention", Ct);
+        var oldAtUtc = WhatsAppPrivacyFixture.NowUtc.AddDays(-91);
+        var orgOutboxId = Guid.NewGuid();
+        var broadcastOutboxId = Guid.NewGuid();
+        var platformOutboxId = Guid.NewGuid();
+        Guid orgChatMsgId = Guid.Empty;
+        Guid broadcastRecipientId = Guid.Empty;
+        Guid platformChatMsgId = Guid.Empty;
+
+        var orgChannel = WhatsAppChannel.Connect(organizationId, null, "pn-90-org", "waba-90-org",
+            PhoneNumber.Create("+5491130000001").Value, "Org 90", false, true, WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires", oldAtUtc);
+        var platformChannel = WhatsAppChannel.Connect(null, null, "pn-90-plat", "waba-90-plat",
+            PhoneNumber.Create("+5491130000002").Value, "Platform 90", false, true, WhatsAppChannelSource.Configuration,
+            WhatsAppChannel.PlatformUsageTimeZoneId, oldAtUtc);
+
+        var platformAccepted = WhatsAppMessage.Create(platformChannel.PhoneNumberId, "wamid-90-plat", "accepted",
+            WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Text, WhatsAppMessageStatus.Delivered,
+            oldAtUtc, oldAtUtc, outboxMessageId: platformOutboxId, channelId: platformChannel.Id);
+        var orgAccepted = WhatsAppMessage.Create(orgChannel.PhoneNumberId, "wamid-90-org", "accepted",
+            WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Text, WhatsAppMessageStatus.Read,
+            oldAtUtc, oldAtUtc, outboxMessageId: orgOutboxId, channelId: orgChannel.Id);
+        var broadcastAccepted = WhatsAppMessage.Create(orgChannel.PhoneNumberId, "wamid-90-bcast", "accepted",
+            WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Template, WhatsAppMessageStatus.Delivered,
+            oldAtUtc, oldAtUtc, outboxMessageId: broadcastOutboxId, channelId: orgChannel.Id);
+
+        var platChat = PlatformWhatsAppChat.Create(platformChannel.Id, PhoneNumber.Create("+5491140000001").Value, oldAtUtc);
+        var platMsg = PlatformWhatsAppChatMessage.Outbound(platChat.Id, WhatsAppChatMessageKind.Text, owner.UserId,
+            "Operador", "Respuesta", platformOutboxId, null, oldAtUtc);
+        platformChatMsgId = platMsg.Id;
+
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var events = services.GetRequiredService<ISecurityEventRepository>();
+            events.Add(SecurityEvent.ForPlatformSettings(AuditActorKind.System, Guid.Empty, "Test platform channel", oldAtUtc));
+            events.Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, organizationId, "Test org channel", oldAtUtc));
+            db.AddRange(orgChannel, platformChannel, platformAccepted, orgAccepted, broadcastAccepted, platChat, platMsg);
+            return Task.CompletedTask;
+        }, Ct);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var phone = PhoneNumber.Create("+5491140000002").Value;
+                var customer = WhatsAppCustomer.Create(phone, oldAtUtc);
+                var orgChat = WhatsAppChat.ForCustomer(orgChannel.Id, phone, customer.Id, oldAtUtc);
+                var orgMsg = WhatsAppChatMessage.Outbound(orgChat.Id, WhatsAppChatMessageKind.Text, owner.UserId,
+                    "Asesor", "Hola", orgOutboxId, null, oldAtUtc);
+                orgChatMsgId = orgMsg.Id;
+                var broadcast = WhatsAppBroadcast.Create("Difusión 90d", Guid.NewGuid(), "Plantilla", [],
+                    WhatsAppAudienceKind.AllAccepting, null, null, 1, new Money(0.1m, CurrencyCode.Create("USD").Value));
+                var recipient = WhatsAppBroadcastRecipient.Create(broadcast.Id, customer.Id, phone, oldAtUtc);
+                recipient.MarkSent(broadcastOutboxId, oldAtUtc);
+                broadcastRecipientId = recipient.Id;
+                db.AddRange(customer, orgChat, orgMsg, broadcast, recipient);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            clock, NullLogger<RetentionWorker>.Instance);
+        Assert.True(await worker.RunOnceAsync(Ct) >= 3);
+
+        await using var verify = host.Services.CreateAsyncScope();
+        var readDb = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var remaining = await readDb.Set<WhatsAppMessage>().AsNoTracking()
+            .Where(row => row.Id == platformAccepted.Id || row.Id == orgAccepted.Id || row.Id == broadcastAccepted.Id)
+            .CountAsync(Ct);
+        Assert.Equal(0, remaining);
+        var savedPlat = await readDb.Set<PlatformWhatsAppChatMessage>().AsNoTracking().SingleAsync(m => m.Id == platformChatMsgId, Ct);
+        Assert.Equal(WhatsAppChatMessageStatus.Delivered, savedPlat.Status);
+
+        using var verifyTenant = verify.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+        var savedOrg = await readDb.Set<WhatsAppChatMessage>().AsNoTracking().SingleAsync(m => m.Id == orgChatMsgId, Ct);
+        var savedRecipient = await readDb.Set<WhatsAppBroadcastRecipient>().AsNoTracking().SingleAsync(r => r.Id == broadcastRecipientId, Ct);
+        Assert.Equal((WhatsAppChatMessageStatus.Read, "wamid-90-org"), (savedOrg.Status, savedOrg.Wamid));
+        Assert.Equal(WhatsAppRecipientStatus.Delivered, savedRecipient.Status);
+    }
+
     /// <summary>Una foto sin texto: lo único personal que guarda es el nombre del perfil (C14 de la E12).</summary>
     private static WhatsAppMessage MediaWithProfile(int age) => WhatsAppMessage.Create("retention-number", Guid.NewGuid().ToString("N"), "inbound",
         WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Unsupported, WhatsAppMessageStatus.Pending, WhatsAppPrivacyFixture.NowUtc,
@@ -87,14 +195,14 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
     private static string Snapshot(WhatsAppMessage row) => string.Join('|', row.Id, row.Wamid, row.PhoneNumberId, row.EventType, row.Direction, row.Kind, row.Status,
         row.ReceivedAtUtc.Ticks, row.OccurredAtUtc.Ticks, row.ProcessedAtUtc, row.Attempts, row.LeaseId, row.LeaseUntilUtc, row.NextAttemptAtUtc,
         row.ContactId, row.OriginalUserId, row.OriginalMethodId, row.OutboxMessageId, row.ReplyId);
-    private static async Task WaitUntilClearedAsync(IServiceProvider services, Guid id)
+    private static async Task WaitUntilDeletedAsync(IServiceProvider services, Guid id)
     {
         for (var attempt = 0; attempt < 200; attempt++)
         {
             await using var scope = services.CreateAsyncScope();
-            if ((await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking().SingleAsync(row => row.Id == id, Ct)).EncryptedText is null) return;
+            if (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, Ct) is null) return;
             await Task.Delay(25, Ct);
         }
-        Assert.Fail("The installed privacy worker did not clear the expired text.");
+        Assert.Fail("The installed privacy worker did not delete the expired message.");
     }
 }

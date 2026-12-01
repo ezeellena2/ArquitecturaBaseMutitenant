@@ -147,31 +147,81 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
 
     public void MarkReplied(DateTime nowUtc)
     {
-        if (Status != WhatsAppRecipientStatus.Sent) return;
-        Status = WhatsAppRecipientStatus.Replied; ChangedAtUtc = nowUtc;
+        if (Status is not (WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Delivered or WhatsAppRecipientStatus.Read
+            or WhatsAppRecipientStatus.Uncertain)) return;
+        Status = WhatsAppRecipientStatus.Replied; ChangedAtUtc = nowUtc > ChangedAtUtc ? nowUtc : ChangedAtUtc;
     }
 
     public void MarkUnsubscribed(DateTime nowUtc)
     {
         if (Status is WhatsAppRecipientStatus.Unsubscribed or WhatsAppRecipientStatus.Failed) return;
-        Status = WhatsAppRecipientStatus.Unsubscribed; ChangedAtUtc = nowUtc;
+        Status = WhatsAppRecipientStatus.Unsubscribed; ChangedAtUtc = nowUtc > ChangedAtUtc ? nowUtc : ChangedAtUtc;
     }
 
     public void Fail(string reason, DateTime nowUtc)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         if (Status != WhatsAppRecipientStatus.Pending) return;
-        Status = WhatsAppRecipientStatus.Failed; FailureReason = reason.Length > TextLimits.ShortName ? reason[..TextLimits.ShortName] : reason; ChangedAtUtc = nowUtc;
+        Status = WhatsAppRecipientStatus.Failed; FailureReason = TruncateReason(reason); ChangedAtUtc = nowUtc;
     }
 
-    /// <summary>Meta informó por webhook que el envío falló: guarda el motivo si todavía estaba en estado enviado.</summary>
+    /// <summary>Meta informó por webhook o consolidación que el envío falló (nunca pisa respuesta ni baja).</summary>
     public void ApplyDeliveryFailure(string reason, DateTime nowUtc)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
-        if (Status != WhatsAppRecipientStatus.Sent) return;
+        if (Status is not (WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Delivered or WhatsAppRecipientStatus.Read)) return;
         Status = WhatsAppRecipientStatus.Failed;
-        FailureReason = reason.Length > TextLimits.ShortName ? reason[..TextLimits.ShortName] : reason;
+        FailureReason = TruncateReason(reason);
         ChangedAtUtc = nowUtc > ChangedAtUtc ? nowUtc : ChangedAtUtc;
     }
+
+    /// <summary>Propaga entrega o lectura de Meta sin retroceder nunca ni pisar respuesta, baja o fallo.</summary>
+    public bool ApplyDelivery(WhatsAppRecipientStatus status, DateTime changedAtUtc)
+    {
+        if (changedAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(changedAtUtc));
+        if (status == WhatsAppRecipientStatus.Delivered
+            && Status is WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Uncertain)
+        {
+            Status = WhatsAppRecipientStatus.Delivered;
+            FailureReason = null;
+            ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;
+            return true;
+        }
+        if (status == WhatsAppRecipientStatus.Read
+            && Status is WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Delivered or WhatsAppRecipientStatus.Uncertain)
+        {
+            Status = WhatsAppRecipientStatus.Read;
+            FailureReason = null;
+            ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Consolida el último estado conocido desde el outbox y sus eventos de entrega antes de purgarlos.</summary>
+    public bool ConsolidateOutbox(WhatsAppRecipientStatus status, DateTime changedAtUtc, string? failureReason = null)
+    {
+        if (changedAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(changedAtUtc));
+        if (status == WhatsAppRecipientStatus.Uncertain)
+        {
+            if (Status != WhatsAppRecipientStatus.Sent) return false;
+            Status = WhatsAppRecipientStatus.Uncertain;
+            FailureReason = null;
+            ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;
+            return true;
+        }
+        if (status == WhatsAppRecipientStatus.Failed)
+        {
+            if (Status is not (WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Delivered or WhatsAppRecipientStatus.Read
+                or WhatsAppRecipientStatus.Uncertain)) return false;
+            Status = WhatsAppRecipientStatus.Failed;
+            FailureReason = TruncateReason(string.IsNullOrWhiteSpace(failureReason) ? WhatsAppSendFailures.Rejected : failureReason);
+            ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;
+            return true;
+        }
+        return ApplyDelivery(status, changedAtUtc);
+    }
+
+    private static string TruncateReason(string reason) => reason.Length > TextLimits.ShortName ? reason[..TextLimits.ShortName] : reason;
 }

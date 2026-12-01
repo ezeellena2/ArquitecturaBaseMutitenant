@@ -12,20 +12,43 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppDeliveryFailureWriter(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
     IWhatsAppBroadcastRepository broadcasts, TimeProvider clock)
 {
-    internal async Task RecordPlatformAsync(Guid outboxMessageId, string wamid, string failureReason, CancellationToken ct)
+    internal Task RecordPlatformAsync(Guid outboxMessageId, string wamid, string failureReason, CancellationToken ct) =>
+        RecordPlatformStatusAsync(outboxMessageId, WhatsAppMessageStatus.Failed, wamid, failureReason, ct);
+
+    internal async Task RecordPlatformStatusAsync(Guid outboxMessageId, WhatsAppMessageStatus status, string? wamid, string? failureReason,
+        CancellationToken ct)
     {
         if (await platformChats.GetOutboundAsync(outboxMessageId, ct) is { } message)
-            message.ApplyDelivery(WhatsAppChatMessageStatus.Failed, wamid, failureReason);
+            message.ConsolidateOutbox(WhatsAppDeliveryMapping.ToChatStatus(status), wamid, failureReason);
     }
 
-    internal async Task RecordOrganizationAsync(WhatsAppMessage failure, CancellationToken ct)
+    internal async Task RecordOrganizationAsync(WhatsAppMessage statusEvent, CancellationToken ct)
     {
-        if (!failure.IsDeliveryFailure || failure.OutboxMessageId is not { } outboxMessageId || failure.FailureReason is not { } reason)
-            return;
+        if (!statusEvent.IsDeliveryStatus || statusEvent.OutboxMessageId is not { } outboxMessageId) return;
+        WhatsAppMessageStatus resolvedStatus;
+        string? reason = null;
+        switch (statusEvent.EventType)
+        {
+            case WhatsAppMessage.DeliveryFailureEventType:
+                if (statusEvent.FailureReason is null) return;
+                resolvedStatus = WhatsAppMessageStatus.Failed;
+                reason = statusEvent.FailureReason;
+                break;
+            case WhatsAppMessage.DeliveryDeliveredEventType:
+                resolvedStatus = WhatsAppMessageStatus.Delivered;
+                break;
+            case WhatsAppMessage.DeliveryReadEventType:
+                resolvedStatus = WhatsAppMessageStatus.Read;
+                break;
+            default:
+                return;
+        }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var occurredAtUtc = statusEvent.OccurredAtUtc > nowUtc ? nowUtc : statusEvent.OccurredAtUtc;
         if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } message)
-            message.ApplyDelivery(WhatsAppChatMessageStatus.Failed, failure.Wamid, reason);
-        if (await broadcasts.GetByOutboxMessageAsync(outboxMessageId, ct) is { } recipient)
-            recipient.ApplyDeliveryFailure(reason, failure.OccurredAtUtc > nowUtc ? nowUtc : failure.OccurredAtUtc);
+            message.ApplyDelivery(WhatsAppDeliveryMapping.ToChatStatus(resolvedStatus), statusEvent.Wamid, reason);
+        if (await broadcasts.GetByOutboxMessageAsync(outboxMessageId, ct) is not { } recipient) return;
+        if (resolvedStatus == WhatsAppMessageStatus.Failed) recipient.ApplyDeliveryFailure(reason!, occurredAtUtc);
+        else recipient.ApplyDelivery(WhatsAppDeliveryMapping.ToRecipientStatus(resolvedStatus), occurredAtUtc);
     }
 }

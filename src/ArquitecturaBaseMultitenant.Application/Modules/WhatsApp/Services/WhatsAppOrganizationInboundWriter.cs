@@ -23,7 +23,7 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
     {
         if (context.Channel is not { OrganizationId: not null } channel) return;
         var message = context.Message;
-        if (message.IsDeliveryFailure) { await failures.RecordOrganizationAsync(message, ct); return; }
+        if (message.IsDeliveryStatus) { await failures.RecordOrganizationAsync(message, ct); return; }
         if (context.Contact is not { } contact || !message.IsEcho && message.Direction != WhatsAppMessageDirection.Inbound) return;
         if (await chats.HasInboundAsync(message.Wamid, ct)) { message.ClearPersonalData(); return; }
         var nowUtc = clock.GetUtcNow().UtcDateTime;

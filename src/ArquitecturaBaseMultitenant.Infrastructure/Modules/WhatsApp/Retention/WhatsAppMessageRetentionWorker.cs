@@ -18,11 +18,11 @@ internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactor
 {
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
-        var total = 0;
+        var total = await PurgeMessagesAsync(ct);
         while (!ct.IsCancellationRequested)
         {
             await using var scope = scopes.CreateAsyncScope();
-            var cleared = await BatchAsync(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>().ClearExpiredTextsAsync(ct));
+            var cleared = await BatchAsync(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>().PurgeExpiredQuotaIpsAsync(ct));
             if (cleared is not > 0) break;
             total += cleared.Value;
         }
@@ -38,6 +38,53 @@ internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactor
         total += organizations;
         if (total != 0) LogCleared(Logger, total);
         return total;
+    }
+
+    private async Task<int> PurgeMessagesAsync(CancellationToken ct)
+    {
+        var total = 0;
+        while (!ct.IsCancellationRequested)
+        {
+            WhatsAppExpiredMessagesPlan plan;
+            await using (var planScope = scopes.CreateAsyncScope())
+            {
+                var result = await planScope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>()
+                    .PlanExpiredMessagesAsync(ct);
+                if (result.IsFailure) { LogFailed(Logger, result.Error.Code); break; }
+                plan = result.Value;
+            }
+            if (plan.MessageIds.Count == 0) break;
+            if (!await ConsolidateOrganizationsAsync(plan, ct)) break;
+            await using var purgeScope = scopes.CreateAsyncScope();
+            var purged = await BatchAsync(purgeScope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>()
+                .PurgeExpiredMessagesAsync(plan.MessageIds, ct));
+            if (purged is not > 0) break;
+            total += purged.Value;
+        }
+        return total;
+    }
+
+    private async Task<bool> ConsolidateOrganizationsAsync(WhatsAppExpiredMessagesPlan plan, CancellationToken ct)
+    {
+        if (plan.OutboxMessageIds.Count == 0 || plan.OrganizationIds.Count == 0) return true;
+        foreach (var organizationId in plan.OrganizationIds)
+        {
+            try
+            {
+                await runner.RunForTenantAsync(organizationId, async (services, token) =>
+                {
+                    var result = await services.GetRequiredService<IWhatsAppMessageRetentionService>()
+                        .ConsolidateOrganizationMessagesAsync(plan.OutboxMessageIds, token);
+                    if (result.IsFailure) throw new InvalidOperationException(result.Error.Code);
+                }, ct);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                ExceptionLog.Write(Logger, nameof(WhatsAppMessageRetentionWorker), exception);
+                return false;
+            }
+        }
+        return true;
     }
 
     /// <summary>Los chats de la organización del scope, lote por lote hasta que no queda nada vencido.</summary>
