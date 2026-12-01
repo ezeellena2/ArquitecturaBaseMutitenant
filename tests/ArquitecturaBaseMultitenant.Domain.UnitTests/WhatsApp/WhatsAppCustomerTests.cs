@@ -52,4 +52,27 @@ public sealed class WhatsAppCustomerTests
         Assert.True(customer.TakeProfileName("Ana Pérez", Now.AddDays(1)));
         Assert.Equal("Ana Pérez", customer.Name);
     }
+
+    /// <summary>KAN-13: vincular la cuenta se ofrece una vez por titular del número, no una vez por contacto.</summary>
+    [Fact]
+    public void The_account_link_is_offered_once_per_owner_of_the_number()
+    {
+        var customer = WhatsAppCustomer.Create(PhoneNumber.Create("+5491134567890").Value, Now);
+        Assert.True(customer.LinkOfferPendingFor(Now.AddDays(-1)));
+        Assert.True(customer.LinkOfferPendingFor(null));
+
+        customer.MarkLinkOffered(Now);
+        // El mismo titular, que verificó el teléfono antes de la oferta, no la recibe de nuevo.
+        Assert.False(customer.LinkOfferPendingFor(Now.AddDays(-1)));
+        Assert.False(customer.LinkOfferPendingFor(null));
+        // Quien verificó el número después (un número reciclado) sí la recibe, una vez.
+        Assert.True(customer.LinkOfferPendingFor(Now.AddDays(2)));
+        customer.MarkLinkOffered(Now.AddDays(3));
+        Assert.Equal(Now.AddDays(3), customer.LinkOfferedAtUtc);
+        Assert.False(customer.LinkOfferPendingFor(Now.AddDays(2)));
+
+        // La fecha de la oferta nunca retrocede.
+        customer.MarkLinkOffered(Now.AddDays(1));
+        Assert.Equal(Now.AddDays(3), customer.LinkOfferedAtUtc);
+    }
 }

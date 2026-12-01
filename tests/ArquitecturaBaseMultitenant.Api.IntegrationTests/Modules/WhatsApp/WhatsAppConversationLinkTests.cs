@@ -150,6 +150,62 @@ public sealed class WhatsAppConversationLinkTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.NotFound, stillGone.StatusCode);
     }
 
+    [Fact]
+    public async Task A_recycled_number_is_offered_the_link_again_when_its_new_owner_writes()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct);
+        var numberId = (await WhatsAppAttentionJourney.JsonAsync(connected, Ct)).GetProperty("id").GetGuid();
+        using (var bot = await owner.PutAsJsonAsync($"/api/organization/whatsapp/numbers/{numberId}/bot", Bot(), Ct))
+            Assert.Equal(HttpStatusCode.OK, bot.StatusCode);
+
+        // A escribe con su teléfono verificado y el bot le ofrece vincular; A no vincula.
+        using var personA = WhatsAppAttentionJourney.Client(host);
+        var accountA = await AccountJourney.RegisterAsync(host, personA, Ct);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        await VerifyPhoneAsync(accountA.UserId, phone);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, phone, "Hola soy A", Ct);
+        Assert.Equal(1, Offers(await OutboxAsync(host, phone)));
+
+        // El número pasa a B, que lo verifica después de esa oferta, y escribe en una conversación nueva (la ventana se cerró).
+        using var personB = WhatsAppAttentionJourney.Client(host);
+        var accountB = await AccountJourney.RegisterAsync(host, personB, Ct);
+        await MovePhoneAsync(accountA.UserId, accountB.UserId, phone);
+        await CloseWindowAsync(host, tenantId, phone);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, phone, "Hola soy B", Ct);
+        Assert.Equal(2, Offers(await OutboxAsync(host, phone)));
+
+        // A B se le ofrece una sola vez: otra conversación suya no lo repite.
+        await CloseWindowAsync(host, tenantId, phone);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, phone, "Vuelvo a escribir", Ct);
+        Assert.Equal(2, Offers(await OutboxAsync(host, phone)));
+
+        // B vincula con el botón que recibió y ve la conversación en «Mensajes»; a A no le queda nada.
+        await ChoiceAsync(host, anonymous, phoneNumberId, phone, BotButtons.LinkAccount);
+        Assert.Equal(1, (await JsonAsync(await personB.GetAsync("/api/me/whatsapp/conversations", Ct))).GetProperty("totalCount").GetInt32());
+        Assert.Equal(0, (await JsonAsync(await personA.GetAsync("/api/me/whatsapp/conversations", Ct))).GetProperty("totalCount").GetInt32());
+
+        static int Offers(IReadOnlyList<WhatsAppOutboundMessage> sent) =>
+            sent.Count(message => message.ReplyButtons?.Any(button => button.Id == BotButtons.LinkAccount) == true);
+    }
+
+    /// <summary>La conversación pasa a ser de hace más de 24 horas: lo próximo que escriba el número empieza otra.</summary>
+    private static async Task CloseWindowAsync(WebApplicationFactory<Program> host, Guid tenantId, string phone)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+            UPDATE tenant."WhatsAppChats"
+            SET "LastInboundAtUtc" = "LastInboundAtUtc" - interval '25 hours', "LastMessageAtUtc" = "LastMessageAtUtc" - interval '25 hours',
+                "StartedAtUtc" = "StartedAtUtc" - interval '25 hours'
+            WHERE "TenantId" = {tenantId} AND "WaId" = {phone}
+            """, Ct);
+    }
+
     private static object Bot() => new
     {
         welcome = "Bienvenidos",
