@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
 
@@ -11,20 +12,20 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 
 /// <summary>Valida la cuenta existente y confirma su método sin duplicar identidad.</summary>
 internal sealed class SignupExistingMethodVerifier(IUserRepository users,
-    ILoginMethodRepository methods, IUserLookup userLookup,
+    ILoginMethodRepository methods, ILoginMethodReader methodReader, IUserLookup userLookup,
     LoginMethodLinker linker, LoginMethodAvailabilityPolicy availability)
 {
+    /// <summary>
+    /// ADR 0033: el código va por el canal del destino, también al correo de contacto de un Google, y un método
+    /// administrado sirve mientras dure la membresía. Pedir y confirmar miran esta misma regla: un código que se mandó
+    /// sirve, aunque el ingreso con Google esté apagado, y uno que se retuvo no se confirma.
+    /// </summary>
     internal async Task<bool> CanReceiveCodeAsync(LoginMethodLookup method, CancellationToken cancellationToken)
     {
         var tracked = await methods.GetByIdForUserAsync(method.UserId, method.MethodId, cancellationToken);
         return tracked is not null && await availability.CanReceiveCodeAsync(tracked, [], cancellationToken);
     }
 
-    internal async Task<bool> IsAvailableAsync(LoginMethodLookup method, CancellationToken cancellationToken)
-    {
-        var tracked = await methods.GetByIdForUserAsync(method.UserId, method.MethodId, cancellationToken);
-        return tracked is not null && await availability.IsAvailableAsync(tracked, cancellationToken);
-    }
     internal async Task<LoginMethodLookup?> LockAsync(LoginCodeDestination destination, CancellationToken ct)
     {
         await linker.LockDestinationAsync(destination, ct);
@@ -33,9 +34,26 @@ internal sealed class SignupExistingMethodVerifier(IUserRepository users,
         return method;
     }
 
-    internal Task<LoginMethodLookup?> FindAsync(LoginCodeDestination destination,
-        CancellationToken cancellationToken) =>
-        userLookup.FindMethodAsync(LoginDestinationResolver.Type(destination), destination.Value, cancellationToken);
+    /// <summary>
+    /// El método verificado que ya tiene el destino: el de su tipo o, para un correo sin método Email verificado, el
+    /// Google verificado que lo tiene de contacto (una cuenta solo con Google). Si no hay, el pendiente, si lo hay.
+    /// </summary>
+    internal async Task<LoginMethodLookup?> FindAsync(LoginCodeDestination destination,
+        CancellationToken cancellationToken)
+    {
+        var type = LoginDestinationResolver.Type(destination);
+        var direct = await userLookup.FindMethodAsync(type, destination.Value, cancellationToken);
+        if (direct is { VerifiedAtUtc: not null } || type != LoginMethodType.Email) return direct;
+        // Sin un Email verificado con ese valor, cada cuenta que lo tiene verificado lo tiene de contacto de un Google.
+        var email = Email.Create(destination.Value).Value;
+        foreach (var ownerId in await userLookup.FindVerifiedUsersByEmailAsync(email, cancellationToken))
+        {
+            var google = (await methodReader.ListByUserIdAsync(ownerId, cancellationToken)).FirstOrDefault(method =>
+                method.Type == LoginMethodType.Google && method.VerifiedAtUtc is not null && method.ContactEmail == email);
+            if (google is not null) return new LoginMethodLookup(google.Id, ownerId, google.VerifiedAtUtc);
+        }
+        return direct;
+    }
 
     internal async Task RemovePendingAsync(LoginMethodLookup method, CancellationToken cancellationToken)
     {

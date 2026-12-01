@@ -13,6 +13,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -421,6 +422,85 @@ public sealed class SignupTests(ApiFactory factory)
             value => value.Contains("Identity.Application", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Google_only_contact_email_is_taken_and_a_racing_signup_code_enters_that_account_only_while_its_membership_is_active(
+        bool googleEnabled)
+    {
+        await factory.Services.SeedDatabaseAsync(Ct);
+        await using var host = ManagedGoogleAccount.Host(factory, googleEnabled);
+        Assert.Equal(googleEnabled, host.Services.GetRequiredService<IGoogleAvailability>().IsEnabled);
+        var account = await ManagedGoogleAccount.SeedAsync(factory.Services, "pers-google", Ct);
+        var email = Email.Create(account.Address).Value;
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+        });
+        var request = new
+        {
+            email = account.Address,
+            acceptedTerms = true,
+            culture = "es-AR",
+            timeZoneId = "America/Argentina/Buenos_Aires",
+        };
+        const string code = "654321";
+        var verify = new
+        {
+            email = account.Address,
+            code,
+            acceptedTerms = true,
+            culture = "es-AR",
+            timeZoneId = "America/Argentina/Buenos_Aires",
+        };
+
+        // El correo de contacto de un Google ya es de una cuenta: el alta personal no manda código.
+        await AssertEmailTakenAsync(client, request);
+
+        // Un código vigente de antes de que ese Google tomara el correo (una carrera) entra a esa cuenta, sin crear otra.
+        await SeedSignupCodeAsync(email, code, host.Services);
+        using (var verified = await AccountJourney.PostAsync(client, "/api/auth/signup/verify", verify, Ct))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
+            Assert.Contains(verified.Headers.GetValues("Set-Cookie"),
+                value => value.Contains("Identity.Application", StringComparison.Ordinal));
+        }
+        Assert.Equal(0L, await CountLoginMethodsAsync(account.Address));
+
+        // Terminada la membresía, sigue sin mandar código y el de la carrera da el rechazo de un código equivocado.
+        await SetMemberActiveAsync(account.TenantId, account.UserId, active: false);
+        await AssertEmailTakenAsync(client, request);
+        await SeedSignupCodeAsync(email, code, host.Services);
+        using (var rejected = await AccountJourney.PostAsync(client, "/api/auth/signup/verify", verify, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            Assert.False(rejected.Headers.Contains("Set-Cookie"));
+            var problem = await rejected.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct);
+            Assert.Equal(LoginCodeErrors.InvalidCode, problem.GetProperty("code").GetString());
+        }
+        Assert.Equal(0L, await CountLoginMethodsAsync(account.Address));
+    }
+
+    private static async Task AssertEmailTakenAsync<T>(HttpClient client, T request)
+    {
+        using var response = await AccountJourney.PostAsync(client, "/api/auth/signup", request, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct);
+        Assert.Equal(SignupErrors.EmailTakenCode, problem.GetProperty("code").GetString());
+    }
+
+    private async Task<long> CountLoginMethodsAsync(string value)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM identity.\"LoginMethods\" WHERE \"Value\" = @value";
+        command.Parameters.AddWithValue("value", value);
+        return (long)(await command.ExecuteScalarAsync(Ct) ?? 0L);
+    }
+
     private async Task SetMemberActiveAsync(Guid tenantId, Guid userId, bool active)
     {
         await using var scope = factory.Services.CreateAsyncScope();
@@ -436,9 +516,10 @@ public sealed class SignupTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    private async Task SeedSignupCodeAsync(Email email, string code)
+    // Cada host sortea su clave de los códigos: se siembra con la del host que recibe el pedido.
+    private async Task SeedSignupCodeAsync(Email email, string code, IServiceProvider? host = null)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = (host ?? factory.Services).CreateAsyncScope();
         var services = scope.ServiceProvider;
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var destination = LoginCodeDestination.ForEmail(email);
