@@ -466,6 +466,7 @@ public sealed class SignupTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
             Assert.Contains(verified.Headers.GetValues("Set-Cookie"),
                 value => value.Contains("Identity.Application", StringComparison.Ordinal));
+            Assert.Equal(account.UserId, SessionCookies.UserId(host.Services, verified));
         }
         Assert.Equal(0L, await CountLoginMethodsAsync(account.Address));
 

@@ -374,6 +374,7 @@ public sealed class BusinessSignupTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
             Assert.Contains(verified.Headers.GetValues("Set-Cookie"),
                 value => value.Contains("Identity.Application", StringComparison.Ordinal));
+            Assert.Equal(account.UserId, SessionCookies.UserId(host.Services, verified));
         }
         Assert.Equal(0L, await CountLoginMethodsAsync(account.Address));
 
@@ -399,6 +400,32 @@ public sealed class BusinessSignupTests(ApiFactory factory)
         Assert.Equal(outboxBefore, await CountOutboxAsync(account.Address));
         Assert.Null(await LatestSentAtUtcAsync(account.Address));
         Assert.Equal(0L, await CountLoginMethodsAsync(account.Address));
+    }
+
+    [Fact]
+    public async Task Business_signup_sends_no_code_when_two_accounts_share_a_verified_google_contact_email()
+    {
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var account = await ManagedGoogleAccount.SeedAsync(factory.Services, "biz-twin", Ct);
+        await ManagedGoogleAccount.AddTwinAsync(factory.Services, account.Address, Ct);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+        });
+
+        // Un correo verificado es de una sola cuenta: con dos, el alta falla sin elegir ninguna y no emite el código.
+        using var requested = await PostAsync(client, "/api/auth/business-signup/code", new
+        {
+            email = account.Address,
+            acceptedTerms = true,
+            culture = "es-AR",
+            timeZoneId = "America/Argentina/Buenos_Aires",
+        });
+        Assert.Equal(HttpStatusCode.InternalServerError, requested.StatusCode);
+        Assert.False(requested.Headers.Contains("Set-Cookie"));
+        Assert.Null(await LatestSentAtUtcAsync(account.Address));
     }
 
     private async Task<long> CountLoginMethodsAsync(string value)

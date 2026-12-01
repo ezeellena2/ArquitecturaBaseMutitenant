@@ -61,6 +61,27 @@ internal static class ManagedGoogleAccount
         return new Seeded(tenant.Id, userId, address);
     }
 
+    /// <summary>
+    /// Otra cuenta solo con Google con el mismo correo de contacto, cargada directo en la base: así queda cuando al
+    /// entrar con un Google viejo se le completa el contacto sin mirar si otra cuenta ya lo tiene verificado.
+    /// </summary>
+    internal static async Task AddTwinAsync(IServiceProvider root, string address, CancellationToken ct)
+    {
+        var nowUtc = root.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await using var scope = root.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async work =>
+        {
+            var userId = (await services.GetRequiredService<IUserRepository>().CreateAsync("Juan Google 2", "es-AR",
+                "America/Argentina/Buenos_Aires", work)).Id;
+            var google = LoginMethod.CreateGoogle(userId, $"google-sub-{Guid.NewGuid():N}", Email.Create(address).Value);
+            google.Verify(nowUtc);
+            google.MakePrimary();
+            services.GetRequiredService<ILoginMethodRepository>().Add(google);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct);
+    }
+
     /// <summary>La misma Api, con el ingreso interactivo con Google prendido o apagado (por defecto, apagado).</summary>
     internal static WebApplicationFactory<Program> Host(ApiFactory factory, bool googleEnabled) =>
         factory.WithWebHostBuilder(builder =>

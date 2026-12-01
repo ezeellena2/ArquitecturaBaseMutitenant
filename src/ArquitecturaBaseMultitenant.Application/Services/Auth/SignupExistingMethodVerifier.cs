@@ -44,15 +44,18 @@ internal sealed class SignupExistingMethodVerifier(IUserRepository users,
         var type = LoginDestinationResolver.Type(destination);
         var direct = await userLookup.FindMethodAsync(type, destination.Value, cancellationToken);
         if (direct is { VerifiedAtUtc: not null } || type != LoginMethodType.Email) return direct;
-        // Sin un Email verificado con ese valor, cada cuenta que lo tiene verificado lo tiene de contacto de un Google.
+        // Sin un Email verificado con ese valor, quien lo tiene verificado lo tiene de contacto de un Google. Un correo
+        // verificado es de una sola cuenta (LoginMethodLinker): como SingleOrDefault, falla si la base no lo cumple, en
+        // vez de elegir una cuenta, y no manda código ni abre sesión.
         var email = Email.Create(destination.Value).Value;
-        foreach (var ownerId in await userLookup.FindVerifiedUsersByEmailAsync(email, cancellationToken))
-        {
-            var google = (await methodReader.ListByUserIdAsync(ownerId, cancellationToken)).FirstOrDefault(method =>
-                method.Type == LoginMethodType.Google && method.VerifiedAtUtc is not null && method.ContactEmail == email);
-            if (google is not null) return new LoginMethodLookup(google.Id, ownerId, google.VerifiedAtUtc);
-        }
-        return direct;
+        var owners = await userLookup.FindVerifiedUsersByEmailAsync(email, cancellationToken);
+        if (owners.Count > 1) throw new InvalidOperationException("A verified email belongs to more than one account.");
+        if (owners.Count == 0) return direct;
+        var google = (await methodReader.ListByUserIdAsync(owners[0], cancellationToken))
+            .Where(method => method.Type == LoginMethodType.Google && method.VerifiedAtUtc is not null
+                && method.ContactEmail == email)
+            .OrderBy(method => method.Id).FirstOrDefault();
+        return google is null ? direct : new LoginMethodLookup(google.Id, owners[0], google.VerifiedAtUtc);
     }
 
     internal async Task RemovePendingAsync(LoginMethodLookup method, CancellationToken cancellationToken)
