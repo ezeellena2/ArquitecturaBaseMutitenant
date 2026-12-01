@@ -32,6 +32,22 @@ public sealed class WhatsAppFailureTextTests
     }
 
     [Fact]
+    public void A_failure_reported_after_whatsapp_accepted_the_message_says_so_in_both_languages()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es-AR");
+            Assert.Equal("WhatsApp aceptó el mensaje, pero después avisó que no lo pudo entregar por una falla temporal. Probá de nuevo en un rato.",
+                WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.FailedAfterAccepted"));
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("WhatsApp accepted the message, but later reported that it couldn't deliver it because of a temporary failure. Try again in a while.",
+                WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.FailedAfterAccepted"));
+        }
+        finally { CultureInfo.CurrentUICulture = previous; }
+    }
+
+    [Fact]
     public void Every_send_code_has_its_own_text()
     {
         var previous = CultureInfo.CurrentUICulture;
@@ -39,7 +55,7 @@ public sealed class WhatsAppFailureTextTests
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es-AR");
             var other = WhatsAppConversationResponseBuilder.FailureText("Http.Unexpected");
-            // Los diez motivos (ADR 0066 §3), cada uno con su texto y sin repetirse.
+            // Cada motivo (ADR 0066 §3), con su texto y sin repetirse.
             var texts = WhatsAppSendFailures.All.Select(WhatsAppConversationResponseBuilder.FailureText).ToArray();
             Assert.All(texts, text => Assert.NotEqual(other, text));
             Assert.Equal(texts.Length, texts.Distinct(StringComparer.Ordinal).Count());

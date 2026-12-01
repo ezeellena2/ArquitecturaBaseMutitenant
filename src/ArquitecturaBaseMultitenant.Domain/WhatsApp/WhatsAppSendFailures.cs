@@ -18,10 +18,16 @@ public static class WhatsAppSendFailures
     public const string Rejected = "WhatsApp.Send.Rejected";
     public const string ReadOnly = "WhatsApp.Send.ReadOnly";
     public const string PaymentRequired = "WhatsApp.Send.PaymentRequired";
+    /// <summary>
+    /// Meta aceptó el envío (200 con su wamid) y después avisó por el webhook un fallo temporal de entrega (KAN-15): no es que
+    /// no nos pudimos comunicar con WhatsApp.
+    /// </summary>
+    public const string FailedAfterAccepted = "WhatsApp.Send.FailedAfterAccepted";
 
-    /// <summary>Los nueve motivos que da el transporte, más los dos que ya se responden al enviar.</summary>
+    /// <summary>Los motivos que da el transporte y el webhook, más los dos que ya se responden al enviar.</summary>
     public static IReadOnlyList<string> All { get; } =
-        [NotAllowed, WindowClosed, Undeliverable, RateLimited, MarketingLimit, TokenInvalid, PermissionMissing, Unavailable, Rejected, ReadOnly, PaymentRequired];
+        [NotAllowed, WindowClosed, Undeliverable, RateLimited, MarketingLimit, TokenInvalid, PermissionMissing, Unavailable, Rejected, ReadOnly, PaymentRequired,
+            FailedAfterAccepted];
 
     /// <summary>
     /// Traduce un código de error de Meta a su motivo estable (<see cref="WhatsAppSendFailures"/>). Lo comparten las
@@ -42,6 +48,14 @@ public static class WhatsAppSendFailures
         _ => null,
     };
 
-    /// <summary>Motivo de un <c>status: failed</c> que llega por webhook (sin estado HTTP).</summary>
-    public static string ForWebhookError(int? code) => ForMetaError(code, serverError: true) ?? Rejected;
+    /// <summary>
+    /// Motivo de un <c>status: failed</c> que llega por webhook (sin estado HTTP), siempre después de que Meta aceptó el envío.
+    /// Los códigos temporales, que al enviar se reintentan y terminan en <see cref="Unavailable"/>, acá son
+    /// <see cref="FailedAfterAccepted"/> (KAN-15).
+    /// </summary>
+    public static string ForWebhookError(int? code) => code switch
+    {
+        131000 or 131016 or 2 or 133004 or 131057 => FailedAfterAccepted,
+        _ => ForMetaError(code, serverError: true) ?? Rejected,
+    };
 }

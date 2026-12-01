@@ -100,11 +100,27 @@ public sealed class WhatsAppTemplateAndBroadcastTests
         Assert.Equal(WhatsAppRecipientStatus.Unsubscribed, recipient.Status);
     }
 
+    /// <summary>
+    /// Un fallo temporal que Meta avisa por el webhook llega después de aceptar el envío (200 con su wamid): no es que no nos
+    /// pudimos comunicar con WhatsApp (KAN-15). Al enviar, esos mismos códigos se reintentan y siguen siendo «Unavailable».
+    /// </summary>
+    [Theory]
+    [InlineData(131000)]
+    [InlineData(131016)]
+    [InlineData(2)]
+    [InlineData(133004)]
+    [InlineData(131057)]
+    public void A_temporary_failure_reported_by_webhook_says_whatsapp_accepted_the_message_first(int code)
+    {
+        Assert.Equal("WhatsApp.Send.FailedAfterAccepted", WhatsAppSendFailures.ForWebhookError(code));
+        Assert.Contains("WhatsApp.Send.FailedAfterAccepted", WhatsAppSendFailures.All);
+        Assert.Equal(WhatsAppSendFailures.Unavailable, WhatsAppSendFailures.ForMetaError(code, serverError: true));
+    }
+
     [Fact]
     public void A_failed_status_webhook_maps_meta_codes_and_updates_a_sent_recipient()
     {
         Assert.Equal(WhatsAppSendFailures.MarketingLimit, WhatsAppSendFailures.ForWebhookError(131049));
-        Assert.Equal(WhatsAppSendFailures.Unavailable, WhatsAppSendFailures.ForWebhookError(131057));
         Assert.Equal(WhatsAppSendFailures.Undeliverable, WhatsAppSendFailures.ForWebhookError(131026));
         Assert.Equal(WhatsAppSendFailures.Rejected, WhatsAppSendFailures.ForWebhookError(null));
 

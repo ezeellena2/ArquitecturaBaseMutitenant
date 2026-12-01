@@ -564,6 +564,9 @@
   <data name="Send.Failure.ReadOnly" xml:space="preserve">
     <value>The number of this conversation is disconnected.</value>
   </data>
+  <data name="Send.Failure.FailedAfterAccepted" xml:space="preserve">
+    <value>WhatsApp accepted the message, but later reported that it couldn't deliver it because of a temporary failure. Try again in a while.</value>
+  </data>
   <data name="SignIn.WhatsAppCode" xml:space="preserve">
     <value>Signed in with a WhatsApp code</value>
   </data>
