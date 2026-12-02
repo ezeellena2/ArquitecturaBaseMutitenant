@@ -261,7 +261,7 @@ internal sealed class FakeGraph : IWhatsAppGraphClient
     /// <summary>Si la app quedó suscripta a la cuenta: la suscriben el alta y la resuscripción, y la saca la baja.</summary>
     public bool IsSubscribed(string wabaId) => Subscriptions.TryGetValue(wabaId, out var subscribed) && subscribed;
 
-    public async Task<Result<WhatsAppSignupResult>> CompleteSignupAsync(WhatsAppSignupInput input, CancellationToken ct)
+    private async Task<Result<WhatsAppSignupResult>> CompleteSignupAsync(WhatsAppSignupInput input)
     {
         var phoneNumberId = input.PhoneNumberId ?? "pn" + string.Concat(input.WabaId.Where(char.IsAsciiDigit));
         if (input.ExpectedPhoneNumberId is { } expectedId && !string.Equals(phoneNumberId, expectedId, StringComparison.Ordinal))
@@ -299,30 +299,33 @@ internal sealed class FakeGraph : IWhatsAppGraphClient
                 [.. list.Select(item => new WhatsAppNumberSelectionCandidate(item.PhoneNumberId, item.DisplayNumber, item.VerifiedName,
                     connected.Contains(item.PhoneNumberId), QualityRating))]));
         }
-        var single = await CompleteSignupAsync(input, ct);
+        var single = await CompleteSignupAsync(input);
         return single.IsSuccess ? new WhatsAppSignupStartOutcome(single.Value, null) : single.Error;
     }
 
-    public async Task<Result<WhatsAppSignupResult>> FinishSelectionAsync(WhatsAppSignupSelectionInput input, CancellationToken ct)
+    public Task<Result<WhatsAppSignupSelection>> FinishSelectionAsync(WhatsAppSignupSelectionInput input, CancellationToken ct) =>
+        Task.FromResult(FinishSelection(input));
+
+    private Result<WhatsAppSignupSelection> FinishSelection(WhatsAppSignupSelectionInput input)
     {
-        if (Failure is { } failure) return Result.Failure<WhatsAppSignupResult>(failure);
+        if (Failure is { } failure) return Result.Failure<WhatsAppSignupSelection>(failure);
+        // Como el cliente real: el número que se reconecta es el sellado en el paso 1; el pedido no lo puede cambiar.
         if (!PendingSelections.TryGetValue(input.SelectionToken, out var state)
             || state.UserId != input.UserId
             || state.IsPlatform != input.IsPlatform
             || state.OrganizationId != input.OrganizationId
-            || (state.ExpectedChannelId is { } pChan && input.ExpectedChannelId is { } iChan && pChan != iChan))
+            || (input.ExpectedChannelId is not null && input.ExpectedChannelId != state.ExpectedChannelId))
             return WhatsAppErrors.NumberSelectionInvalid;
         var chosen = state.Candidates.FirstOrDefault(item => item.PhoneNumberId == input.SelectedPhoneNumberId);
         if (string.IsNullOrEmpty(chosen.PhoneNumberId))
             return WhatsAppErrors.NumberSelectionInvalid;
-        var expectedPhoneId = state.ExpectedPhoneNumberId ?? input.ExpectedPhoneNumberId;
-        var expectedDisplay = state.ExpectedDisplayNumber ?? input.ExpectedDisplayNumber;
-        if (expectedPhoneId is not null && !string.Equals(chosen.PhoneNumberId, expectedPhoneId, StringComparison.Ordinal))
-            return WhatsAppErrors.NumberReconnectMismatch(chosen.DisplayNumber, expectedDisplay ?? expectedPhoneId);
+        if (state.ExpectedPhoneNumberId is { } expectedPhoneId && !string.Equals(chosen.PhoneNumberId, expectedPhoneId, StringComparison.Ordinal))
+            return WhatsAppErrors.NumberReconnectMismatch(chosen.DisplayNumber, state.ExpectedDisplayNumber ?? expectedPhoneId);
         Interlocked.Increment(ref Signups);
         Subscriptions[state.WabaId] = true;
-        return new WhatsAppSignupResult(chosen.PhoneNumberId, Token, null, PhoneNumber.Create(chosen.DisplayNumber).Value,
-            chosen.VerifiedName ?? VerifiedName, HasPayment, QualityRating, state.WabaId);
+        return new WhatsAppSignupSelection(new WhatsAppSignupResult(chosen.PhoneNumberId, Token, null,
+            PhoneNumber.Create(chosen.DisplayNumber).Value, chosen.VerifiedName ?? VerifiedName, HasPayment, QualityRating, state.WabaId),
+            state.ExpectedChannelId);
     }
 
     public Task<Result<bool>> HasPaymentAsync(string wabaId, string token, CancellationToken ct)

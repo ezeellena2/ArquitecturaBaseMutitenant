@@ -11,6 +11,12 @@ public interface IWhatsAppChannelRepository
     Task LockWabaAsync(string wabaId, CancellationToken ct);
     /// <summary>Toma en orden determinista los locks de número, cuenta de Meta y Plataforma.</summary>
     Task LockConnectionAsync(string? phoneNumberId, string? wabaId, bool includePlatform = false, CancellationToken ct = default);
+    /// <summary>
+    /// Los locks de los números vigentes de esas cuentas de Meta y los de las cuentas, en el orden de
+    /// <see cref="LockConnectionAsync"/> (los números antes que su cuenta): quien cambia todos los números de una cuenta no se
+    /// cruza con quien cambia uno solo bajo su lock.
+    /// </summary>
+    Task LockWabasWithNumbersAsync(IReadOnlyCollection<string> wabaIds, CancellationToken ct);
     /// <summary>Un número de la organización activa, conectado o sin medio de pago; con versión, la exige.</summary>
     Task<WhatsAppChannel?> GetOrganizationAsync(Guid id, uint? expectedVersion, CancellationToken ct);
     /// <summary>El número vigente de Plataforma, bajo su lock; con versión, la exige.</summary>

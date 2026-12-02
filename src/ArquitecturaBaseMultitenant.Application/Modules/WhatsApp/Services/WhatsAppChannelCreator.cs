@@ -57,9 +57,10 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
     internal async Task<Result<WhatsAppChannelCheckOutcome>> ProbeCheckAsync(Guid channelId, string wabaId, string phoneNumberId,
         byte[] encryptedToken, CancellationToken ct)
     {
+        // Un token que no se puede descifrar es de esta copia (sus claves), no de Meta: transitorio, como en el envío.
         var token = protector.TryUnprotect(channelId, encryptedToken);
         if (string.IsNullOrWhiteSpace(token))
-            return WhatsAppChannelCheckOutcome.TokenInvalid();
+            return WhatsAppErrors.NumberMetaRejected("unavailable");
         var checkedResult = await graph.CheckChannelAsync(wabaId, phoneNumberId, token, ct);
         if (checkedResult.IsFailure)
             return WhatsAppMetaErrors.IsTokenInvalid(checkedResult.Error)
@@ -108,21 +109,22 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
         {
             if (audit.CurrentUserId is not { } currentUserId) return WhatsAppErrors.NumberSelectionInvalid;
             var selectionInput = new WhatsAppSignupSelectionInput(selectionToken.Trim(), selectedPhoneNumberId!.Trim(),
-                organizationId is null, currentUserId, organizationId, expectedChannelId, expectedPhoneNumberId, expectedDisplayNumber);
-            var selected = await graph.FinishSelectionAsync(selectionInput, ct);
-            if (selected.IsFailure) return selected.Error;
-            var resolvedWabaId = selected.Value.WabaId ?? string.Empty;
-            if (await reader.FindSendingAsync(null, selected.Value.PhoneNumberId, ct) is { } existingNumber
-                && (existingNumber.OrganizationId != organizationId || existingNumber.Id != expectedChannelId))
+                organizationId is null, currentUserId, organizationId, expectedChannelId);
+            var finished = await graph.FinishSelectionAsync(selectionInput, ct);
+            if (finished.IsFailure) return finished.Error;
+            // El número que se reconecta es el sellado en el paso 1, no el que repite (o no) el pedido.
+            var (selected, sealedChannelId) = (finished.Value.Connected, finished.Value.ExpectedChannelId);
+            var resolvedWabaId = selected.WabaId ?? string.Empty;
+            if (await reader.FindSendingAsync(null, selected.PhoneNumberId, ct) is { } existingNumber
+                && (existingNumber.OrganizationId != organizationId || existingNumber.Id != sealedChannelId))
                 return WhatsAppErrors.NumberAlreadyConnected;
             if (!string.IsNullOrWhiteSpace(resolvedWabaId)
                 && await reader.FindWabaOwnerAsync(resolvedWabaId, ct) is { } wabaOwner
                 && !wabaOwner.IsOwnedBy(organizationId))
                 return WhatsAppErrors.WabaAlreadyConnected;
-            var normalizedInput = new WhatsAppSignupInput(string.Empty, selected.Value.PhoneNumberId, resolvedWabaId, Coexistence: true,
-                IsPlatform: organizationId is null, UserId: currentUserId, OrganizationId: organizationId,
-                ExpectedChannelId: expectedChannelId, ExpectedPhoneNumberId: expectedPhoneNumberId, ExpectedDisplayNumber: expectedDisplayNumber);
-            return new WhatsAppSignupStep(normalizedInput, selected.Value, null, FromSelection: true);
+            var normalizedInput = new WhatsAppSignupInput(string.Empty, selected.PhoneNumberId, resolvedWabaId, Coexistence: true,
+                IsPlatform: organizationId is null, UserId: currentUserId, OrganizationId: organizationId, ExpectedChannelId: sealedChannelId);
+            return new WhatsAppSignupStep(normalizedInput, selected, null, FromSelection: true);
         }
 
         var input = new WhatsAppSignupInput(code!, TextNormalizer.Clean(phoneNumberId), wabaId!.Trim(), coexistence,

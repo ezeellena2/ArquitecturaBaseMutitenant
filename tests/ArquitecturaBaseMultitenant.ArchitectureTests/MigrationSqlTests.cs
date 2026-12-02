@@ -23,7 +23,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla, y uno que ya existe se reemplaza con otro nombre, nunca
 /// borrándolo primero;</item>
 /// <item>una FK o un CHECK sobre una tabla existente entra con <c>NOT VALID</c>, en la transacción, y su <c>VALIDATE
-/// CONSTRAINT</c>, suprimido, va en una migración posterior;</item>
+/// CONSTRAINT</c>, suprimido, va en una migración posterior; un <c>UNIQUE</c> o un <c>PRIMARY KEY</c> escritos en SQL adjuntan
+/// un índice ya construido con <c>USING INDEX</c>, y un <c>EXCLUDE</c>, que no lo admite, va solo como excepción anotada;</item>
 /// <item>lo que el guardia no puede leer es violación (también un comentario SQL o un texto <c>E'…'</c> dentro del string,
 /// y un esquema explícito), y un helper o una extensión del builder que no conoce cuenta como DDL en transacción.</item>
 /// </list></item>
@@ -50,6 +51,10 @@ public sealed partial class MigrationSqlTests
         ["20261130012201_FormCatalogItemValueType"] =
             "Tanda 15A, que no salió a ningún ambiente: FormCatalogItems tiene tres días y no hay producción. Corre entera en "
             + "una transacción, con LOCK TABLE ... IN ACCESS EXCLUSIVE MODE de FormCatalogs y FormCatalogItems.",
+        ["20261202125231_AddWhatsAppWabaOwnerExclusion"] =
+            "Tanda 17 (KAN-54): PostgreSQL no admite una EXCLUDE con USING INDEX ni NOT VALID, así que se construye con "
+            + "WhatsAppChannels tomada (ACCESS EXCLUSIVE). La tabla es chica (un número por fila) y la migración lleva "
+            + "lock_timeout: si no consigue el bloqueo, falla y se reintenta.",
     };
 
     // Lista blanca: los helpers de RLS del proyecto, con el esquema y la tabla legibles, después del CreateTable de esa
@@ -121,6 +126,8 @@ public sealed partial class MigrationSqlTests
     [InlineData("20261129182125_WhatsAppChatIndexes.cs", false)]
     [InlineData("20261130012201_FormCatalogItemValueType.cs", false)]
     [InlineData("20261130012201_FormCatalogItemValueType.Designer.cs", false)]
+    [InlineData("20261202125231_AddWhatsAppWabaOwnerExclusion.cs", false)]
+    [InlineData("20261202125354_AddWhatsAppChannelHealthAndBroadcastPause.cs", true)]
     [InlineData("20261129182126_NextMigration.cs", true)]
     [InlineData("20261130160153_AssistantPersonalBudgetAndDeletedExportLabels.cs", true)]
     [InlineData("20261201090000_OutboxRetention.cs", true)]
@@ -389,6 +396,25 @@ public sealed partial class MigrationSqlTests
 
         Assert.Contains(violations, message => message.Contains("CK_Orders_Total", StringComparison.Ordinal)
             && message.Contains("NOT VALID", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Un <c>UNIQUE</c>, un <c>PRIMARY KEY</c> o un <c>EXCLUDE</c> escritos en SQL sobre una tabla existente construyen su índice
+    /// con la tabla tomada, como <c>AddUniqueConstraint</c>: los dos primeros solo adjuntando un índice ya construido con
+    /// <c>USING INDEX</c>; el tercero, que no lo admite, solo como excepción anotada.
+    /// </summary>
+    [Theory]
+    [InlineData("""UNIQUE (\"Code\")""", "UNIQUE")]
+    [InlineData("""PRIMARY KEY (\"Id\")""", "PRIMARY KEY")]
+    [InlineData("""EXCLUDE USING gist (\"Code\" WITH =)""", "EXCLUDE")]
+    public void Safety_validator_rejects_unique_and_exclusion_constraints_written_in_sql(string constraint, string kind)
+    {
+        var add = MigrationWithUp($$"""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"UX_Orders_Code\" {{constraint}};");""");
+        var attach = MigrationWithUp("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"UX_Orders_Code\" UNIQUE USING INDEX \"IX_Orders_Code\";");""");
+
+        Assert.Contains(FindSafetyViolations("20261201000000_Add.cs", add),
+            message => message.Contains(kind + " 'UX_Orders_Code'", StringComparison.Ordinal));
+        Assert.Empty(FindSafetyViolations("20261201000000_Attach.cs", attach));
     }
 
     /// <summary>
@@ -1372,7 +1398,9 @@ public sealed partial class MigrationSqlTests
             {
                 if (AddConstraintAction().Match(action.Text) is { Success: true } add)
                 {
-                    CheckAddedConstraint(scan, table, NormalizeSqlIdentifier(add.Groups["cname"].Value), action.Clauses, suppressed);
+                    var kind = string.Join(' ', add.Groups["kind"].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                        .ToUpperInvariant();
+                    CheckAddedConstraint(scan, table, NormalizeSqlIdentifier(add.Groups["cname"].Value), kind, action.Clauses, suppressed);
                 }
                 else if (ValidateConstraintAction().Match(action.Text) is { Success: true } validate)
                 {
@@ -1384,9 +1412,12 @@ public sealed partial class MigrationSqlTests
 
     /// <summary>
     /// <c>NOT VALID</c> se busca en las cláusulas de la acción, con lo que va entre comillas y entre paréntesis tapado: un
-    /// <c>'NOT VALID'</c> o la expresión del <c>CHECK</c> no son la cláusula.
+    /// <c>'NOT VALID'</c> o la expresión del <c>CHECK</c> no son la cláusula. <c>UNIQUE</c> y <c>PRIMARY KEY</c> construyen su
+    /// índice con la tabla tomada salvo que adjunten uno ya construido con <c>USING INDEX</c>, y <c>EXCLUDE</c> no admite ni
+    /// eso ni <c>NOT VALID</c>: sobre una tabla existente va solo como excepción anotada.
     /// </summary>
-    private static void CheckAddedConstraint(MethodScan scan, TableRef table, string constraintName, string clauses, bool suppressed)
+    private static void CheckAddedConstraint(MethodScan scan, TableRef table, string constraintName, string kind, string clauses,
+        bool suppressed)
     {
         var displayName = string.IsNullOrEmpty(constraintName) ? "<sin nombre>" : constraintName;
         if (suppressed)
@@ -1399,7 +1430,18 @@ public sealed partial class MigrationSqlTests
             return;
         }
 
-        if (!NotValidClause().IsMatch(clauses))
+        if (kind == "EXCLUDE")
+        {
+            scan.Violation($"EXCLUDE '{displayName}' sobre tabla existente '{table}' construye su índice con la tabla tomada, y PostgreSQL no la admite con USING INDEX ni con NOT VALID: va solo como excepción anotada en docs/guides/migracion.md.");
+        }
+        else if (kind is "UNIQUE" or "PRIMARY KEY")
+        {
+            if (!UsingIndexClause().IsMatch(clauses))
+            {
+                scan.Violation($"{kind} '{displayName}' sobre tabla existente '{table}' construye su índice con la tabla tomada: creá el índice con CREATE UNIQUE INDEX CONCURRENTLY en una migración anterior y adjuntalo con ADD CONSTRAINT ... USING INDEX.");
+            }
+        }
+        else if (!NotValidClause().IsMatch(clauses))
         {
             scan.Violation($"restricción '{displayName}' sobre tabla existente '{table}' debe agregarse con NOT VALID.");
         }
@@ -1945,8 +1987,11 @@ public sealed partial class MigrationSqlTests
     [GeneratedRegex(@"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:(?<schema>""(?:[^""]|"""")+""|\w+)\.)?(?<table>""(?:[^""]|"""")+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AlterTableHead();
 
-    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)\s+)?(?:FOREIGN\s+KEY|CHECK)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)\s+)?(?<kind>FOREIGN\s+KEY|CHECK|UNIQUE|PRIMARY\s+KEY|EXCLUDE)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AddConstraintAction();
+
+    [GeneratedRegex(@"\bUSING\s+INDEX\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex UsingIndexClause();
 
     [GeneratedRegex(@"\bNOT\s+VALID\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NotValidClause();

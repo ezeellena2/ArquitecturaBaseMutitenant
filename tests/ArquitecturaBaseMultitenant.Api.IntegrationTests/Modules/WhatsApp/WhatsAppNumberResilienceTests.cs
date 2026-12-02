@@ -336,6 +336,83 @@ public sealed class WhatsAppNumberResilienceTests(ApiFactory factory)
         Assert.Equal(WhatsAppUniqueKeys.ActiveWabaOwner, platformConflict.ConstraintName);
     }
 
+    [Fact]
+    public async Task Account_updates_ignore_restrictions_that_do_not_block_templates_and_an_older_one_after_a_reinstatement()
+    {
+        var graph = new FakeGraph();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        var waba = "waba-order-" + number;
+        await ConnectAsync(owner, number, waba);
+        using var meta = WhatsAppAttentionJourney.Client(host);
+
+        // Sumar números no frena las plantillas: el número sigue conectado.
+        await AccountUpdateAsync(meta, waba, 1_700_000_200, Restriction("RESTRICTED_ADD_PHONE_NUMBER_ACTION"));
+        Assert.Equal(WhatsAppNumberStatus.Connected, (await ChannelAsync(host, number)).Status);
+
+        // La reactivación llega antes que la restricción que Meta mandó primero: esa restricción vieja no cambia nada.
+        await AccountUpdateAsync(meta, waba, 1_700_000_300, new { @event = "DISABLED_UPDATE", ban_info = new { waba_ban_state = "REINSTATE" } });
+        await AccountUpdateAsync(meta, waba, 1_700_000_100, Restriction("RESTRICTED_BIZ_INITIATED_MESSAGING"));
+        var channel = await ChannelAsync(host, number);
+        Assert.Equal((WhatsAppNumberStatus.Connected, false), (channel.Status, channel.IsPermanentlyRestricted));
+
+        // Una posterior sí restringe.
+        await AccountUpdateAsync(meta, waba, 1_700_000_400, Restriction("RESTRICTED_BIZ_INITIATED_MESSAGING"));
+        channel = await ChannelAsync(host, number);
+        Assert.Equal((WhatsAppNumberStatus.Restricted, true), (channel.Status, channel.IsPermanentlyRestricted));
+    }
+
+    [Fact]
+    public async Task An_account_update_waits_for_the_lock_of_each_number_of_its_account()
+    {
+        var graph = new FakeGraph();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        var waba = "waba-locks-" + number;
+        await ConnectAsync(owner, number, waba);
+        var locked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Quien cambia un solo número (el webhook de sus estados, el rechazo del outbox, «Comprobar») toma su lock.
+        var holder = Task.Run(async () =>
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelRepository>().LockNumberAsync(number, ct);
+                locked.SetResult();
+                await release.Task.WaitAsync(ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }, Ct);
+        await locked.Task.WaitAsync(Ct);
+
+        using var meta = WhatsAppAttentionJourney.Client(host);
+        var update = AccountUpdateAsync(meta, waba, 1_700_000_100, Restriction("RESTRICTED_BIZ_INITIATED_MESSAGING"));
+        await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+        Assert.False(update.IsCompleted);
+        release.SetResult();
+        await holder;
+        await update;
+        Assert.Equal(WhatsAppNumberStatus.Restricted, (await ChannelAsync(host, number)).Status);
+    }
+
+    private static object Restriction(string type) => new { @event = "ACCOUNT_RESTRICTION", restriction_info = new[] { new { restriction_type = type } } };
+
+    private static async Task AccountUpdateAsync(HttpClient meta, string waba, long time, object value)
+    {
+        using var response = await WhatsAppAttentionJourney.WebhookAsync(meta, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[] { new { id = waba, time, changes = new[] { new { field = "account_update", value } } } },
+        }), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     private static async Task<(Guid Id, uint Version)> ConnectAsync(HttpClient owner, string number, string waba)
     {
         using var connected = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",

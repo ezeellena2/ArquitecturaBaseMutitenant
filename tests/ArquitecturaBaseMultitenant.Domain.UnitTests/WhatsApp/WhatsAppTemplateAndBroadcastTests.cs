@@ -184,6 +184,27 @@ public sealed class WhatsAppTemplateAndBroadcastTests
     }
 
     [Fact]
+    public void An_account_event_older_than_the_last_applied_one_changes_nothing()
+    {
+        var channel = WhatsAppChannel.Connect(Guid.CreateVersion7(), null, "pn-order", "waba-order",
+            PhoneNumber.Create("+5491155550098").Value, "Orden", false, true, WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires", Now, WhatsAppQualityRating.Green);
+
+        // La reactivación llega primero y no cambia el estado, pero deja su hora: la restricción anterior, que llega tarde, no aplica.
+        Assert.True(channel.ApplyAccountEvent(false, false, null, Now.AddMinutes(2), Now));
+        Assert.Equal(WhatsAppNumberStatus.Connected, channel.Status);
+        Assert.False(channel.ApplyAccountEvent(true, true, null, Now.AddMinutes(1), Now));
+        Assert.Equal((WhatsAppNumberStatus.Connected, false), (channel.Status, channel.IsPermanentlyRestricted));
+
+        // Uno posterior sí aplica, y sin hora no se puede ordenar: se aplica como llega.
+        Assert.True(channel.ApplyAccountEvent(true, false, Now.AddDays(1), Now.AddMinutes(3), Now));
+        Assert.Equal((WhatsAppNumberStatus.Restricted, Now.AddDays(1)), (channel.Status, channel.RestrictedUntilUtc));
+        Assert.True(channel.ApplyAccountEvent(false, false, null, null, Now));
+        Assert.Equal((WhatsAppNumberStatus.Connected, Now.AddMinutes(3)), (channel.Status, channel.AccountEventAtUtc));
+        Assert.False(channel.ApplyAccountEvent(false, false, null, Now.AddMinutes(3), Now));
+    }
+
+    [Fact]
     public void Broadcast_pause_resume_and_cancel_from_paused_preserve_consistency()
     {
         var channelId = Guid.CreateVersion7();

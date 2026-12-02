@@ -23,29 +23,6 @@ internal sealed class WhatsAppGraphClient(HttpClient client, IOptions<WhatsAppOp
     private const string SelectionPurpose = "WhatsAppSignupSelection";
     private static readonly TimeSpan SelectionLifetime = TimeSpan.FromMinutes(10);
 
-    public async Task<Result<WhatsAppSignupResult>> CompleteSignupAsync(WhatsAppSignupInput input, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        var exchange = await ExchangeCodeAsync(input.Code, ct);
-        if (exchange.IsFailure) return exchange.Error;
-        var token = exchange.Value;
-        var subscribed = await SubscriptionAsync(HttpMethod.Post, input.WabaId, token, ct);
-        if (subscribed.IsFailure) return subscribed.Error;
-        var phoneNumberId = input.PhoneNumberId;
-        if (phoneNumberId is null)
-        {
-            var numbers = await WhatsAppMetaGraphClient.SendAsync(client, options.Value.GraphApiVersion, HttpMethod.Get,
-                Uri.EscapeDataString(input.WabaId) + "/phone_numbers?fields=id", token, null, null, ct);
-            if (numbers.IsFailure) return numbers.Error;
-            using var list = numbers.Value;
-            phoneNumberId = WhatsAppMetaJson.TryArray(list.RootElement, "data", out var data) && data.GetArrayLength() > 0
-                ? WhatsAppMetaJson.Text(data[0], "id") : null;
-            if (phoneNumberId is not { Length: > 0 and <= TextLimits.ShortName })
-                return WhatsAppErrors.NumberMetaRejected("phone_numbers");
-        }
-        return await CompleteResolvedSignupAsync(input.WabaId, phoneNumberId, token, input.Coexistence, input.Pin, ct);
-    }
-
     public async Task<Result<WhatsAppSignupStartOutcome>> StartSignupAsync(WhatsAppSignupInput input,
         Func<IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlySet<string>>> findConnectedPhoneIds, CancellationToken ct)
     {
@@ -116,7 +93,7 @@ internal sealed class WhatsAppGraphClient(HttpClient client, IOptions<WhatsAppOp
             new WhatsAppNumberSelectionResponse(protectedToken, input.WabaId, wabaMeta.Value.Name, responseCandidates));
     }
 
-    public async Task<Result<WhatsAppSignupResult>> FinishSelectionAsync(WhatsAppSignupSelectionInput input, CancellationToken ct)
+    public async Task<Result<WhatsAppSignupSelection>> FinishSelectionAsync(WhatsAppSignupSelectionInput input, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (dataProtection is null || clock is null)
@@ -132,26 +109,27 @@ internal sealed class WhatsAppGraphClient(HttpClient client, IOptions<WhatsAppOp
         {
             return WhatsAppErrors.NumberSelectionInvalid;
         }
+        // El número que se reconecta es el sellado en el paso 1: el pedido puede no repetirlo, pero no cambiarlo.
         if (payload is null
             || payload.UserId != input.UserId
             || payload.IsPlatform != input.IsPlatform
             || payload.OrganizationId != input.OrganizationId
-            || (payload.ExpectedChannelId is { } pExpected && input.ExpectedChannelId is { } iExpected && pExpected != iExpected)
+            || (input.ExpectedChannelId is not null && input.ExpectedChannelId != payload.ExpectedChannelId)
             || !payload.AllowedPhoneIds.Contains(input.SelectedPhoneNumberId, StringComparer.Ordinal))
             return WhatsAppErrors.NumberSelectionInvalid;
         if (payload.ExpiresAtUtc <= clock.GetUtcNow().UtcDateTime)
             return WhatsAppErrors.NumberSelectionExpired;
 
-        var expectedPhoneId = payload.ExpectedPhoneNumberId ?? input.ExpectedPhoneNumberId;
-        var expectedDisplay = payload.ExpectedDisplayNumber ?? input.ExpectedDisplayNumber;
-        if (expectedPhoneId is not null && !string.Equals(input.SelectedPhoneNumberId, expectedPhoneId, StringComparison.Ordinal))
+        if (payload.ExpectedPhoneNumberId is { } expectedPhoneId
+            && !string.Equals(input.SelectedPhoneNumberId, expectedPhoneId, StringComparison.Ordinal))
         {
             var chosenDisplay = payload.DisplayNumbers.GetValueOrDefault(input.SelectedPhoneNumberId) ?? input.SelectedPhoneNumberId;
-            return WhatsAppErrors.NumberReconnectMismatch(chosenDisplay, expectedDisplay ?? expectedPhoneId);
+            return WhatsAppErrors.NumberReconnectMismatch(chosenDisplay, payload.ExpectedDisplayNumber ?? expectedPhoneId);
         }
 
-        return await FinalizeWithSubscribeAsync(payload.WabaId, input.SelectedPhoneNumberId, payload.AccessToken,
+        var connected = await FinalizeWithSubscribeAsync(payload.WabaId, input.SelectedPhoneNumberId, payload.AccessToken,
             coexistence: true, inputPin: null, ct);
+        return connected.IsSuccess ? new WhatsAppSignupSelection(connected.Value, payload.ExpectedChannelId) : connected.Error;
     }
 
     public async Task<Result<bool>> HasPaymentAsync(string wabaId, string token, CancellationToken ct)

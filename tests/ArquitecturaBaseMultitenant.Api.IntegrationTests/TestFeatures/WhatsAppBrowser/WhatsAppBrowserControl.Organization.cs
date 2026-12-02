@@ -27,7 +27,11 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsApp
 public sealed partial class WhatsAppBrowserControl
 {
     public const string OrganizationNumberPrefix = "browser-fixture-org-";
-    public const string OrganizationWabaId = "browser-fixture-waba";
+    /// <summary>
+    /// La cuenta de Meta de cada escenario, como su número: una cuenta tiene una sola dueña, así que dos escenarios con
+    /// organizaciones distintas no pueden compartirla. Con el escenario más largo (40) no pasa del tope de la columna (60).
+    /// </summary>
+    public const string OrganizationWabaPrefix = "browser-waba-";
     public const string OrganizationDisplayNumber = "+5491134567700";
     private const string OrganizationToken = "browser-fixture-org-token";
     private readonly Dictionary<string, OrganizationNumber> _organizationNumbers = new(StringComparer.Ordinal);
@@ -56,6 +60,7 @@ public sealed partial class WhatsAppBrowserControl
         if (_organizationNumbers.TryGetValue(request.Scenario, out var known))
             return known.TenantId == tenantId ? known.ChannelId : throw new InvalidOperationException("Fixture scenario owns another organization.");
         var phoneNumberId = OrganizationNumberPrefix + request.Scenario;
+        var wabaId = OrganizationWabaPrefix + request.Scenario;
         await using var scope = _services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var tenant = await services.GetRequiredService<ApplicationDbContext>().Tenants.AsNoTracking()
@@ -69,7 +74,7 @@ public sealed partial class WhatsAppBrowserControl
             if (await channels.GetActiveAsync(phoneNumberId, work) is { } existing)
                 return existing.OrganizationId == tenantId ? Result.Success(existing.Id) : Result.Failure<Guid>(WhatsAppErrors.NumberAlreadyConnected);
             var channel = await services.GetRequiredService<WhatsAppChannelCreator>().ConnectOrganizationAsync(null,
-                new WhatsAppSignupInput("browser-fixture-code", phoneNumberId, OrganizationWabaId, Coexistence: false),
+                new WhatsAppSignupInput("browser-fixture-code", phoneNumberId, wabaId, Coexistence: false),
                 new WhatsAppSignupResult(phoneNumberId, OrganizationToken, null, PhoneNumber.Create(OrganizationDisplayNumber).Value,
                     "Fixture", HasPayment: true), work);
             if (channel.IsFailure) return Result.Failure<Guid>(channel.Error);
@@ -83,7 +88,7 @@ public sealed partial class WhatsAppBrowserControl
             return Result.Success(channelId);
         }, CommitPolicy.OnSuccess, ct);
         if (created.IsFailure) throw new InvalidOperationException("Fixture organization number was not created.");
-        _organizationNumbers.Add(request.Scenario, new OrganizationNumber(tenantId, created.Value, phoneNumberId));
+        _organizationNumbers.Add(request.Scenario, new OrganizationNumber(tenantId, created.Value, phoneNumberId, wabaId));
         return created.Value;
     }
 
@@ -115,7 +120,7 @@ public sealed partial class WhatsAppBrowserControl
         var payload = JsonSerializer.Serialize(new
         {
             @object = "whatsapp_business_account",
-            entry = new[] { new { id = OrganizationWabaId, changes = new[] { new
+            entry = new[] { new { id = number.WabaId, changes = new[] { new
             {
                 field = "messages", value = new { messaging_product = "whatsapp",
                     metadata = new { display_phone_number = OrganizationDisplayNumber[1..], phone_number_id = number.PhoneNumberId },
@@ -201,7 +206,7 @@ public sealed partial class WhatsAppBrowserControl
     private static IEnumerable<WhatsAppReplyButton> Choices(IReadOnlyList<WhatsAppOutboundMessage> turn) =>
         turn.SelectMany(message => (message.ListRows ?? []).Concat(message.ReplyButtons ?? []));
 
-    private sealed record OrganizationNumber(Guid TenantId, Guid ChannelId, string PhoneNumberId)
+    private sealed record OrganizationNumber(Guid TenantId, Guid ChannelId, string PhoneNumberId, string WabaId)
     {
         public override string ToString() => nameof(OrganizationNumber);
     }

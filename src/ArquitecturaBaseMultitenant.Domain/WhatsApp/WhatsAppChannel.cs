@@ -33,6 +33,11 @@ public sealed class WhatsAppChannel : Entity, IGlobalSecurityAudited, IVersioned
     public bool QualityFlagged { get; private set; }
     public DateTime? RestrictedUntilUtc { get; private set; }
     public bool IsPermanentlyRestricted { get; private set; }
+    /// <summary>
+    /// La hora de Meta (<c>entry.time</c>) del último <c>account_update</c> aplicado: uno anterior llegó tarde y no cambia nada.
+    /// Null: ninguno con hora todavía, también en la fila que escribió la versión anterior.
+    /// </summary>
+    public DateTime? AccountEventAtUtc { get; private set; }
     public bool Coexistence { get; private set; }
     public WhatsAppChannelSource Source { get; private set; }
     /// <summary>Plataforma: si el número también atiende consultas (además de códigos y avisos).</summary>
@@ -210,6 +215,24 @@ public sealed class WhatsAppChannel : Entity, IGlobalSecurityAudited, IVersioned
         if (Status != WhatsAppNumberStatus.ReconnectRequired && Status != WhatsAppNumberStatus.Restricted)
         {
             Status = WhatsAppNumberStatus.Restricted;
+            changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>
+    /// Lo que dijo Meta de la cuenta por <c>account_update</c> (KAN-52), con la hora de su entrada: Meta no garantiza el orden, así
+    /// que un evento anterior al último aplicado se descarta. Sin hora no se puede ordenar y se aplica. Devuelve si cambió algo,
+    /// también si solo avanzó la hora: así una reactivación que no cambió nada frena igual una restricción vieja que llega después.
+    /// </summary>
+    public bool ApplyAccountEvent(bool restricted, bool permanent, DateTime? untilUtc, DateTime? occurredAtUtc, DateTime nowUtc)
+    {
+        if (occurredAtUtc is { Kind: not DateTimeKind.Utc }) throw new ArgumentException("UTC required.", nameof(occurredAtUtc));
+        if (IsDisconnected || (occurredAtUtc is { } at && AccountEventAtUtc is { } last && at < last)) return false;
+        var changed = restricted ? ApplyRestriction(permanent, untilUtc, nowUtc) : ClearRestriction();
+        if (occurredAtUtc is { } time && AccountEventAtUtc != time)
+        {
+            AccountEventAtUtc = time;
             changed = true;
         }
         return changed;

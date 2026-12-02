@@ -26,6 +26,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             {
                 if (!Array(entry, "changes", out var changes)) continue;
                 var wabaId = Text(entry, "id");
+                DateTime? entryTimeUtc = TryUnixUtc(entry, "time", out var entryTime) ? entryTime : null;
                 foreach (var change in changes.EnumerateArray())
                 {
                     var field = Text(change, "field");
@@ -37,7 +38,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                     }
                     if (field == "account_update")
                     {
-                        if (AccountUpdate(wabaId, change) is { } accountUpdate) accounts.Add(accountUpdate);
+                        if (AccountUpdate(wabaId, change, entryTimeUtc) is { } accountUpdate) accounts.Add(accountUpdate);
                         continue;
                     }
                     if (field == "phone_number_quality_update")
@@ -177,21 +178,20 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             WhatsAppMetaTemplateValues.IsDeleted(status)));
     }
 
-    private static WhatsAppWebhookAccountUpdate? AccountUpdate(string? wabaId, JsonElement change)
+    /// <summary>
+    /// Una restricción o reactivación de la cuenta, con la hora de su entrada para ordenarla. De <c>ACCOUNT_RESTRICTION</c> cuentan
+    /// solo los tipos que frenan lo que «Restringido» bloquea, las plantillas y las difusiones (<see cref="BlocksTemplates"/>);
+    /// sin ninguno, el evento no cambia nada.
+    /// </summary>
+    private static WhatsAppWebhookAccountUpdate? AccountUpdate(string? wabaId, JsonElement change, DateTime? occurredAtUtc)
     {
         if (wabaId is not { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier } || !Property(change, "value", out var value))
             return null;
         var evt = Text(value, "event")?.Trim().ToUpperInvariant();
         if (evt == "ACCOUNT_RESTRICTION")
-        {
-            DateTime? expirationUtc = null;
-            JsonElement? info = null;
-            if (Array(value, "restriction_info", out var arr) && arr.GetArrayLength() > 0) info = arr[0];
-            else if (Property(value, "restriction_info", out var obj)) info = obj;
-            if (info is { } item && TryUnixUtc(item, "expiration", out var parsed))
-                expirationUtc = parsed;
-            return new(wabaId, WhatsAppWebhookAccountEvent.RestrictionApplied, IsPermanent: expirationUtc is null, expirationUtc);
-        }
+            return Restriction(value) is { } restriction
+                ? new(wabaId, WhatsAppWebhookAccountEvent.RestrictionApplied, restriction.Permanent, restriction.UntilUtc, occurredAtUtc)
+                : null;
         if (evt == "DISABLED_UPDATE")
         {
             var banState = Property(value, "ban_info", out var banInfo)
@@ -199,14 +199,43 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                 : Text(value, "waba_ban_state");
             return banState?.Trim().ToUpperInvariant() switch
             {
-                "DISABLE" => new(wabaId, WhatsAppWebhookAccountEvent.RestrictionApplied, IsPermanent: true),
-                "REINSTATE" => new(wabaId, WhatsAppWebhookAccountEvent.RestrictionCleared),
+                "DISABLE" => new(wabaId, WhatsAppWebhookAccountEvent.RestrictionApplied, IsPermanent: true, OccurredAtUtc: occurredAtUtc),
+                "REINSTATE" => new(wabaId, WhatsAppWebhookAccountEvent.RestrictionCleared, OccurredAtUtc: occurredAtUtc),
                 _ => null,
             };
         }
         if (evt == "ACCOUNT_REINSTATED")
-            return new(wabaId, WhatsAppWebhookAccountEvent.RestrictionCleared);
+            return new(wabaId, WhatsAppWebhookAccountEvent.RestrictionCleared, OccurredAtUtc: occurredAtUtc);
         return null;
+    }
+
+    /// <summary>
+    /// <c>RESTRICTED_BIZ_INITIATED_MESSAGING</c> frena lo que inicia el negocio: cuenta. <c>RESTRICTED_ADD_PHONE_NUMBER_ACTION</c> solo
+    /// impide sumar números y no cambia lo que manda uno conectado. <c>RESTRICTED_CUSTOMER_INITIATED_MESSAGING</c> frena las
+    /// respuestas, no las plantillas: «Restringido» bloquearía las plantillas y las difusiones, así que tampoco cuenta, y Meta
+    /// rechaza esas respuestas con su propio error.
+    /// </summary>
+    private static bool BlocksTemplates(string? restrictionType) =>
+        string.Equals(restrictionType?.Trim(), "RESTRICTED_BIZ_INITIATED_MESSAGING", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// La restricción de los tipos que cuentan, de <c>restriction_info</c> (una lista o, en cargas viejas, un objeto): la mayor
+    /// <c>expiration</c>, o permanente si alguno no trae fecha. Null si ninguno cuenta.
+    /// </summary>
+    private static (bool Permanent, DateTime? UntilUtc)? Restriction(JsonElement value)
+    {
+        IEnumerable<JsonElement> items = Array(value, "restriction_info", out var list) ? list.EnumerateArray()
+            : Property(value, "restriction_info", out var single) && single.ValueKind == JsonValueKind.Object ? [single] : [];
+        var counted = false;
+        var permanent = false;
+        DateTime? untilUtc = null;
+        foreach (var item in items.Where(item => item.ValueKind == JsonValueKind.Object && BlocksTemplates(Text(item, "restriction_type"))))
+        {
+            counted = true;
+            if (!TryUnixUtc(item, "expiration", out var expirationUtc)) permanent = true;
+            else if (untilUtc is null || expirationUtc > untilUtc) untilUtc = expirationUtc;
+        }
+        return counted ? (permanent, permanent ? null : untilUtc) : null;
     }
 
     private static WhatsAppWebhookQualityUpdate? QualityUpdate(string? wabaId, JsonElement change)

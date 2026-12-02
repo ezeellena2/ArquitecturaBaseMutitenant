@@ -12,40 +12,25 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.In
 public interface IWhatsAppGraphClient
 {
     /// <summary>
-    /// Canjea el código del alta (vive 30 segundos), suscribe la app, registra el número salvo en coexistencia y lee sus datos.
-    /// En coexistencia el alta puede traer solo la cuenta: el número se resuelve desde ella. Registra con
-    /// <see cref="WhatsAppSignupInput.Pin"/> si viene (el que ya tiene un número que se vuelve a conectar) y, si no, con uno nuevo.
+    /// Paso 1 del alta embebida (KAN-109, KAN-42): canjea el código (vive 30 segundos) y valida la reconexión esperada si
+    /// corresponde. Con un número, suscribe la app, lo registra salvo en coexistencia (con <see cref="WhatsAppSignupInput.Pin"/>
+    /// si viene, el que ya tiene un número que se vuelve a conectar, y si no con uno nuevo) y lee sus datos. En coexistencia sin
+    /// número, la cuenta con varios devuelve candidatos firmados sin suscribir ni registrar todavía.
     /// </summary>
-    Task<Result<WhatsAppSignupResult>> CompleteSignupAsync(WhatsAppSignupInput input, CancellationToken ct);
+    Task<Result<WhatsAppSignupStartOutcome>> StartSignupAsync(WhatsAppSignupInput input,
+        Func<IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlySet<string>>> findConnectedPhoneIds, CancellationToken ct);
 
     /// <summary>
-    /// Paso 1 del alta embebida (KAN-109, KAN-42): canjea el código, valida reconexión esperada si corresponde y en coexistencia
-    /// con varios números devuelve candidatos firmados sin suscribir ni registrar todavía.
+    /// Paso 2 del alta embebida tras elegir un número de la lista devuelta por <see cref="StartSignupAsync"/>. El número que se
+    /// reconecta es el que quedó sellado en el paso 1: uno distinto en el pedido invalida la selección.
     /// </summary>
-    async Task<Result<WhatsAppSignupStartOutcome>> StartSignupAsync(WhatsAppSignupInput input,
-        Func<IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlySet<string>>> findConnectedPhoneIds, CancellationToken ct)
-    {
-        var completed = await CompleteSignupAsync(input, ct);
-        return completed.IsSuccess
-            ? Result.Success(new WhatsAppSignupStartOutcome(completed.Value, null))
-            : Result.Failure<WhatsAppSignupStartOutcome>(completed.Error);
-    }
-
-    /// <summary>Paso 2 del alta embebida tras elegir un número de la lista devuelta por <see cref="StartSignupAsync"/>.</summary>
-    Task<Result<WhatsAppSignupResult>> FinishSelectionAsync(WhatsAppSignupSelectionInput input, CancellationToken ct) =>
-        Task.FromResult(Result.Failure<WhatsAppSignupResult>(WhatsAppErrors.NumberSelectionInvalid));
+    Task<Result<WhatsAppSignupSelection>> FinishSelectionAsync(WhatsAppSignupSelectionInput input, CancellationToken ct);
 
     /// <summary>Si la cuenta de Meta tiene medio de pago (<c>primary_funding_id</c>).</summary>
     Task<Result<bool>> HasPaymentAsync(string wabaId, string token, CancellationToken ct);
 
     /// <summary>Consulta estado de pago y calidad del número en Meta (KAN-42, KAN-52).</summary>
-    async Task<Result<WhatsAppChannelCheckResult>> CheckChannelAsync(string wabaId, string phoneNumberId, string token, CancellationToken ct)
-    {
-        var payment = await HasPaymentAsync(wabaId, token, ct);
-        return payment.IsSuccess
-            ? Result.Success(new WhatsAppChannelCheckResult(payment.Value, WhatsAppQualityRating.Unknown))
-            : Result.Failure<WhatsAppChannelCheckResult>(payment.Error);
-    }
+    Task<Result<WhatsAppChannelCheckResult>> CheckChannelAsync(string wabaId, string phoneNumberId, string token, CancellationToken ct);
 
     /// <summary>Vuelve a suscribir la app a la cuenta de Meta (<c>POST {wabaId}/subscribed_apps</c>, que se puede repetir).</summary>
     Task<Result> SubscribeAsync(string wabaId, string token, CancellationToken ct);
@@ -65,10 +50,17 @@ public sealed record WhatsAppSignupInput(string Code, string? PhoneNumberId, str
     public override string ToString() => nameof(WhatsAppSignupInput);
 }
 
+/// <summary>El paso 2: el token sellado del paso 1, el número elegido, quién lo pide y, si lo manda, el número que se reconecta.</summary>
 public sealed record WhatsAppSignupSelectionInput(string SelectionToken, string SelectedPhoneNumberId, bool IsPlatform,
-    Guid UserId, Guid? OrganizationId, Guid? ExpectedChannelId, string? ExpectedPhoneNumberId, string? ExpectedDisplayNumber)
+    Guid UserId, Guid? OrganizationId, Guid? ExpectedChannelId)
 {
     public override string ToString() => nameof(WhatsAppSignupSelectionInput);
+}
+
+/// <summary>El número que conectó el paso 2 y el que se reconecta según el token sellado del paso 1 (null si es un alta).</summary>
+public sealed record WhatsAppSignupSelection(WhatsAppSignupResult Connected, Guid? ExpectedChannelId)
+{
+    public override string ToString() => nameof(WhatsAppSignupSelection);
 }
 
 public sealed record WhatsAppSignupStartOutcome(WhatsAppSignupResult? Connected, WhatsAppNumberSelectionResponse? Selection)

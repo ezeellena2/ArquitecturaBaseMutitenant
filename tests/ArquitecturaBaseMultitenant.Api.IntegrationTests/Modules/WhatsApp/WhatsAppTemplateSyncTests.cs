@@ -232,6 +232,37 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         Assert.DoesNotContain("Hola {{1}}", warning.Text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_token_that_meta_rejects_with_190_on_sync_asks_to_reconnect_only_that_number()
+    {
+        var client = new CountingTemplateClient();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppTemplateClient>();
+                services.AddSingleton<IWhatsAppTemplateClient>(client);
+            }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var rejected = WhatsAppAttentionJourney.NewNumberId();
+        var ids = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        foreach (var number in new[] { rejected, WhatsAppAttentionJourney.NewNumberId() })
+        {
+            using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+            ids[number] = (await WhatsAppAttentionJourney.JsonAsync(connected, Ct)).GetProperty("id").GetGuid();
+        }
+        client.RejectedTokens["waba-" + rejected] = true;
+
+        await SyncOnceAsync(host);
+
+        var numbers = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync("/api/organization/whatsapp/numbers", Ct), Ct);
+        var statuses = numbers.GetProperty("numbers").GetProperty("items").EnumerateArray()
+            .ToDictionary(row => row.GetProperty("id").GetGuid(), row => row.GetProperty("status").GetString());
+        Assert.Equal(("ReconnectRequired", "Connected"),
+            (statuses[ids[rejected]], statuses[ids.Single(pair => pair.Key != rejected).Value]));
+    }
+
     /// <summary>
     /// Una plantilla creada con un número (Meta la tiene en esa cuenta) y un segundo número en otra cuenta, donde falta: Meta la
     /// lista vacía y la sincronización intenta crearla ahí.
@@ -296,6 +327,8 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
     {
         private readonly ConcurrentDictionary<string, int> _listCounts = new(StringComparer.Ordinal);
         public ConcurrentDictionary<string, IReadOnlyList<WhatsAppMetaTemplate>> Accounts { get; } = new(StringComparer.Ordinal);
+        /// <summary>Las cuentas cuyo token Meta rechaza con 190 al listar.</summary>
+        public ConcurrentDictionary<string, bool> RejectedTokens { get; } = new(StringComparer.Ordinal);
 
         public int ListCount(string wabaId) => _listCounts.GetValueOrDefault(wabaId);
 
@@ -312,6 +345,8 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         public Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct)
         {
             _listCounts.AddOrUpdate(wabaId, 1, static (_, current) => current + 1);
+            if (RejectedTokens.ContainsKey(wabaId))
+                return Task.FromResult(Result.Failure<IReadOnlyList<WhatsAppMetaTemplate>>(WhatsAppErrors.NumberMetaRejected("190")));
             return Task.FromResult(Result.Success(Accounts.TryGetValue(wabaId, out var rows) ? rows : (IReadOnlyList<WhatsAppMetaTemplate>)[]));
         }
     }

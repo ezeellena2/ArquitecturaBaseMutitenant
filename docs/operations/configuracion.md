@@ -241,7 +241,7 @@ La app de desarrollo es «Plantilla Multitenant» (su id va en `WhatsApp:AppId`,
 
 - **Alta embebida:** caso de uso WhatsApp y Facebook Login for Business, con una configuración creada desde la plantilla de Embedded Signup. Su `config_id` va en `WhatsApp:EmbeddedSignupConfigId` (§2), y su acceso vence a los 60 días.
 - **OAuth:** los seis interruptores, «Allowed domains» con `localtest.me` y «Valid OAuth redirect URIs» con `https://localtest.me:5174/`, porque la ventana la abre el front.
-- **Webhook:** `https://<túnel>/webhooks/whatsapp`, con `messages`, `account_update`, `message_template_status_update`, `template_category_update`, `phone_number_name_update`, `history`, `smb_app_state_sync` y `smb_message_echoes`.
+- **Webhook:** `https://<túnel>/webhooks/whatsapp`, con `messages`, `account_update`, `message_template_status_update`, `template_category_update`, `phone_number_name_update`, `phone_number_quality_update`, `history`, `smb_app_state_sync` y `smb_message_echoes`.
 - **Para probar plantillas y difusiones:** un número real libre y un medio de pago en esa cuenta.
 - **Una cuenta de prueba compartida se desuscribe desde cualquier entorno** (KAN-107): si varios entornos usan la misma app de Meta y la misma WABA, desconectar en uno el último número vigente de esa WABA llama a `DELETE /<WABA_ID>/subscribed_apps`, y la app deja de recibir sus webhooks en todos, aunque en otro entorno el número siga conectado. Para no cortar a otro, cada entorno usa su propia WABA de prueba, o se vuelve a conectar el número donde hace falta (el alta vuelve a suscribir la cuenta).
 

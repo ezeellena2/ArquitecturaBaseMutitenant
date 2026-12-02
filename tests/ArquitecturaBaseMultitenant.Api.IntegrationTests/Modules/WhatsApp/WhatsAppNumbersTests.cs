@@ -360,6 +360,15 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
                 connected.GetProperty("qualityRating").GetString()));
         Assert.True(graph.IsSubscribed("waba-b-multi"));
 
+        // El paso 2 no puede sumar un número a reconectar que el paso 1 no selló: 400 WhatsApp.Number.SelectionInvalid.
+        using (var unsealed = await WhatsAppAttentionJourney.PostAsync(ownerB, "/api/organization/whatsapp/numbers",
+            new { selectionToken = token, selectedPhoneNumberId = candidate1, expectedChannelId = channelId }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, unsealed.StatusCode);
+            Assert.Equal(WhatsAppErrors.NumberSelectionInvalidCode,
+                (await WhatsAppAttentionJourney.JsonAsync(unsealed, Ct)).GetProperty("code").GetString());
+        }
+
         // ExpectedChannelId con otro candidato en paso 2 -> 409 WhatsApp.Number.ReconnectMismatch con selected/expected.
         using (var step1Reconnect = await WhatsAppAttentionJourney.PostAsync(ownerB, "/api/organization/whatsapp/numbers",
             new { code = "code-rec", phoneNumberId = (string?)null, wabaId = "waba-b-multi", coexistence = true, expectedChannelId = channelId }, Ct))
@@ -374,9 +383,9 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
             Assert.Equal(("+5491155550033", "+5491155550022"),
                 (err.GetProperty("selectedNumber").GetString(), err.GetProperty("expectedNumber").GetString()));
 
-            // Paso 2 con el esperado reconecta la fila existente.
+            // Paso 2 con el esperado reconecta la fila existente: la sellada en el paso 1, aunque el pedido no la repita.
             using var matched = await WhatsAppAttentionJourney.PostAsync(ownerB, "/api/organization/whatsapp/numbers",
-                new { selectionToken = recToken, selectedPhoneNumberId = candidate1, expectedChannelId = channelId }, Ct);
+                new { selectionToken = recToken, selectedPhoneNumberId = candidate1 }, Ct);
             Assert.Equal(HttpStatusCode.Created, matched.StatusCode);
             Assert.Equal(channelId, (await WhatsAppAttentionJourney.JsonAsync(matched, Ct)).GetProperty("id").GetGuid());
         }
@@ -515,7 +524,7 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Corrupt_encrypted_token_on_check_marks_reconnect_required_and_returns_200()
+    public async Task Corrupt_encrypted_token_on_check_is_transient_and_leaves_the_number_connected()
     {
         var graph = new FakeGraph();
         await using var host = WhatsAppAttentionJourney.Host(factory, graph);
@@ -548,7 +557,11 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
         var reloaded = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/numbers/{channelId}", Ct), Ct);
         using var checkedResp = await owner.PostAsJsonAsync($"/api/organization/whatsapp/numbers/{channelId}/check",
             new { version = reloaded.GetProperty("version").GetUInt32() }, Ct);
-        Assert.Equal(HttpStatusCode.OK, checkedResp.StatusCode);
-        Assert.Equal("ReconnectRequired", (await WhatsAppAttentionJourney.JsonAsync(checkedResp, Ct)).GetProperty("status").GetString());
+        // Un token que esta copia no abre es de sus claves, no de Meta: 503 como el envío, y el número no pide reconectar.
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, checkedResp.StatusCode);
+        Assert.Equal(WhatsAppErrors.NumberMetaRejectedCode,
+            (await WhatsAppAttentionJourney.JsonAsync(checkedResp, Ct)).GetProperty("code").GetString());
+        var after = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/numbers/{channelId}", Ct), Ct);
+        Assert.Equal("Connected", after.GetProperty("status").GetString());
     }
 }

@@ -1,49 +1,32 @@
-using System.Globalization;
-using System.Text;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
 /// Baja de promociones por mensaje completo entrante de un cliente externo (KAN-52), además del botón rápido de la plantilla.
-/// Nunca se dispara dentro de un mensaje más largo ni sobre chats internos de empleados.
+/// Nunca se dispara dentro de un mensaje más largo ni sobre chats internos de empleados. Se compara sin mayúsculas, acentos ni
+/// espacios de sobra, y sin los signos de los bordes («¡Baja!», «¿STOP?»).
 /// </summary>
 internal static class WhatsAppOptOutPolicy
 {
     private static readonly string[] NormalizedPhrases =
     [
-        "STOP",
-        "BAJA",
-        "UNSUBSCRIBE",
-        "NO RECIBIR MAS",
-        "STOP PROMOTIONS",
+        "stop",
+        "baja",
+        "unsubscribe",
+        "no recibir mas",
+        "stop promotions",
     ];
 
     internal static bool IsOptOut(string? text, string? replyId)
     {
         if (replyId == BotButtons.Unsubscribe) return true;
-        if (string.IsNullOrWhiteSpace(text)) return false;
-        var normalized = Normalize(text);
-        return normalized.Length > 0 && NormalizedPhrases.Contains(normalized, StringComparer.Ordinal);
+        var normalized = IdentifierNormalizer.FoldDiacritics(text, collapseWhitespace: true).AsSpan();
+        while (normalized.Length > 0 && IsEdge(normalized[0])) normalized = normalized[1..];
+        while (normalized.Length > 0 && IsEdge(normalized[^1])) normalized = normalized[..^1];
+        return normalized.Length > 0 && NormalizedPhrases.Contains(normalized.ToString(), StringComparer.Ordinal);
     }
 
-    private static string Normalize(string value)
-    {
-        var decomposed = value.Trim().Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-        var previousSpace = false;
-        foreach (var ch in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
-            if (char.IsWhiteSpace(ch))
-            {
-                if (builder.Length > 0 && !previousSpace) builder.Append(' ');
-                previousSpace = true;
-                continue;
-            }
-            previousSpace = false;
-            builder.Append(char.ToUpperInvariant(ch));
-        }
-        return builder.ToString().TrimEnd('.', ',', '!', '?', ' ');
-    }
+    private static bool IsEdge(char character) => char.IsPunctuation(character) || char.IsWhiteSpace(character);
 }

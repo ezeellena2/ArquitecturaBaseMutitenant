@@ -4417,6 +4417,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("AccountEventAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("Coexistence")
                         .HasColumnType("boolean");
 

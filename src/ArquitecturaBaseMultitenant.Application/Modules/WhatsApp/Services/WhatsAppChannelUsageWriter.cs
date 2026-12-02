@@ -78,10 +78,13 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
         return channel;
     }
 
-    /// <summary>Marca para reconectar un canal puntual por id cuando falló su token en la sincronización de plantillas.</summary>
+    /// <summary>
+    /// Marca para reconectar un canal puntual por id cuando falló su token en la sincronización de plantillas, bajo los locks de
+    /// los números de su cuenta y el de la cuenta.
+    /// </summary>
     internal async Task<bool> MarkReconnectRequiredChannelAsync(string wabaId, Guid channelId, CancellationToken ct)
     {
-        await channels.LockWabaAsync(wabaId, ct);
+        await channels.LockWabasWithNumbersAsync([wabaId], ct);
         var active = await channels.ListActiveByWabaAsync(wabaId, ct);
         var channel = active.FirstOrDefault(item => item.Id == channelId);
         if (channel is null || !ApplyReconnectRequired(channel, "WhatsApp connection expired (template sync)"))
@@ -89,7 +92,11 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
         return channel.OrganizationId is null;
     }
 
-    /// <summary>Aplica restricciones de cuenta y cambios de calidad recibidos por webhook en orden determinista por WABA.</summary>
+    /// <summary>
+    /// Aplica restricciones de cuenta y cambios de calidad recibidos por webhook, bajo los locks de los números de cada cuenta y el
+    /// de la cuenta (el orden de los demás escritores), y los eventos de cuenta en el orden de su hora: uno anterior al último
+    /// aplicado no cambia nada.
+    /// </summary>
     internal async Task<bool> ApplyAccountAndQualityUpdatesAsync(IReadOnlyList<WhatsAppWebhookAccountUpdate> accountUpdates,
         IReadOnlyList<WhatsAppWebhookQualityUpdate> qualityUpdates, CancellationToken ct)
     {
@@ -102,21 +109,20 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
             .ToArray();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var refreshPlatform = false;
+        await channels.LockWabasWithNumbersAsync(wabaIds, ct);
         foreach (var wabaId in wabaIds)
         {
-            await channels.LockWabaAsync(wabaId, ct);
             var active = await channels.ListActiveByWabaAsync(wabaId, ct);
             if (active.Count == 0) continue;
 
-            foreach (var update in accountUpdates.Where(item => item.WabaId == wabaId))
+            // OrderBy es estable: los que no traen hora quedan en el orden en que llegaron.
+            foreach (var update in accountUpdates.Where(item => item.WabaId == wabaId).OrderBy(item => item.OccurredAtUtc ?? DateTime.MinValue))
             {
                 foreach (var channel in active)
                 {
                     var before = channel.Status;
-                    var changed = update.Event == WhatsAppWebhookAccountEvent.RestrictionApplied
-                        ? channel.ApplyRestriction(update.IsPermanent, update.RestrictionUntilUtc, nowUtc)
-                        : channel.ClearRestriction();
-                    if (!changed) continue;
+                    if (!channel.ApplyAccountEvent(update.Event == WhatsAppWebhookAccountEvent.RestrictionApplied, update.IsPermanent,
+                        update.RestrictionUntilUtc, update.OccurredAtUtc, nowUtc)) continue;
                     channels.MarkUpdated(channel);
                     audit.Record(channel,
                         update.Event == WhatsAppWebhookAccountEvent.RestrictionApplied

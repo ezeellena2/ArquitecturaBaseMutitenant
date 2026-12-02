@@ -134,6 +134,12 @@ public sealed class WhatsAppBrowserControlTests(ApiFactory factory) : IAsyncLife
         var other = new WhatsAppBrowserRequest("begin", "org-other", "+5491134567871");
         await control.ExecuteAsync(other, webhook, Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(() => control.ExecuteAsync(other with { Kind = "orgProcess" }, webhook, Ct));
+        // Otra organización conecta el número de otro escenario: cada escenario tiene su cuenta de Meta, que tiene una sola dueña.
+        using var otherOwner = WhatsAppAttentionJourney.Client(host);
+        var (_, otherTenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, otherOwner, Ct);
+        var otherNumber = Json(await control.ExecuteAsync(other with { Kind = "orgNumber", TenantId = otherTenantId }, webhook, Ct))
+            .GetProperty("numberId").GetGuid();
+        Assert.NotEqual(number, otherNumber);
         Assert.False((request with { Kind = "orgInbound", Text = "Hola", Reply = choice.Reply }).IsValid());
         Assert.False((request with { Kind = "orgInbound", Text = new string('a', 201) }).IsValid());
         Assert.False((request with { Kind = "orgInbound", Text = "dos\nlíneas" }).IsValid());

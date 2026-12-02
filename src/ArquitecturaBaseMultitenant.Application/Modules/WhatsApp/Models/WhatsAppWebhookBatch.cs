@@ -35,9 +35,12 @@ public sealed record WhatsAppWebhookStatus(string PhoneNumberId, string Wamid, W
 
 public enum WhatsAppWebhookAccountEvent { RestrictionApplied, RestrictionCleared }
 
-/// <summary>Restricción o reactivación de la cuenta de Meta informada por <c>account_update</c> (KAN-52).</summary>
+/// <summary>
+/// Restricción o reactivación de la cuenta de Meta informada por <c>account_update</c> (KAN-52), con la hora de su entrada
+/// (<c>entry.time</c>) si vino: ordena los eventos, que Meta no garantiza entregar en orden.
+/// </summary>
 public sealed record WhatsAppWebhookAccountUpdate(string WabaId, WhatsAppWebhookAccountEvent Event, bool IsPermanent = false,
-    DateTime? RestrictionUntilUtc = null);
+    DateTime? RestrictionUntilUtc = null, DateTime? OccurredAtUtc = null);
 
 /// <summary>Cambio de calidad de un número informado por <c>phone_number_quality_update</c> (KAN-52).</summary>
 public sealed record WhatsAppWebhookQualityUpdate(string WabaId, string? PhoneNumberId, string? DisplayNumber,

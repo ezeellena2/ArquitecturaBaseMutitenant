@@ -249,4 +249,59 @@ public sealed class WhatsAppWebhookReaderTests
         Assert.Equal(("waba-health-1", "+54 9 11 5555-1234", WhatsAppQualityRating.Yellow, true),
             (quality.WabaId, quality.DisplayNumber, quality.QualityRating, quality.Flagged));
     }
+
+    [Fact]
+    public void Account_restrictions_count_only_the_types_that_block_templates_take_the_latest_expiration_and_keep_the_entry_time()
+    {
+        var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), new FakeLogger<WhatsAppWebhookReader>());
+        static object Restriction(params object[] info) => new { field = "account_update", value = new { @event = "ACCOUNT_RESTRICTION", restriction_info = info } };
+        var body = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new object[]
+            {
+                new
+                {
+                    id = "waba-types-1",
+                    time = 1_700_000_100,
+                    changes = new object[]
+                    {
+                        // Sumar números o responder no frena las plantillas: no restringe.
+                        Restriction(new { restriction_type = "RESTRICTED_ADD_PHONE_NUMBER_ACTION", expiration = "1800000000" }),
+                        Restriction(new { restriction_type = "RESTRICTED_CUSTOMER_INITIATED_MESSAGING", expiration = "1800000000" }),
+                        // La que cuenta vence en la mayor de sus fechas, aunque venga después de otro tipo.
+                        Restriction(new { restriction_type = "RESTRICTED_ADD_PHONE_NUMBER_ACTION", expiration = "1900000000" },
+                            new { restriction_type = "RESTRICTED_BIZ_INITIATED_MESSAGING", expiration = "1800000000" },
+                            new { restriction_type = "RESTRICTED_BIZ_INITIATED_MESSAGING", expiration = "1850000000" }),
+                    },
+                },
+                new
+                {
+                    id = "waba-types-2",
+                    time = 1_700_000_200,
+                    changes = new object[]
+                    {
+                        // Sin fecha en una que cuenta, permanente.
+                        Restriction(new { restriction_type = "RESTRICTED_BIZ_INITIATED_MESSAGING", expiration = "1800000000" },
+                            new { restriction_type = "RESTRICTED_BIZ_INITIATED_MESSAGING" }),
+                        new { field = "account_update", value = new { @event = "ACCOUNT_REINSTATED" } },
+                    },
+                },
+            },
+        });
+
+        var result = reader.Read(Encoding.UTF8.GetBytes(body));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(3, result.Value.AccountUpdates.Count);
+        var at1 = DateTimeOffset.FromUnixTimeSeconds(1_700_000_100).UtcDateTime;
+        var at2 = DateTimeOffset.FromUnixTimeSeconds(1_700_000_200).UtcDateTime;
+        Assert.Equal(new Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountUpdate("waba-types-1",
+            Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountEvent.RestrictionApplied, false,
+            DateTimeOffset.FromUnixTimeSeconds(1_850_000_000).UtcDateTime, at1), result.Value.AccountUpdates[0]);
+        Assert.Equal(new Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountUpdate("waba-types-2",
+            Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountEvent.RestrictionApplied, true, null, at2), result.Value.AccountUpdates[1]);
+        Assert.Equal(new Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountUpdate("waba-types-2",
+            Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountEvent.RestrictionCleared, OccurredAtUtc: at2), result.Value.AccountUpdates[2]);
+    }
 }

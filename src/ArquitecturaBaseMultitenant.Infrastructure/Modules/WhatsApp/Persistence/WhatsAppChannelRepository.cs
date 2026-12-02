@@ -33,6 +33,23 @@ internal sealed class WhatsAppChannelRepository(ApplicationDbContext context, IT
         return context.AcquireAdvisoryLocksAsync(keys, ct);
     }
 
+    public async Task LockWabasWithNumbersAsync(IReadOnlyCollection<string> wabaIds, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var ids = wabaIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
+        if (ids.Length == 0) return;
+        var numbers = await ActiveNumbersAsync(ids, ct);
+        await context.AcquireAdvisoryLocksAsync([.. numbers.Select(ChannelLock), .. ids.Select(WabaLock)], ct);
+        // Un número que se conectó entre la lectura y el lock de su cuenta ya terminó (el alta toma ese lock): se toma ahora.
+        var late = (await ActiveNumbersAsync(ids, ct)).Except(numbers, StringComparer.Ordinal).ToArray();
+        if (late.Length > 0) await context.AcquireAdvisoryLocksAsync(late.Select(ChannelLock), ct);
+    }
+
+    private async Task<string[]> ActiveNumbersAsync(string[] wabaIds, CancellationToken ct) =>
+        await context.Set<WhatsAppChannel>().AsNoTracking()
+            .Where(value => wabaIds.Contains(value.WabaId) && value.Status != WhatsAppNumberStatus.Disconnected)
+            .Select(value => value.PhoneNumberId).ToArrayAsync(ct);
+
     private static string ChannelLock(string phoneNumberId) => "module:whatsapp:channel:" + phoneNumberId.Trim();
     private static string WabaLock(string wabaId) => "module:whatsapp:waba:" + wabaId.Trim();
 
