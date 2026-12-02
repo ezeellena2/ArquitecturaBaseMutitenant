@@ -8,6 +8,11 @@ public interface IAssistantRetentionRepository
     Task<int> RetentionDaysAsync(CancellationToken ct);
     Task<IReadOnlyList<AssistantConversationRetentionRow>> ListExpiredAsync(DateTime cutoffUtc, Guid? after, CancellationToken ct);
     Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(CancellationToken ct);
+    /// <summary>
+    /// Los adjuntos sin mensaje del alcance actual subidos antes de <paramref name="createdBeforeUtc"/>, de a 100 por id, después de
+    /// <paramref name="after"/> (ADR 0064 §5).
+    /// </summary>
+    Task<IReadOnlyList<AssistantUnboundAttachmentRetentionRow>> ListUnboundAttachmentsAsync(DateTime createdBeforeUtc, Guid? after, CancellationToken ct);
     Task RemoveCleanupAsync(Guid id, CancellationToken ct);
     Task<IReadOnlyList<string>> ListReferencedStorageKeysAsync(IReadOnlyCollection<string> storageKeys, CancellationToken ct);
 }

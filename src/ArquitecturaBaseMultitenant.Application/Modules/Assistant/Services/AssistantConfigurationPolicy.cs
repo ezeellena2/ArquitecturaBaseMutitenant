@@ -49,7 +49,9 @@ internal sealed class AssistantConfigurationPolicy(IAssistantSettingsReader sett
         var organizationId = user.Access == Access.Business ? tenant.TenantId : null;
         var (dailyLimit, budget) = mode == AssistantMode.PlatformKey
             ? ((await limits.ResolveAsync(AssistantModuleLimitContributor.DailyMessagesKey, organizationId, cancellationToken)).Effective(null),
-                (await limits.ResolveAsync(AssistantModuleLimitContributor.MonthlyBudgetKey, organizationId, cancellationToken)).Amount)
+                user.Access == Access.Business
+                    ? (await limits.ResolveAsync(AssistantModuleLimitContributor.MonthlyBudgetKey, organizationId, cancellationToken)).Amount
+                    : user.Access == Access.Consumer ? platform.MonthlyPersonalBudget : null)
             : (organization!.DailyMessageLimit, organization!.MonthlyBudget);
         return new AssistantRuntimeConfiguration(mode, model, AssistantModelReferenceBuilder.Build(model), effort, dailyLimit, budget,
             platform.RetentionDays, titlePrice);

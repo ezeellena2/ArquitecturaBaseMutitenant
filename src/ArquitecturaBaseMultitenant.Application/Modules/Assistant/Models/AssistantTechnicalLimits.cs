@@ -7,10 +7,24 @@ public static class AssistantTechnicalLimits
     public const int MaxAttachments = 5;
     /// <summary>Máximo de adjuntos pendientes sin asociar a un mensaje en una misma conversación (KAN-79).</summary>
     public const int MaxUnboundAttachmentsPerConversation = MaxAttachments;
+    /// <summary>
+    /// Los pendientes que cuentan para <see cref="MaxUnboundAttachmentsPerConversation"/>: los subidos en esta ventana técnica, que
+    /// cubre las subidas de un envío (hasta <see cref="MaxAttachments"/>, con 120 s de cuerpo cada una) y su mensaje. Uno más viejo
+    /// quedó de un envío cortado (una recarga, un corte de red, un 409 o un 429): nadie lo ve ni lo puede borrar, así que no frena
+    /// las subidas nuevas.
+    /// </summary>
+    public static readonly TimeSpan UnboundAttachmentWindow = TimeSpan.FromMinutes(10);
+    /// <summary>Un adjunto que sigue sin mensaje después de esto lo borra la retención, con su archivo (ADR 0064 §5).</summary>
+    public static readonly TimeSpan UnboundAttachmentLifetime = TimeSpan.FromHours(24);
     /// <summary>Los campos de una propuesta de una acción, como mucho (ADR 0068 §12).</summary>
     public const int MaxProposalFields = 40;
     public const long MaxProviderPayloadBytes = 32L * 1024 * 1024;
     public const int QuickRows = 20;
+    /// <summary>
+    /// Lotes que lee como mucho una página de conversaciones para completarse cuando las que citan una cuenta borrada no salen
+    /// (KAN-51). Al llegar al tope devuelve lo que juntó con <c>hasMore</c> y el cursor, y la página siguiente sigue desde ahí.
+    /// </summary>
+    public const int ConversationListBatches = 10;
     public const int SmallQuickPageSize = 10;
     public const int RemainingMessagesNotice = 10;
     public const int BudgetNearPercent = Domain.Assistant.AssistantBudgetAlert.NearThreshold;

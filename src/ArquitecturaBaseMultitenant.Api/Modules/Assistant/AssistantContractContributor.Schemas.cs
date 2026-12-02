@@ -31,6 +31,8 @@ internal sealed partial class AssistantContractContributor
         }
         if (name == "AssistantConversationSummaryResponse" && Property("available") is { } available)
             available.Description = "false si esta versión no puede leerla: sin título ni mensajes, y se puede borrar (ADR 0064 §6).";
+        if (name == "AssistantConversationSummaryResponse" && Property("hasDeletedAccount") is { } hasDeletedAccount)
+            hasDeletedAccount.Description = "true si algún mensaje de la conversación guardada cita o entregó datos de una cuenta eliminada o en proceso de borrado (KAN-51).";
         if (name == "AssistantErrorEventResponse" && Property("code") is { } code)
             code.Description = "Código de la falla. Del proveedor (ADR 0064 §7), por el estado HTTP y sin leer el cuerpo: "
                 + string.Join(", ", AssistantErrors.ProviderFailureCodes) + ".";
@@ -101,10 +103,10 @@ internal sealed partial class AssistantContractContributor
             {
                 "AssistantConversationResponse" => ["activeTurnId"],
                 "AssistantModelPriceResponse" => ["technical", "technicalRevision"],
-                "AssistantStateResponse" => ["monthlyBudgetProgress"],
+                "AssistantStateResponse" => ["monthlyBudgetProgress", "monthlyLimitReached", "monthlyResetAtUtc"],
                 "AssistantUsagePageResponse" => ["budgetProgress", "organizationCount"],
                 "AssistantUsageRowResponse" => ["dailyUsage", "peopleCount", "fundingMode", "budgetProgress"],
-                "AssistantConversationSummaryResponse" => ["available"],
+                "AssistantConversationSummaryResponse" => ["available", "hasDeletedAccount"],
                 "OrganizationAssistantSettingsResponse" or "PlatformAssistantSettingsResponse" => ["unsupportedProvider"],
                 _ => [],
             };
@@ -114,7 +116,7 @@ internal sealed partial class AssistantContractContributor
                 mutable.Required.Add(requiredProjection);
             }
             if (name == "AssistantStateResponse" && mutable.Properties!["monthlyBudgetProgress"] is OpenApiSchema monthlyProgress)
-                monthlyProgress.Description = $"Siempre presente. Consumer/Platform null; Business con presupuesto positivo aplicable usa usedCost registrado confirmado o conservador dividido por monthlyBudget snapshot de la misma financiación efectiva y mes civil. Sin reservas, suma de financiaciones, repricing ni recorte; NearLimit desde {AssistantTechnicalLimits.BudgetNearPercent}% y LimitReached desde 1. Presupuesto cero/null/no aplicable: null, sin división por cero. Configured=false conserva precedencia; consultas fijas siguen disponibles y State no garantiza admisión.";
+                monthlyProgress.Description = $"Siempre presente. Platform siempre null; Consumer oculta monthlyBudget/usedCost/monthlyBudgetProgress por privacidad (expone monthlyLimitReached y monthlyResetAtUtc si alcanzó el tope global mensual en USD). Business con presupuesto positivo aplicable usa usedCost registrado confirmado o conservador dividido por monthlyBudget snapshot de la misma financiación efectiva y mes civil. Sin reservas, suma de financiaciones, repricing ni recorte; NearLimit desde {AssistantTechnicalLimits.BudgetNearPercent}% y LimitReached desde 1. Presupuesto cero/null/no aplicable: null, sin división por cero. Configured=false conserva precedencia; consultas fijas siguen disponibles y State no garantiza admisión.";
             if (name == "AssistantUsagePageResponse" && mutable.Properties!["organizationCount"] is OpenApiSchema organizationCount)
                 organizationCount.Description = "Sólo Platform: organizaciones Business distintas con consumo de modelo contabilizado durante el mes solicitado, antes de paginar; excluye Personas/Operadores y organizaciones sin consumo. Cero sin uso Business; Business devuelve null.";
             if (name == "AssistantUsageRowResponse")
@@ -124,7 +126,7 @@ internal sealed partial class AssistantContractContributor
                 if (mutable.Properties["fundingMode"] is OpenApiSchema fundingMode)
                     fundingMode.Description = "organization Platform agrupa OrganizationId + financiación histórica + mes con consumo contabilizado; costos, consultas y tokens pertenecen sólo al grupo. La organización puede tener dos filas; PlatformKey→OwnKey→PlatformKey acumula dos grupos. personal/operator PlatformKey; day/person Business null. Orden estable con desempate por fundingMode; configuración sin consumo no crea filas.";
                 if (mutable.Properties["budgetProgress"] is OpenApiSchema budgetProgress)
-                    budgetProgress.Description = $"Sólo organization Platform con presupuesto mensual positivo aplicable: costo confirmado o estimado registrado del mismo org/financiador/mes dividido por snapshot histórico reflejado en monthlyBudget, sin reservas ni Settings actuales. PlatformKey usa tope Plataforma; OwnKey su tope propio, sin sumar topes. Fracción sin recorte; NearLimit desde {AssistantTechnicalLimits.BudgetNearPercent}%, LimitReached desde 1. Presupuesto cero/null y otras filas null.";
+                    budgetProgress.Description = $"Filas organization o personal Platform con presupuesto mensual positivo aplicable: costo confirmado o estimado registrado del mismo ámbito/financiador/mes dividido por snapshot histórico reflejado en monthlyBudget, sin reservas ni Settings actuales. PlatformKey usa tope Plataforma; OwnKey su tope propio, sin sumar topes. Fracción sin recorte; NearLimit desde {AssistantTechnicalLimits.BudgetNearPercent}%, LimitReached desde 1. Presupuesto cero/null y fila operator null.";
             }
             if (name is "CreateAssistantModelHttpRequest" or "UpdateAssistantModelHttpRequest")
             {
@@ -177,6 +179,7 @@ internal sealed partial class AssistantContractContributor
         {
             problem.Properties!["dailyLimit"] = new OpenApiSchema { Type = JsonSchemaType.Integer | JsonSchemaType.Null };
             problem.Properties["dailyResetAtUtc"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = "date-time" };
+            problem.Properties["monthlyResetAtUtc"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Null, Format = "date-time" };
         }
     }
 }

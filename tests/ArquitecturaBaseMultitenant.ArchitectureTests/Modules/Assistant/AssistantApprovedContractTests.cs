@@ -72,6 +72,8 @@ public sealed class AssistantApprovedContractTests
         var document = Document();
         var schema = document["components"]!["schemas"]!["AssistantStateResponse"]!;
         Assert.Contains("monthlyBudgetProgress", schema["required"]!.AsArray().Select(value => value!.GetValue<string>()));
+        Assert.Contains("monthlyLimitReached", schema["required"]!.AsArray().Select(value => value!.GetValue<string>()));
+        Assert.Contains("monthlyResetAtUtc", schema["required"]!.AsArray().Select(value => value!.GetValue<string>()));
         var variants = schema["properties"]!["monthlyBudgetProgress"]!["oneOf"]!.AsArray();
         Assert.Equal(2, variants.Count);
         Assert.Contains(variants, value => value?["type"]?.GetValue<string>() == "null");
@@ -93,6 +95,12 @@ public sealed class AssistantApprovedContractTests
                 AssertStateRoundTrip(body, sample.Key);
             }
         }
+        var personalMonthly = Examples(document, "/api/me/assistant")["personalMonthlyReached.es"]!["value"]!;
+        Assert.True(personalMonthly["monthlyLimitReached"]!.GetValue<bool>());
+        Assert.Equal("2026-11-01T00:00:00Z", personalMonthly["monthlyResetAtUtc"]!.GetValue<string>());
+        Assert.Null(personalMonthly["monthlyBudget"]);
+        Assert.Null(personalMonthly["usedCost"]);
+        Assert.Null(personalMonthly["monthlyBudgetProgress"]);
     }
 
     [Theory]
@@ -277,7 +285,7 @@ public sealed class AssistantApprovedContractTests
                 Assert.Null(row["dailyUsage"]);
                 Assert.Contains(row["fundingMode"]!.GetValue<string>(), new[] { "PlatformKey", "OwnKey" });
                 var budget = row["monthlyBudget"]?["amount"]?.GetValue<decimal>();
-                if (row["kind"]!.GetValue<string>() != "organization" || budget is null or <= 0) Assert.Null(row["budgetProgress"]);
+                if (row["kind"]!.GetValue<string>() is not ("organization" or "personal") || budget is null or <= 0) Assert.Null(row["budgetProgress"]);
                 else
                 {
                     var fraction = row["cost"]!["amount"]!.GetValue<decimal>() / budget.Value;

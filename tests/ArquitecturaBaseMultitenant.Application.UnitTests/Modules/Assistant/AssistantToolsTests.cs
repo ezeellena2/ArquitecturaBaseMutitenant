@@ -1,10 +1,31 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
 public sealed class AssistantToolsTests
 {
+    [Fact]
+    public void Subject_labels_are_deduplicated_trimmed_and_bounded_per_user()
+    {
+        var message = AssistantMessage.Create(Guid.CreateVersion7(), "assistant", "Complete", "ok", new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc));
+        var ana = Guid.CreateVersion7();
+        var juan = Guid.CreateVersion7();
+        message.AddSubjectLabels(
+        [
+            new(ana, "  Ana Pérez "),
+            new(ana, "Ana Pérez"),
+            new(ana, " "),
+            new(Guid.Empty, "Ignored"),
+            new(juan, new string('x', 250)),
+        ]);
+
+        var parsed = AssistantMessageBase.ParseSubjectLabels(message.SubjectLabelsJson);
+        Assert.Equal(2, parsed.Count);
+        Assert.Equal(["Ana Pérez"], parsed[ana]);
+        Assert.Equal([new string('x', 200)], parsed[juan]);
+    }
     [Theory]
     [InlineData("""{"page":1,"pageSize":20,"search":" person "}""", true)]
     [InlineData("""{"page":0,"pageSize":20,"search":"person"}""", false)]

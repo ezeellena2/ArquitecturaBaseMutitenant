@@ -23,18 +23,28 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
     public int DailyMessageLimit { get; private set; } = AssistantFeature.DefaultDailyMessageLimit;
     public int RetentionDays { get; private set; } = AssistantFeature.DefaultRetentionDays;
     public Money MonthlyOrganizationBudget { get; private set; } = null!;
+    public Money? MonthlyPersonalBudget { get; private set; }
     [NotAudited] public byte[]? EncryptedApiKey { get; private set; }
     [NotAudited] public string? MaskedKeySuffix { get; private set; }
     public bool HasKeyOverride { get; private set; }
 
     public void Update(Guid defaultModelId, Guid[] allowedModelIds, string effort, int dailyMessageLimit,
-        Money monthlyOrganizationBudget, bool personalEnabled, int retentionDays)
+        Money monthlyOrganizationBudget, bool personalEnabled, int retentionDays) =>
+        Update(defaultModelId, allowedModelIds, effort, dailyMessageLimit, monthlyOrganizationBudget,
+            MonthlyPersonalBudget ?? new Money(AssistantFeature.DefaultMonthlyPersonalBudget, monthlyOrganizationBudget.Currency),
+            personalEnabled, retentionDays);
+
+    public void Update(Guid defaultModelId, Guid[] allowedModelIds, string effort, int dailyMessageLimit,
+        Money monthlyOrganizationBudget, Money monthlyPersonalBudget, bool personalEnabled, int retentionDays)
     {
+        ArgumentNullException.ThrowIfNull(monthlyOrganizationBudget);
+        ArgumentNullException.ThrowIfNull(monthlyPersonalBudget);
         DefaultModelId = defaultModelId;
         AllowedModelIds = [.. allowedModelIds];
         Effort = effort;
         DailyMessageLimit = dailyMessageLimit;
         MonthlyOrganizationBudget = new Money(monthlyOrganizationBudget.Amount, monthlyOrganizationBudget.Currency);
+        MonthlyPersonalBudget = new Money(monthlyPersonalBudget.Amount, monthlyPersonalBudget.Currency);
         PersonalEnabled = personalEnabled;
         RetentionDays = retentionDays;
     }
@@ -46,9 +56,15 @@ public sealed class AssistantPlatformSettings : Entity, IGlobalSecurityAudited, 
         MaskedKeySuffix = suffix;
     }
 
-    public static AssistantPlatformSettings Create(bool personalEnabled, Money monthlyOrganizationBudget)
+    public static AssistantPlatformSettings Create(bool personalEnabled, Money monthlyOrganizationBudget, Money? monthlyPersonalBudget = null)
     {
         ArgumentNullException.ThrowIfNull(monthlyOrganizationBudget);
-        return new AssistantPlatformSettings { PersonalEnabled = personalEnabled, MonthlyOrganizationBudget = monthlyOrganizationBudget };
+        var personalBudget = monthlyPersonalBudget ?? new Money(AssistantFeature.DefaultMonthlyPersonalBudget, monthlyOrganizationBudget.Currency);
+        return new AssistantPlatformSettings
+        {
+            PersonalEnabled = personalEnabled,
+            MonthlyOrganizationBudget = new Money(monthlyOrganizationBudget.Amount, monthlyOrganizationBudget.Currency),
+            MonthlyPersonalBudget = new Money(personalBudget.Amount, personalBudget.Currency),
+        };
     }
 }

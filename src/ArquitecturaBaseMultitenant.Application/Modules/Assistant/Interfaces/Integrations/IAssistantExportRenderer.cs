@@ -4,5 +4,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.I
 
 public interface IAssistantExportRenderer
 {
-    AssistantFileResponse Render(AssistantConversationSummaryResponse conversation, IReadOnlyList<AssistantMessageResponse> messages, AssistantExportFormat format);
+    AssistantFileResponse Render(AssistantConversationSummaryResponse conversation, IReadOnlyList<AssistantMessageResponse> messages, AssistantExportFormat format, IReadOnlyList<string>? redactedLabels = null);
 }

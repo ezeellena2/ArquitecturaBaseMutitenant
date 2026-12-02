@@ -56,8 +56,11 @@ internal sealed partial class AssistantContractContributor
         aggregates["platformKeyCost"] = UsageMoney(10m);
         aggregates["totalQueries"] = 5;
         aggregates["peopleCount"] = 3;
-        SetUsageRows(aggregates, new JsonArray(UsageRowExample(document, "personal", "PlatformKey", 6m, 3), UsageRowExample(document, "operator", "PlatformKey", 4m, 2)), totalCount: 2);
-        media.Examples["aggregates"] = new OpenApiExample { Description = "Muestra contractual: Personas y Operadores son agregados PlatformKey sin presupuesto ni cuota individual; cero organizaciones Business con consumo.", Value = aggregates };
+        var personalRow = UsageRowExample(document, "personal", "PlatformKey", 6m, 3);
+        personalRow["monthlyBudget"] = UsageMoney(50m);
+        personalRow["budgetProgress"] = new JsonObject { ["fraction"] = 0.12m, ["status"] = "WithinLimit" };
+        SetUsageRows(aggregates, new JsonArray(personalRow, UsageRowExample(document, "operator", "PlatformKey", 4m, 2)), totalCount: 2);
+        media.Examples["aggregates"] = new OpenApiExample { Description = "Muestra contractual: Personas tiene tope mensual global PlatformKey (US$ 50) y Operadores es agregado PlatformKey sin presupuesto ni cuota individual; cero organizaciones Business con consumo.", Value = aggregates };
         media.Examples["zeroUsage"] = new OpenApiExample { Description = "Muestra contractual sin consumo: cero organizaciones con uso, aunque existan organizaciones configuradas.", Value = EmptyUsageExample(document, platform: true) };
     }
 

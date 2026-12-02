@@ -31,7 +31,8 @@ internal sealed class AssistantSnapshotPrivacyGuard(IUserStatusReader identities
         ArgumentNullException.ThrowIfNull(composition);
         ArgumentNullException.ThrowIfNull(states);
         var removed = composition.SubjectCopies.Where(copy => Started(copy.AccountId, states)).ToArray();
-        if (removed.Length == 0) return composition;
+        var remainingLabels = composition.SubjectLabels.Where(entry => !Started(entry.UserId, states)).ToArray();
+        if (removed.Length == 0 && remainingLabels.Length == composition.SubjectLabels.Count) return composition;
         var copies = composition.SubjectCopies.Except(removed).ToArray();
         bool Remove(AssistantSnapshotCopyKind kind, Guid rowId) => removed.Any(copy => copy.CopyKind == kind && copy.RowId == rowId);
         AssistantQuickDataResponse data = composition.Result.Data switch
@@ -63,7 +64,12 @@ internal sealed class AssistantSnapshotPrivacyGuard(IUserStatusReader identities
             },
             _ => composition.Result.Data,
         };
-        return composition with { Result = composition.Result with { Data = data, SubjectCopies = copies }, SubjectCopies = copies };
+        return composition with
+        {
+            Result = composition.Result with { Data = data, SubjectCopies = copies },
+            SubjectCopies = copies,
+            SubjectLabels = remainingLabels,
+        };
     }
 
     private static Guid[] Accounts(Guid owner, IReadOnlyCollection<Guid> subjects)

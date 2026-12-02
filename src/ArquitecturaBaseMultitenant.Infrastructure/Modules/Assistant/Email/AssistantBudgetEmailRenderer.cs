@@ -29,10 +29,11 @@ internal sealed class AssistantBudgetEmailRenderer(DisplayFormatter formatter, I
         // El mes es civil y el tope vuelve a cero el primer día del siguiente.
         var resumes = formatter.FormatDate(notice.Month.AddMonths(1), context);
         var percent = formatter.FormatPercent(notice.Threshold / 100m, context);
-        var organization = notice.OrganizationName;
-        var ownKey = notice.Funding == AssistantKeyFunding.OwnKey;
+        var isPersonal = notice.Scope == AssistantBudgetScope.Personal;
+        var organization = isPersonal ? AssistantTexts.Get("Assistant.Usage.Personal", profile) : notice.OrganizationName;
+        var ownKey = !isPersonal && notice.Funding == AssistantKeyFunding.OwnKey;
         var reached = notice.Threshold >= AssistantBudgetAlert.ReachedThreshold;
-        var key = "Budget.Alert." + (ownKey ? "OwnKey" : "PlatformKey") + (reached ? ".Reached" : ".Near");
+        var key = "Budget.Alert." + (isPersonal ? "Personal" : ownKey ? "OwnKey" : "PlatformKey") + (reached ? ".Reached" : ".Near");
         var greeting = string.IsNullOrWhiteSpace(notice.RecipientName)
             ? NotificationTexts.Get("Greeting.Unnamed", profile)
             : NotificationTexts.Format("Greeting.Named", profile, notice.RecipientName);
@@ -47,14 +48,14 @@ internal sealed class AssistantBudgetEmailRenderer(DisplayFormatter formatter, I
                 AssistantTexts.Format(key + ".After", profile, resumes)],
             (false, true) => [AssistantTexts.Format(key + ".Body", profile, organization, budget, month, resumes)],
         };
-        var action = AssistantBudgetAlertNotice.LeadsToSettings(notice.Funding, notice.Threshold)
+        var action = !isPersonal && AssistantBudgetAlertNotice.LeadsToSettings(notice.Funding, notice.Threshold)
             ? "Budget.Alert.ReviewSettings" : "Budget.Alert.ViewUsage";
         return await emails.RenderNoticeAsync(notice.Recipient, new EmailNotice(AssistantTexts.Format(key + ".Subject", profile, organization, percent),
             AssistantTexts.Format(key + ".Title", profile, organization, percent), paragraphs)
         {
             Details =
             [
-                new(AssistantTexts.Get("Budget.Alert.Organization", profile), organization),
+                new(AssistantTexts.Get(isPersonal ? "Budget.Alert.Scope" : "Budget.Alert.Organization", profile), organization),
                 new(AssistantTexts.Get("Budget.Alert.Used", profile), AssistantTexts.Format("Budget.Alert.UsedOf", profile, used, budget)),
                 new(AssistantTexts.Get("Budget.Alert.Month", profile), formatter.FormatMonthRange(notice.Month, context, MonthRangeStyle.Label)),
             ],

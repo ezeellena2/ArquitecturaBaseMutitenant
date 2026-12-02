@@ -162,9 +162,9 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         if (request.Filters is not null)
         {
             if (catalog.Source == FormCatalogSource.Manual) return FormCatalogErrors.WrongSource;
-            var sample = FormCatalogFiltersPolicy.SampleOf(catalog.Source, request.SampleMemberId, request.SampleContactId)
-                ?? catalog.ReadFilters()?.SampleId;
-            var decided = await filters.DecideAsync(catalog.Source, request.Filters, sample, ct);
+            var decided = await filters.DecideAsync(catalog.Source, request.Filters,
+                FormCatalogFiltersPolicy.SampleOf(catalog.Source, request.SampleMemberId, request.SampleContactId),
+                catalog.ReadFilters()?.SampleId, ct);
             if (decided.IsFailure) return decided.Error;
             var changed = catalog.ChangeFilters(decided.Value);
             if (changed.IsFailure) return changed.Error;

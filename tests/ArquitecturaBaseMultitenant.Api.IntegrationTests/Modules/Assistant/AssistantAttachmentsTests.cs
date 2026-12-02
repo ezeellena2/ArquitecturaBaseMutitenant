@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
@@ -193,6 +194,48 @@ public sealed class AssistantAttachmentsTests(ApiFactory factory)
         Assert.NotNull(updated);
         using var nextUpload = await UploadAsync(session.Client, conversation.Id, updated.Conversation.Version, Guid.NewGuid(), Png, "image/png", root: session.Path);
         Assert.Equal(HttpStatusCode.Created, nextUpload.StatusCode);
+    }
+
+    /// <summary>
+    /// KAN-79: los pendientes que dejó un envío cortado (una recarga, un corte de red, un 409 o un 429) no los ve nadie ni los puede
+    /// borrar. Fuera de la ventana de un envío no cuentan para el tope, así que la conversación sigue aceptando archivos; cinco
+    /// recientes sí lo llenan.
+    /// </summary>
+    [Fact]
+    public async Task Pending_attachments_older_than_the_window_do_not_fill_the_limit_and_five_recent_ones_do()
+    {
+        using var client = AssistantTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        await AssistantTestData.PersonalAsync(factory, true);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(client);
+        var tenant = await AssistantTestData.ActiveTenantAsync(client);
+        var conversation = await AssistantTestData.ConversationAsync(factory, tenant, account.UserId, Access.Consumer);
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var limit = AssistantTechnicalLimits.MaxUnboundAttachmentsPerConversation;
+
+        await AddPendingAsync(tenant, conversation.Id, nowUtc - AssistantTechnicalLimits.UnboundAttachmentWindow - TimeSpan.FromMinutes(1), limit);
+        using (var uploaded = await UploadAsync(client, conversation.Id, conversation.Version, Guid.NewGuid(), Png, "image/png"))
+            Assert.True(uploaded.StatusCode == HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync(Ct));
+
+        // La subida de recién y cuatro más: cinco recientes, y la siguiente choca con el tope.
+        await AddPendingAsync(tenant, conversation.Id, nowUtc, limit - 1);
+        using var rejected = await UploadAsync(client, conversation.Id, conversation.Version, Guid.NewGuid(), Png, "image/png");
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        using var problem = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(AssistantErrors.AttachmentTooManyPendingCode, problem.RootElement.GetProperty("code").GetString());
+    }
+
+    private async Task AddPendingAsync(Guid tenant, Guid conversationId, DateTime createdAtUtc, int count)
+    {
+        using var scope = factory.Services.CreateScope();
+        using var scopeTenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            for (var index = 0; index < count; index++)
+                db.Add(AssistantAttachment.Create(conversationId, "cortado.png", "image/png", Guid.NewGuid().ToString("N"), Png.Length, createdAtUtc));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
     }
 
     internal static async Task<HttpResponseMessage> UploadAsync(HttpClient client, Guid conversation, uint version, Guid key, byte[] bytes, string mediaType, string boundary = "assistant-fixture-boundary", string root = "/api/me/assistant")

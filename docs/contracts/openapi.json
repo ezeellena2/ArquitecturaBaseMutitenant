@@ -31424,7 +31424,7 @@
         "tags": [
           "Assistant Business"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >10. Retención30 días salvo guardados, maxAttachmentBytes10485760/maxAttachments5. monthlyBudgetProgress siempre presente: Consumer/Platform null; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde 80%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >10. Retención30 días salvo guardados, maxAttachmentBytes10485760/maxAttachments5. monthlyBudgetProgress siempre presente: Platform siempre null; Consumer oculta montos (monthlyBudget/usedCost/monthlyBudgetProgress null) y expone monthlyLimitReached + monthlyResetAtUtc del tope mensual global; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde 80%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.",
         "responses": {
           "200": {
             "description": "OK",
@@ -31451,7 +31451,9 @@
                       "maxAttachmentBytes": 10485760,
                       "maxAttachments": 5,
                       "monthlyBudgetProgress": null,
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyZero.es": {
@@ -31486,7 +31488,9 @@
                         "fraction": 0,
                         "status": "WithinLimit"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyZero.en": {
@@ -31521,7 +31525,9 @@
                         "fraction": 0,
                         "status": "WithinLimit"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyBelowNear.es": {
@@ -31556,7 +31562,9 @@
                         "fraction": 0.79,
                         "status": "WithinLimit"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyBelowNear.en": {
@@ -31591,7 +31599,9 @@
                         "fraction": 0.79,
                         "status": "WithinLimit"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyNear.es": {
@@ -31626,7 +31636,9 @@
                         "fraction": 0.8,
                         "status": "NearLimit"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyNear.en": {
@@ -31661,7 +31673,9 @@
                         "fraction": 0.8,
                         "status": "NearLimit"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyReached.es": {
@@ -31696,7 +31710,9 @@
                         "fraction": 1,
                         "status": "LimitReached"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyReached.en": {
@@ -31731,7 +31747,9 @@
                         "fraction": 1,
                         "status": "LimitReached"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyOver.es": {
@@ -31766,7 +31784,9 @@
                         "fraction": 1.2,
                         "status": "LimitReached"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   },
                   "monthlyOver.en": {
@@ -31801,7 +31821,9 @@
                         "fraction": 1.2,
                         "status": "LimitReached"
                       },
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   }
                 }
@@ -32994,7 +33016,8 @@
                       "version": 1,
                       "createdAtUtc": "2026-10-09T12:00:00Z",
                       "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                      "available": false
+                      "available": false,
+                      "hasDeletedAccount": false
                     }
                   }
                 }
@@ -33483,7 +33506,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": {
                         "items": [ ],
@@ -33502,7 +33526,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": {
                         "items": [ ],
@@ -35577,7 +35602,8 @@
                       "detail": "La organización llegó al tope del mes del asistente.",
                       "code": "Assistant.Limit.MonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Assistant.Limit.MonthlyReached.en": {
@@ -35588,7 +35614,8 @@
                       "detail": "The organization reached its monthly assistant limit.",
                       "code": "Assistant.Limit.MonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Security.RateLimit.Exceeded.es": {
@@ -36670,7 +36697,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": [
                         {
@@ -37767,7 +37795,7 @@
         "tags": [
           "Assistant Business"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Adjunto privado PNG/JPEG/WebP/PDF, un archivo multipart por upload, máximo 10485760 bytes; hasta 5 al consumir mensaje. Verificar firma y extensión. Pendiente hasta consumo, replay por referencia privada, sin storageKey o URL pública. Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached o MonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Adjunto privado PNG/JPEG/WebP/PDF, un archivo multipart por upload, máximo 10485760 bytes; hasta 5 al consumir mensaje. Verificar firma y extensión. Pendiente hasta consumo, replay por referencia privada, sin storageKey o URL pública. Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached, MonthlyReached o PersonalMonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.",
         "parameters": [
           {
             "name": "id",
@@ -38429,7 +38457,8 @@
                       "detail": "La organización llegó al tope del mes del asistente.",
                       "code": "Assistant.Limit.MonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Assistant.Limit.MonthlyReached.en": {
@@ -38440,7 +38469,8 @@
                       "detail": "The organization reached its monthly assistant limit.",
                       "code": "Assistant.Limit.MonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Assistant.Attachment.UploadBusy.es": {
@@ -40452,7 +40482,7 @@
         "tags": [
           "Assistant Consumer"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >10. Retención30 días salvo guardados, maxAttachmentBytes10485760/maxAttachments5. monthlyBudgetProgress siempre presente: Consumer/Platform null; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde 80%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >10. Retención30 días salvo guardados, maxAttachmentBytes10485760/maxAttachments5. monthlyBudgetProgress siempre presente: Platform siempre null; Consumer oculta montos (monthlyBudget/usedCost/monthlyBudgetProgress null) y expone monthlyLimitReached + monthlyResetAtUtc del tope mensual global; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde 80%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.",
         "responses": {
           "200": {
             "description": "OK",
@@ -40479,7 +40509,65 @@
                       "maxAttachmentBytes": 10485760,
                       "maxAttachments": 5,
                       "monthlyBudgetProgress": null,
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
+                    }
+                  },
+                  "personalMonthlyReached.es": {
+                    "description": "Muestra contractual Personal con tope mensual global alcanzado: monthlyBudget/usedCost/monthlyBudgetProgress permanecen null por privacidad.",
+                    "value": {
+                      "configured": true,
+                      "canConfigure": false,
+                      "models": [
+                        {
+                          "id": "10000000-0000-0000-0000-000000000001",
+                          "name": "Modelo de ejemplo"
+                        }
+                      ],
+                      "quickQueries": [ ],
+                      "dailyLimit": 50,
+                      "dailyResetAtUtc": "2026-10-09T12:00:00Z",
+                      "remainingMessages": 1,
+                      "monthlyBudget": null,
+                      "usedCost": null,
+                      "noticeVersion": "2026-10-08",
+                      "noticeAccepted": false,
+                      "retentionDays": 30,
+                      "maxAttachmentBytes": 10485760,
+                      "maxAttachments": 5,
+                      "monthlyBudgetProgress": null,
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": true,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
+                    }
+                  },
+                  "personalMonthlyReached.en": {
+                    "description": "Personal contract sample with global monthly cap reached: monthlyBudget/usedCost/monthlyBudgetProgress stay null for privacy.",
+                    "value": {
+                      "configured": true,
+                      "canConfigure": false,
+                      "models": [
+                        {
+                          "id": "10000000-0000-0000-0000-000000000001",
+                          "name": "Example model"
+                        }
+                      ],
+                      "quickQueries": [ ],
+                      "dailyLimit": 50,
+                      "dailyResetAtUtc": "2026-10-09T12:00:00Z",
+                      "remainingMessages": 1,
+                      "monthlyBudget": null,
+                      "usedCost": null,
+                      "noticeVersion": "2026-10-08",
+                      "noticeAccepted": false,
+                      "retentionDays": 30,
+                      "maxAttachmentBytes": 10485760,
+                      "maxAttachments": 5,
+                      "monthlyBudgetProgress": null,
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": true,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   }
                 }
@@ -41666,7 +41754,8 @@
                       "version": 1,
                       "createdAtUtc": "2026-10-09T12:00:00Z",
                       "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                      "available": false
+                      "available": false,
+                      "hasDeletedAccount": false
                     }
                   }
                 }
@@ -42153,7 +42242,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": {
                         "items": [ ],
@@ -42172,7 +42262,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": {
                         "items": [ ],
@@ -44192,7 +44283,7 @@
             }
           },
           "429": {
-            "description": "Too Many Requests; Assistant.Limit.DailyReached; Assistant.Limit.MonthlyReached; Security.RateLimit.Exceeded",
+            "description": "Too Many Requests; Assistant.Limit.DailyReached; Assistant.Limit.PersonalMonthlyReached; Security.RateLimit.Exceeded",
             "headers": {
               "Retry-After": {
                 "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
@@ -44233,26 +44324,28 @@
                       "dailyResetAtUtc": "2026-10-10T00:00:00Z"
                     }
                   },
-                  "Assistant.Limit.MonthlyReached.es": {
+                  "Assistant.Limit.PersonalMonthlyReached.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 429,
-                      "detail": "La organización llegó al tope del mes del asistente.",
-                      "code": "Assistant.Limit.MonthlyReached",
+                      "detail": "El asistente llegó al cupo de uso de este mes.",
+                      "code": "Assistant.Limit.PersonalMonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
-                  "Assistant.Limit.MonthlyReached.en": {
+                  "Assistant.Limit.PersonalMonthlyReached.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 429,
-                      "detail": "The organization reached its monthly assistant limit.",
-                      "code": "Assistant.Limit.MonthlyReached",
+                      "detail": "The assistant reached its monthly usage limit.",
+                      "code": "Assistant.Limit.PersonalMonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Security.RateLimit.Exceeded.es": {
@@ -44474,10 +44567,10 @@
           },
           {
             "status": 429,
-            "code": "Assistant.Limit.MonthlyReached",
+            "code": "Assistant.Limit.PersonalMonthlyReached",
             "field": null,
-            "es": "La organización llegó al tope del mes del asistente.",
-            "en": "The organization reached its monthly assistant limit."
+            "es": "El asistente llegó al cupo de uso de este mes.",
+            "en": "The assistant reached its monthly usage limit."
           },
           {
             "status": 409,
@@ -45330,7 +45423,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": [
                         {
@@ -46423,7 +46517,7 @@
         "tags": [
           "Assistant Consumer"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Adjunto privado PNG/JPEG/WebP/PDF, un archivo multipart por upload, máximo 10485760 bytes; hasta 5 al consumir mensaje. Verificar firma y extensión. Pendiente hasta consumo, replay por referencia privada, sin storageKey o URL pública. Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached o MonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Adjunto privado PNG/JPEG/WebP/PDF, un archivo multipart por upload, máximo 10485760 bytes; hasta 5 al consumir mensaje. Verificar firma y extensión. Pendiente hasta consumo, replay por referencia privada, sin storageKey o URL pública. Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached, MonthlyReached o PersonalMonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.",
         "parameters": [
           {
             "name": "id",
@@ -47036,7 +47130,7 @@
             }
           },
           "429": {
-            "description": "Too Many Requests; Assistant.Limit.DailyReached; Assistant.Limit.MonthlyReached; Assistant.Attachment.UploadBusy; Assistant.Attachment.UploadQueueFull; Security.RateLimit.Exceeded",
+            "description": "Too Many Requests; Assistant.Limit.DailyReached; Assistant.Limit.PersonalMonthlyReached; Assistant.Attachment.UploadBusy; Assistant.Attachment.UploadQueueFull; Security.RateLimit.Exceeded",
             "headers": {
               "Retry-After": {
                 "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
@@ -47077,26 +47171,28 @@
                       "dailyResetAtUtc": "2026-10-10T00:00:00Z"
                     }
                   },
-                  "Assistant.Limit.MonthlyReached.es": {
+                  "Assistant.Limit.PersonalMonthlyReached.es": {
                     "value": {
                       "type": "about:blank",
                       "title": "Solicitud rechazada",
                       "status": 429,
-                      "detail": "La organización llegó al tope del mes del asistente.",
-                      "code": "Assistant.Limit.MonthlyReached",
+                      "detail": "El asistente llegó al cupo de uso de este mes.",
+                      "code": "Assistant.Limit.PersonalMonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
-                  "Assistant.Limit.MonthlyReached.en": {
+                  "Assistant.Limit.PersonalMonthlyReached.en": {
                     "value": {
                       "type": "about:blank",
                       "title": "Request rejected",
                       "status": 429,
-                      "detail": "The organization reached its monthly assistant limit.",
-                      "code": "Assistant.Limit.MonthlyReached",
+                      "detail": "The assistant reached its monthly usage limit.",
+                      "code": "Assistant.Limit.PersonalMonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Assistant.Attachment.UploadBusy.es": {
@@ -47308,10 +47404,10 @@
           },
           {
             "status": 429,
-            "code": "Assistant.Limit.MonthlyReached",
+            "code": "Assistant.Limit.PersonalMonthlyReached",
             "field": null,
-            "es": "La organización llegó al tope del mes del asistente.",
-            "en": "The organization reached its monthly assistant limit."
+            "es": "El asistente llegó al cupo de uso de este mes.",
+            "en": "The assistant reached its monthly usage limit."
           },
           {
             "status": 400,
@@ -51037,7 +51133,7 @@
         "tags": [
           "Assistant Platform"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >10. Retención30 días salvo guardados, maxAttachmentBytes10485760/maxAttachments5. monthlyBudgetProgress siempre presente: Consumer/Platform null; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde 80%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >10. Retención30 días salvo guardados, maxAttachmentBytes10485760/maxAttachments5. monthlyBudgetProgress siempre presente: Platform siempre null; Consumer oculta montos (monthlyBudget/usedCost/monthlyBudgetProgress null) y expone monthlyLimitReached + monthlyResetAtUtc del tope mensual global; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde 80%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.",
         "responses": {
           "200": {
             "description": "OK",
@@ -51064,7 +51160,9 @@
                       "maxAttachmentBytes": 10485760,
                       "maxAttachments": 5,
                       "monthlyBudgetProgress": null,
-                      "dailyResetTimeZoneId": "example"
+                      "dailyResetTimeZoneId": "example",
+                      "monthlyLimitReached": false,
+                      "monthlyResetAtUtc": "2026-10-09T12:00:00Z"
                     }
                   }
                 }
@@ -52257,7 +52355,8 @@
                       "version": 1,
                       "createdAtUtc": "2026-10-09T12:00:00Z",
                       "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                      "available": false
+                      "available": false,
+                      "hasDeletedAccount": false
                     }
                   }
                 }
@@ -52746,7 +52845,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": {
                         "items": [ ],
@@ -52765,7 +52865,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": {
                         "items": [ ],
@@ -54840,7 +54941,8 @@
                       "detail": "La organización llegó al tope del mes del asistente.",
                       "code": "Assistant.Limit.MonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Assistant.Limit.MonthlyReached.en": {
@@ -54851,7 +54953,8 @@
                       "detail": "The organization reached its monthly assistant limit.",
                       "code": "Assistant.Limit.MonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Security.RateLimit.Exceeded.es": {
@@ -55933,7 +56036,8 @@
                         "version": 1,
                         "createdAtUtc": "2026-10-09T12:00:00Z",
                         "lastActivityAtUtc": "2026-10-09T12:00:00Z",
-                        "available": false
+                        "available": false,
+                        "hasDeletedAccount": false
                       },
                       "messages": [
                         {
@@ -57030,7 +57134,7 @@
         "tags": [
           "Assistant Platform"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Adjunto privado PNG/JPEG/WebP/PDF, un archivo multipart por upload, máximo 10485760 bytes; hasta 5 al consumir mensaje. Verificar firma y extensión. Pendiente hasta consumo, replay por referencia privada, sin storageKey o URL pública. Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached o MonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Adjunto privado PNG/JPEG/WebP/PDF, un archivo multipart por upload, máximo 10485760 bytes; hasta 5 al consumir mensaje. Verificar firma y extensión. Pendiente hasta consumo, replay por referencia privada, sin storageKey o URL pública. Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached, MonthlyReached o PersonalMonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.",
         "parameters": [
           {
             "name": "id",
@@ -57692,7 +57796,8 @@
                       "detail": "La organización llegó al tope del mes del asistente.",
                       "code": "Assistant.Limit.MonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Assistant.Limit.MonthlyReached.en": {
@@ -57703,7 +57808,8 @@
                       "detail": "The organization reached its monthly assistant limit.",
                       "code": "Assistant.Limit.MonthlyReached",
                       "traceId": "example-trace-id",
-                      "retryAfter": 60
+                      "retryAfter": 60,
+                      "monthlyResetAtUtc": "2026-11-01T00:00:00Z"
                     }
                   },
                   "Assistant.Attachment.UploadBusy.es": {
@@ -62484,6 +62590,10 @@
                         "amount": 1,
                         "currency": "USD"
                       },
+                      "monthlyPersonalBudget": {
+                        "amount": 1,
+                        "currency": "USD"
+                      },
                       "personalEnabled": false,
                       "retentionDays": 30,
                       "hasKey": false,
@@ -62806,6 +62916,10 @@
                       "amount": 20,
                       "currency": "USD"
                     },
+                    "monthlyPersonalBudget": {
+                      "amount": 50,
+                      "currency": "USD"
+                    },
                     "personalEnabled": false,
                     "retentionDays": 30,
                     "keyAction": "keep",
@@ -62846,7 +62960,7 @@
             }
           },
           "400": {
-            "description": "Bad Request; Validation.Failed; Assistant.Settings.KeyRejected; Assistant.Settings.AlertRecipientRequired; Assistant.Model.NotAllowed; Assistant.Settings.PlatformLimitsReadOnly; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed",
+            "description": "Bad Request; Validation.Failed; Assistant.Settings.KeyRejected; Assistant.Settings.AlertRecipientRequired; Assistant.Model.NotAllowed; Assistant.Settings.PlatformLimitsReadOnly; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed; Validation.Failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -63453,6 +63567,13 @@
           {
             "status": 400,
             "code": "Validation.Failed",
+            "field": "monthlyPersonalBudget",
+            "es": "Ingresá un importe no negativo en USD.",
+            "en": "Enter a non-negative amount in USD."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
             "field": "personalEnabled",
             "es": "Completá este campo.",
             "en": "Complete this field."
@@ -63839,7 +63960,7 @@
                     }
                   },
                   "aggregates": {
-                    "description": "Muestra contractual: Personas y Operadores son agregados PlatformKey sin presupuesto ni cuota individual; cero organizaciones Business con consumo.",
+                    "description": "Muestra contractual: Personas tiene tope mensual global PlatformKey (US$ 50) y Operadores es agregado PlatformKey sin presupuesto ni cuota individual; cero organizaciones Business con consumo.",
                     "value": {
                       "month": "2026-10",
                       "cost": {
@@ -63871,11 +63992,17 @@
                               "currency": "USD"
                             },
                             "dailyLimit": null,
-                            "monthlyBudget": null,
+                            "monthlyBudget": {
+                              "amount": 50,
+                              "currency": "USD"
+                            },
                             "dailyUsage": null,
                             "peopleCount": null,
                             "fundingMode": "PlatformKey",
-                            "budgetProgress": null
+                            "budgetProgress": {
+                              "fraction": 0.12,
+                              "status": "WithinLimit"
+                            }
                           },
                           {
                             "kind": "operator",
@@ -97017,7 +97144,8 @@
           "isSaved",
           "version",
           "createdAtUtc",
-          "lastActivityAtUtc"
+          "lastActivityAtUtc",
+          "hasDeletedAccount"
         ],
         "type": "object",
         "properties": {
@@ -97051,6 +97179,10 @@
           "available": {
             "type": "boolean",
             "description": "false si esta versión no puede leerla: sin título ni mensajes, y se puede borrar (ADR 0064 §6)."
+          },
+          "hasDeletedAccount": {
+            "type": "boolean",
+            "description": "true si algún mensaje de la conversación guardada cita o entregó datos de una cuenta eliminada o en proceso de borrado (KAN-51)."
           }
         }
       },
@@ -98563,6 +98695,8 @@
           "quickQueries",
           "dailyLimit",
           "dailyResetAtUtc",
+          "monthlyResetAtUtc",
+          "monthlyLimitReached",
           "noticeVersion",
           "noticeAccepted",
           "retentionDays",
@@ -98653,10 +98787,20 @@
                 "$ref": "#/components/schemas/AssistantBudgetProgressResponse"
               }
             ],
-            "description": "Siempre presente. Consumer/Platform null; Business con presupuesto positivo aplicable usa usedCost registrado confirmado o conservador dividido por monthlyBudget snapshot de la misma financiación efectiva y mes civil. Sin reservas, suma de financiaciones, repricing ni recorte; NearLimit desde 80% y LimitReached desde 1. Presupuesto cero/null/no aplicable: null, sin división por cero. Configured=false conserva precedencia; consultas fijas siguen disponibles y State no garantiza admisión."
+            "description": "Siempre presente. Platform siempre null; Consumer oculta monthlyBudget/usedCost/monthlyBudgetProgress por privacidad (expone monthlyLimitReached y monthlyResetAtUtc si alcanzó el tope global mensual en USD). Business con presupuesto positivo aplicable usa usedCost registrado confirmado o conservador dividido por monthlyBudget snapshot de la misma financiación efectiva y mes civil. Sin reservas, suma de financiaciones, repricing ni recorte; NearLimit desde 80% y LimitReached desde 1. Presupuesto cero/null/no aplicable: null, sin división por cero. Configured=false conserva precedencia; consultas fijas siguen disponibles y State no garantiza admisión."
           },
           "dailyResetTimeZoneId": {
             "type": "string"
+          },
+          "monthlyLimitReached": {
+            "type": "boolean"
+          },
+          "monthlyResetAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "description": "El estado del asistente para quien pide. `DailyResetTimeZoneId` es la zona en que corta el cupo del día (271): la de la\norganización en el acceso de empresa y la del perfil fuera de una; la pantalla dice la hora de `DailyResetAtUtc` en ella."
@@ -99152,7 +99296,7 @@
                 "$ref": "#/components/schemas/AssistantBudgetProgressResponse"
               }
             ],
-            "description": "Sólo organization Platform con presupuesto mensual positivo aplicable: costo confirmado o estimado registrado del mismo org/financiador/mes dividido por snapshot histórico reflejado en monthlyBudget, sin reservas ni Settings actuales. PlatformKey usa tope Plataforma; OwnKey su tope propio, sin sumar topes. Fracción sin recorte; NearLimit desde 80%, LimitReached desde 1. Presupuesto cero/null y otras filas null."
+            "description": "Filas organization o personal Platform con presupuesto mensual positivo aplicable: costo confirmado o estimado registrado del mismo ámbito/financiador/mes dividido por snapshot histórico reflejado en monthlyBudget, sin reservas ni Settings actuales. PlatformKey usa tope Plataforma; OwnKey su tope propio, sin sumar topes. Fracción sin recorte; NearLimit desde 80%, LimitReached desde 1. Presupuesto cero/null y fila operator null."
           }
         }
       },
@@ -106062,6 +106206,7 @@
           "effort",
           "dailyMessageLimit",
           "monthlyOrganizationBudget",
+          "monthlyPersonalBudget",
           "personalEnabled",
           "retentionDays",
           "hasKey",
@@ -106089,6 +106234,9 @@
             "format": "int32"
           },
           "monthlyOrganizationBudget": {
+            "$ref": "#/components/schemas/AssistantMoney"
+          },
+          "monthlyPersonalBudget": {
             "$ref": "#/components/schemas/AssistantMoney"
           },
           "personalEnabled": {
@@ -107584,6 +107732,13 @@
             ]
           },
           "dailyResetAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "monthlyResetAtUtc": {
             "type": [
               "null",
               "string"
@@ -109290,6 +109445,16 @@
             "format": "int32"
           },
           "monthlyOrganizationBudget": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantInputMoney"
+              }
+            ]
+          },
+          "monthlyPersonalBudget": {
             "oneOf": [
               {
                 "type": "null"

@@ -76,8 +76,21 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     };
 
     private static Result<AssistantToolExecution> Execution(AssistantToolData data) => SubjectsOf(data) is { } subjects
-        ? new AssistantToolExecution(Serialize(data), subjects) { Action = data as AssistantActionToolData }
+        ? new AssistantToolExecution(Serialize(data), subjects)
+        {
+            Action = data as AssistantActionToolData,
+            SubjectLabels = LabelsOf(data),
+        }
         : AssistantErrors.QuickQueryNotAvailable;
+
+    private static IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> LabelsOf(AssistantToolData data) => data switch
+    {
+        AssistantActionToolData action when action.SubjectLabels.Count > 0 => action.SubjectLabels,
+        AssistantActionToolData action => action.Resolution?.SubjectLabels
+            .Select(value => new Domain.Assistant.AssistantSubjectLabel(value.UserId, value.Label))
+            .ToArray() ?? [],
+        _ => data.SubjectLabels,
+    };
     private static string Serialize(AssistantToolData data) => JsonSerializer.Serialize(data, data.GetType(), AssistantTurnJson.Options);
     private CultureInfo Culture() => CultureInfo.GetCultureInfo(actors.Actor?.Culture ?? throw new InvalidOperationException("A worker actor is required."));
     private AIFunctionDeclaration Declare(string key, string descriptionKey, JsonElement schema) => AIFunctionFactory.CreateDeclaration(key,

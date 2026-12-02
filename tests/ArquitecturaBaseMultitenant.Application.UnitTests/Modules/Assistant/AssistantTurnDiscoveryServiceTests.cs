@@ -101,13 +101,13 @@ public sealed class AssistantTurnDiscoveryServiceTests
         public Task<bool> ValidateAttachmentsAsync(Guid owner, Access access, Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct) => throw new NotSupportedException();
         public Task BindAttachmentsAsync(Guid owner, Access access, Guid conversationId, Guid messageId, IReadOnlyList<Guid> ids, CancellationToken ct) => throw new NotSupportedException();
         public IAssistantTurn Add(Guid conversationId, Access access, DateTime nowUtc) => throw new NotSupportedException();
-        public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime nowUtc, IReadOnlyCollection<Guid>? subjects = null) => throw new NotSupportedException();
+        public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime nowUtc, IReadOnlyCollection<Guid>? subjects = null, IReadOnlyCollection<AssistantSubjectLabel>? subjectLabels = null) => throw new NotSupportedException();
         public void Add(AssistantTurnWork work) => throw new NotSupportedException();
         public void Touch(IAssistantConversation conversation, DateTime nowUtc) => throw new NotSupportedException();
         public void TouchActivity(IAssistantConversation conversation, DateTime nowUtc) => throw new NotSupportedException();
         public Task CheckpointMessageAsync(Guid owner, Access access, IAssistantTurn turn, string? text, string? status, CancellationToken ct) => throw new NotSupportedException();
         public Task FinishMessageStatusAsync(Guid owner, Access access, IAssistantTurn turn, string status, CancellationToken ct) => throw new NotSupportedException();
-        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, CancellationToken ct) => throw new NotSupportedException();
+        public Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct) => throw new NotSupportedException();
         public Task SetSnapshotAsync(Guid owner, Access access, Guid bindingId, string? snapshot, CancellationToken ct) => throw new NotSupportedException();
         public Task CancelConversationAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => throw new NotSupportedException();
     }

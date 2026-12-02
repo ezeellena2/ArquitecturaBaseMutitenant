@@ -20,6 +20,7 @@ internal sealed class OrganizationInvitationsTool(AssistantAccessPolicy policy, 
         if (result.IsFailure) return result.Error;
         var invitations = new List<AssistantInvitationRowResponse>();
         var copies = new List<AssistantSnapshotSubjectCopy>();
+        var labels = new List<Domain.Assistant.AssistantSubjectLabel>();
         foreach (var row in result.Value.Items.Take(AssistantTechnicalLimits.QuickRows))
         {
             // State selection and invitation hydration are separate reads; a transition requires a new query.
@@ -27,9 +28,13 @@ internal sealed class OrganizationInvitationsTool(AssistantAccessPolicy policy, 
                 return AssistantErrors.QuickQueryNotAvailable;
             invitations.Add(new AssistantInvitationRowResponse(id, row.DisplayName, args.Text("status")!, expiresAtUtc));
             if (row.UserId is { } accountId && row.DisplayName is not null)
+            {
                 copies.Add(new AssistantSnapshotSubjectCopy(accountId, AssistantSnapshotCopyKind.InvitationDisplayName, id));
+                if (!string.IsNullOrWhiteSpace(row.DisplayName))
+                    labels.Add(new Domain.Assistant.AssistantSubjectLabel(accountId, row.DisplayName));
+            }
         }
         return new AssistantQuickToolData(new AssistantInvitationsQuickDataResponse(invitations, result.Value.TotalCount, result.Value.HasNext))
-        { SubjectCopies = copies };
+        { SubjectCopies = copies, SubjectLabels = labels };
     }
 }

@@ -79,7 +79,8 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
         var messages = new List<AssistantMessageResponse>();
         var question = AddMessage(row.Id, AssistantMessageRole.User, composition.Value.Title, [], nowUtc);
         messages.Add(question);
-        messages.Add(AddMessage(row.Id, AssistantMessageRole.Assistant, composition.Value.Result.Text, composition.Value.Result.Links, nowUtc.AddTicks(10), composition.Value.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray()));
+        messages.Add(AddMessage(row.Id, AssistantMessageRole.Assistant, composition.Value.Result.Text, composition.Value.Result.Links, nowUtc.AddTicks(10),
+            composition.Value.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray(), composition.Value.SubjectLabels));
         var snapshot = new AssistantDurableSnapshot(AssistantSnapshotBuilder.Summary(row), messages, composition.Value.Result);
         return Stage(request, row, "assistant.quick", 200, null, snapshot, key,
             composition.Value.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray());
@@ -87,12 +88,25 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
 
     internal async Task<Result<IAssistantConversation>> UpdateAsync(Guid id, UpdateAssistantConversationRequest input, CancellationToken ct)
     {
+        // Identity shares precede every durable/conversation lock, as in every other writer: the cited accounts are read
+        // without a lock and fenced before the conversation lock, so a deletion that holds one is waited for first.
+        var subjects = await policy.ListConversationSubjectsAsync(Owner, Access, id, ct);
+        var states = await privacy.LockAsync(Owner, subjects, ct);
+        if (states.IsFailure) return states.Error;
         await durable.LockAsync(Owner, Access, Guid.Empty, id, ct);
         var row = await GetAsync(id, input.Version, ct);
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         if (row is null) return AssistantErrors.ConversationNotFound;
         CheckVersion(row, input.Version);
+        // A turn that ended between the read and the lock can cite someone new: retry from a fresh read, never take late shares.
+        if ((await policy.ListConversationSubjectsAsync(Owner, Access, id, ct)).Except(subjects).Any()) return RequestErrors.InProgress;
+        // KAN-51: la regla del GET sobre los estados bloqueados. Si una cuenta citada empezó la baja, la conversación sin
+        // guardar ya no existe: guardarla desde una pestaña vieja la dejaría legible, exportable y fuera de la retención.
+        var deleted = AssistantConversationPolicy.InspectDeletedSubjects(Owner, row.IsSaved, subjects, states.Value);
+        if (deleted.IsFailure) return deleted.Error;
+        // Guardada, es de solo lectura, como para un turno o una subida: dejar de guardarla la haría desaparecer sin aviso.
+        if (deleted.Value.Count > 0 && input.IsSaved == false) return AssistantErrors.ConversationNotFound;
         row.Update(input.Title, input.IsSaved!.Value, clock.GetUtcNow().UtcDateTime);
         MarkUpdated(row);
         return Result.Success(row);
@@ -120,6 +134,9 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         if (await GetAsync(id, null, ct) is null) return AssistantErrors.ConversationNotFound;
+        // KAN-51: la regla de la lectura; la que está oculta por una cuenta borrada tampoco se valora.
+        var visible = await policy.InspectConversationAsync(Owner, Access, id, ct);
+        if (visible.IsFailure) return visible.Error;
         if (Access == Access.Platform)
         {
             var row = await platform.GetMessageAsync(Owner, id, messageId, input.Version, ct);
@@ -165,7 +182,8 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
     {
         if (version is { } expected && row.Version != expected) throw new ConcurrencyConflictException("The row changed since it was read.");
     }
-    private AssistantMessageResponse AddMessage(Guid id, AssistantMessageRole role, string text, IReadOnlyList<AssistantLinkResponse> links, DateTime nowUtc, IReadOnlyCollection<Guid>? subjects = null)
+    private AssistantMessageResponse AddMessage(Guid id, AssistantMessageRole role, string text, IReadOnlyList<AssistantLinkResponse> links, DateTime nowUtc,
+        IReadOnlyCollection<Guid>? subjects = null, IReadOnlyCollection<AssistantSubjectLabel>? subjectLabels = null)
     {
         Entity row;
         if (Access == Access.Platform)
@@ -173,6 +191,7 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
             var message = PlatformAssistantMessage.Create(id, role.ToString(), nameof(AssistantMessageStatus.Complete), text, nowUtc);
             message.SetLinks(JsonSerializer.Serialize(links));
             message.SetPrivacySubjects(subjects ?? []);
+            if (subjectLabels is { Count: > 0 }) message.AddSubjectLabels(subjectLabels);
             platform.Add(message);
             row = message;
         }
@@ -181,6 +200,7 @@ internal sealed class AssistantConversationWriter(ICurrentUser user, IAssistantC
             var message = AssistantMessage.Create(id, role.ToString(), nameof(AssistantMessageStatus.Complete), text, nowUtc);
             message.SetLinks(JsonSerializer.Serialize(links));
             message.SetPrivacySubjects(subjects ?? []);
+            if (subjectLabels is { Count: > 0 }) message.AddSubjectLabels(subjectLabels);
             repository.Add(message);
             row = message;
         }
