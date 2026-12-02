@@ -121,6 +121,10 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         Broadcasts().AnyAsync(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Paused
             || broadcast.Status == WhatsAppBroadcastStatus.Cancelled && broadcast.StartedAtUtc != null && broadcast.ModifiedAtUtc >= cancelledSinceUtc, ct);
 
+    public Task<bool> IsStoppedAsync(Guid id, CancellationToken ct) =>
+        Broadcasts().AnyAsync(broadcast => broadcast.Id == id
+            && (broadcast.Status == WhatsAppBroadcastStatus.Paused || broadcast.Status == WhatsAppBroadcastStatus.Cancelled), ct);
+
     public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct)
     {
         Guid[] skippedIds = [.. skipped];
@@ -146,10 +150,10 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
     public async Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct) =>
         await (from queued in QueuedRecipients()
                join broadcast in Broadcasts() on queued.BroadcastId equals broadcast.Id
-               select new { broadcast.Id, broadcast.TemplateId, broadcast.Status, broadcast.PausedChannelId, broadcast.PausedReason })
+               select new { broadcast.Id, broadcast.TemplateId, broadcast.Status })
             .Distinct()
             .OrderBy(row => row.Id)
-            .Select(row => new WhatsAppQueuedBroadcastRow(row.Id, row.TemplateId, row.Status, row.PausedChannelId, row.PausedReason))
+            .Select(row => new WhatsAppQueuedBroadcastRow(row.Id, row.TemplateId, row.Status))
             .ToArrayAsync(ct);
 
     public async Task<IReadOnlyList<WhatsAppBroadcastChannelRow>> ListSendingChannelsAsync(CancellationToken ct)

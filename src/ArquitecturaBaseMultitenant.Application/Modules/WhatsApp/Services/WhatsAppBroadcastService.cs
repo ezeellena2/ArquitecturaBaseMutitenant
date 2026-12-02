@@ -24,7 +24,10 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
     IWhatsAppContactReader contacts, WhatsAppCostResolver costs, WhatsAppBroadcastChannelResolver channels, IOutbox outbox, IUnitOfWork unitOfWork,
     IRequestValidator validator, TimeProvider clock, ILogger<WhatsAppBroadcastService> logger) : IWhatsAppBroadcastService
 {
-    /// <summary>Tandas de la cola que saca al cancelar una pausada; lo que quede lo saca la vuelta de las difusiones.</summary>
+    /// <summary>
+    /// Tandas de la cola que saca al cancelar una pausada; lo que quede lo saca la vuelta de las difusiones, y mientras tanto no
+    /// sale: la cola mira la difusión de cada mensaje al mandarlo.
+    /// </summary>
     internal const int CancelWithdrawBatches = 2;
 
     public Task<Result<WhatsAppBroadcastListResponse>> ListAsync(WhatsAppBroadcastListRequest request, CancellationToken cancellationToken) =>
@@ -150,7 +153,8 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
 
     /// <summary>
     /// Saca de la cola lo que la pausada dejó, con tope (KAN-54): lo que no entra lo saca la vuelta de las difusiones, que trata
-    /// a una cancelada con cola como frenada. Lo sacado no se ve hasta el commit, así que cada tanda sigue desde la anterior.
+    /// a una cancelada con cola como frenada, y la cola no lo manda (<c>WhatsAppCloudClient</c> la mira al mandar). Lo sacado no
+    /// se ve hasta el commit, así que cada tanda sigue desde la anterior.
     /// </summary>
     private async Task WithdrawQueuedAsync(Guid broadcastId, CancellationToken ct)
     {

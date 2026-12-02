@@ -23,6 +23,8 @@ public interface IWhatsAppBroadcastReader
     /// sanos, las únicas que pueden tener mensajes en la cola que no tienen que salir.
     /// </summary>
     Task<bool> AnyStoppedAsync(DateTime cancelledSinceUtc, CancellationToken ct);
+    /// <summary>Si la difusión está en pausa o cancelada: lo que dejó en la cola no sale (la cola lo mira al mandarlo).</summary>
+    Task<bool> IsStoppedAsync(Guid id, CancellationToken ct);
     /// <summary>La difusión que más tiempo lleva esperando para salir, salvo las de <paramref name="skipped"/>, o null.</summary>
     Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct);
     /// <summary>Una difusión con algún mensaje que sigue en la cola sin reservar, o null.</summary>
@@ -41,9 +43,8 @@ public sealed record WhatsAppDueBroadcast(Guid Id, Guid TemplateId, IReadOnlyLis
 
 public sealed record WhatsAppBroadcastQueueRow(bool Coexistence, DateTime? TailAtUtc, int TailCount);
 
-/// <summary>Una difusión con mensajes en la cola: su plantilla y, si está en pausa, lo que guardó la pausa.</summary>
-public sealed record WhatsAppQueuedBroadcastRow(Guid BroadcastId, Guid TemplateId, WhatsAppBroadcastStatus Status, Guid? PausedChannelId,
-    WhatsAppBroadcastPauseReason? PausedReason);
+/// <summary>Una difusión con mensajes en la cola: su plantilla y su estado. La pausa se decide bajo el lock, con la regla de envío.</summary>
+public sealed record WhatsAppQueuedBroadcastRow(Guid BroadcastId, Guid TemplateId, WhatsAppBroadcastStatus Status);
 
 /// <summary>Un número vigente de la organización con lo que decide si puede mandar una difusión y, si no, qué mostrar.</summary>
 public sealed record WhatsAppBroadcastChannelRow(Guid Id, string PhoneNumberId, string? DisplayNumber, WhatsAppNumberStatus Status,

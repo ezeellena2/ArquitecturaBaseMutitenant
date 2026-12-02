@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -19,6 +20,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -697,6 +699,81 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal("Cancelled", Status(await DetailAsync(owner, broadcastId)));
     }
 
+    [Fact]
+    public async Task What_a_paused_or_cancelled_broadcast_left_in_the_queue_never_reaches_meta_even_with_a_healthy_number()
+    {
+        var meta = new FakeMeta();
+        await using var host = MetaHost(meta);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (ana, beto) = (WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        var pausedId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo detenida", "promo_detenida", ana, beto);
+        var templateId = (await DetailAsync(owner, pausedId)).GetProperty("broadcast").GetProperty("template").GetProperty("id").GetGuid();
+        var cancelledId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
+        await DispatchAsync(host);
+        Assert.Equal((2, 2), (await QueuedCountAsync(host, tenantId, pausedId), await QueuedCountAsync(host, tenantId, cancelledId)));
+
+        // Una queda en pausa y la otra cancelada con su cola entera, como las deja una vuelta que todavía no las limpió, o lo
+        // que no entró en las tandas de la cancelación. El número está sano: la cola igual no manda nada ni gasta un intento.
+        await PauseAsync(host, tenantId, pausedId);
+        await PauseAsync(host, tenantId, cancelledId, cancel: true);
+        await DeliverAsync(host);
+        Assert.Equal((0, 0), (meta.Count(ana, "promo_detenida"), meta.Count(beto, "promo_detenida")));
+        var held = (await QueuedAsync(host)).Where(value => value.Message.TemplateName == "promo_detenida").Select(value => value.Row).ToArray();
+        Assert.Equal(4, held.Length);
+        Assert.All(held, row => Assert.Equal((OutboxStatus.Pending, 0), (row.Status, row.Attempts)));
+        Assert.Contains(held, row => row.LastErrorCode == WhatsAppCloudClient.BroadcastStoppedCode);
+
+        // La vuelta las saca de la cola, una por vez.
+        await DispatchAsync(host);
+        await DispatchAsync(host);
+        Assert.Equal((0, 0), (await QueuedCountAsync(host, tenantId, pausedId), await QueuedCountAsync(host, tenantId, cancelledId)));
+
+        // Al reanudar la pausada, cada destinatario recibe uno; de la cancelada, nada.
+        using (var resumed = await ResumeAsync(owner, pausedId))
+            Assert.Equal(HttpStatusCode.OK, resumed.StatusCode);
+        await DispatchAsync(host);
+        await DeliverAsync(host);
+        Assert.Equal((1, 1), (meta.Count(ana, "promo_detenida"), meta.Count(beto, "promo_detenida")));
+        Assert.Equal(("Sent", "Cancelled"), (Status(await DetailAsync(owner, pausedId)), Status(await DetailAsync(owner, cancelledId))));
+    }
+
+    [Fact]
+    public async Task A_resume_that_commits_while_the_queue_cleanup_waits_for_the_lock_is_not_paused_again()
+    {
+        var meta = new FakeMeta();
+        var hook = new QueueReadHook();
+        await using var host = MetaHost(meta).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddScoped<WhatsAppBroadcastReader>();
+            services.AddScoped<IWhatsAppBroadcastReader>(provider => new HookedBroadcastReader(provider.GetRequiredService<WhatsAppBroadcastReader>(), hook));
+        }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (ana, beto) = (WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        var broadcastId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo reanudada", "promo_reanudada", ana, beto);
+        await DispatchAsync(host);
+        await PauseAsync(host, tenantId, broadcastId);
+
+        // La vuelta ve la pausada con cola; antes de que tome su lock, alguien toca «Reanudar» con el número sano.
+        hook.BroadcastId = broadcastId;
+        hook.Next = async () =>
+        {
+            using var resumed = await ResumeAsync(owner, broadcastId);
+            Assert.Equal(HttpStatusCode.OK, resumed.StatusCode);
+        };
+        await DispatchAsync(host);
+        Assert.Null(hook.Next);
+
+        // Bajo el lock ya no está en pausa: no le saca la cola ni la vuelve a pausar, y cada destinatario recibe uno.
+        Assert.Equal("Sent", Status(await DetailAsync(owner, broadcastId)));
+        Assert.Equal(2, await QueuedCountAsync(host, tenantId, broadcastId));
+        await DeliverAsync(host);
+        Assert.Equal((1, 1), (meta.Count(ana, "promo_reanudada"), meta.Count(beto, "promo_reanudada")));
+    }
+
     private static async Task<Guid> StageDueBroadcastAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient anonymous,
         string templateName, string metaName, params string[] phones)
     {
@@ -728,8 +805,11 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         for (var processed = 0; processed < 500 && await processor.ProcessOnceAsync(senders, Ct) > 0; processed++) { }
     }
 
-    /// <summary>Pausa la difusión sin sacar su cola, como la deja el envío hasta la vuelta siguiente.</summary>
-    private static async Task PauseAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid broadcastId)
+    /// <summary>
+    /// Pausa la difusión sin sacar su cola, como la deja el envío hasta la vuelta siguiente; con <paramref name="cancel"/>, además
+    /// la cancela, como queda lo que no entró en las tandas de la cancelación.
+    /// </summary>
+    private static async Task PauseAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid broadcastId, bool cancel = false)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -739,6 +819,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
             var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var broadcast = await services.GetRequiredService<IWhatsAppBroadcastRepository>().GetForUpdateAsync(broadcastId, null, ct);
             broadcast!.Pause(null, WhatsAppBroadcastPauseReason.ChannelReconnectRequired, nowUtc);
+            if (cancel) Assert.True(broadcast.Cancel().IsSuccess);
             services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
                 AuditActorKind.System, Guid.Empty, tenantId, "WhatsApp broadcast pause fixture", nowUtc));
             return Result.Success();
@@ -967,6 +1048,47 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
             NextLimitFailures.TryDequeue(out var failure)
                 ? Task.FromResult(Result.Failure<int?>(failure))
                 : inner.GetMessagingLimitAsync(phoneNumberId, token, ct);
+    }
+
+    /// <summary>
+    /// Lo que corre una vez, la próxima vez que la vuelta lista la cola de las difusiones y ve <see cref="BroadcastId"/>, antes de
+    /// tomar el lock. La base es compartida: la vuelta pasa por otras organizaciones, y el gancho espera la de la prueba.
+    /// </summary>
+    private sealed class QueueReadHook
+    {
+        internal Guid BroadcastId;
+        internal Func<Task>? Next;
+    }
+
+    /// <summary>El lector de siempre, que después de listar una cola con la difusión del gancho corre una vez lo que tenga.</summary>
+    private sealed class HookedBroadcastReader(IWhatsAppBroadcastReader inner, QueueReadHook hook) : IWhatsAppBroadcastReader
+    {
+        public async Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct)
+        {
+            var rows = await inner.ListQueuedAsync(ct);
+            if (rows.Any(row => row.BroadcastId == hook.BroadcastId) && Interlocked.Exchange(ref hook.Next, null) is { } next)
+                await next();
+            return rows;
+        }
+
+        public Task<PagedResult<WhatsAppBroadcastResponse>> ListAsync(WhatsAppBroadcastListRequest request,
+            CancellationToken ct) => inner.ListAsync(request, ct);
+        public Task<int> CountScheduledAsync(CancellationToken ct) => inner.CountScheduledAsync(ct);
+        public Task<int> CountPausedAsync(CancellationToken ct) => inner.CountPausedAsync(ct);
+        public Task<WhatsAppBroadcastResponse?> FindAsync(Guid id, CancellationToken ct) => inner.FindAsync(id, ct);
+        public Task<PagedResult<WhatsAppRecipientResponse>> ListRecipientsAsync(Guid broadcastId,
+            WhatsAppBroadcastDetailRequest request, CancellationToken ct) => inner.ListRecipientsAsync(broadcastId, request, ct);
+        public Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId,
+            WhatsAppContactBroadcastListRequest request, CancellationToken ct) => inner.ListForContactAsync(contactId, request, ct);
+        public Task<bool> AnyStoppedAsync(DateTime cancelledSinceUtc, CancellationToken ct) => inner.AnyStoppedAsync(cancelledSinceUtc, ct);
+        public Task<bool> IsStoppedAsync(Guid id, CancellationToken ct) => inner.IsStoppedAsync(id, ct);
+        public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct) =>
+            inner.FindNextDueAsync(nowUtc, skipped, ct);
+        public Task<Guid?> FindNextQueuedAsync(CancellationToken ct) => inner.FindNextQueuedAsync(ct);
+        public Task<IReadOnlyList<WhatsAppBroadcastChannelRow>> ListSendingChannelsAsync(CancellationToken ct) => inner.ListSendingChannelsAsync(ct);
+        public Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct) => inner.CountContactsSentSinceAsync(sinceUtc, ct);
+        public Task<WhatsAppBroadcastQueueRow> FindQueueWindowAsync(Guid channelId, DateTime fromSecondUtc, CancellationToken ct) =>
+            inner.FindQueueWindowAsync(channelId, fromSecondUtc, ct);
     }
 
     /// <summary>La Cloud API de Meta: anota a quién le llegó cada plantilla y la acepta.</summary>

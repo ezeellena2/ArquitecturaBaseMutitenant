@@ -9,6 +9,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Polly;
@@ -27,11 +29,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <item>una difusión de una organización con el módulo apagado no se manda: la cola la posterga sin gastar un intento, y
 /// <see cref="WhatsAppBroadcastWorker"/> la devuelve a la difusión, que la retoma al prenderlo. Se mira después de leer el
 /// número, así uno desconectado falla como siempre.</item>
+/// <item>tampoco sale el mensaje de una difusión en pausa o cancelada (KAN-54): sacarla de la cola saltea lo que otra copia
+/// tiene reservado y lo que no entró en la tanda, así que se mira al mandar, en el alcance de su organización
+/// (<see cref="TenantJobRunner"/>, porque la cola corre sin ninguna), y espera como con el módulo apagado.</item>
 /// </list>
 /// </summary>
 internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOptions> options, TimeProvider clock,
     WhatsAppChannelCredentials? credentials = null, ILogger<WhatsAppCloudClient>? logger = null, IWhatsAppModuleState? module = null,
-    WhatsAppBroadcastPacer? pacer = null)
+    WhatsAppBroadcastPacer? pacer = null, TenantJobRunner? tenants = null)
 {
     /// <summary>El primer envío y dos reintentos: el tope de intentos del canal en la cola.</summary>
     internal const int MaxAttempts = 3;
@@ -47,6 +52,9 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
 
     /// <summary>El código técnico de la difusión que espera en la cola porque su número cayó en bloqueo (KAN-88).</summary>
     internal const string ChannelBlockedCode = "WhatsApp.Broadcast.ChannelBlocked";
+
+    /// <summary>El código técnico de la difusión que espera en la cola porque está en pausa o cancelada, hasta que el worker la saca.</summary>
+    internal const string BroadcastStoppedCode = "WhatsApp.Broadcast.Stopped";
 
     public async Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, CancellationToken ct)
     {
@@ -150,22 +158,41 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
     }
 
     /// <summary>
-    /// Con el módulo de su organización apagado, la difusión espera. Si no se sabe (no contestan la caché ni la base), también:
-    /// una excepción que saliera de acá la cola la tomaría como «Sin confirmar». El módulo sale de la caché de las
-    /// habilitaciones, sin una consulta por mensaje.
+    /// Con el módulo de su organización apagado, o con su difusión en pausa o cancelada, la difusión espera. Si no se sabe (no
+    /// contestan la caché ni la base), también: una excepción que saliera de acá la cola la tomaría como «Sin confirmar». El
+    /// módulo sale de la caché de las habilitaciones, sin una consulta por mensaje; la difusión, de su fila.
     /// </summary>
     private async Task<OutboxDeliveryReceipt?> HoldBroadcastAsync(WhatsAppOutboundMessage message, CancellationToken ct)
     {
-        if (message.BroadcastOrganizationId is not { } organizationId || module is null) return null;
+        if (message.BroadcastOrganizationId is not { } organizationId) return null;
+        if (module is not null && !await CheckAsync(() => module.IsEnabledAsync(organizationId, ct), unknown: false))
+            return OutboxDeliveryReceipt.Deferred(ModuleOffCode);
+        return message.BroadcastId is { } broadcastId && tenants is not null
+            && await CheckAsync(() => IsStoppedAsync(tenants, organizationId, broadcastId, ct), unknown: true)
+            ? OutboxDeliveryReceipt.Deferred(BroadcastStoppedCode)
+            : null;
+    }
+
+    // La cola corre sin organización: la difusión se lee en un alcance propio de la suya, como los trabajos de fondo.
+    private static async Task<bool> IsStoppedAsync(TenantJobRunner tenants, Guid organizationId, Guid broadcastId, CancellationToken ct)
+    {
+        var stopped = false;
+        await tenants.RunForTenantAsync(organizationId, async (services, token) =>
+            stopped = await services.GetRequiredService<IWhatsAppBroadcastReader>().IsStoppedAsync(broadcastId, token), ct);
+        return stopped;
+    }
+
+    private async Task<bool> CheckAsync(Func<Task<bool>> check, bool unknown)
+    {
         try
         {
-            if (await module.IsEnabledAsync(organizationId, ct)) return null;
+            return await check();
         }
         catch (Exception exception)
         {
             if (logger is not null) ExceptionLog.Write(logger, nameof(WhatsAppCloudClient), exception);
+            return unknown;
         }
-        return OutboxDeliveryReceipt.Deferred(ModuleOffCode);
     }
 
     private async Task<OutboxDeliveryReceipt?> PaceBroadcastAsync(WhatsAppOutboundMessage message, CancellationToken ct)
