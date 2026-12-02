@@ -63,12 +63,15 @@ internal sealed class LoginMethodRepository(ApplicationDbContext context) : ILog
         ArgumentNullException.ThrowIfNull(domain);
         context.RequireTransaction();
         var pattern = $"%@{domain.Value}";
+        // ADR 0042: una cuenta exclusiva de Plataforma nunca queda administrada por una organización.
         var methodIds = await context.Database.SqlQuery<Guid>($"""
-                SELECT "Id" AS "Value"
-                FROM identity."LoginMethods"
-                WHERE "VerifiedAtUtc" IS NOT NULL
-                  AND (("Type" = 'Email' AND "Value" ILIKE {pattern})
-                    OR ("Type" = 'Google' AND "ContactEmail" ILIKE {pattern}))
+                SELECT m."Id" AS "Value"
+                FROM identity."LoginMethods" m
+                JOIN identity."AspNetUsers" u ON u."Id" = m."UserId"
+                WHERE m."VerifiedAtUtc" IS NOT NULL
+                  AND u."IsPlatformOperator" = FALSE
+                  AND ((m."Type" = 'Email' AND m."Value" ILIKE {pattern})
+                    OR (m."Type" = 'Google' AND m."ContactEmail" ILIKE {pattern}))
                 """).ToArrayAsync(cancellationToken);
         if (methodIds.Length == 0) return [];
         return await context.LoginMethods.Where(method => methodIds.Contains(method.Id))
