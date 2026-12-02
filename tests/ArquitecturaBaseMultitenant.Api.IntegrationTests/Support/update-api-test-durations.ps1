@@ -1,15 +1,17 @@
-param([Parameter(Mandatory)][string]$Report)
+param([Parameter(Mandatory)][string[]]$Report)
 
-# Reescribe api-test-durations.json con los segundos de cada clase de un informe de xUnit de la integración entera: el
-# ejecutable de tests con -result-xml, o dotnet test con --report-xunit. ApiTestCollectionFactory pesa con eso cada
-# colección y ApiTestCollectionOrderer larga primero las más lentas; una clase que no figura pesa sus casos al promedio.
+# Reescribe api-test-durations.json con los segundos de cada clase de los informes de xUnit de la integración entera: el
+# ejecutable de tests con -result-xml, o dotnet test con --report-xunit, o los cuatro del CI (el artefacto
+# informes-integracion-<parte>). ApiTestCollectionFactory pesa con eso cada colección, ApiTestCollectionOrderer larga
+# primero las más lentas y repartir-clases.mjs reparte las clases entre los trabajos del CI; una clase que no figura pesa
+# sus casos al promedio.
 #
 #   pwsh -NoProfile -File tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report informe.xml
+#   pwsh -NoProfile -File tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report (Get-ChildItem informes -Recurse -Filter *.xml)
 $ErrorActionPreference = 'Stop'
 $prefix = 'ArquitecturaBaseMultitenant.Api.IntegrationTests.'
-[xml]$xml = Get-Content -LiteralPath $Report -Raw
 $seconds = @{}
-foreach ($test in $xml.SelectNodes('//test')) {
+foreach ($test in $Report | ForEach-Object { ([xml](Get-Content -LiteralPath $_ -Raw)).SelectNodes('//test') }) {
     $type = [string]$test.type
     if (-not $type.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
     $name = $type.Substring($prefix.Length)
