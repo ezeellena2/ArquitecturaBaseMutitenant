@@ -275,6 +275,7 @@ public sealed partial class MigrationSqlTests
     /// </summary>
     [Theory]
     [InlineData("""ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders_Code\" UNIQUE (\"Code\");""", "UNIQUE 'AK_Orders_Code'")]
+    [InlineData("""ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders\"\"Code\" UNIQUE (\"Code\");""", "UNIQUE 'AK_Orders\"Code'")]
     [InlineData("""ALTER TABLE tenant.\"Orders\" ADD UNIQUE NULLS NOT DISTINCT (\"Code\") USING INDEX TABLESPACE fast;""", "UNIQUE '<sin nombre>'")]
     [InlineData("""ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Tag\" text, ADD CONSTRAINT pk_orders PRIMARY   KEY (\"Id\");""", "PRIMARY KEY 'pk_orders'")]
     [InlineData("""ALTER TABLE IF EXISTS tenant.\"Orders\" ADD CONSTRAINT \"EX_Orders_Period\" EXCLUDE USING gist (\"Room\" WITH =, \"Period\" WITH &&);""", "EXCLUDE 'EX_Orders_Period'")]
@@ -296,6 +297,7 @@ public sealed partial class MigrationSqlTests
     /// </summary>
     [Theory]
     [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders_Code\" UNIQUE USING INDEX \"IX_Orders_Code\" DEFERRABLE INITIALLY DEFERRED;");""")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders\"\"Code\" UNIQUE USING INDEX \"IX_Orders_Code\" DEFERRABLE INITIALLY DEFERRED;");""")]
     [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD PRIMARY KEY USING INDEX \"IX_Orders_Id\";");""")]
     [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.CreateTable(name: "Lines", schema: "tenant", columns: table => new { Id = table.Column<Guid>() }); migrationBuilder.Sql("ALTER TABLE tenant.\"Lines\" ADD CONSTRAINT \"AK_Lines_Id\" UNIQUE (\"Id\"), ADD COLUMN \"Code\" text UNIQUE;");""")]
     [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Kind\" text DEFAULT 'unique check', ADD COLUMN IF NOT EXISTS \"Note\" varchar(20);");""")]
@@ -2048,12 +2050,13 @@ public sealed partial class MigrationSqlTests
     [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)\s+)?(?:FOREIGN\s+KEY|CHECK)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AddConstraintAction();
 
-    // Una clave que construye su índice (UNIQUE, PRIMARY KEY) o una exclusión, escrita como restricción de tabla.
-    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""[^""]+""|\w+)\s+)?(?<kind>UNIQUE|PRIMARY\s+KEY|EXCLUDE)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // Una clave que construye su índice (UNIQUE, PRIMARY KEY) o una exclusión, escrita como restricción de tabla; su nombre,
+    // como en AddConstraintAction, puede traer comillas escapadas ("AK_Orders""Code").
+    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)\s+)?(?<kind>UNIQUE|PRIMARY\s+KEY|EXCLUDE)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AddKeyAction();
 
     // La clave que se adjunta a un índice que ya existe: USING INDEX justo después de UNIQUE o PRIMARY KEY, sin columnas.
-    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?:""[^""]+""|\w+)\s+)?(?:UNIQUE|PRIMARY\s+KEY)\s+USING\s+INDEX\s+(?!TABLESPACE\b)\S", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?:""(?:[^""]|"""")+""|\w+)\s+)?(?:UNIQUE|PRIMARY\s+KEY)\s+USING\s+INDEX\s+(?!TABLESPACE\b)\S", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AttachKeyUsingIndex();
 
     // ADD [COLUMN]: cualquier ADD que no empiece una restricción de tabla.
