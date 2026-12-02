@@ -335,6 +335,41 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(0, await CountAsync(host.Services, heldIds));
     }
 
+    [Fact]
+    public async Task A_batch_that_fails_releases_the_day_and_another_copy_retries_the_retention_in_the_same_cycle()
+    {
+        // Un día propio para el lugar del ciclo. El primer plan del día falla sin lanzar: la vuelta no terminó y no se queda con el día.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2044, 3, 7, 9, 0, 0, TimeSpan.Zero));
+        var gate = new ConsolidationGate { FailingPlans = 1 };
+        await using var host = WhatsAppPrivacyFixture.Host(factory).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var original = services.Last(descriptor => descriptor.ServiceType == typeof(IWhatsAppMessageRetentionService));
+            services.Remove(original);
+            services.AddScoped<IWhatsAppMessageRetentionService>(provider => new GatedRetentionService(
+                (IWhatsAppMessageRetentionService)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!),
+                provider.GetRequiredService<ITenantContext>(), gate));
+        }));
+        using var first = Worker(host.Services, clock);
+        using var second = Worker(host.Services, clock);
+        try
+        {
+            Assert.True(await first.RunCycleAsync(Ct));
+            Assert.Equal(0, gate.FailingPlans);
+            clock.Advance(TimeSpan.FromHours(2));
+            Assert.True(await second.RunCycleAsync(Ct));
+            Assert.False(await first.RunCycleAsync(Ct));
+        }
+        finally
+        {
+            await first.StopAsync(Ct);
+            await second.StopAsync(Ct);
+        }
+
+        static RetentionWorker Worker(IServiceProvider services, TimeProvider clock) => new(services.GetRequiredService<IServiceScopeFactory>(),
+            services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            services.GetRequiredService<IExclusiveSlots>(), clock, NullLogger<RetentionWorker>.Instance);
+    }
+
     private static async Task<int> CountAsync(IServiceProvider services, Guid[] ids)
     {
         await using var scope = services.CreateAsyncScope();
@@ -358,14 +393,23 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
     {
         public Guid FailingOrganizationId { get; set; }
         public int FailedAttempts { get; set; }
+        public int FailingPlans { get; set; }
     }
 
-    /// <summary>La retención de siempre, salvo que la organización del alcance no puede consolidar.</summary>
+    /// <summary>
+    /// La retención de siempre, salvo que la organización del alcance no puede consolidar, y que los primeros planes devuelven una
+    /// falla (por ejemplo, la base no respondió).
+    /// </summary>
     private sealed class GatedRetentionService(IWhatsAppMessageRetentionService inner, ITenantContext tenant, ConsolidationGate gate)
         : IWhatsAppMessageRetentionService
     {
-        public Task<Result<WhatsAppExpiredMessagesPlan>> PlanExpiredMessagesAsync(IReadOnlyCollection<Guid> excludedIds, CancellationToken ct) =>
-            inner.PlanExpiredMessagesAsync(excludedIds, ct);
+        public Task<Result<WhatsAppExpiredMessagesPlan>> PlanExpiredMessagesAsync(IReadOnlyCollection<Guid> excludedIds, CancellationToken ct)
+        {
+            if (gate.FailingPlans <= 0) return inner.PlanExpiredMessagesAsync(excludedIds, ct);
+            gate.FailingPlans--;
+            return Task.FromResult(Result.Failure<WhatsAppExpiredMessagesPlan>(
+                Error.Failure("Test.WhatsAppRetention.Unavailable", "Simulated failure.")));
+        }
 
         public Task<Result> ConsolidateOrganizationMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct)
         {

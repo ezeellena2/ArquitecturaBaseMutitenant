@@ -16,8 +16,12 @@ public interface IWhatsAppBroadcastRepository
     Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListQueuedAsync(Guid broadcastId, int limit, CancellationToken ct);
     /// <summary>El último destinatario de ese contacto al que le salió una difusión (o que ya respondió) desde esa fecha.</summary>
     Task<WhatsAppBroadcastRecipient?> FindLatestSentAsync(Guid customerId, DateTime sinceUtc, CancellationToken ct);
-    /// <summary>El destinatario asociado a un mensaje del outbox, para anotar el motivo de un fallo informado por webhook.</summary>
-    Task<WhatsAppBroadcastRecipient?> GetByOutboxMessageAsync(Guid outboxMessageId, CancellationToken ct);
+    /// <summary>
+    /// El destinatario asociado a un mensaje del outbox, con su fila bloqueada (<c>FOR UPDATE</c>) hasta el commit, para anotar
+    /// la entrega, la lectura o el fallo que informa Meta. Una respuesta o una baja que se confirma antes se lee confirmada, y
+    /// una que llega después espera a esta: la entrega nunca guarda encima de ellas.
+    /// </summary>
+    Task<WhatsAppBroadcastRecipient?> GetByOutboxMessageForUpdateAsync(Guid outboxMessageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListByOutboxMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
     void Add(WhatsAppBroadcast broadcast);
     void AddRecipients(IEnumerable<WhatsAppBroadcastRecipient> recipients);

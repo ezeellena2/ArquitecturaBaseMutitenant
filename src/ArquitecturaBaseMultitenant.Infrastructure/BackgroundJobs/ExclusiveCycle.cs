@@ -6,8 +6,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// <summary>
 /// El ciclo de un trabajo periódico que corre una vez entre copias (concurrencia, «Varias copias»): la copia que toma el lugar del
 /// ciclo en <see cref="IExclusiveSlots"/> lo corre y lo conserva hasta el ciclo siguiente, así ni otra copia ni ella lo repiten. Lo
-/// suelta si la vuelta falla o la copia se apaga, para que otra lo retome. Sin Redis el lugar es de la copia (ADR 0058): solo lo usa
-/// un trabajo que se puede repetir sin romper nada.
+/// suelta si la vuelta falla (lanza o dice que no terminó) o la copia se apaga, para que otra lo retome. Sin Redis el lugar es de
+/// la copia (ADR 0058): solo lo usa un trabajo que se puede repetir sin romper nada.
 /// </summary>
 internal sealed class ExclusiveCycle(IExclusiveSlots slots, string scope, ulong holderPrefix, TimeSpan period, TimeProvider clock)
 {
@@ -15,12 +15,23 @@ internal sealed class ExclusiveCycle(IExclusiveSlots slots, string scope, ulong 
     private IAsyncDisposable? _slot;
 
     /// <summary>Corre <paramref name="work"/> si esta copia toma el ciclo; false si otra lo tiene o esta ya lo corrió.</summary>
-    internal async Task<bool> TryRunAsync(Func<CancellationToken, Task> work, CancellationToken ct)
+    internal Task<bool> TryRunAsync(Func<CancellationToken, Task> work, CancellationToken ct) =>
+        TryRunAsync(async token =>
+        {
+            await work(token);
+            return true;
+        }, ct);
+
+    /// <summary>
+    /// Igual, para una vuelta que puede terminar sin lanzar y sin completarse (un lote que devolvió una falla): si
+    /// <paramref name="work"/> devuelve false, suelta el ciclo como ante una excepción, y otra copia lo retoma en el mismo ciclo.
+    /// </summary>
+    internal async Task<bool> TryRunAsync(Func<CancellationToken, Task<bool>> work, CancellationToken ct)
     {
         if (!await TryAcquireAsync(ct)) return false;
         try
         {
-            await work(ct);
+            if (!await work(ct)) await ReleaseAsync();
             return true;
         }
         catch

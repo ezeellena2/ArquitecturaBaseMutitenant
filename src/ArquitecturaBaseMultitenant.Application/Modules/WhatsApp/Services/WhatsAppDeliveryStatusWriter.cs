@@ -48,7 +48,9 @@ internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository me
         await messages.LockStreamAsync(statusEvent.PhoneNumberId, statusEvent.Wamid, ct);
         if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } message)
             message.ApplyDelivery(WhatsAppDeliveryStatusPolicy.ToChatStatus(resolvedStatus), statusEvent.Wamid, reason);
-        if (await broadcasts.GetByOutboxMessageAsync(outboxMessageId, ct) is not { } recipient) return;
+        // La respuesta y la baja no toman el lock del mensaje: el destinatario se lee con su fila bloqueada, así una que se
+        // confirmó en el medio no queda debajo de la entrega (el dominio no la pisa) y una posterior espera a esta.
+        if (await broadcasts.GetByOutboxMessageForUpdateAsync(outboxMessageId, ct) is not { } recipient) return;
         if (resolvedStatus == WhatsAppMessageStatus.Failed) recipient.ApplyDeliveryFailure(reason!, occurredAtUtc);
         else recipient.ApplyDelivery(WhatsAppDeliveryStatusPolicy.ToRecipientStatus(resolvedStatus), occurredAtUtc);
     }

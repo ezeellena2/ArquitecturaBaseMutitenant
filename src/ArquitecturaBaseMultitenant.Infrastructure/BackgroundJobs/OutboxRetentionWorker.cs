@@ -29,11 +29,18 @@ internal sealed partial class OutboxRetentionWorker(
         await _cycle.ReleaseAsync();
     }
 
-    internal Task<bool> RunCycleAsync(CancellationToken ct) => _cycle.TryRunAsync(RunOnceAsync, ct);
+    internal Task<bool> RunCycleAsync(CancellationToken ct) => _cycle.TryRunAsync(async token => (await PurgeAsync(token)).Completed, ct);
 
-    internal async Task<int> RunOnceAsync(CancellationToken ct)
+    internal async Task<int> RunOnceAsync(CancellationToken ct) => (await PurgeAsync(ct)).Removed;
+
+    /// <summary>
+    /// La vuelta. No terminó si un lote devolvió una falla: el ciclo se suelta y otra copia la retoma ese día. Las filas retenidas
+    /// a propósito (de una organización que no pudo consolidar, o tomadas por otra transacción) no la dejan sin terminar.
+    /// </summary>
+    private async Task<(int Removed, bool Completed)> PurgeAsync(CancellationToken ct)
     {
         var removed = 0;
+        var completed = true;
         var failedOrganizations = new HashSet<Guid>();
         var retained = new HashSet<Guid>();
         while (!ct.IsCancellationRequested)
@@ -46,6 +53,7 @@ internal sealed partial class OutboxRetentionWorker(
                 if (result.IsFailure)
                 {
                     LogFailed(Logger, result.Error.Code);
+                    completed = false;
                     break;
                 }
                 plan = result.Value;
@@ -63,6 +71,7 @@ internal sealed partial class OutboxRetentionWorker(
             if (purged.IsFailure)
             {
                 LogFailed(Logger, purged.Error.Code);
+                completed = false;
                 break;
             }
             removed += purged.Value.Count;
@@ -70,7 +79,7 @@ internal sealed partial class OutboxRetentionWorker(
             retained.UnionWith(eligibleIds.Except(purged.Value));
         }
         if (removed > 0) LogRemoved(Logger, removed);
-        return removed;
+        return (removed, completed);
     }
 
     /// <summary>Consolida cada organización del lote; las filas de una que falla, o que ya falló en la vuelta, quedan retenidas.</summary>

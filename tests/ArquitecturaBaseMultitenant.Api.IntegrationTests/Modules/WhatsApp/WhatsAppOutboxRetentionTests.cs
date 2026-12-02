@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -15,6 +16,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -373,8 +375,90 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
     [Fact]
     public async Task Delivered_and_read_of_the_same_message_at_once_on_two_copies_leave_it_read()
     {
-        var graph = new FakeGraph();
-        await using var host = WhatsAppAttentionJourney.Host(fixture.Factory, graph);
+        await using var host = WhatsAppAttentionJourney.Host(fixture.Factory, new FakeGraph());
+        var sent = await SendBroadcastAsync(host);
+        var read = sent.Status(WhatsAppMessageStatus.Read, 2);
+        var delivered = sent.Status(WhatsAppMessageStatus.Delivered, 1);
+
+        // Dos copias del procesador anotan «leído» y «entregado» a la vez. «Entregado» carga el mensaje mientras «leído» todavía
+        // no confirmó, y guarda después: sin el lock del mensaje pisaría «leído».
+        var readApplied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deliveredLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readCommitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readCopy = Task.Run(async () =>
+        {
+            await InOrganizationAsync(host, sent.TenantId, async (services, ct) =>
+            {
+                await services.GetRequiredService<WhatsAppDeliveryStatusWriter>().RecordOrganizationAsync(read, ct);
+                readApplied.SetResult();
+                // Sigue cuando la otra copia cargó el mensaje o cuando quedó esperando el lock del mensaje.
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                await Task.WhenAny(deliveredLoaded.Task, WaitForLockAsync(AdvisoryLock, stop.Token));
+                await stop.CancelAsync();
+            });
+            readCommitted.SetResult();
+        }, Ct);
+        await readApplied.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var deliveredCopy = Task.Run(() => InOrganizationAsync(host, sent.TenantId, async (services, ct) =>
+        {
+            await services.GetRequiredService<WhatsAppDeliveryStatusWriter>().RecordOrganizationAsync(delivered, ct);
+            deliveredLoaded.TrySetResult();
+            await readCommitted.Task.WaitAsync(ct);
+        }), Ct);
+        await Task.WhenAll(readCopy, deliveredCopy).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+
+        Assert.Equal((WhatsAppChatMessageStatus.Read, WhatsAppRecipientStatus.Read), await StatusesAsync(host, sent));
+    }
+
+    [Theory]
+    [InlineData(false, WhatsAppRecipientStatus.Replied)]
+    [InlineData(true, WhatsAppRecipientStatus.Unsubscribed)]
+    public async Task A_reply_or_unsubscribe_confirmed_while_a_delivery_is_recorded_is_not_overwritten(bool unsubscribe,
+        WhatsAppRecipientStatus expected)
+    {
+        await using var host = WhatsAppAttentionJourney.Host(fixture.Factory, new FakeGraph());
+        var sent = await SendBroadcastAsync(host);
+        var delivered = sent.Status(WhatsAppMessageStatus.Delivered, 1);
+
+        // Una copia anota «entregado» y, antes de que confirme, otra anota la respuesta o la baja del contacto (la entrada no toma
+        // el lock del mensaje) y confirma. Sin el lock del destinatario, «entregado» guardaría encima de lo ya confirmado.
+        var deliveredLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inboundCommitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deliveryCopy = Task.Run(() => InOrganizationAsync(host, sent.TenantId, async (services, ct) =>
+        {
+            await services.GetRequiredService<WhatsAppDeliveryStatusWriter>().RecordOrganizationAsync(delivered, ct);
+            deliveredLoaded.SetResult();
+            // Sigue cuando la otra copia confirmó o cuando quedó esperando la fila del destinatario.
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            await Task.WhenAny(inboundCommitted.Task, WaitForLockAsync(RowLock, stop.Token));
+            await stop.CancelAsync();
+        }), Ct);
+        await deliveredLoaded.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var inboundCopy = Task.Run(async () =>
+        {
+            await InOrganizationAsync(host, sent.TenantId, async (services, ct) =>
+            {
+                var customer = await services.GetRequiredService<IWhatsAppCustomerRepository>().GetByWaIdForUpdateAsync(sent.CustomerPhone, ct);
+                await services.GetRequiredService<WhatsAppBroadcastRecipientWriter>()
+                    .RecordInboundAsync(customer!, unsubscribe, sent.NowUtc.AddMinutes(1), ct);
+            });
+            inboundCommitted.SetResult();
+        }, Ct);
+        await Task.WhenAll(deliveryCopy, inboundCopy).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+
+        Assert.Equal((WhatsAppChatMessageStatus.Delivered, expected), await StatusesAsync(host, sent));
+    }
+
+    /// <summary>Un mensaje de una difusión que salió por la cola: el chat y el destinatario lo tienen como enviado.</summary>
+    private sealed record SentBroadcast(Guid TenantId, string NumberId, Guid ChannelId, string Wamid, Guid OutboxId, string CustomerPhone,
+        Guid MessageId, Guid RecipientId, DateTime NowUtc)
+    {
+        internal WhatsAppMessage Status(WhatsAppMessageStatus status, int afterSeconds) =>
+            WhatsAppMessage.DeliveryStatus(NumberId, Wamid, OutboxId, ChannelId, status, NowUtc.AddSeconds(afterSeconds), NowUtc);
+    }
+
+    private async Task<SentBroadcast> SendBroadcastAsync(WebApplicationFactory<Program> host)
+    {
         using var client = WhatsAppAttentionJourney.Client(host);
         var (owner, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(fixture.Factory, host, client, Ct);
         var numberId = WhatsAppAttentionJourney.NewNumberId();
@@ -388,13 +472,13 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(outbox);
             return Task.CompletedTask;
         }, Ct);
+        var phone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
         Guid channelId = Guid.Empty, messageId = Guid.Empty, recipientId = Guid.Empty;
-        await InOrganizationAsync(tenantId, async (services, ct) =>
+        await InOrganizationAsync(host, tenantId, async (services, ct) =>
         {
             var db = services.GetRequiredService<ApplicationDbContext>();
             var channel = await db.Set<WhatsAppChannel>().SingleAsync(value => value.PhoneNumberId == numberId, ct);
             channelId = channel.Id;
-            var phone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
             var customer = WhatsAppCustomer.Create(phone, nowUtc);
             var chat = WhatsAppChat.ForCustomer(channel.Id, phone, customer.Id, nowUtc);
             var message = WhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Template, owner.UserId, "Dueña", "Promo", outbox.Id,
@@ -407,60 +491,41 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             (messageId, recipientId) = (message.Id, recipient.Id);
             db.AddRange(customer, chat, message, broadcast, recipient);
         });
-        var read = WhatsAppMessage.DeliveryStatus(numberId, wamid, outbox.Id, channelId, WhatsAppMessageStatus.Read, nowUtc.AddSeconds(2), nowUtc);
-        var delivered = WhatsAppMessage.DeliveryStatus(numberId, wamid, outbox.Id, channelId, WhatsAppMessageStatus.Delivered, nowUtc.AddSeconds(1),
-            nowUtc);
-
-        // Dos copias del procesador anotan «leído» y «entregado» a la vez. «Entregado» carga el mensaje mientras «leído» todavía
-        // no confirmó, y guarda después: sin el lock del mensaje pisaría «leído».
-        var readApplied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var deliveredLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var readCommitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var readCopy = Task.Run(async () =>
-        {
-            await InOrganizationAsync(tenantId, async (services, ct) =>
-            {
-                await services.GetRequiredService<WhatsAppDeliveryStatusWriter>().RecordOrganizationAsync(read, ct);
-                readApplied.SetResult();
-                // Sigue cuando la otra copia cargó el mensaje o cuando quedó esperando el lock del mensaje.
-                using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                await Task.WhenAny(deliveredLoaded.Task, WaitForAdvisoryLockAsync(stop.Token));
-                await stop.CancelAsync();
-            });
-            readCommitted.SetResult();
-        }, Ct);
-        await readApplied.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
-        var deliveredCopy = Task.Run(() => InOrganizationAsync(tenantId, async (services, ct) =>
-        {
-            await services.GetRequiredService<WhatsAppDeliveryStatusWriter>().RecordOrganizationAsync(delivered, ct);
-            deliveredLoaded.TrySetResult();
-            await readCommitted.Task.WaitAsync(ct);
-        }), Ct);
-        await Task.WhenAll(readCopy, deliveredCopy).WaitAsync(TimeSpan.FromSeconds(60), Ct);
-
-        await InOrganizationAsync(tenantId, async (services, ct) =>
-        {
-            var db = services.GetRequiredService<ApplicationDbContext>();
-            var message = await db.Set<WhatsAppChatMessage>().AsNoTracking().SingleAsync(value => value.Id == messageId, ct);
-            var recipient = await db.Set<WhatsAppBroadcastRecipient>().AsNoTracking().SingleAsync(value => value.Id == recipientId, ct);
-            Assert.Equal((WhatsAppChatMessageStatus.Read, WhatsAppRecipientStatus.Read), (message.Status, recipient.Status));
-        });
-
-        async Task InOrganizationAsync(Guid organizationId, Func<IServiceProvider, CancellationToken, Task> work)
-        {
-            await using var scope = host.Services.CreateAsyncScope();
-            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
-            var result = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
-            {
-                await work(scope.ServiceProvider, ct);
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, Ct);
-            Assert.True(result.IsSuccess);
-        }
+        return new SentBroadcast(tenantId, numberId, channelId, wamid, outbox.Id, phone.Value, messageId, recipientId, nowUtc);
     }
 
-    /// <summary>Vuelve cuando una transacción de la base de la prueba queda esperando un lock consultivo, o al cancelarla.</summary>
-    private async Task WaitForAdvisoryLockAsync(CancellationToken ct)
+    private static async Task<(WhatsAppChatMessageStatus Message, WhatsAppRecipientStatus Recipient)> StatusesAsync(
+        WebApplicationFactory<Program> host, SentBroadcast sent)
+    {
+        (WhatsAppChatMessageStatus, WhatsAppRecipientStatus) statuses = default;
+        await InOrganizationAsync(host, sent.TenantId, async (services, ct) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var message = await db.Set<WhatsAppChatMessage>().AsNoTracking().SingleAsync(value => value.Id == sent.MessageId, ct);
+            var recipient = await db.Set<WhatsAppBroadcastRecipient>().AsNoTracking().SingleAsync(value => value.Id == sent.RecipientId, ct);
+            statuses = (message.Status, recipient.Status);
+        });
+        return statuses;
+    }
+
+    private static async Task InOrganizationAsync(WebApplicationFactory<Program> host, Guid organizationId,
+        Func<IServiceProvider, CancellationToken, Task> work)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+        var result = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            await work(scope.ServiceProvider, ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(result.IsSuccess);
+    }
+
+    /// <summary>Lo que espera una transacción: un lock consultivo, o la fila que otra tiene tomada (<c>FOR UPDATE</c>).</summary>
+    private static readonly string[] AdvisoryLock = ["advisory"], RowLock = ["transactionid", "tuple"];
+
+    /// <summary>Vuelve cuando una transacción de la base de la prueba queda esperando uno de esos locks, o al cancelarla.</summary>
+    private async Task WaitForLockAsync(string[] waitEvents, CancellationToken ct)
     {
         try
         {
@@ -469,9 +534,10 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             while (true)
             {
                 await using var command = new NpgsqlCommand("""
-                    SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = @database AND wait_event_type = 'Lock' AND wait_event = 'advisory')
+                    SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = @database AND wait_event_type = 'Lock' AND wait_event = ANY(@events))
                     """, connection);
                 command.Parameters.AddWithValue("database", fixture.Factory.DatabaseName);
+                command.Parameters.AddWithValue("events", waitEvents);
                 if ((bool)(await command.ExecuteScalarAsync(ct))!) return;
                 await Task.Delay(10, ct);
             }
