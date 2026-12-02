@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
@@ -330,6 +331,111 @@ public sealed class BusinessSignupTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, verifyActive.StatusCode);
         Assert.Contains(verifyActive.Headers.GetValues("Set-Cookie"),
             value => value.Contains("Identity.Application", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Google_only_account_enters_business_signup_with_its_contact_email_until_its_managing_membership_ends(
+        bool googleEnabled)
+    {
+        await factory.Services.SeedDatabaseAsync(Ct);
+        await using var host = ManagedGoogleAccount.Host(factory, googleEnabled);
+        Assert.Equal(googleEnabled, host.Services.GetRequiredService<IGoogleAvailability>().IsEnabled);
+        var account = await ManagedGoogleAccount.SeedAsync(factory.Services, "biz-google", Ct);
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+        });
+        var request = new
+        {
+            email = account.Address,
+            acceptedTerms = true,
+            culture = "es-AR",
+            timeZoneId = "America/Argentina/Buenos_Aires",
+        };
+        object Verify(string code) => new
+        {
+            email = account.Address,
+            code,
+            acceptedTerms = true,
+            culture = "es-AR",
+            timeZoneId = "America/Argentina/Buenos_Aires",
+        };
+
+        // Con la membresía activa, el código llega al correo de contacto y abre esa misma cuenta, sin crear otra.
+        using (var requested = await PostAsync(client, "/api/auth/business-signup/code", request))
+            Assert.Equal(HttpStatusCode.Accepted, requested.StatusCode);
+        var code = await PickupCodeReader.ReadAsync(factory.Services, account.Address, Ct);
+        using (var verified = await PostAsync(client, "/api/auth/business-signup/verify", Verify(code)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
+            Assert.Contains(verified.Headers.GetValues("Set-Cookie"),
+                value => value.Contains("Identity.Application", StringComparison.Ordinal));
+            Assert.Equal(account.UserId, SessionCookies.UserId(host.Services, verified));
+        }
+        Assert.Equal(0L, await CountLoginMethodsAsync(account.Address));
+
+        // Un código pedido antes de la baja deja de servir, con el mismo rechazo que un código equivocado.
+        await RecoveryJourney.AgeCodesAsync(factory, account.Address, Ct);
+        using (var requested = await PostAsync(client, "/api/auth/business-signup/code", request))
+            Assert.Equal(HttpStatusCode.Accepted, requested.StatusCode);
+        var earlier = await PickupCodeReader.ReadAsync(factory.Services, account.Address, Ct);
+        await SetMemberActiveAsync(account.TenantId, account.UserId, active: false);
+        using (var rejected = await PostAsync(client, "/api/auth/business-signup/verify", Verify(earlier)))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            Assert.False(rejected.Headers.Contains("Set-Cookie"));
+            using var problem = await rejected.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+            Assert.Equal(LoginCodeErrors.InvalidCode, problem!.RootElement.GetProperty("code").GetString());
+        }
+
+        // Después de la baja, el alta responde igual pero retiene el código: no lo manda al correo revocado.
+        await RecoveryJourney.AgeCodesAsync(factory, account.Address, Ct);
+        var outboxBefore = await CountOutboxAsync(account.Address);
+        using (var withheld = await PostAsync(client, "/api/auth/business-signup/code", request))
+            Assert.Equal(HttpStatusCode.Accepted, withheld.StatusCode);
+        Assert.Equal(outboxBefore, await CountOutboxAsync(account.Address));
+        Assert.Null(await LatestSentAtUtcAsync(account.Address));
+        Assert.Equal(0L, await CountLoginMethodsAsync(account.Address));
+    }
+
+    [Fact]
+    public async Task Business_signup_sends_no_code_when_two_accounts_share_a_verified_google_contact_email()
+    {
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var account = await ManagedGoogleAccount.SeedAsync(factory.Services, "biz-twin", Ct);
+        await ManagedGoogleAccount.AddTwinAsync(factory.Services, account.Address, Ct);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+            HandleCookies = false,
+        });
+
+        // Un correo verificado es de una sola cuenta: con dos, el alta falla sin elegir ninguna y no emite el código.
+        using var requested = await PostAsync(client, "/api/auth/business-signup/code", new
+        {
+            email = account.Address,
+            acceptedTerms = true,
+            culture = "es-AR",
+            timeZoneId = "America/Argentina/Buenos_Aires",
+        });
+        Assert.Equal(HttpStatusCode.InternalServerError, requested.StatusCode);
+        Assert.False(requested.Headers.Contains("Set-Cookie"));
+        Assert.Null(await LatestSentAtUtcAsync(account.Address));
+    }
+
+    private async Task<long> CountLoginMethodsAsync(string value)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM identity.\"LoginMethods\" WHERE \"Value\" = @value";
+        command.Parameters.AddWithValue("value", value);
+        return (long)(await command.ExecuteScalarAsync(Ct) ?? 0L);
     }
 
     private async Task SetMemberActiveAsync(Guid tenantId, Guid userId, bool active)
