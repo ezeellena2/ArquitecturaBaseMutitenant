@@ -20,8 +20,9 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// <item>la parte en transacción, si tiene DDL, empieza con <c>SET LOCAL lock_timeout</c>, también sobre tablas nuevas, y
 /// nada después lo cambia;</item>
 /// <item>un índice sobre una tabla existente va con nombre y con <c>CONCURRENTLY</c>, después de su <c>DROP INDEX
-/// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla; una clave <c>UNIQUE</c> o <c>PRIMARY KEY</c> se le adjunta con
-/// <c>USING INDEX</c>, y ni un <c>EXCLUDE</c> ni una restricción de columna dentro de <c>ADD COLUMN</c> van sobre ella;</item>
+/// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla, y uno que ya existe se reemplaza con otro nombre, nunca
+/// borrándolo primero; una clave <c>UNIQUE</c> o <c>PRIMARY KEY</c> se le adjunta con <c>USING INDEX</c>, y ni un
+/// <c>EXCLUDE</c> ni una restricción de columna dentro de <c>ADD COLUMN</c> van sobre ella;</item>
 /// <item>una FK o un CHECK sobre una tabla existente entra con <c>NOT VALID</c>, en la transacción, y su <c>VALIDATE
 /// CONSTRAINT</c>, suprimido, va en una migración posterior;</item>
 /// <item>lo que el guardia no puede leer es violación (también un comentario SQL o un texto <c>E'…'</c> dentro del string,
@@ -98,6 +99,24 @@ public sealed partial class MigrationSqlTests
             .ToArray();
 
         Assert.Empty(FindSafetyViolations(subject));
+    }
+
+    /// <summary>
+    /// docs/guides/migracion.md, punto 3: un índice que ya existe se reemplaza con otro nombre, y el viejo sale recién después.
+    /// El par <c>DROP INDEX CONCURRENTLY IF EXISTS</c> + <c>CREATE INDEX CONCURRENTLY</c> con el nombre de uno que ya estaba lo
+    /// borra primero: mientras se construye el nuevo no hay ninguno, y si el <c>CREATE</c> se corta queda solo uno inválido
+    /// (KAN-185). Para saber qué índices había, el guardia recorre todas las migraciones, también las anteriores al corte.
+    /// </summary>
+    [Fact]
+    public void Migrations_after_cutoff_replace_an_existing_index_under_another_name()
+    {
+        var all = Directory.EnumerateFiles(MigrationsPath, "*.cs")
+            .Where(path => TimestampedMigration().IsMatch(Path.GetFileName(path)))
+            .Select(path => new MigrationSource(Path.GetFileName(path), File.ReadAllText(path)))
+            .ToArray();
+
+        Assert.Contains(all, source => source.FileName.StartsWith(NonBlockingCutoff, StringComparison.Ordinal));
+        Assert.Empty(FindIndexesReplacedInPlace(all));
     }
 
     [Theory]
@@ -355,6 +374,28 @@ public sealed partial class MigrationSqlTests
         var violations = FindSafetyViolations("20261201000000_UnsafeIndex.cs", MigrationWithUp(upBody));
 
         Assert.Contains(violations, message => message.Contains(expectedFragment, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// PostgreSQL pasa a minúsculas lo que va sin comillas: <c>TENANT."IX_Orders_Tag"</c> es el índice de
+    /// <c>tenant."Orders"</c>, y <c>ALTER TABLE TENANT."Orders"</c> toca la tabla que EF acaba de crear en <c>tenant</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("""migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS TENANT.\"IX_Orders_Tag\";", suppressTransaction: true); migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");", suppressTransaction: true);""")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.CreateTable(name: "Orders", schema: "tenant", columns: table => new { Id = table.Column<Guid>() }); migrationBuilder.Sql("ALTER TABLE TENANT.\"Orders\" ADD CONSTRAINT \"CK_Orders_Total\" CHECK (\"Total\" >= 0);");""")]
+    public void Safety_validator_folds_unquoted_sql_identifiers_to_lower_case_like_postgresql(string upBody) =>
+        Assert.Empty(FindSafetyViolations("20261201000000_FoldedNames.cs", MigrationWithUp(upBody)));
+
+    /// <summary>Entre comillas, el caso cuenta: el <c>DROP</c> de <c>"TENANT"</c> no suelta el índice de <c>tenant</c>.</summary>
+    [Fact]
+    public void Safety_validator_keeps_the_case_of_quoted_sql_identifiers()
+    {
+        var violations = FindSafetyViolations("20261201000000_QuotedSchema.cs", MigrationWithUp("""
+            migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS \"TENANT\".\"IX_Orders_Tag\";", suppressTransaction: true);
+            migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");", suppressTransaction: true);
+            """));
+
+        Assert.Contains(violations, message => message.Contains("previo de 'tenant.IX_Orders_Tag'", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -643,6 +684,153 @@ public sealed partial class MigrationSqlTests
         Assert.Contains(violations, message => message.Contains("no puede leer", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Index_guard_rejects_dropping_an_existing_index_to_build_it_again_with_the_same_name()
+    {
+        var violations = FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_NarrowTag.cs", MigrationWithUp("""
+                migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"IX_Orders_Tag\";", suppressTransaction: true);
+                migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\") WHERE \"Tag\" IS NOT NULL;", suppressTransaction: true);
+                """)),
+        ]);
+
+        Assert.Contains(violations, message => message.Contains("20261201000100_NarrowTag.cs (Up)", StringComparison.Ordinal)
+            && message.Contains("IX_Orders_Tag", StringComparison.Ordinal) && message.Contains("otro nombre", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// El nuevo con otro nombre y el viejo después, como <c>DropOutboxDueAndNarrowOrderingIndex</c>; el <c>Down</c> parte de lo
+    /// que deja su <c>Up</c>, donde el viejo ya no está, y lo vuelve a crear con su par.
+    /// </summary>
+    [Fact]
+    public void Index_guard_accepts_a_replacement_under_another_name_and_its_symmetric_down()
+    {
+        const string narrowTag = """"
+            using Microsoft.EntityFrameworkCore.Migrations;
+
+            public partial class NarrowTag : Migration
+            {
+                protected override void Up(MigrationBuilder migrationBuilder)
+                {
+                    migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_Orders_TagSet";""", suppressTransaction: true);
+                    migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY "IX_Orders_TagSet" ON tenant."Orders" ("Tag") WHERE "Tag" IS NOT NULL;""", suppressTransaction: true);
+                    migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_Orders_Tag";""", suppressTransaction: true);
+                }
+
+                protected override void Down(MigrationBuilder migrationBuilder)
+                {
+                    migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_Orders_Tag";""", suppressTransaction: true);
+                    migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY "IX_Orders_Tag" ON tenant."Orders" ("Tag");""", suppressTransaction: true);
+                    migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_Orders_TagSet";""", suppressTransaction: true);
+                }
+            }
+            """";
+
+        Assert.Empty(FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_NarrowTag.cs", narrowTag),
+        ]));
+    }
+
+    /// <summary>
+    /// PostgreSQL acota el nombre de un índice a su esquema: el par de <c>identity</c> no toca el <c>IX_Orders_Tag</c> de
+    /// <c>tenant</c>, así que crea uno nuevo y no reemplaza nada.
+    /// </summary>
+    [Fact]
+    public void Index_guard_tracks_the_same_index_name_in_another_schema_as_another_index()
+    {
+        Assert.Empty(FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_AddIdentityTag.cs", MigrationWithUp("""
+                migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS identity.\"IX_Orders_Tag\";", suppressTransaction: true);
+                migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON identity.\"Orders\" (\"Tag\");", suppressTransaction: true);
+                """)),
+        ]));
+    }
+
+    /// <summary>Soltar la tabla de otro esquema con el mismo nombre no borra los índices de la de <c>tenant</c>.</summary>
+    [Fact]
+    public void Index_guard_keeps_the_indexes_of_a_same_named_table_in_another_schema_when_one_is_dropped()
+    {
+        var violations = FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_NarrowTag.cs", MigrationWithUp("""
+                migrationBuilder.DropTable(name: "Orders", schema: "identity");
+                migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"IX_Orders_Tag\";", suppressTransaction: true);
+                migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\") WHERE \"Tag\" IS NOT NULL;", suppressTransaction: true);
+                """)),
+        ]);
+
+        Assert.Contains(violations, message => message.Contains("20261201000100_NarrowTag.cs (Up)", StringComparison.Ordinal)
+            && message.Contains("IX_Orders_Tag", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// En el SQL, PostgreSQL pasa a minúsculas lo que va sin comillas y respeta el caso de lo que va entre comillas, donde
+    /// <c>""</c> es una comilla; EF pone entre comillas los nombres de sus operaciones. <c>TENANT."IX_Orders_Tag"</c> es el
+    /// <c>IX_Orders_Tag</c> que EF creó en <c>tenant</c>, y <c>IX_Orders_Tag</c> sin comillas es <c>ix_orders_tag</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(
+        """migrationBuilder.CreateIndex(name: "IX_Orders_Tag", schema: "tenant", table: "Orders", column: "Tag");""",
+        """migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS TENANT.\"IX_Orders_Tag\";", suppressTransaction: true); migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON TENANT.\"Orders\" (\"Tag\") WHERE \"Tag\" IS NOT NULL;", suppressTransaction: true);""",
+        "tenant.IX_Orders_Tag")]
+    [InlineData(
+        """migrationBuilder.CreateIndex(name: "IX_Orders\"Tag", schema: "tenant", table: "Orders", column: "Tag");""",
+        """migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS \"tenant\".\"IX_Orders\"\"Tag\";", suppressTransaction: true); migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders\"\"Tag\" ON Tenant.\"Orders\" (\"Tag\");", suppressTransaction: true);""",
+        "tenant.IX_Orders\"Tag")]
+    [InlineData(
+        """migrationBuilder.Sql("CREATE INDEX IX_Orders_Tag ON tenant.\"Orders\" (\"Tag\");");""",
+        """migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.\"ix_orders_tag\";", suppressTransaction: true); migrationBuilder.Sql("CREATE INDEX CONCURRENTLY Ix_Orders_Tag ON tenant.\"Orders\" (\"Tag\");", suppressTransaction: true);""",
+        "tenant.ix_orders_tag")]
+    public void Index_guard_folds_unquoted_sql_identifiers_to_lower_case_like_postgresql(string existingUp, string replacingUp, string index)
+    {
+        var violations = FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", MigrationWithUp(existingUp)),
+            new MigrationSource("20261201000100_NarrowTag.cs", MigrationWithUp(replacingUp)),
+        ]);
+
+        Assert.Contains(violations, message => message.Contains("20261201000100_NarrowTag.cs (Up)", StringComparison.Ordinal)
+            && message.Contains($"'{index}'", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Entre comillas, el caso cuenta: <c>"TENANT"</c> es otro esquema, y <c>IX_Orders_Tag</c> sin comillas es
+    /// <c>ix_orders_tag</c>, otro índice que el <c>IX_Orders_Tag</c> de EF; ninguno de los dos pares lo reemplaza.
+    /// </summary>
+    [Theory]
+    [InlineData("""migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS \"TENANT\".\"IX_Orders_Tag\";", suppressTransaction: true); migrationBuilder.Sql("CREATE INDEX CONCURRENTLY \"IX_Orders_Tag\" ON \"TENANT\".\"Orders\" (\"Tag\");", suppressTransaction: true);""")]
+    [InlineData("""migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS tenant.IX_Orders_Tag;", suppressTransaction: true); migrationBuilder.Sql("CREATE INDEX CONCURRENTLY IX_Orders_Tag ON tenant.\"Orders\" (\"Tag\");", suppressTransaction: true);""")]
+    public void Index_guard_keeps_the_case_of_quoted_sql_identifiers(string upBody) =>
+        Assert.Empty(FindIndexesReplacedInPlace(
+        [
+            new MigrationSource("20261201000000_AddTag.cs", AddTag),
+            new MigrationSource("20261201000100_AddOtherTag.cs", MigrationWithUp(upBody)),
+        ]));
+
+    private const string AddTag = """
+        using Microsoft.EntityFrameworkCore.Migrations;
+
+        public partial class AddTag : Migration
+        {
+            protected override void Up(MigrationBuilder migrationBuilder)
+            {
+                migrationBuilder.CreateIndex(name: "IX_Orders_Tag", schema: "tenant", table: "Orders", column: "Tag");
+            }
+
+            protected override void Down(MigrationBuilder migrationBuilder)
+            {
+                migrationBuilder.DropIndex(name: "IX_Orders_Tag", schema: "tenant", table: "Orders");
+            }
+        }
+        """;
+
     private static string MigrationWithUp(string upBody, string members = "") => $$"""
         using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -715,6 +903,143 @@ public sealed partial class MigrationSqlTests
         }
 
         return violations;
+    }
+
+    /// <summary>
+    /// Sigue los índices de las migraciones por esquema y nombre, en su orden: los que crean (<c>CreateIndex</c> o
+    /// <c>CREATE INDEX</c>), sueltan (<c>DropIndex</c>, <c>DROP INDEX</c> o la tabla con <c>DropTable</c>) y renombran.
+    /// PostgreSQL acota el nombre de un índice al esquema de su tabla: el mismo nombre en otro esquema es otro índice. Como en
+    /// PostgreSQL, en el SQL lo que va sin comillas cuenta en minúsculas, y lo que va entre comillas, igual que los nombres de
+    /// las operaciones de EF, conserva su caso. En cada
+    /// método de una posterior al corte, un índice que estaba, que el método suelta y después vuelve a crear con el mismo
+    /// nombre, se reemplazó borrándolo primero. El <c>Up</c> parte de lo que dejaron las anteriores, y el <c>Down</c>, de lo
+    /// que deja su <c>Up</c>. Lo que no puede leer no lo sigue: en una posterior al corte, eso ya es violación de
+    /// <c>FindSafetyViolations</c>.
+    /// </summary>
+    internal static IReadOnlyList<string> FindIndexesReplacedInPlace(IEnumerable<MigrationSource> sources)
+    {
+        var violations = new List<string>();
+        var indexes = new Dictionary<string, TableRef>(StringComparer.Ordinal);
+        foreach (var (fileName, source) in sources.OrderBy(item => item.FileName, StringComparer.Ordinal))
+        {
+            var subject = IsSubjectToSafetyRules(fileName);
+            foreach (var migration in MigrationClasses(source))
+            {
+                if (FindMethod(migration, "Up") is not { } up)
+                {
+                    continue;
+                }
+
+                var constants = CollectStringConstants(migration);
+                var afterUp = new Dictionary<string, TableRef>(indexes, StringComparer.Ordinal);
+                var replaced = TrackIndexes(up, constants, afterUp).Select(index => (Method: "Up", Index: index)).ToList();
+                if (FindMethod(migration, "Down") is { } down)
+                {
+                    replaced.AddRange(TrackIndexes(down, constants, new Dictionary<string, TableRef>(afterUp, StringComparer.Ordinal))
+                        .Select(index => (Method: "Down", Index: index)));
+                }
+
+                if (subject)
+                {
+                    violations.AddRange(replaced.Select(item => $"{fileName} ({item.Method}): DROP INDEX y CREATE INDEX de '{item.Index}', que ya existía, lo reemplazan borrándolo primero. El nuevo va con otro nombre, y el viejo sale con DROP INDEX CONCURRENTLY IF EXISTS recién después (migracion.md, punto 3)."));
+                }
+
+                indexes = afterUp;
+            }
+        }
+
+        return violations;
+    }
+
+    /// <summary>
+    /// Aplica a <paramref name="indexes"/> (esquema.índice → tabla) lo que hace el método y devuelve los que reemplazó
+    /// borrándolos primero. Las operaciones de EF llevan el esquema en su posición: <c>CreateIndex(name, table, column,
+    /// schema)</c>, <c>DropIndex(name, table, schema)</c>, <c>RenameIndex(name, newName, table, schema)</c> y
+    /// <c>DropTable(name, schema)</c>.
+    /// </summary>
+    private static List<string> TrackIndexes(
+        MethodDeclarationSyntax method,
+        IReadOnlyDictionary<string, string> classConstants,
+        Dictionary<string, TableRef> indexes)
+    {
+        var constants = MergeLocalConstants(method, classConstants);
+        var builder = method.ParameterList.Parameters.FirstOrDefault()?.Identifier.ValueText ?? "migrationBuilder";
+        var existing = indexes.Keys.ToHashSet(StringComparer.Ordinal);
+        var droppedExisting = new HashSet<string>(StringComparer.Ordinal);
+        var replaced = new List<string>();
+        foreach (var invocation in method.DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Where(call => call.Expression is MemberAccessExpressionSyntax access && IsBuilder(access.Expression, builder)))
+        {
+            switch (MethodName(invocation))
+            {
+                case "CreateIndex" when TryReadStringArg(invocation, constants, 0, "name", out var created)
+                    && TryReadSchema(invocation, constants, 3, out var createdSchema):
+                    Created(NormalizeEfIdentifier(created), new TableRef(createdSchema, NormalizeEfIdentifier(TryReadStringArg(invocation, constants, 1, "table"))));
+                    break;
+                case "DropIndex" when TryReadStringArg(invocation, constants, 0, "name", out var dropped)
+                    && TryReadSchema(invocation, constants, 2, out var droppedSchema):
+                    Dropped(IndexKey(droppedSchema, NormalizeEfIdentifier(dropped)));
+                    break;
+                case "RenameIndex" when TryReadStringArg(invocation, constants, 0, "name", out var oldName)
+                    && TryReadStringArg(invocation, constants, 1, "newName", out var newName)
+                    && TryReadSchema(invocation, constants, 3, out var renamedSchema):
+                    if (indexes.Remove(IndexKey(renamedSchema, NormalizeEfIdentifier(oldName)), out var renamedTable))
+                    {
+                        indexes[IndexKey(renamedSchema, NormalizeEfIdentifier(newName))] = renamedTable;
+                    }
+
+                    break;
+                case "DropTable" when TryReadStringArg(invocation, constants, 0, "name", out var table)
+                    && TryReadSchema(invocation, constants, 1, out var tableSchema):
+                    var droppedTable = new TableRef(tableSchema, NormalizeEfIdentifier(table));
+                    foreach (var index in indexes.Where(pair => pair.Value == droppedTable).Select(pair => pair.Key).ToArray())
+                    {
+                        indexes.Remove(index);
+                    }
+
+                    break;
+                case "Sql" when TryReadStringArg(invocation, constants, 0, "sql", out var sql):
+                    foreach (var statement in SplitStatements(sql))
+                    {
+                        foreach (Match drop in DropIndexSql().Matches(statement))
+                        {
+                            Dropped(SqlIndexKey(drop));
+                        }
+
+                        foreach (Match create in CreateIndexSql().Matches(statement))
+                        {
+                            if (NormalizeSqlIdentifier(create.Groups["idx"].Value) is { Length: > 0 } name)
+                            {
+                                Created(name, SqlTable(create));
+                            }
+                        }
+                    }
+
+                    break;
+            }
+        }
+
+        return replaced;
+
+        void Dropped(string key)
+        {
+            if (indexes.Remove(key) && existing.Contains(key))
+            {
+                droppedExisting.Add(key);
+            }
+        }
+
+        // El índice vive en el esquema de su tabla; el nombre y la tabla llegan normalizados por su camino (EF o SQL).
+        void Created(string name, TableRef table)
+        {
+            var key = IndexKey(table.Schema, name);
+            if (droppedExisting.Contains(key))
+            {
+                replaced.Add(key);
+            }
+
+            indexes[key] = table;
+        }
     }
 
     private static IEnumerable<ClassDeclarationSyntax> MigrationClasses(string source) =>
@@ -1048,7 +1373,7 @@ public sealed partial class MigrationSqlTests
         foreach (Match match in DropIndexSql().Matches(statement))
         {
             var concurrent = match.Groups["conc"].Success;
-            var indexKey = NormalizeIndexKey(match.Groups["schema"].Value, match.Groups["idx"].Value);
+            var indexKey = SqlIndexKey(match);
             if (!concurrent || !suppressed)
             {
                 scan.Violation($"DROP INDEX '{indexKey}' en SQL debe usar DROP INDEX CONCURRENTLY IF EXISTS con suppressTransaction: true.");
@@ -1063,11 +1388,11 @@ public sealed partial class MigrationSqlTests
 
         foreach (Match match in CreateIndexSql().Matches(statement))
         {
-            var table = new TableRef(SqlIdentifier(match.Groups["schema"].Value), SqlIdentifier(match.Groups["table"].Value));
+            var table = SqlTable(match);
             var concurrent = match.Groups["conc"].Success;
-            var indexName = SqlIdentifier(match.Groups["idx"].Value);
+            var indexName = NormalizeSqlIdentifier(match.Groups["idx"].Value);
             var displayName = indexName.Length == 0 ? "<sin nombre>" : indexName;
-            var indexKey = NormalizeIndexKey(match.Groups["schema"].Value, match.Groups["idx"].Value);
+            var indexKey = IndexKey(table.Schema, indexName);
 
             if (concurrent && !suppressed)
             {
@@ -1106,20 +1431,20 @@ public sealed partial class MigrationSqlTests
     {
         foreach (Match head in AlterTableHead().Matches(statement))
         {
-            var table = new TableRef(SqlIdentifier(head.Groups["schema"].Value), SqlIdentifier(head.Groups["table"].Value));
+            var table = SqlTable(head);
             foreach (var action in ReadAlterTableActions(statement, head.Index + head.Length))
             {
                 if (AddConstraintAction().Match(action.Text) is { Success: true } add)
                 {
-                    CheckAddedConstraint(scan, table, SqlIdentifier(add.Groups["cname"].Value), action.Clauses, suppressed);
+                    CheckAddedConstraint(scan, table, NormalizeSqlIdentifier(add.Groups["cname"].Value), action.Clauses, suppressed);
                 }
                 else if (AddKeyAction().Match(action.Text) is { Success: true } key)
                 {
-                    CheckAddedKey(scan, table, SqlIdentifier(key.Groups["cname"].Value), key.Groups["kind"].Value, action.Text, suppressed);
+                    CheckAddedKey(scan, table, NormalizeSqlIdentifier(key.Groups["cname"].Value), key.Groups["kind"].Value, action.Text, suppressed);
                 }
                 else if (ValidateConstraintAction().Match(action.Text) is { Success: true } validate)
                 {
-                    CheckValidatedConstraint(scan, new ConstraintKey(table, SqlIdentifier(validate.Groups["cname"].Value)), suppressed);
+                    CheckValidatedConstraint(scan, new ConstraintKey(table, NormalizeSqlIdentifier(validate.Groups["cname"].Value)), suppressed);
                 }
                 else if (AddColumnAction().IsMatch(action.Text) && ColumnConstraintClause().IsMatch(action.Clauses)
                     && !scan.CreatedTables.Contains(table))
@@ -1270,15 +1595,35 @@ public sealed partial class MigrationSqlTests
             return false;
         }
 
-        var schemaName = string.Empty;
-        if (FindArgument(invocation, schemaPosition, "schema") is { } schema
-            && !TryEvaluateString(schema.Expression, scan.Constants, out schemaName))
+        if (!TryReadSchema(invocation, scan.Constants, schemaPosition, out var schemaName))
         {
             scan.Violation($"el guardia no puede leer el esquema de '{Shorten(invocation.ToString())}': va en un literal o en una constante.");
             return false;
         }
 
-        table = new TableRef(NormalizeIdentifier(schemaName), NormalizeIdentifier(tableName));
+        table = new TableRef(schemaName, NormalizeEfIdentifier(tableName));
+        return true;
+    }
+
+    /// <summary>El esquema de una operación de EF, con nombre o en <paramref name="position"/>: vacío si se omitió.</summary>
+    private static bool TryReadSchema(
+        InvocationExpressionSyntax invocation,
+        IReadOnlyDictionary<string, string> constants,
+        int position,
+        out string schemaName)
+    {
+        schemaName = string.Empty;
+        if (FindArgument(invocation, position, "schema") is not { } argument)
+        {
+            return true;
+        }
+
+        if (!TryEvaluateString(argument.Expression, constants, out var value))
+        {
+            return false;
+        }
+
+        schemaName = NormalizeEfIdentifier(value);
         return true;
     }
 
@@ -1509,28 +1854,41 @@ public sealed partial class MigrationSqlTests
         return line.Length <= 90 ? line : string.Concat(line.AsSpan(0, 90), "…");
     }
 
-    /// <summary>Un nombre de una llamada de EF: EF lo pone entre comillas, así que vale tal cual.</summary>
-    private static string NormalizeIdentifier(string? value) =>
+    /// <summary>
+    /// Un nombre de una operación de EF (<c>CreateIndex(name: ..., schema: ...)</c> y las demás): EF lo pone entre comillas,
+    /// así que PostgreSQL conserva su caso.
+    /// </summary>
+    private static string NormalizeEfIdentifier(string? value) =>
         string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim().Trim('"');
 
     /// <summary>
-    /// Un nombre leído del SQL, como lo lee PostgreSQL: entre comillas vale tal cual y, sin comillas, en minúsculas
-    /// (<c>tenant.IX_Orders_Tag</c> es <c>ix_orders_tag</c>, otro índice que <c>"IX_Orders_Tag"</c>).
+    /// Un identificador del SQL crudo, como lo guarda PostgreSQL: sin comillas va en minúsculas; entre comillas pierde las
+    /// comillas, conserva el caso y cada <c>""</c> es una comilla. El que falta, como el esquema omitido, queda vacío.
     /// </summary>
-    private static string SqlIdentifier(string? value)
+    private static string NormalizeSqlIdentifier(string? value)
     {
-        var trimmed = value?.Trim() ?? string.Empty;
-        return trimmed.Length > 1 && trimmed[0] == '"' && trimmed[^1] == '"'
-            ? trimmed[1..^1]
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = value.Trim();
+        return trimmed.Length >= 2 && trimmed[0] == '"' && trimmed[^1] == '"'
+            ? trimmed[1..^1].Replace("\"\"", "\"", StringComparison.Ordinal)
             : trimmed.ToLowerInvariant();
     }
 
-    private static string NormalizeIndexKey(string schema, string index)
-    {
-        var s = SqlIdentifier(schema);
-        var i = SqlIdentifier(index);
-        return string.IsNullOrEmpty(s) ? i : $"{s}.{i}";
-    }
+    /// <summary>El índice de un <c>DROP INDEX</c> o un <c>CREATE INDEX</c> del SQL, con el esquema que escribió.</summary>
+    private static string SqlIndexKey(Match match) =>
+        IndexKey(NormalizeSqlIdentifier(match.Groups["schema"].Value), NormalizeSqlIdentifier(match.Groups["idx"].Value));
+
+    /// <summary>La tabla de un <c>CREATE INDEX ... ON</c> o un <c>ALTER TABLE</c> del SQL.</summary>
+    private static TableRef SqlTable(Match match) =>
+        new(NormalizeSqlIdentifier(match.Groups["schema"].Value), NormalizeSqlIdentifier(match.Groups["table"].Value));
+
+    /// <summary>La clave de un índice con su esquema y su nombre ya normalizados: el esquema vacío es el de siempre.</summary>
+    private static string IndexKey(string schema, string index) =>
+        string.IsNullOrEmpty(schema) ? index : $"{schema}.{index}";
 
     internal readonly record struct MigrationSource(string FileName, string Source);
 
@@ -1676,18 +2034,18 @@ public sealed partial class MigrationSqlTests
     [GeneratedRegex(@"^(?<num>\d+)(?<unit>ms|s|min)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TimeoutValue();
 
-    [GeneratedRegex(@"\bDROP\s+INDEX\s+(?<conc>CONCURRENTLY\s+)?(?<ifExists>IF\s+EXISTS\s+)?(?:(?<schema>""[^""]+""|\w+)\.)?(?<idx>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bDROP\s+INDEX\s+(?<conc>CONCURRENTLY\s+)?(?<ifExists>IF\s+EXISTS\s+)?(?:(?<schema>""(?:[^""]|"""")+""|\w+)\.)?(?<idx>""(?:[^""]|"""")+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DropIndexSql();
 
     // El nombre es opcional: CREATE INDEX ON tabla (...) también construye un índice, con un nombre que pone PostgreSQL.
-    [GeneratedRegex(@"\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?<conc>CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:(?<idx>""[^""]+""|\w+)\s+)?ON\s+(?:ONLY\s+)?(?:(?<schema>""[^""]+""|\w+)\.)?(?<table>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(?<conc>CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:(?<idx>""(?:[^""]|"""")+""|\w+)\s+)?ON\s+(?:ONLY\s+)?(?:(?<schema>""(?:[^""]|"""")+""|\w+)\.)?(?<table>""(?:[^""]|"""")+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CreateIndexSql();
 
     // La cabeza de un ALTER TABLE, con o sin IF EXISTS; sus acciones las corta ReadAlterTableActions.
-    [GeneratedRegex(@"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:(?<schema>""[^""]+""|\w+)\.)?(?<table>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:(?<schema>""(?:[^""]|"""")+""|\w+)\.)?(?<table>""(?:[^""]|"""")+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AlterTableHead();
 
-    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""[^""]+""|\w+)\s+)?(?:FOREIGN\s+KEY|CHECK)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)\s+)?(?:FOREIGN\s+KEY|CHECK)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AddConstraintAction();
 
     // Una clave que construye su índice (UNIQUE, PRIMARY KEY) o una exclusión, escrita como restricción de tabla.
@@ -1712,6 +2070,6 @@ public sealed partial class MigrationSqlTests
     [GeneratedRegex(@"\bNOT\s+VALID\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NotValidClause();
 
-    [GeneratedRegex(@"^VALIDATE\s+CONSTRAINT\s+(?<cname>""[^""]+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^VALIDATE\s+CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ValidateConstraintAction();
 }

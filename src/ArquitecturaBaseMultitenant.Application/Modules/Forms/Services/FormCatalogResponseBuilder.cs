@@ -34,7 +34,8 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
         ArgumentNullException.ThrowIfNull(catalog);
         var state = (await filters.DecideStatesAsync([catalog], ct))[catalog.Id];
         var reason = state.Reason;
-        var sample = catalog.Filters?.SampleId is { } sampleId ? await filters.FindSampleAsync(catalog.Source, sampleId, ct) : null;
+        // La muestra con las reglas de las listas de ejemplos (KAN-158 y KAN-159): el detalle no muestra más que ellas.
+        var sample = catalog.Filters?.SampleId is { } sampleId ? await filters.FindVisibleSampleAsync(catalog.Source, sampleId, ct) : null;
         string? modifiedBy = null;
         if (catalog.ModifiedBy is { } modifierId) modifiedBy = (await names.FindAsync([modifierId], ct)).GetValueOrDefault(modifierId);
         var canManage = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.CatalogsManage, ct);

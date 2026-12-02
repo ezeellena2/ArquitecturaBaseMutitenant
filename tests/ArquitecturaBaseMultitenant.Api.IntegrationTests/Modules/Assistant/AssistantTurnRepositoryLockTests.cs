@@ -242,7 +242,7 @@ public sealed class AssistantTurnRepositoryLockTests
     {
         public Task<AssistantAttachmentRow?> GetAsync(Guid owner, Access access, Guid conversationId, Guid attachmentId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<AssistantAttachmentRow>> ListAsync(Guid owner, Access access, Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> CountUnboundAsync(Access access, Guid conversationId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<int> CountUnboundAsync(Access access, Guid conversationId, DateTime sinceUtc, CancellationToken ct) => throw new NotSupportedException();
         public Domain.Common.IVersioned Add(Access access, Guid conversationId, string fileName, string mediaType, string storageKey, long length, DateTime nowUtc) => throw new NotSupportedException();
         public Task RemoveAsync(Guid owner, Access access, AssistantAttachmentRow attachment, uint expectedVersion, DateTime nowUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task BindAsync(Guid owner, Access access, Guid conversationId, Guid messageId, IReadOnlyList<Guid> ids, CancellationToken ct) => throw new NotSupportedException();

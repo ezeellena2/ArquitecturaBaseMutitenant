@@ -56,7 +56,11 @@ public sealed partial class ProductionSeedTests
         Assert.Equal(expectedLast, last.GetString());
     }
 
-    [Theory]
+    /// <remarks>
+    /// Cada host arranca con <c>CreateClient()</c>, sincrónico y sin tope: si un host se traba, el tope de la prueba la marca
+    /// fallida en vez de colgar la corrida entera (KAN-35: el CI quedó 6 horas esperando acá).
+    /// </remarks>
+    [Theory(Timeout = 180_000)]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Empty_migrated_database_in_production_seeds_web_settings_and_legal_texts_once(bool separateNames)
@@ -221,7 +225,12 @@ public sealed partial class ProductionSeedTests
         {
             builder.UseEnvironment("Production");
             builder.UseSetting("ConnectionStrings:appdb", runtime);
-            builder.UseSetting("ConnectionStrings:cache", cache + ",password=test-only-redis,ssl=true");
+            // Production exige clave y TLS o red interna declarada (CacheOptionsValidator). El Redis de la corrida no tiene TLS:
+            // pedirlo deja el handshake esperando para siempre (el servidor lee el ClientHello como un comando sin fin de línea),
+            // y el arranque del host quedaba trabado sin tope y colgaba la suite entera. Va como red interna, y la clave con el
+            // usuario default, que en ese Redis no tiene clave (nopass) y la acepta: el host valida y usa Redis de verdad.
+            builder.UseSetting("ConnectionStrings:cache", cache + ",user=default,password=test-only-redis");
+            builder.UseSetting("Cache:AllowInsecureInternalConnection", "true");
             builder.UseSetting("Authentication:Issuer", "https://example.test/");
             builder.UseSetting("Authentication:PlatformRecovery:HashKey",
                 Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));

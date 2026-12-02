@@ -46,7 +46,6 @@ El [panorama vigente](architecture/backend.md) describe la arquitectura; los pen
 
 - **7.** La cadena real de interceptores con auditoría compartida nunca se prueba contra la base
 - **8.** El diff de auditoría enmascara por nombre de propiedad, no por tipo
-- **9.** Los grants de mt_app solo cubren las tablas de E2 y dan DML completo sobre los catálogos globales
 - **13.** Ningún test verifica que las claves de HybridCache salgan de CacheKeys
 - **16.** NoManualFormattingTests sigue sin ver la interpolación sin formato (`$"{monto}"`) ni con alineación
 - **17.** SensitiveToStringLoggingTests da verde con contratos que sí filtran datos en ToString()
@@ -92,6 +91,7 @@ El [panorama vigente](architecture/backend.md) describe la arquitectura; los pen
 - **70.** TaxIdField oculta y da por inválido un tipo fiscal guardado que después se deshabilitó
 - **71.** El halo de foco de los controles no usa --foco-halo, como piden tema.md y accesibilidad.md
 - **72.** renderWithProviders usa un QueryClient sin el manejo global de errores de producción
+- **74.** `mt_app` conserva `INSERT` y `UPDATE` sobre los once catálogos globales de `platform` (KAN-23 le sacó solo el `DELETE`), porque el seed de arranque (`ReferenceDataSeeder`) los sincroniza con ese rol (ADR 0052). Cerrarlo pide sembrar con `mt_owner` en el job del bundle y que el seed de arranque solo verifique. Dónde: `RestrictRuntimeReferenceAndAuditPrivileges`, `RuntimeRoleTableGrantsTests`.
 
 ## Queda afuera de la segunda parte de la base
 

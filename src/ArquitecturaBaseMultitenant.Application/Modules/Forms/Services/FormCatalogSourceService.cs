@@ -73,7 +73,7 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         return OperationLog.RunAsync(logger, clock, "ListFormCatalogSampleMembers", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var canReadUsers = await HasPermissionAsync(Permissions.Users.Read, cancellationToken);
+            var canReadUsers = await filters.CanReadMemberDetailsAsync(cancellationToken);
             var page = await members.ListSamplesAsync(request, cancellationToken);
             return Result.Success(page.Map(row => new FormCatalogSampleMemberRow(row.MemberId, row.Name,
                 canReadUsers ? [.. row.Companies.Take(FormCatalogLimits.MaxSampleMemberNames)] : [],
@@ -106,7 +106,7 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
             if (source == FormCatalogSource.Contacts && await contacts.IsRestrictedForCurrentUserAsync(cancellationToken))
                 return new FormCatalogPreviewResponse([], 0, false, FormCatalogSourceRestrictions.CustomersPermissionRequired);
             if (source == FormCatalogSource.Members
-                && !await HasPermissionAsync(Permissions.Users.Read, cancellationToken)
+                && !await filters.CanReadMemberDetailsAsync(cancellationToken)
                 && !await HasPermissionAsync(Permissions.Forms.CatalogsManage, cancellationToken))
             {
                 return new FormCatalogPreviewResponse([], 0, false, FormCatalogSourceRestrictions.MembersPreviewPermissionRequired);
