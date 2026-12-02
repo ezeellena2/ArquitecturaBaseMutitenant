@@ -434,6 +434,35 @@ public sealed class GoogleEndpointJourneyTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, googleMe.StatusCode);
         using var googleMeJson = await googleMe.Content.ReadFromJsonAsync<JsonDocument>(Ct);
         Assert.Equal("platform", googleMeJson!.RootElement.GetProperty("access").GetString());
+
+        // 5) Si otro operador le quita el acceso, la cuenta pasa a ser como cualquier otra y la organización administra
+        // su correo y su Google del dominio.
+        using var managerClient = Client(host);
+        var manager = await AccountJourney.RegisterAsync(host, managerClient, Ct);
+        await PlatformOperators.GrantAsync(host.Services, manager.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(managerClient, "platform", Ct);
+        using var detail = await managerClient.GetAsync($"/api/platform/accounts/{op.UserId:D}", Ct);
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        using var detailJson = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(Ct));
+        using var removal = new HttpRequestMessage(HttpMethod.Delete, $"/api/platform/accounts/{op.UserId:D}/operator")
+        {
+            Content = JsonContent.Create(new
+            {
+                version = detailJson.RootElement.GetProperty("operatorVersion").GetUInt32(),
+                reason = "Dejó el equipo",
+            }),
+        };
+        removal.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var removed = await managerClient.SendAsync(removal, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        await using (var removedScope = host.Services.CreateAsyncScope())
+        {
+            var db = removedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var managedBy = await db.LoginMethods.AsNoTracking().Where(row => row.UserId == op.UserId)
+                .Select(row => row.ManagedByTenantId).ToListAsync(Ct);
+            Assert.Equal(2, managedBy.Count);
+            Assert.All(managedBy, value => Assert.Equal(tenantId, value));
+        }
     }
 
     [Theory]
