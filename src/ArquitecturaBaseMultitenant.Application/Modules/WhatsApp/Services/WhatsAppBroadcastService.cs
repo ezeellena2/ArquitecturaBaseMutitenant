@@ -78,7 +78,7 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
             var audience = await AudienceAsync(request.TemplateId!.Value, request.Tag, cancellationToken);
             if (audience.IsFailure) return audience.Error;
             var estimate = await costs.EstimateAsync([.. audience.Value.Members.Select(member => member.WaId)], WhatsAppTemplateCategory.Marketing, cancellationToken);
-            return new WhatsAppBroadcastEstimateResponse(audience.Value.Members.Count, estimate.Cost, estimate.Country);
+            return new WhatsAppBroadcastEstimateResponse(audience.Value.Members.Count, estimate.Cost, estimate.Country, estimate.IsApproximate);
         });
 
     public Task<Result<WhatsAppBroadcastResponse>> CreateAsync(CreateWhatsAppBroadcastRequest request, CancellationToken cancellationToken) =>
@@ -93,6 +93,8 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
             var variables = request.Variables?.Select(value => value.Trim()).ToList() ?? [];
             if (variables.Count != template.Variables.Count) return FieldErrors.Validation("variables", WhatsAppTexts.Get("WhatsApp.Validation.VariablesInvalid"));
             var estimate = await costs.EstimateAsync([.. members.Select(member => member.WaId)], WhatsAppTemplateCategory.Marketing, cancellationToken);
+            if (estimate.Cost is null)
+                return WhatsAppErrors.RatesUnavailable;
             var broadcast = WhatsAppBroadcast.Create(request.Name!, template.Id, template.Name, variables, request.Audience.Kind!.Value, request.Audience.Tag,
                 request.ScheduledAtUtc, members.Count, estimate.Cost);
             var saved = await unitOfWork.ExecuteInTransactionAsync(ct =>

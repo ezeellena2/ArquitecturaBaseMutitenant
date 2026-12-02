@@ -787,6 +787,73 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal((1, 1), (meta.Count(ana, "promo_reanudada"), meta.Count(beto, "promo_reanudada")));
     }
 
+    [Fact]
+    public async Task Estimate_marks_approximate_mixed_country_rates_and_missing_rates_never_500()
+    {
+        // KAN-125: mayoría con tarifa propia + minoría sin tarifa marca isApproximate = true; sin ninguna tarifa devuelve
+        // estimado nulo (200) y crear la difusión responde 409 controlado sin guardar nada.
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph(), templates: new FakeTemplates());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory: isolated, host: host, client: owner, ct: Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var wabaId = "waba-" + phoneNumberId;
+        var promo = await TemplateAsync(owner, "Promo mixta", "Marketing", "Hola {{1}}, promo.");
+        await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, wabaId, "message_template_status_update",
+            new { @event = "APPROVED", message_template_id = 91L, message_template_name = "promo_mixta", message_template_language = "es_AR", reason = "NONE" });
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (ar1, ar2) = (WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        var uy = "+59899001122";
+        foreach (var phone in new[] { ar1, ar2 })
+        {
+            await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, phone, "Hola", Ct);
+            await ConsentAsync(owner, phone, "Accepted", ["ar"]);
+        }
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, uy, "Hola desde UY", Ct);
+        await ConsentAsync(owner, uy, "Accepted", ["uy"]);
+
+        var exact = await JsonAsync(owner.GetAsync($"/api/organization/whatsapp/broadcasts/estimate?templateId={promo}&kind=Tag&tag=ar", Ct));
+        Assert.Equal((2, "AR", false), (exact.GetProperty("recipients").GetInt32(), exact.GetProperty("country").GetString(), exact.GetProperty("isApproximate").GetBoolean()));
+        Assert.Equal((0.12m, "USD"), Money(exact.GetProperty("estimatedCost")));
+
+        var mixed = await JsonAsync(owner.GetAsync($"/api/organization/whatsapp/broadcasts/estimate?templateId={promo}&kind=AllAccepting", Ct));
+        Assert.Equal((3, "AR", true), (mixed.GetProperty("recipients").GetInt32(), mixed.GetProperty("country").GetString(), mixed.GetProperty("isApproximate").GetBoolean()));
+        Assert.Equal((0.19m, "USD"), Money(mixed.GetProperty("estimatedCost")));
+
+        await using (var admin = new NpgsqlConnection(isolated.AdminConnectionString))
+        {
+            await admin.OpenAsync(Ct);
+            await using var wipe = new NpgsqlCommand("""DELETE FROM platform."WhatsAppRates";""", admin);
+            await wipe.ExecuteNonQueryAsync(Ct);
+        }
+
+        var options = await JsonAsync(owner.GetAsync("/api/organization/whatsapp/broadcasts/template-options", Ct));
+        var option = Assert.Single(options.GetProperty("items").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, option.GetProperty("estimatedCost").ValueKind);
+        Assert.False(option.GetProperty("isApproximate").GetBoolean());
+
+        var noRatesEstimate = await JsonAsync(owner.GetAsync($"/api/organization/whatsapp/broadcasts/estimate?templateId={promo}&kind=AllAccepting", Ct));
+        Assert.Equal(3, noRatesEstimate.GetProperty("recipients").GetInt32());
+        Assert.Equal(JsonValueKind.Null, noRatesEstimate.GetProperty("estimatedCost").ValueKind);
+        Assert.Equal(JsonValueKind.Null, noRatesEstimate.GetProperty("country").ValueKind);
+        Assert.False(noRatesEstimate.GetProperty("isApproximate").GetBoolean());
+
+        await ProblemAsync(WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/broadcasts", new
+        {
+            name = "Sin tarifas",
+            templateId = promo,
+            variables = new[] { "20%" },
+            audience = new { kind = "AllAccepting" },
+        }, Ct), HttpStatusCode.Conflict, WhatsAppErrors.RatesUnavailableCode);
+
+        var list = await JsonAsync(owner.GetAsync("/api/organization/whatsapp/broadcasts", Ct));
+        Assert.Empty(list.GetProperty("broadcasts").GetProperty("items").EnumerateArray());
+    }
+
     private static async Task<Guid> StageDueBroadcastAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient anonymous,
         string templateName, string metaName, params string[] phones)
     {

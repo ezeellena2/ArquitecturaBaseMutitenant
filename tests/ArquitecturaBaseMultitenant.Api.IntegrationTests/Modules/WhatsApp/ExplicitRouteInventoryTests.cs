@@ -58,6 +58,7 @@ public sealed partial class ExplicitRouteInventoryTests
             "GET /api/me/whatsapp/conversations/{id:guid}",
             "DELETE /api/me/whatsapp/conversations/{id:guid}/link",
             "GET /api/organization/whatsapp/untaken",
+            "GET /api/platform/whatsapp/untaken",
         ]);
         foreach (var prefix in new[] { "/api/organization/whatsapp/teams", "/api/platform/whatsapp/teams" })
             routes.AddRange(

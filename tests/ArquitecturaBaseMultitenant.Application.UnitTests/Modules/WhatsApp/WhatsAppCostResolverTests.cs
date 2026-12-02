@@ -23,6 +23,7 @@ public sealed class WhatsAppCostResolverTests
         // Antes, el número de Uruguay (sin tarifa) sumaba cero aunque contaba como destinatario.
         Assert.Equal(new Money(0.19m, Usd), estimate.Cost);
         Assert.Equal("AR", estimate.Country);
+        Assert.True(estimate.IsApproximate);
     }
 
     [Fact]
@@ -31,6 +32,7 @@ public sealed class WhatsAppCostResolverTests
         var rates = new Rates(("AR", new Money(0.0618m, Usd)), ("UY", new Money(0.5m, Eur)));
         var estimate = await Resolver(rates).EstimateAsync(["+5493415550001", "+59899000001"], WhatsAppTemplateCategory.Marketing, CancellationToken.None);
         Assert.Equal(new Money(0.12m, Usd), estimate.Cost);
+        Assert.True(estimate.IsApproximate);
     }
 
     [Fact]
@@ -40,6 +42,17 @@ public sealed class WhatsAppCostResolverTests
         var estimate = await Resolver(rates).EstimateAsync(["+5493415550001", "+59899000001", "+59899000002"], WhatsAppTemplateCategory.Marketing, CancellationToken.None);
         Assert.Equal(new Money(0.26m, Usd), estimate.Cost);
         Assert.Equal("UY", estimate.Country);
+        Assert.False(estimate.IsApproximate);
+    }
+
+    [Fact]
+    public async Task An_unknown_phone_country_marks_the_estimate_as_approximate()
+    {
+        var rates = new Rates(("AR", new Money(0.0618m, Usd)));
+        var estimate = await Resolver(rates).EstimateAsync(["+5493415550001", "+14155550101"], WhatsAppTemplateCategory.Marketing, CancellationToken.None);
+        Assert.Equal(new Money(0.12m, Usd), estimate.Cost);
+        Assert.Equal("AR", estimate.Country);
+        Assert.True(estimate.IsApproximate);
     }
 
     [Fact]
@@ -50,11 +63,15 @@ public sealed class WhatsAppCostResolverTests
         var resolver = Resolver(rates, new WhatsAppPlatformSettingsRow(["AD", "AR"], 90, 3650, 1));
 
         var estimate = await resolver.EstimateAsync(["+59899000001"], WhatsAppTemplateCategory.Marketing, ct);
+        var exact = await resolver.EstimateAsync(["+5493415550001"], WhatsAppTemplateCategory.Marketing, ct);
         var unit = await resolver.UnitAsync(null, WhatsAppTemplateCategory.Marketing, ct);
 
         Assert.Equal(new Money(0.06m, Usd), estimate.Cost);
         Assert.Equal("UY", estimate.Country);
-        Assert.Equal(new Money(0.06m, Usd), unit);
+        Assert.True(estimate.IsApproximate);
+        Assert.False(exact.IsApproximate);
+        Assert.Equal(new Money(0.06m, Usd), unit.Cost);
+        Assert.False(unit.IsApproximate);
     }
 
     [Fact]
@@ -67,12 +84,39 @@ public sealed class WhatsAppCostResolverTests
         var estimate = await resolver.EstimateAsync(["+59899000001"], WhatsAppTemplateCategory.Marketing, ct);
         var empty = await resolver.EstimateAsync([], WhatsAppTemplateCategory.Marketing, ct);
         var unit = await resolver.UnitAsync(null, WhatsAppTemplateCategory.Marketing, ct);
+        var unitByNumber = await resolver.UnitAsync("+5493415550001", WhatsAppTemplateCategory.Marketing, ct);
 
         Assert.Equal(new Money(0.06m, Usd), estimate.Cost);
         Assert.Equal("UY", estimate.Country);
+        Assert.True(estimate.IsApproximate);
         Assert.Equal(new Money(0m, Usd), empty.Cost);
         Assert.Equal("AR", empty.Country);
-        Assert.Equal(new Money(0.06m, Usd), unit);
+        Assert.True(empty.IsApproximate);
+        Assert.Equal(new Money(0.06m, Usd), unit.Cost);
+        Assert.True(unit.IsApproximate);
+        Assert.True(unitByNumber.IsApproximate);
+    }
+
+    [Fact]
+    public async Task When_no_rates_exist_at_all_returns_null_cost_without_throwing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var emptyRates = new Rates();
+        foreach (var platform in new[] { new WhatsAppPlatformSettingsRow([], 90, 3650, 1), new WhatsAppPlatformSettingsRow(["AR"], 90, 3650, 1) })
+        {
+            var resolver = Resolver(emptyRates, platform);
+            var estimate = await resolver.EstimateAsync(["+5493415550001"], WhatsAppTemplateCategory.Marketing, ct);
+            var unitFallback = await resolver.UnitAsync(null, WhatsAppTemplateCategory.Marketing, ct);
+            var unitByNumber = await resolver.UnitAsync("+5493415550001", WhatsAppTemplateCategory.Marketing, ct);
+
+            Assert.Null(estimate.Cost);
+            Assert.Null(estimate.Country);
+            Assert.False(estimate.IsApproximate);
+            Assert.Null(unitFallback.Cost);
+            Assert.False(unitFallback.IsApproximate);
+            Assert.Null(unitByNumber.Cost);
+            Assert.False(unitByNumber.IsApproximate);
+        }
     }
 
     private static WhatsAppCostResolver Resolver(Rates rates) =>

@@ -333,6 +333,9 @@
   <data name="WhatsApp.Broadcast.NotPaused" xml:space="preserve">
     <value>Only paused broadcasts can be resumed.</value>
   </data>
+  <data name="WhatsApp.Rates.Unavailable" xml:space="preserve">
+    <value>There are no active WhatsApp rates to calculate the broadcast cost.</value>
+  </data>
   <data name="WhatsApp.Import.InvalidFile" xml:space="preserve">
     <value>Upload an .xlsx or .csv file like the sample.</value>
   </data>

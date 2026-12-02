@@ -131,4 +131,53 @@ public sealed class PlatformWhatsAppUncertainReviewTests(ApiFactory factory) : I
         await AccountJourney.AuthorizeAsync(client, "platform", Ct);
         return client;
     }
+
+    [Fact]
+    public async Task Untaken_endpoint_requires_attend_permission_and_tracks_open_platform_inquiries()
+    {
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), settings: new Dictionary<string, string>
+        {
+            ["WhatsApp:PhoneNumberId"] = phoneNumberId,
+            ["WhatsApp:AccessToken"] = "configured-token",
+        });
+        using var manager = await OperatorAsync(host, "Ana Gómez", PlatformPermissions.WhatsApp.Manage, PlatformPermissions.WhatsApp.Attend);
+        using var attendant = await OperatorAsync(host, "Beto Paz", PlatformPermissions.WhatsApp.Attend);
+        using var managerOnly = await OperatorAsync(host, "Caro Ruiz", PlatformPermissions.WhatsApp.Manage);
+        var number = (await JsonAsync(manager.GetAsync($"{Platform}/number", Ct))).GetProperty("number");
+        using (var on = await manager.PutAsJsonAsync($"{Platform}/number",
+            new { consultationsEnabled = true, version = number.GetProperty("version").GetUInt32() }, Ct))
+            Assert.Equal(HttpStatusCode.OK, on.StatusCode);
+
+        using (var forbidden = await managerOnly.GetAsync($"{Platform}/untaken", Ct))
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var baseline = (await JsonAsync(attendant.GetAsync($"{Platform}/untaken", Ct))).GetProperty("untaken").GetInt32();
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (firstPhone, secondPhone) = (WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, firstPhone, "Consulta uno", Ct);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, secondPhone, "Consulta dos", Ct);
+
+        Assert.Equal(baseline + 2, (await JsonAsync(attendant.GetAsync($"{Platform}/untaken", Ct))).GetProperty("untaken").GetInt32());
+
+        var list = await JsonAsync(attendant.GetAsync($"{Platform}/conversations", Ct));
+        var firstChat = Consultation(list, firstPhone);
+
+        var takenRow = await JsonAsync(attendant.PostAsync($"{Platform}/conversations/{firstChat}/take", null, Ct));
+        Assert.Equal(baseline + 1, (await JsonAsync(attendant.GetAsync($"{Platform}/untaken", Ct))).GetProperty("untaken").GetInt32());
+
+        // Transferir a un equipo (sin asignar persona) deja nuevamente la consulta «Sin tomar».
+        var memberIds = (await JsonAsync(manager.GetAsync($"{Platform}/teams/member-options", Ct)))
+            .GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ToArray();
+        using var createdTeam = await WhatsAppAttentionJourney.PostAsync(manager, $"{Platform}/teams",
+            new { name = "Mesa untaken " + Guid.NewGuid().ToString("N")[..6], memberIds }, Ct);
+        Assert.Equal(HttpStatusCode.Created, createdTeam.StatusCode);
+        var teamId = (await WhatsAppAttentionJourney.JsonAsync(createdTeam, Ct)).GetProperty("id").GetGuid();
+
+        using var untake = await WhatsAppAttentionJourney.PostAsync(attendant, $"{Platform}/conversations/{firstChat}/transfer",
+            new { teamId, version = takenRow.GetProperty("version").GetUInt32() }, Ct);
+        Assert.Equal(HttpStatusCode.OK, untake.StatusCode);
+        Assert.Equal(baseline + 2, (await JsonAsync(attendant.GetAsync($"{Platform}/untaken", Ct))).GetProperty("untaken").GetInt32());
+    }
 }

@@ -301,6 +301,144 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
         Assert.False(context.Database.HasPendingModelChanges());
     }
 
+    [Fact]
+    public async Task Platform_untaken_index_goes_up_and_down_recovers_and_is_used_by_platform_untaken_count_without_messages_join()
+    {
+        const string previousPlatformMigration = "20261202125354_AddWhatsAppChannelHealthAndBroadcastPause";
+        const string currentPlatformMigration = "20261202202222_PlatformWhatsAppUntakenIndex";
+        const string platformUntakenIndex = "IX_PlatformWhatsAppChats_Untaken";
+
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+
+        // 1. Subida, bajada y recuperación tras corte dejando índice inválido para IX_PlatformWhatsAppChats_Untaken.
+        var dbOptions = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        dbOptions.UseOpenIddict<Guid>();
+        await using (var migrationContext = new ApplicationDbContext(dbOptions.Options, new TenantContext()))
+        {
+            var migrator = migrationContext.GetService<IMigrator>();
+            var initialIndexes = await IndexesOfAsync(isolated, "platform.\"PlatformWhatsAppChats\"", Ct);
+            Assert.Contains(platformUntakenIndex, initialIndexes.Keys);
+
+            await migrator.MigrateAsync(previousPlatformMigration, Ct);
+            var downIndexes = await IndexesOfAsync(isolated, "platform.\"PlatformWhatsAppChats\"", Ct);
+            Assert.DoesNotContain(platformUntakenIndex, downIndexes.Keys);
+
+            await using (var superuser = new NpgsqlConnection(
+                new NpgsqlConnectionStringBuilder(isolated.BootstrapConnectionString) { Database = isolated.DatabaseName }.ConnectionString))
+            {
+                await superuser.OpenAsync(Ct);
+                await using var cut = new NpgsqlCommand($"""
+                    CREATE INDEX "{platformUntakenIndex}" ON platform."PlatformWhatsAppChats" ("LastMessageAtUtc", "Id")
+                        WHERE "AssigneeUserId" IS NULL;
+                    UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'platform."{platformUntakenIndex}"'::regclass;
+                    """, superuser);
+                await cut.ExecuteNonQueryAsync(Ct);
+            }
+
+            Assert.DoesNotContain(currentPlatformMigration, await migrationContext.Database.GetAppliedMigrationsAsync(Ct));
+            await migrator.MigrateAsync(cancellationToken: Ct);
+
+            Assert.Equal(initialIndexes, await IndexesOfAsync(isolated, "platform.\"PlatformWhatsAppChats\"", Ct));
+            Assert.False(migrationContext.Database.HasPendingModelChanges());
+        }
+
+        // 2. Plan de ejecución de CountAsync(null, untaken: true) y consulta del hilo sin JOIN a identity."WhatsAppMessages".
+        var capture = new SqlCaptureInterceptor();
+        using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var operatorAccount = await AccountJourney.RegisterAsync(host, client, Ct);
+
+        Guid channelId;
+        var untakenChatId = new Guid("00000040-0000-0000-0000-000000000001");
+        using (var setup = host.Services.CreateScope())
+        {
+            var services = setup.ServiceProvider;
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+                var channel = WhatsAppChannel.Connect(
+                    null, null, "15550007777", "waba-platform-idx", PhoneNumber.Create("+5491155557777").Value, "Plataforma",
+                    coexistence: false, hasPayment: true, WhatsAppChannelSource.Signup, "America/Argentina/Buenos_Aires", now);
+                channel.ProtectSecrets([1, 2, 3], null);
+                db.Add(channel);
+                services.GetRequiredService<ISecurityEventRepository>()
+                    .Add(SecurityEvent.ForPlatformSettings(AuditActorKind.System, Guid.Empty, "WhatsApp platform index fixture", now));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+
+            channelId = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().AsNoTracking()
+                .Where(channel => channel.PhoneNumberId == "15550007777")
+                .Select(channel => channel.Id).SingleAsync(Ct);
+        }
+
+        await using (var admin = new NpgsqlConnection(isolated.AdminConnectionString))
+        {
+            await admin.OpenAsync(Ct);
+            await using var seed = new NpgsqlCommand("""
+                INSERT INTO platform."PlatformWhatsAppChats"
+                    ("Id", "ChannelId", "WaId", "AssigneeUserId", "StartedAtUtc", "LastMessageAtUtc", "AwaitingReply")
+                SELECT
+                    ('00000040-0000-0000-0000-' || lpad(series::text, 12, '0'))::uuid,
+                    @channel,
+                    '+54911' || lpad(series::text, 8, '0'),
+                    CASE WHEN series <= 20 THEN NULL ELSE @assignee END,
+                    TIMESTAMPTZ '2026-01-01T00:00:00Z' + make_interval(secs => series),
+                    TIMESTAMPTZ '2026-01-02T00:00:00Z' + make_interval(secs => series),
+                    true
+                FROM generate_series(1, 2000) AS series;
+                """, admin);
+            seed.Parameters.AddWithValue("channel", channelId);
+            seed.Parameters.AddWithValue("assignee", operatorAccount.UserId);
+            await seed.ExecuteNonQueryAsync(Ct);
+
+            await using var vacuum = new NpgsqlCommand("""VACUUM ANALYZE platform."PlatformWhatsAppChats";""", admin);
+            await vacuum.ExecuteNonQueryAsync(Ct);
+        }
+
+        using (var msgSetup = host.Services.CreateScope())
+        {
+            var services = msgSetup.ServiceProvider;
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+                db.Add(PlatformWhatsAppChatMessage.Inbound(untakenChatId, "wamid.plat.idx.1", "Hola plataforma", null, now));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        List<CapturedSql> untakenCountReads;
+        List<CapturedSql> threadMessageReads;
+        List<CapturedSql> acceptedMessageJoins;
+        using (var scope = host.Services.CreateScope())
+        {
+            var conversations = scope.ServiceProvider.GetRequiredService<IWhatsAppConversationReader>();
+            capture.Watch(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+
+            var untakenCount = await conversations.CountAsync(null, untaken: true, Ct);
+            Assert.Equal(20, untakenCount);
+            untakenCountReads = capture.TakeSelects("PlatformWhatsAppChats");
+
+            var messages = await conversations.ListMessagesAsync(null, untakenChatId,
+                new WhatsAppConversationListRequest { Page = 1, PageSize = 20 }, Ct);
+            Assert.Single(messages.Items);
+            threadMessageReads = capture.TakeSelects("PlatformWhatsAppChatMessages");
+            acceptedMessageJoins = capture.TakeSelects("WhatsAppMessages");
+        }
+
+        Assert.Empty(acceptedMessageJoins);
+        Assert.NotEmpty(threadMessageReads);
+        Assert.All(threadMessageReads, query => Assert.DoesNotContain("WhatsAppMessages", query.Sql, StringComparison.Ordinal));
+
+        await using var runtime = new NpgsqlConnection(isolated.RuntimeConnectionString);
+        await runtime.OpenAsync(Ct);
+        foreach (var query in untakenCountReads)
+            await AssertPlanUsesIndexAsync(runtime, query, "PlatformWhatsAppChats", platformUntakenIndex, "platform.untaken_count");
+    }
+
     private static async Task SeedVolumeDataAsync(
         NpgsqlConnection admin,
         Guid tenantId,

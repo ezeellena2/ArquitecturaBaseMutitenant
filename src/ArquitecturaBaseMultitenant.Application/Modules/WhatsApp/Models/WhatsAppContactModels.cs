@@ -144,8 +144,8 @@ public sealed record WhatsAppBroadcastDetailRequest : PagedRequest
 
 public sealed record WhatsAppBroadcastEstimateRequest(Guid? TemplateId, WhatsAppAudienceKind? Kind, string? Tag);
 
-/// <summary>Cuántos reciben y cuánto cuesta, con el país (ISO 3166) de las tarifas usadas.</summary>
-public sealed record WhatsAppBroadcastEstimateResponse(int Recipients, Money EstimatedCost, string Country);
+/// <summary>Cuántos reciben y cuánto cuesta, con el país (ISO 3166) de las tarifas usadas; null si no hay tarifas vigentes.</summary>
+public sealed record WhatsAppBroadcastEstimateResponse(int Recipients, Money? EstimatedCost, string? Country, bool IsApproximate);
 
 public sealed record CreateWhatsAppBroadcastRequest(string? Name, Guid? TemplateId, IReadOnlyList<string>? Variables, WhatsAppAudienceInput? Audience,
     DateTime? ScheduledAtUtc);

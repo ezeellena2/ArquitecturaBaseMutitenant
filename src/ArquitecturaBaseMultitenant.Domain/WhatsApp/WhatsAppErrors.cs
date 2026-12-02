@@ -41,6 +41,7 @@ public static class WhatsAppErrors
     public const string BroadcastNotCancellableCode = "WhatsApp.Broadcast.NotCancellable";
     public const string BroadcastNotPausedCode = "WhatsApp.Broadcast.NotPaused";
     public const string BroadcastTemplateWithoutUnsubscribeCode = "WhatsApp.Broadcast.TemplateWithoutUnsubscribe";
+    public const string RatesUnavailableCode = "WhatsApp.Rates.Unavailable";
     public const string ImportInvalidFileCode = "WhatsApp.Import.InvalidFile";
     public const string ImportTooManyRowsCode = "WhatsApp.Import.TooManyRows";
     public const string LinkNotFoundCode = "WhatsApp.Link.NotFound";
@@ -114,6 +115,7 @@ public static class WhatsAppErrors
     /// </summary>
     public static readonly Error BroadcastTemplateWithoutUnsubscribe = Field(BroadcastTemplateWithoutUnsubscribeCode,
         "That template has no unsubscribe button, so it cannot be used for broadcasts.", "templateId", ErrorType.Conflict);
+    public static readonly Error RatesUnavailable = Error.Conflict(RatesUnavailableCode, "There are no active WhatsApp rates to calculate the broadcast cost.");
     public static readonly Error ImportInvalidFile = Field(ImportInvalidFileCode, "Upload an .xlsx or .csv file like the sample.", "file", ErrorType.Validation);
     public static readonly Error ImportTooManyRows = Field(ImportTooManyRowsCode, "The file has more than 5,000 rows.", "file", ErrorType.Validation);
     public static readonly Error LinkNotFound = Error.NotFound(LinkNotFoundCode, "Link not found.");

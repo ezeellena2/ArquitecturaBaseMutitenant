@@ -12,9 +12,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
 /// <summary>
-/// Las bandejas de la organización del claim (con RLS) y las consultas de Plataforma. El estado de lo que salió se lee del
-/// outbox (pendiente, fallido con su código o «Sin confirmar», ADR 0066) y de la fila «accepted» de Meta (enviado, entregado,
-/// leído o fallido), que manda sobre la cola.
+/// Las bandejas de la organización del claim (con RLS) y las consultas de Plataforma. El estado de lo que salió combina el
+/// outbox (pendiente, enviado, fallido con su código o «Sin confirmar», ADR 0066) con fallos de entrega posteriores guardados
+/// directamente en la fila del mensaje.
 /// </summary>
 internal sealed class WhatsAppConversationReader(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppConversationReader
 {
@@ -186,9 +186,6 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
     private IQueryable<MessageProjection> Project<T>(IQueryable<T> messages) where T : WhatsAppChatMessageBase =>
             from message in messages
             from outbox in context.OutboxMessages.AsNoTracking().Where(outbox => outbox.Id == message.OutboxMessageId).DefaultIfEmpty()
-            from accepted in context.Set<WhatsAppMessage>().AsNoTracking()
-                .Where(accepted => message.OutboxMessageId != null && accepted.EventType == "accepted" && accepted.OutboxMessageId == message.OutboxMessageId)
-                .DefaultIfEmpty()
             orderby message.CreatedAtUtc descending, message.Id descending
             select new MessageProjection
             {
@@ -203,16 +200,14 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
                 CreatedAtUtc = message.CreatedAtUtc,
                 OutboxStatus = outbox == null ? null : outbox.Status,
                 OutboxError = outbox == null ? null : outbox.LastErrorCode,
-                Delivery = accepted == null ? null : accepted.Status,
                 ReviewedByName = message.ReviewedByName,
                 ReviewedAtUtc = message.ReviewedAtUtc,
                 SentFromPhone = message.SentFromPhone,
             };
 
     /// <summary>
-    /// Lo que salió toma el estado más avanzado que se conoce; un rechazo del outbox lleva su código seguro. Si la cola dejó
-    /// «Sin confirmar» sin <c>wamid</c> (sin fila <c>accepted</c>), ningún webhook posterior lo empareja y pide revisión manual
-    /// (ADR 0066); solo si existe fila <c>accepted</c>, el estado informado por Meta manda.
+    /// Un fallo del outbox o de entrega registrado por webhook manda; si el outbox ya lo envió, toma enviado (o un estado
+    /// propio distinto de pendiente), y si quedó «Sin confirmar» pide revisión manual (ADR 0066).
     /// </summary>
     private static WhatsAppChatMessageResponse Message(MessageProjection row)
     {
@@ -229,17 +224,15 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
 
     private static (WhatsAppChatMessageStatus Status, string? Reason) ResolveOutboundStatus(MessageProjection row)
     {
-        if (row.Status == WhatsAppChatMessageStatus.Read || row.Delivery == WhatsAppMessageStatus.Read)
+        if (row.Status == WhatsAppChatMessageStatus.Read)
             return (WhatsAppChatMessageStatus.Read, null);
-        if (row.Status == WhatsAppChatMessageStatus.Delivered || row.Delivery == WhatsAppMessageStatus.Delivered)
+        if (row.Status == WhatsAppChatMessageStatus.Delivered)
             return (WhatsAppChatMessageStatus.Delivered, null);
         if (row.Status == WhatsAppChatMessageStatus.Failed)
             return (WhatsAppChatMessageStatus.Failed, row.FailureReason);
-        if (row.Delivery == WhatsAppMessageStatus.Failed)
-            return (WhatsAppChatMessageStatus.Failed, row.FailureReason);
         if (row.OutboxStatus is OutboxStatus.Failed or OutboxStatus.Cancelled)
             return (WhatsAppChatMessageStatus.Failed, row.OutboxError);
-        if (row.Status == WhatsAppChatMessageStatus.Sent || row.Delivery is not null || row.OutboxStatus == OutboxStatus.Sent)
+        if (row.Status == WhatsAppChatMessageStatus.Sent || row.OutboxStatus == OutboxStatus.Sent)
             return (WhatsAppChatMessageStatus.Sent, null);
         if (row.Status == WhatsAppChatMessageStatus.Uncertain || row.OutboxStatus == OutboxStatus.Uncertain)
             return (WhatsAppChatMessageStatus.Uncertain, null);
@@ -287,7 +280,6 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         public DateTime CreatedAtUtc { get; init; }
         public OutboxStatus? OutboxStatus { get; init; }
         public string? OutboxError { get; init; }
-        public WhatsAppMessageStatus? Delivery { get; init; }
         public string? ReviewedByName { get; init; }
         public DateTime? ReviewedAtUtc { get; init; }
         public bool SentFromPhone { get; init; }

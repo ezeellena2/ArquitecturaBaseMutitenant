@@ -152,6 +152,43 @@ public sealed class WhatsAppAttentionContractTests(ApiFactory factory)
     }
 
     [Fact]
+    public void Sub_tanda_16a_contracts_publish_platform_untaken_approximate_cost_and_rates_unavailable()
+    {
+        var document = JsonNode.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), "docs", "contracts", "openapi.json")))!;
+        var schemas = document["components"]!["schemas"]!;
+
+        var untakenOp = document["paths"]!["/api/platform/whatsapp/untaken"]!["get"]!;
+        Assert.Equal("platform", untakenOp["x-access"]!.GetValue<string>());
+        Assert.Equal(["platform.whatsapp.attend"], untakenOp["x-permissions"]!.AsArray().Select(value => value!.GetValue<string>()));
+        Assert.Equal("installed-management", untakenOp["x-module-gate"]!.GetValue<string>());
+        Assert.Equal("#/components/schemas/WhatsAppPlatformUntakenResponse",
+            untakenOp["responses"]!["200"]!["content"]!["application/json"]!["schema"]!["$ref"]!.GetValue<string>());
+        var untakenSchema = schemas["WhatsAppPlatformUntakenResponse"]!;
+        Assert.Equal(["untaken"], untakenSchema["required"]!.AsArray().Select(value => value!.GetValue<string>()));
+        Assert.Equal("integer", untakenSchema["properties"]!["untaken"]!["type"]!.GetValue<string>());
+
+        foreach (var schemaName in new[] { "WhatsAppBroadcastEstimateResponse", "WhatsAppTemplateOptionResponse" })
+        {
+            var schema = schemas[schemaName]!;
+            var required = schema["required"]!.AsArray().Select(value => value!.GetValue<string>()).ToArray();
+            Assert.Contains("isApproximate", required);
+            Assert.DoesNotContain("estimatedCost", required);
+            Assert.Equal("boolean", schema["properties"]!["isApproximate"]!["type"]!.GetValue<string>());
+            Assert.Contains(schema["properties"]!["estimatedCost"]!["oneOf"]!.AsArray(),
+                option => option!["type"]?.GetValue<string>() == "null");
+            Assert.Contains(schema["properties"]!["estimatedCost"]!["oneOf"]!.AsArray(),
+                option => option!["$ref"]?.GetValue<string>() == "#/components/schemas/Money");
+        }
+
+        var broadcastCreate = document["paths"]!["/api/organization/whatsapp/broadcasts"]!["post"]!;
+        var ratesError = Assert.Single(broadcastCreate["x-error-codes"]!.AsArray(),
+            error => error!["code"]!.GetValue<string>() == WhatsAppErrors.RatesUnavailableCode);
+        Assert.Equal(409, ratesError!["status"]!.GetValue<int>());
+        Assert.False(string.IsNullOrWhiteSpace(ratesError["es"]?.GetValue<string>()));
+        Assert.False(string.IsNullOrWhiteSpace(ratesError["en"]?.GetValue<string>()));
+    }
+
+    [Fact]
     public async Task Routes_answer_behind_the_module_and_404_without_it()
     {
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
