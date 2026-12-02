@@ -9,6 +9,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 internal sealed class WhatsAppMessageConfiguration : IEntityTypeConfiguration<WhatsAppMessage>
 {
+    internal const string PendingConversationIndex = "IX_WhatsAppMessages_PendingConversation";
+
     public void Configure(EntityTypeBuilder<WhatsAppMessage> builder)
     {
         builder.ToTable("WhatsAppMessages", Schemas.Identity);
@@ -33,6 +35,11 @@ internal sealed class WhatsAppMessageConfiguration : IEntityTypeConfiguration<Wh
         // El estado de lo que salió por una conversación se lee por su mensaje del outbox (fila «accepted»).
         builder.HasIndex(value => value.OutboxMessageId).HasFilter("\"OutboxMessageId\" IS NOT NULL");
         builder.HasIndex(value => new { value.Direction, value.NextAttemptAtUtc, value.LeaseUntilUtc, value.ReceivedAtUtc });
+        // La primera pasada de la cola (lo entrante y los ecos, antes que los estados de entrega) lee en orden solo lo que le
+        // queda pendiente, sin recorrer las entregas de una difusión. Se crea con CONCURRENTLY (WhatsAppPendingConversationIndex).
+        builder.HasIndex(value => new { value.NextAttemptAtUtc, value.ReceivedAtUtc, value.OccurredAtUtc, value.Id })
+            .HasDatabaseName(PendingConversationIndex)
+            .HasFilter("\"ProcessedAtUtc\" IS NULL AND \"NextAttemptAtUtc\" IS NOT NULL AND \"EventType\" IN ('inbound', 'echo')");
         builder.HasIndex(value => new { value.PhoneNumberId, value.Wamid, value.EventType }).IsUnique().HasDatabaseName(WhatsAppUniqueKeys.MessageEvent);
         builder.HasIndex(value => new { value.ProcessedAtUtc, value.LeaseUntilUtc, value.ReceivedAtUtc });
         builder.HasIndex(value => value.ReceivedAtUtc);

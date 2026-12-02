@@ -15,6 +15,7 @@ internal static class MessagingRegistration
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddScoped<IOutboxDispatchService, OutboxDispatchService>();
+        services.AddScoped<IOutboxRetentionService, OutboxRetentionService>();
         services.AddOptions<EmailQuotaOptions>()
             .BindConfiguration(EmailQuotaOptions.SectionName)
             .ValidateDataAnnotations()

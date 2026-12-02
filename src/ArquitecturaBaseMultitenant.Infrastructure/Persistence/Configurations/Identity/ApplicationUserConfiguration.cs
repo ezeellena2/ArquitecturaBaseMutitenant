@@ -25,5 +25,7 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
         builder.HasIndex(user => user.DeletionScheduledForUtc);
         // Orden por nombre del listado global de cuentas de Plataforma, con desempate estable.
         builder.HasIndex(user => new { user.DisplayName, user.Id });
+        builder.HasIndex(user => user.OperatorInvitationOutboxMessageId)
+            .HasFilter("\"Status\" = 'Active' AND \"OperatorInvitationExpiresAtUtc\" IS NOT NULL AND \"OperatorInvitationOutboxMessageId\" IS NOT NULL");
     }
 }

@@ -14,6 +14,7 @@ public interface ILoginMethodRepository
     Task<IReadOnlyList<LoginMethod>> ListByUserIdAsync(Guid userId, CancellationToken cancellationToken);
     Task ClearPrimaryAsync(Guid userId, CancellationToken cancellationToken);
     Task<LoginMethod?> GetByIdAsync(Guid methodId, CancellationToken cancellationToken);
+    /// <summary>Lista los métodos verificados (correo o contacto de Google) del dominio que no pertenecen a operadores de Plataforma (ADR 0042).</summary>
     Task<IReadOnlyList<LoginMethod>> ListVerifiedByEmailDomainAsync(OrganizationEmailDomain domain,
         CancellationToken cancellationToken);
 

@@ -39,6 +39,7 @@ public static class WhatsAppModule
         services.AddScoped<IInvitationChannel, WhatsAppInvitationChannel>();
         services.AddScoped<IAccountNoticeChannel, WhatsAppAccountNoticeChannel>();
         services.AddScoped<IOutboxDeliveryObserver, WhatsAppDeliveryObserver>();
+        services.AddScoped<IOutboxRetentionParticipant, WhatsAppOutboxRetentionParticipant>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity.IPhoneLinkObserver, WhatsAppPhoneLinkObserver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization.IMemberAccessObserver, WhatsAppMemberAccessObserver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, WhatsAppAccountDeletionParticipant>();
@@ -50,7 +51,8 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppChannelAuditWriter>();
         services.AddScoped<WhatsAppChannelCreator>();
         services.AddScoped<WhatsAppChannelUsageWriter>();
-        services.AddScoped<WhatsAppDeliveryFailureWriter>();
+        services.AddScoped<WhatsAppDeliveryStatusWriter>();
+        services.AddScoped<WhatsAppOutboxRetentionWriter>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IPendingItemSource, WhatsAppNumberPendingItems>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IModuleHomeCardSource, WhatsAppModuleHomeCardSource>();
         services.AddScoped<IWhatsAppNumberService, WhatsAppNumberService>();

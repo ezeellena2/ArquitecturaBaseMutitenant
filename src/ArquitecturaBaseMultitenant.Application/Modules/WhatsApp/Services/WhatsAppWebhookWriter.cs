@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages, IPayloadProtector protector,
-    WhatsAppChannelUsageWriter usage, WhatsAppDeliveryFailureWriter failures, WhatsAppModulePolicy module,
+    WhatsAppChannelUsageWriter usage, WhatsAppDeliveryStatusWriter deliveryStatuses, WhatsAppModulePolicy module,
     WhatsAppWebhookContactWriter contactWriter, TimeProvider clock)
 {
     internal async Task<Result> WriteAsync(WhatsAppWebhookBatch received, CancellationToken ct)
@@ -49,10 +49,13 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
             var callback = WhatsAppMessage.Create(status.PhoneNumberId, status.Wamid, eventType, WhatsAppMessageDirection.Outbound,
                 WhatsAppMessageKind.Delivery, status.Status, status.OccurredAtUtc, nowUtc,
                 outboxMessageId: accepted?.OutboxMessageId, originalUserId: accepted?.OriginalUserId);
+            var failureReason = status.Status == WhatsAppMessageStatus.Failed ? WhatsAppSendFailures.ForWebhookError(status.ErrorCode) : null;
+            if (failureReason is not null) callback.RecordDeliveryFailureReason(failureReason);
             callback.MarkOutboundAccepted(nowUtc); messages.Add(callback);
             if (accepted?.ApplyDeliveryStatus(status.Status, status.OccurredAtUtc) == true
-                && status.Status == WhatsAppMessageStatus.Failed && accepted.OutboxMessageId is { } outboxMessageId)
-                await RecordFailureAsync(channel, status, outboxMessageId, nowUtc, ct);
+                && status.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read or WhatsAppMessageStatus.Failed
+                && accepted.OutboxMessageId is { } outboxMessageId)
+                await RecordDeliveryStatusAsync(channel, status, failureReason, outboxMessageId, nowUtc, ct);
             // Leído implica entregado: se cuenta una sola vez por mensaje, sea cual sea el primero que llegue.
             var firstDelivery = status.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read
                 && delivered.Add((status.PhoneNumberId, status.Wamid))
@@ -123,13 +126,17 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
 
     // El de Plataforma se anota acá; el de una organización queda en la cola durable, en esta misma transacción, y lo anota el
     // procesador dentro de su alcance: si algo falla después del commit, la cola lo reintenta.
-    private Task RecordFailureAsync(WhatsAppChannel channel, WhatsAppWebhookStatus status, Guid outboxMessageId, DateTime nowUtc,
-        CancellationToken ct)
+    private Task RecordDeliveryStatusAsync(WhatsAppChannel channel, WhatsAppWebhookStatus status, string? failureReason,
+        Guid outboxMessageId, DateTime nowUtc, CancellationToken ct)
     {
-        var failureReason = WhatsAppSendFailures.ForWebhookError(status.ErrorCode);
-        if (channel.OrganizationId is null) return failures.RecordPlatformAsync(outboxMessageId, status.Wamid, failureReason, ct);
-        messages.Add(WhatsAppMessage.DeliveryFailure(status.PhoneNumberId, status.Wamid, outboxMessageId, channel.Id, failureReason,
-            status.OccurredAtUtc, nowUtc));
+        if (channel.OrganizationId is null)
+            return deliveryStatuses.RecordPlatformStatusAsync(outboxMessageId, status.Status, status.Wamid, failureReason, ct);
+        var queued = status.Status == WhatsAppMessageStatus.Failed
+            ? WhatsAppMessage.DeliveryFailure(status.PhoneNumberId, status.Wamid, outboxMessageId, channel.Id, failureReason!,
+                status.OccurredAtUtc, nowUtc)
+            : WhatsAppMessage.DeliveryStatus(status.PhoneNumberId, status.Wamid, outboxMessageId, channel.Id, status.Status,
+                status.OccurredAtUtc, nowUtc);
+        messages.Add(queued);
         return Task.CompletedTask;
     }
 }

@@ -162,6 +162,8 @@ public sealed partial class TenantScopeUsageTests
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationExpiryWorker";
     private const string InvitationRetentionWorker =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationRetentionWorker";
+    private const string OutboxRetentionWorker =
+        "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.OutboxRetentionWorker";
 
     // Workers declarados que recorren organizaciones con TenantJobRunner. Evita que cualquier clase de Infrastructure
     // entre a una organización a través del runner sin figurar en este inventario. Cada módulo aporta los suyos.
@@ -172,6 +174,7 @@ public sealed partial class TenantScopeUsageTests
         {
             InvitationExpiryWorker,
             InvitationRetentionWorker,
+            OutboxRetentionWorker,
         };
         ContributeWhatsAppTenantJobRunnerCallers(declared);
         ContributeAssistantTenantJobRunnerCallers(declared);

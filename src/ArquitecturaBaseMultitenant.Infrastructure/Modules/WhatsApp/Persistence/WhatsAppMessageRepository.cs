@@ -24,11 +24,46 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         return await context.Set<WhatsAppMessage>().Where(value =>
             ((value.Direction == WhatsAppMessageDirection.Inbound && value.EventType == WhatsAppMessage.InboundEventType)
                 || (value.Direction == WhatsAppMessageDirection.Outbound && (value.EventType == WhatsAppMessage.EchoEventType
-                    || value.EventType == WhatsAppMessage.DeliveryFailureEventType)))
+                    || value.EventType == WhatsAppMessage.DeliveryFailureEventType
+                    || value.EventType == WhatsAppMessage.DeliveryDeliveredEventType
+                    || value.EventType == WhatsAppMessage.DeliveryReadEventType)))
             && value.ProcessedAtUtc == null && value.NextAttemptAtUtc != null && value.NextAttemptAtUtc <= nowUtc
             && (value.LeaseUntilUtc == null || value.LeaseUntilUtc <= nowUtc))
             .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id).Take(limit).ToArrayAsync(ct);
     }
+
+    public async Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit,
+        IReadOnlyCollection<Guid> excludedIds, CancellationToken ct)
+    {
+        var excluded = excludedIds.ToArray();
+        return await context.Set<WhatsAppMessage>()
+            .AsNoTracking()
+            .Where(value => value.ReceivedAtUtc <= receivedBeforeOrAtUtc && value.NextAttemptAtUtc == null && value.LeaseId == null
+                && !excluded.Contains(value.Id))
+            .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id)
+            .Take(limit)
+            .Select(value => new WhatsAppExpiredMessage(value.Id, value.OutboxMessageId, value.ChannelId, value.PhoneNumberId,
+                value.EventType, value.Status, value.Wamid, value.FailureReason, value.OccurredAtUtc))
+            .ToArrayAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppExpiredMessage>> LockExpiredByIdsAsync(IReadOnlyCollection<Guid> ids,
+        DateTime receivedBeforeOrAtUtc, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (ids.Count == 0) return [];
+        var idArray = ids.ToArray();
+        var rows = await context.Database.SqlQuery<WhatsAppExpiredRow>($"""
+            SELECT "Id", "OutboxMessageId", "ChannelId", "PhoneNumberId", "EventType", "Status", "Wamid", "FailureReason", "OccurredAtUtc"
+            FROM identity."WhatsAppMessages"
+            WHERE "Id" = ANY({idArray}) AND "ReceivedAtUtc" <= {receivedBeforeOrAtUtc}
+                AND "NextAttemptAtUtc" IS NULL AND "LeaseId" IS NULL
+            ORDER BY "Id" FOR UPDATE SKIP LOCKED
+            """).ToArrayAsync(ct);
+        return [.. rows.Select(row => new WhatsAppExpiredMessage(row.Id, row.OutboxMessageId, row.ChannelId, row.PhoneNumberId,
+            row.EventType, Enum.Parse<WhatsAppMessageStatus>(row.Status), row.Wamid, row.FailureReason, row.OccurredAtUtc))];
+    }
+
     public async Task<IReadOnlyList<WhatsAppMessage>> ListExpiredTextAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
         context.RequireTransaction();
@@ -40,6 +75,38 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         foreach (var row in rows) await context.Entry(row).ReloadAsync(ct);
         return rows;
     }
+
+    public Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (ids.Count == 0) return Task.FromResult(0);
+        var idArray = ids.ToArray();
+        return context.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity."WhatsAppMessages"
+            WHERE "Id" = ANY({idArray})
+            """, ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppMessage>> ListDeliverySnapshotsByOutboxAsync(IReadOnlyCollection<Guid> outboxMessageIds,
+        CancellationToken ct)
+    {
+        if (outboxMessageIds.Count == 0) return [];
+        var ids = outboxMessageIds.ToArray();
+        return await context.Set<WhatsAppMessage>()
+            .AsNoTracking()
+            .Where(value => value.OutboxMessageId != null && ids.Contains(value.OutboxMessageId.Value)
+                && (value.EventType == "accepted"
+                    || value.EventType == WhatsAppMessage.DeliveryFailureEventType
+                    || value.EventType == WhatsAppMessage.DeliveryDeliveredEventType
+                    || value.EventType == WhatsAppMessage.DeliveryReadEventType))
+            .ToArrayAsync(ct);
+    }
+
+    public Task<bool> ExistsDeliveryEventAsync(Guid outboxMessageId, string eventType, CancellationToken ct) =>
+        context.Set<WhatsAppMessage>().AnyAsync(value => value.OutboxMessageId == outboxMessageId && value.EventType == eventType, ct);
+
+    private sealed record WhatsAppExpiredRow(Guid Id, Guid? OutboxMessageId, Guid? ChannelId, string PhoneNumberId,
+        string EventType, string Status, string Wamid, string? FailureReason, DateTime OccurredAtUtc);
     public async Task<IReadOnlyList<WhatsAppMessage>> ListOriginalForUpdateAsync(Guid userId, Guid? methodId, CancellationToken ct)
     {
         context.RequireTransaction();
@@ -74,6 +141,12 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         if (message is not null) await context.Entry(message).ReloadAsync(ct);
         return message;
     }
+    /// <summary>
+    /// Lo siguiente de la cola de entrada, en dos pasadas (KAN-63): primero lo entrante y los ecos, que espera una persona, y
+    /// después los estados de entrega. Una difusión grande deja miles de «entregado» y «leído», y lo que escribe alguien, de esta
+    /// organización o de otra, no queda detrás de ellos. Cada pasada para en su primera fila: la primera lee en orden
+    /// <c>IX_WhatsAppMessages_PendingConversation</c>, que tiene solo lo que le queda, y la segunda, el índice de <c>Direction</c>.
+    /// </summary>
     public async Task<WhatsAppInboundClaim?> ClaimNextAsync(DateTime nowUtc, TimeSpan leaseLifetime, int maxAttempts, CancellationToken ct)
     {
         context.RequireTransaction();
@@ -81,22 +154,7 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         for (var index = 0; index < 50; index++)
         {
             var skip = exhausted.ToArray();
-            var rows = await context.Set<WhatsAppMessage>().FromSqlInterpolated($"""
-                SELECT m.*, m.xmin FROM identity."WhatsAppMessages" m
-                WHERE ((m."Direction" = 'Inbound' AND m."EventType" = 'inbound') OR (m."Direction" = 'Outbound' AND m."EventType" IN ('echo', 'delivery_failure')))
-                  AND m."ProcessedAtUtc" IS NULL
-                  AND m."NextAttemptAtUtc" <= {nowUtc} AND (m."LeaseUntilUtc" IS NULL OR m."LeaseUntilUtc" <= {nowUtc})
-                  AND NOT (m."Id" = ANY({skip}))
-                  AND (m."ContactId" IS NULL OR NOT EXISTS (
-                    SELECT 1 FROM identity."WhatsAppMessages" e
-                    WHERE e."PhoneNumberId" = m."PhoneNumberId" AND e."ContactId" = m."ContactId"
-                      AND ((e."Direction" = 'Inbound' AND e."EventType" = 'inbound') OR (e."Direction" = 'Outbound' AND e."EventType" = 'echo'))
-                      AND e."ProcessedAtUtc" IS NULL AND e."NextAttemptAtUtc" IS NOT NULL
-                      AND NOT (e."Id" = ANY({skip}))
-                      AND (e."ReceivedAtUtc", e."OccurredAtUtc", e."Id") < (m."ReceivedAtUtc", m."OccurredAtUtc", m."Id")))
-                ORDER BY m."NextAttemptAtUtc", m."ReceivedAtUtc", m."OccurredAtUtc", m."Id" LIMIT 1 FOR UPDATE OF m SKIP LOCKED
-                """).ToArrayAsync(ct);
-            var message = rows.SingleOrDefault();
+            var message = await NextConversationAsync(nowUtc, skip, ct) ?? await NextDeliveryStatusAsync(nowUtc, skip, ct);
             if (message is null) return null;
             await context.Entry(message).ReloadAsync(ct);
             if (message.TryLease(Guid.CreateVersion7(), nowUtc, leaseLifetime, maxAttempts))
@@ -111,6 +169,40 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         }
         return null;
     }
+
+    /// <summary>
+    /// Lo entrante y los ecos: un mensaje de un contacto espera mientras el contacto tenga otro anterior pendiente. El
+    /// <c>EventType IN</c> repite literal el filtro del índice parcial, así PostgreSQL lo usa también con un plan genérico.
+    /// </summary>
+    private async Task<WhatsAppMessage?> NextConversationAsync(DateTime nowUtc, Guid[] skip, CancellationToken ct) =>
+        (await context.Set<WhatsAppMessage>().FromSqlInterpolated($"""
+            SELECT m.*, m.xmin FROM identity."WhatsAppMessages" m
+            WHERE m."EventType" IN ('inbound', 'echo')
+              AND ((m."Direction" = 'Inbound' AND m."EventType" = 'inbound') OR (m."Direction" = 'Outbound' AND m."EventType" = 'echo'))
+              AND m."ProcessedAtUtc" IS NULL
+              AND m."NextAttemptAtUtc" <= {nowUtc} AND (m."LeaseUntilUtc" IS NULL OR m."LeaseUntilUtc" <= {nowUtc})
+              AND NOT (m."Id" = ANY({skip}))
+              AND (m."ContactId" IS NULL OR NOT EXISTS (
+                SELECT 1 FROM identity."WhatsAppMessages" e
+                WHERE e."PhoneNumberId" = m."PhoneNumberId" AND e."ContactId" = m."ContactId"
+                  AND ((e."Direction" = 'Inbound' AND e."EventType" = 'inbound') OR (e."Direction" = 'Outbound' AND e."EventType" = 'echo'))
+                  AND e."ProcessedAtUtc" IS NULL AND e."NextAttemptAtUtc" IS NOT NULL
+                  AND NOT (e."Id" = ANY({skip}))
+                  AND (e."ReceivedAtUtc", e."OccurredAtUtc", e."Id") < (m."ReceivedAtUtc", m."OccurredAtUtc", m."Id")))
+            ORDER BY m."NextAttemptAtUtc", m."ReceivedAtUtc", m."OccurredAtUtc", m."Id" LIMIT 1 FOR UPDATE OF m SKIP LOCKED
+            """).ToArrayAsync(ct)).SingleOrDefault();
+
+    /// <summary>Los estados de entrega de un número de organización: no tienen contacto, así que no esperan a otro.</summary>
+    private async Task<WhatsAppMessage?> NextDeliveryStatusAsync(DateTime nowUtc, Guid[] skip, CancellationToken ct) =>
+        (await context.Set<WhatsAppMessage>().FromSqlInterpolated($"""
+            SELECT m.*, m.xmin FROM identity."WhatsAppMessages" m
+            WHERE m."Direction" = 'Outbound' AND m."EventType" IN ('delivery_failure', 'delivery_delivered', 'delivery_read')
+              AND m."ProcessedAtUtc" IS NULL
+              AND m."NextAttemptAtUtc" <= {nowUtc} AND (m."LeaseUntilUtc" IS NULL OR m."LeaseUntilUtc" <= {nowUtc})
+              AND NOT (m."Id" = ANY({skip}))
+            ORDER BY m."NextAttemptAtUtc", m."ReceivedAtUtc", m."OccurredAtUtc", m."Id" LIMIT 1 FOR UPDATE OF m SKIP LOCKED
+            """).ToArrayAsync(ct)).SingleOrDefault();
+
     public Task<Guid?> GetOutboxUserIdAsync(Guid outboxMessageId, CancellationToken ct)
     {
         context.RequireTransaction();

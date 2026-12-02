@@ -8,6 +8,8 @@ public sealed class WhatsAppMessage : Entity, IVersioned
     public const string EchoEventType = "echo";
     /// <summary>El motivo de un <c>status: failed</c> de un número de organización, que la cola lleva a sus tablas (B5).</summary>
     public const string DeliveryFailureEventType = "delivery_failure";
+    public const string DeliveryDeliveredEventType = "delivery_delivered";
+    public const string DeliveryReadEventType = "delivery_read";
 
     private WhatsAppMessage() { PhoneNumberId = string.Empty; Wamid = string.Empty; EventType = string.Empty; }
     public string PhoneNumberId { get; private set; }
@@ -45,12 +47,16 @@ public sealed class WhatsAppMessage : Entity, IVersioned
     /// <summary>Un fallo informado por Meta para un mensaje de una organización, que se anota dentro de su alcance (B5).</summary>
     public bool IsDeliveryFailure => Direction == WhatsAppMessageDirection.Outbound && EventType == DeliveryFailureEventType;
 
+    /// <summary>Un cambio de entrega (<c>delivered</c>, <c>read</c> o <c>failed</c>) de una organización en la cola durable.</summary>
+    public bool IsDeliveryStatus => Direction == WhatsAppMessageDirection.Outbound
+        && EventType is DeliveryFailureEventType or DeliveryDeliveredEventType or DeliveryReadEventType;
+
     /// <summary>
-    /// Si esta fila pasa por la cola durable de entrada: un mensaje entrante, un eco desde el celular o el fallo de un mensaje
-    /// de una organización.
+    /// Si esta fila pasa por la cola durable de entrada: un mensaje entrante, un eco desde el celular o el estado de entrega
+    /// de un mensaje de una organización.
     /// </summary>
     public bool IsQueuedInbound => (Direction == WhatsAppMessageDirection.Inbound && EventType == InboundEventType) || IsEcho
-        || IsDeliveryFailure;
+        || IsDeliveryStatus;
 
     public static WhatsAppMessage Create(string phoneNumberId, string wamid, string eventType,
         WhatsAppMessageDirection direction, WhatsAppMessageKind kind, WhatsAppMessageStatus status,
@@ -67,7 +73,8 @@ public sealed class WhatsAppMessage : Entity, IVersioned
         if (kind == WhatsAppMessageKind.Authentication && (encryptedText is not null || encryptedProfileName is not null))
             throw new ArgumentException("Authentication messages contain metadata only.", nameof(encryptedText));
         var queued = (direction == WhatsAppMessageDirection.Inbound && eventType == InboundEventType)
-            || (direction == WhatsAppMessageDirection.Outbound && eventType is EchoEventType or DeliveryFailureEventType);
+            || (direction == WhatsAppMessageDirection.Outbound
+                && eventType is EchoEventType or DeliveryFailureEventType or DeliveryDeliveredEventType or DeliveryReadEventType);
         return new WhatsAppMessage
         {
             PhoneNumberId = phoneNumberId,
@@ -100,8 +107,25 @@ public sealed class WhatsAppMessage : Entity, IVersioned
         ArgumentException.ThrowIfNullOrWhiteSpace(failureReason);
         var message = Create(phoneNumberId, wamid, DeliveryFailureEventType, WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Delivery,
             WhatsAppMessageStatus.Pending, occurredAtUtc, receivedAtUtc, outboxMessageId: outboxMessageId, channelId: channelId);
-        message.FailureReason = failureReason.Length > TextLimits.ShortName ? failureReason[..TextLimits.ShortName] : failureReason;
+        message.FailureReason = TruncateReason(failureReason);
         return message;
+    }
+
+    /// <summary>
+    /// Una entrega (<c>delivered</c> o <c>read</c>) de un número de organización que la cola lleva al mensaje del chat
+    /// y al destinatario de la difusión dentro de su alcance.
+    /// </summary>
+    public static WhatsAppMessage DeliveryStatus(string phoneNumberId, string wamid, Guid outboxMessageId, Guid channelId,
+        WhatsAppMessageStatus status, DateTime occurredAtUtc, DateTime receivedAtUtc)
+    {
+        var eventType = status switch
+        {
+            WhatsAppMessageStatus.Delivered => DeliveryDeliveredEventType,
+            WhatsAppMessageStatus.Read => DeliveryReadEventType,
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Delivery status must be Delivered or Read."),
+        };
+        return Create(phoneNumberId, wamid, eventType, WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Delivery,
+            WhatsAppMessageStatus.Pending, occurredAtUtc, receivedAtUtc, outboxMessageId: outboxMessageId, channelId: channelId);
     }
 
     public bool TryLease(Guid leaseId, DateTime nowUtc, TimeSpan lifetime, int maxAttempts = 8)
@@ -148,6 +172,18 @@ public sealed class WhatsAppMessage : Entity, IVersioned
     }
     private static int DeliveryRank(WhatsAppMessageStatus status) => status switch
     { WhatsAppMessageStatus.Sent => 0, WhatsAppMessageStatus.Failed => 1, WhatsAppMessageStatus.Delivered => 2, WhatsAppMessageStatus.Read => 3, _ => -1 };
+    /// <summary>
+    /// El motivo de un <c>failed</c> crudo (el callback de entrega que se guarda tal cual llega): si Meta lo manda antes de que el
+    /// outbox anote la aceptación, la aceptación lo reproduce con su motivo y no con uno genérico.
+    /// </summary>
+    public void RecordDeliveryFailureReason(string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (Kind != WhatsAppMessageKind.Delivery || Status != WhatsAppMessageStatus.Failed)
+            throw new InvalidOperationException("Only a failed delivery callback carries a failure reason.");
+        FailureReason = TruncateReason(reason);
+    }
+    private static string TruncateReason(string reason) => reason.Length > TextLimits.ShortName ? reason[..TextLimits.ShortName] : reason;
     public void ClearText() { EncryptedText = null; EncryptedProfileName = null; }
     public void ClearPersonalData() { EncryptedText = null; EncryptedProfileName = null; ContactId = null; }
     public void MarkOutboundAccepted(DateTime nowUtc)
