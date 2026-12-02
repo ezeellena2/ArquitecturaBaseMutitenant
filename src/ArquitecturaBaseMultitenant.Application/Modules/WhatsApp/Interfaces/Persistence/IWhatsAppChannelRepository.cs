@@ -17,8 +17,14 @@ public interface IWhatsAppChannelRepository
     Task<IReadOnlyList<WhatsAppChannel>> ListActiveByWabaAsync(string wabaId, CancellationToken ct);
     /// <summary>El número de una conversación, en cualquier estado: uno desconectado deja sus chats para leer (D7).</summary>
     Task<WhatsAppChannel?> GetAsync(Guid id, CancellationToken ct);
+    /// <summary>Los números de organizaciones con esos identificadores de Meta o esos canales (incluye desconectados), con su dueña.</summary>
+    Task<IReadOnlyList<WhatsAppChannelOwnerRow>> ListOrganizationChannelsAsync(IReadOnlyCollection<string> phoneNumberIds,
+        IReadOnlyCollection<Guid> channelIds, CancellationToken ct);
     Task<WhatsAppChannelUsage?> GetUsageAsync(Guid channelId, DateOnly month, CancellationToken ct);
     void Add(WhatsAppChannel channel);
     void Add(WhatsAppChannelUsage usage);
     void MarkUpdated(WhatsAppChannel channel);
 }
+
+/// <summary>Un número de una organización: su canal, su identificador de Meta y la organización dueña.</summary>
+public sealed record WhatsAppChannelOwnerRow(Guid ChannelId, string PhoneNumberId, Guid OrganizationId);

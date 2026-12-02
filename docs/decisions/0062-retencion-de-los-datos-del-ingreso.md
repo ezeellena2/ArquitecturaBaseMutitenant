@@ -4,6 +4,8 @@
 
 **Enmienda del 2026-11-23** (decisión 272 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md)): los plazos de los ingresos, los códigos y las invitaciones pasan a la configuración de Plataforma, en «Privacidad y retención», con estos valores por defecto y su mínimo y su máximo (ingresos de 1 a 120 meses, códigos de 1 a 3650 días, invitaciones de 7 a 3650 días), y se leen en cada pasada. Los de OpenIddict quedan en el código.
 
+**Enmienda del 2026-11-30** (`KAN-63`): `platform.OutboxMessages` se purga físicamente a los 30 días de `COALESCE("SentAtUtc", "CreatedAtUtc")` sobre filas terminadas (`Sent`, `Cancelled`, `Uncertain`, o `Failed` sin reintento ni lease), excluyendo siempre invitaciones pendientes (`identity.LoginInvitations` y las activas de operador en `identity.AspNetUsers`) y consolidando antes el estado final en chats y difusiones de Plataforma y de cada organización (`ITenantScope`). `identity.WhatsAppMessages` pasa de borrar solo el texto a borrarse físicamente a los 90 días con consolidación previa equivalente; solo las filas terminadas (sin próximo intento ni lease), y las que la cola todavía tiene que procesar pierden el texto. `mt_app` no tiene `DELETE` sobre `platform.OutboxMessages`: borra solo con `platform.purge_outbox_messages` (`SECURITY DEFINER`), que vuelve a exigir que cada fila sea terminada, vencida y sin una invitación pendiente.
+
 ## Contexto
 
 Hoy nada borra:
@@ -12,7 +14,7 @@ Hoy nada borra:
 - las autorizaciones y los tokens de OpenIddict;
 - las invitaciones cerradas de cada organización.
 
-Cada código que pide cualquier persona, y cada token vencido, queda para siempre. El multitenant ya purga otras tablas: el texto de WhatsApp a los 90 días, los avisos leídos a los 90, la idempotencia, los contadores de cuotas y el Asistente.
+Cada código que pide cualquier persona, y cada token vencido, queda para siempre. El multitenant ya purga otras tablas: `identity.WhatsAppMessages` a los 90 días, los avisos leídos a los 90, la idempotencia, los contadores de cuotas, el outbox a los 30 días y el Asistente.
 
 En ArquitecturaBase el worker de retención corre sin una organización y con un rol que saltea RLS. Acá eso choca con la [0010](README.md) y con la prueba del E10 de que `mt_app` no tiene bypass.
 

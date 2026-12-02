@@ -214,17 +214,28 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
                    ContactId = recipient.CustomerId,
                    ContactName = customer == null ? null : customer.Name,
                    WaId = recipient.WaId,
-                   Status = recipient.Status != WhatsAppRecipientStatus.Sent ? recipient.Status
-                       : outbox != null && (outbox.Status == OutboxStatus.Failed || outbox.Status == OutboxStatus.Cancelled) ? WhatsAppRecipientStatus.Failed
-                       : accepted == null ? outbox != null && outbox.Status == OutboxStatus.Uncertain ? WhatsAppRecipientStatus.Uncertain
-                           : WhatsAppRecipientStatus.Sent
-                       : accepted.Status == WhatsAppMessageStatus.Read ? WhatsAppRecipientStatus.Read
-                       : accepted.Status == WhatsAppMessageStatus.Delivered ? WhatsAppRecipientStatus.Delivered
-                       : accepted.Status == WhatsAppMessageStatus.Failed ? WhatsAppRecipientStatus.Failed
+                   Status = recipient.Status == WhatsAppRecipientStatus.Replied
+                       || recipient.Status == WhatsAppRecipientStatus.Unsubscribed
+                       || recipient.Status == WhatsAppRecipientStatus.Failed
+                       || recipient.Status == WhatsAppRecipientStatus.Pending ? recipient.Status
+                       : recipient.Status == WhatsAppRecipientStatus.Read
+                           || (accepted != null && accepted.Status == WhatsAppMessageStatus.Read) ? WhatsAppRecipientStatus.Read
+                       : recipient.Status == WhatsAppRecipientStatus.Delivered
+                           || (accepted != null && accepted.Status == WhatsAppMessageStatus.Delivered) ? WhatsAppRecipientStatus.Delivered
+                       : (accepted != null && accepted.Status == WhatsAppMessageStatus.Failed)
+                           || (outbox != null && (outbox.Status == OutboxStatus.Failed || outbox.Status == OutboxStatus.Cancelled))
+                           ? WhatsAppRecipientStatus.Failed
+                       : (outbox != null && outbox.Status == OutboxStatus.Uncertain)
+                           || (accepted == null && recipient.Status == WhatsAppRecipientStatus.Uncertain) ? WhatsAppRecipientStatus.Uncertain
                        : WhatsAppRecipientStatus.Sent,
                    FailureReason = recipient.FailureReason
                        ?? (outbox != null && (outbox.Status == OutboxStatus.Failed || outbox.Status == OutboxStatus.Cancelled) ? outbox.LastErrorCode : null),
-                   ChangedAtUtc = recipient.Status == WhatsAppRecipientStatus.Sent && accepted != null && accepted.OccurredAtUtc > recipient.ChangedAtUtc
+                   ChangedAtUtc = recipient.Status != WhatsAppRecipientStatus.Replied
+                       && recipient.Status != WhatsAppRecipientStatus.Unsubscribed
+                       && recipient.Status != WhatsAppRecipientStatus.Failed
+                       && recipient.Status != WhatsAppRecipientStatus.Pending
+                       && recipient.Status != WhatsAppRecipientStatus.Read
+                       && accepted != null && accepted.OccurredAtUtc > recipient.ChangedAtUtc
                        ? accepted.OccurredAtUtc : recipient.ChangedAtUtc,
                    SentAtUtc = recipient.SentAtUtc,
                };

@@ -5081,6 +5081,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Direction", "NextAttemptAtUtc", "LeaseUntilUtc", "ReceivedAtUtc");
 
+                    b.HasIndex("NextAttemptAtUtc", "ReceivedAtUtc", "OccurredAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppMessages_PendingConversation")
+                        .HasFilter("\"ProcessedAtUtc\" IS NULL AND \"NextAttemptAtUtc\" IS NOT NULL AND \"EventType\" IN ('inbound', 'echo')");
+
                     b.ToTable("WhatsAppMessages", "identity");
                 });
 
@@ -5629,6 +5633,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
+                    b.HasIndex("OperatorInvitationOutboxMessageId")
+                        .HasFilter("\"Status\" = 'Active' AND \"OperatorInvitationExpiresAtUtc\" IS NOT NULL AND \"OperatorInvitationOutboxMessageId\" IS NOT NULL");
+
                     b.HasIndex("DisplayName", "Id");
 
                     b.ToTable("AspNetUsers", "identity");
@@ -5656,7 +5663,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("MemberId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("OutboxMessageId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("TenantId", "InvitationId");
+
+                    b.HasIndex("OutboxMessageId")
+                        .HasFilter("\"OutboxMessageId\" IS NOT NULL");
 
                     b.HasIndex("Destination", "ExpiresAtUtc");
 
