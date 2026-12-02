@@ -115,11 +115,12 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         db.Add(row);
         return row;
     }
-    public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime nowUtc, IReadOnlyCollection<Guid>? subjects = null)
+    public Guid AddMessage(Guid conversationId, Access access, string role, string status, string? text, DateTime nowUtc, IReadOnlyCollection<Guid>? subjects = null, IReadOnlyCollection<AssistantSubjectLabel>? subjectLabels = null)
     {
         db.RequireTransaction();
         var row = Store(access).CreateMessage(conversationId, role, status, text, nowUtc);
         row.SetPrivacySubjects(subjects ?? []);
+        if (subjectLabels is { Count: > 0 }) row.AddSubjectLabels(subjectLabels);
         db.Add(row);
         return row.Id;
     }
@@ -152,7 +153,8 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         row.Finish(status);
         db.Entry(row).Property(value => value.Status).IsModified = true;
     }
-    public async Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects, CancellationToken ct)
+    public async Task AddSubjectsAsync(Guid owner, Access access, Guid bindingId, IReadOnlyList<Guid> subjects,
+        IReadOnlyList<AssistantSubjectLabel> subjectLabels, CancellationToken ct)
     {
         db.RequireTransaction();
         await AssistantSnapshotRetentionWriter.LockIndicesAsync(db, [bindingId], ct);
@@ -164,6 +166,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         if (turn is null) return;
         var message = await ReloadAsync(await store.GetMessageAsync(owner, access, row.ConversationId, turn.AssistantMessageId, ct), ct);
         message?.AddPrivacySubjects(subjects);
+        message?.AddSubjectLabels(subjectLabels);
     }
     public async Task SetSnapshotAsync(Guid owner, Access access, Guid bindingId, string? snapshot, CancellationToken ct)
     {

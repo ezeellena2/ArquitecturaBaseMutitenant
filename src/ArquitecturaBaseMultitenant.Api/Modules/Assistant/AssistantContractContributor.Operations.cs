@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
 
 internal sealed partial class AssistantContractContributor
 {
-    private const string Uploads = "Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached o MonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.";
+    private const string Uploads = "Subida (ADR 0064 §2 y §4), antes de leer el cuerpo: sin cupo, el 429 de siempre (Assistant.Limit.DailyReached, MonthlyReached o PersonalMonthlyReached, con retryAfter) y no se guarda nada; otra subida de la misma persona en curso, 429 Assistant.Attachment.UploadBusy; la cola de la copia llena, 429 Assistant.Attachment.UploadQueueFull, los dos con retryAfter y Retry-After; el cuerpo tiene 120 s y después es 400 Assistant.Attachment.UploadTimedOut. La misma Idempotency-Key con otro archivo es 422 Request.IdempotencyKeyReused.";
     private const string Unavailable = "Una conversación que esta versión no puede leer (ADR 0064 §6) sale en el listado con available=false, sin título ni mensajes; su GET y su exportación son 409 Assistant.Conversation.Unavailable, un mensaje nuevo también (antes de reservar el cupo) y el DELETE la borra igual.";
 
     private static readonly HttpContractError[] ModuleErrors =
@@ -25,6 +25,7 @@ internal sealed partial class AssistantContractContributor
         new(400, "Assistant.Notice.AcceptanceRequired", "noticeVersion", Resource("Assistant.Notice.AcceptanceRequired", "es"), Resource("Assistant.Notice.AcceptanceRequired", "en")),
         new(429, "Assistant.Limit.DailyReached", null, Resource("Assistant.Limit.DailyReached", "es"), Resource("Assistant.Limit.DailyReached", "en")),
         new(429, "Assistant.Limit.MonthlyReached", null, Resource("Assistant.Limit.MonthlyReached", "es"), Resource("Assistant.Limit.MonthlyReached", "en")),
+        new(429, AssistantErrors.LimitPersonalMonthlyReachedCode, null, Resource(AssistantErrors.LimitPersonalMonthlyReachedCode, "es"), Resource(AssistantErrors.LimitPersonalMonthlyReachedCode, "en")),
         new(409, "Assistant.Turn.InProgress", null, Resource("Assistant.Turn.InProgress", "es"), Resource("Assistant.Turn.InProgress", "en")),
         new(404, "Assistant.Turn.NotFound", null, Resource("Assistant.Turn.NotFound", "es"), Resource("Assistant.Turn.NotFound", "en")),
         new(400, "Assistant.Attachment.UnsupportedType", "file", Resource("Assistant.Attachment.UnsupportedType", "es"), Resource("Assistant.Attachment.UnsupportedType", "en")),
@@ -92,6 +93,12 @@ internal sealed partial class AssistantContractContributor
         if (code == "Assistant.Settings.NotConfigured") return path.EndsWith("/messages", StringComparison.Ordinal);
         if (code.StartsWith("Assistant.Settings.", StringComparison.Ordinal)) return path.EndsWith("/settings", StringComparison.Ordinal) && method == HttpMethod.Put;
         // Sin cupo, una subida responde el mismo 429 antes de leer el cuerpo (ADR 0064 §2).
+        if (code == AssistantErrors.LimitPersonalMonthlyReachedCode)
+            return (path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/attachments", StringComparison.Ordinal) && method == HttpMethod.Post)
+                && path.StartsWith("/api/me/", StringComparison.Ordinal);
+        if (code == AssistantErrors.LimitMonthlyReachedCode)
+            return (path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/attachments", StringComparison.Ordinal) && method == HttpMethod.Post)
+                && !path.StartsWith("/api/me/", StringComparison.Ordinal);
         if (code.StartsWith("Assistant.Limit.", StringComparison.Ordinal)) return path.EndsWith("/messages", StringComparison.Ordinal)
             || path.EndsWith("/attachments", StringComparison.Ordinal) && method == HttpMethod.Post;
         if (code.StartsWith("Assistant.Provider.", StringComparison.Ordinal)) return path.EndsWith("/messages", StringComparison.Ordinal);
@@ -111,7 +118,7 @@ internal sealed partial class AssistantContractContributor
         if (path.EndsWith("/settings", StringComparison.Ordinal) && method == HttpMethod.Put)
         {
             yield return ("apiKey", "KeyRequired"); yield return ("apiKey", "KeyUnexpected"); yield return ("apiKey", "KeyTooLong"); yield return ("keyAction", "SelectionInvalid"); yield return ("effort", "SelectionInvalid"); yield return (path.StartsWith("/api/platform/", StringComparison.Ordinal) ? "defaultModelId" : "modelId", "Required"); yield return ("dailyMessageLimit", "LimitsInvalid"); yield return (path.StartsWith("/api/platform/", StringComparison.Ordinal) ? "monthlyOrganizationBudget" : "monthlyBudget", "PriceInvalid");
-            if (path.StartsWith("/api/platform/", StringComparison.Ordinal)) { yield return ("allowedModelIds", "IdsInvalid"); yield return ("personalEnabled", "Required"); yield return ("retentionDays", "LimitsInvalid"); } else yield return ("mode", "SelectionInvalid");
+            if (path.StartsWith("/api/platform/", StringComparison.Ordinal)) { yield return ("allowedModelIds", "IdsInvalid"); yield return ("monthlyPersonalBudget", "PriceInvalid"); yield return ("personalEnabled", "Required"); yield return ("retentionDays", "LimitsInvalid"); } else yield return ("mode", "SelectionInvalid");
         }
         if (path.Contains("/models", StringComparison.Ordinal) && method != HttpMethod.Get)
         {
@@ -155,7 +162,7 @@ internal sealed partial class AssistantContractContributor
         if (path.Contains("/conversations/", StringComparison.Ordinal)) return method == HttpMethod.Get
             ? "Conversación propia, mensajes cronológicos por cursor; limit=50 máximo100. Ajeno devuelve404."
             : "Edición/borrado con uint/xmin y owner firmado; borrar cancela turno y elimina textos/adjuntos con limpieza física diferida fiable.";
-        return $"Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >{AssistantTechnicalLimits.RemainingMessagesNotice}. Retención30 días salvo guardados, maxAttachmentBytes{AssistantTechnicalLimits.MaxAttachmentBytes}/maxAttachments{AssistantTechnicalLimits.MaxAttachments}. monthlyBudgetProgress siempre presente: Consumer/Platform null; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde {AssistantTechnicalLimits.BudgetNearPercent}%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.";
+        return $"Estado efectivo: apagado404; habilitado sin clave configured=false. remainingMessages=null si >{AssistantTechnicalLimits.RemainingMessagesNotice}. Retención30 días salvo guardados, maxAttachmentBytes{AssistantTechnicalLimits.MaxAttachmentBytes}/maxAttachments{AssistantTechnicalLimits.MaxAttachments}. monthlyBudgetProgress siempre presente: Platform siempre null; Consumer oculta montos (monthlyBudget/usedCost/monthlyBudgetProgress null) y expone monthlyLimitReached + monthlyResetAtUtc del tope mensual global; Business usa costo registrado y presupuesto snapshot de la misma financiación efectiva y mes civil, sin reservas, suma de financiaciones ni recorte. NearLimit desde {AssistantTechnicalLimits.BudgetNearPercent}%; LimitReached desde 1. Presupuesto no aplicable/cero/null devuelve null. Sin configurar conserva precedencia y las consultas fijas siguen disponibles; State no garantiza admisión.";
     }
 
     private static string ProposalDescription(string path)

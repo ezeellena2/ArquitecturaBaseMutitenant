@@ -19,9 +19,10 @@ public sealed class AssistantRulesContractTests
         {
             var upload = paths[root + "/conversations/{id}/attachments"]!["post"]!;
             var codes = Codes(upload);
+            var monthlyCode = root == "/api/me/assistant" ? AssistantErrors.LimitPersonalMonthlyReachedCode : AssistantErrors.LimitMonthlyReachedCode;
             foreach (var expected in new[]
             {
-                "429 " + AssistantErrors.LimitDailyReachedCode, "429 " + AssistantErrors.LimitMonthlyReachedCode,
+                "429 " + AssistantErrors.LimitDailyReachedCode, "429 " + monthlyCode,
                 "429 " + AssistantErrors.AttachmentUploadBusyCode, "429 " + AssistantErrors.AttachmentUploadQueueFullCode,
                 "400 " + AssistantErrors.AttachmentUploadTimedOutCode, "422 Request.IdempotencyKeyReused",
             })

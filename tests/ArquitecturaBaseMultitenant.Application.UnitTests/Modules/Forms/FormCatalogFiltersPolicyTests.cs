@@ -1,13 +1,18 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using FormCatalogCondition = ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogCondition;
 using FormCatalogFilters = ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogFilters;
 
@@ -125,7 +130,77 @@ public sealed class FormCatalogFiltersPolicyTests
         Assert.Null(on[contacts.Id].Reason);
     }
 
-    private static FormCatalogFiltersPolicy Policy(bool channel = true) => new(new Directory(), new Contacts(channel));
+    /// <summary>
+    /// KAN-158 y KAN-159 en el detalle: la muestra guardada sigue las reglas de las listas de ejemplos. Sin el permiso del canal, el
+    /// cliente de ejemplo llega sin nombre, y sin <c>users.read</c>, la persona de ejemplo llega sin sus empresas; las dos conservan
+    /// su id, así guardar el catálogo no las pierde.
+    /// </summary>
+    [Fact]
+    public async Task The_saved_sample_follows_the_rules_of_the_sample_lists()
+    {
+        Assert.Equal(new FormCatalogSample(Customer, "Ana", null),
+            await Policy().FindVisibleSampleAsync(FormCatalogSource.Contacts, Customer, Ct));
+        Assert.Equal(new FormCatalogSample(Customer, string.Empty, null),
+            await Policy(restricted: true).FindVisibleSampleAsync(FormCatalogSource.Contacts, Customer, Ct));
+
+        Assert.Equal(new FormCatalogSample(Laura, "Laura Ríos", "Norte"),
+            await Policy(granted: Permissions.Users.Read).FindVisibleSampleAsync(FormCatalogSource.Members, Laura, Ct));
+        Assert.Equal(new FormCatalogSample(Laura, "Laura Ríos", null),
+            await Policy().FindVisibleSampleAsync(FormCatalogSource.Members, Laura, Ct));
+        Assert.Equal(new FormCatalogSample(Laura, "Laura Ríos", null),
+            await Policy(granted: Permissions.Users.Read, signedIn: false).FindVisibleSampleAsync(FormCatalogSource.Members, Laura, Ct));
+
+        Assert.Null(await Policy(restricted: true).FindVisibleSampleAsync(FormCatalogSource.Contacts, Guid.NewGuid(), Ct));
+        Assert.Null(await Policy().FindVisibleSampleAsync(FormCatalogSource.Members, Guid.NewGuid(), Ct));
+    }
+
+    [Fact]
+    public async Task Saving_without_a_sample_keeps_the_stored_one_and_still_checks_it()
+    {
+        var tags = Filters(Condition(ContactsCatalogSource.Tags, FormCatalogOperators.HasAny, "VIP"));
+        var kept = await Policy().DecideAsync(FormCatalogSource.Contacts, tags, null, Customer, Ct);
+        Assert.True(kept.IsSuccess, kept.IsFailure ? kept.Error.Code : null);
+        Assert.Equal(Customer, kept.Value.SampleId);
+        AssertField(await Policy().DecideAsync(FormCatalogSource.Contacts, tags, null, Guid.NewGuid(), Ct),
+            FormCatalogErrors.SampleContactNotFoundCode, "sampleContactId");
+
+        var conditions = Filters(Condition(MembersCatalogSource.Active, FormCatalogOperators.Is, "true"));
+        Assert.Equal(Laura, (await Policy().DecideAsync(FormCatalogSource.Members, conditions, null, Laura, Ct)).Value.SampleId);
+        AssertField(await Policy().DecideAsync(FormCatalogSource.Members, conditions, null, Guid.NewGuid(), Ct),
+            FormCatalogErrors.SampleMemberNotFoundCode, "sampleMemberId");
+    }
+
+    /// <summary>
+    /// KAN-158 al guardar: sin el permiso del canal, elegir un cliente de ejemplo da el mismo error exista o no, y el guardado, sin
+    /// elegir o reenviado como lo deja el detalle, queda sin leerse, así quien no lo ve no lo borra ni lo cambia.
+    /// </summary>
+    [Fact]
+    public async Task Without_the_channel_permission_a_customer_cannot_be_chosen_and_the_stored_one_stays()
+    {
+        var restricted = Policy(restricted: true);
+        var tags = Filters(Condition(ContactsCatalogSource.Tags, FormCatalogOperators.HasAny, "VIP"));
+        var unknown = Guid.NewGuid();
+        foreach (var chosen in new[] { Customer, unknown })
+        {
+            AssertField(await restricted.DecideAsync(FormCatalogSource.Contacts, tags, chosen, Ct),
+                FormCatalogErrors.SampleContactNotFoundCode, "sampleContactId");
+        }
+        AssertField(await restricted.DecideAsync(FormCatalogSource.Contacts, tags, Customer, unknown, Ct),
+            FormCatalogErrors.SampleContactNotFoundCode, "sampleContactId");
+
+        // El guardado puede no existir más: sin el permiso no se lee, así que tampoco se sabe.
+        foreach (var (sent, stored) in new (Guid? Sent, Guid Stored)[] { (null, Customer), (Customer, Customer), (null, unknown), (unknown, unknown) })
+        {
+            var kept = await restricted.DecideAsync(FormCatalogSource.Contacts, tags, sent, stored, Ct);
+            Assert.True(kept.IsSuccess, kept.IsFailure ? kept.Error.Code : null);
+            Assert.Equal(stored, kept.Value.SampleId);
+        }
+        Assert.True((await restricted.DecideAsync(FormCatalogSource.Contacts, tags, null, null, Ct)).IsSuccess);
+    }
+
+    private static FormCatalogFiltersPolicy Policy(bool channel = true, bool restricted = false, string? granted = null,
+        bool signedIn = true) =>
+        new(new Directory(), new Contacts(channel, restricted), new Granted(granted), new Signed(signedIn ? Guid.NewGuid() : null));
 
     private static FormCatalogFiltersInput Filters(params FormCatalogConditionInput[] conditions) =>
         new(MembersCatalogSource.Version, conditions, true, null, null);
@@ -165,11 +240,11 @@ public sealed class FormCatalogFiltersPolicyTests
             Task.FromResult<IReadOnlyList<MemberDirectoryNameRow>>([.. ids.Where(id => id == North).Select(id => new MemberDirectoryNameRow(id, "Norte"))]);
     }
 
-    private sealed class Contacts(bool channel) : IStructuredContactSource
+    private sealed class Contacts(bool channel, bool restricted) : IStructuredContactSource
     {
         public Task<bool> IsAvailableAsync(CancellationToken ct) => Task.FromResult(channel);
 
-        public Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct) => Task.FromResult(restricted);
 
         public Task<StructuredContactPage> ListAsync(StructuredContactQuery query, CancellationToken ct) => throw new NotSupportedException();
 
@@ -179,5 +254,42 @@ public sealed class FormCatalogFiltersPolicyTests
         public Task<PagedResult<StructuredContact>> ListPageAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class Granted(string? allowed) : IPermissionService
+    {
+        public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>
+            Task.FromResult(permission == allowed);
+
+        public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetPermissionsByCompanyAsync(Guid userId,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<bool> HasCompanyPermissionAsync(BusinessPermissions granted, Guid companyId, string permission,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> HasCompanyRequirementAsync(Guid userId, Guid companyId, string permission, string? organizationPermission,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class Signed(Guid? userId) : ICurrentUser
+    {
+        public Guid? UserId => userId;
+
+        public Access? Access => Domain.Users.Access.Business;
     }
 }

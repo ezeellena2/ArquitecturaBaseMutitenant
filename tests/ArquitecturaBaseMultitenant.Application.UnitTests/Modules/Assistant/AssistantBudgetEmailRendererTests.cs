@@ -109,11 +109,39 @@ public sealed class AssistantBudgetEmailRendererTests
         Assert.StartsWith("Hola. Grupo Delta ya usó", notice.Paragraphs[0], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Personal_global_limit_alerts_target_platform_support_in_es_and_en()
+    {
+        const string platformUsage = "https://example.test/plataforma/asistente/uso";
+        var (toEs, nearEs) = await RenderAsync(AssistantKeyFunding.PlatformKey, 80, 40m, 50m, null,
+            "soporte@example.test", "es-AR", AssistantBudgetScope.Personal, platformUsage);
+        Assert.Equal("soporte@example.test", toEs);
+        Assert.Equal("Personas usó el 80% del tope del asistente", nearEs.Subject);
+        Assert.Equal(["El espacio personal de todas las cuentas ya usó US$ 40,00 de los US$ 50,00 de tope del 01/10/2026 al 31/10/2026.",
+            "Si llega al tope, el asistente personal deja de responder hasta el 01/11/2026."], nearEs.Paragraphs);
+        AssertDetails(nearEs, ("Alcance", "Personas"), ("Usado", "US$ 40,00 de US$ 50,00"), ("Mes", "01/10/2026 – 31/10/2026"));
+        Assert.Equal(new EmailNoticeAction("Ver el uso", platformUsage), nearEs.Action);
+
+        var (_, reachedEs) = await RenderAsync(AssistantKeyFunding.PlatformKey, 100, 50m, 50m, null,
+            "soporte@example.test", "es-AR", AssistantBudgetScope.Personal, platformUsage);
+        Assert.Equal("Personas llegó al tope del asistente", reachedEs.Subject);
+        Assert.Equal(["El espacio personal de todas las cuentas usó los US$ 50,00 de tope del 01/10/2026 al 31/10/2026 y dejó de responder hasta el 01/11/2026."],
+            reachedEs.Paragraphs);
+
+        var (_, reachedEn) = await RenderAsync(AssistantKeyFunding.PlatformKey, 100, 50m, 50m, null,
+            "soporte@example.test", "en-US", AssistantBudgetScope.Personal, platformUsage);
+        Assert.Equal("Personal accounts reached the assistant limit", reachedEn.Subject);
+        Assert.Equal(["Personal accounts used the $50.00 limit from 10/01/2026 to 10/31/2026 and stopped answering until 11/01/2026."],
+            reachedEn.Paragraphs);
+        AssertDetails(reachedEn, ("Scope", "Personal accounts"), ("Used", "$50.00 of $50.00"), ("Month", "10/01/2026 – 10/31/2026"));
+    }
+
     private static void AssertDetails(EmailNotice notice, params (string Label, string Value)[] expected) =>
         Assert.Equal(expected.Select(row => new EmailNoticeDetail(row.Label, row.Value)), notice.Details);
 
     private static async Task<(string To, EmailNotice Notice)> RenderAsync(AssistantKeyFunding funding, int threshold, decimal used,
-        decimal budget, string? name, string to = "lucia@example.test", string culture = "es-AR")
+        decimal budget, string? name, string to = "lucia@example.test", string culture = "es-AR",
+        AssistantBudgetScope scope = AssistantBudgetScope.Business, string actionUrl = Url)
     {
         var catalog = new JsonReferenceDataCatalog();
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 24, 15, 0, 0, TimeSpan.Zero));
@@ -129,7 +157,8 @@ public sealed class AssistantBudgetEmailRendererTests
         // Una zona adelantada no corre el mes ni el día en que vuelve a responder: son fechas civiles del tope.
         var message = await provider.GetRequiredService<IAssistantBudgetEmailRenderer>().RenderAsync(
             new AssistantBudgetAlertNotice(to, name, funding, threshold, new Money(used, usd), new Money(budget, usd), "Grupo Delta",
-                October, Url, culture, "Pacific/Kiritimati"), TestContext.Current.CancellationToken);
+                October, actionUrl, culture, "Pacific/Kiritimati")
+            { Scope = scope }, TestContext.Current.CancellationToken);
         var (notice, profile) = emails.Last ?? throw new InvalidOperationException("Nothing was rendered.");
         Assert.Equal(culture, profile.Entry.Code);
         Assert.Equal(notice.Subject, message.Subject);

@@ -23,7 +23,7 @@ internal sealed class TenantAssistantTurnStore(ApplicationDbContext db, ITenantC
         var row = await Db.Set<AssistantMessage>().FromSqlInterpolated($"""
             SELECT m."TenantId", m."Id", m."ConversationId", m."Role", m."Status", m."CreatedAtUtc", m."SubjectUserIds", m."PrivacySubjectsKnown", m.xmin,
               NULL::text AS "Text", NULL::boolean AS "PositiveFeedback", NULL::text AS "ToolKey",
-              NULL::bigint AS "ToolDurationMilliseconds", NULL::text AS "ToolState", NULL::text AS "LinksJson"
+              NULL::bigint AS "ToolDurationMilliseconds", NULL::text AS "ToolState", NULL::text AS "LinksJson", NULL::jsonb AS "SubjectLabelsJson"
             FROM tenant."AssistantMessages" m
             JOIN tenant."AssistantConversations" c ON c."TenantId" = m."TenantId" AND c."Id" = m."ConversationId"
             WHERE m."Id" = {turn.AssistantMessageId} AND m."ConversationId" = {turn.ConversationId}

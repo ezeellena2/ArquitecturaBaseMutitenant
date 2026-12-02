@@ -24,6 +24,9 @@ internal sealed class OrganizationAuditTool(AssistantAccessPolicy policy, IOrgan
             SubjectCopies = [.. rows.Where(row => row.ActorKind == nameof(Domain.Auditing.AuditActorKind.User)
                 && row.ActorId != null && row.ActorDisplayName != null).Select(row =>
                 new AssistantSnapshotSubjectCopy(row.ActorId!.Value, AssistantSnapshotCopyKind.AuditActorDisplayName, row.Id))],
+            SubjectLabels = [.. rows.Where(row => row.ActorKind == nameof(Domain.Auditing.AuditActorKind.User)
+                && row.ActorId != null && !string.IsNullOrWhiteSpace(row.ActorDisplayName)).Select(row =>
+                new Domain.Assistant.AssistantSubjectLabel(row.ActorId!.Value, row.ActorDisplayName!))],
         };
     }
 }

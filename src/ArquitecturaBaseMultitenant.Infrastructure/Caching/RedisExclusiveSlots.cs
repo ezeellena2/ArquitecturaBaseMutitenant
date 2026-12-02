@@ -73,9 +73,9 @@ internal sealed partial class RedisExclusiveSlots(RedisConnection connection, IO
             {
                 await _database.ScriptEvaluateAsync(ReleaseScript, [_key], [_token]);
             }
-            catch (Exception exception) when (exception is RedisException or TimeoutException)
+            catch (Exception exception) when (exception is RedisException or TimeoutException or ObjectDisposedException)
             {
-                // Sin Redis no se puede borrar: el lugar vence solo.
+                // Sin Redis, o con la conexión ya cerrada por el apagado del host, no se puede borrar: el lugar vence solo.
                 LogReleaseFailed(_logger, exception.GetType().Name);
             }
         }
@@ -94,6 +94,12 @@ internal sealed partial class RedisExclusiveSlots(RedisConnection connection, IO
                     catch (Exception exception) when (exception is RedisException or TimeoutException)
                     {
                         LogRenewalFailed(_logger, exception.GetType().Name);
+                    }
+                    catch (ObjectDisposedException exception)
+                    {
+                        // El apagado del host ya cerró la conexión: no hay con qué renovar y el lugar vence solo.
+                        LogRenewalFailed(_logger, exception.GetType().Name);
+                        return;
                     }
                 }
             }

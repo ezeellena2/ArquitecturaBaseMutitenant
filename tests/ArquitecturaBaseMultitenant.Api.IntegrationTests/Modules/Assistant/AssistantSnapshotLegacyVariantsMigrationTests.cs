@@ -227,6 +227,15 @@ public sealed class AssistantSnapshotLegacyVariantsMigrationTests
         await using (var migrationDb = new ApplicationDbContext(options.Options, new NoTenant()))
         {
             var migrator = migrationDb.GetService<IMigrator>();
+            // KAN-51: el Down de AssistantPersonalBudgetAndDeletedExportLabels se niega con nombres citados guardados, que las
+            // consultas de personas dejan. Esta prueba es de las instantáneas: los suelta antes de bajar, con la RLS forzada al final.
+            await using (var release = await migrationDb.Database.BeginTransactionAsync(ct))
+            {
+                await migrationDb.Database.ExecuteSqlAsync($"""
+                    ALTER TABLE tenant."AssistantMessages" NO FORCE ROW LEVEL SECURITY; UPDATE tenant."AssistantMessages" SET "SubjectLabelsJson" = NULL; ALTER TABLE tenant."AssistantMessages" FORCE ROW LEVEL SECURITY; UPDATE platform."PlatformAssistantMessages" SET "SubjectLabelsJson" = NULL;
+                    """, ct);
+                await release.CommitAsync(ct);
+            }
             await migrator.MigrateAsync("20261010223305_AssistantEditableModelCatalog", ct);
             await migrator.MigrateAsync("20261011141438_AssistantSnapshotRetention", ct);
             Assert.False(migrationDb.Database.HasPendingModelChanges());

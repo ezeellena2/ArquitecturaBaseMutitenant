@@ -90,7 +90,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             // 0068 §8: la propuesta aceptada se guarda con el mensaje, en la misma transacción que ata sus sujetos.
             var accepted = result.Value.Action is { Outcome: AssistantActionToolData.Accepted } action ? action : null;
             var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(id, lease, result.Value.SubjectUserIds,
-                accepted is null ? null : (turn, inner) => proposals.SaveAsync(turn, accepted, inner), c), CommitPolicy.OnSuccess, ct);
+                result.Value.SubjectLabels, accepted is null ? null : (turn, inner) => proposals.SaveAsync(turn, accepted, inner), c), CommitPolicy.OnSuccess, ct);
             return bound.IsFailure ? bound.Error : result;
         });
     public Task<Result> CompleteAsync(Guid id, Guid lease, string status, string? code, CancellationToken ct) =>

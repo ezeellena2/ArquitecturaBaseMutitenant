@@ -33,7 +33,7 @@ public sealed class AssistantFinancialOperation : Entity
         ArgumentNullException.ThrowIfNull(reservation);
         if (dailyLimit < 1 || !Enum.IsDefined(funding) || nowUtc.Kind != DateTimeKind.Utc
             || funding == AssistantKeyFunding.OwnKey && binding.Access != Access.Business
-            || binding.Access != Access.Business && (budget is not null || budgetMonthId is not null)
+            || binding.Access == Access.Platform && (budget is not null || budgetMonthId is not null)
             || (budget is null) != (budgetMonthId is null) || reservation.Amount < 0
             || reservation.Round(12).Amount != reservation.Amount || !reservation.Currency.Equals(price.Input.Currency))
             throw new ArgumentException("The financial reservation must come from a valid server configuration.");

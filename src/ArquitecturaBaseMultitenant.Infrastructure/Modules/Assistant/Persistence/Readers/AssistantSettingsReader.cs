@@ -14,16 +14,33 @@ internal sealed class AssistantSettingsReader(ApplicationDbContext context, ITen
     public Task<bool> IsPersonalEnabledAsync(CancellationToken ct) => context.Set<AssistantPlatformSettings>().AsNoTracking().AnyAsync(value => value.Id == AssistantPlatformSettings.SingletonId && value.PersonalEnabled, ct);
     public async Task<PlatformAssistantSettingsResponse> FindPlatformAsync(CancellationToken ct)
     {
-        var row = await context.Set<AssistantPlatformSettings>().AsNoTracking().Where(value => value.Id == AssistantPlatformSettings.SingletonId)
-            .Select(value => new PlatformAssistantSettingsResponse(value.DefaultModelId, value.AllowedModelIds, Enum.Parse<AssistantEffort>(value.Effort), value.DailyMessageLimit,
-                value.MonthlyOrganizationBudget, value.PersonalEnabled, value.RetentionDays, value.EncryptedApiKey != null, value.MaskedKeySuffix, value.Version)).SingleOrDefaultAsync(ct);
+        var billingCurrency = CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value;
+        var stored = await context.Set<AssistantPlatformSettings>().AsNoTracking().Where(value => value.Id == AssistantPlatformSettings.SingletonId)
+            .Select(value => new
+            {
+                value.DefaultModelId,
+                value.AllowedModelIds,
+                value.Effort,
+                value.DailyMessageLimit,
+                value.MonthlyOrganizationBudget,
+                value.MonthlyPersonalBudget,
+                value.PersonalEnabled,
+                value.RetentionDays,
+                HasKey = value.EncryptedApiKey != null,
+                value.MaskedKeySuffix,
+                value.Version,
+                value.HasKeyOverride,
+            }).SingleOrDefaultAsync(ct);
         // B13: la falla del proveedor va en su propia fila, así anotarla no cambia la versión de la configuración.
         var issue = await context.Set<AssistantPlatformProviderIssue>().AsNoTracking().Select(value => value.Code).SingleOrDefaultAsync(ct);
-        row ??= new PlatformAssistantSettingsResponse(Guid.Empty, [], AssistantEffort.Low, AssistantFeature.DefaultDailyMessageLimit,
-            new Money(100m, CurrencyCode.Create(AssistantContractPolicy.BillingCurrency).Value), false, AssistantFeature.DefaultRetentionDays, false, null, 0);
+        var personalBudget = stored?.MonthlyPersonalBudget ?? new Money(AssistantFeature.DefaultMonthlyPersonalBudget, billingCurrency);
+        var row = stored is null
+            ? new PlatformAssistantSettingsResponse(Guid.Empty, [], AssistantEffort.Low, AssistantFeature.DefaultDailyMessageLimit,
+                new Money(100m, billingCurrency), personalBudget, false, AssistantFeature.DefaultRetentionDays, false, null, 0)
+            : new PlatformAssistantSettingsResponse(stored.DefaultModelId, stored.AllowedModelIds, Enum.Parse<AssistantEffort>(stored.Effort), stored.DailyMessageLimit,
+                stored.MonthlyOrganizationBudget, personalBudget, stored.PersonalEnabled, stored.RetentionDays, stored.HasKey, stored.MaskedKeySuffix, stored.Version);
         row = row with { ProviderIssue = issue };
-        var overridden = await context.Set<AssistantPlatformSettings>().AsNoTracking()
-            .Where(value => value.Id == AssistantPlatformSettings.SingletonId).Select(value => value.HasKeyOverride).SingleOrDefaultAsync(ct);
+        var overridden = stored?.HasKeyOverride ?? false;
         var fallback = !overridden && !row.HasKey && !string.IsNullOrWhiteSpace(options.Value.Platform.ApiKey);
         return row with { HasKey = row.HasKey || fallback, MaskedKeySuffix = fallback ? Suffix(options.Value.Platform.ApiKey!) : row.MaskedKeySuffix };
     }

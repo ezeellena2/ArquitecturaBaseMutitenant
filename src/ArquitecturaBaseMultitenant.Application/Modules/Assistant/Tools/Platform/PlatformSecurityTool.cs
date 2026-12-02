@@ -24,6 +24,8 @@ internal sealed class PlatformSecurityTool(AssistantAccessPolicy policy, IPlatfo
         {
             SubjectCopies = [.. rows.Where(row => row.AuditActorId != null).Select(row =>
                 new AssistantSnapshotSubjectCopy(row.AuditActorId!.Value, AssistantSnapshotCopyKind.SecurityActorDisplayName, row.Id))],
+            SubjectLabels = [.. rows.Where(row => row.AuditActorId != null && !string.IsNullOrWhiteSpace(row.Actor)).Select(row =>
+                new Domain.Assistant.AssistantSubjectLabel(row.AuditActorId!.Value, row.Actor!))],
         };
     }
 }

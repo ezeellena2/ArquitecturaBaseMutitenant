@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -83,6 +85,66 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
         Assert.Null((await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantBudgetAlert>()
             .AsNoTracking().SingleAsync(row => row.Id == alert.Id, Ct)).EnqueuedAtUtc);
     }
+
+    /// <summary>
+    /// KAN-49 con dos versiones a la vez (ADR 0060): la anterior cierra un turno Personal que admitió la nueva y anota el aviso
+    /// como de la organización del espacio personal, sin el alcance que no conoce. El mes es Personal: sale el aviso de Personas.
+    /// </summary>
+    [Fact]
+    public async Task A_personal_month_alert_written_by_the_previous_version_goes_out_as_the_personal_one()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var client = AssistantTestData.Client(isolated);
+        await AccountJourney.RegisterAsync(isolated, client, Ct);
+        var personalId = await AssistantTestData.ActiveTenantAsync(client);
+        using var operatorClient = AssistantTestData.Client(isolated);
+        var operatorAccount = await AccountJourney.RegisterAsync(isolated, operatorClient, Ct);
+        await PlatformOperators.GrantAsync(isolated.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(operatorClient, "platform", Ct);
+        using (var current = await operatorClient.GetFromJsonAsync<JsonDocument>("/api/platform/settings", Ct))
+        {
+            var settings = current!.RootElement;
+            using var saved = await operatorClient.PutAsJsonAsync("/api/platform/settings", new
+            {
+                consumerSignup = settings.GetProperty("consumerSignup").GetString(),
+                businessSignup = settings.GetProperty("businessSignup").GetString(),
+                maxOwnedOrganizations = settings.GetProperty("maxOwnedOrganizations").GetInt32(),
+                salesEmail = "ventas@example.test",
+                supportEmail = "soporte.plataforma@example.test",
+                version = settings.GetProperty("version").GetUInt32(),
+                reason = "Correo de soporte para el aviso de Personas",
+            }, Ct);
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        }
+        var month = AssistantBudgetMonth.CreatePersonal(new DateOnly(2027, 2, 1),
+            new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        var alert = AssistantBudgetAlert.Create(personalId, month.Id, AssistantKeyFunding.PlatformKey, 80, Usd(8), Usd(10));
+        Assert.Equal(AssistantBudgetScope.Business, alert.Scope);
+        using (var scope = isolated.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                services.GetRequiredService<ApplicationDbContext>().AddRange(month, alert);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+        }
+
+        Assert.True((await RetryAsync(isolated.Services, alert.Id)).IsSuccess);
+        using var read = isolated.Services.CreateScope();
+        var db = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var protector = read.ServiceProvider.GetRequiredService<IPayloadProtector>();
+        var email = Assert.Single((await db.OutboxMessages.AsNoTracking()
+                .Where(row => row.UserId == null && row.Channel == "email" && row.EncryptedPayload != "").ToArrayAsync(Ct))
+            .Select(row => JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(row.EncryptedPayload))!),
+            message => message.To == "soporte.plataforma@example.test");
+        Assert.StartsWith("Personas usó el", email.Subject, StringComparison.Ordinal);
+        Assert.Contains("El espacio personal de todas las cuentas", email.TextBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("clave de la plataforma", email.TextBody, StringComparison.Ordinal);
+        Assert.Contains("/plataforma/asistente/uso", email.TextBody, StringComparison.Ordinal);
+    }
+
     private static async Task<Result> RetryAsync(IServiceProvider provider, Guid id)
     {
         using var scope = provider.CreateScope();

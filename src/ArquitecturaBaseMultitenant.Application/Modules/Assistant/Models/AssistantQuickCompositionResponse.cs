@@ -7,4 +7,6 @@ public sealed record AssistantQuickCompositionResponse(string Title, AssistantQu
 {
     [JsonIgnore]
     public IReadOnlyList<AssistantSnapshotSubjectCopy> SubjectCopies { get; init; } = [];
+    [JsonIgnore]
+    public IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> SubjectLabels { get; init; } = [];
 }

@@ -67,7 +67,7 @@ Sirve para llevar a `main` un trabajo terminado que espera en el working tree, c
 
 ## 6. El CI, paso por paso, y qué hacer si falla
 
-El CI es `.github/workflows/ci.yml` y corre dos veces por PR (`push` y `pull_request`).
+El CI es `.github/workflows/ci.yml`. Corre una vez por PR (`pull_request`) y en cada push a `main`. Un push nuevo al PR corta la corrida vieja, y una corrida que pasa los 50 minutos se corta sola.
 
 | Paso | Qué mira | Si falla |
 |---|---|---|
@@ -77,7 +77,8 @@ El CI es `.github/workflows/ci.yml` y corre dos veces por PR (`push` y `pull_req
 | Verificar formato | `dotnet format --verify-no-changes` de toda la solución | correr `dotnet format` sobre los archivos del PR y commitear |
 | Compilar | build Release con `TreatWarningsAsErrors` | una advertencia ya es un error: arreglarla, nunca silenciarla |
 | Verificar contrato OpenAPI versionado | que el build no cambie `docs/contracts/openapi.json` | el PR cambió el contrato y no trae el archivo regenerado: sumarlo desde la copia |
-| Probar | la suite entera: Domain, Application, Architecture e Integration con Docker (cerca de una hora) | leer el test que falló con `gh run view <id> --log-failed`; si no es del PR, comprobarlo contra `main` antes de tocar nada |
+| Probar | la suite entera: Domain, Application, Architecture e Integration con Docker (unos 20 minutos) | leer el test que falló con `gh run view <id> --log-failed`; si no es del PR, comprobarlo contra `main` antes de tocar nada |
+| Mostrar los tests colgados | solo si falló: si ningún test avanzó en 10 minutos, `--hangdump` cortó la corrida y deja la lista de los que seguían corriendo (y el volcado, en el artefacto `volcado-del-cuelgue`) | arreglar ese test; nunca subir el tope |
 
 - **Los comentarios de bots no son revisiones.** Codex sin cupo o CodeRabbit con «fewer than 10 stars» no piden ningún cambio: se avisa en una línea y no se toca nada.
 - **Un evento de Auto-fix** con una falla real se arregla en el checkout sobre las rutas del PR, se prueba en la copia y se sube como commit nuevo a la rama, otra vez con el índice temporal y con la cabeza de la rama como padre. Nunca force-push.

@@ -58,12 +58,27 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
                 DescribeFiles(operation, path, method);
                 DescribeQuery(operation, path);
                 DescribeHeaders(operation, path);
-                if (operation.Responses?.TryGetValue("429", out var limited) == true
-                    && limited.Content?.TryGetValue("application/problem+json", out var problem) == true)
-                    foreach (var (key, example) in problem.Examples ?? new Dictionary<string, IOpenApiExample>())
-                        if (key.StartsWith("Assistant.Limit.DailyReached.", StringComparison.Ordinal) && example.Value is JsonObject body)
-                        { body["dailyLimit"] = 50; body["dailyResetAtUtc"] = "2026-10-10T00:00:00Z"; }
+                EnrichRateLimitExamples(operation);
             }
+    }
+
+    private static void EnrichRateLimitExamples(OpenApiOperation operation)
+    {
+        if (operation.Responses?.TryGetValue("429", out var limited) != true
+            || limited?.Content?.TryGetValue("application/problem+json", out var problem) != true
+            || problem is null)
+            return;
+        foreach (var (key, example) in problem.Examples ?? new Dictionary<string, IOpenApiExample>())
+        {
+            if (key.StartsWith("Assistant.Limit.DailyReached.", StringComparison.Ordinal) && example.Value is JsonObject body)
+            { body["dailyLimit"] = 50; body["dailyResetAtUtc"] = "2026-10-10T00:00:00Z"; }
+            else if ((key.StartsWith("Assistant.Limit.MonthlyReached.", StringComparison.Ordinal)
+                      || key.StartsWith("Assistant.Limit.PersonalMonthlyReached.", StringComparison.Ordinal))
+                     && example.Value is JsonObject monthlyBody)
+            {
+                monthlyBody["monthlyResetAtUtc"] = "2026-11-01T00:00:00Z";
+            }
+        }
     }
 
     private static bool IsOwnPath(string path) => path.StartsWith("/api/me/assistant", StringComparison.Ordinal)

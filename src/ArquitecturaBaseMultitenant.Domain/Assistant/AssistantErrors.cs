@@ -29,7 +29,16 @@ public static class AssistantErrors
     public const string LimitDailyReachedCode = "Assistant.Limit.DailyReached";
     public static Error LimitDailyReached(int retryAfter, int dailyLimit, DateTime dailyResetAtUtc) => Error.TooManyRequests(LimitDailyReachedCode, "You used your queries for today.", new Dictionary<string, object?> { ["retryAfter"] = retryAfter, ["dailyLimit"] = dailyLimit, ["dailyResetAtUtc"] = dailyResetAtUtc });
     public const string LimitMonthlyReachedCode = "Assistant.Limit.MonthlyReached";
-    public static Error LimitMonthlyReached(int retryAfter) => Error.TooManyRequests(LimitMonthlyReachedCode, "The organization reached its monthly assistant limit.", new Dictionary<string, object?> { ["retryAfter"] = retryAfter });
+    public static Error LimitMonthlyReached(int retryAfter, DateTime? monthlyResetAtUtc = null)
+    {
+        var metadata = new Dictionary<string, object?> { ["retryAfter"] = Math.Max(1, retryAfter) };
+        if (monthlyResetAtUtc is { } reset) metadata["monthlyResetAtUtc"] = reset;
+        return Error.TooManyRequests(LimitMonthlyReachedCode, "The organization reached its monthly assistant limit.", metadata);
+    }
+    public const string LimitPersonalMonthlyReachedCode = "Assistant.Limit.PersonalMonthlyReached";
+    public static Error LimitPersonalMonthlyReached(int retryAfter, DateTime monthlyResetAtUtc) =>
+        Error.TooManyRequests(LimitPersonalMonthlyReachedCode, "The assistant reached its monthly usage limit.",
+            new Dictionary<string, object?> { ["retryAfter"] = Math.Max(1, retryAfter), ["monthlyResetAtUtc"] = monthlyResetAtUtc });
     public const string TurnInProgressCode = "Assistant.Turn.InProgress";
     public static readonly Error TurnInProgress = Error.Conflict(TurnInProgressCode, "Wait for or stop the current response.");
     public const string TurnNotFoundCode = "Assistant.Turn.NotFound";

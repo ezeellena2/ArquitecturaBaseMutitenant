@@ -41,5 +41,5 @@ public sealed class PlatformAssistantSettingsController(IAssistantSettingsServic
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     public async Task<IActionResult> UpdatePlatform([FromBody] UpdatePlatformAssistantSettingsHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.UpdatePlatformAsync(new UpdatePlatformAssistantSettingsRequest(request.DefaultModelId, request.AllowedModelIds, request.Effort, request.DailyMessageLimit, request.MonthlyOrganizationBudget, request.PersonalEnabled, request.RetentionDays, request.KeyAction, request.ApiKey, request.Version), cancellationToken)).ToActionResult(this);
+        (await service.UpdatePlatformAsync(new UpdatePlatformAssistantSettingsRequest(request.DefaultModelId, request.AllowedModelIds, request.Effort, request.DailyMessageLimit, request.MonthlyOrganizationBudget, request.MonthlyPersonalBudget, request.PersonalEnabled, request.RetentionDays, request.KeyAction, request.ApiKey, request.Version), cancellationToken)).ToActionResult(this);
 }

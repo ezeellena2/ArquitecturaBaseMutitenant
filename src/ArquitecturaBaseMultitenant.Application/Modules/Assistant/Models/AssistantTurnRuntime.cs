@@ -19,6 +19,9 @@ public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> Sub
     /// <summary>Lo que devolvió una herramienta de acciones (0068 §7): el turno anota ahí si ya hubo una propuesta aceptada.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public AssistantActionToolData? Action { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> SubjectLabels { get; init; } = [];
 }
 public sealed record AssistantChatBinding(AssistantMode Mode, Guid ModelId, string ProviderModelId, AssistantEffort Effort);
 /// <summary><c>Readable</c>: false si su rol o su estado los escribió una versión más nueva; la conversación no se arma (0064 §6).</summary>

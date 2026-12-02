@@ -35,7 +35,23 @@ internal sealed class AssistantConversationService(IAssistantConversationReader 
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var allowed = await policy.AuthorizeAsync(cancellationToken);
             if (allowed.IsFailure) return allowed.Error;
-            return await reader.ListAsync(user.UserId ?? throw new InvalidOperationException("A session is required."), user.Access ?? throw new InvalidOperationException("An access is required."), request, cancellationToken);
+            var ownerId = user.UserId ?? throw new InvalidOperationException("A session is required.");
+            var access = user.Access ?? throw new InvalidOperationException("An access is required.");
+            // KAN-51: las que citan una cuenta con la baja empezada no salen, y la página se completa con las que siguen. Cada lote
+            // pide solo lo que falta: así nunca sobra una visible y el cursor del último lote sigue la página sin saltear nada.
+            var limit = request.Limit ?? AssistantTechnicalLimits.QuickRows;
+            var items = new List<AssistantConversationSummaryResponse>(limit);
+            var cursor = request.Cursor;
+            for (var batch = 0; batch < AssistantTechnicalLimits.ConversationListBatches; batch++)
+            {
+                var page = await reader.ListAsync(ownerId, access, request with { Cursor = cursor, Limit = limit - items.Count }, cancellationToken);
+                var visible = await policy.FilterDeletedListAsync(ownerId, access, page.Items, cancellationToken);
+                if (visible.IsFailure) return visible.Error;
+                items.AddRange(visible.Value);
+                if (!page.HasMore || items.Count == limit) return page with { Items = items };
+                cursor = page.NextCursor;
+            }
+            return new CursorResult<AssistantConversationSummaryResponse>(items, cursor, true);
         });
 
     public Task<Result<IdempotentReplayResponse<AssistantConversationSummaryResponse>>> CreateAsync(CreateAssistantConversationRequest request, CancellationToken cancellationToken) =>
@@ -58,6 +74,10 @@ internal sealed class AssistantConversationService(IAssistantConversationReader 
             if (conversation is null) return AssistantErrors.ConversationNotFound;
             // 0064 §6: lo que esta versión no sabe leer no se arma; la conversación se puede borrar.
             if (!conversation.Available) return AssistantErrors.ConversationUnavailable;
+            var subjects = await reader.ListConversationSubjectsAsync(ownerId, access, id, cancellationToken);
+            var privacyResult = await policy.InspectDeletedSubjectsAsync(ownerId, conversation.IsSaved, subjects, cancellationToken);
+            if (privacyResult.IsFailure) return privacyResult.Error;
+            if (privacyResult.Value.Count > 0) conversation = conversation with { HasDeletedAccount = true };
             var messages = await reader.ListMessagesAsync(ownerId, access, id, request, cancellationToken);
             var filtered = await policy.FilterHistoryLinksAsync(messages.Items, cancellationToken);
             if (filtered.IsFailure) return filtered.Error;

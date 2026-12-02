@@ -122,6 +122,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Business");
+
                     b.Property<int>("Threshold")
                         .HasColumnType("integer");
 
@@ -158,6 +165,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Business");
 
                     b.Property<DateTime>("StartUtc")
                         .HasColumnType("timestamp with time zone");
@@ -519,6 +533,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<string>("SubjectLabelsJson")
+                        .HasColumnType("jsonb");
 
                     b.PrimitiveCollection<Guid[]>("SubjectUserIds")
                         .IsRequired()
@@ -1508,6 +1525,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<string>("SubjectLabelsJson")
+                        .HasColumnType("jsonb");
 
                     b.PrimitiveCollection<Guid[]>("SubjectUserIds")
                         .IsRequired()
@@ -2809,12 +2829,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.HasIndex("OrderingKey", "CreatedAtUtc", "Id")
-                        .HasDatabaseName("IX_OutboxMessages_Ordering")
-                        .HasFilter("\"Status\" IN ('Pending', 'Failed')");
-
-                    b.HasIndex("Priority", "NextAttemptAtUtc", "Id")
-                        .HasDatabaseName("IX_OutboxMessages_Due")
-                        .HasFilter("\"Status\" IN ('Pending', 'Failed')");
+                        .HasDatabaseName("IX_OutboxMessages_OrderingStillToGo")
+                        .HasFilter("\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL");
 
                     b.HasIndex("Status", "NextAttemptAtUtc", "Id");
 
@@ -8252,8 +8268,34 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("AssistantPlatformSettingsId");
                         });
 
+                    b.OwnsOne("ArquitecturaBaseMultitenant.Domain.ValueObjects.Money", "MonthlyPersonalBudget", b1 =>
+                        {
+                            b1.Property<Guid>("AssistantPlatformSettingsId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 6)
+                                .HasColumnType("numeric(18,6)")
+                                .HasColumnName("MonthlyPersonalBudgetAmount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("MonthlyPersonalBudgetCurrency");
+
+                            b1.HasKey("AssistantPlatformSettingsId");
+
+                            b1.ToTable("AssistantPlatformSettings", "platform");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AssistantPlatformSettingsId");
+                        });
+
                     b.Navigation("MonthlyOrganizationBudget")
                         .IsRequired();
+
+                    b.Navigation("MonthlyPersonalBudget");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Assistant.AssistantProposal", b =>

@@ -9,6 +9,7 @@ public sealed class AssistantBudgetAlert : Entity
     public const int NearThreshold = 80;
     public const int ReachedThreshold = 100;
     private AssistantBudgetAlert() { }
+    public AssistantBudgetScope Scope { get; private set; } = AssistantBudgetScope.Business;
     public Guid OrganizationId { get; private set; }
     public Guid MonthId { get; private set; }
     public AssistantKeyFunding Funding { get; private set; }
@@ -19,10 +20,20 @@ public sealed class AssistantBudgetAlert : Entity
     public static AssistantBudgetAlert Create(Guid organizationId, Guid monthId, AssistantKeyFunding funding,
         int threshold, Money used, Money budget)
     {
-        if (organizationId == Guid.Empty || monthId == Guid.Empty || threshold is not (NearThreshold or ReachedThreshold)
+        if (organizationId == Guid.Empty) throw new ArgumentException("A reached monthly threshold is required.");
+        Validate(monthId, funding, threshold, used, budget);
+        return new() { Scope = AssistantBudgetScope.Business, OrganizationId = organizationId, MonthId = monthId, Funding = funding, Threshold = threshold, Used = used, Budget = budget };
+    }
+    public static AssistantBudgetAlert CreatePersonal(Guid monthId, int threshold, Money used, Money budget)
+    {
+        Validate(monthId, AssistantKeyFunding.PlatformKey, threshold, used, budget);
+        return new() { Scope = AssistantBudgetScope.Personal, OrganizationId = Guid.Empty, MonthId = monthId, Funding = AssistantKeyFunding.PlatformKey, Threshold = threshold, Used = used, Budget = budget };
+    }
+    private static void Validate(Guid monthId, AssistantKeyFunding funding, int threshold, Money used, Money budget)
+    {
+        if (monthId == Guid.Empty || threshold is not (NearThreshold or ReachedThreshold)
             || !Enum.IsDefined(funding) || budget.Amount <= 0 || used.Amount < 0 || !used.Currency.Equals(budget.Currency))
             throw new ArgumentException("A reached monthly threshold is required.");
-        return new() { OrganizationId = organizationId, MonthId = monthId, Funding = funding, Threshold = threshold, Used = used, Budget = budget };
     }
     public void MarkEnqueued(DateTime nowUtc)
     {

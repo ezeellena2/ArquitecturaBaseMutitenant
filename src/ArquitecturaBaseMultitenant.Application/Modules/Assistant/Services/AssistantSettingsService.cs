@@ -33,9 +33,9 @@ internal sealed class AssistantSettingsService(IAssistantSettingsReader reader, 
                 request = request with { MonthlyBudget = (await limits.ResolveAsync(AssistantModuleLimitContributor.MonthlyBudgetKey, tenant.TenantId, cancellationToken)).Amount };
             if (request.MonthlyBudget is not null)
             {
-                var currency = await currencies.FindAsync(request.MonthlyBudget.Currency.Value, cancellationToken);
-                if (currency is not { IsEnabled: true, MinorUnits: { } units }) return CurrencyCodeErrors.Invalid;
-                request = request with { MonthlyBudget = request.MonthlyBudget.Round(units) };
+                var rounded = await NormalizeBudgetAsync(request.MonthlyBudget, cancellationToken);
+                if (rounded.IsFailure) return rounded.Error;
+                request = request with { MonthlyBudget = rounded.Value };
                 if (await validator.ValidateAsync(request, cancellationToken) is { } normalizedInvalid) return normalizedInvalid;
             }
             if (request.KeyAction == AssistantKeyAction.Replace)
@@ -60,9 +60,16 @@ internal sealed class AssistantSettingsService(IAssistantSettingsReader reader, 
         OperationLog.RunAsync<VersionResponse>(logger, clock, "AssistantSettingsUpdatePlatform", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var currency = await currencies.FindAsync(request.MonthlyOrganizationBudget!.Currency.Value, cancellationToken);
-            if (currency is not { IsEnabled: true, MinorUnits: { } units }) return CurrencyCodeErrors.Invalid;
-            request = request with { MonthlyOrganizationBudget = request.MonthlyOrganizationBudget.Round(units) };
+            var orgBudget = await NormalizeBudgetAsync(request.MonthlyOrganizationBudget!, cancellationToken);
+            if (orgBudget.IsFailure) return orgBudget.Error;
+            Money? normalizedPersonal = null;
+            if (request.MonthlyPersonalBudget is not null)
+            {
+                var personalBudget = await NormalizeBudgetAsync(request.MonthlyPersonalBudget, cancellationToken);
+                if (personalBudget.IsFailure) return personalBudget.Error;
+                normalizedPersonal = personalBudget.Value;
+            }
+            request = request with { MonthlyOrganizationBudget = orgBudget.Value, MonthlyPersonalBudget = normalizedPersonal };
             if (await validator.ValidateAsync(request, cancellationToken) is { } normalizedInvalid) return normalizedInvalid;
             if (request.KeyAction == AssistantKeyAction.Replace)
             {
@@ -96,5 +103,11 @@ internal sealed class AssistantSettingsService(IAssistantSettingsReader reader, 
             return await reader.FindOrganizationAsync(ct) is { } organization ? (organization.ProviderIssueCode, organization.Version) : (null, 0);
         var platform = await reader.FindPlatformAsync(ct);
         return (platform.ProviderIssue, platform.Version);
+    }
+
+    private async Task<Result<Money>> NormalizeBudgetAsync(Money value, CancellationToken ct)
+    {
+        var currency = await currencies.FindAsync(value.Currency.Value, ct);
+        return currency is not { IsEnabled: true, MinorUnits: { } units } ? CurrencyCodeErrors.Invalid : value.Round(units);
     }
 }
