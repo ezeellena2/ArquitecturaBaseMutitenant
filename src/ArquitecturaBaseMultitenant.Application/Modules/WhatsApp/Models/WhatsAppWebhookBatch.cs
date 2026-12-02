@@ -3,10 +3,13 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 
 public sealed record WhatsAppWebhookBatch(IReadOnlyList<WhatsAppWebhookMessage> Messages, IReadOnlyList<WhatsAppWebhookStatus> Statuses,
-    IReadOnlyList<WhatsAppWebhookTemplate>? Templates = null, IReadOnlyList<WhatsAppWebhookEcho>? Echoes = null)
+    IReadOnlyList<WhatsAppWebhookTemplate>? Templates = null, IReadOnlyList<WhatsAppWebhookEcho>? Echoes = null,
+    IReadOnlyList<WhatsAppWebhookAccountUpdate>? Accounts = null, IReadOnlyList<WhatsAppWebhookQualityUpdate>? Qualities = null)
 {
     public IReadOnlyList<WhatsAppWebhookTemplate> TemplateUpdates => Templates ?? [];
     public IReadOnlyList<WhatsAppWebhookEcho> MessageEchoes => Echoes ?? [];
+    public IReadOnlyList<WhatsAppWebhookAccountUpdate> AccountUpdates => Accounts ?? [];
+    public IReadOnlyList<WhatsAppWebhookQualityUpdate> QualityUpdates => Qualities ?? [];
     public override string ToString() => nameof(WhatsAppWebhookBatch);
 }
 /// <summary>Un cambio de estado o de categoría de una plantilla en una cuenta de WhatsApp (el id de la entrada).</summary>
@@ -28,4 +31,20 @@ public sealed record WhatsAppWebhookStatus(string PhoneNumberId, string Wamid, W
     string? PricingCategory = null, string? PricingType = null, int? ErrorCode = null)
 {
     public override string ToString() => nameof(WhatsAppWebhookStatus);
+}
+
+public enum WhatsAppWebhookAccountEvent { RestrictionApplied, RestrictionCleared }
+
+/// <summary>
+/// Restricción o reactivación de la cuenta de Meta informada por <c>account_update</c> (KAN-52), con la hora de su entrada
+/// (<c>entry.time</c>) si vino: ordena los eventos, que Meta no garantiza entregar en orden.
+/// </summary>
+public sealed record WhatsAppWebhookAccountUpdate(string WabaId, WhatsAppWebhookAccountEvent Event, bool IsPermanent = false,
+    DateTime? RestrictionUntilUtc = null, DateTime? OccurredAtUtc = null);
+
+/// <summary>Cambio de calidad de un número informado por <c>phone_number_quality_update</c> (KAN-52).</summary>
+public sealed record WhatsAppWebhookQualityUpdate(string WabaId, string? PhoneNumberId, string? DisplayNumber,
+    WhatsAppQualityRating? QualityRating, bool? Flagged)
+{
+    public override string ToString() => nameof(WhatsAppWebhookQualityUpdate);
 }

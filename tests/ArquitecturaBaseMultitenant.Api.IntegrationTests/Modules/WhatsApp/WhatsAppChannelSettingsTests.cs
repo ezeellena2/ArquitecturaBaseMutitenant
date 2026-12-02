@@ -117,7 +117,7 @@ public sealed class WhatsAppChannelSettingsTests
     {
         var provider = new ServiceCollection().AddSingleton<IWhatsAppChannelReader>(reader).BuildServiceProvider();
         var state = new WhatsAppPlatformChannelState(provider.GetRequiredService<IServiceScopeFactory>(), Options.Create(options));
-        return (new WhatsAppChannelSettings(Options.Create(options), state), state);
+        return (new WhatsAppChannelSettings(Options.Create(options), state, TimeProvider.System), state);
     }
 
     /// <summary>Solo el número vigente de Plataforma; las demás lecturas no se usan en estas pruebas.</summary>
@@ -137,5 +137,6 @@ public sealed class WhatsAppChannelSettingsTests
         public Task<IReadOnlyList<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.WhatsAppTemplateAccountRow>> ListAllTemplateAccountsAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasActiveAccountAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.WhatsAppWabaOwnerRow?> FindWabaOwnerAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
     }
 }

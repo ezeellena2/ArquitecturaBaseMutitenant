@@ -39,6 +39,10 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
     private const string TenantChatIndexPrefix = "IX_WhatsAppChats_";
     private const int AcmeRows = 2_000;
     private const int OtherOrgRows = 18_000;
+    private const string RotationIndex = "IX_OutboxMessages_Rotation";
+    private const int QueuedRows = 200;
+    private const int HistoryRows = 20_000;
+    private const int OtherQueueRows = 18_000;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -212,6 +216,52 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task Queued_broadcast_reads_go_through_the_organization_rotation_index_and_skip_other_queues_and_old_recipients()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+
+        var capture = new SqlCaptureInterceptor();
+        using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var acmeId = await OrganizationJourney.StageAsync(isolated, owner, "Acme Cola", Ct);
+        using var secondClient = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var secondOwner = await AccountJourney.RegisterAsync(host, secondClient, Ct);
+        var otherOrgId = await OrganizationJourney.StageAsync(isolated, secondOwner, "Otra Cola", Ct);
+        var broadcastId = Guid.NewGuid();
+
+        await using (var admin = new NpgsqlConnection(isolated.AdminConnectionString))
+        {
+            await admin.OpenAsync(Ct);
+            await SeedBroadcastQueueAsync(admin, acmeId, otherOrgId, broadcastId, Ct);
+        }
+
+        // KAN-42: las lecturas de la cola de difusiones de una organización, tal como las arma el lector.
+        List<CapturedSql> queuedReads;
+        using (var scope = host.Services.CreateScope())
+        {
+            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(acmeId);
+            var broadcasts = scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastReader>();
+            capture.Watch(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+
+            Assert.Equal(broadcastId, await broadcasts.FindNextQueuedAsync(Ct));
+            var queued = Assert.Single(await broadcasts.ListQueuedAsync(Ct));
+            Assert.Equal((broadcastId, WhatsAppBroadcastStatus.Sending), (queued.BroadcastId, queued.Status));
+            queuedReads = capture.TakeSelects("OutboxMessages");
+        }
+
+        Assert.NotEmpty(queuedReads);
+        await using var runtime = await RuntimeRoleConnection.OpenAsync(isolated.RuntimeConnectionString, acmeId, Ct);
+        foreach (var query in queuedReads)
+        {
+            await AssertPlanUsesIndexAsync(runtime, query, "OutboxMessages", RotationIndex, "broadcasts.queued");
+            await AssertIndexBoundToTenantAsync(runtime, query, RotationIndex, "broadcasts.queued");
+        }
+    }
+
+    [Fact]
     public async Task Concurrent_indexes_go_up_and_down_and_recover_after_an_invalid_index_cut()
     {
         await using var isolated = new ApiFactory();
@@ -339,6 +389,87 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
             await vacuumCustomers.ExecuteNonQueryAsync(ct);
         await using (var vacuumChats = new NpgsqlCommand("""VACUUM ANALYZE tenant."WhatsAppChats";""", admin))
             await vacuumChats.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>
+    /// La cola de difusiones de Acme (pocos mensajes, con muchos destinatarios viejos cuyo mensaje ya salió) junto a la cola
+    /// larga de otra organización: entrar por la cola global o por los destinatarios de Acme recorrería miles de filas.
+    /// </summary>
+    private static async Task SeedBroadcastQueueAsync(NpgsqlConnection admin, Guid tenantId, Guid otherTenantId, Guid broadcastId,
+        CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand($"""
+            ALTER TABLE tenant."WhatsAppBroadcasts" NO FORCE ROW LEVEL SECURITY;
+            ALTER TABLE tenant."WhatsAppBroadcastRecipients" NO FORCE ROW LEVEL SECURITY;
+
+            INSERT INTO tenant."WhatsAppBroadcasts"
+                ("TenantId", "Id", "AudienceKind", "CreatedAtUtc", "EstimatedCostAmount", "EstimatedCostCurrency", "Name", "Recipients",
+                 "Status", "StartedAtUtc", "TemplateId", "TemplateName", "Variables")
+            VALUES (@tenant, @broadcast, 'AllAccepting', TIMESTAMPTZ '2026-01-01T00:00:00Z', 0,
+                (SELECT "Code" FROM platform."Currencies" ORDER BY "Code" LIMIT 1), 'Promo cola', {QueuedRows + HistoryRows}, 'Sending',
+                TIMESTAMPTZ '2026-01-01T00:00:00Z', @broadcast, 'Promo', '[]');
+
+            INSERT INTO platform."OutboxMessages"
+                ("Id", "Attempts", "Channel", "CreatedAtUtc", "EncryptedPayload", "NextAttemptAtUtc", "Priority", "Status", "TenantId")
+            SELECT
+                ('00000050-0000-0000-0000-' || lpad(series::text, 12, '0'))::uuid, 0, 'whatsapp', TIMESTAMPTZ '2026-01-01T00:00:00Z', 'x',
+                TIMESTAMPTZ '2026-01-02T00:00:00Z' + make_interval(secs => series), 1, 'Pending',
+                CASE WHEN series <= {QueuedRows} THEN @tenant ELSE @otherTenant END
+            FROM generate_series(1, {QueuedRows + OtherQueueRows}) AS series;
+
+            INSERT INTO tenant."WhatsAppBroadcastRecipients"
+                ("TenantId", "Id", "BroadcastId", "ChangedAtUtc", "CustomerId", "OutboxMessageId", "SentAtUtc", "Status", "WaId")
+            SELECT
+                @tenant,
+                ('00000060-0000-0000-0000-' || lpad(series::text, 12, '0'))::uuid,
+                @broadcast,
+                TIMESTAMPTZ '2026-01-01T00:00:00Z',
+                ('00000070-0000-0000-0000-' || lpad(series::text, 12, '0'))::uuid,
+                CASE WHEN series <= {QueuedRows}
+                    THEN ('00000050-0000-0000-0000-' || lpad(series::text, 12, '0'))::uuid
+                    ELSE ('00000080-0000-0000-0000-' || lpad(series::text, 12, '0'))::uuid END,
+                TIMESTAMPTZ '2026-01-01T00:00:00Z',
+                'Sent',
+                '+54911' || lpad(series::text, 8, '0')
+            FROM generate_series(1, {QueuedRows + HistoryRows}) AS series;
+
+            ALTER TABLE tenant."WhatsAppBroadcasts" FORCE ROW LEVEL SECURITY;
+            ALTER TABLE tenant."WhatsAppBroadcastRecipients" FORCE ROW LEVEL SECURITY;
+            """, admin);
+        command.Parameters.AddWithValue("tenant", tenantId);
+        command.Parameters.AddWithValue("otherTenant", otherTenantId);
+        command.Parameters.AddWithValue("broadcast", broadcastId);
+        await command.ExecuteNonQueryAsync(ct);
+
+        foreach (var table in new[] { "platform.\"OutboxMessages\"", "tenant.\"WhatsAppBroadcasts\"", "tenant.\"WhatsAppBroadcastRecipients\"" })
+        {
+            await using var vacuum = new NpgsqlCommand($"VACUUM ANALYZE {table};", admin);
+            await vacuum.ExecuteNonQueryAsync(ct);
+        }
+    }
+
+    /// <summary>Que el índice se recorra acotado a la organización (su condición nombra "TenantId"), no entero.</summary>
+    private async Task AssertIndexBoundToTenantAsync(NpgsqlConnection runtime, CapturedSql query, string indexName, string label)
+    {
+        await using var explain = new NpgsqlCommand("EXPLAIN (FORMAT JSON) " + query.Sql, runtime);
+        foreach (var (name, value) in query.Parameters)
+            explain.Parameters.AddWithValue(name, value);
+        var rawJson = (string)(await explain.ExecuteScalarAsync(Ct))!;
+        using var document = JsonDocument.Parse(rawJson);
+        var conditions = IndexConditions(document.RootElement[0].GetProperty("Plan"), indexName).ToArray();
+        output.WriteLine($"[{label}] {indexName}: {string.Join(" | ", conditions)}");
+        Assert.NotEmpty(conditions);
+        Assert.All(conditions, condition => Assert.Contains("\"TenantId\"", condition, StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<string> IndexConditions(JsonElement node, string indexName)
+    {
+        if (node.TryGetProperty("Index Name", out var index) && string.Equals(index.GetString(), indexName, StringComparison.Ordinal))
+            yield return node.TryGetProperty("Index Cond", out var condition) ? condition.GetString() ?? string.Empty : string.Empty;
+        if (!node.TryGetProperty("Plans", out var children)) yield break;
+        foreach (var child in children.EnumerateArray())
+            foreach (var condition in IndexConditions(child, indexName))
+                yield return condition;
     }
 
     private async Task AssertPlanUsesIndexAsync(

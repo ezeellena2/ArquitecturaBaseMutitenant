@@ -28,6 +28,7 @@ internal sealed class WhatsAppBroadcastConfiguration : IEntityTypeConfiguration<
         builder.Property(value => value.AudienceKind).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.AudienceTag).HasMaxLength(WhatsAppTextLimits.Tag);
         builder.Property(value => value.Status).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.PausedReason).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.EstimatedCostAmount).HasPrecision(18, 6);
         builder.Property(value => value.EstimatedCostCurrency).HasColumnType("character(3)").IsRequired();
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.ReferenceData.Currency>().WithMany().HasForeignKey(value => value.EstimatedCostCurrency)

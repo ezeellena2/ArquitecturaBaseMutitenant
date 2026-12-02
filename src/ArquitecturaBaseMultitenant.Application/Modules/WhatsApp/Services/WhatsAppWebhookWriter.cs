@@ -63,6 +63,7 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
                     status.Status == WhatsAppMessageStatus.Delivered ? "read" : "delivered", ct) is null;
             await usage.RecordAsync(status, firstDelivery, ct);
         }
+        await usage.ApplyAccountAndQualityUpdatesAsync(received.AccountUpdates, received.QualityUpdates, ct);
         return Result.Success();
     }
 

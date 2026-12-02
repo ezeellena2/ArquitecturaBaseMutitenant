@@ -103,7 +103,7 @@ internal sealed class WhatsAppContactService(IWhatsAppContactReader reader, IWha
             if (plan.IsFailure) return plan.Error;
             var existing = await reader.ListExistingAsync([.. plan.Value.Valid.Select(row => row.WaId.Value)], cancellationToken);
             return new WhatsAppImportPreviewResponse(plan.Value.Rows, plan.Value.Valid.Count - existing.Count, existing.Count,
-                Rejected(plan.Value.Rejected));
+                Rejected(plan.Value.Rejected), plan.Value.Valid.Count(row => row.AcceptsPromotions));
         });
 
     public Task<Result<WhatsAppImportResponse>> ImportAsync(ImportWhatsAppContactsRequest request, CancellationToken cancellationToken) =>
@@ -126,7 +126,7 @@ internal sealed class WhatsAppContactService(IWhatsAppContactReader reader, IWha
                         customer = WhatsAppCustomer.Create(row.WaId, nowUtc);
                         customers.Add(customer);
                     }
-                    customer.Import(row.Name, row.Tags, row.AcceptsPromotions, nowUtc);
+                    customer.Import(row.Name, row.Tags, row.AcceptsPromotions && request.ConsentConfirmed == true, nowUtc);
                 }
                 return new WhatsAppImportResponse(plan.Value.Valid.Count - existing.Count, existing.Count, Rejected(plan.Value.Rejected));
             }, CommitPolicy.OnSuccess, cancellationToken);

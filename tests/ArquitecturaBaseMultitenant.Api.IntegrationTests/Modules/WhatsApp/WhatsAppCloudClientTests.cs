@@ -198,6 +198,32 @@ public sealed class WhatsAppCloudClientTests
         Assert.Equal((outcome, code), (receipt.Outcome, receipt.SafeCode));
     }
 
+    [Theory]
+    [InlineData(WhatsAppNumberStatus.PaymentMissing)]
+    [InlineData(WhatsAppNumberStatus.ReconnectRequired)]
+    [InlineData(WhatsAppNumberStatus.Restricted)]
+    public async Task Broadcast_messages_are_deferred_without_calling_meta_when_channel_is_blocked(WhatsAppNumberStatus blockedStatus)
+    {
+        using var handler = new Handler(200, "{\"messages\":[{\"id\":\"should-not-send\"}]}");
+        var services = new ServiceCollection();
+        services.AddSingleton(TimeProvider.System);
+        services.AddLogging();
+        services.AddWhatsAppModule(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        { ["WhatsApp:PhoneNumberId"] = "fixture-number", ["WhatsApp:AccessToken"] = "fixture-token" }).Build());
+        var protector = new WhatsAppTokenProtector(Microsoft.AspNetCore.DataProtection.DataProtectionProvider.Create("whatsapp-cloud-blocked-tests"));
+        services.AddSingleton<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations.IWhatsAppTokenProtector>(protector);
+        services.AddSingleton<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.IWhatsAppChannelReader>(
+            new SendingReader(protector) { OverrideStatus = blockedStatus });
+        services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
+        await using var provider = services.BuildServiceProvider();
+
+        var message = new WhatsAppOutboundMessage("number", "+5491134567890", "promo_verano", "es_AR", [],
+            ChannelId: Guid.NewGuid(), BroadcastOrganizationId: Guid.NewGuid());
+        var receipt = await provider.GetRequiredService<WhatsAppCloudClient>().SendAsync(message, Ct);
+
+        Assert.Equal((OutboxAttemptOutcome.Deferred, WhatsAppCloudClient.ChannelBlockedCode, 0), (receipt.Outcome, receipt.SafeCode, handler.Calls));
+    }
+
     [Fact]
     public void Argentine_provider_compatibility_never_changes_the_stored_phone()
     {
@@ -274,12 +300,14 @@ public sealed class WhatsAppCloudClientTests
     private sealed class SendingReader(WhatsAppTokenProtector protector) : ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.IWhatsAppChannelReader
     {
         private readonly Guid id = Guid.NewGuid();
+        public WhatsAppNumberStatus OverrideStatus { get; set; } = WhatsAppNumberStatus.Connected;
         public Task<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.WhatsAppSendingChannelRow?> FindSendingAsync(Guid? channelId, string phoneNumberId, CancellationToken ct) =>
             Task.FromResult<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.WhatsAppSendingChannelRow?>(new(id, phoneNumberId, "waba", null,
-                ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppNumberStatus.Connected, protector.Protect(id, "fixture-token")));
+                OverrideStatus, protector.Protect(id, "fixture-token"), IsPermanentlyRestricted: OverrideStatus == WhatsAppNumberStatus.Restricted));
         public Task<IReadOnlyList<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.WhatsAppTemplateAccountRow>> ListAllTemplateAccountsAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasActiveAccountAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.WhatsAppWabaOwnerRow?> FindWabaOwnerAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
         public Task<ArquitecturaBaseMultitenant.Application.Common.Pagination.PagedResult<WhatsAppNumberResponse>> ListOrganizationAsync(WhatsAppNumberListRequest request, DateTime nowUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppNumberResponse?> FindOrganizationAsync(Guid id, DateTime nowUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task<int> CountOrganizationAsync(ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppNumberStatus? status, CancellationToken ct) => throw new NotSupportedException();

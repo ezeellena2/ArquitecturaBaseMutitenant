@@ -21,16 +21,29 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             if (Text(root, "object") != "whatsapp_business_account" || !Array(root, "entry", out var entries)) return WhatsAppErrors.InvalidPayload;
             var messages = new List<WhatsAppWebhookMessage>(); var statuses = new List<WhatsAppWebhookStatus>();
             var templates = new List<WhatsAppWebhookTemplate>(); var echoes = new List<WhatsAppWebhookEcho>();
+            var accounts = new List<WhatsAppWebhookAccountUpdate>(); var qualities = new List<WhatsAppWebhookQualityUpdate>();
             foreach (var entry in entries.EnumerateArray())
             {
                 if (!Array(entry, "changes", out var changes)) continue;
+                var wabaId = Text(entry, "id");
+                DateTime? entryTimeUtc = TryUnixUtc(entry, "time", out var entryTime) ? entryTime : null;
                 foreach (var change in changes.EnumerateArray())
                 {
                     var field = Text(change, "field");
                     if (field is "message_template_status_update" or "template_category_update")
                     {
-                        if (Template(Text(entry, "id"), change) is { } template) templates.Add(template);
+                        if (Template(wabaId, change) is { } template) templates.Add(template);
                         else LogItemSkipped(logger, field, "missing_required_fields");
+                        continue;
+                    }
+                    if (field == "account_update")
+                    {
+                        if (AccountUpdate(wabaId, change, entryTimeUtc) is { } accountUpdate) accounts.Add(accountUpdate);
+                        continue;
+                    }
+                    if (field == "phone_number_quality_update")
+                    {
+                        if (QualityUpdate(wabaId, change) is { } qualityUpdate) qualities.Add(qualityUpdate);
                         continue;
                     }
                     // El historial previo a la conexión («history») y otros campos que no se procesan se ignoran (B10).
@@ -42,7 +55,7 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
                     ReadStatuses(number, value, statuses);
                 }
             }
-            return new WhatsAppWebhookBatch(messages, statuses, templates, echoes);
+            return new WhatsAppWebhookBatch(messages, statuses, templates, echoes, accounts, qualities);
         }
         catch (JsonException) { return WhatsAppErrors.InvalidPayload; }
     }
@@ -163,6 +176,109 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
         return new(wabaId, new WhatsAppMetaTemplate(id, name, language, WhatsAppMetaTemplateValues.Status(status),
             WhatsAppMetaTemplateValues.Category(Text(value, "message_template_category")), WhatsAppMetaTemplateValues.Reason(Text(value, "reason")),
             WhatsAppMetaTemplateValues.IsDeleted(status)));
+    }
+
+    /// <summary>
+    /// Una restricción o reactivación de la cuenta, con la hora de su entrada para ordenarla. De <c>ACCOUNT_RESTRICTION</c> cuentan
+    /// solo los tipos que frenan lo que «Restringido» bloquea, las plantillas y las difusiones (<see cref="BlocksTemplates"/>);
+    /// sin ninguno, el evento no cambia nada.
+    /// </summary>
+    private static WhatsAppWebhookAccountUpdate? AccountUpdate(string? wabaId, JsonElement change, DateTime? occurredAtUtc)
+    {
+        if (wabaId is not { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier } || !Property(change, "value", out var value))
+            return null;
+        var evt = Text(value, "event")?.Trim().ToUpperInvariant();
+        if (evt == "ACCOUNT_RESTRICTION")
+            return Restriction(value) is { } restriction
+                ? new(wabaId, WhatsAppWebhookAccountEvent.RestrictionApplied, restriction.Permanent, restriction.UntilUtc, occurredAtUtc)
+                : null;
+        if (evt == "DISABLED_UPDATE")
+        {
+            var banState = Property(value, "ban_info", out var banInfo)
+                ? Text(banInfo, "waba_ban_state")
+                : Text(value, "waba_ban_state");
+            return banState?.Trim().ToUpperInvariant() switch
+            {
+                "DISABLE" => new(wabaId, WhatsAppWebhookAccountEvent.RestrictionApplied, IsPermanent: true, OccurredAtUtc: occurredAtUtc),
+                "REINSTATE" => new(wabaId, WhatsAppWebhookAccountEvent.RestrictionCleared, OccurredAtUtc: occurredAtUtc),
+                _ => null,
+            };
+        }
+        if (evt == "ACCOUNT_REINSTATED")
+            return new(wabaId, WhatsAppWebhookAccountEvent.RestrictionCleared, OccurredAtUtc: occurredAtUtc);
+        return null;
+    }
+
+    /// <summary>
+    /// <c>RESTRICTED_BIZ_INITIATED_MESSAGING</c> frena lo que inicia el negocio: cuenta. <c>RESTRICTED_ADD_PHONE_NUMBER_ACTION</c> solo
+    /// impide sumar números y no cambia lo que manda uno conectado. <c>RESTRICTED_CUSTOMER_INITIATED_MESSAGING</c> frena las
+    /// respuestas, no las plantillas: «Restringido» bloquearía las plantillas y las difusiones, así que tampoco cuenta, y Meta
+    /// rechaza esas respuestas con su propio error.
+    /// </summary>
+    private static bool BlocksTemplates(string? restrictionType) =>
+        string.Equals(restrictionType?.Trim(), "RESTRICTED_BIZ_INITIATED_MESSAGING", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// La restricción de los tipos que cuentan, de <c>restriction_info</c> (una lista o, en cargas viejas, un objeto): la mayor
+    /// <c>expiration</c>, o permanente si alguno no trae fecha. Null si ninguno cuenta.
+    /// </summary>
+    private static (bool Permanent, DateTime? UntilUtc)? Restriction(JsonElement value)
+    {
+        IEnumerable<JsonElement> items = Array(value, "restriction_info", out var list) ? list.EnumerateArray()
+            : Property(value, "restriction_info", out var single) && single.ValueKind == JsonValueKind.Object ? [single] : [];
+        var counted = false;
+        var permanent = false;
+        DateTime? untilUtc = null;
+        foreach (var item in items.Where(item => item.ValueKind == JsonValueKind.Object && BlocksTemplates(Text(item, "restriction_type"))))
+        {
+            counted = true;
+            if (!TryUnixUtc(item, "expiration", out var expirationUtc)) permanent = true;
+            else if (untilUtc is null || expirationUtc > untilUtc) untilUtc = expirationUtc;
+        }
+        return counted ? (permanent, permanent ? null : untilUtc) : null;
+    }
+
+    private static WhatsAppWebhookQualityUpdate? QualityUpdate(string? wabaId, JsonElement change)
+    {
+        if (wabaId is not { Length: > 0 and <= WhatsAppTextLimits.MetaIdentifier } || !Property(change, "value", out var value))
+            return null;
+        var phoneNumberId = Text(value, "phone_number_id") ?? Text(value, "id");
+        var displayNumber = Text(value, "display_phone_number");
+        if (string.IsNullOrWhiteSpace(phoneNumberId) && string.IsNullOrWhiteSpace(displayNumber))
+            return null;
+        var evt = Text(value, "event")?.Trim().ToUpperInvariant();
+        bool? flagged = evt switch
+        {
+            "FLAGGED" => true,
+            "UNFLAGGED" => false,
+            _ => null,
+        };
+        var rawRating = Text(value, "new_quality_score") ?? Text(value, "quality_rating")
+            ?? (evt is "GREEN" or "YELLOW" or "RED" ? evt : null);
+        WhatsAppQualityRating? rating = rawRating is not null && WhatsAppGraphClient.ParseQualityRating(rawRating) is var parsed && parsed != WhatsAppQualityRating.Unknown
+            ? parsed : null;
+        if (rating is null && flagged is null) return null;
+        return new(wabaId, string.IsNullOrWhiteSpace(phoneNumberId) ? null : phoneNumberId.Trim(),
+            string.IsNullOrWhiteSpace(displayNumber) ? null : displayNumber.Trim(), rating, flagged);
+    }
+
+    private static bool TryUnixUtc(JsonElement element, string property, out DateTime utc)
+    {
+        utc = default;
+        if (!element.TryGetProperty(property, out var raw)) return false;
+        long seconds;
+        if (raw.ValueKind == JsonValueKind.Number)
+        {
+            if (!raw.TryGetInt64(out seconds)) return false;
+        }
+        else if (raw.ValueKind == JsonValueKind.String)
+        {
+            if (!long.TryParse(raw.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out seconds)) return false;
+        }
+        else return false;
+        if (seconds <= 0 || seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds()) return false;
+        utc = DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime;
+        return true;
     }
     /// <summary>
     /// El nombre del perfil de cada remitente (contacts[].profile.name), por su wa_id, limpio como un nombre de persona; uno

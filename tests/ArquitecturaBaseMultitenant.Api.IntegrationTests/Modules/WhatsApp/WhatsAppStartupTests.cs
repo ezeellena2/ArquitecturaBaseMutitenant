@@ -65,6 +65,7 @@ public sealed class WhatsAppStartupTests
         }).Build();
         var services = new ServiceCollection();
         services.AddLogging(); services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton(TimeProvider.System); // El reloj lo registra el núcleo, no el módulo.
         WhatsAppInfrastructureModule.AddWhatsAppModule(services, configuration);
         using var provider = services.BuildServiceProvider();
         Assert.Equal(["US"], provider.GetRequiredService<IWhatsAppChannelSettings>().ConfiguredCountries);
@@ -150,6 +151,7 @@ public sealed class WhatsAppStartupTests
         }).Build();
         var services = new ServiceCollection();
         services.AddLogging(); services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton(TimeProvider.System); // El reloj lo registra el núcleo, no el módulo.
         WhatsAppInfrastructureModule.AddWhatsAppModule(services, configuration);
         WhatsAppApiModule.AddWhatsAppModule(services);
         return services.BuildServiceProvider();

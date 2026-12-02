@@ -52,8 +52,9 @@ public sealed record UpdateWhatsAppContactRequest(string? Name, IReadOnlyList<st
 
 public sealed record WhatsAppTagListRequest : PagedRequest;
 
-/// <summary>Importa contactos de un .xlsx o .csv como el ejemplo; sin «Sí» queda «Sin respuesta».</summary>
-public sealed record ImportWhatsAppContactsRequest(string? FileName, string? ContentType, Stream? Content, string? Tag)
+/// <summary>Importa contactos de un .xlsx o .csv como el ejemplo; sin «Sí» o sin confirmar consentimiento queda «Sin respuesta».</summary>
+public sealed record ImportWhatsAppContactsRequest(string? FileName, string? ContentType, Stream? Content, string? Tag,
+    bool? ConsentConfirmed = null)
 {
     public override string ToString() => nameof(ImportWhatsAppContactsRequest);
 }
@@ -62,8 +63,9 @@ public sealed record WhatsAppImportRejectionResponse(int Row, string Reason);
 
 public sealed record WhatsAppImportResponse(int Imported, int Updated, PagedResult<WhatsAppImportRejectionResponse> Rejected);
 
-/// <summary>Lo que haría la importación, sin guardar: filas nuevas, actualizadas y rechazadas.</summary>
-public sealed record WhatsAppImportPreviewResponse(int Rows, int New, int Updated, PagedResult<WhatsAppImportRejectionResponse> Rejected);
+/// <summary>Lo que haría la importación, sin guardar: filas nuevas, actualizadas, rechazadas y las que aceptan promociones.</summary>
+public sealed record WhatsAppImportPreviewResponse(int Rows, int New, int Updated, PagedResult<WhatsAppImportRejectionResponse> Rejected,
+    int AcceptingPromotions = 0);
 
 /// <summary>
 /// Una plantilla de Meta. languages son sus idiomas, el principal primero (hasta 10; las del sistema traen es y en), cada uno con
@@ -105,13 +107,18 @@ public sealed record WhatsAppAudienceInput(WhatsAppAudienceKind? Kind, string? T
 
 public sealed record WhatsAppAudienceResponse(WhatsAppAudienceKind Kind, string? Tag);
 
+/// <summary>Detalle operativo de una difusión en pausa para mostrar el motivo, si se puede reanudar y el plazo si está restringida.</summary>
+public sealed record WhatsAppBroadcastPauseResponse(WhatsAppBroadcastPauseReason Reason, string? ChannelNumber, bool CanResume,
+    DateTime? RestrictedUntilUtc = null, DateTime? PausedAtUtc = null);
+
 /// <summary>
 /// variables son los valores con que se creó la difusión, para duplicarla. uncertain cuenta los destinatarios «Sin confirmar»
 /// (decisión 255): la cola no sabe si salieron, y no cuentan en delivered ni en failed.
 /// </summary>
 public sealed record WhatsAppBroadcastResponse(Guid Id, string Name, WhatsAppReferenceResponse Template, IReadOnlyList<string> Variables, WhatsAppAudienceResponse Audience,
     int Recipients, WhatsAppBroadcastStatus Status, DateTime? ScheduledAtUtc, DateTime? SentAtUtc, int Delivered, int Read, int Replied,
-    int Unsubscribed, int Failed, int Uncertain, Money EstimatedCost, uint Version);
+    int Unsubscribed, int Failed, int Uncertain, Money EstimatedCost, uint Version, int Sent = 0,
+    WhatsAppBroadcastPauseResponse? Pause = null);
 
 public sealed record WhatsAppBroadcastListRequest : PagedRequest
 {
@@ -121,7 +128,7 @@ public sealed record WhatsAppBroadcastListRequest : PagedRequest
     public WhatsAppBroadcastStatus? Status { get; init; }
 }
 
-public sealed record WhatsAppBroadcastListResponse(PagedResult<WhatsAppBroadcastResponse> Broadcasts, int Scheduled);
+public sealed record WhatsAppBroadcastListResponse(PagedResult<WhatsAppBroadcastResponse> Broadcasts, int Scheduled, int Paused = 0);
 
 public sealed record WhatsAppRecipientResponse(Guid ContactId, string? ContactName, string DisplayNumber, WhatsAppRecipientStatus Status,
     string? FailureReason, DateTime ChangedAtUtc);
@@ -144,6 +151,8 @@ public sealed record CreateWhatsAppBroadcastRequest(string? Name, Guid? Template
     DateTime? ScheduledAtUtc);
 
 public sealed record CancelWhatsAppBroadcastRequest(uint? Version);
+
+public sealed record ResumeWhatsAppBroadcastRequest(uint? Version);
 
 /// <summary>Teléfonos a cargar como empleados: cada uno con el país elegido, interpretado por el back.</summary>
 /// <summary>«Cargar teléfonos»; <c>ConsentConfirmed</c> es la casilla de la importación (179) y la vista previa no la pide.</summary>

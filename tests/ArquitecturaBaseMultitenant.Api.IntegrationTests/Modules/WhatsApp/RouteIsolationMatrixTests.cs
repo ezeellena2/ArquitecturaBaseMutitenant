@@ -50,6 +50,7 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"DELETE {root}/templates/{{id:guid}}"] = Foreign(w => Business($"{root}/templates/{w.B("whatsapp.template")}?version=1"));
         cases[$"GET {root}/broadcasts/{{id:guid}}"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}"));
         cases[$"POST {root}/broadcasts/{{id:guid}}/cancel"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}/cancel", new { version = 1 }));
+        cases[$"POST {root}/broadcasts/{{id:guid}}/resume"] = Foreign(w => Business($"{root}/broadcasts/{w.B("whatsapp.broadcast")}/resume", new { version = 1 }));
         AddTeamCases(cases, root, Caller.Business);
         AddTeamCases(cases, "/api/platform/whatsapp", Caller.Platform);
         AddConversationCases(cases, $"{root}/customers", Caller.Business, "whatsapp.customer-chat", "whatsapp.customer-message", "member");

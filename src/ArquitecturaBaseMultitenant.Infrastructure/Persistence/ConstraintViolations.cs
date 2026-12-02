@@ -14,7 +14,7 @@ internal static class ConstraintViolations
         exception is DbUpdateException { InnerException: PostgresException postgres }
             ? postgres.SqlState switch
             {
-                PostgresErrorCodes.UniqueViolation => new UniqueConstraintViolationException(
+                PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ExclusionViolation => new UniqueConstraintViolationException(
                     $"Another request saved a row with the same unique key first ({postgres.ConstraintName}).",
                     exception)
                 {

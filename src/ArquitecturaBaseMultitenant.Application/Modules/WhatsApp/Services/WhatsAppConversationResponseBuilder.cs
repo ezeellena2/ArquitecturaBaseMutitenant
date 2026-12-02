@@ -145,10 +145,11 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
                 : null;
             var contactName = row.MemberUserId is { } member ? people.GetValueOrDefault(member) : row.ContactName;
             var window = row.LastInboundAtUtc + WhatsAppChatBase.Window;
+            var channelStatus = WhatsAppChannel.ResolveStatus(row.ChannelStatus, row.ChannelRestrictedUntilUtc, row.ChannelIsPermanentlyRestricted, nowUtc);
             result.Add(new WhatsAppConversationRowResponse(row.Id, row.Inbox, row.ContactId, contactName, row.WaId, row.Tags,
                 row.LastMessagePreview, row.LastMessageAtUtc, row.AwaitingReply, row.TeamId is { } team ? new(team, row.TeamName ?? string.Empty) : null,
-                assignee, row.LinkedToAccount, window > nowUtc ? window : null, row.ChannelStatus == WhatsAppNumberStatus.Disconnected, accountId,
-                row.Version, new WhatsAppConversationChannelResponse(row.ChannelId, row.ChannelNumber ?? string.Empty, row.ChannelStatus),
+                assignee, row.LinkedToAccount, window > nowUtc ? window : null, channelStatus == WhatsAppNumberStatus.Disconnected, accountId,
+                row.Version, new WhatsAppConversationChannelResponse(row.ChannelId, row.ChannelNumber ?? string.Empty, channelStatus),
                 row.AssigneeUserId == Me));
         }
         return result;

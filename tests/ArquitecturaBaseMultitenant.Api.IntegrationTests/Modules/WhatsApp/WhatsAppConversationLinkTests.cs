@@ -32,7 +32,7 @@ public sealed class WhatsAppConversationLinkTests(ApiFactory factory)
     [Fact]
     public async Task A_verified_customer_links_reads_only_what_came_after_and_a_recycled_number_never_adds_to_it()
     {
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
         using var owner = WhatsAppAttentionJourney.Client(host);
         await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
@@ -97,7 +97,7 @@ public sealed class WhatsAppConversationLinkTests(ApiFactory factory)
     [Fact]
     public async Task Removing_a_phone_deletes_its_conversation_link_and_stops_copying_replies_to_the_previous_owner()
     {
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
         using var owner = WhatsAppAttentionJourney.Client(host);
         var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
@@ -153,7 +153,7 @@ public sealed class WhatsAppConversationLinkTests(ApiFactory factory)
     [Fact]
     public async Task A_recycled_number_is_offered_the_link_again_when_its_new_owner_writes()
     {
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
         using var owner = WhatsAppAttentionJourney.Client(host);
         var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();

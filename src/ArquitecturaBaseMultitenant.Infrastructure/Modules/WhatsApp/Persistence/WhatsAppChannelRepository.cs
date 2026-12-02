@@ -15,8 +15,43 @@ internal sealed class WhatsAppChannelRepository(ApplicationDbContext context, IT
     public Task LockNumberAsync(string phoneNumberId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(phoneNumberId);
-        return context.AcquireAdvisoryLocksAsync(["module:whatsapp:channel:" + phoneNumberId], ct);
+        return context.AcquireAdvisoryLocksAsync([ChannelLock(phoneNumberId)], ct);
     }
+
+    public Task LockWabaAsync(string wabaId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wabaId);
+        return context.AcquireAdvisoryLocksAsync([WabaLock(wabaId)], ct);
+    }
+
+    public Task LockConnectionAsync(string? phoneNumberId, string? wabaId, bool includePlatform = false, CancellationToken ct = default)
+    {
+        var keys = new List<string>(3);
+        if (!string.IsNullOrWhiteSpace(phoneNumberId)) keys.Add(ChannelLock(phoneNumberId));
+        if (!string.IsNullOrWhiteSpace(wabaId)) keys.Add(WabaLock(wabaId));
+        if (includePlatform) keys.Add(PlatformLock);
+        return context.AcquireAdvisoryLocksAsync(keys, ct);
+    }
+
+    public async Task LockWabasWithNumbersAsync(IReadOnlyCollection<string> wabaIds, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var ids = wabaIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToArray();
+        if (ids.Length == 0) return;
+        var numbers = await ActiveNumbersAsync(ids, ct);
+        await context.AcquireAdvisoryLocksAsync([.. numbers.Select(ChannelLock), .. ids.Select(WabaLock)], ct);
+        // Un número que se conectó entre la lectura y el lock de su cuenta ya terminó (el alta toma ese lock): se toma ahora.
+        var late = (await ActiveNumbersAsync(ids, ct)).Except(numbers, StringComparer.Ordinal).ToArray();
+        if (late.Length > 0) await context.AcquireAdvisoryLocksAsync(late.Select(ChannelLock), ct);
+    }
+
+    private async Task<string[]> ActiveNumbersAsync(string[] wabaIds, CancellationToken ct) =>
+        await context.Set<WhatsAppChannel>().AsNoTracking()
+            .Where(value => wabaIds.Contains(value.WabaId) && value.Status != WhatsAppNumberStatus.Disconnected)
+            .Select(value => value.PhoneNumberId).ToArrayAsync(ct);
+
+    private static string ChannelLock(string phoneNumberId) => "module:whatsapp:channel:" + phoneNumberId.Trim();
+    private static string WabaLock(string wabaId) => "module:whatsapp:waba:" + wabaId.Trim();
 
     public async Task<WhatsAppChannel?> GetOrganizationAsync(Guid id, uint? expectedVersion, CancellationToken ct)
     {
@@ -41,6 +76,13 @@ internal sealed class WhatsAppChannelRepository(ApplicationDbContext context, IT
         context.RequireTransaction();
         return context.Set<WhatsAppChannel>().SingleOrDefaultAsync(value => value.PhoneNumberId == phoneNumberId
             && value.Status != WhatsAppNumberStatus.Disconnected, ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppChannel>> ListActiveByWabaAsync(string wabaId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        return await context.Set<WhatsAppChannel>().Where(value => value.WabaId == wabaId && value.Status != WhatsAppNumberStatus.Disconnected)
+            .OrderBy(value => value.Id).ToArrayAsync(ct);
     }
 
     public Task<WhatsAppChannel?> GetAsync(Guid id, CancellationToken ct)

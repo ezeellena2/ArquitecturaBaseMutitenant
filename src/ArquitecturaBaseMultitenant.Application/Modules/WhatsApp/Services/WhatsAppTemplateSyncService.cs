@@ -15,7 +15,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// cuenta activa; con el módulo apagado no la atiende (modulos-habilitados.md).
 /// </summary>
 internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReader templates, IWhatsAppTemplateClient client,
-    IWhatsAppTokenProtector protector, WhatsAppTemplateStateWriter states, WhatsAppModulePolicy module, IUnitOfWork unitOfWork,
+    IWhatsAppTokenProtector protector, WhatsAppTemplateStateWriter states, WhatsAppModulePolicy module,
+    WhatsAppChannelUsageWriter usage, IWhatsAppChannelCache cache, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<WhatsAppTemplateSyncService> logger) : IWhatsAppTemplateSyncService
 {
     public Task<Result<bool>> SyncAccountAsync(WhatsAppTemplateAccountRow account, CancellationToken cancellationToken) =>
@@ -24,7 +25,17 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
             ArgumentNullException.ThrowIfNull(account);
             if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { } token) return false;
             var listed = await client.ListAsync(account.WabaId, token, cancellationToken);
-            if (listed.IsFailure) return listed.Error;
+            if (listed.IsFailure)
+            {
+                if (!WhatsAppMetaErrors.IsTokenInvalid(listed.Error)) return listed.Error;
+                var platformUpdated = await unitOfWork.ExecuteInTransactionAsync(
+                    async ct => Result.Success(
+                        await usage.MarkReconnectRequiredChannelAsync(account.WabaId, account.ChannelId, account.EncryptedToken, ct)),
+                    CommitPolicy.OnSuccess, cancellationToken);
+                if (platformUpdated is { IsSuccess: true, Value: true })
+                    await cache.RefreshAsync(cancellationToken);
+                return listed.Error;
+            }
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 await states.ApplyAsync(account.WabaId, [.. listed.Value], replaceAll: true, ct);
@@ -41,20 +52,31 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
             if (missing.Count == 0) return Result.Success();
             if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { } token) return Result.Success();
             var issued = new List<WhatsAppMetaTemplate>(missing.Count);
+            var tokenInvalid = false;
             foreach (var template in missing)
             {
                 var created = await client.CreateAsync(account.WabaId, token, WhatsAppTemplateIssuer.Submission(template), cancellationToken);
                 if (created.IsSuccess) issued.Add(created.Value);
                 // Se vuelve a intentar en la vuelta siguiente; sin rastro no se sabría por qué la cuenta sigue sin la plantilla.
-                else LogCreateFailed(logger, template.Id, account.ChannelId, created.Error.Code,
-                    created.Error.Metadata?.GetValueOrDefault("metaCode") as string ?? "none");
+                else
+                {
+                    if (WhatsAppMetaErrors.IsTokenInvalid(created.Error)) tokenInvalid = true;
+                    LogCreateFailed(logger, template.Id, account.ChannelId, created.Error.Code,
+                        created.Error.Metadata?.GetValueOrDefault("metaCode") as string ?? "none");
+                }
             }
-            if (issued.Count == 0) return Result.Success();
-            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            if (!tokenInvalid && issued.Count == 0) return Result.Success();
+            var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await states.ApplyAsync(account.WabaId, issued, replaceAll: false, ct);
-                return Result.Success();
+                var platformUpdated = tokenInvalid
+                    && await usage.MarkReconnectRequiredChannelAsync(account.WabaId, account.ChannelId, account.EncryptedToken, ct);
+                if (issued.Count > 0)
+                    await states.ApplyAsync(account.WabaId, issued, replaceAll: false, ct);
+                return Result.Success(platformUpdated);
             }, CommitPolicy.OnSuccess, cancellationToken);
+            if (saved is { IsSuccess: true, Value: true })
+                await cache.RefreshAsync(cancellationToken);
+            return saved.IsSuccess ? Result.Success() : saved.Error;
         });
 
     [LoggerMessage(Level = LogLevel.Warning,

@@ -27,9 +27,10 @@ internal sealed partial class WhatsAppChannelBootstrapService(IWhatsAppChannelRe
             ArgumentNullException.ThrowIfNull(configuration);
             if (string.IsNullOrWhiteSpace(configuration.PhoneNumberId) || string.IsNullOrWhiteSpace(configuration.AccessToken)) return Result.Success();
             try { return await unitOfWork.ExecuteInTransactionAsync(ct => EnsureCoreAsync(configuration, ct), CommitPolicy.OnSuccess, cancellationToken); }
-            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == WhatsAppUniqueKeys.ActiveChannelNumber)
+            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName is WhatsAppUniqueKeys.ActiveChannelNumber or WhatsAppUniqueKeys.ActiveWabaOwner)
             {
-                NumberTaken(logger);
+                if (exception.ConstraintName == WhatsAppUniqueKeys.ActiveWabaOwner) WabaTaken(logger);
+                else NumberTaken(logger);
                 return Result.Success();
             }
         });
@@ -40,9 +41,14 @@ internal sealed partial class WhatsAppChannelBootstrapService(IWhatsAppChannelRe
         var token = configuration.AccessToken!;
         var wabaId = configuration.WabaId?.Trim() ?? string.Empty;
         var display = Display(configuration.DisplayPhoneNumber);
-        await channels.LockNumberAsync(phoneNumberId, ct);
+        await channels.LockConnectionAsync(phoneNumberId, wabaId, includePlatform: true, ct);
         var current = await channels.GetPlatformAsync(null, ct);
         if (current is { Source: WhatsAppChannelSource.Signup }) return Result.Success();
+        if (!string.IsNullOrWhiteSpace(wabaId) && (await channels.ListActiveByWabaAsync(wabaId, ct)).Any(other => other.OrganizationId is not null))
+        {
+            WabaTaken(logger);
+            return Result.Success();
+        }
         if (current is not null && current.PhoneNumberId == phoneNumberId)
         {
             var changed = current.RefreshFromConfiguration(wabaId, display);
@@ -89,4 +95,7 @@ internal sealed partial class WhatsAppChannelBootstrapService(IWhatsAppChannelRe
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The configured WhatsApp platform number is connected to an organization; the configuration is ignored.")]
     private static partial void NumberTaken(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The configured WhatsApp platform account is connected to an organization; the configuration is ignored.")]
+    private static partial void WabaTaken(ILogger logger);
 }

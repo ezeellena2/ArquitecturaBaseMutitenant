@@ -457,6 +457,128 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
         }
     }
 
+    [Fact]
+    public async Task Status_190_account_restriction_quality_and_full_phrase_opt_out_work_end_to_end()
+    {
+        await using var isolatedFactory = new ApiFactory();
+        await isolatedFactory.InitializeAsync();
+        await using var app = WhatsAppAttentionJourney.Host(isolatedFactory, new FakeGraph(), templates: new FakeTemplates()).WithFakeCloud();
+        using var owner = WhatsAppAttentionJourney.Client(app);
+        await WhatsAppAttentionJourney.OrganizationAsync(isolatedFactory, app, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var channelJson = await WhatsAppAttentionJourney.JsonAsync(connected, Ct);
+        var channelId = channelJson.GetProperty("id").GetGuid();
+        var wabaId = "waba-" + phoneNumberId;
+
+        using var anonymous = WhatsAppAttentionJourney.Client(app);
+        var customerPhone = WhatsAppAttentionJourney.NewPhone();
+        var employeePhone = WhatsAppAttentionJourney.NewPhone();
+        // Registra contacto externo y luego opt-out por frase completa ("no recibir más") vs empleado interno.
+        await WhatsAppAttentionJourney.ReceiveAsync(app, anonymous, phoneNumberId, customerPhone, "Hola quiero info", Ct);
+        using var employeeClient = WhatsAppAttentionJourney.Client(app);
+        var employee = await AccountJourney.RegisterAsync(app, employeeClient, Ct);
+        Guid tenantId;
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            tenantId = (await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().SingleAsync(c => c.Id == channelId, Ct)).OrganizationId!.Value;
+            await OrganizationJourney.AddActiveMemberAsync(isolatedFactory, tenantId, employee.UserId, Ct);
+            using (services.GetRequiredService<ITenantScope>().Enter(tenantId))
+            {
+                await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+                {
+                    var db = services.GetRequiredService<ApplicationDbContext>();
+                    var waId = PhoneNumber.Create(customerPhone).Value.Value;
+                    var customer = db.Set<WhatsAppCustomer>().Single(c => c.WaId == waId);
+                    customer.ChangeConsent(WhatsAppConsent.Accepted, WhatsAppConsentSource.Manual, services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+                    var phoneMethod = LoginMethod.CreatePhone(employee.UserId, PhoneNumber.Create(employeePhone).Value);
+                    Assert.True(phoneMethod.Verify(services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime).IsSuccess);
+                    db.Set<LoginMethod>().Add(phoneMethod);
+                    return Task.FromResult(Result.Success());
+                }, CommitPolicy.OnSuccess, Ct);
+            }
+        }
+
+        // Frase parcial NO da de baja; frase completa SÍ da de baja y contesta confirmación; empleado NO activa opt-out.
+        await WhatsAppAttentionJourney.ReceiveAsync(app, anonymous, phoneNumberId, customerPhone, "No quiero saber de baja hoy", Ct);
+        var afterPartial = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/contacts?search={Uri.EscapeDataString(customerPhone)}", Ct), Ct);
+        Assert.Equal("Accepted", afterPartial.GetProperty("contacts").GetProperty("items")[0].GetProperty("consent").GetString());
+
+        await WhatsAppAttentionJourney.ReceiveAsync(app, anonymous, phoneNumberId, customerPhone, "  no recibir más  ", Ct);
+        var afterOptOut = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/contacts?search={Uri.EscapeDataString(customerPhone)}", Ct), Ct);
+        Assert.Equal("Unsubscribed", afterOptOut.GetProperty("contacts").GetProperty("items")[0].GetProperty("consent").GetString());
+        await WhatsAppAttentionJourney.ReceiveAsync(app, anonymous, phoneNumberId, employeePhone, "STOP", Ct);
+        // El empleado va a Internos: su STOP no crea un contacto dado de baja.
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using (services.GetRequiredService<ITenantScope>().Enter(tenantId))
+            {
+                var employeeWaId = PhoneNumber.Create(employeePhone).Value.Value;
+                Assert.False(await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppCustomer>()
+                    .AnyAsync(customer => customer.WaId == employeeWaId, Ct));
+            }
+        }
+
+        // Webhook account_update (DISABLE / REINSTATE) y quality_update.
+        using (var hook1 = await WhatsAppAttentionJourney.WebhookAsync(anonymous, JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[]
+            {
+                new
+                {
+                    id = wabaId,
+                    changes = new object[]
+                    {
+                        new { field = "account_update", value = new { @event = "DISABLED_UPDATE", ban_info = new { waba_ban_state = "DISABLE" } } },
+                        new { field = "phone_number_quality_update", value = new { phone_number_id = phoneNumberId, @event = "FLAGGED", new_quality_score = "RED" } },
+                    },
+                },
+            },
+        }), Ct))
+            Assert.Equal(HttpStatusCode.OK, hook1.StatusCode);
+
+        var restrictedView = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/numbers/{channelId}", Ct), Ct);
+        Assert.Equal(("Restricted", "Red", true, true), (
+            restrictedView.GetProperty("status").GetString(),
+            restrictedView.GetProperty("qualityRating").GetString(),
+            restrictedView.GetProperty("qualityFlagged").GetBoolean(),
+            restrictedView.GetProperty("isPermanentlyRestricted").GetBoolean()));
+
+        using (var hook2 = await WhatsAppAttentionJourney.WebhookAsync(anonymous, JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[]
+            {
+                new
+                {
+                    id = wabaId,
+                    changes = new object[]
+                    {
+                        new { field = "account_update", value = new { @event = "DISABLED_UPDATE", ban_info = new { waba_ban_state = "REINSTATE" } } },
+                        new { field = "phone_number_quality_update", value = new { phone_number_id = phoneNumberId, @event = "UNFLAGGED", new_quality_score = "GREEN" } },
+                    },
+                },
+            },
+        }), Ct))
+            Assert.Equal(HttpStatusCode.OK, hook2.StatusCode);
+
+        var healedView = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/numbers/{channelId}", Ct), Ct);
+        Assert.Equal(("Connected", "Green", false), (
+            healedView.GetProperty("status").GetString(),
+            healedView.GetProperty("qualityRating").GetString(),
+            healedView.GetProperty("qualityFlagged").GetBoolean()));
+
+        // Estado 190 pasa el canal a ReconnectRequired.
+        using (var hook190 = await WhatsAppAttentionJourney.WebhookAsync(anonymous, Envelope([], [new { id = "wamid.190." + Guid.NewGuid().ToString("N"), status = "failed", timestamp = "1791400100", errors = new[] { new { code = 190 } } }], phoneNumberId), Ct))
+            Assert.Equal(HttpStatusCode.OK, hook190.StatusCode);
+        var reconnectView = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/numbers/{channelId}", Ct), Ct);
+        Assert.Equal("ReconnectRequired", reconnectView.GetProperty("status").GetString());
+    }
+
     private static object Message(string id, string text) => new { id, from = "5491134567890", timestamp = "1791400000", type = "text", text = new { body = text } };
     private static object Status(string id, string state, string time) => new { id, status = state, timestamp = time };
     private static string Envelope(object[] messages, object[]? statuses = null, string number = "fixture-number") => JsonSerializer.Serialize(new

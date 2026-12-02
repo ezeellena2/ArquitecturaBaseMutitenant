@@ -7,6 +7,7 @@ internal sealed class ConnectPlatformWhatsAppNumberRequestValidator : AbstractVa
 {
     public ConnectPlatformWhatsAppNumberRequestValidator()
     {
-        this.NumberToConnect(request => request.Code, request => request.PhoneNumberId, request => request.WabaId, request => request.Coexistence);
+        this.NumberToConnect(request => request.Code, request => request.PhoneNumberId, request => request.WabaId, request => request.Coexistence,
+            request => request.ExpectedChannelId, request => request.SelectionToken, request => request.SelectedPhoneNumberId);
     }
 }

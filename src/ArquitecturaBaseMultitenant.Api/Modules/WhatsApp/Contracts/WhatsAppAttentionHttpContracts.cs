@@ -14,16 +14,18 @@ public sealed record WhatsAppVersionHttpQuery(uint? Version);
 
 /// <summary>
 /// Lo que devuelve el alta embebida de Meta: el código vive 30 segundos y nunca se registra. En coexistencia phoneNumberId
-/// es opcional: el FINISH de Meta trae solo wabaId y el back resuelve el número desde la cuenta.
+/// es opcional; en el paso 2 de selección multi-número llegan <c>selectionToken</c> y <c>selectedPhoneNumberId</c>.
 /// </summary>
 public sealed record ConnectWhatsAppNumberHttpRequest([property: RawText] string? Code, [property: RawText] string? PhoneNumberId,
-    [property: RawText] string? WabaId, Guid? CompanyId, bool? Coexistence)
+    [property: RawText] string? WabaId, Guid? CompanyId, bool? Coexistence,
+    Guid? ExpectedChannelId = null, [property: RawText] string? SelectionToken = null, [property: RawText] string? SelectedPhoneNumberId = null)
 {
     public override string ToString() => nameof(ConnectWhatsAppNumberHttpRequest);
 }
 
 public sealed record ConnectPlatformWhatsAppNumberHttpRequest([property: RawText] string? Code, [property: RawText] string? PhoneNumberId,
-    [property: RawText] string? WabaId, bool? Coexistence)
+    [property: RawText] string? WabaId, bool? Coexistence,
+    Guid? ExpectedChannelId = null, [property: RawText] string? SelectionToken = null, [property: RawText] string? SelectedPhoneNumberId = null)
 {
     public override string ToString() => nameof(ConnectPlatformWhatsAppNumberHttpRequest);
 }
@@ -84,7 +86,7 @@ public sealed record UpdateWhatsAppContactHttpRequest(string? Name, IReadOnlyLis
     public override string ToString() => nameof(UpdateWhatsAppContactHttpRequest);
 }
 
-public sealed record ImportWhatsAppContactsHttpRequest(IFormFile? File, string? Tag)
+public sealed record ImportWhatsAppContactsHttpRequest(IFormFile? File, string? Tag, bool? ConsentConfirmed = null)
 {
     public override string ToString() => nameof(ImportWhatsAppContactsHttpRequest);
 }
@@ -108,6 +110,8 @@ public sealed record CreateWhatsAppBroadcastHttpRequest(string? Name, Guid? Temp
     WhatsAppAudienceInput? Audience, DateTime? ScheduledAtUtc);
 
 public sealed record CancelWhatsAppBroadcastHttpRequest(uint? Version);
+
+public sealed record ResumeWhatsAppBroadcastHttpRequest(uint? Version);
 
 /// <summary>
 /// «Vincular y mandar»: cada teléfono con el país elegido, y la casilla «La persona aceptó recibir mensajes por WhatsApp»

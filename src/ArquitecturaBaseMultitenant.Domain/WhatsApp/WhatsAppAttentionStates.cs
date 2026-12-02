@@ -1,6 +1,6 @@
 namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
-public enum WhatsAppNumberStatus { Connected, PaymentMissing, Disconnected }
+public enum WhatsAppNumberStatus { Connected, PaymentMissing, ReconnectRequired, Restricted, Disconnected }
 
 /// <summary>De dónde salió el número: el arranque desde la configuración (solo Plataforma) o el alta embebida.</summary>
 public enum WhatsAppChannelSource { Configuration, Signup }
@@ -22,7 +22,19 @@ public enum WhatsAppTemplateCategory { Utility, Marketing, Authentication }
 
 public enum WhatsAppTemplateStatus { Pending, Approved, Rejected, Paused }
 
-public enum WhatsAppBroadcastStatus { Scheduled, Sending, Sent, Cancelled }
+public enum WhatsAppBroadcastStatus { Scheduled, Sending, Paused, Sent, Cancelled }
+
+/// <summary>Calidad del número informada por Meta.</summary>
+public enum WhatsAppQualityRating { Unknown, Green, Yellow, Red }
+
+/// <summary>Motivo operativo por el que una difusión en curso quedó en pausa.</summary>
+public enum WhatsAppBroadcastPauseReason
+{
+    ChannelReconnectRequired,
+    ChannelPaymentMissing,
+    ChannelRestricted,
+    ChannelUnavailable
+}
 
 /// <summary><c>Uncertain</c> («Sin confirmar», decisión 255) se deriva al leer, desde la cola: no cuenta como enviado ni como «No llegó».</summary>
 public enum WhatsAppRecipientStatus { Pending, Sent, Delivered, Read, Replied, Unsubscribed, Failed, Uncertain }

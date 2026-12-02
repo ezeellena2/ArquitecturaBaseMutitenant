@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -40,15 +41,20 @@ internal static class WhatsAppMetaGraphClient
                 await using var stream = await response.Content.ReadAsStreamAsync(ct);
                 document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
             }
-            catch (JsonException) { return WhatsAppErrors.NumberMetaRejected("invalid_response"); }
+            catch (JsonException)
+            {
+                // Un 401 sin cuerpo JSON (un proxy, una página de error) sigue siendo un token rechazado.
+                return WhatsAppErrors.NumberMetaRejected(response.StatusCode == HttpStatusCode.Unauthorized ? "401" : "invalid_response");
+            }
 
             if (response.IsSuccessStatusCode) return document;
             using (document)
             {
                 var error = WhatsAppMetaJson.ReadError(document.RootElement);
-                if (!error.HasErrorObject) return WhatsAppErrors.NumberMetaRejected("http");
+                var fallback = response.StatusCode == HttpStatusCode.Unauthorized ? "401" : "http";
+                if (!error.HasErrorObject) return WhatsAppErrors.NumberMetaRejected(fallback);
                 if (mapError?.Invoke(error) is { } mapped) return mapped;
-                return WhatsAppErrors.NumberMetaRejected(error.CodeText ?? "http");
+                return WhatsAppErrors.NumberMetaRejected(error.CodeText ?? fallback);
             }
         }
         catch (HttpRequestException) { return WhatsAppErrors.NumberMetaRejected("network"); }

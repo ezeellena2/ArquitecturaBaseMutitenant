@@ -255,11 +255,26 @@
   <data name="WhatsApp.Number.AlreadyConnected" xml:space="preserve">
     <value>That number is already connected.</value>
   </data>
+  <data name="WhatsApp.Waba.AlreadyConnected" xml:space="preserve">
+    <value>That Meta WhatsApp account is already connected.</value>
+  </data>
   <data name="WhatsApp.Number.SignupExpired" xml:space="preserve">
     <value>The Meta signup expired. Connect the number again.</value>
   </data>
   <data name="WhatsApp.Number.MetaRejected" xml:space="preserve">
     <value>Meta did not accept the connection. Try again; if it happens again, contact support.</value>
+  </data>
+  <data name="WhatsApp.Number.ReconnectMismatch" xml:space="preserve">
+    <value>The number selected in Meta does not match the number being reconnected.</value>
+  </data>
+  <data name="WhatsApp.Number.TwoStepVerification" xml:space="preserve">
+    <value>That number has two-step verification enabled and the PIN does not match. Check or turn off the PIN in WhatsApp Business and try again.</value>
+  </data>
+  <data name="WhatsApp.Number.SelectionExpired" xml:space="preserve">
+    <value>The time to choose the number expired. Start the connection again.</value>
+  </data>
+  <data name="WhatsApp.Number.SelectionInvalid" xml:space="preserve">
+    <value>The number selection is not valid. Start the connection again.</value>
   </data>
   <data name="WhatsApp.Conversation.NotFound" xml:space="preserve">
     <value>We couldn't find that conversation.</value>
@@ -272,6 +287,12 @@
   </data>
   <data name="WhatsApp.Conversation.PaymentRequired" xml:space="preserve">
     <value>The number needs a payment method in Meta to send this.</value>
+  </data>
+  <data name="WhatsApp.Conversation.ReconnectRequired" xml:space="preserve">
+    <value>The WhatsApp connection expired. Reconnect the number to send this message.</value>
+  </data>
+  <data name="WhatsApp.Conversation.NumberRestricted" xml:space="preserve">
+    <value>WhatsApp restricted sending templates and broadcasts from this number.</value>
   </data>
   <data name="WhatsApp.Conversation.ReadOnly" xml:space="preserve">
     <value>This conversation's number is disconnected.</value>
@@ -308,6 +329,9 @@
   </data>
   <data name="WhatsApp.Broadcast.NotCancellable" xml:space="preserve">
     <value>That broadcast can no longer be cancelled.</value>
+  </data>
+  <data name="WhatsApp.Broadcast.NotPaused" xml:space="preserve">
+    <value>Only paused broadcasts can be resumed.</value>
   </data>
   <data name="WhatsApp.Import.InvalidFile" xml:space="preserve">
     <value>Upload an .xlsx or .csv file like the sample.</value>

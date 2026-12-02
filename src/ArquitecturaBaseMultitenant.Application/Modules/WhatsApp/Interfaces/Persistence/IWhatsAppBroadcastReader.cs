@@ -1,24 +1,38 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 
 /// <summary>
 /// Las difusiones de la organización del claim con sus resultados. El estado de cada destinatario que salió se lee del
 /// envío (outbox y la fila «accepted» de Meta): enviado, entregado, leído o fallido; respondió y se dio de baja, de la fila.
+/// La pausa trae lo guardado (motivo, número y desde cuándo): si se puede reanudar lo decide el servicio con la regla de envío.
 /// </summary>
 public interface IWhatsAppBroadcastReader
 {
     Task<PagedResult<WhatsAppBroadcastResponse>> ListAsync(WhatsAppBroadcastListRequest request, CancellationToken ct);
     Task<int> CountScheduledAsync(CancellationToken ct);
+    Task<int> CountPausedAsync(CancellationToken ct);
     Task<WhatsAppBroadcastResponse?> FindAsync(Guid id, CancellationToken ct);
     Task<PagedResult<WhatsAppRecipientResponse>> ListRecipientsAsync(Guid broadcastId, WhatsAppBroadcastDetailRequest request, CancellationToken ct);
     /// <summary>Las difusiones que le salieron a un contacto, la más nueva primero.</summary>
     Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId, WhatsAppContactBroadcastListRequest request, CancellationToken ct);
-    /// <summary>La difusión que más tiempo lleva esperando para salir, o null.</summary>
-    Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, CancellationToken ct);
+    /// <summary>
+    /// Si hay alguna en pausa, o cancelada desde <paramref name="cancelledSinceUtc"/> después de empezar a salir: con los números
+    /// sanos, las únicas que pueden tener mensajes en la cola que no tienen que salir.
+    /// </summary>
+    Task<bool> AnyStoppedAsync(DateTime cancelledSinceUtc, CancellationToken ct);
+    /// <summary>Si la difusión está en pausa o cancelada: lo que dejó en la cola no sale (la cola lo mira al mandarlo).</summary>
+    Task<bool> IsStoppedAsync(Guid id, CancellationToken ct);
+    /// <summary>La difusión que más tiempo lleva esperando para salir, salvo las de <paramref name="skipped"/>, o null.</summary>
+    Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct);
     /// <summary>Una difusión con algún mensaje que sigue en la cola sin reservar, o null.</summary>
     Task<Guid?> FindNextQueuedAsync(CancellationToken ct);
+    /// <summary>Las difusiones con algún mensaje que sigue en la cola sin reservar, por id, con lo que decide si hay que sacarlo.</summary>
+    Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct);
+    /// <summary>Los números vigentes de la organización, del primero que se conectó al último, para elegir por cuál sale una difusión.</summary>
+    Task<IReadOnlyList<WhatsAppBroadcastChannelRow>> ListSendingChannelsAsync(CancellationToken ct);
     /// <summary>A cuántos contactos distintos les salió una difusión desde esa fecha (el tope de Meta es por 24 horas).</summary>
     Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct);
     /// <summary>Tope de coexistencia del número y último segundo con difusiones pendientes en la cola para continuarlo.</summary>
@@ -28,3 +42,13 @@ public interface IWhatsAppBroadcastReader
 public sealed record WhatsAppDueBroadcast(Guid Id, Guid TemplateId, IReadOnlyList<string> Variables);
 
 public sealed record WhatsAppBroadcastQueueRow(bool Coexistence, DateTime? TailAtUtc, int TailCount);
+
+/// <summary>Una difusión con mensajes en la cola: su plantilla y su estado. La pausa se decide bajo el lock, con la regla de envío.</summary>
+public sealed record WhatsAppQueuedBroadcastRow(Guid BroadcastId, Guid TemplateId, WhatsAppBroadcastStatus Status);
+
+/// <summary>Un número vigente de la organización con lo que decide si puede mandar una difusión y, si no, qué mostrar.</summary>
+public sealed record WhatsAppBroadcastChannelRow(Guid Id, string PhoneNumberId, string? DisplayNumber, WhatsAppNumberStatus Status,
+    DateTime? RestrictedUntilUtc, bool IsPermanentlyRestricted, byte[] EncryptedToken)
+{
+    public override string ToString() => nameof(WhatsAppBroadcastChannelRow);
+}

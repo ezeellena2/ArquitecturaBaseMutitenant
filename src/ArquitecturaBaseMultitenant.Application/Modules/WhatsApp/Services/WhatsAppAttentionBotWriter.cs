@@ -24,7 +24,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
     TimeProvider clock)
 {
     internal async Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer, bool newConversation,
-        CancellationToken ct)
+        DateTime occurredAtUtc, bool isUnsubscribe, CancellationToken ct)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (await WhatsAppServiceReplyPolicy.BotWindowAsync(context.Channel, chat.WindowOpenUntilUtc, nowUtc, channels, zones, ct)
@@ -41,12 +41,13 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         if (replyId is BotButtons.PromotionsYes or BotButtons.PromotionsNo)
         {
             var accepted = replyId == BotButtons.PromotionsYes;
-            if (customer.ChangeConsent(accepted ? WhatsAppConsent.Accepted : WhatsAppConsent.Declined, WhatsAppConsentSource.Bot, nowUtc))
+            // Con la hora del mensaje, como la baja por texto: si la baja es posterior y llegó antes, ni cambia ni contesta.
+            if (customer.AnswerPromotions(accepted, occurredAtUtc, nowUtc))
                 await SendAsync(turn, WhatsAppTexts.Get(accepted ? "Bot.PromotionsAccepted" : "Bot.PromotionsDeclined", turn.Profile), ct);
             return;
         }
-        // La baja ya la registró la entrada; el bot la confirma.
-        if (replyId == BotButtons.Unsubscribe)
+        // La baja ya la registró la entrada (por botón o palabra clave); el bot la confirma y corta el menú.
+        if (isUnsubscribe || replyId == BotButtons.Unsubscribe)
         {
             await SendAsync(turn, WhatsAppTexts.Get("Bot.Unsubscribed", turn.Profile), ct);
             return;

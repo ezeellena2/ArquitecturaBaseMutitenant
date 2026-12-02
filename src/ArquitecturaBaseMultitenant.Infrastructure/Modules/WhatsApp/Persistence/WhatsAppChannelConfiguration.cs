@@ -8,7 +8,7 @@ using WhatsAppUniqueKeys = ArquitecturaBaseMultitenant.Application.Modules.Whats
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
-/// <summary>Registro global de números: un identificador de Meta vigente en un solo lugar; los desconectados quedan para leer.</summary>
+/// <summary>Registro global de números: un identificador de Meta vigente en un solo lugar y una WABA vigente con un único dueño (<c>EX_WhatsAppChannels_WabaId_Owner</c> en SQL); los desconectados quedan para leer.</summary>
 internal sealed class WhatsAppChannelConfiguration : IEntityTypeConfiguration<WhatsAppChannel>
 {
     public void Configure(EntityTypeBuilder<WhatsAppChannel> builder)
@@ -20,6 +20,10 @@ internal sealed class WhatsAppChannelConfiguration : IEntityTypeConfiguration<Wh
         builder.Property(value => value.DisplayNumber).HasMaxLength(PhoneNumber.MaxLength);
         builder.Property(value => value.VerifiedName).HasMaxLength(TextLimits.OrganizationName);
         builder.Property(value => value.Status).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
+        builder.Property(value => value.QualityRating).HasConversion<string>().HasMaxLength(TextLimits.ShortName)
+            .HasDefaultValue(WhatsAppQualityRating.Unknown);
+        builder.Property(value => value.QualityFlagged).HasDefaultValue(false);
+        builder.Property(value => value.IsPermanentlyRestricted).HasDefaultValue(false);
         builder.Property(value => value.Source).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.UsageTimeZoneId).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.EncryptedToken).IsRequired();

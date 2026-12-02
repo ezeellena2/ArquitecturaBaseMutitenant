@@ -14,6 +14,12 @@ public interface IWhatsAppChannelReader
     Task<int> CountOrganizationAsync(WhatsAppNumberStatus? status, CancellationToken ct);
     /// <summary>Los primeros números sin medio de pago, del más viejo al más nuevo.</summary>
     Task<IReadOnlyList<WhatsAppNumberPendingRow>> ListPaymentMissingAsync(int limit, CancellationToken ct);
+    /// <summary>Todos los números de la organización que requieren acción en «Para resolver» (reconexión, restricción o falta de pago).</summary>
+    Task<IReadOnlyList<WhatsAppNumberPendingRow>> ListOrganizationPendingAsync(DateTime nowUtc, CancellationToken ct) =>
+        ListPaymentMissingAsync(int.MaxValue, ct);
+    /// <summary>Los identificadores de Meta ya activos (no desconectados) dentro del conjunto pedido.</summary>
+    Task<IReadOnlyList<string>> ListActivePhoneIdsAsync(IReadOnlyCollection<string> phoneNumberIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<string>>([]);
     Task<WhatsAppPlatformNumberRow?> FindPlatformAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>El número vigente de Plataforma, sin credenciales, para el estado en memoria del canal.</summary>
     Task<WhatsAppPlatformChannelRow?> FindPlatformStateAsync(CancellationToken ct);
@@ -30,6 +36,8 @@ public interface IWhatsAppChannelReader
     Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAllTemplateAccountsAsync(CancellationToken ct);
     /// <summary>Si la cuenta de WhatsApp es la de algún número vigente.</summary>
     Task<bool> HasActiveAccountAsync(string wabaId, CancellationToken ct);
+    /// <summary>El dueño actual de una cuenta de WhatsApp vigente (organización o Plataforma).</summary>
+    Task<WhatsAppWabaOwnerRow?> FindWabaOwnerAsync(string wabaId, CancellationToken ct);
 }
 
 /// <summary>Una cuenta de WhatsApp con el token de uno de sus números, para administrar sus plantillas.</summary>
@@ -38,14 +46,23 @@ public sealed record WhatsAppTemplateAccountRow(Guid ChannelId, string WabaId, b
     public override string ToString() => nameof(WhatsAppTemplateAccountRow);
 }
 
-public sealed record WhatsAppNumberPendingRow(Guid Id, string DisplayNumber, DateTime SinceUtc);
+public sealed record WhatsAppNumberPendingRow(Guid Id, string DisplayNumber, DateTime SinceUtc,
+    WhatsAppNumberStatus Status = WhatsAppNumberStatus.PaymentMissing, DateTime? RestrictedUntilUtc = null,
+    bool IsPermanentlyRestricted = false);
 
 public sealed record WhatsAppPlatformNumberRow(WhatsAppNumberResponse Number, bool ConsultationsEnabled, int SystemMessagesThisMonth);
 
 public sealed record WhatsAppPlatformChannelRow(Guid Id, string PhoneNumberId, string? DisplayNumber, WhatsAppNumberStatus Status,
-    bool ConsultationsEnabled);
+    bool ConsultationsEnabled, DateTime? RestrictedUntilUtc = null, bool IsPermanentlyRestricted = false);
 
-public sealed record WhatsAppSendingChannelRow(Guid Id, string PhoneNumberId, string WabaId, Guid? OrganizationId, WhatsAppNumberStatus Status, byte[] EncryptedToken)
+public sealed record WhatsAppSendingChannelRow(Guid Id, string PhoneNumberId, string WabaId, Guid? OrganizationId, WhatsAppNumberStatus Status, byte[] EncryptedToken,
+    DateTime? RestrictedUntilUtc = null, bool IsPermanentlyRestricted = false)
 {
     public override string ToString() => nameof(WhatsAppSendingChannelRow);
+}
+
+/// <summary>Organización dueña de una cuenta de Meta vigente, o null si pertenece a Plataforma.</summary>
+public sealed record WhatsAppWabaOwnerRow(Guid? OrganizationId)
+{
+    public bool IsOwnedBy(Guid? organizationId) => OrganizationId == organizationId;
 }

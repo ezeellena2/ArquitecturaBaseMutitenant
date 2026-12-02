@@ -31,6 +31,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
         ("CreateWhatsAppTeamHttpRequest", "memberIds", WhatsAppFeature.MaxTeamMembers), ("UpdateWhatsAppTeamHttpRequest", "memberIds", WhatsAppFeature.MaxTeamMembers),
         ("WhatsAppTeamDetailResponse", "members", WhatsAppFeature.MaxTeamMembers), ("WhatsAppTeamResponse", "memberPreview", WhatsAppFeature.MaxMemberPreview),
         ("WhatsAppTemplateResponse", "languages", WhatsAppFeature.MaxTemplateLanguages),
+        ("WhatsAppNumberSelectionResponse", "candidates", 100),
     ];
 
     private static readonly (string Schema, string Property, int MaxLength)[] Lengths =
@@ -109,18 +110,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
         var errors = new List<HttpContractError>();
         void Add(int status, string code, string? field = null) => errors.Add(new HttpContractError(status, code, field,
             Resources.GetString(code, CultureInfo.GetCultureInfo("es")) ?? code, Resources.GetString(code, CultureInfo.GetCultureInfo("en")) ?? code));
-        var connect = method == HttpMethod.Post && (path.EndsWith("/numbers", StringComparison.Ordinal) || path.EndsWith("/whatsapp/number", StringComparison.Ordinal));
-        if (connect)
-        {
-            Add(409, WhatsAppErrors.NumberAlreadyConnectedCode);
-            Add(400, WhatsAppErrors.NumberSignupExpiredCode, "code");
-            Add(503, WhatsAppErrors.NumberMetaRejectedCode);
-            return errors;
-        }
-        if (path.Contains("/numbers/{id}", StringComparison.Ordinal) || path.EndsWith("/number/check", StringComparison.Ordinal)
-            || path.EndsWith("/whatsapp/number", StringComparison.Ordinal) && method == HttpMethod.Put)
-            Add(404, WhatsAppErrors.NumberNotFoundCode);
-        if (path.EndsWith("/check", StringComparison.Ordinal)) Add(503, WhatsAppErrors.NumberMetaRejectedCode);
+        if (AddNumberErrors(path, method, Add)) return errors;
         if (path.EndsWith("/bot", StringComparison.Ordinal) && method == HttpMethod.Put)
         {
             Add(400, WhatsAppErrors.BotTooManyOptionsCode, "menu");
@@ -131,40 +121,8 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
             if (path.Contains("{id}", StringComparison.Ordinal)) Add(404, WhatsAppErrors.TeamNotFoundCode);
             if (method == HttpMethod.Post || method == HttpMethod.Put) Add(409, WhatsAppErrors.TeamNameTakenCode, "name");
         }
-        if (path.Contains("/conversations/{id}", StringComparison.Ordinal))
-        {
-            Add(404, path.StartsWith("/api/me/", StringComparison.Ordinal) ? WhatsAppErrors.LinkNotFoundCode : WhatsAppErrors.ConversationNotFoundCode);
-            if (path.EndsWith("/take", StringComparison.Ordinal) || path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/templates", StringComparison.Ordinal))
-            {
-                Add(409, WhatsAppErrors.ConversationTakenByOtherCode);
-                Add(409, WhatsAppErrors.ConversationReadOnlyCode);
-            }
-            if (path.EndsWith("/messages", StringComparison.Ordinal)) Add(409, WhatsAppErrors.ConversationWindowClosedCode);
-            if (path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/templates", StringComparison.Ordinal))
-                Add(409, WhatsAppErrors.ConversationPaymentRequiredCode);
-            if (path.EndsWith("/templates", StringComparison.Ordinal)) Add(409, WhatsAppErrors.TemplateNotApprovedCode, "templateId");
-            if (path.EndsWith("/transfer", StringComparison.Ordinal)) Add(404, WhatsAppErrors.TeamNotFoundCode);
-            if (path.EndsWith("/review", StringComparison.Ordinal)) Add(409, WhatsAppErrors.MessageNotUncertainCode);
-        }
-        if (path.EndsWith("/whatsapp/settings", StringComparison.Ordinal))
-        {
-            if (method == HttpMethod.Put)
-            {
-                errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
-                errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict"));
-                // El validador no conoce el máximo que fija la plataforma: el servicio lo compara al guardar.
-                if (path.StartsWith("/api/organization/", StringComparison.Ordinal))
-                    Add(400, WhatsAppErrors.ChatRetentionOutOfRangeCode, "chatRetentionDays");
-                if (path.StartsWith("/api/platform/", StringComparison.Ordinal))
-                    Add(400, WhatsAppErrors.CountriesWithoutRatesCode, "allowedCountries");
-            }
-        }
-        if (path.Contains("/contacts/{id}", StringComparison.Ordinal)) Add(404, WhatsAppErrors.ContactNotFoundCode);
-        if (path.EndsWith("/contacts/import", StringComparison.Ordinal) || path.EndsWith("/contacts/import/preview", StringComparison.Ordinal))
-        {
-            Add(400, WhatsAppErrors.ImportInvalidFileCode, "file");
-            Add(400, WhatsAppErrors.ImportTooManyRowsCode, "file");
-        }
+        AddConversationErrors(path, Add);
+        AddSettingsAndContactErrors(path, method, errors, Add);
         if (path.Contains("/templates", StringComparison.Ordinal) && !path.Contains("/conversations/", StringComparison.Ordinal))
         {
             if (path.Contains("{id}", StringComparison.Ordinal)) Add(404, WhatsAppErrors.TemplateNotFoundCode);
@@ -175,26 +133,110 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
                 Add(503, WhatsAppErrors.NumberMetaRejectedCode);
             }
         }
+        AddBroadcastAndImportErrors(path, method, errors, Add);
+        return errors;
+    }
+
+    private static bool AddNumberErrors(string path, HttpMethod method, Action<int, string, string?> add)
+    {
+        var connect = method == HttpMethod.Post && (path.EndsWith("/numbers", StringComparison.Ordinal) || path.EndsWith("/whatsapp/number", StringComparison.Ordinal));
+        if (connect)
+        {
+            add(409, WhatsAppErrors.NumberAlreadyConnectedCode, null);
+            add(409, WhatsAppErrors.WabaAlreadyConnectedCode, null);
+            add(409, WhatsAppErrors.NumberReconnectMismatchCode, null);
+            add(409, WhatsAppErrors.NumberTwoStepVerificationCode, null);
+            add(409, WhatsAppErrors.NumberSelectionExpiredCode, null);
+            add(400, WhatsAppErrors.NumberSignupExpiredCode, "code");
+            add(400, WhatsAppErrors.NumberSelectionInvalidCode, "selectionToken");
+            add(503, WhatsAppErrors.NumberMetaRejectedCode, null);
+            return true;
+        }
+        if (path.Contains("/numbers/{id}", StringComparison.Ordinal) || path.EndsWith("/number/check", StringComparison.Ordinal)
+            || path.EndsWith("/whatsapp/number", StringComparison.Ordinal) && method == HttpMethod.Put)
+            add(404, WhatsAppErrors.NumberNotFoundCode, null);
+        if (path.EndsWith("/check", StringComparison.Ordinal)) add(503, WhatsAppErrors.NumberMetaRejectedCode, null);
+        return false;
+    }
+
+    private static void AddConversationErrors(string path, Action<int, string, string?> add)
+    {
+        if (!path.Contains("/conversations/{id}", StringComparison.Ordinal)) return;
+        add(404, path.StartsWith("/api/me/", StringComparison.Ordinal) ? WhatsAppErrors.LinkNotFoundCode : WhatsAppErrors.ConversationNotFoundCode, null);
+        if (path.EndsWith("/take", StringComparison.Ordinal) || path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/templates", StringComparison.Ordinal))
+        {
+            add(409, WhatsAppErrors.ConversationTakenByOtherCode, null);
+            add(409, WhatsAppErrors.ConversationReadOnlyCode, null);
+        }
+        if (path.EndsWith("/messages", StringComparison.Ordinal))
+        {
+            add(409, WhatsAppErrors.ConversationWindowClosedCode, null);
+            add(409, WhatsAppErrors.ConversationReconnectRequiredCode, null);
+        }
+        if (path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/templates", StringComparison.Ordinal))
+            add(409, WhatsAppErrors.ConversationPaymentRequiredCode, null);
+        if (path.EndsWith("/templates", StringComparison.Ordinal))
+        {
+            add(409, WhatsAppErrors.TemplateNotApprovedCode, "templateId");
+            add(409, WhatsAppErrors.ConversationReconnectRequiredCode, null);
+            add(409, WhatsAppErrors.ConversationNumberRestrictedCode, null);
+        }
+        if (path.EndsWith("/transfer", StringComparison.Ordinal)) add(404, WhatsAppErrors.TeamNotFoundCode, null);
+        if (path.EndsWith("/review", StringComparison.Ordinal)) add(409, WhatsAppErrors.MessageNotUncertainCode, null);
+    }
+
+    private static void AddSettingsAndContactErrors(string path, HttpMethod method, List<HttpContractError> errors, Action<int, string, string?> add)
+    {
+        if (path.EndsWith("/whatsapp/settings", StringComparison.Ordinal) && method == HttpMethod.Put)
+        {
+            errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
+            errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict"));
+            // El validador no conoce el máximo que fija la plataforma: el servicio lo compara al guardar.
+            if (path.StartsWith("/api/organization/", StringComparison.Ordinal))
+                add(400, WhatsAppErrors.ChatRetentionOutOfRangeCode, "chatRetentionDays");
+            if (path.StartsWith("/api/platform/", StringComparison.Ordinal))
+                add(400, WhatsAppErrors.CountriesWithoutRatesCode, "allowedCountries");
+        }
+        if (path.Contains("/contacts/{id}", StringComparison.Ordinal)) add(404, WhatsAppErrors.ContactNotFoundCode, null);
+        if (path.EndsWith("/contacts/import", StringComparison.Ordinal) || path.EndsWith("/contacts/import/preview", StringComparison.Ordinal))
+        {
+            add(400, WhatsAppErrors.ImportInvalidFileCode, "file");
+            add(400, WhatsAppErrors.ImportTooManyRowsCode, "file");
+        }
+    }
+
+    private static void AddBroadcastAndImportErrors(string path, HttpMethod method, List<HttpContractError> errors, Action<int, string, string?> add)
+    {
         if (path.Contains("/broadcasts", StringComparison.Ordinal))
         {
-            if (path.Contains("{id}", StringComparison.Ordinal)) Add(404, WhatsAppErrors.BroadcastNotFoundCode);
+            if (path.Contains("{id}", StringComparison.Ordinal)) add(404, WhatsAppErrors.BroadcastNotFoundCode, null);
             if (path.EndsWith("/broadcasts", StringComparison.Ordinal) && method == HttpMethod.Post || path.EndsWith("/estimate", StringComparison.Ordinal))
             {
-                Add(400, WhatsAppErrors.BroadcastNoRecipientsCode, "audience");
-                Add(409, WhatsAppErrors.TemplateNotApprovedCode, "templateId");
-                Add(409, WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode, "templateId");
+                add(400, WhatsAppErrors.BroadcastNoRecipientsCode, "audience");
+                add(409, WhatsAppErrors.TemplateNotApprovedCode, "templateId");
+                add(409, WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode, "templateId");
+                add(409, WhatsAppErrors.ConversationPaymentRequiredCode, null);
+                add(409, WhatsAppErrors.ConversationReconnectRequiredCode, null);
+                add(409, WhatsAppErrors.ConversationNumberRestrictedCode, null);
             }
-            if (path.EndsWith("/broadcasts", StringComparison.Ordinal) && method == HttpMethod.Post) Add(409, WhatsAppErrors.ConversationPaymentRequiredCode);
-            if (path.EndsWith("/cancel", StringComparison.Ordinal)) Add(409, WhatsAppErrors.BroadcastNotCancellableCode);
+            if (path.EndsWith("/cancel", StringComparison.Ordinal)) add(409, WhatsAppErrors.BroadcastNotCancellableCode, null);
+            if (path.EndsWith("/resume", StringComparison.Ordinal))
+            {
+                add(409, WhatsAppErrors.BroadcastNotPausedCode, null);
+                add(409, WhatsAppErrors.TemplateNotApprovedCode, null);
+                add(409, WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode, null);
+                add(409, WhatsAppErrors.ConversationPaymentRequiredCode, null);
+                add(409, WhatsAppErrors.ConversationReconnectRequiredCode, null);
+                add(409, WhatsAppErrors.ConversationNumberRestrictedCode, null);
+            }
         }
         if (path.EndsWith("/phone-imports", StringComparison.Ordinal) && method == HttpMethod.Post)
         {
-            Add(400, WhatsAppErrors.PhoneImportConsentRequiredCode, "consentConfirmed");
-            Add(400, WhatsAppErrors.PhoneImportTooManyInvitationsCode);
-            Add(429, WhatsAppErrors.PhoneImportDailyLimitCode);
+            add(400, WhatsAppErrors.PhoneImportConsentRequiredCode, "consentConfirmed");
+            add(400, WhatsAppErrors.PhoneImportTooManyInvitationsCode, null);
+            add(429, WhatsAppErrors.PhoneImportDailyLimitCode, null);
             errors.Add(HttpContractDocumentation.CoreError(503, InvitationErrors.ChannelUnavailableCode));
         }
-        return errors;
     }
 
     /// <summary>

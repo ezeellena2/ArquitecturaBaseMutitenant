@@ -321,7 +321,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired",
+            "description": "Conflict; WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -405,6 +405,46 @@
                       "status": 409,
                       "detail": "The number needs a payment method in Meta to send this.",
                       "code": "WhatsApp.Conversation.PaymentRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "WhatsApp restricted sending templates and broadcasts from this number.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -508,6 +548,20 @@
             "field": null,
             "es": "El número necesita un medio de pago en Meta para mandar esto.",
             "en": "The number needs a payment method in Meta to send this."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.NumberRestricted",
+            "field": null,
+            "es": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+            "en": "WhatsApp restricted sending templates and broadcasts from this number."
           },
           {
             "status": 429,
@@ -1227,7 +1281,7 @@
             }
           },
           "409": {
-            "description": "WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+            "description": "WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1292,6 +1346,66 @@
                           "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template."
                         ]
                       }
+                    }
+                  },
+                  "WhatsApp.Conversation.PaymentRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El número necesita un medio de pago en Meta para mandar esto.",
+                      "code": "WhatsApp.Conversation.PaymentRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.PaymentRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The number needs a payment method in Meta to send this.",
+                      "code": "WhatsApp.Conversation.PaymentRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "WhatsApp restricted sending templates and broadcasts from this number.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
                     }
                   }
                 }
@@ -1367,6 +1481,27 @@
             "field": "templateId",
             "es": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
             "en": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.PaymentRequired",
+            "field": null,
+            "es": "El número necesita un medio de pago en Meta para mandar esto.",
+            "en": "The number needs a payment method in Meta to send this."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.NumberRestricted",
+            "field": null,
+            "es": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+            "en": "WhatsApp restricted sending templates and broadcasts from this number."
           },
           {
             "status": 429,
@@ -1607,6 +1742,401 @@
             "field": null,
             "es": "Esa difusión ya no se puede cancelar.",
             "en": "That broadcast can no longer be cancelled."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "whatsapp.broadcasts"
+        ],
+        "x-module-gate": "feature:whatsapp"
+      }
+    },
+    "/api/organization/whatsapp/broadcasts/{id}/resume": {
+      "post": {
+        "tags": [
+          "WhatsApp Business broadcasts"
+        ],
+        "description": "Atención por WhatsApp (ADR 0038). La organización sale del token y el número de Meta; nunca del cuerpo. Un destinatario suma Uncertain («Sin confirmar», decisión 255): no cuenta como enviado ni como «No llegó», sin revisión.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID por operación. Reusar la misma key y cuerpo para reintentar; otra key representa otra operación.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeWhatsAppBroadcastHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeWhatsAppBroadcastHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeWhatsAppBroadcastHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppBroadcastResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppBroadcastResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppBroadcastResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; WhatsApp.Broadcast.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "WhatsApp.Broadcast.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos esa difusión.",
+                      "code": "WhatsApp.Broadcast.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Broadcast.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find that broadcast.",
+                      "code": "WhatsApp.Broadcast.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; WhatsApp.Broadcast.NotPaused; WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "WhatsApp.Broadcast.NotPaused.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Solo podés reanudar una difusión que está en pausa.",
+                      "code": "WhatsApp.Broadcast.NotPaused",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Broadcast.NotPaused.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Only paused broadcasts can be resumed.",
+                      "code": "WhatsApp.Broadcast.NotPaused",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Template.NotApproved.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Meta todavía no aprobó esa plantilla.",
+                      "code": "WhatsApp.Template.NotApproved",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Template.NotApproved.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Meta has not approved that template yet.",
+                      "code": "WhatsApp.Template.NotApproved",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Broadcast.TemplateWithoutUnsubscribe.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+                      "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Broadcast.TemplateWithoutUnsubscribe.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template.",
+                      "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.PaymentRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El número necesita un medio de pago en Meta para mandar esto.",
+                      "code": "WhatsApp.Conversation.PaymentRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.PaymentRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The number needs a payment method in Meta to send this.",
+                      "code": "WhatsApp.Conversation.PaymentRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "WhatsApp restricted sending templates and broadcasts from this number.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 404,
+            "code": "WhatsApp.Broadcast.NotFound",
+            "field": null,
+            "es": "No encontramos esa difusión.",
+            "en": "We couldn't find that broadcast."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Broadcast.NotPaused",
+            "field": null,
+            "es": "Solo podés reanudar una difusión que está en pausa.",
+            "en": "Only paused broadcasts can be resumed."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Template.NotApproved",
+            "field": null,
+            "es": "Meta todavía no aprobó esa plantilla.",
+            "en": "Meta has not approved that template yet."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+            "field": null,
+            "es": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+            "en": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.PaymentRequired",
+            "field": null,
+            "es": "El número necesita un medio de pago en Meta para mandar esto.",
+            "en": "The number needs a payment method in Meta to send this."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.NumberRestricted",
+            "field": null,
+            "es": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+            "en": "WhatsApp restricted sending templates and broadcasts from this number."
           },
           {
             "status": 429,
@@ -2970,6 +3500,9 @@
                   "Tag": {
                     "maxLength": 40,
                     "type": "string"
+                  },
+                  "ConsentConfirmed": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -3228,6 +3761,9 @@
                   "Tag": {
                     "maxLength": 40,
                     "type": "string"
+                  },
+                  "ConsentConfirmed": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -4406,7 +4942,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.WindowClosed; WhatsApp.Conversation.PaymentRequired",
+            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.WindowClosed; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.PaymentRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4470,6 +5006,26 @@
                       "status": 409,
                       "detail": "24 hours have passed: you can only send a template.",
                       "code": "WhatsApp.Conversation.WindowClosed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -4593,6 +5149,13 @@
             "field": null,
             "es": "Pasaron 24 horas: solo podés mandar una plantilla.",
             "en": "24 hours have passed: you can only send a template."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
           },
           {
             "status": 409,
@@ -5426,7 +5989,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.PaymentRequired; WhatsApp.Template.NotApproved",
+            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.PaymentRequired; WhatsApp.Template.NotApproved; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5521,6 +6084,46 @@
                           "Meta has not approved that template yet."
                         ]
                       }
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "WhatsApp restricted sending templates and broadcasts from this number.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
                     }
                   }
                 }
@@ -5630,6 +6233,20 @@
             "field": "templateId",
             "es": "Meta todavía no aprobó esa plantilla.",
             "en": "Meta has not approved that template yet."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.NumberRestricted",
+            "field": null,
+            "es": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+            "en": "WhatsApp restricted sending templates and broadcasts from this number."
           },
           {
             "status": 429,
@@ -7243,7 +7860,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.WindowClosed; WhatsApp.Conversation.PaymentRequired",
+            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.WindowClosed; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.PaymentRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7307,6 +7924,26 @@
                       "status": 409,
                       "detail": "24 hours have passed: you can only send a template.",
                       "code": "WhatsApp.Conversation.WindowClosed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -7430,6 +8067,13 @@
             "field": null,
             "es": "Pasaron 24 horas: solo podés mandar una plantilla.",
             "en": "24 hours have passed: you can only send a template."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
           },
           {
             "status": 409,
@@ -8263,7 +8907,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.PaymentRequired; WhatsApp.Template.NotApproved",
+            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.PaymentRequired; WhatsApp.Template.NotApproved; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8358,6 +9002,46 @@
                           "Meta has not approved that template yet."
                         ]
                       }
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "WhatsApp restricted sending templates and broadcasts from this number.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
                     }
                   }
                 }
@@ -8467,6 +9151,20 @@
             "field": "templateId",
             "es": "Meta todavía no aprobó esa plantilla.",
             "en": "Meta has not approved that template yet."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.NumberRestricted",
+            "field": null,
+            "es": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+            "en": "WhatsApp restricted sending templates and broadcasts from this number."
           },
           {
             "status": 429,
@@ -10080,7 +10778,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.WindowClosed; WhatsApp.Conversation.PaymentRequired",
+            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.WindowClosed; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.PaymentRequired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10144,6 +10842,26 @@
                       "status": 409,
                       "detail": "24 hours have passed: you can only send a template.",
                       "code": "WhatsApp.Conversation.WindowClosed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -10267,6 +10985,13 @@
             "field": null,
             "es": "Pasaron 24 horas: solo podés mandar una plantilla.",
             "en": "24 hours have passed: you can only send a template."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
           },
           {
             "status": 409,
@@ -11100,7 +11825,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.PaymentRequired; WhatsApp.Template.NotApproved",
+            "description": "Conflict; WhatsApp.Conversation.TakenByOther; WhatsApp.Conversation.ReadOnly; WhatsApp.Conversation.PaymentRequired; WhatsApp.Template.NotApproved; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11195,6 +11920,46 @@
                           "Meta has not approved that template yet."
                         ]
                       }
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.ReconnectRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The WhatsApp connection expired. Reconnect the number to send this message.",
+                      "code": "WhatsApp.Conversation.ReconnectRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Conversation.NumberRestricted.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "WhatsApp restricted sending templates and broadcasts from this number.",
+                      "code": "WhatsApp.Conversation.NumberRestricted",
+                      "traceId": "example-trace-id"
                     }
                   }
                 }
@@ -11304,6 +12069,20 @@
             "field": "templateId",
             "es": "Meta todavía no aprobó esa plantilla.",
             "en": "Meta has not approved that template yet."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.ReconnectRequired",
+            "field": null,
+            "es": "La conexión con WhatsApp venció. Volvé a conectar el número para mandar este mensaje.",
+            "en": "The WhatsApp connection expired. Reconnect the number to send this message."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Conversation.NumberRestricted",
+            "field": null,
+            "es": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
+            "en": "WhatsApp restricted sending templates and broadcasts from this number."
           },
           {
             "status": 429,
@@ -12216,8 +12995,28 @@
               }
             }
           },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppNumberSelectionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppNumberSelectionResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppNumberSelectionResponse"
+                }
+              }
+            }
+          },
           "400": {
-            "description": "Bad Request; WhatsApp.Number.SignupExpired",
+            "description": "Bad Request; WhatsApp.Number.SignupExpired; WhatsApp.Number.SelectionInvalid",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12250,6 +13049,36 @@
                       "errors": {
                         "code": [
                           "The Meta signup expired. Connect the number again."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Number.SelectionInvalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "La selección de número no es válida. Conectalo de nuevo.",
+                      "code": "WhatsApp.Number.SelectionInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "selectionToken": [
+                          "La selección de número no es válida. Conectalo de nuevo."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Number.SelectionInvalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "The number selection is not valid. Start the connection again.",
+                      "code": "WhatsApp.Number.SelectionInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "selectionToken": [
+                          "The number selection is not valid. Start the connection again."
                         ]
                       }
                     }
@@ -12289,7 +13118,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Number.AlreadyConnected",
+            "description": "Conflict; WhatsApp.Number.AlreadyConnected; WhatsApp.Waba.AlreadyConnected; WhatsApp.Number.ReconnectMismatch; WhatsApp.Number.TwoStepVerification; WhatsApp.Number.SelectionExpired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12313,6 +13142,86 @@
                       "status": 409,
                       "detail": "That number is already connected.",
                       "code": "WhatsApp.Number.AlreadyConnected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Waba.AlreadyConnected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Esa cuenta de WhatsApp de Meta ya está conectada.",
+                      "code": "WhatsApp.Waba.AlreadyConnected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Waba.AlreadyConnected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That Meta WhatsApp account is already connected.",
+                      "code": "WhatsApp.Waba.AlreadyConnected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.ReconnectMismatch.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El número elegido en Meta no coincide con el que estabas reconectando.",
+                      "code": "WhatsApp.Number.ReconnectMismatch",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.ReconnectMismatch.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The number selected in Meta does not match the number being reconnected.",
+                      "code": "WhatsApp.Number.ReconnectMismatch",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.TwoStepVerification.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Ese número tiene la verificación en dos pasos activa y el PIN no coincide. Revisá o sacá el PIN en WhatsApp Business y probá de nuevo.",
+                      "code": "WhatsApp.Number.TwoStepVerification",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.TwoStepVerification.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That number has two-step verification enabled and the PIN does not match. Check or turn off the PIN in WhatsApp Business and try again.",
+                      "code": "WhatsApp.Number.TwoStepVerification",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.SelectionExpired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El tiempo para elegir el número venció. Conectalo de nuevo.",
+                      "code": "WhatsApp.Number.SelectionExpired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.SelectionExpired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The time to choose the number expired. Start the connection again.",
+                      "code": "WhatsApp.Number.SelectionExpired",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -12429,11 +13338,46 @@
             "en": "That number is already connected."
           },
           {
+            "status": 409,
+            "code": "WhatsApp.Waba.AlreadyConnected",
+            "field": null,
+            "es": "Esa cuenta de WhatsApp de Meta ya está conectada.",
+            "en": "That Meta WhatsApp account is already connected."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Number.ReconnectMismatch",
+            "field": null,
+            "es": "El número elegido en Meta no coincide con el que estabas reconectando.",
+            "en": "The number selected in Meta does not match the number being reconnected."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Number.TwoStepVerification",
+            "field": null,
+            "es": "Ese número tiene la verificación en dos pasos activa y el PIN no coincide. Revisá o sacá el PIN en WhatsApp Business y probá de nuevo.",
+            "en": "That number has two-step verification enabled and the PIN does not match. Check or turn off the PIN in WhatsApp Business and try again."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Number.SelectionExpired",
+            "field": null,
+            "es": "El tiempo para elegir el número venció. Conectalo de nuevo.",
+            "en": "The time to choose the number expired. Start the connection again."
+          },
+          {
             "status": 400,
             "code": "WhatsApp.Number.SignupExpired",
             "field": "code",
             "es": "El alta de Meta venció. Conectá el número de nuevo.",
             "en": "The Meta signup expired. Connect the number again."
+          },
+          {
+            "status": 400,
+            "code": "WhatsApp.Number.SelectionInvalid",
+            "field": "selectionToken",
+            "es": "La selección de número no es válida. Conectalo de nuevo.",
+            "en": "The number selection is not valid. Start the connection again."
           },
           {
             "status": 503,
@@ -16946,8 +17890,28 @@
               }
             }
           },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppNumberSelectionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppNumberSelectionResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppNumberSelectionResponse"
+                }
+              }
+            }
+          },
           "400": {
-            "description": "Bad Request; WhatsApp.Number.SignupExpired",
+            "description": "Bad Request; WhatsApp.Number.SignupExpired; WhatsApp.Number.SelectionInvalid",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16980,6 +17944,36 @@
                       "errors": {
                         "code": [
                           "The Meta signup expired. Connect the number again."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Number.SelectionInvalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "La selección de número no es válida. Conectalo de nuevo.",
+                      "code": "WhatsApp.Number.SelectionInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "selectionToken": [
+                          "La selección de número no es válida. Conectalo de nuevo."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Number.SelectionInvalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "The number selection is not valid. Start the connection again.",
+                      "code": "WhatsApp.Number.SelectionInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "selectionToken": [
+                          "The number selection is not valid. Start the connection again."
                         ]
                       }
                     }
@@ -17041,7 +18035,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Number.AlreadyConnected",
+            "description": "Conflict; WhatsApp.Number.AlreadyConnected; WhatsApp.Waba.AlreadyConnected; WhatsApp.Number.ReconnectMismatch; WhatsApp.Number.TwoStepVerification; WhatsApp.Number.SelectionExpired",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17065,6 +18059,86 @@
                       "status": 409,
                       "detail": "That number is already connected.",
                       "code": "WhatsApp.Number.AlreadyConnected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Waba.AlreadyConnected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Esa cuenta de WhatsApp de Meta ya está conectada.",
+                      "code": "WhatsApp.Waba.AlreadyConnected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Waba.AlreadyConnected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That Meta WhatsApp account is already connected.",
+                      "code": "WhatsApp.Waba.AlreadyConnected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.ReconnectMismatch.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El número elegido en Meta no coincide con el que estabas reconectando.",
+                      "code": "WhatsApp.Number.ReconnectMismatch",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.ReconnectMismatch.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The number selected in Meta does not match the number being reconnected.",
+                      "code": "WhatsApp.Number.ReconnectMismatch",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.TwoStepVerification.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Ese número tiene la verificación en dos pasos activa y el PIN no coincide. Revisá o sacá el PIN en WhatsApp Business y probá de nuevo.",
+                      "code": "WhatsApp.Number.TwoStepVerification",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.TwoStepVerification.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That number has two-step verification enabled and the PIN does not match. Check or turn off the PIN in WhatsApp Business and try again.",
+                      "code": "WhatsApp.Number.TwoStepVerification",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.SelectionExpired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El tiempo para elegir el número venció. Conectalo de nuevo.",
+                      "code": "WhatsApp.Number.SelectionExpired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Number.SelectionExpired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The time to choose the number expired. Start the connection again.",
+                      "code": "WhatsApp.Number.SelectionExpired",
                       "traceId": "example-trace-id"
                     }
                   }
@@ -17181,11 +18255,46 @@
             "en": "That number is already connected."
           },
           {
+            "status": 409,
+            "code": "WhatsApp.Waba.AlreadyConnected",
+            "field": null,
+            "es": "Esa cuenta de WhatsApp de Meta ya está conectada.",
+            "en": "That Meta WhatsApp account is already connected."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Number.ReconnectMismatch",
+            "field": null,
+            "es": "El número elegido en Meta no coincide con el que estabas reconectando.",
+            "en": "The number selected in Meta does not match the number being reconnected."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Number.TwoStepVerification",
+            "field": null,
+            "es": "Ese número tiene la verificación en dos pasos activa y el PIN no coincide. Revisá o sacá el PIN en WhatsApp Business y probá de nuevo.",
+            "en": "That number has two-step verification enabled and the PIN does not match. Check or turn off the PIN in WhatsApp Business and try again."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Number.SelectionExpired",
+            "field": null,
+            "es": "El tiempo para elegir el número venció. Conectalo de nuevo.",
+            "en": "The time to choose the number expired. Start the connection again."
+          },
+          {
             "status": 400,
             "code": "WhatsApp.Number.SignupExpired",
             "field": "code",
             "es": "El alta de Meta venció. Conectá el número de nuevo.",
             "en": "The Meta signup expired. Connect the number again."
+          },
+          {
+            "status": 400,
+            "code": "WhatsApp.Number.SelectionInvalid",
+            "field": "selectionToken",
+            "es": "La selección de número no es válida. Conectalo de nuevo.",
+            "en": "The number selection is not valid. Start the connection again."
           },
           {
             "status": 503,
@@ -99965,6 +101074,27 @@
               "null",
               "boolean"
             ]
+          },
+          "expectedChannelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "selectionToken": {
+            "maxLength": 16384,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "selectedPhoneNumberId": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -100004,9 +101134,30 @@
               "null",
               "boolean"
             ]
+          },
+          "expectedChannelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "selectionToken": {
+            "maxLength": 16384,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "selectedPhoneNumberId": {
+            "maxLength": 32,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "description": "Lo que devuelve el alta embebida de Meta: el código vive 30 segundos y nunca se registra. En coexistencia phoneNumberId\nes opcional: el FINISH de Meta trae solo wabaId y el back resuelve el número desde la cuenta."
+        "description": "Lo que devuelve el alta embebida de Meta: el código vive 30 segundos y nunca se registra. En coexistencia phoneNumberId\nes opcional; en el paso 2 de selección multi-número llegan `selectionToken` y `selectedPhoneNumberId`."
       },
       "ConsumerInteractionResponse": {
         "required": [
@@ -108346,6 +109497,18 @@
         },
         "description": "Exactamente uno de email/phone. Sin channel se conserva correo; email exige channel=email o ausente. Phone exige canal registrado de tipo Phone. País ISO desde referencias; número se interpreta como celular y se normaliza a E.164."
       },
+      "ResumeWhatsAppBroadcastHttpRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          }
+        }
+      },
       "RoleFilterCountsResponse": {
         "required": [
           "matching",
@@ -110906,8 +112069,59 @@
           "scheduled": {
             "type": "integer",
             "format": "int32"
+          },
+          "paused": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
+      },
+      "WhatsAppBroadcastPauseReason": {
+        "enum": [
+          "ChannelReconnectRequired",
+          "ChannelPaymentMissing",
+          "ChannelRestricted",
+          "ChannelUnavailable"
+        ],
+        "type": "string",
+        "description": "Motivo operativo por el que una difusión en curso quedó en pausa."
+      },
+      "WhatsAppBroadcastPauseResponse": {
+        "required": [
+          "reason",
+          "canResume"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/WhatsAppBroadcastPauseReason"
+          },
+          "channelNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canResume": {
+            "type": "boolean"
+          },
+          "restrictedUntilUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pausedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "Detalle operativo de una difusión en pausa para mostrar el motivo, si se puede reanudar y el plazo si está restringida."
       },
       "WhatsAppBroadcastResponse": {
         "required": [
@@ -111001,6 +112215,21 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "pause": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WhatsAppBroadcastPauseResponse"
+              }
+            ]
           }
         },
         "description": "variables son los valores con que se creó la difusión, para duplicarla. uncertain cuenta los destinatarios «Sin confirmar»\n(decisión 255): la cola no sabe si salieron, y no cuentan en delivered ni en failed."
@@ -111009,6 +112238,7 @@
         "enum": [
           "Scheduled",
           "Sending",
+          "Paused",
           "Sent",
           "Cancelled"
         ],
@@ -111536,9 +112766,14 @@
           },
           "rejected": {
             "$ref": "#/components/schemas/PagedResultOfWhatsAppImportRejectionResponse"
+          },
+          "acceptingPromotions": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         },
-        "description": "Lo que haría la importación, sin guardar: filas nuevas, actualizadas y rechazadas."
+        "description": "Lo que haría la importación, sin guardar: filas nuevas, actualizadas, rechazadas y las que aceptan promociones."
       },
       "WhatsAppImportRejectionResponse": {
         "required": [
@@ -111634,9 +112869,19 @@
                 "$ref": "#/components/schemas/WhatsAppSignupConfigResponse"
               }
             ]
+          },
+          "reconnectRequired": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "restricted": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         },
-        "description": "La lista de números, cuántos no tienen medio de pago y los datos del alta."
+        "description": "La lista de números, los totales por atención pendiente y los datos del alta."
       },
       "WhatsAppNumberResponse": {
         "required": [
@@ -111700,14 +112945,92 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "qualityRating": {
+            "$ref": "#/components/schemas/WhatsAppQualityRating"
+          },
+          "qualityFlagged": {
+            "type": "boolean",
+            "default": false
+          },
+          "restrictedUntilUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isPermanentlyRestricted": {
+            "type": "boolean",
+            "default": false
           }
         },
         "description": "Un número conectado. El cupo gratis es de mensajes de servicio entregados en el mes de la cuenta de Meta."
+      },
+      "WhatsAppNumberSelectionCandidate": {
+        "required": [
+          "phoneNumberId",
+          "displayNumber",
+          "alreadyConnected"
+        ],
+        "type": "object",
+        "properties": {
+          "phoneNumberId": {
+            "type": "string"
+          },
+          "displayNumber": {
+            "type": "string"
+          },
+          "verifiedName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alreadyConnected": {
+            "type": "boolean"
+          },
+          "qualityRating": {
+            "$ref": "#/components/schemas/WhatsAppQualityRating"
+          }
+        }
+      },
+      "WhatsAppNumberSelectionResponse": {
+        "required": [
+          "selectionToken",
+          "wabaId",
+          "candidates"
+        ],
+        "type": "object",
+        "properties": {
+          "selectionToken": {
+            "type": "string"
+          },
+          "wabaId": {
+            "type": "string"
+          },
+          "wabaName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "candidates": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhatsAppNumberSelectionCandidate"
+            }
+          }
+        },
+        "description": "Paso 1 de coexistencia cuando la WABA trae varios números: el front muestra candidatos y confirma con `SelectionToken`."
       },
       "WhatsAppNumberStatus": {
         "enum": [
           "Connected",
           "PaymentMissing",
+          "ReconnectRequired",
+          "Restricted",
           "Disconnected"
         ],
         "type": "string"
@@ -111896,6 +113219,17 @@
             "$ref": "#/components/schemas/WhatsAppPhoneImportOutcome"
           }
         }
+      },
+      "WhatsAppQualityRating": {
+        "enum": [
+          "Unknown",
+          "Green",
+          "Yellow",
+          "Red"
+        ],
+        "type": "string",
+        "description": "Calidad del número informada por Meta.",
+        "default": "Unknown"
       },
       "WhatsAppRecipientResponse": {
         "required": [

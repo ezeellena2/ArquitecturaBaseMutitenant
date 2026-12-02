@@ -35,10 +35,11 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
             message.IsEcho ? null : message.OriginalUserId, ct);
         if (!message.IsEcho)
         {
-            // Una difusión: la baja por su botón o la respuesta del contacto (B6).
+            // Una difusión: la baja por su botón, por mensaje completo de baja o la respuesta del contacto (B6, KAN-52).
+            var isUnsubscribe = entry.Customer is not null && WhatsAppOptOutPolicy.IsOptOut(entry.Text, message.ReplyId);
             if (entry.Customer is not null)
-                await recipients.RecordInboundAsync(entry.Customer, message.ReplyId == BotButtons.Unsubscribe, entry.OccurredAtUtc, ct);
-            await bot.RespondAsync(context, entry.Chat, entry.Customer, entry.StartsWithBot, ct);
+                await recipients.RecordInboundAsync(entry.Customer, isUnsubscribe, entry.OccurredAtUtc, ct);
+            await bot.RespondAsync(context, entry.Chat, entry.Customer, entry.StartsWithBot, entry.OccurredAtUtc, isUnsubscribe, ct);
         }
         message.ClearPersonalData();
     }

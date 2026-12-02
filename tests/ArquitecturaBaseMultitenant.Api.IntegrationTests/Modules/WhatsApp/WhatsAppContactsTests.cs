@@ -41,12 +41,22 @@ public sealed class WhatsAppContactsTests(ApiFactory factory)
             $"Beto;{beto};;no", "Mal;123;;", $"Ana otra vez;{ana};;", $"Ya se fue;{unsubscribed};;si");
 
         var preview = await JsonAsync(await UploadAsync(client, "import/preview", "contactos.csv", csv, "Feria"));
-        Assert.Equal((5, 2, 1), (preview.GetProperty("rows").GetInt32(), preview.GetProperty("new").GetInt32(), preview.GetProperty("updated").GetInt32()));
+        Assert.Equal((5, 2, 1, 2), (preview.GetProperty("rows").GetInt32(), preview.GetProperty("new").GetInt32(),
+            preview.GetProperty("updated").GetInt32(), preview.GetProperty("acceptingPromotions").GetInt32()));
         Assert.Equal([4, 5], preview.GetProperty("rejected").GetProperty("items").EnumerateArray().Select(row => row.GetProperty("row").GetInt32()));
         Assert.Equal(1, (await JsonAsync(await client.GetAsync(Contacts, Ct))).GetProperty("total").GetInt32());
 
-        var imported = await JsonAsync(await UploadAsync(client, "import", "contactos.csv", csv, "Feria"));
-        Assert.Equal((2, 1, 2), (imported.GetProperty("imported").GetInt32(), imported.GetProperty("updated").GetInt32(),
+        // ADR 0060 + KAN-52: sin consentConfirmed == true las filas con «Sí» quedan «Sin respuesta» (compatible con clientes viejos).
+        var withoutConsent = await JsonAsync(await UploadAsync(client, "import", "contactos.csv", csv, "Feria"));
+        Assert.Equal((2, 1, 2), (withoutConsent.GetProperty("imported").GetInt32(), withoutConsent.GetProperty("updated").GetInt32(),
+            withoutConsent.GetProperty("rejected").GetProperty("totalCount").GetInt32()));
+        var anaWithoutConsent = Single(await JsonAsync(await client.GetAsync($"{Contacts}?search={Uri.EscapeDataString(ana)}", Ct)));
+        Assert.Equal(("NoAnswer", "Import"), (anaWithoutConsent.GetProperty("consent").GetString(),
+            anaWithoutConsent.GetProperty("consentSource").GetString()));
+
+        // Con consentConfirmed == true pasan a Acepta, sin deshacer bajas previas.
+        var imported = await JsonAsync(await UploadAsync(client, "import", "contactos.csv", csv, "Feria", consentConfirmed: true));
+        Assert.Equal((0, 3, 2), (imported.GetProperty("imported").GetInt32(), imported.GetProperty("updated").GetInt32(),
             imported.GetProperty("rejected").GetProperty("totalCount").GetInt32()));
         var anaContact = Single(await JsonAsync(await client.GetAsync($"{Contacts}?search={Uri.EscapeDataString(ana)}", Ct)));
         Assert.Equal(("Ana", "Accepted", "Import"), (anaContact.GetProperty("name").GetString(), anaContact.GetProperty("consent").GetString(),
@@ -76,7 +86,7 @@ public sealed class WhatsAppContactsTests(ApiFactory factory)
         var writer = WhatsAppAttentionJourney.NewPhone();
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, writer, "Quiero precios", Ct);
         var other = WhatsAppAttentionJourney.NewPhone();
-        using (var imported = await UploadAsync(client, "import", "c.csv", $"Phone,Tag,Accepts promotions\n{other},VIP,Yes", null))
+        using (var imported = await UploadAsync(client, "import", "c.csv", $"Phone,Tag,Accepts promotions\n{other},VIP,Yes", null, consentConfirmed: true))
             Assert.Equal(HttpStatusCode.OK, imported.StatusCode);
 
         var vip = await JsonAsync(await client.GetAsync($"{Contacts}?tag=VIP", Ct));
@@ -176,10 +186,12 @@ public sealed class WhatsAppContactsTests(ApiFactory factory)
         return (Ids(rows)[0], Ids(rows)[1]);
     }
 
-    private static Task<HttpResponseMessage> UploadAsync(HttpClient client, string path, string fileName, string text, string? tag)
+    private static Task<HttpResponseMessage> UploadAsync(HttpClient client, string path, string fileName, string text, string? tag,
+        bool? consentConfirmed = null)
     {
         var content = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes(text)), "file", fileName } };
         if (tag is not null) content.Add(new StringContent(tag), "tag");
+        if (consentConfirmed is { } confirmed) content.Add(new StringContent(confirmed ? "true" : "false"), "consentConfirmed");
         var request = new HttpRequestMessage(HttpMethod.Post, $"{Contacts}/{path}") { Content = content };
         request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         return client.SendAsync(request, Ct);

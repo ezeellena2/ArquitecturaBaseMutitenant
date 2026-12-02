@@ -22,7 +22,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// <item>un índice sobre una tabla existente va con nombre y con <c>CONCURRENTLY</c>, después de su <c>DROP INDEX
 /// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla, y uno que ya existe se reemplaza con otro nombre, nunca
 /// borrándolo primero; una clave <c>UNIQUE</c> o <c>PRIMARY KEY</c> se le adjunta con <c>USING INDEX</c>, y ni un
-/// <c>EXCLUDE</c> ni una restricción de columna dentro de <c>ADD COLUMN</c> van sobre ella;</item>
+/// <c>EXCLUDE</c> (salvo como excepción anotada) ni una restricción de columna dentro de <c>ADD COLUMN</c> van sobre ella;</item>
 /// <item>una FK o un CHECK sobre una tabla existente entra con <c>NOT VALID</c>, en la transacción, y su <c>VALIDATE
 /// CONSTRAINT</c>, suprimido, va en una migración posterior;</item>
 /// <item>lo que el guardia no puede leer es violación (también un comentario SQL o un texto <c>E'…'</c> dentro del string,
@@ -52,6 +52,10 @@ public sealed partial class MigrationSqlTests
         ["20261130012201_FormCatalogItemValueType"] =
             "Tanda 15A, que no salió a ningún ambiente: FormCatalogItems tiene tres días y no hay producción. Corre entera en "
             + "una transacción, con LOCK TABLE ... IN ACCESS EXCLUSIVE MODE de FormCatalogs y FormCatalogItems.",
+        ["20261202125231_AddWhatsAppWabaOwnerExclusion"] =
+            "Tanda 17 (KAN-54): PostgreSQL no admite una EXCLUDE con USING INDEX ni NOT VALID, así que se construye con "
+            + "WhatsAppChannels tomada (ACCESS EXCLUSIVE). La tabla es chica (un número por fila) y la migración lleva "
+            + "lock_timeout: si no consigue el bloqueo, falla y se reintenta.",
     };
 
     // Lista blanca: los helpers de RLS del proyecto, con el esquema y la tabla legibles, después del CreateTable de esa
@@ -123,6 +127,8 @@ public sealed partial class MigrationSqlTests
     [InlineData("20261129182125_WhatsAppChatIndexes.cs", false)]
     [InlineData("20261130012201_FormCatalogItemValueType.cs", false)]
     [InlineData("20261130012201_FormCatalogItemValueType.Designer.cs", false)]
+    [InlineData("20261202125231_AddWhatsAppWabaOwnerExclusion.cs", false)]
+    [InlineData("20261202125354_AddWhatsAppChannelHealthAndBroadcastPause.cs", true)]
     [InlineData("20261129182126_NextMigration.cs", true)]
     [InlineData("20261130160153_AssistantPersonalBudgetAndDeletedExportLabels.cs", true)]
     [InlineData("20261201090000_OutboxRetention.cs", true)]
@@ -455,6 +461,25 @@ public sealed partial class MigrationSqlTests
 
         Assert.Contains(violations, message => message.Contains("CK_Orders_Total", StringComparison.Ordinal)
             && message.Contains("NOT VALID", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Un <c>UNIQUE</c>, un <c>PRIMARY KEY</c> o un <c>EXCLUDE</c> escritos en SQL sobre una tabla existente construyen su índice
+    /// con la tabla tomada, como <c>AddUniqueConstraint</c>: los dos primeros solo adjuntando un índice ya construido con
+    /// <c>USING INDEX</c>; el tercero, que no lo admite, solo como excepción anotada.
+    /// </summary>
+    [Theory]
+    [InlineData("""UNIQUE (\"Code\")""", "UNIQUE")]
+    [InlineData("""PRIMARY KEY (\"Id\")""", "PRIMARY KEY")]
+    [InlineData("""EXCLUDE USING gist (\"Code\" WITH =)""", "EXCLUDE")]
+    public void Safety_validator_rejects_unique_and_exclusion_constraints_written_in_sql(string constraint, string kind)
+    {
+        var add = MigrationWithUp($$"""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"UX_Orders_Code\" {{constraint}};");""");
+        var attach = MigrationWithUp("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"UX_Orders_Code\" UNIQUE USING INDEX \"IX_Orders_Code\";");""");
+
+        Assert.Contains(FindSafetyViolations("20261201000000_Add.cs", add),
+            message => message.Contains(kind + " 'UX_Orders_Code'", StringComparison.Ordinal));
+        Assert.Empty(FindSafetyViolations("20261201000000_Attach.cs", attach));
     }
 
     /// <summary>

@@ -165,19 +165,36 @@ public sealed class AssistantWorkerActorTests
         using (var setup = session.Host.Services.CreateScope())
         {
             var services = setup.ServiceProvider;
+            var tenantId = session.TenantId!.Value;
             var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            using var entered = services.GetRequiredService<Application.Interfaces.Persistence.ITenantScope>().Enter(tenantId);
             var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
             {
                 services.GetRequiredService<ITenantFeatureRepository>().Add(
-                    TenantFeature.Create(session.TenantId!.Value, WhatsAppFeature.Key, true, TenantFeatureSource.Manual, null).Value);
-                var channel = WhatsAppChannel.Connect(session.TenantId.Value, null, "wa-pending-" + Guid.NewGuid().ToString("N"),
-                    "waba-pending-test", displayNumber, "Organización prueba", false, hasPayment: false,
-                    WhatsAppChannelSource.Signup, AssistantTurnTestSession.TestTimeZoneId, nowUtc);
-                channel.ProtectSecrets([1, 2, 3, 4], null);
-                services.GetRequiredService<ApplicationDbContext>().Add(channel);
+                    TenantFeature.Create(tenantId, WhatsAppFeature.Key, true, TenantFeatureSource.Manual, null).Value);
+                var now = nowUtc;
+                var paymentMissing = WhatsAppChannel.Connect(tenantId, null, "wa-pending-pm-" + Guid.NewGuid().ToString("N"),
+                    "waba-pending-pm", displayNumber, "Organización prueba", false, hasPayment: false,
+                    WhatsAppChannelSource.Signup, AssistantTurnTestSession.TestTimeZoneId, now);
+                paymentMissing.ProtectSecrets([1, 2, 3, 4], null);
+                var reconnect = WhatsAppChannel.Connect(tenantId, null, "wa-pending-rc-" + Guid.NewGuid().ToString("N"),
+                    "waba-pending-rc", PhoneNumber.Create("+5491155551235").Value, "Reconectar", false, hasPayment: true,
+                    WhatsAppChannelSource.Signup, AssistantTurnTestSession.TestTimeZoneId, now);
+                reconnect.ProtectSecrets([1, 2, 3, 4], null);
+                reconnect.MarkReconnectRequired();
+                var restricted = WhatsAppChannel.Connect(tenantId, null, "wa-pending-rs-" + Guid.NewGuid().ToString("N"),
+                    "waba-pending-rs", PhoneNumber.Create("+5491155551236").Value, "Restringido", false, hasPayment: true,
+                    WhatsAppChannelSource.Signup, AssistantTurnTestSession.TestTimeZoneId, now);
+                restricted.ProtectSecrets([1, 2, 3, 4], null);
+                restricted.ApplyRestriction(false, now.AddDays(3), now);
+                var broadcast = WhatsAppBroadcast.Create("Difusión pausada", Guid.CreateVersion7(), "Promo", ["20%"],
+                    WhatsAppAudienceKind.AllAccepting, null, null, 4, new Domain.ValueObjects.Money(1.5m, Domain.ValueObjects.CurrencyCode.Create("USD").Value));
+                broadcast.Pause(reconnect.Id, WhatsAppBroadcastPauseReason.ChannelReconnectRequired, now);
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                db.AddRange(paymentMissing, reconnect, restricted, broadcast);
                 services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
                     AuditActorKind.System, Guid.Empty, session.TenantId.Value,
-                    "Assistant org_pending WhatsApp payment-missing fixture", nowUtc));
+                    "Assistant org_pending WhatsApp pending items fixture", nowUtc));
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(saved.IsSuccess, saved.Error.Code);
@@ -197,10 +214,12 @@ public sealed class AssistantWorkerActorTests
         Assert.Equal(2, session.Provider.Calls);
         var data = Assert.Single(session.Provider.ToolResults);
         using var parsed = JsonDocument.Parse(data);
-        var item = Assert.Single(parsed.RootElement.GetProperty("pending").EnumerateArray(),
-            entry => entry.GetProperty("area").GetString() == "whatsapp");
-        Assert.Equal("numberPaymentMissing", item.GetProperty("kind").GetString());
-        Assert.Equal(displayNumber.Value, item.GetProperty("subject").GetString());
+        var kinds = parsed.RootElement.GetProperty("pending").EnumerateArray()
+            .Where(entry => entry.GetProperty("area").GetString() == "whatsapp")
+            .Select(entry => entry.GetProperty("kind").GetString())
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(["broadcastPaused", "numberPaymentMissing", "numberReconnectRequired", "numberRestricted"], kinds);
     }
 
     /// <summary>

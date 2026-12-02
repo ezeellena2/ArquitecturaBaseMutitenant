@@ -153,6 +153,7 @@ public sealed class OrganizationWhatsAppContactsController(IWhatsAppContactServi
     [ProducesProblem(422)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Import([FromForm] ImportWhatsAppContactsHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.ImportAsync(new ImportWhatsAppContactsRequest(request.File?.FileName, request.File?.ContentType, request.File?.OpenReadStream(), request.Tag), cancellationToken))
+        (await service.ImportAsync(new ImportWhatsAppContactsRequest(request.File?.FileName, request.File?.ContentType, request.File?.OpenReadStream(),
+            request.Tag, request.ConsentConfirmed), cancellationToken))
         .ToActionResult(this);
 }
