@@ -95,28 +95,22 @@ public static class WhatsAppInfrastructureModule
         // Los números de las organizaciones envían aunque Plataforma no tenga uno (decisión 7 de la E11).
         // La API de reemplazo sigue experimental en Extensions 10; limita la supresión a esta composición.
 #pragma warning disable EXTEXP0001
+        // Igual a la espera del canal whatsapp del Outbox: no corta a los 10 s lo que tarda entre 10 y 15 s.
         services.AddHttpClient<WhatsAppCloudClient>(client => { client.BaseAddress = new Uri("https://graph.facebook.com/"); client.Timeout = TimeSpan.FromSeconds(60); })
             .RemoveAllLoggers()
             .RemoveAllResilienceHandlers()
-            .AddStandardResilienceHandler(resilience =>
-            {
-                resilience.Retry.DisableForUnsafeHttpMethods();
-                // Igual a la espera del canal whatsapp del Outbox: no corta a los 10 s lo que tarda entre 10 y 15 s.
-                resilience.AttemptTimeout.Timeout = deliveryTimeout;
-                resilience.TotalRequestTimeout.Timeout = deliveryTimeout;
-                // Sin circuit breaker compartido entre organizaciones: el Outbox ya reintenta y espera por chat.
-                resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromTicks(deliveryTimeout.Ticks * 2);
-                resilience.CircuitBreaker.ShouldHandle = static _ => ValueTask.FromResult(false);
-            });
+            .AddStandardResilienceHandler(resilience => ConfigureMetaResilience(resilience, deliveryTimeout));
         // El canje del alta lleva el secreto de la app y el código en la consulta: no registra URLs ni reintenta.
         services.AddHttpClient<IWhatsAppGraphClient, WhatsAppGraphClient>(client => { client.BaseAddress = new Uri("https://graph.facebook.com/"); client.Timeout = TimeSpan.FromSeconds(30); })
             .RemoveAllLoggers()
             .RemoveAllResilienceHandlers();
-        // Las plantillas: crear y borrar no se reintentan; la lista, sí, como cualquier GET.
-        services.AddHttpClient<IWhatsAppTemplateClient, WhatsAppTemplateClient>(client => { client.BaseAddress = new Uri("https://graph.facebook.com/"); client.Timeout = TimeSpan.FromSeconds(30); })
+        // Las plantillas: crear y borrar no se reintentan; la lista, sí, como cualquier GET. Cada intento espera lo mismo que el
+        // cliente, no los 10 s de la resiliencia común (KAN-16).
+        var templateTimeout = TimeSpan.FromSeconds(30);
+        services.AddHttpClient<IWhatsAppTemplateClient, WhatsAppTemplateClient>(client => { client.BaseAddress = new Uri("https://graph.facebook.com/"); client.Timeout = templateTimeout; })
             .RemoveAllLoggers()
             .RemoveAllResilienceHandlers()
-            .AddStandardResilienceHandler(resilience => resilience.Retry.DisableForUnsafeHttpMethods());
+            .AddStandardResilienceHandler(resilience => ConfigureMetaResilience(resilience, templateTimeout));
 #pragma warning restore EXTEXP0001
         services.AddScoped<IChannelSender, WhatsAppChannelSender>();
         var section = configuration.GetSection(WhatsAppOptions.SectionName);
@@ -139,6 +133,21 @@ public static class WhatsAppInfrastructureModule
         services.AddHealthChecks().AddCheck<WhatsAppHealthCheck>("whatsapp");
         if (configured && !webhook) services.AddHostedService<WhatsAppWebhookOffNotice>();
         return services;
+    }
+
+    /// <summary>
+    /// La resiliencia de los clientes de Meta que la llevan (KAN-16): un POST o un DELETE no se reintentan, el intento y el
+    /// total esperan <paramref name="timeout"/> y el circuito no se abre nunca, porque sería uno solo para todas las
+    /// organizaciones: una cuenta caída frenaría los envíos, las plantillas y las difusiones de las demás.
+    /// </summary>
+    private static void ConfigureMetaResilience(HttpStandardResilienceOptions resilience, TimeSpan timeout)
+    {
+        resilience.Retry.DisableForUnsafeHttpMethods();
+        resilience.AttemptTimeout.Timeout = timeout;
+        resilience.TotalRequestTimeout.Timeout = timeout;
+        // Las opciones piden un muestreo del circuito de al menos el doble de la espera de cada intento.
+        resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromTicks(timeout.Ticks * 2);
+        resilience.CircuitBreaker.ShouldHandle = static _ => ValueTask.FromResult(false);
     }
 }
 internal sealed partial class WhatsAppWebhookOffNotice(ILogger<WhatsAppWebhookOffNotice> logger) : IHostedService

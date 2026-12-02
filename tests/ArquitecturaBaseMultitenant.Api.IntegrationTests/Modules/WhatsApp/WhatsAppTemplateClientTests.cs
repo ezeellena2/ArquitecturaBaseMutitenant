@@ -3,7 +3,14 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using Polly;
+using Polly.CircuitBreaker;
+using Polly.RateLimiting;
+using Polly.Timeout;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -103,6 +110,103 @@ public sealed class WhatsAppTemplateClientTests
             CreateClient(cancelHandler).DeleteAsync("waba-1", "tok", "aviso", cts.Token));
     }
 
+    /// <summary>
+    /// KAN-16: lo que corta la resiliencia antes de que Meta conteste (su espera, su límite de pedidos o un circuito) vuelve
+    /// como el 503 de Meta, igual que la espera del cliente, y no como una excepción que termina en un 500.
+    /// </summary>
+    [Theory]
+    [InlineData("resilience-timeout", "timeout")]
+    [InlineData("rate-limit", "unavailable")]
+    [InlineData("circuit", "unavailable")]
+    public async Task Resilience_rejections_map_to_safe_meta_codes(string rejection, string expectedMetaCode)
+    {
+        using var handler = new StubHandler((_, _) => throw (rejection switch
+        {
+            "resilience-timeout" => (ExecutionRejectedException)new TimeoutRejectedException(),
+            "rate-limit" => new RateLimiterRejectedException(),
+            _ => new BrokenCircuitException(),
+        }));
+
+        var result = await CreateClient(handler).DeleteAsync("waba-1", "tok", "aviso", Ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(WhatsAppErrors.NumberMetaRejectedCode, result.Error.Code);
+        Assert.Equal(expectedMetaCode, result.Error.Metadata?["metaCode"]);
+    }
+
+    /// <summary>
+    /// KAN-16: el cliente que registra el módulo, sobre la resiliencia común de la app, espera los 30 s de su HttpClient. Una
+    /// plantilla que Meta crea en 12 s llega bien, y una que pasa los 30 s vuelve como el 503 de Meta, sin repetir el POST.
+    /// </summary>
+    [Fact]
+    public async Task Registered_client_waits_thirty_seconds_per_attempt_and_maps_the_resilience_timeout()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+        var delay = TimeSpan.FromSeconds(12);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        using var handler = new StubHandler(async (_, token) =>
+        {
+            calls++;
+            var waiting = Task.Delay(delay, clock, token);
+            entered.TrySetResult();
+            await waiting;
+            return JsonResponse(HttpStatusCode.OK, """{"id":"555","status":"PENDING","category":"UTILITY"}""");
+        });
+        await using var provider = RegisteredClient(clock, handler);
+        var client = provider.GetRequiredService<IWhatsAppTemplateClient>();
+        var submission = new WhatsAppTemplateSubmission("aviso_lento", "es_AR", WhatsAppTemplateCategory.Utility, "Hola", [], null);
+
+        var slow = client.CreateAsync("waba-1", "tok", submission, Ct);
+        await entered.Task.WaitAsync(Ct);
+        clock.Advance(delay);
+        var created = await slow;
+
+        Assert.True(created.IsSuccess);
+        Assert.Equal(("555", 1), (created.Value.MetaTemplateId, calls));
+
+        delay = TimeSpan.FromSeconds(31);
+        entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var late = client.CreateAsync("waba-1", "tok", submission, Ct);
+        await entered.Task.WaitAsync(Ct);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        var timedOut = await late;
+
+        Assert.True(timedOut.IsFailure);
+        Assert.Equal((WhatsAppErrors.NumberMetaRejectedCode, "timeout", 2),
+            (timedOut.Error.Code, timedOut.Error.Metadata?["metaCode"] as string, calls));
+    }
+
+    /// <summary>
+    /// KAN-16: el circuito de la resiliencia sería uno solo para todas las organizaciones. Muchos 5xx de la cuenta de una no
+    /// impiden que otra cree sus plantillas ni que el despacho de difusiones lea su límite.
+    /// </summary>
+    [Fact]
+    public async Task Many_5xx_failures_on_one_account_do_not_block_another()
+    {
+        var calls = 0;
+        using var handler = new StubHandler((request, _) =>
+        {
+            calls++;
+            return Task.FromResult(request.RequestUri!.AbsolutePath.Contains("/waba-failing/", StringComparison.Ordinal)
+                ? JsonResponse(HttpStatusCode.InternalServerError, """{"error":{"code":131000}}""")
+                : JsonResponse(HttpStatusCode.OK, """{"id":"777","status":"PENDING","category":"UTILITY"}"""));
+        });
+        await using var provider = RegisteredClient(TimeProvider.System, handler);
+        var client = provider.GetRequiredService<IWhatsAppTemplateClient>();
+        var submission = new WhatsAppTemplateSubmission("aviso", "es_AR", WhatsAppTemplateCategory.Utility, "Hola", [], null);
+
+        for (var index = 0; index < 120; index++)
+        {
+            var failed = await client.CreateAsync("waba-failing", "tok", submission, Ct);
+            Assert.Equal("131000", failed.Error.Metadata?["metaCode"]);
+        }
+        var healthy = await client.CreateAsync("waba-healthy", "tok", submission, Ct);
+
+        Assert.True(healthy.IsSuccess);
+        Assert.Equal(("777", 121), (healthy.Value.MetaTemplateId, calls));
+    }
+
     [Fact]
     public async Task ListAsync_follows_cursor_pagination_and_filters_invalid_items()
     {
@@ -163,6 +267,18 @@ public sealed class WhatsAppTemplateClientTests
     {
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/") };
         return new WhatsAppTemplateClient(http, Options.Create(new WhatsAppOptions { GraphApiVersion = "v23.0" }));
+    }
+
+    /// <summary>El cliente como lo registra el módulo, sobre la resiliencia común de ServiceDefaults, con Meta simulado.</summary>
+    private static ServiceProvider RegisteredClient(TimeProvider clock, HttpMessageHandler handler)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(clock);
+        services.AddLogging();
+        services.ConfigureHttpClientDefaults(builder => builder.AddStandardResilienceHandler());
+        services.AddWhatsAppModule(new ConfigurationBuilder().Build());
+        services.AddHttpClient<IWhatsAppTemplateClient, WhatsAppTemplateClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
+        return services.BuildServiceProvider();
     }
 
     private static HttpResponseMessage JsonResponse(HttpStatusCode status, string json) =>

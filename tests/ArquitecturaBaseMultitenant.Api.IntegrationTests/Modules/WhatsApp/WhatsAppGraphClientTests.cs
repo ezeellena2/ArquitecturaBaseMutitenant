@@ -3,7 +3,10 @@ using System.Text;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -185,6 +188,41 @@ public sealed class WhatsAppGraphClientTests
             Assert.True(result.IsFailure);
             Assert.Equal("timeout", result.Error.Metadata?["metaCode"]);
         }
+    }
+
+    /// <summary>
+    /// KAN-16: el cliente del alta, como lo registra el módulo, no pasa por la resiliencia común de la app (10 s por intento y
+    /// un circuito para todas las organizaciones): una respuesta de Meta de 12 s llega bien, en un solo pedido.
+    /// </summary>
+    [Fact]
+    public async Task Registered_client_skips_the_common_resilience_and_waits_a_twelve_second_response()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        using var handler = new StubHandler(async (_, token) =>
+        {
+            calls++;
+            var waiting = Task.Delay(TimeSpan.FromSeconds(12), clock, token);
+            entered.TrySetResult();
+            await waiting;
+            return JsonResponse(HttpStatusCode.OK, """{"primary_funding_id":"fund-1"}""");
+        });
+        var services = new ServiceCollection();
+        services.AddSingleton<TimeProvider>(clock);
+        services.AddLogging();
+        services.ConfigureHttpClientDefaults(builder => builder.AddStandardResilienceHandler());
+        services.AddWhatsAppModule(new ConfigurationBuilder().Build());
+        services.AddHttpClient<IWhatsAppGraphClient, WhatsAppGraphClient>().ConfigurePrimaryHttpMessageHandler(() => handler);
+        await using var provider = services.BuildServiceProvider();
+
+        var payment = provider.GetRequiredService<IWhatsAppGraphClient>().HasPaymentAsync("waba-1", "tok", Ct);
+        await entered.Task.WaitAsync(Ct);
+        clock.Advance(TimeSpan.FromSeconds(12));
+        var result = await payment;
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal((true, 1), (result.Value, calls));
     }
 
     [Fact]
