@@ -39,7 +39,9 @@ internal sealed class AssistantAttachmentWriter(ICurrentUser user, IAssistantCon
         // KAN-51: la que cita una cuenta con la baja empezada es de solo lectura; como el envío de un turno, no recibe adjuntos.
         var readable = await privacy.CheckAsync(Owner, await policy.ListConversationSubjectsAsync(Owner, Access, conversationId, ct), ct);
         if (readable.IsFailure) return readable.Error;
-        if (await attachments.CountUnboundAsync(Access, conversationId, ct) >= AssistantTechnicalLimits.MaxUnboundAttachmentsPerConversation)
+        // Cuentan solo los pendientes recientes: los que dejó un envío cortado no los ve nadie y no frenan la conversación.
+        var pendingSinceUtc = clock.GetUtcNow().UtcDateTime - AssistantTechnicalLimits.UnboundAttachmentWindow;
+        if (await attachments.CountUnboundAsync(Access, conversationId, pendingSinceUtc, ct) >= AssistantTechnicalLimits.MaxUnboundAttachmentsPerConversation)
             return AssistantErrors.AttachmentTooManyPending;
         var row = attachments.Add(Access, conversationId, input.FileName!, input.MediaType!, storageKey, input.ByteLength!.Value, clock.GetUtcNow().UtcDateTime);
         var id = ((Entity)row).Id;
