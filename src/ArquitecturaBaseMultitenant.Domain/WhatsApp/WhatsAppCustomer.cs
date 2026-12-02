@@ -81,6 +81,18 @@ public sealed class WhatsAppCustomer : Entity, ITenantOwned, IVersioned
     }
 
     /// <summary>
+    /// La respuesta a la pregunta del bot por promociones, con la hora en que la escribió. Meta no garantiza el orden: una baja
+    /// del mismo momento o posterior que se procesó antes queda como está, como tampoco la pisa la importación. Devuelve si
+    /// cambió.
+    /// </summary>
+    public bool AnswerPromotions(bool accepted, DateTime answeredAtUtc, DateTime nowUtc)
+    {
+        if (answeredAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(answeredAtUtc));
+        if (Consent == WhatsAppConsent.Unsubscribed && ConsentChangedAtUtc >= answeredAtUtc) return false;
+        return ChangeConsent(accepted ? WhatsAppConsent.Accepted : WhatsAppConsent.Declined, WhatsAppConsentSource.Bot, nowUtc);
+    }
+
+    /// <summary>
     /// Una fila de la importación: completa el nombre y suma las etiquetas (hasta el tope); con «Sí» acepta promociones, salvo
     /// que se haya dado de baja; sin «Sí», un contacto sin dato queda «Sin respuesta» con origen Import.
     /// </summary>

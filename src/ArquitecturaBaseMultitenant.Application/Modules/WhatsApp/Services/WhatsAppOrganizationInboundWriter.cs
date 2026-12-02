@@ -39,7 +39,7 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
             var isUnsubscribe = entry.Customer is not null && WhatsAppOptOutPolicy.IsOptOut(entry.Text, message.ReplyId);
             if (entry.Customer is not null)
                 await recipients.RecordInboundAsync(entry.Customer, isUnsubscribe, entry.OccurredAtUtc, ct);
-            await bot.RespondAsync(context, entry.Chat, entry.Customer, entry.StartsWithBot, ct, isUnsubscribe);
+            await bot.RespondAsync(context, entry.Chat, entry.Customer, entry.StartsWithBot, entry.OccurredAtUtc, isUnsubscribe, ct);
         }
         message.ClearPersonalData();
     }

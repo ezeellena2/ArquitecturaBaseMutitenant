@@ -75,4 +75,21 @@ public sealed class WhatsAppCustomerTests
         customer.MarkLinkOffered(Now.AddDays(1));
         Assert.Equal(Now.AddDays(3), customer.LinkOfferedAtUtc);
     }
+
+    /// <summary>KAN-52: Meta no garantiza el orden; la respuesta a promociones escrita antes de una baja no la pisa.</summary>
+    [Fact]
+    public void A_promotions_answer_written_before_an_opt_out_that_was_processed_first_changes_nothing()
+    {
+        var customer = WhatsAppCustomer.Create(PhoneNumber.Create("+5491134567890").Value, Now);
+        Assert.True(customer.ChangeConsent(WhatsAppConsent.Unsubscribed, WhatsAppConsentSource.Unsubscribe, Now));
+
+        Assert.False(customer.AnswerPromotions(true, Now.AddSeconds(-30), Now.AddMinutes(1)));
+        Assert.False(customer.AnswerPromotions(false, Now, Now.AddMinutes(1)));
+        Assert.Equal((WhatsAppConsent.Unsubscribed, WhatsAppConsentSource.Unsubscribe, Now),
+            (customer.Consent, customer.ConsentSource, customer.ConsentChangedAtUtc));
+
+        // Escrita después de la baja, sí vuelve a aceptar.
+        Assert.True(customer.AnswerPromotions(true, Now.AddSeconds(30), Now.AddMinutes(1)));
+        Assert.Equal((WhatsAppConsent.Accepted, WhatsAppConsentSource.Bot), (customer.Consent, customer.ConsentSource));
+    }
 }

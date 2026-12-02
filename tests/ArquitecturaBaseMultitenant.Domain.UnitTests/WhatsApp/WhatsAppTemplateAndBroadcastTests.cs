@@ -218,6 +218,11 @@ public sealed class WhatsAppTemplateAndBroadcastTests
         Assert.True(channel.ApplyAccountEvent(false, false, null, null, Now));
         Assert.Equal((WhatsAppNumberStatus.Connected, Now.AddMinutes(3)), (channel.Status, channel.AccountEventAtUtc));
         Assert.False(channel.ApplyAccountEvent(false, false, null, Now.AddMinutes(3), Now));
+
+        // La excepción que dice la ficha: una restricción sin hora que llega tarde sí pisa la rehabilitación, sin mover la hora.
+        Assert.True(channel.ApplyAccountEvent(true, true, null, null, Now));
+        Assert.Equal((WhatsAppNumberStatus.Restricted, true, Now.AddMinutes(3)),
+            (channel.Status, channel.IsPermanentlyRestricted, channel.AccountEventAtUtc));
     }
 
     [Fact]

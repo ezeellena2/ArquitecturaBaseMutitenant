@@ -107,6 +107,9 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         var detail = await DetailAsync(owner, nowId);
         Assert.Equal("Sent", detail.GetProperty("broadcast").GetProperty("status").GetString());
         Assert.Equal([(anaId, "Sent"), (betoId, "Unsubscribed")], Recipients(detail).OrderBy(value => value.Item1 == betoId));
+        // Beto se salteó: no cuenta como enviado.
+        Assert.Equal((1, 1), (detail.GetProperty("broadcast").GetProperty("sent").GetInt32(),
+            detail.GetProperty("broadcast").GetProperty("unsubscribed").GetInt32()));
 
         // Una difusión es un aviso: sale después de lo que contesta, en el turno de su organización (KAN-113). Si la cola no
         // sabe si salió, el destinatario dice «Sin confirmar» y no cuenta como enviado ni como «No llegó» (decisión 255).
@@ -115,12 +118,14 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         await OutboxRows.SetStatusAsync(host.Services, queued.Row.Id, OutboxStatus.Uncertain, Ct);
         var unconfirmed = await DetailAsync(owner, nowId);
         Assert.Contains((anaId, "Uncertain"), Recipients(unconfirmed));
-        Assert.Equal((0, 0, 1), (unconfirmed.GetProperty("broadcast").GetProperty("delivered").GetInt32(),
-            unconfirmed.GetProperty("broadcast").GetProperty("failed").GetInt32(), unconfirmed.GetProperty("broadcast").GetProperty("uncertain").GetInt32()));
+        // Ni el «Sin confirmar» ni el salteado cuentan en sent.
+        Assert.Equal((0, 0, 1, 0), (unconfirmed.GetProperty("broadcast").GetProperty("delivered").GetInt32(),
+            unconfirmed.GetProperty("broadcast").GetProperty("failed").GetInt32(), unconfirmed.GetProperty("broadcast").GetProperty("uncertain").GetInt32(),
+            unconfirmed.GetProperty("broadcast").GetProperty("sent").GetInt32()));
         var listed = Assert.Single((await JsonAsync(owner.GetAsync("/api/organization/whatsapp/broadcasts?status=Sent", Ct))).GetProperty("broadcasts")
             .GetProperty("items").EnumerateArray());
-        Assert.Equal((nowId, 0, 0, 1), (listed.GetProperty("id").GetGuid(), listed.GetProperty("delivered").GetInt32(),
-            listed.GetProperty("failed").GetInt32(), listed.GetProperty("uncertain").GetInt32()));
+        Assert.Equal((nowId, 0, 0, 1, 0), (listed.GetProperty("id").GetGuid(), listed.GetProperty("delivered").GetInt32(),
+            listed.GetProperty("failed").GetInt32(), listed.GetProperty("uncertain").GetInt32(), listed.GetProperty("sent").GetInt32()));
         Assert.Equal(anaId, Assert.Single((await JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/broadcasts/{nowId}?status=Uncertain", Ct)))
             .GetProperty("recipients").GetProperty("items").EnumerateArray()).GetProperty("contactId").GetGuid());
         await OutboxRows.SetStatusAsync(host.Services, queued.Row.Id, OutboxStatus.Pending, Ct);
@@ -128,7 +133,8 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         // Ana contesta: respondió. Después toca «No recibir más»: se da de baja y el bot lo confirma.
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, ana, "¿Hasta cuándo?", Ct);
         Assert.Contains((anaId, "Replied"), Recipients(await DetailAsync(owner, nowId)));
-        Assert.Equal(1, (await DetailAsync(owner, nowId)).GetProperty("broadcast").GetProperty("replied").GetInt32());
+        var replied = (await DetailAsync(owner, nowId)).GetProperty("broadcast");
+        Assert.Equal((1, 1), (replied.GetProperty("replied").GetInt32(), replied.GetProperty("sent").GetInt32()));
         await ButtonAsync(host, anonymous, phoneNumberId, ana, BotButtons.Unsubscribe);
         var afterUnsubscribe = await DetailAsync(owner, nowId);
         Assert.Contains((anaId, "Unsubscribed"), Recipients(afterUnsubscribe));
@@ -609,17 +615,24 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
     {
         var logs = new CapturedLogs();
         var templates = new FlakyLimitTemplates(new FakeTemplates());
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), logs, templates: templates.Inner)
+        // Con la nube simulada: si la cola manda en segundo plano la bienvenida del bot, Meta de verdad rechazaría el token y
+        // pediría reconectar el número, y la difusión se pausaría por eso y no por el tope.
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), logs, templates: templates.Inner).WithFakeCloud()
             .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IWhatsAppTemplateClient>();
                 services.AddSingleton<IWhatsAppTemplateClient>(templates);
             }));
-        using var owner = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         using var anonymous = WhatsAppAttentionJourney.Client(host);
+        // Una vecina creada antes, con una difusión que le toca: la vuelta la recorre primero y le pide su tope a Meta antes.
+        using var neighbor = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, neighbor, Ct);
+        await StageDueBroadcastAsync(host, neighbor, anonymous, "Promo vecina del tope", "promo_vecina_del_tope", WhatsAppAttentionJourney.NewPhone());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var ana = WhatsAppAttentionJourney.NewPhone();
         var firstId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo tope caido", "promo_tope_caido", ana);
+        templates.PhoneNumberId = await PhoneNumberIdAsync(host, tenantId);
         var templateId = (await DetailAsync(owner, firstId)).GetProperty("broadcast").GetProperty("template").GetProperty("id").GetGuid();
         var secondId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
 
@@ -789,6 +802,14 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
             await ConsentAsync(owner, phone, "Accepted", []);
         }
         return (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
+    }
+
+    /// <summary>El identificador de Meta del único número de la organización.</summary>
+    private static async Task<string> PhoneNumberIdAsync(WebApplicationFactory<Program> host, Guid tenantId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().AsNoTracking()
+            .Where(channel => channel.OrganizationId == tenantId).Select(channel => channel.PhoneNumberId).SingleAsync(Ct);
     }
 
     /// <summary>Un host cuya Cloud API es <paramref name="meta"/>: la cola manda de verdad, sin salir de la prueba.</summary>
@@ -1030,9 +1051,14 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
     }
 
     /// <summary>Las plantillas de siempre, con un tope de Meta que falla en las próximas consultas que se le encolan.</summary>
+    /// <summary>
+    /// Las fallas de <see cref="NextLimitFailures"/> salen solo para <see cref="PhoneNumberId"/>: la base es compartida y la vuelta
+    /// también le pide el tope a Meta para los números de otras organizaciones, que no las tienen que gastar.
+    /// </summary>
     private sealed class FlakyLimitTemplates(FakeTemplates inner) : IWhatsAppTemplateClient
     {
         internal FakeTemplates Inner => inner;
+        internal string? PhoneNumberId { get; set; }
         internal ConcurrentQueue<Error> NextLimitFailures { get; } = new();
 
         public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct) =>
@@ -1045,7 +1071,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
             inner.ListAsync(wabaId, token, ct);
 
         public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct) =>
-            NextLimitFailures.TryDequeue(out var failure)
+            phoneNumberId == PhoneNumberId && NextLimitFailures.TryDequeue(out var failure)
                 ? Task.FromResult(Result.Failure<int?>(failure))
                 : inner.GetMessagingLimitAsync(phoneNumberId, token, ct);
     }

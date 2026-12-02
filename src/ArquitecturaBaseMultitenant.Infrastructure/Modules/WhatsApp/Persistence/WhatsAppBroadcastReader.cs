@@ -252,7 +252,10 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         {
             var byStatus = counts[broadcast.Id].ToDictionary(row => row.Status, row => row.Count);
             int Count(params WhatsAppRecipientStatus[] statuses) => statuses.Sum(status => byStatus.GetValueOrDefault(status));
-            var sent = Math.Max(0, broadcast.Recipients - byStatus.GetValueOrDefault(WhatsAppRecipientStatus.Pending));
+            // Solo lo que salió: el salteado por no aceptar, el que no llegó y el «Sin confirmar» van en su contador, así cada
+            // destinatario cuenta una vez y los que faltan son los que quedan sin contar.
+            var sent = Count(WhatsAppRecipientStatus.Sent, WhatsAppRecipientStatus.Delivered, WhatsAppRecipientStatus.Read,
+                WhatsAppRecipientStatus.Replied);
             return new WhatsAppBroadcastResponse(broadcast.Id, broadcast.Name, new WhatsAppReferenceResponse(broadcast.TemplateId, broadcast.TemplateName),
                 [.. broadcast.Variables], new WhatsAppAudienceResponse(broadcast.AudienceKind, broadcast.AudienceTag), broadcast.Recipients, broadcast.Status,
                 broadcast.ScheduledAtUtc, broadcast.SentAtUtc,

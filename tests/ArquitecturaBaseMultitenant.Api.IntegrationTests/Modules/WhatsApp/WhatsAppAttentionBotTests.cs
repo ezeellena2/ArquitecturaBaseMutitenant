@@ -145,6 +145,40 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         Assert.Empty(await OutboxAsync(host, customer));
     }
 
+    /// <summary>
+    /// KAN-52: Meta no garantiza el orden. El «Sí» a promociones que el cliente tocó antes de escribir «STOP», pero que llega
+    /// después, no pisa la baja ni manda el texto de aceptadas.
+    /// </summary>
+    [Fact]
+    public async Task A_promotions_answer_written_before_a_stop_that_arrives_first_keeps_the_opt_out_and_sends_nothing()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
+        var numberId = await ConnectAsync(client);
+        var phoneNumberId = await PhoneNumberIdAsync(host, numberId);
+        var (sales, _) = await TeamsAsync(host, tenant);
+        using var saved = await client.PutAsJsonAsync($"/api/organization/whatsapp/numbers/{numberId}/bot",
+            Bot([Team("Ventas", sales)], 0, askPromotions: true), Ct);
+        var salesOption = (await WhatsAppAttentionJourney.JsonAsync(saved, Ct)).GetProperty("menu")[0].GetProperty("id").GetGuid();
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = NewPhone();
+        var now = TimeProvider.System.GetUtcNow();
+
+        await InboundAsync(host, anonymous, phoneNumberId, customer, Text("Hola"), now.AddMinutes(-2));
+        await InboundAsync(host, anonymous, phoneNumberId, customer, Choice("list_reply", BotButtons.Option(salesOption), "Ventas"), now.AddMinutes(-1));
+        // Toca «Sí» y enseguida escribe «STOP», pero el «STOP» llega primero.
+        await InboundAsync(host, anonymous, phoneNumberId, customer, Text("STOP"), now);
+        await InboundAsync(host, anonymous, phoneNumberId, customer, Choice("button_reply", BotButtons.PromotionsYes, "Sí"), now.AddSeconds(-30));
+
+        var (_, contact, messages) = await CustomerChatAsync(host, tenant, customer);
+        Assert.Equal((WhatsAppConsent.Unsubscribed, WhatsAppConsentSource.Unsubscribe), (contact.Consent, contact.ConsentSource));
+        const string unsubscribed = "Listo, no te vamos a mandar más promociones. Si querés volver a recibirlas, avisanos por acá.";
+        Assert.Equal(["Bienvenidos", "¿Querés recibir promociones por WhatsApp? Podés darte de baja cuando quieras.", unsubscribed],
+            Texts(messages, WhatsAppMessageDirection.Outbound));
+        Assert.Equal(unsubscribed, (await OutboxAsync(host, customer))[^1].Body);
+    }
+
     [Fact]
     public async Task Out_of_hours_the_customer_gets_that_text_and_after_24_hours_the_bot_stays_silent()
     {
