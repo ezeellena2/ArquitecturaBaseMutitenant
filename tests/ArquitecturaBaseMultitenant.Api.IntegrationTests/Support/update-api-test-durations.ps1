@@ -7,7 +7,8 @@ param([Parameter(Mandatory)][string[]]$Report)
 # sus casos al promedio.
 #
 #   pwsh -NoProfile -File tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report informe.xml
-#   pwsh -NoProfile -File tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report (Get-ChildItem informes -Recurse -Filter *.xml)
+#   & ./tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report ((Get-ChildItem informes -Recurse -Filter *.xml -File).FullName)
+#   (los cuatro informes, desde una sesión de PowerShell: pwsh -File no pasa un arreglo a -Report)
 $ErrorActionPreference = 'Stop'
 $prefix = 'ArquitecturaBaseMultitenant.Api.IntegrationTests.'
 $seconds = @{}

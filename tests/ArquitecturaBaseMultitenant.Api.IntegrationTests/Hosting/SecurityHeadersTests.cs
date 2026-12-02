@@ -59,7 +59,8 @@ public sealed class SecurityHeadersTests(ApiFactory factory)
         Assert.Equal("max-age=31536000; includeSubDomains",
             Assert.Single(response.Headers.GetValues("Strict-Transport-Security")));
 
-        await using var development = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        // El host Development corre el seed: con su operador sintético no depende de que otra clase haya dejado uno.
+        await using var development = factory.WithWebHostBuilder(builder => builder.UseDevelopmentTestOwner());
         using var devClient = CreateClient(development, "https://example.test");
         using var devResponse = await devClient.GetAsync("/alive", TestContext.Current.CancellationToken);
 
