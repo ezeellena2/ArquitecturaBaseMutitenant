@@ -447,6 +447,58 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task A_batch_that_fails_releases_the_day_and_another_copy_retries_the_purge_in_the_same_cycle()
+    {
+        // Un día propio, como arriba. El primer plan del día falla sin lanzar: la vuelta no terminó y no se queda con el día.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2044, 3, 7, 9, 0, 0, TimeSpan.Zero));
+        var failures = new FailingPlans { Remaining = 1 };
+        await using var host = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            var original = services.Last(descriptor => descriptor.ServiceType == typeof(IOutboxRetentionService));
+            services.Remove(original);
+            services.AddScoped<IOutboxRetentionService>(provider => new FailingPlanRetentionService(
+                (IOutboxRetentionService)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!), failures));
+        }));
+        using var first = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services, (TimeProvider)clock);
+        using var second = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services, (TimeProvider)clock);
+        try
+        {
+            Assert.True(await first.RunCycleAsync(Ct));
+            Assert.Equal(0, failures.Remaining);
+            clock.Advance(TimeSpan.FromHours(2));
+            Assert.True(await second.RunCycleAsync(Ct));
+            Assert.False(await first.RunCycleAsync(Ct));
+        }
+        finally
+        {
+            await first.StopAsync(Ct);
+            await second.StopAsync(Ct);
+        }
+    }
+
+    private sealed class FailingPlans
+    {
+        public int Remaining { get; set; }
+    }
+
+    /// <summary>La retención de siempre, salvo los primeros planes, que devuelven una falla (por ejemplo, la base no respondió).</summary>
+    private sealed class FailingPlanRetentionService(IOutboxRetentionService inner, FailingPlans failures) : IOutboxRetentionService
+    {
+        public Task<Result<OutboxRetentionPlan>> PlanExpiredBatchAsync(IReadOnlyCollection<Guid> excludedIds, CancellationToken cancellationToken)
+        {
+            if (failures.Remaining <= 0) return inner.PlanExpiredBatchAsync(excludedIds, cancellationToken);
+            failures.Remaining--;
+            return Task.FromResult(Result.Failure<OutboxRetentionPlan>(Error.Failure("Test.OutboxRetention.Unavailable", "Simulated failure.")));
+        }
+
+        public Task<Result> ConsolidateOrganizationBatchAsync(Guid organizationId, IReadOnlyList<OutboxRetentionItem> items,
+            CancellationToken cancellationToken) => inner.ConsolidateOrganizationBatchAsync(organizationId, items, cancellationToken);
+
+        public Task<Result<IReadOnlyList<Guid>>> PurgeBatchAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+            inner.PurgeBatchAsync(ids, cancellationToken);
+    }
+
     private static OutboxMessage Sent(OutboxMessage message, DateTime sentAtUtc)
     {
         message.MarkSent(sentAtUtc);

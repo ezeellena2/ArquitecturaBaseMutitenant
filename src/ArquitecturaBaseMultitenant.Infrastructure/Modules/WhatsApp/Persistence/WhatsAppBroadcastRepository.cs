@@ -66,12 +66,18 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
             .OrderByDescending(value => value.SentAtUtc).ThenByDescending(value => value.Id).FirstOrDefaultAsync(ct);
     }
 
-    public Task<WhatsAppBroadcastRecipient?> GetByOutboxMessageAsync(Guid outboxMessageId, CancellationToken ct)
+    public async Task<WhatsAppBroadcastRecipient?> GetByOutboxMessageForUpdateAsync(Guid outboxMessageId, CancellationToken ct)
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
-        return context.Set<WhatsAppBroadcastRecipient>()
-            .SingleOrDefaultAsync(value => value.TenantId == tenantId && value.OutboxMessageId == outboxMessageId, ct);
+        // Si EF ya lo seguía de antes del lock, repetir la consulta no refresca la instancia (guardado.md): se relee.
+        var tracked = context.Set<WhatsAppBroadcastRecipient>().Local.Any(value => value.OutboxMessageId == outboxMessageId);
+        var rows = await context.Set<WhatsAppBroadcastRecipient>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppBroadcastRecipients" WHERE "TenantId" = {tenantId} AND "OutboxMessageId" = {outboxMessageId} FOR UPDATE
+            """).ToArrayAsync(ct);
+        var recipient = rows.SingleOrDefault();
+        if (recipient is not null && tracked) await context.Entry(recipient).ReloadAsync(ct);
+        return recipient;
     }
 
     public async Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListByOutboxMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds,

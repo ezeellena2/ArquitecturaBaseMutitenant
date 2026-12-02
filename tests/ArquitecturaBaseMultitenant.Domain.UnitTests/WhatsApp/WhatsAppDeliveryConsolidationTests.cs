@@ -47,6 +47,7 @@ public sealed class WhatsAppDeliveryConsolidationTests
         Assert.False(delivered.ApplyDelivery(WhatsAppRecipientStatus.Delivered, Now.AddMinutes(3)));
         delivered.MarkReplied(Now.AddMinutes(4));
         Assert.Equal(WhatsAppRecipientStatus.Replied, delivered.Status);
+        Assert.False(delivered.ApplyDelivery(WhatsAppRecipientStatus.Delivered, Now.AddMinutes(5)));
         Assert.False(delivered.ApplyDelivery(WhatsAppRecipientStatus.Read, Now.AddMinutes(5)));
         delivered.ApplyDeliveryFailure(WhatsAppSendFailures.Rejected, Now.AddMinutes(6));
         Assert.Equal(WhatsAppRecipientStatus.Replied, delivered.Status);
@@ -80,6 +81,9 @@ public sealed class WhatsAppDeliveryConsolidationTests
         unsubscribed.MarkSent(Guid.NewGuid(), Now.AddMinutes(1));
         Assert.True(unsubscribed.ApplyDelivery(WhatsAppRecipientStatus.Read, Now.AddMinutes(2)));
         unsubscribed.MarkUnsubscribed(Now.AddMinutes(3));
+        // Una entrega o una lectura que se anotan después no pisan la baja (ni la respuesta, arriba).
+        Assert.False(unsubscribed.ApplyDelivery(WhatsAppRecipientStatus.Delivered, Now.AddMinutes(4)));
+        Assert.False(unsubscribed.ApplyDelivery(WhatsAppRecipientStatus.Read, Now.AddMinutes(4)));
         Assert.False(unsubscribed.ConsolidateOutbox(WhatsAppRecipientStatus.Uncertain, Now.AddMinutes(4)));
         unsubscribed.ApplyDeliveryFailure(WhatsAppSendFailures.Rejected, Now.AddMinutes(5));
         Assert.Equal(WhatsAppRecipientStatus.Unsubscribed, unsubscribed.Status);
