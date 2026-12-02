@@ -46,7 +46,9 @@ public sealed class ConnectController(IConnectService service, IConnectLogoutSer
         var session = await HttpContext.AuthenticateAsync(BrowserSessionKeys.SchemeFor(access));
         var browserSessionId = session.Properties?.Items.TryGetValue(BrowserSessionKeys.CookieSessionId,
             out var activeSessionId) == true ? activeSessionId : null;
-        if (!forceLogin && session.Succeeded && !string.IsNullOrEmpty(browserSessionId) && Guid.TryParse(
+        var cookieSecurityStamp = session.Principal?.FindFirstValue(BrowserSessionKeys.SecurityStampClaimType);
+        if (!forceLogin && session.Succeeded && !string.IsNullOrEmpty(browserSessionId)
+            && !string.IsNullOrEmpty(cookieSecurityStamp) && Guid.TryParse(
             session.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out var userId))
         {
             // Recuperar la sesión pública no es una elección de Personal: nunca crea ese espacio.
@@ -81,18 +83,27 @@ public sealed class ConnectController(IConnectService service, IConnectLogoutSer
                 // E9: con Plataforma, sin la sesión del segundo factor de este navegador no hay tokens y vuelve al ingreso.
                 var principal = await principalFactory.CreateAsync(userId, access, selected.Value.TenantId,
                     request.GetScopes(), cancellationToken,
-                    sessionStartedAtUtc, browserSessionId);
+                    sessionStartedAtUtc, browserSessionId,
+                    access == Access.Platform ? null : cookieSecurityStamp);
                 if (principal is not null)
                 {
                     var authorization = await authorizationService.CreateAsync(userId, access,
-                        selected.Value.TenantId, browserSessionId, request.ClientId!,
+                        selected.Value.TenantId, browserSessionId, cookieSecurityStamp!, request.ClientId!,
                         request.GetScopes(), cancellationToken);
                     if (authorization.IsFailure)
                     {
-                        throw new InvalidOperationException("The OpenID Connect authorization could not be created.");
+                        if (authorization.Error.Code == TenantErrors.SuspendedCode)
+                        {
+                            return Forbid(ErrorProperties(Errors.AccessDenied, AccessErrorDescription(authorization.Error)),
+                                OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+                        }
+                        await HttpContext.SignOutAsync(BrowserSessionKeys.SchemeFor(access));
                     }
-                    principal.SetAuthorizationId(authorization.Value);
-                    return SignIn(principal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+                    else
+                    {
+                        principal.SetAuthorizationId(authorization.Value);
+                        return SignIn(principal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+                    }
                 }
             }
         }

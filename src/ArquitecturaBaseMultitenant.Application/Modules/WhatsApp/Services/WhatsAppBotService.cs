@@ -34,6 +34,8 @@ internal sealed class WhatsAppBotService(IWhatsAppChannelReader numbers, IWhatsA
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 if (await channels.GetOrganizationAsync(numberId, null, ct) is null) return Result.Failure(WhatsAppErrors.NumberNotFound);
+                var requestedTeams = request.Menu!.Select(option => option.TeamId).Append(request.EmployeesTeamId).OfType<Guid>().Distinct().ToArray();
+                await teams.LockAsync(requestedTeams, ct);
                 await bots.LockAsync(numberId, ct);
                 var bot = await bots.GetAsync(numberId, request.Version, ct);
                 // Sin fila, el número responde con los valores iniciales, que se leyeron con versión 0.

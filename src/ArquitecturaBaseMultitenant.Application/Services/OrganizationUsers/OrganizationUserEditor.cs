@@ -16,6 +16,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 internal sealed class OrganizationUserEditor(
     IMemberRepository members,
     IMemberReader memberReader,
+    ILoginMethodRepository loginMethods,
     OrganizationUserAssignmentWriter assignments,
     OrganizationUserAdministratorGuard administrators,
     OrganizationUserStatusEditor statusEditor,
@@ -24,6 +25,9 @@ internal sealed class OrganizationUserEditor(
     internal async Task<Result<Member>> UpdateAsync(UpdateOrganizationUserRequest request,
         DesiredOrganizationUserAssignments desired, Guid? currentUserId, CancellationToken ct)
     {
+        if (await memberReader.FindUserIdAsync(request.MemberId, ct) is { } changingUserId)
+            await loginMethods.LockUserAsync(changingUserId, ct);
+        await members.LockAsync(request.MemberId, ct);
         var member = await members.GetByIdAsync(request.MemberId, request.Version!.Value, ct);
         if (member is null) return MemberErrors.NotFound;
         if (member.Status == MemberStatus.Removed) return MemberErrors.InvalidTransition;

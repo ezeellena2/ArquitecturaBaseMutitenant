@@ -34,6 +34,10 @@ internal sealed class PlatformWhatsAppBotService(IWhatsAppBotReader reader, IPla
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
+                var requestedTeams = request.Menu!.Where(option => option.Id != PlatformWhatsAppBot.SignInOptionId)
+                    .Select(option => option.TeamId).OfType<Guid>().Distinct().ToArray();
+                await teams.LockAsync(requestedTeams, ct);
+                await bots.LockAsync(ct);
                 var bot = await bots.GetAsync(request.Version, ct);
                 if (bot is null && request.Version != 0) throw new ConcurrencyConflictException();
                 var menu = WhatsAppBotResponseBuilder.Options([.. request.Menu!.Where(option => option.Id != PlatformWhatsAppBot.SignInOptionId)], bot);

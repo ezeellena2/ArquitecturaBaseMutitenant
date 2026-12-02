@@ -161,7 +161,10 @@ public sealed class WhatsAppAttentionParityUnitTests
         var responses = new WhatsAppConversationResponseBuilder(reader, new EmptyDisplayNames(), new FixedUser(actorId), null!,
             platformPermissions, new EmptyUserLookup(), null!, null!, fixture.TimeProvider);
         var attendance = new WhatsAppAttendancePolicy(new ActiveAccounts(), null!, platformPermissions);
-        var editor = new WhatsAppConversationEditor(null!, platformChats, new RecordingTeamReader(unitOfWork), responses, null!,
+        var teamReader = new RecordingTeamReader(unitOfWork);
+        var teamGuard = new WhatsAppTeamGuard(new RecordingTeamRepository(unitOfWork),
+            new RecordingPlatformTeamRepository(unitOfWork), teamReader);
+        var editor = new WhatsAppConversationEditor(null!, platformChats, teamGuard, responses, null!,
             null!, attendance, new FixedUser(actorId), fixture.TimeProvider);
         var service = new PlatformWhatsAppConversationService(editor, null!, responses, unitOfWork, fixture.Validator,
             fixture.TimeProvider, fixture.Logger);
@@ -280,6 +283,12 @@ public sealed class WhatsAppAttentionParityUnitTests
     {
         public WhatsAppTeam? Stored { get; set; }
 
+        public Task LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+        {
+            Assert.True(unitOfWork.InTransaction);
+            return Task.CompletedTask;
+        }
+
         public Task<WhatsAppTeam?> GetAsync(Guid id, uint? expectedVersion, CancellationToken ct)
         {
             Assert.True(unitOfWork.InTransaction);
@@ -300,6 +309,12 @@ public sealed class WhatsAppAttentionParityUnitTests
     private sealed class RecordingPlatformTeamRepository(FakeUnitOfWork unitOfWork) : IPlatformWhatsAppTeamRepository
     {
         public PlatformWhatsAppTeam? Stored { get; set; }
+
+        public Task LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+        {
+            Assert.True(unitOfWork.InTransaction);
+            return Task.CompletedTask;
+        }
 
         public Task<PlatformWhatsAppTeam?> GetAsync(Guid id, uint? expectedVersion, CancellationToken ct)
         {

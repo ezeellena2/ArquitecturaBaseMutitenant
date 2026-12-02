@@ -5,6 +5,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 /// <summary>Las difusiones de la organización del claim y sus destinatarios. Exige la transacción del caso de uso.</summary>
 public interface IWhatsAppBroadcastRepository
 {
+    /// <summary>Serializa el cálculo del tope diario y el envío del canal entre copias de la Api.</summary>
+    Task LockChannelAsync(Guid channelId, CancellationToken ct);
     /// <summary>La difusión con el lock de su fila (la cancelación y el envío no se cruzan); con versión, la exige.</summary>
     Task<WhatsAppBroadcast?> GetForUpdateAsync(Guid id, uint? expectedVersion, CancellationToken ct);
     /// <summary>Los primeros destinatarios que todavía no salieron.</summary>

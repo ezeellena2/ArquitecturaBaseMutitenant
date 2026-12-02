@@ -286,7 +286,9 @@ public sealed class OrganizationDelegationPolicyTests
     {
         public Task<Member?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult<Member?>(member);
+        public Task LockAsync(Guid memberId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task LockUserAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task LockUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Member?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
         public Task<Member?> GetByIdAsync(Guid id, uint expectedVersion, CancellationToken cancellationToken) =>

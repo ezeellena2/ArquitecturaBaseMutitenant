@@ -11,10 +11,11 @@ internal sealed class PlatformWhatsAppBotRepository(ApplicationDbContext context
 {
     private const string Lock = "module:whatsapp:platform-bot";
 
+    public Task LockAsync(CancellationToken ct) => context.AcquireAdvisoryLocksAsync([Lock], ct);
+
     public async Task<PlatformWhatsAppBot?> GetAsync(uint? expectedVersion, CancellationToken ct)
     {
         context.RequireTransaction();
-        await context.AcquireAdvisoryLocksAsync([Lock], ct);
         var row = await context.Set<PlatformWhatsAppBot>().SingleOrDefaultAsync(value => value.Id == PlatformWhatsAppBot.SingletonId, ct);
         if (row is null || expectedVersion is not { } version) return row;
         if (row.Version != version) throw new ConcurrencyConflictException();

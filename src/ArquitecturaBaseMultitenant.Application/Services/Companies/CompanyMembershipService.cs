@@ -25,6 +25,7 @@ internal sealed class CompanyMembershipService(
     ICompanyMembershipReader reader,
     ICompanyReader companies,
     CompanyMembershipWriter writer,
+    CompanyMemberGuard memberGuard,
     CompanyDelegationGuard delegation,
     IRequestValidator validator,
     ICurrentUser currentUser,
@@ -86,10 +87,12 @@ internal sealed class CompanyMembershipService(
             try
             {
                 return await unitOfWork.ExecuteInTransactionAsync(async ct =>
-                        await delegation.CheckAddAsync(request.CompanyId, request.RoleIds!, ct) is { IsFailure: true } denied
-                            ? denied
-                            : await writer.AddAsync(request, ct),
-                    CommitPolicy.OnSuccess, cancellationToken);
+                {
+                    await memberGuard.LockByMemberIdAsync(request.MemberId!.Value, ct);
+                    return await delegation.CheckAddAsync(request.CompanyId, request.RoleIds!, ct) is { IsFailure: true } denied
+                        ? denied
+                        : await writer.AddAsync(request, ct);
+                }, CommitPolicy.OnSuccess, cancellationToken);
             }
             catch (ForeignKeyViolationException exception)
                 when (exception.ConstraintName == ForeignKeys.RoleAssignmentRole)
@@ -112,6 +115,7 @@ internal sealed class CompanyMembershipService(
                 return VersionResponse.Of(await unitOfWork.ExecuteInTransactionAsync<Result<CompanyMembership>>(
                     async ct =>
                     {
+                        await memberGuard.LockByMemberIdAsync(request.MemberId, ct);
                         var delegated = await delegation.CheckRolesChangeAsync(request.CompanyId, request.MemberId,
                             request.RoleIds!, ct);
                         return delegated.IsFailure ? delegated.Error : await writer.UpdateRolesAsync(request, ct);
@@ -135,6 +139,7 @@ internal sealed class CompanyMembershipService(
             return VersionResponse.Of(await unitOfWork.ExecuteInTransactionAsync<Result<CompanyMembership>>(
                 async ct =>
                 {
+                    await memberGuard.LockByMemberIdAsync(request.MemberId, ct);
                     var delegated = await delegation.CheckActOnAsync(request.CompanyId, request.MemberId, ct);
                     return delegated.IsFailure ? delegated.Error : await writer.ChangeStatusAsync(request, ct);
                 }, CommitPolicy.OnSuccess, cancellationToken));

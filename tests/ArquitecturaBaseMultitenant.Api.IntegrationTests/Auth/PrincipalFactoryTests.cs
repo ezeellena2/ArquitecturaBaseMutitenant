@@ -3,6 +3,7 @@ using System.Security.Claims;
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
@@ -27,11 +28,39 @@ public sealed class PrincipalFactoryTests
     private static readonly Guid BusinessId = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private static readonly Guid PlatformSessionId = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
+    [Theory]
+    [InlineData(Access.Consumer, TenantKind.Personal)]
+    [InlineData(Access.Business, TenantKind.Business)]
+    public async Task Refresh_outside_platform_rejects_revoked_security_stamp_and_preserves_matching_stamp(
+        Access access, TenantKind kind)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tenantId = access == Access.Consumer ? PersonalId : BusinessId;
+        var (factory, _, _, signIn) = CreateFactory(new ConnectUser(Account(), access, tenantId, kind));
+        var principal = await factory.CreateAsync(UserId, access, tenantId, [Scopes.OpenId], ct);
+
+        Assert.NotNull(principal);
+        Assert.Equal("stamp-1", principal.GetClaim(BrowserSessionKeys.SecurityStamp));
+        Assert.Empty(principal.FindFirst(BrowserSessionKeys.SecurityStamp)!.GetDestinations());
+
+        var same = await factory.RefreshAsync(principal, ct);
+        Assert.NotNull(same);
+        Assert.Equal("stamp-1", same.GetClaim(BrowserSessionKeys.SecurityStamp));
+
+        signIn.SecurityStamp = "stamp-2";
+        Assert.Null(await factory.RefreshAsync(principal, ct));
+
+        var withoutStamp = principal.Clone();
+        ((ClaimsIdentity)withoutStamp.Identity!).RemoveClaim(
+            withoutStamp.FindFirst(BrowserSessionKeys.SecurityStamp)!);
+        Assert.Null(await factory.RefreshAsync(withoutStamp, ct));
+    }
+
     [Fact]
     public async Task Session_start_round_trips_as_utc_when_it_has_no_fractional_seconds()
     {
         var startedAtUtc = new DateTime(2026, 9, 30, 12, 0, 0, DateTimeKind.Utc);
-        var (factory, _, _) = CreateFactory(new ConnectUser(Account(), Access.Consumer, PersonalId, TenantKind.Personal));
+        var (factory, _, _, _) = CreateFactory(new ConnectUser(Account(), Access.Consumer, PersonalId, TenantKind.Personal));
 
         var principal = await factory.CreateAsync(UserId, Access.Consumer, PersonalId,
             [Scopes.OpenId], TestContext.Current.CancellationToken, startedAtUtc);
@@ -47,7 +76,7 @@ public sealed class PrincipalFactoryTests
     public async Task Access_token_contains_only_identity_and_the_selected_access(Access access, TenantKind kind)
     {
         var tenantId = access == Access.Consumer ? PersonalId : BusinessId;
-        var (factory, _, _) = CreateFactory(new ConnectUser(Account(), access, tenantId, kind));
+        var (factory, _, _, _) = CreateFactory(new ConnectUser(Account(), access, tenantId, kind));
 
         var principal = await factory.CreateAsync(UserId, access, tenantId,
             [Scopes.OpenId, Scopes.Profile, Scopes.Email, "api"], TestContext.Current.CancellationToken);
@@ -78,7 +107,7 @@ public sealed class PrincipalFactoryTests
     [Fact]
     public async Task Platform_access_has_no_tenant_and_refresh_revalidates_the_access()
     {
-        var (factory, connect, _) = CreateFactory(new ConnectUser(Account(), Access.Platform, null, null));
+        var (factory, connect, _, _) = CreateFactory(new ConnectUser(Account(), Access.Platform, null, null));
         var principal = await factory.CreateAsync(UserId, Access.Platform, null,
             [Scopes.OpenId], TestContext.Current.CancellationToken, browserSessionId: "browser-session");
 
@@ -102,7 +131,7 @@ public sealed class PrincipalFactoryTests
     [Fact]
     public async Task Platform_tokens_need_a_current_second_factor_session()
     {
-        var (factory, _, sessions) = CreateFactory(new ConnectUser(Account(), Access.Platform, null, null));
+        var (factory, _, sessions, _) = CreateFactory(new ConnectUser(Account(), Access.Platform, null, null));
         var ct = TestContext.Current.CancellationToken;
 
         // Sin la cookie de una sesión de Plataforma, o con una sin segundo factor vigente, no hay tokens (E9).
@@ -122,7 +151,7 @@ public sealed class PrincipalFactoryTests
     [Fact]
     public async Task Refresh_drops_stale_email_and_preserves_the_selected_business_tenant()
     {
-        var (factory, connect, _) = CreateFactory(new ConnectUser(Account(), Access.Business, BusinessId, TenantKind.Business));
+        var (factory, connect, _, _) = CreateFactory(new ConnectUser(Account(), Access.Business, BusinessId, TenantKind.Business));
         var principal = await factory.CreateAsync(UserId, Access.Business, BusinessId,
             [Scopes.OpenId, Scopes.Email], TestContext.Current.CancellationToken);
         Assert.NotNull(principal);
@@ -151,14 +180,27 @@ public sealed class PrincipalFactoryTests
         new(UserId, name, "es-AR", "America/Argentina/Buenos_Aires", UserStatus.Active, false,
             email is null ? null : Email.Create(email).Value, null);
 
-    private static (OpenIdPrincipalFactory Factory, ConnectProxy Connect, PlatformSessionProxy Sessions) CreateFactory(ConnectUser user)
+    private static (OpenIdPrincipalFactory Factory, ConnectProxy Connect, PlatformSessionProxy Sessions, SignInProxy SignIn) CreateFactory(ConnectUser user)
     {
         var service = DispatchProxy.Create<IConnectService, ConnectProxy>();
         var proxy = (ConnectProxy)(object)service;
         proxy.Response = Result.Success(user);
         var sessions = DispatchProxy.Create<IPlatformSessionService, PlatformSessionProxy>();
+        var signIn = DispatchProxy.Create<ISignInService, SignInProxy>();
         var scopes = DispatchProxy.Create<IOpenIddictScopeManager, ScopeProxy>();
-        return (new OpenIdPrincipalFactory(service, sessions, scopes), proxy, (PlatformSessionProxy)(object)sessions);
+        return (new OpenIdPrincipalFactory(service, sessions, signIn, scopes), proxy,
+            (PlatformSessionProxy)(object)sessions, (SignInProxy)(object)signIn);
+    }
+
+    public class SignInProxy : DispatchProxy
+    {
+        public string SecurityStamp { get; set; } = "stamp-1";
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
+        {
+            "GetSecurityStampAsync" => Task.FromResult(SecurityStamp),
+            _ => throw new NotSupportedException(targetMethod?.Name),
+        };
     }
 
     public class PlatformSessionProxy : DispatchProxy

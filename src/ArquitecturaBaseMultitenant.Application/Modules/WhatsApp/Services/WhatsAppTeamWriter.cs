@@ -44,10 +44,13 @@ internal sealed class WhatsAppTeamWriter(IWhatsAppTeamRepository teams, IPlatfor
 
     internal async Task<Result<WhatsAppTeamChange>> DeleteAsync(bool platform, Guid id, DeleteWhatsAppTeamRequest request, CancellationToken ct)
     {
+        if (platform) await platformTeams.LockAsync([id], ct);
+        else await teams.LockAsync([id], ct);
         WhatsAppTeamBase? team = platform ? await platformTeams.GetAsync(id, request.Version, ct) : await teams.GetAsync(id, request.Version, ct);
         if (team is null) return WhatsAppErrors.TeamNotFound;
         if (platform)
         {
+            await platformBots.LockAsync(ct);
             (await platformBots.GetAsync(null, ct))?.LeaveTeam(team.Id);
             foreach (var chat in await platformChats.ListByTeamAsync(team.Id, ct)) chat.LeaveTeam();
             platformTeams.Remove((PlatformWhatsAppTeam)team);

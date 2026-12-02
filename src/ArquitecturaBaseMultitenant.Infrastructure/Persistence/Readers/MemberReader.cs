@@ -8,6 +8,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 /// <summary>La consulta parte siempre de Members y une la identidad solo para ese miembro.</summary>
 internal sealed class MemberReader(ApplicationDbContext context, ITenantContext tenantContext) : IMemberReader
 {
+    public Task<Guid?> FindUserIdAsync(Guid memberId, CancellationToken cancellationToken)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Members.AsNoTracking()
+            .Where(member => member.TenantId == tenantId && member.Id == memberId)
+            .Select(member => member.UserId)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken)
     {
         var tenantId = tenantContext.RequiredTenantId;

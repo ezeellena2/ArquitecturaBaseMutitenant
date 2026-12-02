@@ -514,6 +514,133 @@ public sealed class CompaniesTests(ApiFactory factory)
             "Roles.RoleAssignment.CompanyRequired");
     }
 
+    [Fact]
+    public async Task Creating_company_waiting_on_member_removal_returns_inactive()
+    {
+        var targetMemberId = Guid.Empty;
+        var hold = new CommitHold(context => targetMemberId != Guid.Empty && context.ChangeTracker.Entries<Member>()
+            .Any(entry => entry.Entity.Id == targetMemberId && entry.Entity.Status == MemberStatus.Removed));
+        await using var host = factory.WithWebHostBuilder(hold.Install);
+        using var ownerClient = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var otherClient = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+
+        var owner = await AccountJourney.RegisterAsync(host, ownerClient, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Baja vs crear empresa", Ct);
+        await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct);
+
+        var other = await AccountJourney.RegisterAsync(host, otherClient, Ct);
+        targetMemberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, other.UserId, Ct);
+
+        using var createdRole = await AccountJourney.PostAsync(ownerClient, "/api/roles", new
+        {
+            name = "Gestiona empresas",
+            description = (string?)null,
+            scope = "Organization",
+            companyId = (Guid?)null,
+            permissions = new[] { Permissions.Companies.Manage },
+        }, Ct);
+        Assert.Equal(HttpStatusCode.Created, createdRole.StatusCode);
+        var roleId = await createdRole.Content.ReadFromJsonAsync<Guid>(Ct);
+
+        uint initialVersion;
+        using (var detail = await ownerClient.GetAsync($"/api/users/{targetMemberId:D}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+            using var detailJson = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(Ct));
+            initialVersion = detailJson.RootElement.GetProperty("version").GetUInt32();
+        }
+
+        using var assigned = await ownerClient.PutAsJsonAsync($"/api/users/{targetMemberId:D}", new
+        {
+            roleIds = new[] { roleId },
+            companies = Array.Empty<object>(),
+            version = initialVersion,
+        }, Ct);
+        var memberVersion = await SavedVersion.ReadAsync(assigned, Ct);
+        await AccountJourney.AuthorizeAsync(otherClient, "business", Ct);
+
+        var (removed, createdCompany) = await hold.RaceAsync(host.Services,
+            () => ownerClient.DeleteAsync($"/api/users/{targetMemberId:D}?version={memberVersion}", Ct),
+            () => AccountJourney.PostAsync(otherClient, "/api/companies", new
+            {
+                name = "Empresa tardía",
+                taxIdNumber = (string?)null,
+                timeZoneId = "America/Argentina/Buenos_Aires",
+            }, Ct),
+            Ct);
+
+        Assert.True(hold.SecondWaited, "El alta de empresa no esperó el lock de la persona durante su baja.");
+        using (var removeResponse = await removed) Assert.Equal(HttpStatusCode.NoContent, removeResponse.StatusCode);
+        using (var createResponse = await createdCompany)
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, createResponse.StatusCode);
+            using var problem = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(MemberErrors.InactiveCode, problem.RootElement.GetProperty("code").GetString());
+        }
+
+        using var list = await ownerClient.GetAsync("/api/companies/paged?search=tard&page=1&pageSize=10", Ct);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        using var listJson = JsonDocument.Parse(await list.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(0, listJson.RootElement.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Adding_company_member_waiting_on_member_removal_returns_member_inactive()
+    {
+        var targetMemberId = Guid.Empty;
+        var hold = new CommitHold(context => targetMemberId != Guid.Empty && context.ChangeTracker.Entries<Member>()
+            .Any(entry => entry.Entity.Id == targetMemberId && entry.Entity.Status == MemberStatus.Removed));
+        await using var host = factory.WithWebHostBuilder(hold.Install);
+        using var ownerClient = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var otherClient = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+
+        var owner = await AccountJourney.RegisterAsync(host, ownerClient, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Baja vs sumar empresa", Ct);
+        await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct);
+        var companyId = await OrganizationJourney.CreateCompanyAsync(ownerClient, "Norte Concurrente", Ct);
+
+        var other = await AccountJourney.RegisterAsync(host, otherClient, Ct);
+        targetMemberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, other.UserId, Ct);
+
+        uint memberVersion;
+        using (var detail = await ownerClient.GetAsync($"/api/users/{targetMemberId:D}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+            using var detailJson = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(Ct));
+            memberVersion = detailJson.RootElement.GetProperty("version").GetUInt32();
+        }
+
+        Guid companyAdminRoleId;
+        using (var companyRoles = await ownerClient.GetAsync("/api/roles/paged?scope=Company&page=1&pageSize=50", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, companyRoles.StatusCode);
+            using var rolesJson = JsonDocument.Parse(await companyRoles.Content.ReadAsStringAsync(Ct));
+            companyAdminRoleId = Assert.Single(rolesJson.RootElement.GetProperty("items").EnumerateArray(),
+                role => role.GetProperty("isSystemRole").GetBoolean()).GetProperty("id").GetGuid();
+        }
+
+        var (removed, added) = await hold.RaceAsync(host.Services,
+            () => ownerClient.DeleteAsync($"/api/users/{targetMemberId:D}?version={memberVersion}", Ct),
+            () => AccountJourney.PostAsync(ownerClient, $"/api/companies/{companyId:D}/members", new
+            {
+                memberId = targetMemberId,
+                roleIds = new[] { companyAdminRoleId },
+            }, Ct),
+            Ct);
+
+        Assert.True(hold.SecondWaited, "Sumar miembro a la empresa no esperó el lock de la persona durante su baja.");
+        using (var removeResponse = await removed) Assert.Equal(HttpStatusCode.NoContent, removeResponse.StatusCode);
+        using (var addResponse = await added)
+        {
+            Assert.Equal(HttpStatusCode.Conflict, addResponse.StatusCode);
+            using var problem = JsonDocument.Parse(await addResponse.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(CompanyMembershipErrors.MemberInactiveCode, problem.RootElement.GetProperty("code").GetString());
+        }
+
+        var currentMembers = await MembersAsync(ownerClient, $"/api/companies/{companyId:D}/members/paged?pageSize=50");
+        Assert.Single(currentMembers);
+    }
+
     private static async Task CreateRoleAsync(HttpClient client, string name, string scope, Guid? companyId)
     {
         using var created = await AccountJourney.PostAsync(client, "/api/roles", new

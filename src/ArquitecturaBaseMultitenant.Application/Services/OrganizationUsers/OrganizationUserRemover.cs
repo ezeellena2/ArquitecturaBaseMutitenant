@@ -23,11 +23,12 @@ internal sealed class OrganizationUserRemover(
 {
     internal async Task<Result> RemoveAsync(Guid memberId, uint version, CancellationToken ct)
     {
+        if (await memberReader.FindUserIdAsync(memberId, ct) is { } changingUserId)
+            await loginMethods.LockUserAsync(changingUserId, ct);
+        await members.LockAsync(memberId, ct);
         var member = await members.GetByIdAsync(memberId, version, ct);
         if (member is null) return MemberErrors.NotFound;
         if (member.Status == MemberStatus.Removed) return MemberErrors.InvalidTransition;
-        if (member.UserId is { } changingUserId)
-            await loginMethods.LockUserAsync(changingUserId, ct);
         var membershipWasActive = member.Status == MemberStatus.Active;
         var user = member.UserId is { } userId ? await memberReader.FindByUserIdAsync(userId, ct) : null;
         var snapshot = await assignments.GetSnapshotAsync(member.Id, ct);

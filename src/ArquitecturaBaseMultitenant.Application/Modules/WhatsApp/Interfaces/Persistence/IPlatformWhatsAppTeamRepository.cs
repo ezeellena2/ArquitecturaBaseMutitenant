@@ -5,6 +5,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 /// <summary>Los equipos de operadores de Plataforma. Exige la transacción del caso de uso.</summary>
 public interface IPlatformWhatsAppTeamRepository
 {
+    Task LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
     Task<IReadOnlyList<PlatformWhatsAppTeam>> ListAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
     Task<PlatformWhatsAppTeam?> GetAsync(Guid id, uint? expectedVersion, CancellationToken ct);
     void Add(PlatformWhatsAppTeam team);

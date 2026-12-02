@@ -20,8 +20,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// último caso sigue su recorrido sin mandar nada: el consentimiento, la vinculación y el pase a un equipo quedan igual.
 /// </summary>
 internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, WhatsAppBotResolver resolver, IWhatsAppChatRepository chats,
-    IWhatsAppChannelRepository channels, ITimeZoneService zones, IOutbox outbox, WhatsAppConversationLinkWriter links,
-    TimeProvider clock)
+    WhatsAppTeamGuard teamGuard, IWhatsAppChannelRepository channels, ITimeZoneService zones, IOutbox outbox,
+    WhatsAppConversationLinkWriter links, TimeProvider clock)
 {
     internal async Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer, bool newConversation,
         DateTime occurredAtUtc, bool isUnsubscribe, CancellationToken ct)
@@ -34,7 +34,8 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         var bot = await bots.GetAsync(channel.Id, null, ct) ?? await resolver.OrganizationAsync(channel.Id, ct);
         if (customer is null)
         {
-            if (newConversation && bot.EmployeesTeamId is { } team) chat.RouteToTeam(team);
+            if (newConversation && bot.EmployeesTeamId is { } team && await teamGuard.LockAndExistsAsync(platform: false, team, ct))
+                chat.RouteToTeam(team);
             return;
         }
         var turn = new Turn(channel, chat, await resolver.OrganizationCultureAsync(ct), window, nowUtc);
@@ -61,7 +62,10 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         if (chat.IsAttended) return;
         if (BotButtons.ParseOption(replyId) is { } optionId && bot.FindOption(optionId) is { } option)
         {
-            if (option.Action == WhatsAppBotAction.Team) chat.RouteToTeam(option.TeamId!.Value);
+            if (option.Action == WhatsAppBotAction.Team && option.TeamId is { } teamId)
+            {
+                if (await teamGuard.LockAndExistsAsync(platform: false, teamId, ct)) chat.RouteToTeam(teamId);
+            }
             else await SendAsync(turn, option.Reply!, ct);
             await FinishAsync(turn, bot, customer, context, ct);
             return;

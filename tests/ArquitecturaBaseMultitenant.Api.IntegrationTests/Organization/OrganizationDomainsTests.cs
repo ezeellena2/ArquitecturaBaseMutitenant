@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Dns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -232,6 +233,70 @@ public sealed class OrganizationDomainsTests(ApiFactory factory)
         using var ownerListAfterAttempt = await ownerClient.GetAsync("/api/organization/settings/domains", Ct);
         using var ownerListAfterAttemptJson = JsonDocument.Parse(await ownerListAfterAttempt.Content.ReadAsStringAsync(Ct));
         Assert.Single(ownerListAfterAttemptJson.RootElement.EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Domain_txt_verification_and_email_verification_serialize_on_domain_lock_and_link_method(bool holdDomainFirst)
+    {
+        var dns = new FakeDnsTxtLookup();
+        var domain = $"race-link-{Guid.NewGuid():N}.example";
+        var hold = new CommitHold(context => holdDomainFirst
+            ? context.ChangeTracker.Entries<TenantDomain>().Any(entry =>
+                entry.Entity.Domain == domain && entry.Entity.Status == TenantDomainStatus.Verified)
+            : context.ChangeTracker.Entries<LoginMethod>().Any(entry =>
+                entry.Entity.Value.EndsWith("@" + domain, StringComparison.Ordinal) && entry.Entity.VerifiedAtUtc != null));
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            hold.Install(builder);
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IDnsTxtLookup>();
+                services.AddSingleton<IDnsTxtLookup>(dns);
+            });
+        });
+
+        using var ownerClient = host.CreateClient(new WebApplicationFactoryClientOptions
+        { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, ownerClient, Ct);
+        var tenantId = await CreateOrganizationAsync(owner.UserId);
+        await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct);
+
+        using var registered = await AccountJourney.PostAsync(ownerClient, "/api/organization/settings/domains",
+            new { domain }, Ct);
+        Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
+        using var registeredJson = JsonDocument.Parse(await registered.Content.ReadAsStringAsync(Ct));
+        var domainId = registeredJson.RootElement.GetProperty("id").GetGuid();
+        var txtValue = registeredJson.RootElement.GetProperty("txtRecordValue").GetString()!;
+        dns.Set(domain, txtValue);
+
+        using var colleagueClient = host.CreateClient(new WebApplicationFactoryClientOptions
+        { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var colleague = await AccountJourney.RegisterAsync(host, colleagueClient, Ct);
+        var email = Email.Create($"employee@{domain}").Value;
+        using var addedMethod = await AccountJourney.PostAsync(colleagueClient, "/api/me/login-methods",
+            new { email = email.Value }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, addedMethod.StatusCode);
+        using var addedMethodJson = JsonDocument.Parse(await addedMethod.Content.ReadAsStringAsync(Ct));
+        var methodId = addedMethodJson.RootElement.GetProperty("methodId").GetGuid();
+        var code = await PickupCodeReader.ReadAsync(host.Services, email.Value, Ct);
+
+        Task<HttpResponseMessage> VerifyDomainAsync() => AccountJourney.PostAsync(ownerClient,
+            $"/api/organization/settings/domains/{domainId:D}/verify", new { }, Ct);
+        Task<HttpResponseMessage> VerifyEmailAsync() => AccountJourney.PostAsync(colleagueClient,
+            $"/api/me/login-methods/{methodId:D}/verify", new { code }, Ct);
+
+        var (firstTask, secondTask) = holdDomainFirst
+            ? await hold.RaceAsync(host.Services, VerifyDomainAsync, VerifyEmailAsync, Ct)
+            : await hold.RaceAsync(host.Services, VerifyEmailAsync, VerifyDomainAsync, Ct);
+        using var first = await firstTask;
+        using var second = await secondTask;
+
+        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, second.StatusCode);
+        Assert.True(hold.SecondWaited, "El segundo actor debe esperar el lock del dominio antes de decidir si lo vincula.");
+        await AssertManagedEmailAsync(colleague.UserId, email, tenantId, tenantId);
     }
 
     private async Task<Guid> CreateOrganizationAsync(Guid ownerId)

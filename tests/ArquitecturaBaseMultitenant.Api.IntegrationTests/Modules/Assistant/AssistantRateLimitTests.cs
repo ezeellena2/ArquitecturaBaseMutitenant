@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Api.RateLimiting;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using Microsoft.AspNetCore.TestHost;
@@ -65,10 +67,10 @@ public sealed class AssistantRateLimitTests(ApiFactory factory) : IClassFixture<
     [InlineData("api/me/assistant/conversations", RateLimitProfile.AssistantConversation)]
     [InlineData("api/organization/assistant/conversations/{id:guid}/messages", RateLimitProfile.AssistantConversation)]
     [InlineData("api/platform/assistant/conversations", RateLimitProfile.AssistantConversation)]
-    [InlineData("api/me/assistant/conversations/{id:guid}/attachments", RateLimitProfile.AssistantConversation)]
-    [InlineData("api/organization/assistant/conversations/{id:guid}/attachments", RateLimitProfile.AssistantConversation)]
-    [InlineData("api/platform/assistant/conversations/{id:guid}/attachments", RateLimitProfile.AssistantConversation)]
-    public void Assistant_routes_declare_their_profile(string pattern, RateLimitProfile profile)
+    [InlineData("api/me/assistant/conversations/{id:guid}/attachments", null)]
+    [InlineData("api/organization/assistant/conversations/{id:guid}/attachments", null)]
+    [InlineData("api/platform/assistant/conversations/{id:guid}/attachments", null)]
+    public void Assistant_routes_declare_their_profile(string pattern, RateLimitProfile? profile)
     {
         var endpoint = Assert.Single(factory.Services.GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>()
             .Endpoints.OfType<Microsoft.AspNetCore.Routing.RouteEndpoint>(), candidate => candidate.RoutePattern.RawText == pattern
@@ -78,46 +80,49 @@ public sealed class AssistantRateLimitTests(ApiFactory factory) : IClassFixture<
     }
 
     [Fact]
-    public async Task Uploading_attachments_over_the_conversation_quota_returns_429_rate_limit_exceeded()
+    public async Task Uploading_attachments_does_not_spend_the_conversation_quota()
     {
-        await using var host = factory.WithWebHostBuilder(builder =>
-            builder.UseSetting("Cache:Environment", "au-" + Guid.NewGuid().ToString("N")[..20]));
-        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        var account = await AccountJourney.RegisterAsync(host, client, Ct);
-        await PlatformOperators.GrantAsync(host.Services, account.UserId, PlatformOperators.All, Ct);
-        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
-        await AssistantExecutionActorTests.AcceptNoticeAsync(client, "/api/platform/assistant/notice");
+        await using var session = await AssistantTurnTestSession.CreateAsync("business");
+        await TestRateLimits.SetAsync(session.Host.Services,
+            TestRateLimits.Unlimited with { AssistantConversation = PlatformRateLimits.Initial.AssistantConversation }, Ct);
 
-        Guid conversationId;
-        uint version;
-        using (var created = await AccountJourney.PostAsync(client, "/api/platform/assistant/conversations", new { }, Ct))
+        var conversation = await session.ConversationAsync();
+        var attachmentIds = new List<Guid>(AssistantTechnicalLimits.MaxUnboundAttachmentsPerConversation);
+        for (var index = 0; index < AssistantTechnicalLimits.MaxUnboundAttachmentsPerConversation; index++)
         {
-            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-            using var body = JsonDocument.Parse(await created.Content.ReadAsStringAsync(Ct));
-            conversationId = body.RootElement.GetProperty("id").GetGuid();
-            version = body.RootElement.GetProperty("version").GetUInt32();
+            using var uploaded = await AssistantAttachmentsTests.UploadAsync(session.Client, conversation.Id,
+                conversation.Version, Guid.NewGuid(), AssistantAttachmentsTests.Png, "image/png", root: session.Path);
+            Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+            var summary = JsonSerializer.Deserialize<AssistantAttachmentSummaryResponse>(
+                await uploaded.Content.ReadAsStringAsync(Ct), AssistantTurnTestSession.Json)!;
+            attachmentIds.Add(summary.Id);
         }
 
-        try
+        session.Provider.Release();
+        var sendBody = JsonSerializer.Serialize(new
         {
-            // Crear la conversación ya consumió 1 pedido de AssistantConversation; con tope 2 entra una subida y la segunda da 429.
-            await TestRateLimits.SetAsync(host.Services, TestRateLimits.Unlimited with { AssistantConversation = new(2, 60) }, Ct);
-
-            using var first = await AssistantAttachmentsTests.UploadAsync(client, conversationId, version, Guid.NewGuid(),
-                AssistantAttachmentsTests.Png, "image/png", root: "/api/platform/assistant");
-            Assert.Equal(HttpStatusCode.Created, first.StatusCode);
-
-            using var limited = await AssistantAttachmentsTests.UploadAsync(client, conversationId, version, Guid.NewGuid(),
-                AssistantAttachmentsTests.Png, "image/png", root: "/api/platform/assistant");
-            Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-            using var problem = JsonDocument.Parse(await limited.Content.ReadAsStringAsync(Ct));
-            Assert.Equal(RateLimitErrors.ExceededCode, problem.RootElement.GetProperty("code").GetString());
-            Assert.InRange(problem.RootElement.GetProperty("retryAfter").GetInt32(), 1, 60);
-            Assert.True(limited.Headers.Contains("Retry-After"));
+            text = "Revisá los cinco adjuntos.",
+            attachmentIds,
+            conversationVersion = conversation.Version,
+        });
+        using (var sendRequest = AssistantTurnTestSession.Request(HttpMethod.Post,
+                   session.Path + $"/conversations/{conversation.Id:D}/messages", sendBody, Guid.NewGuid()))
+        using (var sendResponse = await session.OpenStreamAsync(sendRequest, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, sendResponse.StatusCode);
+            using var stream = await AssistantSseTestReader.OpenAsync(sendResponse, Ct);
+            AssistantSseTestReader.Frame frame;
+            do frame = await stream.NextAsync(Ct); while (frame.Event is not ("done" or "error"));
+            Assert.True(frame.Event == "done", frame.Data.ToString());
         }
-        finally
+
+        var updated = await session.HistoryAsync(conversation.Id, Ct);
+        Assert.NotNull(updated);
+        for (var index = 0; index < AssistantTechnicalLimits.MaxUnboundAttachmentsPerConversation; index++)
         {
-            await TestRateLimits.SetAsync(factory.Services, TestRateLimits.Unlimited, Ct);
+            using var retried = await AssistantAttachmentsTests.UploadAsync(session.Client, conversation.Id,
+                updated.Conversation.Version, Guid.NewGuid(), AssistantAttachmentsTests.Png, "image/png", root: session.Path);
+            Assert.Equal(HttpStatusCode.Created, retried.StatusCode);
         }
     }
 

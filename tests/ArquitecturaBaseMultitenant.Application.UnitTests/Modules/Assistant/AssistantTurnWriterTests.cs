@@ -52,6 +52,22 @@ public sealed class AssistantTurnWriterTests
         Assert.Equal(3, snapshot.Result.Usage.RemainingMessages);
     }
 
+    [Theory]
+    [InlineData(Access.Consumer, true)]
+    [InlineData(Access.Business, false)]
+    public async Task Complete_hides_monthly_used_cost_for_consumer_access(Access access, bool expectNullMonthlyUsed)
+    {
+        var fixture = new Fixture(AssistantKeyFunding.PlatformKey, access, budgetMonthId: Guid.CreateVersion7(), committedCost: 12.34m);
+
+        var completed = await fixture.Writer.CompleteAsync(fixture.Turn.Id, fixture.Lease, "Complete", null, Ct);
+
+        Assert.True(completed.IsSuccess, completed.IsFailure ? completed.Error.Code : null);
+        Assert.NotNull(fixture.Turns.SavedSnapshotJson);
+        var snapshot = AssistantTurnJson.Restore<AssistantTurnSnapshot>(fixture.Turns.SavedSnapshotJson);
+        if (expectNullMonthlyUsed) Assert.Null(snapshot.Result.Usage.MonthlyUsedCost);
+        else Assert.Equal(12.34m, snapshot.Result.Usage.MonthlyUsedCost?.Amount);
+    }
+
     private sealed class Fixture
     {
         private static readonly DateTime NowUtc = new(2026, 11, 28, 15, 0, 0, DateTimeKind.Utc);
@@ -63,11 +79,12 @@ public sealed class AssistantTurnWriterTests
         public StubTurnRepository Turns { get; }
         public AssistantTurnWriter Writer { get; }
 
-        public Fixture(AssistantKeyFunding funding)
+        public Fixture(AssistantKeyFunding funding, Access access = Access.Business, Guid? budgetMonthId = null, decimal committedCost = 0m)
         {
+            var kind = access == Access.Consumer ? TenantKind.Personal : TenantKind.Business;
             var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc));
-            var actor = new StubActor(Owner, Access.Business, TenantId, TenantKind.Business);
-            var conversation = AssistantConversation.Create(Owner, Access.Business, NowUtc);
+            var actor = new StubActor(Owner, access, TenantId, kind);
+            var conversation = AssistantConversation.Create(Owner, access, NowUtc);
             Turn = AssistantTurn.Create(conversation.Id, NowUtc);
             var userMessageId = Guid.CreateVersion7();
             var assistantMessageId = Guid.CreateVersion7();
@@ -75,7 +92,7 @@ public sealed class AssistantTurnWriterTests
             Turn.Bind(userMessageId, assistantMessageId, bindingId);
 
             var modelId = Guid.CreateVersion7();
-            var work = AssistantTurnWork.Create(Turn.Id, Owner, Access.Business, TenantId, TenantKind.Business,
+            var work = AssistantTurnWork.Create(Turn.Id, Owner, access, TenantId, kind,
                 "es-AR", "America/Argentina/Buenos_Aires", NowUtc.AddMinutes(-10), modelId, "fixture-model", "Low",
                 funding, NowUtc.AddMinutes(-1), NowUtc.AddMinutes(5));
             Assert.True(work.Claim(Lease, NowUtc, TimeSpan.FromSeconds(45)));
@@ -84,12 +101,13 @@ public sealed class AssistantTurnWriterTests
             var price = AssistantPriceSnapshot.Create(modelId, "fixture-model", "r1",
                 new(1m, usd), new(2m, usd), new(1m, usd), new(1m, usd), new(0.1m, usd), null, null, null, null, null, null);
             var day = DateOnly.FromDateTime(NowUtc);
-            var binding = new AssistantFinancialBinding(Owner, Access.Business, TenantId);
+            var binding = new AssistantFinancialBinding(Owner, access, TenantId);
             var operation = AssistantFinancialOperation.Create(Turn.Id, binding, funding, day, dailyLimit: 10,
-                budgetMonthId: null, budget: null, reservation: new(0.01m, usd), price: price, titlePrice: null, nowUtc: NowUtc);
+                budgetMonthId: budgetMonthId, budget: budgetMonthId is null ? null : new(50m, usd),
+                reservation: new(0.01m, usd), price: price, titlePrice: null, nowUtc: NowUtc);
             operation.MarkInvoked();
 
-            var platformQuota = AssistantPlatformKeyDailyQuota.Create(Owner, TenantId, day);
+            var platformQuota = AssistantPlatformKeyDailyQuota.Create(Owner, access == Access.Business ? TenantId : null, day);
             var ownQuota = AssistantOwnKeyDailyQuota.Create(Owner, day);
             for (var index = 0; index < 6; index++)
             {
@@ -101,12 +119,12 @@ public sealed class AssistantTurnWriterTests
             platformQuota.Reserve();
             ownQuota.Reserve();
 
-            Finance = new CountingFinanceRepository(operation, platformQuota, ownQuota);
+            Finance = new CountingFinanceRepository(operation, platformQuota, ownQuota, committedCost);
             Turns = new StubTurnRepository(Turn, work, conversation, NowUtc);
             var durable = new StubDurableRepository(bindingId, conversation.Id, NowUtc);
             var identities = new StubIdentityReader(Owner);
             var session = new AssistantSessionPolicy(actor, actor, new StubUserRepository(Owner),
-                new StubUserTenantAccessReader(TenantId), new StubTenantReader(TenantId), new StubLegalService(), identities);
+                new StubUserTenantAccessReader(TenantId, kind), new StubTenantReader(TenantId, kind), new StubLegalService(), identities);
             var features = new StubFeatureService();
             var noticeReader = new StubNoticeReader();
             var permissions = new StubPermissionService(TenantId);
@@ -127,7 +145,8 @@ public sealed class AssistantTurnWriterTests
     private sealed class CountingFinanceRepository(
         AssistantFinancialOperation operation,
         AssistantPlatformKeyDailyQuota platformQuota,
-        AssistantOwnKeyDailyQuota ownQuota) : IAssistantFinanceRepository
+        AssistantOwnKeyDailyQuota ownQuota,
+        decimal committedCost = 0m) : IAssistantFinanceRepository
     {
         public int PlatformQuotaReads { get; private set; }
         public int OwnQuotaReads { get; private set; }
@@ -149,7 +168,7 @@ public sealed class AssistantTurnWriterTests
         public Task<AssistantBudgetMonth?> GetLatestPersonalMonthAsync(DateTime nowUtc, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
         public Task<AssistantBudgetMonth?> GetMonthAsync(Guid monthId, CancellationToken ct) => Task.FromResult<AssistantBudgetMonth?>(null);
         public Task<decimal> GetCommittedAndReservedAmountAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct) => Task.FromResult(0m);
-        public Task<decimal> GetCommittedCostAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct) => Task.FromResult(0m);
+        public Task<decimal> GetCommittedCostAsync(Guid monthId, AssistantKeyFunding funding, CancellationToken ct) => Task.FromResult(committedCost);
         public Task<IReadOnlyList<AssistantFinancialCall>> ListCallsAsync(Guid operationId, CancellationToken ct) => Task.FromResult<IReadOnlyList<AssistantFinancialCall>>([]);
         public void Add(AssistantFinancialOperation value) { }
         public void Add(AssistantPlatformKeyDailyQuota quota) { }
@@ -244,16 +263,16 @@ public sealed class AssistantTurnWriterTests
         public Task RememberBusinessTenantAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private sealed class StubUserTenantAccessReader(Guid tenantId) : IUserTenantAccessReader
+    private sealed class StubUserTenantAccessReader(Guid tenantId, TenantKind kind) : IUserTenantAccessReader
     {
         public Task<IReadOnlyList<UserTenantAccessRow>> ListForUserAsync(Guid userId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<UserTenantAccessRow>>([new(tenantId, TenantKind.Business, "Acme", "acme", TenantStatus.Active, MemberStatus.Active, null)]);
+            Task.FromResult<IReadOnlyList<UserTenantAccessRow>>([new(tenantId, kind, "Acme", "acme", TenantStatus.Active, MemberStatus.Active, null)]);
     }
 
-    private sealed class StubTenantReader(Guid tenantId) : ITenantReader
+    private sealed class StubTenantReader(Guid tenantId, TenantKind kind) : ITenantReader
     {
         public Task<TenantRow?> FindByIdAsync(Guid id, CancellationToken cancellationToken) =>
-            Task.FromResult<TenantRow?>(id == tenantId ? new(tenantId, TenantKind.Business, TenantStatus.Active, "Acme", "acme") : null);
+            Task.FromResult<TenantRow?>(id == tenantId ? new(tenantId, kind, TenantStatus.Active, "Acme", "acme") : null);
         public Task<IReadOnlyList<TenantRow>> ListActiveBusinessesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<TenantRow>> ListBusinessesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }

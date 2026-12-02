@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Claims;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
@@ -18,13 +19,14 @@ namespace ArquitecturaBaseMultitenant.Api.Authentication;
 /// sesión de Plataforma vigente del navegador o del token, la evidencia del segundo factor, y la lleva en un claim.
 /// </summary>
 public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSessionService platformSessions,
-    IOpenIddictScopeManager scopeManager)
+    ISignInService signIn, IOpenIddictScopeManager scopeManager)
 {
     public async Task<ClaimsPrincipal?> CreateAsync(Guid userId, Access access, Guid? requestedTenantId,
         ImmutableArray<string> scopes, CancellationToken cancellationToken, DateTime? sessionStartedAtUtc = null,
-        string? browserSessionId = null)
+        string? browserSessionId = null, string? securityStamp = null)
     {
         Guid? platformSessionId = null;
+        string? activeSecurityStamp = null;
         if (access == Access.Platform)
         {
             if (string.IsNullOrEmpty(browserSessionId)) return null;
@@ -32,14 +34,20 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
             if (session.IsFailure) return null;
             platformSessionId = session.Value;
         }
+        else
+        {
+            activeSecurityStamp = string.IsNullOrEmpty(securityStamp)
+                ? await signIn.GetSecurityStampAsync(userId, cancellationToken)
+                : securityStamp;
+        }
 
         return await BuildAsync(userId, access, requestedTenantId, scopes, sessionStartedAtUtc, platformSessionId,
-            cancellationToken);
+            activeSecurityStamp, cancellationToken);
     }
 
     private async Task<ClaimsPrincipal?> BuildAsync(Guid userId, Access access, Guid? requestedTenantId,
         ImmutableArray<string> scopes, DateTime? sessionStartedAtUtc, Guid? platformSessionId,
-        CancellationToken cancellationToken)
+        string? securityStamp, CancellationToken cancellationToken)
     {
         var selected = await service.GetActiveUserAsync(userId, access, requestedTenantId, cancellationToken);
         if (selected.IsFailure || !IsConsistent(selected.Value, userId, access))
@@ -53,6 +61,8 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
         identity.SetClaim(BrowserSessionKeys.StartedAtUtc,
             sessionStartedAtUtc is { } startedAtUtc ? BrowserSessionKeys.FormatStartedAtUtc(startedAtUtc) : null);
         identity.SetClaim(BrowserSessionKeys.PlatformSessionId, platformSessionId?.ToString("D", CultureInfo.InvariantCulture));
+        if (!string.IsNullOrEmpty(securityStamp))
+            identity.SetClaim(BrowserSessionKeys.SecurityStamp, securityStamp);
         identity.SetScopes(scopes);
         var resources = new List<string>();
         await foreach (var resource in scopeManager.ListResourcesAsync(scopes, cancellationToken))
@@ -89,6 +99,7 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
         }
 
         Guid? platformSessionId = null;
+        string? securityStamp = null;
         if (access == Access.Platform)
         {
             // E9: el refresh conserva la sesión del segundo factor sólo mientras siga vigente con el mismo sello.
@@ -97,10 +108,22 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
                 return null;
             platformSessionId = sessionId;
         }
+        else
+        {
+            securityStamp = stored.GetClaim(BrowserSessionKeys.SecurityStamp);
+            if (string.IsNullOrEmpty(securityStamp))
+                return null;
+        }
 
-        return await BuildAsync(userId, access, tenantId, stored.GetScopes(),
+        var principal = await BuildAsync(userId, access, tenantId, stored.GetScopes(),
             BrowserSessionKeys.ReadStartedAtUtc(stored.GetClaim(BrowserSessionKeys.StartedAtUtc)), platformSessionId,
-            cancellationToken);
+            securityStamp, cancellationToken);
+        if (principal is null || access == Access.Platform)
+            return principal;
+
+        return string.Equals(securityStamp, await signIn.GetSecurityStampAsync(userId, cancellationToken), StringComparison.Ordinal)
+            ? principal
+            : null;
     }
 
     private static bool IsConsistent(ConnectUser user, Guid userId, Access access) =>

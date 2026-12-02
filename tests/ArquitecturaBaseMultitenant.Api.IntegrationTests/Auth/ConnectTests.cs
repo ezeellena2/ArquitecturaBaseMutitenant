@@ -291,6 +291,118 @@ public sealed class ConnectTests(ApiFactory factory)
         if (carried) Assert.Equal(returnTo, resumed["returnTo"].ToString());
     }
 
+    [Fact]
+    public async Task Authorize_concurrent_with_session_revocation_creates_no_authorization_and_clears_cookie()
+    {
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<Domain.Auditing.SecurityEvent>()
+            .Any(entry => entry.Entity.Type == Domain.Auditing.SecurityEventType.AccountSessionsRevoked));
+        await using var host = factory.WithWebHostBuilder(hold.Install);
+        using var platform = host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+        });
+        var operatorAccount = await AccountJourney.RegisterAsync(host, platform, Ct);
+        await PlatformOperators.GrantAsync(host.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
+
+        using var person = host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+        });
+        var account = await AccountJourney.RegisterAsync(host, person, Ct);
+
+        var (revokedTask, authorizeTask) = await hold.RaceAsync<HttpResponseMessage>(host.Services,
+            () => PlatformJourney.PostAsync(platform, $"/api/platform/accounts/{account.UserId:D}/revoke-sessions",
+                new { reason = "Cierre concurrente" }, Ct),
+            () => person.GetAsync(AuthorizePath("consumer"), Ct), Ct);
+        using var revoked = await revokedTask;
+        using var authorize = await authorizeTask;
+
+        Assert.Equal(HttpStatusCode.NoContent, revoked.StatusCode);
+        Assert.True(hold.SecondWaited, "El segundo pedido de authorize debe esperar el lock de la cuenta que cierra sesiones.");
+        Assert.Equal(HttpStatusCode.Redirect, authorize.StatusCode);
+        var location = authorize.Headers.Location?.OriginalString;
+        Assert.NotNull(location);
+        Assert.StartsWith("/login?returnUrl=", location, StringComparison.Ordinal);
+        Assert.DoesNotContain("code=", location, StringComparison.Ordinal);
+        var setCookies = authorize.Headers.TryGetValues("Set-Cookie", out var values) ? values : [];
+        Assert.Contains(setCookies, value => value.StartsWith(".AspNetCore.Identity.Application=;", StringComparison.Ordinal));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var authorizations = scope.ServiceProvider.GetRequiredService<OpenIddict.Abstractions.IOpenIddictAuthorizationManager>();
+        var validCount = 0;
+        await foreach (var item in authorizations.FindBySubjectAsync(account.UserId.ToString("D"), Ct))
+        {
+            if (await authorizations.HasStatusAsync(item, OpenIddict.Abstractions.OpenIddictConstants.Statuses.Valid, Ct))
+                validCount++;
+        }
+        Assert.Equal(0, validCount);
+    }
+
+    [Fact]
+    public async Task Authorize_concurrent_with_organization_suspension_creates_no_authorization()
+    {
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<Domain.Auditing.SecurityEvent>()
+            .Any(entry => entry.Entity.Type == Domain.Auditing.SecurityEventType.OrganizationSuspended));
+        await using var host = factory.WithWebHostBuilder(hold.Install);
+        using var platform = host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+        });
+        var operatorAccount = await AccountJourney.RegisterAsync(host, platform, Ct);
+        await PlatformOperators.GrantAsync(host.Services, operatorAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
+
+        using var owner = host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+        });
+        var account = await AccountJourney.RegisterAsync(host, owner, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, account, "Suspend Concurrent " + Guid.NewGuid().ToString("N"), Ct);
+
+        uint tenantVersion;
+        await using (var versionScope = host.Services.CreateAsyncScope())
+        {
+            tenantVersion = await versionScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Tenants
+                .Where(row => row.Id == tenantId).Select(row => row.Version).SingleAsync(Ct);
+        }
+
+        var (suspendedTask, authorizeTask) = await hold.RaceAsync<HttpResponseMessage>(host.Services,
+            () => PlatformJourney.PostAsync(platform, $"/api/platform/tenants/{tenantId:D}/suspend",
+                new { version = tenantVersion, reason = "Suspensión concurrente" }, Ct),
+            () => owner.GetAsync(AuthorizePath("business"), Ct), Ct);
+        using var suspended = await suspendedTask;
+        using var authorize = await authorizeTask;
+
+        Assert.Equal(HttpStatusCode.OK, suspended.StatusCode);
+        Assert.True(hold.SecondWaited, "El segundo pedido de authorize debe esperar el lock de la organización que se suspende.");
+        Assert.Equal(HttpStatusCode.Redirect, authorize.StatusCode);
+        var parameters = QueryHelpers.ParseQuery(authorize.Headers.Location!.Query);
+        Assert.Equal("access_denied", parameters["error"].ToString());
+        Assert.Equal(TenantErrors.SuspendedCode, parameters["error_description"].ToString());
+        Assert.False(parameters.ContainsKey("code"));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var authorizations = scope.ServiceProvider.GetRequiredService<OpenIddict.Abstractions.IOpenIddictAuthorizationManager>();
+        var businessValidCount = 0;
+        await foreach (var item in authorizations.FindBySubjectAsync(account.UserId.ToString("D"), Ct))
+        {
+            if (!await authorizations.HasStatusAsync(item, OpenIddict.Abstractions.OpenIddictConstants.Statuses.Valid, Ct))
+                continue;
+            var properties = await authorizations.GetPropertiesAsync(item, Ct);
+            if (properties.TryGetValue("tenant_id", out var tenantProp)
+                && string.Equals(tenantProp.GetString(), tenantId.ToString("D"), StringComparison.OrdinalIgnoreCase))
+            {
+                businessValidCount++;
+            }
+        }
+        Assert.Equal(0, businessValidCount);
+    }
+
     private static string AuthorizePath(string access) =>
         "/connect/authorize?client_id=web&response_type=code" +
         "&redirect_uri=https%3A%2F%2Flocalhost%3A5174%2Fauth%2Fcallback" +
