@@ -20,6 +20,13 @@ internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactor
     TimeProvider clock, ILogger<WhatsAppMessageRetentionWorker> logger) : PeriodicWorker(Period, clock, logger)
 {
     private static readonly TimeSpan Period = TimeSpan.FromDays(1);
+    /// <summary>Los trabajos globales que vacían lo vencido lote por lote, después de purgar los mensajes.</summary>
+    private static readonly Func<IWhatsAppMessageRetentionService, CancellationToken, Task<Result<int>>>[] Drains =
+    [
+        (retention, token) => retention.ClearExpiredTextsAsync(token),
+        (retention, token) => retention.PurgeExpiredQuotaIpsAsync(token),
+        (retention, token) => retention.ClearExpiredPlatformChatsAsync(token),
+    ];
     private readonly ExclusiveCycle _cycle = new(slots, "whatsapp-message-retention", 0x5741_4D53_4752_4554UL, Period, clock);
 
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -28,22 +35,31 @@ internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactor
         await _cycle.ReleaseAsync();
     }
 
-    internal Task<bool> RunCycleAsync(CancellationToken ct) => _cycle.TryRunAsync(RunOnceAsync, ct);
+    internal Task<bool> RunCycleAsync(CancellationToken ct) => _cycle.TryRunAsync(async token => (await RunAsync(token)).Completed, ct);
 
-    internal async Task<int> RunOnceAsync(CancellationToken ct)
+    internal async Task<int> RunOnceAsync(CancellationToken ct) => (await RunAsync(ct)).Cleared;
+
+    /// <summary>
+    /// La vuelta. No terminó si un lote global devolvió una falla: el ciclo se suelta y otra copia la retoma ese día. Lo retenido a
+    /// propósito (una organización que falla, filas tomadas por otra transacción) no la deja sin terminar.
+    /// </summary>
+    private async Task<(int Cleared, bool Completed)> RunAsync(CancellationToken ct)
     {
-        var total = await PurgeMessagesAsync(ct);
-        total += await DrainAsync((retention, token) => retention.ClearExpiredTextsAsync(token), ct);
-        total += await DrainAsync((retention, token) => retention.PurgeExpiredQuotaIpsAsync(token), ct);
-        total += await DrainAsync((retention, token) => retention.ClearExpiredPlatformChatsAsync(token), ct);
+        var (total, completed) = await PurgeMessagesAsync(ct);
+        foreach (var drain in Drains)
+        {
+            var (cleared, drained) = await DrainAsync(drain, ct);
+            total += cleared;
+            completed &= drained;
+        }
         var organizations = 0;
         await runner.RunBusinessesAsync(async (services, token) => organizations += await PurgeOrganizationAsync(services, token), ct);
         total += organizations;
         if (total != 0) LogCleared(Logger, total);
-        return total;
+        return (total, completed);
     }
 
-    private async Task<int> PurgeMessagesAsync(CancellationToken ct)
+    private async Task<(int Total, bool Completed)> PurgeMessagesAsync(CancellationToken ct)
     {
         var total = 0;
         var failedOrganizations = new HashSet<Guid>();
@@ -55,7 +71,7 @@ internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactor
             {
                 var result = await planScope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>()
                     .PlanExpiredMessagesAsync(retained, ct);
-                if (result.IsFailure) { LogFailed(Logger, result.Error.Code); break; }
+                if (result.IsFailure) { LogFailed(Logger, result.Error.Code); return (total, false); }
                 plan = result.Value;
             }
             if (plan.MessageIds.Count == 0) break;
@@ -71,27 +87,30 @@ internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactor
             await using var purgeScope = scopes.CreateAsyncScope();
             var purged = await purgeScope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>()
                 .PurgeExpiredMessagesAsync(purgeable, ct);
-            if (purged.IsFailure) { LogFailed(Logger, purged.Error.Code); break; }
+            if (purged.IsFailure) { LogFailed(Logger, purged.Error.Code); return (total, false); }
             total += purged.Value.Count;
             // Las que otra transacción tiene tomadas (SKIP LOCKED) quedan para la vuelta siguiente; el plan sigue sin ellas.
             retained.UnionWith(purgeable.Except(purged.Value));
         }
-        return total;
+        return (total, true);
     }
 
-    /// <summary>Un trabajo de la retención, lote por lote y cada uno en su scope, hasta que no queda nada vencido o un lote falla.</summary>
-    private async Task<int> DrainAsync(Func<IWhatsAppMessageRetentionService, CancellationToken, Task<Result<int>>> batch,
+    /// <summary>
+    /// Un trabajo de la retención, lote por lote y cada uno en su scope, hasta que no queda nada vencido (terminó) o un lote falla.
+    /// </summary>
+    private async Task<(int Total, bool Completed)> DrainAsync(Func<IWhatsAppMessageRetentionService, CancellationToken, Task<Result<int>>> batch,
         CancellationToken ct)
     {
         var total = 0;
         while (!ct.IsCancellationRequested)
         {
             await using var scope = scopes.CreateAsyncScope();
-            var cleared = await BatchAsync(batch(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>(), ct));
-            if (cleared is not > 0) break;
-            total += cleared.Value;
+            if (await BatchAsync(batch(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>(), ct)) is not { } cleared)
+                return (total, false);
+            if (cleared == 0) break;
+            total += cleared;
         }
-        return total;
+        return (total, true);
     }
 
     private async Task<bool> TryConsolidateAsync(WhatsAppExpiredOrganizationMessages organization, CancellationToken ct)
