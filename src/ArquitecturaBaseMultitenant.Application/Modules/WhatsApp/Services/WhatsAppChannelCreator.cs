@@ -134,7 +134,12 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
         if (prepared.IsFailure) return prepared.Error;
         input = prepared.Value;
         var started = await graph.StartSignupAsync(input, async (ids, token) =>
-            (IReadOnlySet<string>)new HashSet<string>(await reader.ListActivePhoneIdsAsync(ids, token), StringComparer.Ordinal), ct);
+        {
+            // El número que se reconecta sigue activo (por ejemplo, en ReconnectRequired), pero es el que se elige: no se ofrece como ocupado.
+            var connected = new HashSet<string>(await reader.ListActivePhoneIdsAsync(ids, token), StringComparer.Ordinal);
+            if (input.ExpectedPhoneNumberId is { } expected) connected.Remove(expected);
+            return (IReadOnlySet<string>)connected;
+        }, ct);
         if (started.IsFailure) return started.Error;
         return started.Value.Selection is { } selection
             ? new WhatsAppSignupStep(input, null, selection, FromSelection: false)
@@ -174,6 +179,8 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
             Reconnect(active, companyId, input, signup);
             return Connected(active, input, signup, unsubscribe);
         }
+        // El número que se reconectaba se desconectó durante el alta: no se suma como uno nuevo (Plataforma responde igual).
+        if (input.ExpectedChannelId is not null) return WhatsAppErrors.NumberNotFound;
         if (!string.IsNullOrWhiteSpace(input.WabaId)
             && (await channels.ListActiveByWabaAsync(input.WabaId, ct)).Any(other => other.OrganizationId != organizationId))
             return WhatsAppErrors.WabaAlreadyConnected;

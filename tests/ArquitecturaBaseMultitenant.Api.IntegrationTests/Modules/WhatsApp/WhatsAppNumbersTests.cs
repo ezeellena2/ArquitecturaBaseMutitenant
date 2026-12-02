@@ -1,14 +1,19 @@
+using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -404,6 +409,47 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Reconnecting_a_coexistence_number_whose_account_has_several_numbers_offers_it_as_free_and_keeps_its_channel()
+    {
+        var graph = new FakeGraph();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        var other = WhatsAppAttentionJourney.NewNumberId();
+        var waba = "waba-coex-" + number;
+        Guid channelId;
+        uint version;
+        using (var connected = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",
+            new { code = "code-" + number, phoneNumberId = number, wabaId = waba, coexistence = true }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+            var json = await WhatsAppAttentionJourney.JsonAsync(connected, Ct);
+            (channelId, version) = (json.GetProperty("id").GetGuid(), json.GetProperty("version").GetUInt32());
+        }
+        graph.CheckFailure = WhatsAppErrors.NumberMetaRejected("190");
+        using (var checkedNumber = await owner.PostAsJsonAsync($"/api/organization/whatsapp/numbers/{channelId}/check", new { version }, Ct))
+            Assert.Equal("ReconnectRequired", (await WhatsAppAttentionJourney.JsonAsync(checkedNumber, Ct)).GetProperty("status").GetString());
+        graph.CheckFailure = null;
+
+        // La cuenta tiene dos números y Meta no dice cuál: el que se reconecta se ofrece libre, no como ya conectado.
+        graph.MultiNumbers = [(number, WhatsAppAttentionJourney.NewPhone(), "Principal"), (other, WhatsAppAttentionJourney.NewPhone(), "Secundario")];
+        using var step1 = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",
+            new { code = "code-again-" + number, phoneNumberId = (string?)null, wabaId = waba, coexistence = true, expectedChannelId = channelId }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, step1.StatusCode);
+        var selection = await WhatsAppAttentionJourney.JsonAsync(step1, Ct);
+        var candidates = selection.GetProperty("candidates").EnumerateArray()
+            .ToDictionary(item => item.GetProperty("phoneNumberId").GetString()!, item => item.GetProperty("alreadyConnected").GetBoolean());
+        Assert.Equal(new Dictionary<string, bool> { [number] = false, [other] = false }, candidates);
+
+        using var step2 = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",
+            new { selectionToken = selection.GetProperty("selectionToken").GetString(), selectedPhoneNumberId = number, expectedChannelId = channelId }, Ct);
+        Assert.Equal(HttpStatusCode.Created, step2.StatusCode);
+        var reconnected = await WhatsAppAttentionJourney.JsonAsync(step2, Ct);
+        Assert.Equal((channelId, "Connected"), (reconnected.GetProperty("id").GetGuid(), reconnected.GetProperty("status").GetString()));
+    }
+
+    [Fact]
     public async Task Check_marks_reconnect_required_on_token_errors_heals_with_quality_and_home_pending_respects_precedence()
     {
         var graph = new FakeGraph { HasPayment = false };
@@ -563,5 +609,86 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
             (await WhatsAppAttentionJourney.JsonAsync(checkedResp, Ct)).GetProperty("code").GetString());
         var after = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/numbers/{channelId}", Ct), Ct);
         Assert.Equal("Connected", after.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Counting_numbers_by_status_counts_in_sql_the_status_each_number_shows()
+    {
+        var commands = new ChannelCommands();
+        await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = baseHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(commands))));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var ids = new List<Guid>();
+        for (var index = 0; index < 6; index++)
+        {
+            using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, WhatsAppAttentionJourney.NewNumberId(), Ct);
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+            ids.Add((await WhatsAppAttentionJourney.JsonAsync(connected, Ct)).GetProperty("id").GetGuid());
+        }
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            using (services.GetRequiredService<ITenantScope>().Enter(tenantId))
+            {
+                await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+                {
+                    var channels = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>()
+                        .Where(value => ids.Contains(value.Id)).ToDictionaryAsync(value => value.Id, ct);
+                    // Conectado; sin medio de pago; para reconectar; restringido hasta mañana; restringido hasta hace una hora (se
+                    // guardó «Restringido» y hoy se ve conectado) y restringido para siempre.
+                    Assert.True(channels[ids[1]].ApplyPayment(false, nowUtc));
+                    Assert.True(channels[ids[2]].MarkReconnectRequired());
+                    Assert.True(channels[ids[3]].ApplyRestriction(false, nowUtc.AddDays(1), nowUtc));
+                    Assert.True(channels[ids[4]].ApplyRestriction(false, nowUtc.AddHours(-1), nowUtc.AddHours(-2)));
+                    Assert.True(channels[ids[5]].ApplyRestriction(true, null, nowUtc));
+                    services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                        AuditActorKind.System, Guid.Empty, tenantId, "WhatsApp number status fixture", nowUtc));
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, Ct);
+            }
+        }
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using (services.GetRequiredService<ITenantScope>().Enter(tenantId))
+            {
+                var reader = services.GetRequiredService<IWhatsAppChannelReader>();
+                commands.Target = services.GetRequiredService<ApplicationDbContext>();
+                var counts = new Dictionary<WhatsAppNumberStatus, int>();
+                foreach (var status in new[] { WhatsAppNumberStatus.Connected, WhatsAppNumberStatus.PaymentMissing,
+                    WhatsAppNumberStatus.ReconnectRequired, WhatsAppNumberStatus.Restricted, WhatsAppNumberStatus.Disconnected })
+                    counts[status] = await reader.CountOrganizationAsync(status, Ct);
+
+                Assert.Equal((2, 1, 1, 2, 0), (counts[WhatsAppNumberStatus.Connected], counts[WhatsAppNumberStatus.PaymentMissing],
+                    counts[WhatsAppNumberStatus.ReconnectRequired], counts[WhatsAppNumberStatus.Restricted],
+                    counts[WhatsAppNumberStatus.Disconnected]));
+                Assert.Equal(6, await reader.CountOrganizationAsync(null, Ct));
+                // Cada conteo es un COUNT en la base, sin traer las filas para contarlas en memoria.
+                Assert.Equal(6, commands.Texts.Count);
+                Assert.All(commands.Texts, text => Assert.Contains("COUNT(", text, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+    }
+
+    /// <summary>Las consultas a los números que hace el contexto que se mide.</summary>
+    private sealed class ChannelCommands : DbCommandInterceptor
+    {
+        public DbContext? Target { get; set; }
+
+        public ConcurrentQueue<string> Texts { get; } = new();
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (Target is not null && ReferenceEquals(eventData.Context, Target)
+                && command.CommandText.Contains("\"WhatsAppChannels\"", StringComparison.Ordinal))
+                Texts.Enqueue(command.CommandText);
+            return ValueTask.FromResult(result);
+        }
     }
 }

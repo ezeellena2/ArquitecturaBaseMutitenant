@@ -479,10 +479,11 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
         await WhatsAppAttentionJourney.ReceiveAsync(app, anonymous, phoneNumberId, customerPhone, "Hola quiero info", Ct);
         using var employeeClient = WhatsAppAttentionJourney.Client(app);
         var employee = await AccountJourney.RegisterAsync(app, employeeClient, Ct);
+        Guid tenantId;
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var services = scope.ServiceProvider;
-            var tenantId = (await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().SingleAsync(c => c.Id == channelId, Ct)).OrganizationId!.Value;
+            tenantId = (await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().SingleAsync(c => c.Id == channelId, Ct)).OrganizationId!.Value;
             await OrganizationJourney.AddActiveMemberAsync(isolatedFactory, tenantId, employee.UserId, Ct);
             using (services.GetRequiredService<ITenantScope>().Enter(tenantId))
             {
@@ -509,6 +510,17 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
         var afterOptOut = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/contacts?search={Uri.EscapeDataString(customerPhone)}", Ct), Ct);
         Assert.Equal("Unsubscribed", afterOptOut.GetProperty("contacts").GetProperty("items")[0].GetProperty("consent").GetString());
         await WhatsAppAttentionJourney.ReceiveAsync(app, anonymous, phoneNumberId, employeePhone, "STOP", Ct);
+        // El empleado va a Internos: su STOP no crea un contacto dado de baja.
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using (services.GetRequiredService<ITenantScope>().Enter(tenantId))
+            {
+                var employeeWaId = PhoneNumber.Create(employeePhone).Value.Value;
+                Assert.False(await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppCustomer>()
+                    .AnyAsync(customer => customer.WaId == employeeWaId, Ct));
+            }
+        }
 
         // Webhook account_update (DISABLE / REINSTATE) y quality_update.
         using (var hook1 = await WhatsAppAttentionJourney.WebhookAsync(anonymous, JsonSerializer.Serialize(new

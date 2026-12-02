@@ -39,7 +39,11 @@ internal static class WhatsAppMetaGraphClient
                 await using var stream = await response.Content.ReadAsStreamAsync(ct);
                 document = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
             }
-            catch (JsonException) { return WhatsAppErrors.NumberMetaRejected("invalid_response"); }
+            catch (JsonException)
+            {
+                // Un 401 sin cuerpo JSON (un proxy, una página de error) sigue siendo un token rechazado.
+                return WhatsAppErrors.NumberMetaRejected(response.StatusCode == HttpStatusCode.Unauthorized ? "401" : "invalid_response");
+            }
 
             if (response.IsSuccessStatusCode) return document;
             using (document)

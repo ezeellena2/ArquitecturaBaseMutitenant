@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
@@ -31,16 +32,22 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         return row is null ? null : (await ProjectAsync([row], nowUtc, ct))[0];
     }
 
-    public async Task<int> CountOrganizationAsync(WhatsAppNumberStatus? status, CancellationToken ct)
+    public Task<int> CountOrganizationAsync(WhatsAppNumberStatus? status, CancellationToken ct) =>
+        (status is { } shown ? Organization().Where(Shows(shown, clock.GetUtcNow().UtcDateTime)) : Organization()).CountAsync(ct);
+
+    /// <summary><see cref="WhatsAppChannel.ResolveStatus"/> en SQL: el estado que muestra cada número, sin traer las filas.</summary>
+    private static Expression<Func<WhatsAppChannel, bool>> Shows(WhatsAppNumberStatus status, DateTime nowUtc) => status switch
     {
-        if (status is null) return await Organization().CountAsync(ct);
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var rows = await Organization()
-            .Select(value => new { value.Status, value.RestrictedUntilUtc, value.IsPermanentlyRestricted })
-            .ToArrayAsync(ct);
-        return rows.Count(value =>
-            WhatsAppChannel.ResolveStatus(value.Status, value.RestrictedUntilUtc, value.IsPermanentlyRestricted, nowUtc) == status);
-    }
+        WhatsAppNumberStatus.Disconnected or WhatsAppNumberStatus.ReconnectRequired => value => value.Status == status,
+        WhatsAppNumberStatus.Restricted => value => value.Status != WhatsAppNumberStatus.Disconnected
+            && value.Status != WhatsAppNumberStatus.ReconnectRequired
+            && (value.IsPermanentlyRestricted || value.RestrictedUntilUtc > nowUtc),
+        WhatsAppNumberStatus.Connected => value =>
+            (value.Status == WhatsAppNumberStatus.Connected || value.Status == WhatsAppNumberStatus.Restricted)
+            && !value.IsPermanentlyRestricted && (value.RestrictedUntilUtc == null || value.RestrictedUntilUtc <= nowUtc),
+        _ => value => value.Status == status
+            && !value.IsPermanentlyRestricted && (value.RestrictedUntilUtc == null || value.RestrictedUntilUtc <= nowUtc),
+    };
 
     public async Task<IReadOnlyList<WhatsAppNumberPendingRow>> ListPaymentMissingAsync(int limit, CancellationToken ct) =>
         await Organization().Where(value => value.Status == WhatsAppNumberStatus.PaymentMissing)

@@ -154,6 +154,8 @@ public sealed class WhatsAppGraphClientTests
     [InlineData(HttpStatusCode.OK, """{"timezone_id":"1"}""", false, null)]
     [InlineData(HttpStatusCode.Unauthorized, """{"error":{"code":190,"message":"secret"}}""", false, "190")]
     [InlineData(HttpStatusCode.BadGateway, "invalid-json", false, "invalid_response")]
+    [InlineData(HttpStatusCode.Unauthorized, "", false, "401")]
+    [InlineData(HttpStatusCode.Unauthorized, "<html>Unauthorized</html>", false, "401")]
     public async Task HasPaymentAsync_reads_funding_id_and_maps_meta_errors(HttpStatusCode status, string body, bool expected, string? errorCode)
     {
         using var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse(status, body)));

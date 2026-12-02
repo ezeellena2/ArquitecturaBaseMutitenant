@@ -263,6 +263,42 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
             (statuses[ids[rejected]], statuses[ids.Single(pair => pair.Key != rejected).Value]));
     }
 
+    [Fact]
+    public async Task A_190_for_a_token_replaced_while_meta_answered_leaves_the_reconnected_number_connected()
+    {
+        var client = new CountingTemplateClient();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppTemplateClient>();
+                services.AddSingleton<IWhatsAppTemplateClient>(client);
+            }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        Guid id;
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+            id = (await WhatsAppAttentionJourney.JsonAsync(connected, Ct)).GetProperty("id").GetGuid();
+        }
+        var waba = "waba-" + number;
+        client.RejectedTokens[waba] = true;
+        // La vuelta ya leyó el token; mientras Meta lo rechaza, la persona reconecta el número con uno nuevo.
+        client.DuringList = async wabaId =>
+        {
+            if (wabaId != waba) return;
+            client.DuringList = null;
+            using var reconnected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
+            Assert.Equal(HttpStatusCode.Created, reconnected.StatusCode);
+        };
+
+        await SyncOnceAsync(host);
+
+        var row = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/numbers/{id}", Ct), Ct);
+        Assert.Equal("Connected", row.GetProperty("status").GetString());
+    }
+
     /// <summary>
     /// Una plantilla creada con un número (Meta la tiene en esa cuenta) y un segundo número en otra cuenta, donde falta: Meta la
     /// lista vacía y la sincronización intenta crearla ahí.
@@ -329,6 +365,8 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         public ConcurrentDictionary<string, IReadOnlyList<WhatsAppMetaTemplate>> Accounts { get; } = new(StringComparer.Ordinal);
         /// <summary>Las cuentas cuyo token Meta rechaza con 190 al listar.</summary>
         public ConcurrentDictionary<string, bool> RejectedTokens { get; } = new(StringComparer.Ordinal);
+        /// <summary>Corre mientras Meta responde el listado de una cuenta: lo que pasa a la par de la vuelta.</summary>
+        public Func<string, Task>? DuringList { get; set; }
 
         public int ListCount(string wabaId) => _listCounts.GetValueOrDefault(wabaId);
 
@@ -342,12 +380,13 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         public Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct) =>
             Task.FromResult(Result.Success());
 
-        public Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct)
+        public async Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct)
         {
             _listCounts.AddOrUpdate(wabaId, 1, static (_, current) => current + 1);
+            if (DuringList is { } during) await during(wabaId);
             if (RejectedTokens.ContainsKey(wabaId))
-                return Task.FromResult(Result.Failure<IReadOnlyList<WhatsAppMetaTemplate>>(WhatsAppErrors.NumberMetaRejected("190")));
-            return Task.FromResult(Result.Success(Accounts.TryGetValue(wabaId, out var rows) ? rows : (IReadOnlyList<WhatsAppMetaTemplate>)[]));
+                return Result.Failure<IReadOnlyList<WhatsAppMetaTemplate>>(WhatsAppErrors.NumberMetaRejected("190"));
+            return Result.Success(Accounts.TryGetValue(wabaId, out var rows) ? rows : (IReadOnlyList<WhatsAppMetaTemplate>)[]);
         }
     }
 }

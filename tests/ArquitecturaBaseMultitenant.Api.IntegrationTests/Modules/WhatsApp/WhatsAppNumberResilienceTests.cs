@@ -203,6 +203,36 @@ public sealed class WhatsAppNumberResilienceTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Reconnecting_the_expected_number_after_it_disconnects_during_the_signup_is_not_found_and_adds_no_number()
+    {
+        var graph = new FakeGraph();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        var waba = "waba-" + number;
+        var expected = await ConnectAsync(owner, number, waba);
+
+        // Meta ya canjeó el código de «Reconectar» y, antes del guardado, otra persona desconecta ese número.
+        graph.DuringSignup = async _ =>
+        {
+            graph.DuringSignup = null;
+            using var disconnected = await owner.DeleteAsync(
+                $"/api/organization/whatsapp/numbers/{expected.Id}?version={expected.Version}", Ct);
+            Assert.Equal(HttpStatusCode.NoContent, disconnected.StatusCode);
+        };
+        using var reconnected = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",
+            new { code = "code-again-" + number, phoneNumberId = number, wabaId = waba, coexistence = false, expectedChannelId = expected.Id }, Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, reconnected.StatusCode);
+        Assert.Equal(WhatsAppErrors.NumberNotFoundCode, (await WhatsAppAttentionJourney.JsonAsync(reconnected, Ct)).GetProperty("code").GetString());
+        await using (var scope = host.Services.CreateAsyncScope())
+            Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().AsNoTracking()
+                .AnyAsync(value => value.PhoneNumberId == number && value.Status != WhatsAppNumberStatus.Disconnected, Ct));
+        Assert.False(graph.IsSubscribed(waba));
+    }
+
+    [Fact]
     public async Task Changing_the_company_waits_for_the_number_lock_that_the_webhook_and_the_outbox_take()
     {
         var graph = new FakeGraph();

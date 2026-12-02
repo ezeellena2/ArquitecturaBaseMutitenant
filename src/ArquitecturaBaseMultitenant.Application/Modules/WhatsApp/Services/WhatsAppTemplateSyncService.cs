@@ -29,7 +29,8 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
             {
                 if (!WhatsAppMetaErrors.IsTokenInvalid(listed.Error)) return listed.Error;
                 var platformUpdated = await unitOfWork.ExecuteInTransactionAsync(
-                    async ct => Result.Success(await usage.MarkReconnectRequiredChannelAsync(account.WabaId, account.ChannelId, ct)),
+                    async ct => Result.Success(
+                        await usage.MarkReconnectRequiredChannelAsync(account.WabaId, account.ChannelId, account.EncryptedToken, ct)),
                     CommitPolicy.OnSuccess, cancellationToken);
                 if (platformUpdated is { IsSuccess: true, Value: true })
                     await cache.RefreshAsync(cancellationToken);
@@ -68,7 +69,7 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 var platformUpdated = tokenInvalid
-                    && await usage.MarkReconnectRequiredChannelAsync(account.WabaId, account.ChannelId, ct);
+                    && await usage.MarkReconnectRequiredChannelAsync(account.WabaId, account.ChannelId, account.EncryptedToken, ct);
                 if (issued.Count > 0)
                     await states.ApplyAsync(account.WabaId, issued, replaceAll: false, ct);
                 return Result.Success(platformUpdated);

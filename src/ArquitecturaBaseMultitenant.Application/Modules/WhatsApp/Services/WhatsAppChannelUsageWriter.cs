@@ -80,14 +80,17 @@ internal sealed class WhatsAppChannelUsageWriter(IWhatsAppChannelRepository chan
 
     /// <summary>
     /// Marca para reconectar un canal puntual por id cuando falló su token en la sincronización de plantillas, bajo los locks de
-    /// los números de su cuenta y el de la cuenta.
+    /// los números de su cuenta y el de la cuenta. Solo si sigue con el token que rechazó Meta: si se reconectó mientras Meta
+    /// respondía, el token nuevo no está vencido.
     /// </summary>
-    internal async Task<bool> MarkReconnectRequiredChannelAsync(string wabaId, Guid channelId, CancellationToken ct)
+    internal async Task<bool> MarkReconnectRequiredChannelAsync(string wabaId, Guid channelId, byte[] rejectedEncryptedToken,
+        CancellationToken ct)
     {
         await channels.LockWabasWithNumbersAsync([wabaId], ct);
         var active = await channels.ListActiveByWabaAsync(wabaId, ct);
         var channel = active.FirstOrDefault(item => item.Id == channelId);
-        if (channel is null || !ApplyReconnectRequired(channel, "WhatsApp connection expired (template sync)"))
+        if (channel is null || !channel.EncryptedToken.AsSpan().SequenceEqual(rejectedEncryptedToken)
+            || !ApplyReconnectRequired(channel, "WhatsApp connection expired (template sync)"))
             return false;
         return channel.OrganizationId is null;
     }
