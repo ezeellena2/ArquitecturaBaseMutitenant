@@ -41,6 +41,7 @@ internal static class PlatformRegistration
         services.AddScoped<IPlatformLegalService, PlatformLegalService>();
         services.AddScoped<PlatformOperatorGuard>();
         services.AddScoped<PlatformAccessNotifier>();
+        services.AddScoped<PlatformOperatorAccessRemover>();
         services.AddScoped<PlatformDelegationGuard>();
         services.AddScoped<PlatformActionGuard>();
         services.AddScoped<PlatformTenantSlugResolver>();

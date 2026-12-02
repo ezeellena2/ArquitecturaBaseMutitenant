@@ -60,7 +60,8 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
         var tenantId = tenant.RequiredTenantId;
         return await context.Set<WhatsAppBroadcastRecipient>()
             .Where(value => value.TenantId == tenantId && value.CustomerId == customerId
-                && (value.Status == WhatsAppRecipientStatus.Sent || value.Status == WhatsAppRecipientStatus.Replied)
+                && (value.Status == WhatsAppRecipientStatus.Sent || value.Status == WhatsAppRecipientStatus.Delivered
+                    || value.Status == WhatsAppRecipientStatus.Read || value.Status == WhatsAppRecipientStatus.Replied)
                 && value.SentAtUtc >= sinceUtc)
             .OrderByDescending(value => value.SentAtUtc).ThenByDescending(value => value.Id).FirstOrDefaultAsync(ct);
     }
@@ -71,6 +72,18 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppBroadcastRecipient>()
             .SingleOrDefaultAsync(value => value.TenantId == tenantId && value.OutboxMessageId == outboxMessageId, ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListByOutboxMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds,
+        CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (outboxMessageIds.Count == 0) return [];
+        var tenantId = tenant.RequiredTenantId;
+        var ids = outboxMessageIds.ToArray();
+        return await context.Set<WhatsAppBroadcastRecipient>()
+            .Where(value => value.TenantId == tenantId && value.OutboxMessageId != null && ids.Contains(value.OutboxMessageId.Value))
+            .ToArrayAsync(ct);
     }
 
     public void Add(WhatsAppBroadcast broadcast) { context.RequireTransaction(); _ = tenant.RequiredTenantId; context.Set<WhatsAppBroadcast>().Add(broadcast); }

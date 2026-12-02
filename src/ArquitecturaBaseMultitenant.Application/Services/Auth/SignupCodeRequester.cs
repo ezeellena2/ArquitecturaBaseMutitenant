@@ -1,8 +1,6 @@
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -13,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 /// <summary>Aplica la política de alta y encola el código en la transacción del llamador.</summary>
 internal sealed class SignupCodeRequester(SignupPolicy policy, LoginCodeIssuer issuer,
     ILoginCodeRepository codes, UserCultureResolver userCultures, IEnumerable<ILoginCodeChannel> channels,
-    IUserLookup users, LoginDestinationResolver destinations, SignupExistingMethodVerifier existing)
+    LoginDestinationResolver destinations, SignupExistingMethodVerifier existing)
 {
     internal Result<LoginCodeDestination> Resolve(string? email,
         PhoneInputRequest? phone, string? channel) => destinations.Resolve(email, phone, channel);
@@ -25,9 +23,10 @@ internal sealed class SignupCodeRequester(SignupPolicy policy, LoginCodeIssuer i
         await codes.LockDestinationAsync(destination, cancellationToken);
         var allowed = await policy.CanRegisterAsync(cancellationToken);
         if (allowed.IsFailure) return allowed.Error;
-        var email = LoginDestinationResolver.Type(destination) == LoginMethodType.Email ? Email.Create(destination.Value).Value : null;
-        if (owner is { VerifiedAtUtc: not null } || email is not null && (await users.FindVerifiedUsersByEmailAsync(email, cancellationToken)).Count > 0)
-            return FieldErrors.On(email is null ? SignupErrors.PhoneTaken : SignupErrors.EmailTaken, LoginDestinationResolver.Field(destination));
+        // El dueño ya incluye el correo de contacto de un Google (ADR 0043: el alta personal dice que hay cuenta).
+        if (owner is { VerifiedAtUtc: not null })
+            return FieldErrors.On(LoginDestinationResolver.Type(destination) == LoginMethodType.Email ? SignupErrors.EmailTaken
+                : SignupErrors.PhoneTaken, LoginDestinationResolver.Field(destination));
         var validNew = await destinations.ValidateNewAsync(destination, cancellationToken);
         if (validNew.IsFailure) return validNew.Error;
 

@@ -32,6 +32,7 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
             .HasDatabaseName("IX_OutboxMessages_Rotation").HasFilter(StillToGo);
         builder.HasIndex(message => new { message.OrderingKey, message.CreatedAtUtc, message.Id })
             .HasDatabaseName("IX_OutboxMessages_OrderingStillToGo").HasFilter(StillToGo);
+        // La migración de retención (KAN-63) mantiene por SQL el índice parcial IX_OutboxMessages_Retention sobre COALESCE("SentAtUtc", "CreatedAtUtc").
     }
 
     private const string StillToGo = "\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL";

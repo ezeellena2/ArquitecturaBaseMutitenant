@@ -49,6 +49,19 @@ internal sealed class WhatsAppChannelRepository(ApplicationDbContext context, IT
         return context.Set<WhatsAppChannel>().SingleOrDefaultAsync(value => value.Id == id, ct);
     }
 
+    public async Task<IReadOnlyList<WhatsAppChannelOwnerRow>> ListOrganizationChannelsAsync(IReadOnlyCollection<string> phoneNumberIds,
+        IReadOnlyCollection<Guid> channelIds, CancellationToken ct)
+    {
+        if (phoneNumberIds.Count == 0 && channelIds.Count == 0) return [];
+        var phones = phoneNumberIds.ToArray();
+        var ids = channelIds.ToArray();
+        return await context.Set<WhatsAppChannel>().AsNoTracking()
+            .Where(channel => channel.OrganizationId != null && (phones.Contains(channel.PhoneNumberId) || ids.Contains(channel.Id)))
+            .OrderBy(channel => channel.Id)
+            .Select(channel => new WhatsAppChannelOwnerRow(channel.Id, channel.PhoneNumberId, channel.OrganizationId!.Value))
+            .ToArrayAsync(ct);
+    }
+
     public async Task<WhatsAppChannelUsage?> GetUsageAsync(Guid channelId, DateOnly month, CancellationToken ct)
     {
         context.RequireTransaction();

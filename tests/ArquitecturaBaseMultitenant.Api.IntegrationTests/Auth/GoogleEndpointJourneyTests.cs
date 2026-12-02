@@ -14,9 +14,11 @@ using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Dns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -347,6 +349,122 @@ public sealed class GoogleEndpointJourneyTests(ApiFactory factory)
         Assert.Null(emailMethod.ManagedByTenantId);
     }
 
+    [Fact]
+    public async Task Platform_operator_keeps_unmanaged_email_and_Google_when_organization_verifies_domain_later()
+    {
+        var domainText = $"operador-inverso-{Guid.NewGuid():N}.example";
+        var identity = new FakeGoogleIdentity(Guid.NewGuid().ToString("N"),
+            $"op-google-{Guid.NewGuid():N}@{domainText}");
+        var dns = new FakeDnsTxtLookup();
+        using var host = HostWith(identity, dns: dns);
+
+        // 1) El operador ya tiene su correo y su Google en el dominio cuando nadie lo verificó todavía.
+        using var setupOperator = Client(host);
+        var op = await AccountJourney.RegisterAsync(host, setupOperator, Ct,
+            Email.Create($"op-correo-{Guid.NewGuid():N}@{domainText}").Value);
+        await PlatformOperators.GrantAsync(host.Services, op.UserId, PlatformOperators.All, Ct);
+        using var operatorClient = Client(host);
+        await PlatformFactorJourney.SignInAsync(host.Services, operatorClient, op.Email.Value, op.UserId, Ct);
+        using var csrf = await operatorClient.GetAsync("/api/auth/external/google/antiforgery", Ct);
+        using var token = await csrf.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        using var linkRequest = new HttpRequestMessage(HttpMethod.Post, "/api/me/external/google");
+        linkRequest.Headers.Add("RequestVerificationToken", token!.RootElement.GetProperty("requestToken").GetString());
+        using var challenged = await operatorClient.SendAsync(linkRequest, Ct);
+        Assert.Equal(HttpStatusCode.Redirect, challenged.StatusCode);
+        using var linkedCallback = await operatorClient.GetAsync("/api/auth/external/callback", Ct);
+        Assert.Equal("/cuenta?google=linked", linkedCallback.Headers.Location?.ToString());
+
+        // 2) Después, una organización cuya dueña usa un correo del mismo dominio lo verifica por TXT.
+        using var ownerClient = Client(host);
+        var owner = await AccountJourney.RegisterAsync(host, ownerClient, Ct,
+            Email.Create($"duena-{Guid.NewGuid():N}@{domainText}").Value);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Org dominio posterior", Ct);
+        await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct, tenantId);
+        using var registeredDomain = await AccountJourney.PostAsync(ownerClient, "/api/organization/settings/domains",
+            new { domain = domainText }, Ct);
+        Assert.Equal(HttpStatusCode.Created, registeredDomain.StatusCode);
+        using var registeredDomainJson = JsonDocument.Parse(await registeredDomain.Content.ReadAsStringAsync(Ct));
+        var domainId = registeredDomainJson.RootElement.GetProperty("id").GetGuid();
+        dns.Set(domainText, registeredDomainJson.RootElement.GetProperty("txtRecordValue").GetString()!);
+        using var verifiedDomain = await AccountJourney.PostAsync(ownerClient,
+            $"/api/organization/settings/domains/{domainId:D}/verify", new { }, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, verifiedDomain.StatusCode);
+
+        // 3) La organización administra el correo de su dueña y ninguno del operador (ADR 0033 y ADR 0042).
+        using var listedDomains = await ownerClient.GetAsync("/api/organization/settings/domains", Ct);
+        Assert.Equal(HttpStatusCode.OK, listedDomains.StatusCode);
+        using var listedDomainsJson = JsonDocument.Parse(await listedDomains.Content.ReadAsStringAsync(Ct));
+        var domainItem = Assert.Single(listedDomainsJson.RootElement.EnumerateArray());
+        Assert.Equal("Verified", domainItem.GetProperty("status").GetString());
+        Assert.Equal(1, domainItem.GetProperty("managedEmailCount").GetInt32());
+        await using (var checkedScope = host.Services.CreateAsyncScope())
+        {
+            var db = checkedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var ownerMethod = await db.LoginMethods.AsNoTracking()
+                .SingleAsync(row => row.UserId == owner.UserId && row.Value == owner.Email.Value, Ct);
+            Assert.Equal(tenantId, ownerMethod.ManagedByTenantId);
+            var emailMethod = await db.LoginMethods.AsNoTracking()
+                .SingleAsync(row => row.UserId == op.UserId && row.Value == op.Email.Value, Ct);
+            Assert.Null(emailMethod.ManagedByTenantId);
+            var googleMethod = await db.LoginMethods.AsNoTracking()
+                .SingleAsync(row => row.UserId == op.UserId && row.Value == identity.Subject, Ct);
+            Assert.Null(googleMethod.ManagedByTenantId);
+        }
+
+        // 4) El operador sigue entrando a Plataforma por código y por Google.
+        using var otpClient = Client(host);
+        await PlatformFactorJourney.SignInAsync(host.Services, otpClient, op.Email.Value, op.UserId, Ct);
+        using var otpMe = await otpClient.GetAsync("/api/me", Ct);
+        Assert.Equal(HttpStatusCode.OK, otpMe.StatusCode);
+        using var otpMeJson = await otpMe.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        Assert.Equal("platform", otpMeJson!.RootElement.GetProperty("access").GetString());
+
+        using var googleClient = Client(host);
+        var challenge = WebEncoders.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(Verifier)));
+        var returnUrl = AuthorizePath("platform", challenge);
+        using var googleChallenge = await googleClient.GetAsync(
+            "/api/auth/external/google?returnUrl=" + Uri.EscapeDataString(returnUrl), Ct);
+        Assert.Equal(HttpStatusCode.Redirect, googleChallenge.StatusCode);
+        using var googleCallback = await googleClient.GetAsync("/api/auth/external/callback", Ct);
+        Assert.Equal(HttpStatusCode.Redirect, googleCallback.StatusCode);
+        Assert.Equal("/login?factor=pending", googleCallback.Headers.Location?.ToString());
+        await PlatformFactorJourney.CompleteAsync(host.Services, googleClient, op.UserId, Ct);
+        await AccountJourney.AuthorizeAsync(googleClient, "platform", Ct);
+        using var googleMe = await googleClient.GetAsync("/api/me", Ct);
+        Assert.Equal(HttpStatusCode.OK, googleMe.StatusCode);
+        using var googleMeJson = await googleMe.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        Assert.Equal("platform", googleMeJson!.RootElement.GetProperty("access").GetString());
+
+        // 5) Si otro operador le quita el acceso, la cuenta pasa a ser como cualquier otra y la organización administra
+        // su correo y su Google del dominio.
+        using var managerClient = Client(host);
+        var manager = await AccountJourney.RegisterAsync(host, managerClient, Ct);
+        await PlatformOperators.GrantAsync(host.Services, manager.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(managerClient, "platform", Ct);
+        using var detail = await managerClient.GetAsync($"/api/platform/accounts/{op.UserId:D}", Ct);
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        using var detailJson = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(Ct));
+        using var removal = new HttpRequestMessage(HttpMethod.Delete, $"/api/platform/accounts/{op.UserId:D}/operator")
+        {
+            Content = JsonContent.Create(new
+            {
+                version = detailJson.RootElement.GetProperty("operatorVersion").GetUInt32(),
+                reason = "Dejó el equipo",
+            }),
+        };
+        removal.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var removed = await managerClient.SendAsync(removal, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        await using (var removedScope = host.Services.CreateAsyncScope())
+        {
+            var db = removedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var managedBy = await db.LoginMethods.AsNoTracking().Where(row => row.UserId == op.UserId)
+                .Select(row => row.ManagedByTenantId).ToListAsync(Ct);
+            Assert.Equal(2, managedBy.Count);
+            Assert.All(managedBy, value => Assert.Equal(tenantId, value));
+        }
+    }
+
     [Theory]
     [InlineData(null, true)]
     [InlineData("invalid", false)]
@@ -379,7 +497,8 @@ public sealed class GoogleEndpointJourneyTests(ApiFactory factory)
             row => row.UserId == account.UserId && row.Value == identity.Subject, Ct));
     }
 
-    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> HostWith(FakeGoogleIdentity identity, TimeProvider? clock = null) =>
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> HostWith(FakeGoogleIdentity identity,
+        TimeProvider? clock = null, IDnsTxtLookup? dns = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Authentication:Google:ClientId", string.Empty);
@@ -390,6 +509,11 @@ public sealed class GoogleEndpointJourneyTests(ApiFactory factory)
                 {
                     services.RemoveAll<TimeProvider>();
                     services.AddSingleton(clock);
+                }
+                if (dns is not null)
+                {
+                    services.RemoveAll<IDnsTxtLookup>();
+                    services.AddSingleton(dns);
                 }
                 services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, FakeGoogleHandler>(
                     GoogleDefaults.AuthenticationScheme, _ => { });
@@ -459,5 +583,13 @@ public sealed class GoogleEndpointJourneyTests(ApiFactory factory)
             await Context.SignInAsync(IdentityConstants.ExternalScheme, principal, properties);
             Response.Redirect(properties.RedirectUri ?? "/api/auth/external/callback");
         }
+    }
+
+    private sealed class FakeDnsTxtLookup : IDnsTxtLookup
+    {
+        private readonly Dictionary<string, IReadOnlyList<string>> records = new(StringComparer.Ordinal);
+        public void Set(string domain, string value) => records[domain] = [value];
+        public Task<Result<IReadOnlyList<string>>> FindTxtRecordsAsync(string domain, CancellationToken cancellationToken) =>
+            Task.FromResult(Result.Success(records.GetValueOrDefault(domain, [])));
     }
 }

@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
@@ -20,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// incluye (decisión 260). Nadie actúa sobre sí mismo y
 /// siempre queda un operador activo con <c>platform.operators.manage</c> (lock global de <see cref="PlatformOperatorGuard"/>).
 /// Quitar el acceso cierra todas sus sesiones, borra su autenticador TOTP, sus códigos de recuperación y sus desafíos abiertos,
-/// revoca sus sesiones de factor y la cuenta queda sin operador ni permisos. Una invitación sin aceptar
+/// revoca sus sesiones de factor y la cuenta queda sin operador ni permisos; sus correos de un dominio ya verificado
+/// pasan a estar administrados por esa organización, como los de cualquier cuenta. Una invitación sin aceptar
 /// no se cambia ni se quita: se reenvía o se revoca (ADR 0042). Nadie da ni quita un permiso que no tiene, ni quita a
 /// un operador con permisos que no tiene, y el catálogo dice qué puede dar (ADR 0061, <see cref="PlatformDelegationGuard"/>).
 /// </summary>
@@ -30,8 +30,8 @@ internal sealed class PlatformOperatorService(
     PlatformDelegationGuard delegation,
     IUserRepository users,
     IPlatformFactorRepository factors,
-    ISignInService sessions,
     PlatformAccessNotifier access,
+    PlatformOperatorAccessRemover removal,
     PlatformAuditWriter audit,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
@@ -94,9 +94,7 @@ internal sealed class PlatformOperatorService(
                 await factors.InvalidateChallengesAsync(accountId, nowUtc, work);
                 await factors.RevokeSessionsAsync(accountId, nowUtc, work);
                 assignments.Remove(assignment.Value);
-                await users.SetPlatformOperatorAsync(accountId, false, work);
-                await access.OperatorAccessChangedAsync(accountId, [], work);
-                await sessions.RevokeSessionsAsync(accountId, work);
+                await removal.RemoveAsync(accountId, work);
                 audit.RecordOperator(accountId, SecurityEventType.PlatformOperatorRemoved, request.Reason!,
                     PlatformOperatorChanges.Between(before, []));
                 return Result.Success();

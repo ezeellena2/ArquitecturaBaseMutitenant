@@ -18,13 +18,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository chats, IWhatsAppCustomerRepository customers,
     IActiveMemberPhoneReader members, IPayloadProtector protector, WhatsAppAttentionBotWriter bot, WhatsAppConversationLinkWriter links,
-    WhatsAppBroadcastRecipientWriter recipients, WhatsAppDeliveryFailureWriter failures, TimeProvider clock) : IWhatsAppInboundConsumer
+    WhatsAppBroadcastRecipientWriter recipients, WhatsAppDeliveryStatusWriter deliveryStatuses, TimeProvider clock) : IWhatsAppInboundConsumer
 {
     public async Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
     {
         if (context.Channel is not { OrganizationId: not null } channel) return;
         var message = context.Message;
-        if (message.IsDeliveryFailure) { await failures.RecordOrganizationAsync(message, ct); return; }
+        if (message.IsDeliveryStatus) { await deliveryStatuses.RecordOrganizationAsync(message, ct); return; }
         if (context.Contact is not { } contact || !message.IsEcho && message.Direction != WhatsAppMessageDirection.Inbound) return;
         if (await chats.HasInboundAsync(message.Wamid, ct)) { message.ClearPersonalData(); return; }
         var nowUtc = clock.GetUtcNow().UtcDateTime;

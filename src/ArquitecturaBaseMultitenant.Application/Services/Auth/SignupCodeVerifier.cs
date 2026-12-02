@@ -104,7 +104,7 @@ internal sealed class SignupCodeVerifier(LoginCodeAttemptVerifier verifier, Sign
             return Fail(destination, method.UserId, AccountErrors.LockedOut);
         if (await existingMethods.CheckAccountAsync(method.UserId, cancellationToken) is { } accountError)
             return Fail(destination, method.UserId, accountError);
-        if (!await existingMethods.IsAvailableAsync(method, cancellationToken))
+        if (!await existingMethods.CanReceiveCodeAsync(method, cancellationToken))
             return Fail(destination, method.UserId, LoginCodeErrors.Invalid(attemptsLeft: null));
         var userId = await existingMethods.ConfirmAsync(method, nowUtc, cancellationToken);
         await signIn.ResetFailedAttemptsAsync(userId, cancellationToken);

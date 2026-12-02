@@ -12,4 +12,5 @@ internal sealed class LoginInvitation
     public InvitationIdentity Destination { get; private set; }
     public DateTime IssuedAtUtc { get; private set; }
     public DateTime ExpiresAtUtc { get; private set; }
+    public Guid? OutboxMessageId { get; private set; }
 }

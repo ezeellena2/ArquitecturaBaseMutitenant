@@ -353,6 +353,9 @@ public sealed class WhatsAppAttentionParityUnitTests
         public void Add(WhatsAppChatMessage message) => throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
             throw new NotSupportedException();
+        public Task<IReadOnlyList<WhatsAppChatMessage>> ListOutboundByOutboxIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds,
+            CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 
     private sealed class RecordingPlatformChatRepository(FakeUnitOfWork unitOfWork) : IPlatformWhatsAppChatRepository
@@ -392,6 +395,9 @@ public sealed class WhatsAppAttentionParityUnitTests
         public void Add(PlatformWhatsAppChat chat) => throw new NotSupportedException();
         public void Add(PlatformWhatsAppChatMessage message) => throw new NotSupportedException();
         public Task<PlatformWhatsAppChatMessage?> GetMessageAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<PlatformWhatsAppChatMessage>> ListOutboundByOutboxIdsAsync(IReadOnlyCollection<Guid> outboxMessageIds,
+            CancellationToken ct) =>
             throw new NotSupportedException();
     }
 
