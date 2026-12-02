@@ -127,10 +127,23 @@ public sealed class TenantColumnsImmutabilityTests(ApiFactory factory)
 
         await AssertAuditMutationBlockedAsync(connection,
             "UPDATE tenant.\"AuditEntries\" SET \"Changes\" = '{\"changed\":true}'::jsonb WHERE \"Id\" = @id",
-            auditId, cancellationToken);
+            auditId, PostgresErrorCodes.InsufficientPrivilege, cancellationToken);
         await AssertAuditMutationBlockedAsync(connection,
             "DELETE FROM tenant.\"AuditEntries\" WHERE \"Id\" = @id",
-            auditId, cancellationToken);
+            auditId, PostgresErrorCodes.InsufficientPrivilege, cancellationToken);
+
+        var privilegedConnectionString = new NpgsqlConnectionStringBuilder(factory.BootstrapConnectionString)
+        {
+            Database = factory.DatabaseName,
+        }.ConnectionString;
+        await using var privileged = new NpgsqlConnection(privilegedConnectionString);
+        await privileged.OpenAsync(cancellationToken);
+        await AssertAuditMutationBlockedAsync(privileged,
+            "UPDATE tenant.\"AuditEntries\" SET \"Changes\" = '{\"changed\":true}'::jsonb WHERE \"Id\" = @id",
+            auditId, PostgresErrorCodes.CheckViolation, cancellationToken);
+        await AssertAuditMutationBlockedAsync(privileged,
+            "DELETE FROM tenant.\"AuditEntries\" WHERE \"Id\" = @id",
+            auditId, PostgresErrorCodes.CheckViolation, cancellationToken);
     }
 
     private static async Task AssertChangeBlockedAsync(
@@ -152,12 +165,12 @@ public sealed class TenantColumnsImmutabilityTests(ApiFactory factory)
     }
 
     private static async Task AssertAuditMutationBlockedAsync(
-        NpgsqlConnection connection, string sql, Guid id, CancellationToken cancellationToken)
+        NpgsqlConnection connection, string sql, Guid id, string expectedSqlState, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", id);
         Func<Task> mutate = async () => { await command.ExecuteNonQueryAsync(cancellationToken); };
         var exception = await Assert.ThrowsAsync<PostgresException>(mutate);
-        Assert.Equal("23514", exception.SqlState);
+        Assert.Equal(expectedSqlState, exception.SqlState);
     }
 }

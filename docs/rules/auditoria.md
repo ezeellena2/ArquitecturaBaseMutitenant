@@ -19,7 +19,7 @@
 ## Prohibido
 - Setear a mano `CreatedBy` o `ModifiedAtUtc`.
 - Escribir en `AuditEntries` fuera de los interceptores o de `IAuditLog`.
-- Actualizar o borrar un `AuditEntry`: el trigger lo impide.
+- Actualizar o borrar un `AuditEntry`: lo impiden el trigger `prevent_update_delete`, también para el dueño de la tabla, y los permisos, porque `mt_app` tiene solo `SELECT` e `INSERT` sobre `tenant."AuditEntries"` (KAN-23). Un `SecurityEvent` tampoco se toca: `mt_app` tiene solo `SELECT` e `INSERT` sobre `platform."SecurityEvents"`.
 - Auditar datos personales completos (teléfono, email) en el diff: van enmascarados con `PersonalDataMask`.
 
 ## Copiá de
@@ -27,6 +27,8 @@
 
 ## Lo verifica
 - `HarnessTests` (E0): formato y referencias de la ficha.
+- `TenantColumnsImmutabilityTests` (E2): `mt_app` no puede actualizar ni borrar un `AuditEntry` (42501), y el superusuario tampoco, por el trigger (23514).
+- `RuntimeRoleTableGrantsTests` (E12): `mt_app` no tiene `UPDATE` ni `DELETE` sobre ninguna tabla append-only, las del trigger `prevent_update_delete` y `SecurityEvents`.
 
 ## Detalle
 [backend.md §10](../architecture/backend.md#10-auditoría)
