@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][string[]]$Report)
 
 # Reescribe api-test-durations.json con los segundos de cada clase de los informes de xUnit de la integración entera: el
-# ejecutable de tests con -result-xml, o dotnet test con --report-xunit, o los cuatro del CI (el artefacto
+# ejecutable de tests con -result-xml, o dotnet test con --report-xunit-xml, o los cuatro del CI (el artefacto
 # informes-integracion-<parte>). ApiTestCollectionFactory pesa con eso cada colección, ApiTestCollectionOrderer larga
 # primero las más lentas y repartir-clases.mjs reparte las clases entre los trabajos del CI; una clase que no figura pesa
 # sus casos al promedio.

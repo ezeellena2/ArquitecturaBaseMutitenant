@@ -133,7 +133,7 @@ jobs:
           mapfile -t filtros < "$RUNNER_TEMP/filtros.txt"
           dotnet test --project tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/ArquitecturaBaseMultitenant.Api.IntegrationTests.csproj \
             --configuration Release --no-build --hangdump --hangdump-timeout 10m --hangdump-type Mini \
-            --results-directory "$GITHUB_WORKSPACE/TestResults" --report-xunit --report-xunit-filename integracion-${{ matrix.parte }}.xml \
+            --results-directory "$GITHUB_WORKSPACE/TestResults" --report-xunit-xml --report-xunit-xml-filename integracion-${{ matrix.parte }}.xml \
             "${filtros[@]}"
 
       - name: Mostrar los tests colgados
