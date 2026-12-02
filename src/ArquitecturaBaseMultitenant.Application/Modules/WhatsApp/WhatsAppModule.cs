@@ -42,6 +42,8 @@ public static class WhatsAppModule
         services.AddScoped<IOutboxRetentionParticipant, WhatsAppOutboxRetentionParticipant>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity.IPhoneLinkObserver, WhatsAppPhoneLinkObserver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Organization.IMemberAccessObserver, WhatsAppMemberAccessObserver>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform.IPlatformOperatorAccessObserver, PlatformWhatsAppOperatorAccessObserver>();
+        services.AddScoped<IWhatsAppAccountSuspensionService, WhatsAppAccountSuspensionService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, WhatsAppAccountDeletionParticipant>();
         services.AddSingleton<IErrorTextSource, WhatsAppErrorTextSource>();
         services.AddSingleton<IAuditTextSource, WhatsAppAuditTextSource>();
@@ -64,6 +66,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppTeamWriter>();
         services.AddScoped<WhatsAppConversationEditor>();
         services.AddScoped<WhatsAppTransferOptionsBuilder>();
+        services.AddScoped<WhatsAppAttendancePolicy>();
         // Las bandejas y el contador de sin tomar comparten la instancia del scope.
         services.AddScoped<WhatsAppConversationService>();
         services.AddScoped<IWhatsAppConversationService>(provider => provider.GetRequiredService<WhatsAppConversationService>());

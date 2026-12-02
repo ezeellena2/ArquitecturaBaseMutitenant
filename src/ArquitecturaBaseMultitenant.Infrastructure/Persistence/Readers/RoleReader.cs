@@ -211,8 +211,29 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
                                  && member.Status == MemberStatus.Active && member.UserId != null
                              select new { assignment.MemberId, UserId = member.UserId!.Value })
             .Distinct().ToArrayAsync(cancellationToken);
-        if (holders.Length == 0) return [];
+        return await RolesOfAsync(tenantId, [.. holders.Select(row => (row.MemberId, row.UserId))], cancellationToken);
+    }
 
+    // Las mismas consultas para las cuentas pedidas que son miembros activos, tengan o no algún rol.
+    public async Task<IReadOnlyList<RoleHolderRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        if (userIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        Guid[] ids = [.. userIds.Distinct()];
+        var members = await context.Members.AsNoTracking()
+            .Where(member => member.TenantId == tenantId && member.Status == MemberStatus.Active
+                && member.UserId != null && ids.Contains(member.UserId.Value))
+            .Select(member => new { MemberId = member.Id, UserId = member.UserId!.Value })
+            .ToArrayAsync(cancellationToken);
+        return await RolesOfAsync(tenantId, [.. members.Select(row => (row.MemberId, row.UserId))], cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<RoleHolderRow>> RolesOfAsync(Guid tenantId, (Guid MemberId, Guid UserId)[] holders,
+        CancellationToken cancellationToken)
+    {
+        if (holders.Length == 0) return [];
         var memberIds = holders.Select(row => row.MemberId).ToArray();
         var organizationRoles = (await (from assignment in context.RoleAssignments.AsNoTracking()
                                         join role in context.Roles.AsNoTracking()

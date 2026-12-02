@@ -12,14 +12,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// Mecánica común de atención de conversaciones de organización (<c>inbox</c> con valor) y consultas de Plataforma
 /// (<c>inbox</c> nulo): tomar bajo lock, responder, dejar notas, enviar plantillas, pasar a equipo o persona/operador con
 /// permiso vigente y revisar envíos «Sin confirmar». Corre dentro de la transacción abierta por el servicio de entrada; las
-/// opciones de «Pasar», que solo leen, las arma <see cref="WhatsAppTransferOptionsBuilder"/>.
+/// opciones de «Pasar», que solo leen, las arma <see cref="WhatsAppTransferOptionsBuilder"/>, con el mismo control que el pase
+/// (<see cref="WhatsAppAttendancePolicy"/>).
 /// </summary>
 internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
     IWhatsAppTeamReader teamReader, WhatsAppConversationResponseBuilder responses, WhatsAppReplyIssuer replies,
-    WhatsAppConversationLinkWriter links, ICurrentUser user, TimeProvider clock)
+    WhatsAppConversationLinkWriter links, WhatsAppAttendancePolicy attendance, ICurrentUser user, TimeProvider clock)
 {
     internal async Task<Result> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
-        await GetForUpdateAsync(inbox, id, null, ct) is { } chat
+        await GetForTakeAsync(inbox, id, ct) is { } chat
             ? await TakeAsync(chat, ct)
             : Result.Failure(WhatsAppErrors.ConversationNotFound);
 
@@ -27,7 +28,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         CancellationToken ct)
     {
         var text = request.Text!.Trim();
-        if (await GetForUpdateAsync(inbox, id, null, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
+        if (await GetForTakeAsync(inbox, id, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
         var taken = await TakeAsync(chat, ct);
         if (taken.IsFailure) return taken.Error;
         var issued = await replies.IssueAsync(chat, text, ct);
@@ -82,8 +83,8 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
 
         if (await GetForUpdateAsync(inbox, id, request.Version, ct) is not { } chat)
             return Result.Failure(WhatsAppErrors.ConversationNotFound);
-        // Solo quien sigue activa y puede atender esta bandeja, leído después del lock.
-        if (request.MemberId is not null && (assigneeUserId is not { } userId || !await responses.CanAttendAsync(userId, inbox, ct)))
+        // Solo quien sigue activa, con la cuenta activa, y puede atender esta bandeja, leído después del lock (KAN-86).
+        if (request.MemberId is not null && (assigneeUserId is not { } userId || !await attendance.CanAttendAsync(userId, inbox, ct)))
             return Result.Failure(FieldErrors.Validation("memberId", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid")));
         // Un equipo de la otra bandeja, o de la organización en Plataforma, no existe para esta conversación.
         if (request.TeamId is { } teamId && !await TeamExistsInScopeAsync(inbox, teamId, ct))
@@ -96,7 +97,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         SendWhatsAppTemplateRequest request, CancellationToken ct)
     {
         var variables = request.Variables?.Select(value => value.Trim()).ToList() ?? [];
-        if (await GetForUpdateAsync(inbox, id, null, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
+        if (await GetForTakeAsync(inbox, id, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
         var taken = await TakeAsync(chat, ct);
         if (taken.IsFailure) return taken.Error;
         var issued = await replies.IssueTemplateAsync(chat, inbox is null, request.TemplateId!.Value, variables, ct);
@@ -147,6 +148,22 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         platformChats.Add(platformMessage);
         chat.RecordOutbound(nowUtc, text);
         return platformMessage;
+    }
+
+    /// <summary>
+    /// La conversación con su lock para tomarla (responder o mandar una plantilla también la toman). Antes, el lock de quien la
+    /// toma, el mismo que toman «Transferir», la pérdida de acceso y el suelte de una cuenta suspendida (KAN-82), y en el mismo
+    /// orden (la persona, después la conversación): en la organización, el de esa persona; en Plataforma, el global de los
+    /// operadores. Bajo ese lock vuelve a mirar, con lo confirmado, si todavía puede atender la bandeja (cuenta activa y
+    /// permiso): un pedido que pasó la autorización antes de una suspensión o de perder el permiso no se queda con el chat
+    /// que se acaba de soltar. Para quien ya no puede atenderla, la conversación no existe (404, como el resto de la bandeja).
+    /// </summary>
+    private async Task<WhatsAppChatBase?> GetForTakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct)
+    {
+        if (inbox is not null) await chats.LockAssigneesAsync([Me], ct);
+        else await platformChats.LockOperatorsAsync(ct);
+        if (!await attendance.CanAttendAsync(Me, inbox, ct)) return null;
+        return await GetForUpdateAsync(inbox, id, null, ct);
     }
 
     private async Task<WhatsAppChatBase?> GetForUpdateAsync(WhatsAppInbox? inbox, Guid id, uint? expectedVersion, CancellationToken ct) =>

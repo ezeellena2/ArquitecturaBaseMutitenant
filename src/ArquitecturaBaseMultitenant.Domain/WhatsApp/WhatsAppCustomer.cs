@@ -23,7 +23,10 @@ public sealed class WhatsAppCustomer : Entity, ITenantOwned, IVersioned
     public DateTime? LastConversationAtUtc { get; private set; }
     /// <summary>Cuándo el bot le preguntó por promociones: lo hace una sola vez por contacto.</summary>
     public DateTime? PromotionsAskedAtUtc { get; private set; }
-    /// <summary>Cuándo el bot le ofreció vincular la conversación con su cuenta (D2): una sola vez por contacto.</summary>
+    /// <summary>
+    /// Cuándo el bot le ofreció vincular la conversación con su cuenta (D2): una vez por titular del número, no por contacto
+    /// (KAN-13), así la persona que recibe un número reciclado también la recibe.
+    /// </summary>
     public DateTime? LinkOfferedAtUtc { get; private set; }
     /// <summary>
     /// Cuándo la entrada le ofreció el nombre de su perfil de WhatsApp (C14 de la E12): una sola vez, así un nombre que una
@@ -105,10 +108,19 @@ public sealed class WhatsAppCustomer : Entity, ITenantOwned, IVersioned
         return true;
     }
 
+    /// <summary>
+    /// Si al titular de hoy todavía no se le ofreció vincular (D2, KAN-13): nunca se ofreció, o se ofreció antes de que él
+    /// verificara el teléfono, así que fue para otra persona (un número reciclado) o para él antes de quitarlo y volver a
+    /// sumarlo. Sin titular verificado, solo si nunca se ofreció.
+    /// </summary>
+    public bool LinkOfferPendingFor(DateTime? ownerVerifiedAtUtc) =>
+        LinkOfferedAtUtc is null || ownerVerifiedAtUtc is { } verifiedAtUtc && LinkOfferedAtUtc < verifiedAtUtc;
+
+    /// <summary>La oferta de hoy; nunca retrocede.</summary>
     public void MarkLinkOffered(DateTime nowUtc)
     {
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
-        LinkOfferedAtUtc ??= nowUtc;
+        if (LinkOfferedAtUtc is null || nowUtc > LinkOfferedAtUtc) LinkOfferedAtUtc = nowUtc;
     }
 
     public void MarkPromotionsAsked(DateTime nowUtc)

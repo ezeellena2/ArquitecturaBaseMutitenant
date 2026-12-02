@@ -7,9 +7,10 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Condiciones comunes para responder dentro de la ventana de 24 horas (una persona desde la bandeja o los bots de atención de
-/// una organización y de Plataforma): el número no está desconectado (D7), la ventana sigue abierta y, sin medio de pago, no se
-/// alcanzaron los 1.000 mensajes de servicio gratis del mes en la zona horaria del número (D1).
+/// Condiciones comunes para responder dentro de la ventana de 24 horas (una persona desde la bandeja, los bots de atención de
+/// una organización y de Plataforma, y el bot de ingreso con las consultas apagadas, KAN-187): el número no está desconectado
+/// (D7), la ventana sigue abierta y, sin medio de pago, no se alcanzaron los 1.000 mensajes de servicio gratis del mes en la
+/// zona horaria del número (D1).
 /// </summary>
 internal static class WhatsAppServiceReplyPolicy
 {

@@ -13,8 +13,6 @@ public interface IWhatsAppChannelRepository
     Task<WhatsAppChannel?> GetPlatformAsync(uint? expectedVersion, CancellationToken ct);
     /// <summary>El número vigente (no desconectado) con ese identificador de Meta, de quien sea.</summary>
     Task<WhatsAppChannel?> GetActiveAsync(string phoneNumberId, CancellationToken ct);
-    /// <summary>Los números vigentes de una cuenta de Meta.</summary>
-    Task<IReadOnlyList<WhatsAppChannel>> ListActiveByWabaAsync(string wabaId, CancellationToken ct);
     /// <summary>El número de una conversación, en cualquier estado: uno desconectado deja sus chats para leer (D7).</summary>
     Task<WhatsAppChannel?> GetAsync(Guid id, CancellationToken ct);
     /// <summary>Los números de organizaciones con esos identificadores de Meta o esos canales (incluye desconectados), con su dueña.</summary>

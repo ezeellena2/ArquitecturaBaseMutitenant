@@ -303,6 +303,9 @@
   <data name="WhatsApp.Broadcast.NoRecipients" xml:space="preserve">
     <value>Ninguno de esos contactos acepta promociones.</value>
   </data>
+  <data name="WhatsApp.Broadcast.TemplateWithoutUnsubscribe" xml:space="preserve">
+    <value>Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.</value>
+  </data>
   <data name="WhatsApp.Broadcast.NotCancellable" xml:space="preserve">
     <value>Esa difusión ya no se puede cancelar.</value>
   </data>
@@ -560,6 +563,9 @@
   </data>
   <data name="Send.Failure.ReadOnly" xml:space="preserve">
     <value>El número de esta conversación está desconectado.</value>
+  </data>
+  <data name="Send.Failure.FailedAfterAccepted" xml:space="preserve">
+    <value>WhatsApp aceptó el mensaje, pero después avisó que no lo pudo entregar por una falla temporal. Probá de nuevo en un rato.</value>
   </data>
   <data name="SignIn.WhatsAppCode" xml:space="preserve">
     <value>Ingresó con un código por WhatsApp</value>

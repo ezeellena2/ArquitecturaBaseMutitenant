@@ -312,6 +312,35 @@ public sealed class PlatformWhatsAppBotTests(ApiFactory factory) : IClassFixture
         Assert.Equal(JsonValueKind.Null, oldAfter.GetProperty("assignee").ValueKind);
         Assert.Equal(JsonValueKind.Null, oldAfter.GetProperty("team").ValueKind);
         Assert.True((await OutboxAsync(host, oldTemplate)).Count > outboxBeforeOld);
+
+        // Caso 3 (KAN-38): plantilla reciente en una consulta sin equipo que después quedó sin tomar (la baja de la cuenta de
+        // quien la tenía la libera) → no hay con quién seguir: reinicia con el bot.
+        var released = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, released, "Consulta sin equipo", Ct, TimeProvider.System.GetUtcNow().AddHours(-25));
+        var releasedId = Consultation(await WhatsAppAttentionJourney.JsonAsync(
+            await operatorClient.GetAsync("/api/platform/whatsapp/conversations?pageSize=50", Ct), Ct), released).GetProperty("id").GetGuid();
+        using (var sentToReleased = await WhatsAppAttentionJourney.PostAsync(operatorClient, $"/api/platform/whatsapp/conversations/{releasedId}/templates",
+            new { templateId, variables = new[] { "Ana" } }, Ct))
+            Assert.Equal(HttpStatusCode.Created, sentToReleased.StatusCode);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<Application.Interfaces.Persistence.IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var chat = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<PlatformWhatsAppChat>()
+                    .SingleAsync(value => value.Id == releasedId, ct);
+                Assert.True(chat.IsTaken);
+                chat.Transfer(null, null, TimeProvider.System.GetUtcNow().UtcDateTime);
+                return Result.Success();
+            }, Application.Interfaces.Persistence.CommitPolicy.OnSuccess, Ct);
+        }
+        var outboxBeforeReleased = (await OutboxAsync(host, released)).Count;
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, released, "Sigo esperando", Ct);
+
+        var releasedAfter = (await WhatsAppAttentionJourney.JsonAsync(
+            await operatorClient.GetAsync($"/api/platform/whatsapp/conversations/{releasedId}", Ct), Ct)).GetProperty("conversation");
+        Assert.Equal(JsonValueKind.Null, releasedAfter.GetProperty("assignee").ValueKind);
+        Assert.Equal(JsonValueKind.Null, releasedAfter.GetProperty("team").ValueKind);
+        Assert.True((await OutboxAsync(host, released)).Count > outboxBeforeReleased);
     }
 
     private static JsonElement Consultation(JsonElement list, string waId) =>

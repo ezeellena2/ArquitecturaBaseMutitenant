@@ -3,8 +3,8 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 /// <summary>
-/// Una fila del listado. <see cref="OptionsCount"/>: en uno a mano, todas sus opciones; en uno de miembros, los que cumplen los
-/// filtros; en uno de contactos o que no se puede usar, <c>null</c>.
+/// Una fila del listado. <see cref="OptionsCount"/>: en uno a mano, todas sus opciones, también las dadas de baja, aunque no se
+/// pueda usar; en uno de miembros o de contactos, <c>null</c>: el listado no los cuenta.
 /// </summary>
 public sealed record FormCatalogRow(Guid Id, string Name, string? Description, FormCatalogSource Source, FormCatalogValueType ValueType,
     int? OptionsCount, bool IsActive, bool Usable, FormCatalogUnusableReason? UnusableReason);

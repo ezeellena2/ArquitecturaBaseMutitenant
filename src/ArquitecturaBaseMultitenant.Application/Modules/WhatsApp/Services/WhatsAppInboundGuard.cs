@@ -29,6 +29,6 @@ internal sealed class WhatsAppInboundGuard(IWhatsAppMessageRepository messages, 
             && method.Value == contact?.WaId;
         var valid = owned && (await availability.AvailableAsync([method!], ct)).Count != 0;
         var channel = await channels.FindInboundAsync(message.ChannelId, message.PhoneNumberId, ct);
-        return new(message, contact, account, valid ? method : null, valid, channel, owned);
+        return new(message, contact, account, valid ? method : null, valid, channel, owned, owned ? method!.VerifiedAtUtc : null);
     }
 }

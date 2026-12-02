@@ -54,7 +54,7 @@ La mecánica (el puerto, el registro, las tres piezas de IA, la tarjeta y la bat
 
      Nunca puertos de `Interfaces/Integrations`, `IServiceProvider`, `IUnitOfWork`, repositorios, `Writer`, `Guard` ni servicios. El test de arquitectura recorre todo el árbol de dependencias, y además la fuente corre en una transacción de solo lectura.
 4. **Los textos:**
-   - `Action.<id>@<versión>.Name`, `.Description` y `.Field.<campo>`, en es y en: los del núcleo, en el recurso «Actions» de `Application/Resources/`, y los de un módulo, en los suyos. No nombran al asistente: lo frena la guarda de textos neutrales del núcleo;
+   - `Action.<id>@<versión>.Name`, `.Description` y `.Field.<campo>`, en es y en: los del núcleo, en el recurso «Actions» de `Application/Resources/`, y los de un módulo, en los suyos, que su fuente declara en `Texts` (`FormCatalogActionSource` devuelve `FormsTexts.ResourceManager`; sin declararlo, el asistente los busca en «Actions» y `AssistantActionDeclarationTests` falla). No nombran al asistente: lo frena la guarda de textos neutrales del núcleo;
    - la descripción le dice al modelo para qué sirve la acción, sin ejemplos de datos reales;
    - nada de prompts escritos a mano.
 5. **La pantalla acepta una propuesta** (front). Sumale el adaptador `useAssistantProposal('<id>@<versión>', toFormValues)`. **Todo valor propuesto se dibuja:** si uno no entra en la pantalla, el adaptador rechaza la propuesta. Lo demás lo hace el hook:

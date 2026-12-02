@@ -45,4 +45,10 @@ public interface IRoleReader
     /// que les quedan).
     /// </summary>
     Task<IReadOnlyList<RoleHolderRow>> ListActiveHoldersAsync(Guid roleId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// De esas cuentas, las que son miembros activos de la organización, con sus roles como en <see cref="ListActiveHoldersAsync"/>
+    /// y en las mismas consultas, sin importar cuántas sean: para saber quiénes tienen un permiso sin leerlo de a una.
+    /// </summary>
+    Task<IReadOnlyList<RoleHolderRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
 }

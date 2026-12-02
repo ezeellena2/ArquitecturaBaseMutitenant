@@ -57,7 +57,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
             return;
         }
         // Una persona ya la atiende o la espera un equipo: el bot no se mete.
-        if (chat.IsTaken || chat.TeamId is not null) return;
+        if (chat.IsAttended) return;
         if (BotButtons.ParseOption(replyId) is { } optionId && bot.FindOption(optionId) is { } option)
         {
             if (option.Action == WhatsAppBotAction.Team) chat.RouteToTeam(option.TeamId!.Value);
@@ -73,8 +73,9 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
     }
 
     /// <summary>
-    /// Terminada la parte del bot, «Además»: promociones y vincular la cuenta, cada uno una sola vez por contacto. Lo que no se
-    /// pudo mandar (sin medio de pago y sin cupo) no se marca como preguntado ni ofrecido: va la próxima vez.
+    /// Terminada la parte del bot, «Además»: promociones, una sola vez por contacto, y vincular la cuenta, una vez por titular
+    /// del número (KAN-13). Lo que no se pudo mandar (sin medio de pago y sin cupo) no se marca como preguntado ni ofrecido: va
+    /// la próxima vez.
     /// </summary>
     private async Task FinishAsync(Turn turn, WhatsAppBot bot, WhatsAppCustomer customer, WhatsAppInboundContext context, CancellationToken ct)
     {
@@ -86,7 +87,8 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
                     new(BotButtons.PromotionsNo, WhatsAppTexts.Get("Bot.PromotionsNo", turn.Profile))]);
             customer.MarkPromotionsAsked(turn.NowUtc);
         }
-        if (bot.OfferAccountLink && customer.LinkOfferedAtUtc is null && await links.CanLinkAsync(turn.Chat, context, ct))
+        if (bot.OfferAccountLink && customer.LinkOfferPendingFor(context.OriginalMethodVerifiedAtUtc)
+            && await links.CanLinkAsync(turn.Chat, context, ct))
         {
             await SendAsync(turn, WhatsAppTexts.Get("Bot.LinkOffer", turn.Profile), ct,
                 buttons: [new(BotButtons.LinkAccount, WhatsAppTexts.Get("Bot.LinkButton", turn.Profile))]);

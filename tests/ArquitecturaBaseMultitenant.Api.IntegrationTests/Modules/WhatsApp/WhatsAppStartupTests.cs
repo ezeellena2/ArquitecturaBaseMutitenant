@@ -103,6 +103,32 @@ public sealed class WhatsAppStartupTests
         }
     }
 
+    [Theory]
+    [InlineData(true, false, true, true, new[] { "WhatsApp:EmbeddedSignupConfigId" })]
+    [InlineData(false, true, true, true, new[] { "WhatsApp:AppId" })]
+    [InlineData(true, true, false, false, new[] { "WhatsApp:AppSecret", "WhatsApp:VerifyToken" })]
+    [InlineData(true, true, true, false, new[] { "WhatsApp:VerifyToken" })]
+    [InlineData(true, true, false, true, new[] { "WhatsApp:AppSecret" })]
+    public void Embedded_signup_requires_app_id_config_id_and_both_webhook_secrets(
+        bool appId, bool configId, bool appSecret, bool verifyToken, string[] expectedKeys)
+    {
+        using var provider = Provider(number: false, token: false, app: appSecret, verify: verifyToken, appId: appId, configId: configId);
+        var error = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        foreach (var key in expectedKeys)
+            Assert.Contains(key, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("fixture-secret", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Embedded_signup_with_all_four_keys_passes_validation_and_exposes_signup_config()
+    {
+        using var provider = Provider(number: false, token: false, app: true, verify: true, appId: true, configId: true);
+        provider.GetRequiredService<IStartupValidator>().Validate();
+        var signup = provider.GetRequiredService<IWhatsAppChannelSettings>().Signup;
+        Assert.NotNull(signup);
+        Assert.Equal(("fixture-app-id", "fixture-config-id"), (signup.AppId, signup.ConfigId));
+    }
+
     private sealed class TestEnvironment(string environmentName) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = environmentName;
@@ -111,7 +137,7 @@ public sealed class WhatsAppStartupTests
         public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 
-    private static ServiceProvider Provider(bool number, bool token, bool app, bool verify)
+    private static ServiceProvider Provider(bool number, bool token, bool app, bool verify, bool appId = false, bool configId = false)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -119,6 +145,8 @@ public sealed class WhatsAppStartupTests
             ["WhatsApp:AccessToken"] = token ? "fixture-secret" : null,
             ["WhatsApp:AppSecret"] = app ? "fixture-secret" : null,
             ["WhatsApp:VerifyToken"] = verify ? "fixture-secret" : null,
+            ["WhatsApp:AppId"] = appId ? "fixture-app-id" : null,
+            ["WhatsApp:EmbeddedSignupConfigId"] = configId ? "fixture-config-id" : null,
         }).Build();
         var services = new ServiceCollection();
         services.AddLogging(); services.AddSingleton<IConfiguration>(configuration);

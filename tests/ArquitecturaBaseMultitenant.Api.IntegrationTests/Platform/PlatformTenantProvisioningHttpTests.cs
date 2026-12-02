@@ -307,6 +307,30 @@ public sealed class PlatformTenantProvisioningHttpTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Approve_and_retry_reject_personal_and_missing_tenants_without_recording_security_events()
+    {
+        using var client = Client();
+        var operatorAccount = await AccountJourney.RegisterAsync(factory, client, Ct);
+        using var personalMe = await client.GetFromJsonAsync<JsonDocument>("/api/me", Ct);
+        var personalId = personalMe!.RootElement.GetProperty("activeTenantId").GetGuid();
+        await GrantAsync(operatorAccount.UserId, PlatformOperators.All);
+        await AccountJourney.AuthorizeAsync(client, "platform", Ct);
+        var missingId = Guid.CreateVersion7();
+
+        foreach (var targetId in new[] { personalId, missingId })
+            foreach (var action in new[] { "approve", "retry-provisioning" })
+            {
+                using var response = await PlatformJourney.PostAsync(client, $"/api/platform/tenants/{targetId:D}/{action}",
+                    new { version = 0u, reason = "Alta de un espacio que no es empresa" }, Ct);
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+
+        await using var check = factory.Services.CreateAsyncScope();
+        var db = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(0, await db.SecurityEvents.CountAsync(e => e.TargetTenantId == personalId || e.TargetTenantId == missingId, Ct));
+    }
+
+    [Fact]
     public async Task Concurrent_retries_keep_one_state_change_and_one_set_of_private_rows()
     {
         using var client = Client();

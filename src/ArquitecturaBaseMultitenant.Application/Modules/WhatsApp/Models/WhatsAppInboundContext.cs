@@ -5,10 +5,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 /// <summary>
 /// Propiedad original revalidada bajo Phone, cuenta, contacto y mensaje. Nunca representa al dueño posterior.
 /// OriginalMethodOwned: el teléfono sigue siendo verificado de esa cuenta; OriginalMethodAvailable, además, sirve para entrar.
+/// OriginalMethodVerifiedAtUtc: desde cuándo esa cuenta tiene verificado el teléfono, solo si sigue siendo suyo (KAN-13).
 /// </summary>
 public sealed record WhatsAppInboundContext(WhatsAppMessage Message, WhatsAppContact? Contact,
     UserAccountRow? OriginalAccount, LoginMethod? OriginalMethod, bool OriginalMethodAvailable, WhatsAppInboundChannel? Channel = null,
-    bool OriginalMethodOwned = false)
+    bool OriginalMethodOwned = false, DateTime? OriginalMethodVerifiedAtUtc = null)
 {
     public override string ToString() => nameof(WhatsAppInboundContext);
 }

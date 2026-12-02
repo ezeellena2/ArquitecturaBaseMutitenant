@@ -1,3 +1,4 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
@@ -22,6 +23,7 @@ internal sealed record AssistantActionReviewOutcome(AssistantProposalUnavailable
 internal sealed class AssistantActionCatalog
 {
     private readonly IReadOnlyList<AssistantActionEntry> _entries;
+    private readonly Dictionary<string, ResourceManager> _texts;
     private readonly AssistantActionQualifications _qualifications;
     private readonly ICurrentUser _user;
     private readonly IFeatureService _features;
@@ -34,6 +36,7 @@ internal sealed class AssistantActionCatalog
         _entries = sources.SelectMany(source => source.Definitions.Select(action => new AssistantActionEntry(action, source))).ToArray();
         if (_entries.GroupBy(entry => entry.Action.Key, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } twice)
             throw new InvalidOperationException($"The action {twice.Key} is declared twice.");
+        _texts = _entries.ToDictionary(entry => entry.Action.Key, entry => entry.Source.Texts, StringComparer.Ordinal);
         (_qualifications, _user, _features, _permissions, _platform) = (qualifications, user, features, permissions, platform);
     }
 
@@ -56,6 +59,9 @@ internal sealed class AssistantActionCatalog
                 && await HoldsAsync(userId, action.Requirement, granted, null, ct)) offered.Add(action);
         return offered;
     }
+
+    /// <summary>Los recursos con los textos de una acción, los que declara su fuente: del núcleo o de su módulo (KAN-218).</summary>
+    internal ResourceManager TextsOf(AssistantActionDefinition action) => _texts[action.Key];
 
     /// <summary>Lo que sella el turno: lo preparado que pasó la calificación con su modelo (0068 §6).</summary>
     internal IReadOnlyList<string> Seal(IEnumerable<AssistantActionDefinition> prepared, string providerModelId) =>

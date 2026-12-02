@@ -32,6 +32,11 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     public DateTime? WindowOpenUntilUtc => LastInboundAtUtc + Window;
     public bool IsWindowOpen(DateTime nowUtc) => WindowOpenUntilUtc > nowUtc;
     public bool IsTaken => AssigneeUserId is not null;
+    /// <summary>
+    /// Alguien la sigue: la tomó una persona o la espera un equipo. El bot no se mete, y la respuesta a la plantilla de un
+    /// operador sigue sin bot solo así (B11); sin nadie, vuelve al bot (KAN-38).
+    /// </summary>
+    public bool IsAttended => IsTaken || TeamId is not null;
 
     protected void Initialize(Guid channelId, PhoneNumber waId, DateTime nowUtc)
     {
@@ -41,12 +46,16 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         ChannelId = channelId; WaId = waId.Value; StartedAtUtc = nowUtc; LastMessageAtUtc = nowUtc;
     }
 
-    /// <summary>Un mensaje de la otra parte: abre la ventana y, si nadie lo tomó, queda esperando.</summary>
-    public void RecordInbound(DateTime occurredAtUtc, string? preview)
+    /// <summary>
+    /// Un mensaje de la otra parte: abre la ventana y, si nadie lo tomó, queda esperando. Si ya se le respondió desde el
+    /// celular (Meta entregó primero el eco, con una hora posterior, KAN-44), abre la ventana pero no vuelve a esperar.
+    /// </summary>
+    public void RecordInbound(DateTime occurredAtUtc, string? preview, bool answeredFromPhone = false)
     {
         RequireUtc(occurredAtUtc);
         if (LastInboundAtUtc is null || occurredAtUtc > LastInboundAtUtc) LastInboundAtUtc = occurredAtUtc;
         if (occurredAtUtc >= LastMessageAtUtc) { LastMessageAtUtc = occurredAtUtc; LastMessagePreview = Preview(preview); }
+        if (answeredFromPhone) return;
         AwaitingReply = true;
         if (!IsTaken) WaitingSinceUtc ??= occurredAtUtc;
     }

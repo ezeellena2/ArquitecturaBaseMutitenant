@@ -53,7 +53,7 @@ internal sealed class TenantAdministrationService(IPlatformReader reader, Platfo
             request = retry ? request with { Reason = AuditTexts.OrganizationRetryReason() } : request;
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
             var settings = (await defaults.PrepareAsync(null, null, ct)).Settings;
-            var authorized = await guard.EnterAsync(tenantId, request.Reason!, ct);
+            var authorized = await guard.EnterBusinessAsync(tenantId, request.Reason!, ct);
             if (authorized.IsFailure) return authorized.Error;
             using var lease = authorized.Value;
             var result = await unitOfWork.ExecuteInTransactionAsync(tx =>

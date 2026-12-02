@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace ArquitecturaBaseMultitenant.Application.Common.Text;
 
@@ -30,6 +32,19 @@ public static class TextNormalizer
 
         var cleaned = builder.ToString().Normalize(NormalizationForm.FormC).Trim();
         return cleaned.Length == 0 ? null : cleaned;
+    }
+
+    /// <summary>
+    /// Limpia cada texto de un valor JSON, a cualquier profundidad, como <see cref="Clean"/>: lo que escribe el modelo en una
+    /// propuesta del asistente entra igual que un pedido HTTP. Un texto que queda vacío pasa a <c>""</c> y no a <c>null</c>, que en
+    /// un delta limpia el valor; los nombres de las propiedades, los números, los sí/no y los <c>null</c> quedan como vinieron.
+    /// </summary>
+    public static JsonElement CleanJson(JsonElement value)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer)) WriteClean(writer, value);
+        using var document = JsonDocument.Parse(buffer.WrittenMemory);
+        return document.RootElement.Clone();
     }
 
     /// <summary>Corta en <paramref name="maxLength"/> unidades UTF-16 sin partir un carácter de dos mitades (un emoji, por ejemplo).</summary>
@@ -74,6 +89,33 @@ public static class TextNormalizer
         }
 
         return builder.ToString();
+    }
+
+    private static void WriteClean(Utf8JsonWriter writer, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.String:
+                writer.WriteStringValue(Clean(value.GetString()) ?? string.Empty);
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in value.EnumerateArray()) WriteClean(writer, item);
+                writer.WriteEndArray();
+                break;
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (var property in value.EnumerateObject())
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteClean(writer, property.Value);
+                }
+                writer.WriteEndObject();
+                break;
+            default:
+                value.WriteTo(writer);
+                break;
+        }
     }
 
     private static bool IsUnsafeInvisible(int scalar) => scalar switch

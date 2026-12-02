@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Common;
@@ -8,6 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Common;
 /// </summary>
 public sealed class TextNormalizerTests
 {
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     [Fact]
     public void Clean_trims_normalizes_nfc_and_removes_invisible_characters()
     {
@@ -44,6 +48,22 @@ public sealed class TextNormalizerTests
         Assert.Null(TextNormalizer.Clean(null));
         Assert.Null(TextNormalizer.Clean(string.Empty));
         Assert.Null(TextNormalizer.Clean(" \u200B\0\t\n\u2060 "));
+    }
+
+    [Fact]
+    public void CleanJson_cleans_every_text_at_any_depth_and_keeps_names_numbers_booleans_and_nulls()
+    {
+        var written = JsonSerializer.SerializeToElement(new object?[]
+        {
+            " Jose\u0301\u200B ", "\u200B", null, 30, 2.5m, true,
+            new Dictionary<string, object?> { ["op"] = "add", ["row"] = new Dictionary<string, object?> { ["cuit"] = " 20-1\uFEFF ", ["nota"] = null } },
+        });
+
+        var cleaned = TextNormalizer.CleanJson(written);
+
+        // Un texto que queda vacío es "" y no null, como los valores de un delta del PUT.
+        Assert.Equal("""["José","",null,30,2.5,true,{"op":"add","row":{"cuit":"20-1","nota":null}}]""",
+            JsonSerializer.Serialize(cleaned, Readable));
     }
 
     [Fact]

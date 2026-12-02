@@ -32,7 +32,7 @@ internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository b
             if (window.CanSend) await signIn.IssueAsync(context, chat.WaId, window.ExpiresAtUtc, consultations: true, ct);
             return;
         }
-        if (chat.IsTaken || chat.TeamId is not null) return;
+        if (chat.IsAttended) return;
         var bot = await bots.GetAsync(null, ct) ?? await resolver.PlatformAsync(ct);
         var profile = await replies.CultureAsync(context.OriginalAccount?.Culture, ct);
         if (optionId is { } id && bot.FindOption(id) is { } option)

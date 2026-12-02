@@ -303,6 +303,9 @@
   <data name="WhatsApp.Broadcast.NoRecipients" xml:space="preserve">
     <value>None of those contacts accepts promotions.</value>
   </data>
+  <data name="WhatsApp.Broadcast.TemplateWithoutUnsubscribe" xml:space="preserve">
+    <value>That template can't be used for broadcasts: Meta moved it to Marketing and it has no "Stop promotions" button. Create a Marketing template.</value>
+  </data>
   <data name="WhatsApp.Broadcast.NotCancellable" xml:space="preserve">
     <value>That broadcast can no longer be cancelled.</value>
   </data>
@@ -560,6 +563,9 @@
   </data>
   <data name="Send.Failure.ReadOnly" xml:space="preserve">
     <value>The number of this conversation is disconnected.</value>
+  </data>
+  <data name="Send.Failure.FailedAfterAccepted" xml:space="preserve">
+    <value>WhatsApp accepted the message, but later reported that it couldn't deliver it because of a temporary failure. Try again in a while.</value>
   </data>
   <data name="SignIn.WhatsAppCode" xml:space="preserve">
     <value>Signed in with a WhatsApp code</value>

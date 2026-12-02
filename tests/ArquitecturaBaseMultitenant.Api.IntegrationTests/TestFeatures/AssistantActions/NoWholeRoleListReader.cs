@@ -53,4 +53,7 @@ internal sealed class NoWholeRoleListReader(IRoleReader inner) : IRoleReader
 
     public Task<IReadOnlyList<RoleHolderRow>> ListActiveHoldersAsync(Guid roleId, CancellationToken cancellationToken) =>
         inner.ListActiveHoldersAsync(roleId, cancellationToken);
+
+    public Task<IReadOnlyList<RoleHolderRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        inner.ListActiveMembersAsync(userIds, cancellationToken);
 }

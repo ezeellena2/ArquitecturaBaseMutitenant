@@ -18,6 +18,11 @@ public interface IWhatsAppChatRepository
     Task<bool> HasInboundAsync(string wamid, CancellationToken ct);
     /// <summary>Si en el chat salió una plantilla de un operador después de esa hora (B11): la respuesta sigue con él.</summary>
     Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct);
+    /// <summary>
+    /// Si en el chat hay una respuesta enviada desde el celular (un eco de coexistencia) desde esa hora de Meta: el mensaje
+    /// del cliente que llega después ya está respondido (KAN-44).
+    /// </summary>
+    Task<bool> HasPhoneEchoSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct);
     Task<WhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppChat>> ListByTeamAsync(Guid teamId, CancellationToken ct);
     /// <summary>Las conversaciones que tienen tomadas esas personas (al perder el acceso o en la baja de su cuenta), en una consulta.</summary>
