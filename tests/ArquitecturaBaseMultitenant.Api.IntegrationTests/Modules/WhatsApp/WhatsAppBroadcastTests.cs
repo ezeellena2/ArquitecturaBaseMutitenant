@@ -547,6 +547,63 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_failed_status_that_arrives_before_the_acceptance_still_fails_the_chat_message_and_the_broadcast_recipient()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: new FakeTemplates());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        owner.DefaultRequestHeaders.AcceptLanguage.ParseAdd("es-AR");
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var templateId = await TemplateAsync(owner, "Promo temprana", "Marketing", "Hola, tenés {{1}} de descuento.");
+        await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, "waba-" + phoneNumberId, "message_template_status_update",
+            new { @event = "APPROVED", message_template_id = 1L, message_template_name = "promo_temprana", message_template_language = "es_AR", reason = "NONE" });
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var ana = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, ana, "Hola", Ct);
+        var anaId = await ConsentAsync(owner, ana, "Accepted", []);
+
+        var broadcastId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
+        await DispatchAsync(host);
+
+        var anaOutbox = Assert.Single(await QueuedAsync(host), item => item.Message.To == ana && item.Message.TemplateName == "promo_temprana").Row.Id;
+        var wamidAna = "wamid.bc.early.131049." + Guid.NewGuid().ToString("N");
+
+        // Meta avisa la falla antes de que el envío se registre como aceptado.
+        using (var failed = await WhatsAppAttentionJourney.WebhookAsync(anonymous, WhatsAppAttentionJourney.Statuses(phoneNumberId,
+            WhatsAppAttentionJourney.Status(wamidAna, "failed", error: 131049)), Ct))
+            Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
+        Assert.Empty(await WhatsAppAttentionJourney.PendingDeliveryFailuresAsync(host, [wamidAna], Ct));
+
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var observer = scope.ServiceProvider.GetServices<IOutboxDeliveryObserver>().Single(value => value.Key == "whatsapp");
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                await observer.RecordAcceptedAsync(anaOutbox, OutboxDeliveryReceipt.Accepted(wamidAna, phoneNumberId, "Template"), nowUtc, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        // La falla reproducida queda en la cola durable, una sola vez, y el procesador la anota dentro del alcance de la organización.
+        Assert.Equal(new Dictionary<string, string?> { [wamidAna] = WhatsAppSendFailures.MarketingLimit },
+            await WhatsAppAttentionJourney.PendingDeliveryFailuresAsync(host, [wamidAna], Ct));
+        await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
+        Assert.Empty(await WhatsAppAttentionJourney.PendingDeliveryFailuresAsync(host, [wamidAna], Ct));
+
+        await using (var verify = host.Services.CreateAsyncScope())
+        {
+            verify.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+            var row = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcastRecipient>()
+                .AsNoTracking().SingleAsync(value => value.BroadcastId == broadcastId && value.CustomerId == anaId, Ct);
+            Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.MarketingLimit), (row.Status, row.FailureReason));
+        }
+    }
+
+    [Fact]
     public async Task Broadcast_matching_the_exact_daily_budget_finishes_in_the_same_pass_without_stalling_for_24h()
     {
         var templates = new FakeTemplates { MessagingLimit = 2 };
