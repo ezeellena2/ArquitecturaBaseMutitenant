@@ -18,6 +18,9 @@ public interface IOutboxRetentionRepository
     /// <summary>Reclama bajo lock (<c>FOR UPDATE SKIP LOCKED</c>) las filas de <paramref name="ids"/> que siguen siendo elegibles.</summary>
     Task<IReadOnlyList<OutboxRetentionItem>> LockExpiredBatchByIdsAsync(IReadOnlyCollection<Guid> ids, DateTime cutoffUtc, CancellationToken cancellationToken);
 
-    /// <summary>Borra físicamente las filas bloqueadas del lote y devuelve cuántas eliminó.</summary>
-    Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+    /// <summary>
+    /// Borra físicamente las filas bloqueadas del lote que siguen elegibles con <paramref name="cutoffUtc"/> y devuelve cuántas
+    /// eliminó (con <c>platform.purge_outbox_messages</c>: mt_app no borra la cola directo).
+    /// </summary>
+    Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, DateTime cutoffUtc, CancellationToken cancellationToken);
 }

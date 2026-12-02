@@ -18,6 +18,9 @@ public interface IOutboxRetentionService
     /// <summary>Consolida en la organización activa el estado de sus envíos del lote dentro de su propia transacción.</summary>
     Task<Result> ConsolidateOrganizationBatchAsync(Guid organizationId, IReadOnlyList<OutboxRetentionItem> items, CancellationToken cancellationToken);
 
-    /// <summary>Bloquea, consolida datos globales y borra físicamente las filas elegibles de <paramref name="ids"/>.</summary>
-    Task<Result<int>> PurgeBatchAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+    /// <summary>
+    /// Bloquea (<c>FOR UPDATE SKIP LOCKED</c>), consolida datos globales y borra físicamente las filas elegibles de
+    /// <paramref name="ids"/>. Devuelve las que borró: las demás las tiene otra transacción o ya no son elegibles.
+    /// </summary>
+    Task<Result<IReadOnlyList<Guid>>> PurgeBatchAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 }

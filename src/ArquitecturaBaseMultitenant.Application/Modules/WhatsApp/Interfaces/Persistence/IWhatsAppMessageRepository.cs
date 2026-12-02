@@ -14,13 +14,19 @@ public interface IWhatsAppMessageRepository
     Task<WhatsAppMessage?> GetForUpdateAsync(Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppMessage>> ListPendingAsync(DateTime nowUtc, int limit, CancellationToken ct);
     /// <summary>
-    /// Hasta <paramref name="limit"/> filas con llegada anterior o igual a <paramref name="receivedBeforeOrAtUtc"/>, las más viejas
-    /// primero, sin las de <paramref name="excludedIds"/>.
+    /// Hasta <paramref name="limit"/> filas terminadas (sin próximo intento ni lease: procesadas, con falla definitiva o fuera de la
+    /// cola) con llegada anterior o igual a <paramref name="receivedBeforeOrAtUtc"/>, las más viejas primero, sin las de
+    /// <paramref name="excludedIds"/>. Lo que la cola todavía tiene que procesar no se borra.
     /// </summary>
     Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit, IReadOnlyCollection<Guid> excludedIds,
         CancellationToken ct);
-    /// <summary>Reclama bajo lock (<c>FOR UPDATE SKIP LOCKED</c>) las filas de <paramref name="ids"/> que siguen vencidas.</summary>
+    /// <summary>Reclama bajo lock (<c>FOR UPDATE SKIP LOCKED</c>) las filas de <paramref name="ids"/> que siguen vencidas y terminadas.</summary>
     Task<IReadOnlyList<WhatsAppExpiredMessage>> LockExpiredByIdsAsync(IReadOnlyCollection<Guid> ids, DateTime receivedBeforeOrAtUtc, CancellationToken ct);
+    /// <summary>
+    /// Un lote, bajo lock (<c>FOR UPDATE SKIP LOCKED</c>), de las filas con texto o nombre de perfil que llegaron antes de
+    /// <paramref name="beforeUtc"/>: las de la cola que siguen pendientes conservan la fila y pierden el contenido a los 90 días.
+    /// </summary>
+    Task<IReadOnlyList<WhatsAppMessage>> ListExpiredTextAsync(DateTime beforeUtc, int limit, CancellationToken ct);
     /// <summary>Borra físicamente las filas bloqueadas del lote y devuelve cuántas eliminó.</summary>
     Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
     /// <summary>Las filas de aceptación y estado de entrega (<c>accepted</c> / <c>delivery_*</c>) de estos outbox.</summary>

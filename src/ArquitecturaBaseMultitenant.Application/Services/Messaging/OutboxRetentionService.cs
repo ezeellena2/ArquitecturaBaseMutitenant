@@ -46,18 +46,20 @@ internal sealed class OutboxRetentionService(
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
-    public Task<Result<int>> PurgeBatchAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
-        OperationLog.RunAsync<int>(logger, clock, "OutboxRetentionPurge", async () =>
+    public Task<Result<IReadOnlyList<Guid>>> PurgeBatchAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<IReadOnlyList<Guid>>(logger, clock, "OutboxRetentionPurge", async () =>
         {
-            if (ids.Count == 0) return 0;
+            if (ids.Count == 0) return Result.Success<IReadOnlyList<Guid>>([]);
             var cutoffUtc = clock.GetUtcNow().UtcDateTime - OutboxRetentionPolicy.RetentionPeriod;
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 var locked = await repository.LockExpiredBatchByIdsAsync(ids, cutoffUtc, ct);
-                if (locked.Count == 0) return 0;
+                if (locked.Count == 0) return Result.Success<IReadOnlyList<Guid>>([]);
                 foreach (var participant in participants)
                     await participant.ConsolidateGlobalAsync(locked, ct);
-                return Result<int>.Success(await repository.DeleteByIdsAsync([.. locked.Select(item => item.Id)], ct));
+                Guid[] purged = [.. locked.Select(item => item.Id)];
+                await repository.DeleteByIdsAsync(purged, cutoffUtc, ct);
+                return Result.Success<IReadOnlyList<Guid>>(purged);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 }

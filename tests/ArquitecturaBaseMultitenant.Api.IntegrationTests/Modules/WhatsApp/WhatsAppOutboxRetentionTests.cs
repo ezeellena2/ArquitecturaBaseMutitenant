@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -17,6 +18,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -321,6 +323,161 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             await using var scope = host.Services.CreateAsyncScope();
             return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<PlatformWhatsAppChatMessage>().AsNoTracking()
                 .SingleAsync(message => message.Id == reply.Id, Ct)).Status;
+        }
+    }
+
+    [Fact]
+    public async Task An_early_payment_failure_keeps_its_reason_on_the_platform_chat_when_the_acceptance_arrives_later()
+    {
+        // Base propia: el número de Plataforma es uno solo.
+        await using var isolated = new ApiFactory { BackgroundJobs = false };
+        await isolated.InitializeAsync();
+        await using var host = WhatsAppAttentionJourney.Host(isolated, new FakeGraph());
+        await host.Services.SeedDatabaseAsync(Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var numberId = WhatsAppAttentionJourney.NewNumberId();
+        var wamid = "wamid.early.platform." + Guid.NewGuid().ToString("N");
+
+        var channel = WhatsAppChannel.Connect(null, null, numberId, "waba-" + numberId,
+            PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, "Plataforma temprana", false, true,
+            WhatsAppChannelSource.Configuration, WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc);
+        var outbox = OutboxMessage.Enqueue("whatsapp", "platform-early", nowUtc);
+        outbox.MarkSent(nowUtc);
+        var chat = PlatformWhatsAppChat.Create(channel.Id, PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, nowUtc);
+        var reply = PlatformWhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, null, null, "Hola", outbox.Id, null, nowUtc);
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ISecurityEventRepository>().Add(
+                SecurityEvent.ForPlatformSettings(AuditActorKind.System, Guid.Empty, "Test platform channel", nowUtc));
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(channel, chat, reply);
+            db.OutboxMessages.Add(outbox);
+            return Task.CompletedTask;
+        }, Ct);
+
+        // Meta avisa que falló por falta de pago (131042) antes de que la cola anote la aceptación.
+        using (var response = await WhatsAppAttentionJourney.WebhookAsync(anonymous,
+            WhatsAppAttentionJourney.Statuses(numberId, WhatsAppAttentionJourney.Status(wamid, "failed", error: 131042)), Ct))
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, ct) => services.GetServices<IOutboxDeliveryObserver>()
+            .Single(observer => observer.Key == "whatsapp")
+            .RecordAcceptedAsync(outbox.Id, OutboxDeliveryReceipt.Accepted(wamid, numberId, "Text"), nowUtc, ct), Ct);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var saved = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<PlatformWhatsAppChatMessage>().AsNoTracking()
+            .SingleAsync(message => message.Id == reply.Id, Ct);
+        Assert.Equal((WhatsAppChatMessageStatus.Failed, WhatsAppSendFailures.PaymentRequired), (saved.Status, saved.FailureReason));
+    }
+
+    [Fact]
+    public async Task Delivered_and_read_of_the_same_message_at_once_on_two_copies_leave_it_read()
+    {
+        var graph = new FakeGraph();
+        await using var host = WhatsAppAttentionJourney.Host(fixture.Factory, graph);
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (owner, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(fixture.Factory, host, client, Ct);
+        var numberId = WhatsAppAttentionJourney.NewNumberId();
+        (await WhatsAppAttentionJourney.ConnectAsync(client, numberId, Ct)).Dispose();
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var wamid = "wamid.race." + Guid.NewGuid().ToString("N");
+        var outbox = OutboxMessage.Enqueue("whatsapp", "race", nowUtc, tenantId: tenantId);
+        outbox.MarkSent(nowUtc);
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(outbox);
+            return Task.CompletedTask;
+        }, Ct);
+        Guid channelId = Guid.Empty, messageId = Guid.Empty, recipientId = Guid.Empty;
+        await InOrganizationAsync(tenantId, async (services, ct) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var channel = await db.Set<WhatsAppChannel>().SingleAsync(value => value.PhoneNumberId == numberId, ct);
+            channelId = channel.Id;
+            var phone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
+            var customer = WhatsAppCustomer.Create(phone, nowUtc);
+            var chat = WhatsAppChat.ForCustomer(channel.Id, phone, customer.Id, nowUtc);
+            var message = WhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Template, owner.UserId, "Dueña", "Promo", outbox.Id,
+                null, nowUtc);
+            message.ApplyDelivery(WhatsAppChatMessageStatus.Sent, wamid, null);
+            var broadcast = WhatsAppBroadcast.Create("Carrera", Guid.NewGuid(), "Plantilla", [], WhatsAppAudienceKind.AllAccepting, null, null, 1,
+                new Money(0.1m, CurrencyCode.Create("USD").Value));
+            var recipient = WhatsAppBroadcastRecipient.Create(broadcast.Id, customer.Id, phone, nowUtc);
+            recipient.MarkSent(outbox.Id, nowUtc);
+            (messageId, recipientId) = (message.Id, recipient.Id);
+            db.AddRange(customer, chat, message, broadcast, recipient);
+        });
+        var read = WhatsAppMessage.DeliveryStatus(numberId, wamid, outbox.Id, channelId, WhatsAppMessageStatus.Read, nowUtc.AddSeconds(2), nowUtc);
+        var delivered = WhatsAppMessage.DeliveryStatus(numberId, wamid, outbox.Id, channelId, WhatsAppMessageStatus.Delivered, nowUtc.AddSeconds(1),
+            nowUtc);
+
+        // Dos copias del procesador anotan «leído» y «entregado» a la vez. «Entregado» carga el mensaje mientras «leído» todavía
+        // no confirmó, y guarda después: sin el lock del mensaje pisaría «leído».
+        var readApplied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deliveredLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readCommitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readCopy = Task.Run(async () =>
+        {
+            await InOrganizationAsync(tenantId, async (services, ct) =>
+            {
+                await services.GetRequiredService<WhatsAppDeliveryStatusWriter>().RecordOrganizationAsync(read, ct);
+                readApplied.SetResult();
+                // Sigue cuando la otra copia cargó el mensaje o cuando quedó esperando el lock del mensaje.
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                await Task.WhenAny(deliveredLoaded.Task, WaitForAdvisoryLockAsync(stop.Token));
+                await stop.CancelAsync();
+            });
+            readCommitted.SetResult();
+        }, Ct);
+        await readApplied.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var deliveredCopy = Task.Run(() => InOrganizationAsync(tenantId, async (services, ct) =>
+        {
+            await services.GetRequiredService<WhatsAppDeliveryStatusWriter>().RecordOrganizationAsync(delivered, ct);
+            deliveredLoaded.TrySetResult();
+            await readCommitted.Task.WaitAsync(ct);
+        }), Ct);
+        await Task.WhenAll(readCopy, deliveredCopy).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+
+        await InOrganizationAsync(tenantId, async (services, ct) =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var message = await db.Set<WhatsAppChatMessage>().AsNoTracking().SingleAsync(value => value.Id == messageId, ct);
+            var recipient = await db.Set<WhatsAppBroadcastRecipient>().AsNoTracking().SingleAsync(value => value.Id == recipientId, ct);
+            Assert.Equal((WhatsAppChatMessageStatus.Read, WhatsAppRecipientStatus.Read), (message.Status, recipient.Status));
+        });
+
+        async Task InOrganizationAsync(Guid organizationId, Func<IServiceProvider, CancellationToken, Task> work)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+            var result = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                await work(scope.ServiceProvider, ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(result.IsSuccess);
+        }
+    }
+
+    /// <summary>Vuelve cuando una transacción de la base de la prueba queda esperando un lock consultivo, o al cancelarla.</summary>
+    private async Task WaitForAdvisoryLockAsync(CancellationToken ct)
+    {
+        try
+        {
+            await using var connection = new NpgsqlConnection(fixture.Factory.BootstrapConnectionString);
+            await connection.OpenAsync(ct);
+            while (true)
+            {
+                await using var command = new NpgsqlCommand("""
+                    SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = @database AND wait_event_type = 'Lock' AND wait_event = 'advisory')
+                    """, connection);
+                command.Parameters.AddWithValue("database", fixture.Factory.DatabaseName);
+                if ((bool)(await command.ExecuteScalarAsync(ct))!) return;
+                await Task.Delay(10, ct);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
         }
     }
 

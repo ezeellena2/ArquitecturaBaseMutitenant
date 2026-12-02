@@ -27,13 +27,16 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
         var message = WhatsAppMessage.Create(receipt.ProviderScope, receipt.ProviderMessageId, "accepted", WhatsAppMessageDirection.Outbound,
             kind, WhatsAppMessageStatus.Sent, acceptedAtUtc, acceptedAtUtc, outboxMessageId: messageId, originalUserId: originalUserId);
         message.MarkOutboundAccepted(acceptedAtUtc);
+        // Un callback que llegó antes que la aceptación se reproduce acá; un failed trae su motivo (por ejemplo, falta de pago).
+        string? replayedFailure = null;
         foreach (var callback in await messages.ListDeliveryEventsAsync(receipt.ProviderScope, receipt.ProviderMessageId, cancellationToken))
-            message.ApplyDeliveryStatus(callback.Status, callback.OccurredAtUtc);
+            if (message.ApplyDeliveryStatus(callback.Status, callback.OccurredAtUtc) && callback.Status == WhatsAppMessageStatus.Failed)
+                replayedFailure = callback.FailureReason;
         messages.Add(message);
         if (await platformChats.GetOutboundAsync(messageId, cancellationToken) is { } platformChat)
         {
             var chatStatus = WhatsAppDeliveryStatusPolicy.ToChatStatus(message.Status);
-            var failureReason = chatStatus == WhatsAppChatMessageStatus.Failed ? WhatsAppSendFailures.Rejected : null;
+            var failureReason = chatStatus == WhatsAppChatMessageStatus.Failed ? replayedFailure ?? WhatsAppSendFailures.Rejected : null;
             platformChat.ConsolidateOutbox(chatStatus, receipt.ProviderMessageId, failureReason);
         }
         if (message.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read

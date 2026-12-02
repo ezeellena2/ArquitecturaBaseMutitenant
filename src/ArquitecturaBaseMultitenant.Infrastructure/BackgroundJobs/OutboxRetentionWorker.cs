@@ -10,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// Purga física diaria de los mensajes terminados del outbox vencidos (30 días), consolidando antes su estado en cada
 /// organización con <see cref="TenantJobRunner"/> y en Plataforma (KAN-63). Corre una vez por día entre todas las copias
 /// (<see cref="ExclusiveCycle"/>). Una organización que no puede consolidar retiene solo sus filas, por el resto de la vuelta,
-/// y el lote siguiente sigue sin ellas.
+/// y el lote siguiente sigue sin ellas. Lo mismo con las filas que otra transacción tiene tomadas (<c>SKIP LOCKED</c>): quedan
+/// para la vuelta siguiente sin cortar esta.
 /// </summary>
 internal sealed partial class OutboxRetentionWorker(
     IServiceScopeFactory scopeFactory,
@@ -64,8 +65,9 @@ internal sealed partial class OutboxRetentionWorker(
                 LogFailed(Logger, purged.Error.Code);
                 break;
             }
-            removed += purged.Value;
-            if (purged.Value == 0) break;
+            removed += purged.Value.Count;
+            // Las que otra transacción tiene tomadas quedan para la vuelta siguiente; el plan sigue sin ellas.
+            retained.UnionWith(eligibleIds.Except(purged.Value));
         }
         if (removed > 0) LogRemoved(Logger, removed);
         return removed;

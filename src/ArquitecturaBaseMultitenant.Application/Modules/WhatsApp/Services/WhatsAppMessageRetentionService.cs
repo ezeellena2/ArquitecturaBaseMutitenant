@@ -8,7 +8,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
 /// La retención de WhatsApp. La copia global de la entrada (<c>identity.WhatsAppMessages</c>) vence a los 90 días fijos desde
-/// que llegó: es técnica y además se purga al pasar a la organización. Los chats vencen con el plazo de su dueño (272): el de la
+/// que llegó: es técnica y además se purga al pasar a la organización. Se borra solo lo terminado; lo que la cola todavía tiene
+/// que procesar (pendiente, pospuesto, con lease o con reintento) conserva la fila y pierde el texto. Los chats vencen con el plazo de su dueño (272): el de la
 /// organización del alcance, recortado a su tope (ADR 0069 §4: el menor de los dos, sin tocar lo guardado), o el del número de
 /// Plataforma, que no tiene tope. Un mensaje vencido queda como
 /// hecho sin contenido; la vista previa y la copia vinculada vencen con él. Cada llamada es un lote en su transacción, y repetirla
@@ -43,20 +44,30 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
             }, CommitPolicy.OnSuccess, ct);
         });
 
-    public Task<Result<int>> PurgeExpiredMessagesAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct) =>
+    public Task<Result<IReadOnlyList<Guid>>> PurgeExpiredMessagesAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "RetainWhatsAppMessages", async () =>
         {
-            if (candidateIds.Count == 0) return Result.Success(0);
+            if (candidateIds.Count == 0) return Result.Success<IReadOnlyList<Guid>>([]);
             var beforeUtc = clock.GetUtcNow().UtcDateTime.AddDays(-RetentionDays);
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
                 var locked = await messages.LockExpiredByIdsAsync(candidateIds, beforeUtc, c);
-                if (locked.Count == 0) return Result.Success(0);
+                if (locked.Count == 0) return Result.Success<IReadOnlyList<Guid>>([]);
                 Guid[] outboxIds = [.. locked.Where(row => row.OutboxMessageId is not null).Select(row => row.OutboxMessageId!.Value).Distinct()];
                 await retentionWriter.ConsolidatePlatformFromMessagesAsync(outboxIds, c);
-                return Result.Success(await messages.DeleteByIdsAsync([.. locked.Select(row => row.Id)], c));
+                Guid[] purged = [.. locked.Select(row => row.Id)];
+                await messages.DeleteByIdsAsync(purged, c);
+                return Result.Success<IReadOnlyList<Guid>>(purged);
             }, CommitPolicy.OnSuccess, ct);
         });
+
+    public Task<Result<int>> ClearExpiredTextsAsync(CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "RetainWhatsAppMessageTexts", () => unitOfWork.ExecuteInTransactionAsync(async c =>
+        {
+            var expired = await messages.ListExpiredTextAsync(clock.GetUtcNow().UtcDateTime.AddDays(-RetentionDays), BatchSize, c);
+            foreach (var message in expired) message.ClearText();
+            return Result.Success(expired.Count);
+        }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result<int>> PurgeExpiredQuotaIpsAsync(CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "RetainWhatsAppQuotaIps", () => unitOfWork.ExecuteInTransactionAsync(async c =>

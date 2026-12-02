@@ -13,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention;
 /// <see cref="TenantJobRunner"/> (sin un rol que saltee el aislamiento), y los del número de Plataforma. Cada lote va en su
 /// transacción y toma solo filas libres (<c>SKIP LOCKED</c>), y la vuelta corre una vez por día entre todas las copias
 /// (<see cref="ExclusiveCycle"/>). Una organización que falla no frena a las demás: antes de borrar los mensajes vencidos, retiene
-/// solo los suyos por el resto de la vuelta, y el lote siguiente sigue sin ellos.
+/// solo los suyos por el resto de la vuelta, y el lote siguiente sigue sin ellos. Lo mismo con las filas que otra transacción tiene
+/// tomadas: quedan para la vuelta siguiente sin cortar esta. Lo que la cola todavía tiene que procesar no se borra: pierde el texto.
 /// </summary>
 internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactory scopes, TenantJobRunner runner, IExclusiveSlots slots,
     TimeProvider clock, ILogger<WhatsAppMessageRetentionWorker> logger) : PeriodicWorker(Period, clock, logger)
@@ -32,20 +33,9 @@ internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactor
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
         var total = await PurgeMessagesAsync(ct);
-        while (!ct.IsCancellationRequested)
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            var cleared = await BatchAsync(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>().PurgeExpiredQuotaIpsAsync(ct));
-            if (cleared is not > 0) break;
-            total += cleared.Value;
-        }
-        while (!ct.IsCancellationRequested)
-        {
-            await using var scope = scopes.CreateAsyncScope();
-            var cleared = await BatchAsync(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>().ClearExpiredPlatformChatsAsync(ct));
-            if (cleared is not > 0) break;
-            total += cleared.Value;
-        }
+        total += await DrainAsync((retention, token) => retention.ClearExpiredTextsAsync(token), ct);
+        total += await DrainAsync((retention, token) => retention.PurgeExpiredQuotaIpsAsync(token), ct);
+        total += await DrainAsync((retention, token) => retention.ClearExpiredPlatformChatsAsync(token), ct);
         var organizations = 0;
         await runner.RunBusinessesAsync(async (services, token) => organizations += await PurgeOrganizationAsync(services, token), ct);
         total += organizations;
@@ -79,10 +69,27 @@ internal sealed partial class WhatsAppMessageRetentionWorker(IServiceScopeFactor
             // Todo el lote quedó retenido: el plan siguiente ya no lo trae.
             if (purgeable.Length == 0) continue;
             await using var purgeScope = scopes.CreateAsyncScope();
-            var purged = await BatchAsync(purgeScope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>()
-                .PurgeExpiredMessagesAsync(purgeable, ct));
-            if (purged is not > 0) break;
-            total += purged.Value;
+            var purged = await purgeScope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>()
+                .PurgeExpiredMessagesAsync(purgeable, ct);
+            if (purged.IsFailure) { LogFailed(Logger, purged.Error.Code); break; }
+            total += purged.Value.Count;
+            // Las que otra transacción tiene tomadas (SKIP LOCKED) quedan para la vuelta siguiente; el plan sigue sin ellas.
+            retained.UnionWith(purgeable.Except(purged.Value));
+        }
+        return total;
+    }
+
+    /// <summary>Un trabajo de la retención, lote por lote y cada uno en su scope, hasta que no queda nada vencido o un lote falla.</summary>
+    private async Task<int> DrainAsync(Func<IWhatsAppMessageRetentionService, CancellationToken, Task<Result<int>>> batch,
+        CancellationToken ct)
+    {
+        var total = 0;
+        while (!ct.IsCancellationRequested)
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var cleared = await BatchAsync(batch(scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>(), ct));
+            if (cleared is not > 0) break;
+            total += cleared.Value;
         }
         return total;
     }

@@ -334,7 +334,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             await using var scope = host.Services.CreateAsyncScope();
             var purged = await scope.ServiceProvider.GetRequiredService<IOutboxRetentionService>()
                 .PurgeBatchAsync([locked.Id, free.Id], Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
-            Assert.Equal(1, purged.Value);
+            Assert.Equal([free.Id], purged.Value);
             await lockTransaction.RollbackAsync(Ct);
         }
 
@@ -345,7 +345,83 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
                 .Where(row => row.Id == locked.Id || row.Id == free.Id).Select(row => row.Id).ToArrayAsync(Ct));
         }
         await using var retry = host.Services.CreateAsyncScope();
-        Assert.Equal(1, (await retry.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PurgeBatchAsync([locked.Id], Ct)).Value);
+        Assert.Equal([locked.Id], (await retry.ServiceProvider.GetRequiredService<IOutboxRetentionService>().PurgeBatchAsync([locked.Id], Ct)).Value);
+    }
+
+    [Fact]
+    public async Task A_batch_that_another_transaction_holds_whole_does_not_end_the_purge_and_the_next_run_retries_it()
+    {
+        await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        // Lo más viejo de la cola llena un lote entero (100) y lo tiene tomado otra transacción; lo que sigue está libre.
+        var held = Enumerable.Range(0, 100)
+            .Select(_ => Sent(OutboxMessage.Enqueue("email", "held", nowUtc.AddDays(-4000)), nowUtc.AddDays(-3999)))
+            .ToArray();
+        var free = Enumerable.Range(0, 2)
+            .Select(_ => Sent(OutboxMessage.Enqueue("email", "free", nowUtc.AddDays(-40)), nowUtc.AddDays(-39)))
+            .ToArray();
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AddRange([.. held, .. free]);
+            return Task.CompletedTask;
+        }, Ct);
+        Guid[] heldIds = [.. held.Select(row => row.Id)];
+        Guid[] freeIds = [.. free.Select(row => row.Id)];
+        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
+
+        await using (var lockConnection = new NpgsqlConnection(fixture.Factory.ConnectionString))
+        {
+            await lockConnection.OpenAsync(Ct);
+            await using var lockTransaction = await lockConnection.BeginTransactionAsync(Ct);
+            await using (var lockRows = new NpgsqlCommand("""
+                SELECT count(*) FROM (SELECT "Id" FROM platform."OutboxMessages" WHERE "Id" = ANY(@ids) FOR UPDATE) AS held
+                """, lockConnection, lockTransaction))
+            {
+                lockRows.Parameters.AddWithValue("ids", heldIds);
+                Assert.Equal((long)held.Length, await lockRows.ExecuteScalarAsync(Ct));
+            }
+
+            await worker.RunOnceAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal((held.Length, 0), (await CountAsync(host.Services, heldIds), await CountAsync(host.Services, freeIds)));
+            await lockTransaction.RollbackAsync(Ct);
+        }
+
+        // La exclusión dura solo esa vuelta: la siguiente toma lo que había quedado.
+        await worker.RunOnceAsync(Ct);
+        Assert.Equal(0, await CountAsync(host.Services, heldIds));
+    }
+
+    [Fact]
+    public async Task The_runtime_role_deletes_outbox_rows_only_through_the_retention_function()
+    {
+        await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var pending = OutboxMessage.Enqueue("email", "pending", nowUtc.AddDays(-60));
+        var sent = Sent(OutboxMessage.Enqueue("email", "sent", nowUtc.AddDays(-60)), nowUtc.AddDays(-59));
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AddRange(pending, sent);
+            return Task.CompletedTask;
+        }, Ct);
+
+        await using var connection = new NpgsqlConnection(fixture.Factory.ConnectionString);
+        await connection.OpenAsync(Ct);
+        // La Api no tiene DELETE sobre la cola: un borrado directo se niega.
+        await using (var delete = new NpgsqlCommand("""DELETE FROM platform."OutboxMessages" WHERE "Id" = @id""", connection))
+        {
+            delete.Parameters.AddWithValue("id", sent.Id);
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => delete.ExecuteNonQueryAsync(Ct));
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+        }
+        // La función de la retención vuelve a exigir sus condiciones: aunque se le pida con un corte en el futuro, no borra lo
+        // que la cola todavía tiene que mandar.
+        await using (var purge = new NpgsqlCommand("SELECT platform.purge_outbox_messages(@ids, @cutoff)", connection))
+        {
+            purge.Parameters.AddWithValue("ids", new[] { pending.Id, sent.Id });
+            purge.Parameters.AddWithValue("cutoff", nowUtc.AddDays(1));
+            Assert.Equal(1, await purge.ExecuteScalarAsync(Ct));
+        }
+        Assert.Equal((1, 0), (await CountAsync(host.Services, [pending.Id]), await CountAsync(host.Services, [sent.Id])));
     }
 
     [Fact]
@@ -375,6 +451,13 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
     {
         message.MarkSent(sentAtUtc);
         return message;
+    }
+
+    private static async Task<int> CountAsync(IServiceProvider services, Guid[] ids)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
+            .CountAsync(row => ids.Contains(row.Id), Ct);
     }
 
     /// <summary>El mapa de fila a organización por <c>TenantId</c>, con una organización que no puede consolidar.</summary>

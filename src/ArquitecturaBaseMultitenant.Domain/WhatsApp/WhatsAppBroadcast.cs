@@ -165,15 +165,15 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
         Status = WhatsAppRecipientStatus.Failed; FailureReason = TruncateReason(reason); ChangedAtUtc = nowUtc;
     }
 
-    /// <summary>Meta informó por webhook o consolidación que el envío falló (nunca pisa respuesta ni baja).</summary>
+    /// <summary>
+    /// Meta informó por webhook que el envío falló. Como al consolidar, la falla solo pisa lo que salió sin entrega confirmada
+    /// (enviado o «Sin confirmar»): un <c>failed</c> tardío no le saca entregado ni leído, ni pisa respuesta o baja.
+    /// </summary>
     public void ApplyDeliveryFailure(string reason, DateTime nowUtc)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
-        if (Status is not (WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Delivered or WhatsAppRecipientStatus.Read)) return;
-        Status = WhatsAppRecipientStatus.Failed;
-        FailureReason = TruncateReason(reason);
-        ChangedAtUtc = nowUtc > ChangedAtUtc ? nowUtc : ChangedAtUtc;
+        TryFail(reason, nowUtc);
     }
 
     /// <summary>Propaga entrega o lectura de Meta sin retroceder nunca ni pisar respuesta, baja o fallo.</summary>
@@ -212,15 +212,18 @@ public sealed class WhatsAppBroadcastRecipient : Entity, ITenantOwned
             return true;
         }
         if (status == WhatsAppRecipientStatus.Failed)
-        {
-            if (Status is not (WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Delivered or WhatsAppRecipientStatus.Read
-                or WhatsAppRecipientStatus.Uncertain)) return false;
-            Status = WhatsAppRecipientStatus.Failed;
-            FailureReason = TruncateReason(string.IsNullOrWhiteSpace(failureReason) ? WhatsAppSendFailures.Rejected : failureReason);
-            ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;
-            return true;
-        }
+            return TryFail(string.IsNullOrWhiteSpace(failureReason) ? WhatsAppSendFailures.Rejected : failureReason, changedAtUtc);
         return ApplyDelivery(status, changedAtUtc);
+    }
+
+    /// <summary>La falla de Meta: solo sobre enviado o «Sin confirmar», lo que todavía no tiene la entrega confirmada.</summary>
+    private bool TryFail(string reason, DateTime changedAtUtc)
+    {
+        if (Status is not (WhatsAppRecipientStatus.Sent or WhatsAppRecipientStatus.Uncertain)) return false;
+        Status = WhatsAppRecipientStatus.Failed;
+        FailureReason = TruncateReason(reason);
+        ChangedAtUtc = changedAtUtc > ChangedAtUtc ? changedAtUtc : ChangedAtUtc;
+        return true;
     }
 
     private static string TruncateReason(string reason) => reason.Length > TextLimits.ShortName ? reason[..TextLimits.ShortName] : reason;

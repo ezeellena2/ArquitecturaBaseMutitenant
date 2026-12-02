@@ -28,7 +28,8 @@ public sealed class WhatsAppDeliveryConsolidationTests
         Assert.False(sent.ApplyDelivery(WhatsAppChatMessageStatus.Failed, null, WhatsAppSendFailures.Rejected));
         Assert.True(sent.ConsolidateOutbox(WhatsAppChatMessageStatus.Read, null, null));
         Assert.False(sent.ConsolidateOutbox(WhatsAppChatMessageStatus.Delivered, null, null));
-        Assert.Equal(WhatsAppChatMessageStatus.Read, sent.Status);
+        Assert.False(sent.ConsolidateOutbox(WhatsAppChatMessageStatus.Failed, null, WhatsAppSendFailures.Rejected));
+        Assert.Equal((WhatsAppChatMessageStatus.Read, (string?)null), (sent.Status, sent.FailureReason));
 
         var failed = PlatformWhatsAppChatMessage.Outbound(
             Guid.NewGuid(), WhatsAppChatMessageKind.Text, Guid.NewGuid(), "Ana", "Hola", Guid.NewGuid(), null, Now);
@@ -50,12 +51,30 @@ public sealed class WhatsAppDeliveryConsolidationTests
         delivered.ApplyDeliveryFailure(WhatsAppSendFailures.Rejected, Now.AddMinutes(6));
         Assert.Equal(WhatsAppRecipientStatus.Replied, delivered.Status);
 
+        // Un «failed» tardío, en vivo o al consolidar, no le saca a un destinatario lo que Meta ya confirmó.
         var readThenFailed = WhatsAppBroadcastRecipient.Create(Guid.NewGuid(), Guid.NewGuid(), PhoneNumber.Create("+5491134567891").Value, Now);
         readThenFailed.MarkSent(Guid.NewGuid(), Now.AddMinutes(1));
         Assert.True(readThenFailed.ApplyDelivery(WhatsAppRecipientStatus.Delivered, Now.AddMinutes(2)));
-        Assert.True(readThenFailed.ApplyDelivery(WhatsAppRecipientStatus.Read, Now.AddMinutes(3)));
-        readThenFailed.ApplyDeliveryFailure(WhatsAppSendFailures.Undeliverable, Now.AddMinutes(4));
-        Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.Undeliverable), (readThenFailed.Status, readThenFailed.FailureReason));
+        readThenFailed.ApplyDeliveryFailure(WhatsAppSendFailures.Undeliverable, Now.AddMinutes(3));
+        Assert.False(readThenFailed.ConsolidateOutbox(WhatsAppRecipientStatus.Failed, Now.AddMinutes(3), WhatsAppSendFailures.Undeliverable));
+        Assert.Equal(WhatsAppRecipientStatus.Delivered, readThenFailed.Status);
+        Assert.True(readThenFailed.ApplyDelivery(WhatsAppRecipientStatus.Read, Now.AddMinutes(4)));
+        readThenFailed.ApplyDeliveryFailure(WhatsAppSendFailures.Undeliverable, Now.AddMinutes(5));
+        Assert.False(readThenFailed.ConsolidateOutbox(WhatsAppRecipientStatus.Failed, Now.AddMinutes(5), WhatsAppSendFailures.Undeliverable));
+        Assert.Equal((WhatsAppRecipientStatus.Read, (string?)null, Now.AddMinutes(4)),
+            (readThenFailed.Status, readThenFailed.FailureReason, readThenFailed.ChangedAtUtc));
+
+        // Lo enviado, o «Sin confirmar», sí pasa a fallido con su motivo.
+        var sentThenFailed = WhatsAppBroadcastRecipient.Create(Guid.NewGuid(), Guid.NewGuid(), PhoneNumber.Create("+5491134567894").Value, Now);
+        sentThenFailed.MarkSent(Guid.NewGuid(), Now.AddMinutes(1));
+        sentThenFailed.ApplyDeliveryFailure(WhatsAppSendFailures.Undeliverable, Now.AddMinutes(2));
+        Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.Undeliverable), (sentThenFailed.Status, sentThenFailed.FailureReason));
+        var uncertainThenFailed = WhatsAppBroadcastRecipient.Create(Guid.NewGuid(), Guid.NewGuid(), PhoneNumber.Create("+5491134567895").Value, Now);
+        uncertainThenFailed.MarkSent(Guid.NewGuid(), Now.AddMinutes(1));
+        Assert.True(uncertainThenFailed.ConsolidateOutbox(WhatsAppRecipientStatus.Uncertain, Now.AddMinutes(2)));
+        uncertainThenFailed.ApplyDeliveryFailure(WhatsAppSendFailures.PaymentRequired, Now.AddMinutes(3));
+        Assert.Equal((WhatsAppRecipientStatus.Failed, WhatsAppSendFailures.PaymentRequired),
+            (uncertainThenFailed.Status, uncertainThenFailed.FailureReason));
 
         var unsubscribed = WhatsAppBroadcastRecipient.Create(Guid.NewGuid(), Guid.NewGuid(), PhoneNumber.Create("+5491134567892").Value, Now);
         unsubscribed.MarkSent(Guid.NewGuid(), Now.AddMinutes(1));

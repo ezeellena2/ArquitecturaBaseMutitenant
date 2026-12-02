@@ -23,8 +23,14 @@ public interface IWhatsAppMessageRetentionService
     /// <summary>Consolida en la organización activa los chats y difusiones pendientes antes de borrar los mensajes del lote.</summary>
     Task<Result> ConsolidateOrganizationMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
 
-    /// <summary>Consolida chats globales y borra físicamente las filas vencidas de <paramref name="candidateIds"/> (<c>FOR UPDATE SKIP LOCKED</c>).</summary>
-    Task<Result<int>> PurgeExpiredMessagesAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct);
+    /// <summary>
+    /// Consolida chats globales y borra físicamente las filas vencidas y terminadas de <paramref name="candidateIds"/>
+    /// (<c>FOR UPDATE SKIP LOCKED</c>). Devuelve las que borró: las demás las tiene otra transacción o ya no se borran.
+    /// </summary>
+    Task<Result<IReadOnlyList<Guid>>> PurgeExpiredMessagesAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct);
+
+    /// <summary>Un lote del texto vencido (90 días) de las filas que quedan, como las de la cola que siguen sin procesar.</summary>
+    Task<Result<int>> ClearExpiredTextsAsync(CancellationToken ct);
 
     /// <summary>Borra un lote de registros IP vencidos del cupo de códigos por WhatsApp.</summary>
     Task<Result<int>> PurgeExpiredQuotaIpsAsync(CancellationToken ct);

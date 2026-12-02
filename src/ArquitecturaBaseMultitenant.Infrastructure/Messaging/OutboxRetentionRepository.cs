@@ -67,15 +67,15 @@ internal sealed class OutboxRetentionRepository(ApplicationDbContext context) : 
         return [.. rows.Select(Map)];
     }
 
-    public Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    // mt_app no tiene DELETE sobre la cola: borra con la función de la retención, que vuelve a pedir que cada fila sea elegible.
+    public async Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, DateTime cutoffUtc, CancellationToken cancellationToken)
     {
         context.RequireTransaction();
-        if (ids.Count == 0) return Task.FromResult(0);
+        if (ids.Count == 0) return 0;
         var idArray = ids.ToArray();
-        return context.Database.ExecuteSqlAsync($"""
-            DELETE FROM platform."OutboxMessages"
-            WHERE "Id" = ANY({idArray})
-            """, cancellationToken);
+        return await context.Database.SqlQuery<int>($"""
+            SELECT platform.purge_outbox_messages({idArray}, {cutoffUtc}) AS "Value"
+            """).SingleAsync(cancellationToken);
     }
 
     private static OutboxRetentionItem Map(OutboxRetentionRow row) =>

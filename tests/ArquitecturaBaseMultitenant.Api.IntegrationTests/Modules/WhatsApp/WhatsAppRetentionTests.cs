@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 using RetentionWorker = ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention.WhatsAppMessageRetentionWorker;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -39,7 +40,7 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
             var plan = await service.PlanExpiredMessagesAsync([], Ct);
             Assert.True(plan.IsSuccess);
             Assert.Equal(100, plan.Value.MessageIds.Count);
-            Assert.Equal(100, (await service.PurgeExpiredMessagesAsync(plan.Value.MessageIds, Ct)).Value);
+            Assert.Equal(100, (await service.PurgeExpiredMessagesAsync(plan.Value.MessageIds, Ct)).Value.Count);
         }
         using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
@@ -250,6 +251,90 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         Assert.Equal(0, await CountAsync(host.Services, failingIds));
     }
 
+    [Fact]
+    public async Task At_90_days_only_finished_rows_are_deleted_and_the_queue_keeps_what_it_has_not_processed_without_its_text()
+    {
+        await using var host = WhatsAppPrivacyFixture.Host(factory);
+        var nowUtc = WhatsAppPrivacyFixture.NowUtc;
+        var pending = Queued(91);
+        var postponed = Queued(91);
+        var postponedLease = Guid.NewGuid();
+        Assert.True(postponed.TryLease(postponedLease, nowUtc, TimeSpan.FromMinutes(1)));
+        Assert.True(postponed.Postpone(postponedLease, nowUtc, TimeSpan.FromHours(1)));
+        var leased = Queued(91);
+        Assert.True(leased.TryLease(Guid.NewGuid(), nowUtc, TimeSpan.FromHours(1)));
+        var retrying = Queued(91);
+        var retryingLease = Guid.NewGuid();
+        Assert.True(retrying.TryLease(retryingLease, nowUtc, TimeSpan.FromMinutes(1)));
+        Assert.True(retrying.Fail(retryingLease, nowUtc, TimeSpan.FromMinutes(1), maxAttempts: 8));
+        var exhausted = Queued(91);
+        var exhaustedLease = Guid.NewGuid();
+        Assert.True(exhausted.TryLease(exhaustedLease, nowUtc, TimeSpan.FromMinutes(1)));
+        Assert.True(exhausted.Fail(exhaustedLease, nowUtc, TimeSpan.FromMinutes(1), maxAttempts: 1));
+        var processed = Message(91, true);
+        WhatsAppMessage[] queued = [pending, postponed, leased, retrying];
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().AddRange([.. queued, exhausted, processed]);
+            return Task.CompletedTask;
+        }, Ct);
+        var expected = queued.ToDictionary(row => row.Id, Snapshot);
+
+        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
+        await worker.RunOnceAsync(Ct);
+
+        // Lo terminado (procesado o sin más intentos) se borra; lo que la cola todavía tiene que procesar sigue igual, sin el texto.
+        Assert.Equal(0, await CountAsync(host.Services, [exhausted.Id, processed.Id]));
+        await using var read = host.Services.CreateAsyncScope();
+        Guid[] queuedIds = [.. queued.Select(row => row.Id)];
+        var rows = await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
+            .Where(row => queuedIds.Contains(row.Id)).ToArrayAsync(Ct);
+        Assert.Equal(expected.OrderBy(pair => pair.Key).Select(pair => (pair.Value, (string?)null)),
+            rows.OrderBy(row => row.Id).Select(row => (Snapshot(row), row.EncryptedText)));
+    }
+
+    [Fact]
+    public async Task A_batch_that_another_transaction_holds_whole_does_not_end_the_purge_and_the_next_run_retries_it()
+    {
+        await using var host = WhatsAppPrivacyFixture.Host(factory);
+        // Lo más viejo llena un lote entero (100) y lo tiene tomado otra transacción; lo que sigue está libre.
+        WhatsAppMessage[] held = [.. Enumerable.Range(0, 100).Select(_ => Message(400, false))];
+        WhatsAppMessage[] free = [Message(91, false), Message(91, true)];
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().AddRange([.. held, .. free]);
+            return Task.CompletedTask;
+        }, Ct);
+        Guid[] heldIds = [.. held.Select(row => row.Id)];
+        Guid[] freeIds = [.. free.Select(row => row.Id)];
+        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
+
+        await using (var lockConnection = new NpgsqlConnection(factory.ConnectionString))
+        {
+            await lockConnection.OpenAsync(Ct);
+            await using var lockTransaction = await lockConnection.BeginTransactionAsync(Ct);
+            await using (var lockRows = new NpgsqlCommand("""
+                SELECT count(*) FROM (SELECT "Id" FROM identity."WhatsAppMessages" WHERE "Id" = ANY(@ids) FOR UPDATE) AS held
+                """, lockConnection, lockTransaction))
+            {
+                lockRows.Parameters.AddWithValue("ids", heldIds);
+                Assert.Equal((long)held.Length, await lockRows.ExecuteScalarAsync(Ct));
+            }
+
+            await worker.RunOnceAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal((held.Length, 0), (await CountAsync(host.Services, heldIds), await CountAsync(host.Services, freeIds)));
+            await lockTransaction.RollbackAsync(Ct);
+        }
+
+        // La exclusión dura solo esa vuelta: la siguiente toma lo que había quedado.
+        await worker.RunOnceAsync(Ct);
+        Assert.Equal(0, await CountAsync(host.Services, heldIds));
+    }
+
     private static async Task<int> CountAsync(IServiceProvider services, Guid[] ids)
     {
         await using var scope = services.CreateAsyncScope();
@@ -289,8 +374,10 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
             throw new InvalidOperationException("Simulated organization consolidation failure.");
         }
 
-        public Task<Result<int>> PurgeExpiredMessagesAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct) =>
+        public Task<Result<IReadOnlyList<Guid>>> PurgeExpiredMessagesAsync(IReadOnlyCollection<Guid> candidateIds, CancellationToken ct) =>
             inner.PurgeExpiredMessagesAsync(candidateIds, ct);
+
+        public Task<Result<int>> ClearExpiredTextsAsync(CancellationToken ct) => inner.ClearExpiredTextsAsync(ct);
 
         public Task<Result<int>> PurgeExpiredQuotaIpsAsync(CancellationToken ct) => inner.PurgeExpiredQuotaIpsAsync(ct);
 
@@ -299,13 +386,23 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         public Task<Result<int>> ClearExpiredPlatformChatsAsync(CancellationToken ct) => inner.ClearExpiredPlatformChatsAsync(ct);
     }
 
-    /// <summary>Una foto sin texto: lo único personal que guarda es el nombre del perfil (C14 de la E12).</summary>
-    private static WhatsAppMessage MediaWithProfile(int age) => WhatsAppMessage.Create("retention-number", Guid.NewGuid().ToString("N"), "inbound",
+    /// <summary>Una foto sin texto: lo único personal que guarda es el nombre del perfil (C14 de la E12). Ya la procesó la cola.</summary>
+    private static WhatsAppMessage MediaWithProfile(int age) => Processed(WhatsAppMessage.Create("retention-number", Guid.NewGuid().ToString("N"), "inbound",
         WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Unsupported, WhatsAppMessageStatus.Pending, WhatsAppPrivacyFixture.NowUtc,
-        WhatsAppPrivacyFixture.NowUtc.AddDays(-age), contentType: "image", encryptedProfileName: "encrypted-profile-name");
-    private static WhatsAppMessage Message(int age, bool inbound) => WhatsAppMessage.Create("retention-number", Guid.NewGuid().ToString("N"), inbound ? "inbound" : "accepted",
+        WhatsAppPrivacyFixture.NowUtc.AddDays(-age), contentType: "image", encryptedProfileName: "encrypted-profile-name"));
+    /// <summary>Una entrada que la cola ya procesó, o una aceptación, que no pasa por la cola.</summary>
+    private static WhatsAppMessage Message(int age, bool inbound) => Processed(Queued(age, inbound));
+    private static WhatsAppMessage Queued(int age, bool inbound = true) => WhatsAppMessage.Create("retention-number", Guid.NewGuid().ToString("N"), inbound ? "inbound" : "accepted",
         inbound ? WhatsAppMessageDirection.Inbound : WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Text, WhatsAppMessageStatus.Pending,
         WhatsAppPrivacyFixture.NowUtc.AddYears(10), WhatsAppPrivacyFixture.NowUtc.AddDays(-age), encryptedText: "encrypted-human-text");
+    private static WhatsAppMessage Processed(WhatsAppMessage message)
+    {
+        if (!message.IsQueuedInbound) return message;
+        var lease = Guid.NewGuid();
+        Assert.True(message.TryLease(lease, message.ReceivedAtUtc, TimeSpan.FromMinutes(1)));
+        Assert.True(message.Complete(lease, message.ReceivedAtUtc));
+        return message;
+    }
     private static string Snapshot(WhatsAppMessage row) => string.Join('|', row.Id, row.Wamid, row.PhoneNumberId, row.EventType, row.Direction, row.Kind, row.Status,
         row.ReceivedAtUtc.Ticks, row.OccurredAtUtc.Ticks, row.ProcessedAtUtc, row.Attempts, row.LeaseId, row.LeaseUntilUtc, row.NextAttemptAtUtc,
         row.ContactId, row.OriginalUserId, row.OriginalMethodId, row.OutboxMessageId, row.ReplyId);

@@ -10,8 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// organización lo deja el webhook en la cola durable de la entrada y se anota acá, dentro de su alcance, con los reintentos de
 /// esa cola.
 /// </summary>
-internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
-    IWhatsAppBroadcastRepository broadcasts, TimeProvider clock)
+internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository messages, IWhatsAppChatRepository chats,
+    IPlatformWhatsAppChatRepository platformChats, IWhatsAppBroadcastRepository broadcasts, TimeProvider clock)
 {
     internal async Task RecordPlatformStatusAsync(Guid outboxMessageId, WhatsAppMessageStatus status, string? wamid, string? failureReason,
         CancellationToken ct)
@@ -43,6 +43,9 @@ internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppChatRepository chats
         }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var occurredAtUtc = statusEvent.OccurredAtUtc > nowUtc ? nowUtc : statusEvent.OccurredAtUtc;
+        // Entregado y leído del mismo mensaje son dos filas de la cola que dos copias pueden tomar a la vez: con el lock del mensaje
+        // (el mismo del webhook) se anotan en serie, y un entregado que llega segundo ya no pisa el leído que lee.
+        await messages.LockStreamAsync(statusEvent.PhoneNumberId, statusEvent.Wamid, ct);
         if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } message)
             message.ApplyDelivery(WhatsAppDeliveryStatusPolicy.ToChatStatus(resolvedStatus), statusEvent.Wamid, reason);
         if (await broadcasts.GetByOutboxMessageAsync(outboxMessageId, ct) is not { } recipient) return;

@@ -38,7 +38,8 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         var excluded = excludedIds.ToArray();
         return await context.Set<WhatsAppMessage>()
             .AsNoTracking()
-            .Where(value => value.ReceivedAtUtc <= receivedBeforeOrAtUtc && !excluded.Contains(value.Id))
+            .Where(value => value.ReceivedAtUtc <= receivedBeforeOrAtUtc && value.NextAttemptAtUtc == null && value.LeaseId == null
+                && !excluded.Contains(value.Id))
             .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id)
             .Take(limit)
             .Select(value => new WhatsAppExpiredMessage(value.Id, value.OutboxMessageId, value.ChannelId, value.PhoneNumberId,
@@ -56,10 +57,23 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
             SELECT "Id", "OutboxMessageId", "ChannelId", "PhoneNumberId", "EventType", "Status", "Wamid", "FailureReason", "OccurredAtUtc"
             FROM identity."WhatsAppMessages"
             WHERE "Id" = ANY({idArray}) AND "ReceivedAtUtc" <= {receivedBeforeOrAtUtc}
+                AND "NextAttemptAtUtc" IS NULL AND "LeaseId" IS NULL
             ORDER BY "Id" FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct);
         return [.. rows.Select(row => new WhatsAppExpiredMessage(row.Id, row.OutboxMessageId, row.ChannelId, row.PhoneNumberId,
             row.EventType, Enum.Parse<WhatsAppMessageStatus>(row.Status), row.Wamid, row.FailureReason, row.OccurredAtUtc))];
+    }
+
+    public async Task<IReadOnlyList<WhatsAppMessage>> ListExpiredTextAsync(DateTime beforeUtc, int limit, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var rows = await context.Set<WhatsAppMessage>().FromSqlInterpolated($"""
+            SELECT *, xmin FROM identity."WhatsAppMessages"
+            WHERE ("EncryptedText" IS NOT NULL OR "EncryptedProfileName" IS NOT NULL) AND "ReceivedAtUtc" <= {beforeUtc}
+            ORDER BY "ReceivedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
+            """).ToArrayAsync(ct);
+        foreach (var row in rows) await context.Entry(row).ReloadAsync(ct);
+        return rows;
     }
 
     public Task<int> DeleteByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)

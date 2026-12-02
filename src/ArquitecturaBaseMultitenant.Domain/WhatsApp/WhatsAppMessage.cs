@@ -107,7 +107,7 @@ public sealed class WhatsAppMessage : Entity, IVersioned
         ArgumentException.ThrowIfNullOrWhiteSpace(failureReason);
         var message = Create(phoneNumberId, wamid, DeliveryFailureEventType, WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Delivery,
             WhatsAppMessageStatus.Pending, occurredAtUtc, receivedAtUtc, outboxMessageId: outboxMessageId, channelId: channelId);
-        message.FailureReason = failureReason.Length > TextLimits.ShortName ? failureReason[..TextLimits.ShortName] : failureReason;
+        message.FailureReason = TruncateReason(failureReason);
         return message;
     }
 
@@ -172,6 +172,18 @@ public sealed class WhatsAppMessage : Entity, IVersioned
     }
     private static int DeliveryRank(WhatsAppMessageStatus status) => status switch
     { WhatsAppMessageStatus.Sent => 0, WhatsAppMessageStatus.Failed => 1, WhatsAppMessageStatus.Delivered => 2, WhatsAppMessageStatus.Read => 3, _ => -1 };
+    /// <summary>
+    /// El motivo de un <c>failed</c> crudo (el callback de entrega que se guarda tal cual llega): si Meta lo manda antes de que el
+    /// outbox anote la aceptación, la aceptación lo reproduce con su motivo y no con uno genérico.
+    /// </summary>
+    public void RecordDeliveryFailureReason(string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (Kind != WhatsAppMessageKind.Delivery || Status != WhatsAppMessageStatus.Failed)
+            throw new InvalidOperationException("Only a failed delivery callback carries a failure reason.");
+        FailureReason = TruncateReason(reason);
+    }
+    private static string TruncateReason(string reason) => reason.Length > TextLimits.ShortName ? reason[..TextLimits.ShortName] : reason;
     public void ClearText() { EncryptedText = null; EncryptedProfileName = null; }
     public void ClearPersonalData() { EncryptedText = null; EncryptedProfileName = null; ContactId = null; }
     public void MarkOutboundAccepted(DateTime nowUtc)
