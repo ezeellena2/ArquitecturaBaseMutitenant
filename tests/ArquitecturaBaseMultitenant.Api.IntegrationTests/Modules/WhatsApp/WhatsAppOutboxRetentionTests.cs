@@ -449,6 +449,49 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         Assert.Equal((WhatsAppChatMessageStatus.Delivered, expected), await StatusesAsync(host, sent));
     }
 
+    [Theory]
+    [InlineData(false, WhatsAppRecipientStatus.Replied)]
+    [InlineData(true, WhatsAppRecipientStatus.Unsubscribed)]
+    public async Task A_reply_or_unsubscribe_confirmed_while_outbox_retention_consolidates_is_not_overwritten(bool unsubscribe,
+        WhatsAppRecipientStatus expected)
+    {
+        await using var host = WhatsAppAttentionJourney.Host(fixture.Factory, new FakeGraph());
+        var sent = await SendBroadcastAsync(host);
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<IWhatsAppMessageRepository>().Add(sent.Status(WhatsAppMessageStatus.Delivered, 1));
+            return Task.CompletedTask;
+        }, Ct);
+        var batch = new[] { new OutboxRetentionItem(sent.OutboxId, "whatsapp", OutboxStatus.Sent, null, sent.TenantId, sent.NowUtc) };
+
+        // La retención consolida «entregado» desde identity."WhatsAppMessages" y, antes de confirmar, una entrada anota la respuesta o
+        // la baja y confirma. Sin FOR UPDATE en ListByOutboxMessagesAsync, la retención guarda encima de lo ya confirmado (KAN-307).
+        var retentionLoaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var inboundCommitted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var retentionCopy = Task.Run(() => InOrganizationAsync(host, sent.TenantId, async (services, ct) =>
+        {
+            await services.GetRequiredService<WhatsAppOutboxRetentionWriter>().ConsolidateOrganizationOutboxAsync(batch, ct);
+            retentionLoaded.SetResult();
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            await Task.WhenAny(inboundCommitted.Task, WaitForLockAsync(RowLock, stop.Token));
+            await stop.CancelAsync();
+        }), Ct);
+        await retentionLoaded.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var inboundCopy = Task.Run(async () =>
+        {
+            await InOrganizationAsync(host, sent.TenantId, async (services, ct) =>
+            {
+                var customer = await services.GetRequiredService<IWhatsAppCustomerRepository>().GetByWaIdForUpdateAsync(sent.CustomerPhone, ct);
+                await services.GetRequiredService<WhatsAppBroadcastRecipientWriter>()
+                    .RecordInboundAsync(customer!, unsubscribe, sent.NowUtc.AddMinutes(1), ct);
+            });
+            inboundCommitted.SetResult();
+        }, Ct);
+        await Task.WhenAll(retentionCopy, inboundCopy).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+
+        Assert.Equal((WhatsAppChatMessageStatus.Delivered, expected), await StatusesAsync(host, sent));
+    }
+
     /// <summary>Un mensaje de una difusión que salió por la cola: el chat y el destinatario lo tienen como enviado.</summary>
     private sealed record SentBroadcast(Guid TenantId, string NumberId, Guid ChannelId, string Wamid, Guid OutboxId, string CustomerPhone,
         Guid MessageId, Guid RecipientId, DateTime NowUtc)

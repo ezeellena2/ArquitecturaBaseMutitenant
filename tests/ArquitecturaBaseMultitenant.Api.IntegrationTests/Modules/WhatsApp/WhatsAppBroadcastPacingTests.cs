@@ -349,7 +349,7 @@ public sealed class WhatsAppBroadcastPacingTests
             var template = WhatsAppTemplate.Create("Promo Pacer " + Guid.NewGuid().ToString("N")[..6], "es-AR",
                 WhatsAppTemplateCategory.Marketing, "Hola a todos.", []);
             context.Set<WhatsAppTemplate>().Add(template);
-            var state = WhatsAppTemplateState.Create(wabaId, template.MetaName, template.MetaLanguage, WhatsAppTemplateCategory.Marketing, nowUtc);
+            var state = WhatsAppTemplateState.CreateIssued(wabaId, template.MetaName, template.MetaLanguage, WhatsAppTemplateCategory.Marketing, nowUtc);
             state.Apply("tmpl-" + Guid.NewGuid().ToString("N")[..8], WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null, nowUtc);
             context.Set<WhatsAppTemplateState>().Add(state);
 

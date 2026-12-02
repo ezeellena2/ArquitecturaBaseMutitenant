@@ -26,11 +26,12 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
     private const string ReconnectReason = "WhatsApp number reconnected";
 
     /// <summary>
-    /// Un número vigente que se vuelve a conectar se registra en Meta con el PIN que ya tiene: con la verificación en dos pasos
-    /// puesta, uno nuevo da el error 133005. Sin PIN guardado (coexistencia o configuración), el alta crea uno.
+    /// Un número propio (vigente o desconectado antes en la misma Organización o en Plataforma) se registra en Meta con el PIN
+    /// que ya tiene: con la verificación en dos pasos puesta, uno nuevo da el error 133005 (KAN-287).
     /// </summary>
-    internal async Task<WhatsAppSignupInput> WithStoredPinAsync(WhatsAppSignupInput input, Guid channelId, CancellationToken ct) =>
-        !input.Coexistence && await pins.FindAsync(channelId, ct) is { } row
+    private async Task<WhatsAppSignupInput> WithStoredPinAsync(WhatsAppSignupInput input, Guid? organizationId, CancellationToken ct) =>
+        !input.Coexistence && (input.PhoneNumberId ?? input.ExpectedPhoneNumberId) is { Length: > 0 } phoneNumberId
+            && await pins.FindLatestAsync(organizationId, phoneNumberId, ct) is { } row
             && protector.TryUnprotect(row.ChannelId, row.EncryptedPin) is { Length: > 0 } pin
             ? input with { Pin = pin }
             : input;
@@ -148,15 +149,12 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
 
     private async Task<Result<WhatsAppSignupInput>> PrepareSignupAsync(WhatsAppSignupInput input, Guid? organizationId, CancellationToken ct)
     {
-        Guid? ownedChannelId = input.ExpectedChannelId;
-        if (input.PhoneNumberId is { } known && await reader.FindSendingAsync(null, known, ct) is { } existing)
-        {
-            if (existing.OrganizationId != organizationId) return WhatsAppErrors.NumberAlreadyConnected;
-            ownedChannelId ??= existing.Id;
-        }
+        if (input.PhoneNumberId is { } known && await reader.FindSendingAsync(null, known, ct) is { } existing
+            && existing.OrganizationId != organizationId)
+            return WhatsAppErrors.NumberAlreadyConnected;
         if (await reader.FindWabaOwnerAsync(input.WabaId, ct) is { } owner && !owner.IsOwnedBy(organizationId))
             return WhatsAppErrors.WabaAlreadyConnected;
-        return ownedChannelId is { } channelId ? await WithStoredPinAsync(input, channelId, ct) : input;
+        return await WithStoredPinAsync(input, organizationId, ct);
     }
 
     internal async Task<Result<WhatsAppConnectedChannel>> ConnectOrganizationAsync(Guid? companyId, WhatsAppSignupInput input,

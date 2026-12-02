@@ -25,6 +25,7 @@ public interface IWhatsAppBroadcastRepository
     /// una que llega después espera a esta: la entrega nunca guarda encima de ellas.
     /// </summary>
     Task<WhatsAppBroadcastRecipient?> GetByOutboxMessageForUpdateAsync(Guid outboxMessageId, CancellationToken ct);
+    /// <summary>Los destinatarios asociados a esos mensajes del outbox, bloqueados (<c>FOR UPDATE</c>) en orden de identificador para consolidar sin pisar respuestas ni bajas.</summary>
     Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListByOutboxMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
     void Add(WhatsAppBroadcast broadcast);
     void AddRecipients(IEnumerable<WhatsAppBroadcastRecipient> recipients);

@@ -135,7 +135,16 @@ public sealed class WhatsAppPlatformNumberTests(ApiFactory factory) : IClassFixt
                 new { code, phoneNumberId = number, wabaId = "waba-plat-pin-" + number, coexistence = false }, Ct);
             Assert.True(connected.StatusCode == HttpStatusCode.Created, await connected.Content.ReadAsStringAsync(Ct));
         }
-        Assert.Equal(2, graph.Signups);
+
+        // Al reemplazar el número de Plataforma queda desconectado; si luego vuelve a elegirse, reutiliza su PIN guardado (KAN-287).
+        var replacement = WhatsAppAttentionJourney.NewNumberId();
+        using (var switched = await WhatsAppAttentionJourney.PostAsync(client, "/api/platform/whatsapp/number",
+            new { code = "signup-pin-3", phoneNumberId = replacement, wabaId = "waba-plat-pin-" + replacement, coexistence = false }, Ct))
+            Assert.True(switched.StatusCode == HttpStatusCode.Created, await switched.Content.ReadAsStringAsync(Ct));
+        using (var restored = await WhatsAppAttentionJourney.PostAsync(client, "/api/platform/whatsapp/number",
+            new { code = "signup-pin-4", phoneNumberId = number, wabaId = "waba-plat-pin-" + number, coexistence = false }, Ct))
+            Assert.True(restored.StatusCode == HttpStatusCode.Created, await restored.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(4, graph.Signups);
         // La primera prueba de la clase arranca sin número de Plataforma: no se deja conectado.
         await PlatformWhatsAppNumberReset.DisconnectAsync(factory, Ct);
     }

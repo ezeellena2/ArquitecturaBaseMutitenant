@@ -36,9 +36,25 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
                     await cache.RefreshAsync(cancellationToken);
                 return listed.Error;
             }
+            var pendingDeletions = await templates.ListPendingDeletionNamesAsync(account.WabaId, cancellationToken);
+            HashSet<string>? confirmedDeleted = null;
+            if (pendingDeletions.Count > 0)
+            {
+                var presentNames = listed.Value.Select(item => item.MetaName).ToHashSet(StringComparer.Ordinal);
+                foreach (var metaName in pendingDeletions.Where(presentNames.Contains))
+                {
+                    var deleted = await client.DeleteAsync(account.WabaId, token, metaName, cancellationToken);
+                    if (deleted.IsSuccess) (confirmedDeleted ??= new(StringComparer.Ordinal)).Add(metaName);
+                    else LogDeleteFailed(logger, account.ChannelId, deleted.Error.Code,
+                        deleted.Error.Metadata?.GetValueOrDefault("metaCode") as string ?? "none");
+                }
+            }
+            WhatsAppMetaTemplate[] remaining = confirmedDeleted is null
+                ? [.. listed.Value]
+                : [.. listed.Value.Where(item => !confirmedDeleted.Contains(item.MetaName))];
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await states.ApplyAsync(account.WabaId, [.. listed.Value], replaceAll: true, ct);
+                await states.ApplyAsync(account.WabaId, remaining, replaceAll: true, ct);
                 return Result.Success(true);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
@@ -71,7 +87,7 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
                 var platformUpdated = tokenInvalid
                     && await usage.MarkReconnectRequiredChannelAsync(account.WabaId, account.ChannelId, account.EncryptedToken, ct);
                 if (issued.Count > 0)
-                    await states.ApplyAsync(account.WabaId, issued, replaceAll: false, ct);
+                    await states.RecordIssuedAsync(account.WabaId, issued, ct);
                 return Result.Success(platformUpdated);
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved is { IsSuccess: true, Value: true })
@@ -82,4 +98,8 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "WhatsApp template {TemplateId} could not be created in Meta for the account of number {ChannelId}: {ErrorCode} ({MetaCode})")]
     private static partial void LogCreateFailed(ILogger logger, Guid templateId, Guid channelId, string errorCode, string metaCode);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Pending WhatsApp template could not be deleted in Meta for the account of number {ChannelId}: {ErrorCode} ({MetaCode})")]
+    private static partial void LogDeleteFailed(ILogger logger, Guid channelId, string errorCode, string metaCode);
 }

@@ -299,6 +299,123 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
         Assert.Equal("Connected", row.GetProperty("status").GetString());
     }
 
+    [Fact]
+    public async Task An_unowned_template_in_meta_never_approves_an_organization_template_and_failed_deletions_retry_on_sync()
+    {
+        var templates = new FakeTemplates();
+        var logs = new CapturedLogs();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), logs, templates: templates);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+
+        var numberA = WhatsAppAttentionJourney.NewNumberId();
+        var numberB = WhatsAppAttentionJourney.NewNumberId();
+        using (var cA = await WhatsAppAttentionJourney.ConnectAsync(owner, numberA, Ct)) Assert.Equal(HttpStatusCode.Created, cA.StatusCode);
+        using (var cB = await WhatsAppAttentionJourney.ConnectAsync(owner, numberB, Ct)) Assert.Equal(HttpStatusCode.Created, cB.StatusCode);
+        var wabaA = "waba-" + numberA;
+        var wabaB = "waba-" + numberB;
+
+        // 1) Huérfano en wabaA (por un timeout previo o carga manual en Meta): la sincronización lo ve aprobado, pero la app nunca lo emitió.
+        templates.Accounts[wabaA] =
+        [
+            new("9901", "promo_segura", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
+        ];
+        templates.Accounts[wabaB] = [];
+        await SyncOnceAsync(host);
+
+        // Al crear «Promo Segura» en la Organización, wabaA rechaza por nombre ocupado y wabaB la crea y aprueba.
+        templates.CreateFailures[wabaA] = WhatsAppErrors.TemplateNameTaken;
+        using var firstCreated = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/templates", new
+        {
+            name = "Promo Segura",
+            category = "Utility",
+            language = "es-AR",
+            body = "Hola {{1}}, tu turno nuevo está listo.",
+            variables = new[] { new { label = "nombre", example = "Ana" } },
+        }, Ct);
+        Assert.Equal(HttpStatusCode.Created, firstCreated.StatusCode);
+        var firstJson = await WhatsAppAttentionJourney.JsonAsync(firstCreated, Ct);
+        var firstId = firstJson.GetProperty("id").GetGuid();
+
+        templates.Accounts[wabaB] =
+        [
+            new("9902", "promo_segura", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
+        ];
+        await SyncOnceAsync(host);
+
+        // El huérfano aprobado en wabaA no cuenta como propio: la plantilla sigue Pending y no puede enviarse desde el chat de numberA.
+        var firstDetail = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/templates/{firstId}", Ct), Ct);
+        Assert.Equal("Pending", firstDetail.GetProperty("status").GetString());
+
+        var customerPhone = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, numberA, customerPhone, "Hola", Ct);
+        var chatId = Assert.Single((await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync(
+            $"/api/organization/whatsapp/customers/conversations?search={Uri.EscapeDataString(customerPhone)}", Ct), Ct))
+            .GetProperty("conversations").GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid();
+        using (var blockedSend = await WhatsAppAttentionJourney.PostAsync(owner,
+            $"/api/organization/whatsapp/customers/conversations/{chatId}/templates",
+            new { templateId = firstId, variables = new[] { "Ana" } }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, blockedSend.StatusCode);
+            Assert.Equal(WhatsAppErrors.TemplateNotApprovedCode,
+                (await WhatsAppAttentionJourney.JsonAsync(blockedSend, Ct)).GetProperty("code").GetString());
+        }
+
+        // 2) Al borrar la plantilla falla el DELETE en wabaA: queda pendiente de borrado y se reintenta en la sincronización.
+        templates.DeleteFailures[wabaA] = WhatsAppErrors.NumberMetaRejected("timeout");
+        using (var deleted = await owner.DeleteAsync(
+            $"/api/organization/whatsapp/templates/{firstId}?version={firstDetail.GetProperty("version").GetUInt32()}", Ct))
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+
+        // Si se vuelve a dar de alta el mismo nombre mientras wabaA sigue ocupada en Meta, wabaA sigue sin aprobarla.
+        using var secondCreated = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/templates", new
+        {
+            name = "Promo Segura",
+            category = "Utility",
+            language = "es-AR",
+            body = "Hola {{1}}, horario actualizado.",
+            variables = new[] { new { label = "nombre", example = "Ana" } },
+        }, Ct);
+        Assert.Equal(HttpStatusCode.Created, secondCreated.StatusCode);
+        var secondId = (await WhatsAppAttentionJourney.JsonAsync(secondCreated, Ct)).GetProperty("id").GetGuid();
+        templates.Accounts[wabaB] =
+        [
+            new("9903", "promo_segura", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
+        ];
+
+        // Mientras Meta sigue fallando el DELETE en wabaA, la sincronización deja Warning y conserva PendingDeletion.
+        while (templates.Deleted.TryDequeue(out _)) { }
+        await SyncOnceAsync(host);
+        Assert.Contains(templates.Deleted, item => item.WabaId == wabaA && item.MetaName == "promo_segura");
+        Assert.Contains(logs.Records, record => record.Level == LogLevel.Warning
+            && record.Text.Contains("could not be deleted in Meta", StringComparison.Ordinal)
+            && record.Text.Contains("timeout", StringComparison.Ordinal));
+        var stillPending = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/templates/{secondId}", Ct), Ct);
+        Assert.Equal("Pending", stillPending.GetProperty("status").GetString());
+
+        // Cuando Meta responde al DELETE, la vuelta siguiente borra el huérfano en wabaA y crea ahí la plantilla nueva.
+        templates.DeleteFailures.Clear();
+        templates.CreateFailures.Clear();
+        await SyncOnceAsync(host);
+        Assert.Contains(templates.Created, item => item.WabaId == wabaA
+            && item.Submission.MetaName == "promo_segura"
+            && item.Submission.Body == "Hola {{1}}, horario actualizado.");
+
+        templates.Accounts[wabaA] =
+        [
+            new("9904", "promo_segura", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
+        ];
+        await SyncOnceAsync(host);
+
+        var finallyApproved = await WhatsAppAttentionJourney.JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/templates/{secondId}", Ct), Ct);
+        Assert.Equal("Approved", finallyApproved.GetProperty("status").GetString());
+        using (var allowedSend = await WhatsAppAttentionJourney.PostAsync(owner,
+            $"/api/organization/whatsapp/customers/conversations/{chatId}/templates",
+            new { templateId = secondId, variables = new[] { "Ana" } }, Ct))
+            Assert.Equal(HttpStatusCode.Created, allowedSend.StatusCode);
+    }
+
     /// <summary>
     /// Una plantilla creada con un número (Meta la tiene en esa cuenta) y un segundo número en otra cuenta, donde falta: Meta la
     /// lista vacía y la sincronización intenta crearla ahí.

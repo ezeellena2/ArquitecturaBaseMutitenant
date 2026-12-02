@@ -46,7 +46,7 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
                 var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
                 {
                     templates.Add(template);
-                    foreach (var variant in issued.Value) await states.ApplyAsync(variant.WabaId, [variant.Meta], replaceAll: false, ct);
+                    foreach (var variant in issued.Value) await states.RecordIssuedAsync(variant.WabaId, [variant.Meta], ct);
                     return Result.Success();
                 }, CommitPolicy.OnSuccess, cancellationToken);
                 if (saved.IsFailure) return saved.Error;
@@ -62,12 +62,12 @@ internal sealed class WhatsAppTemplateService(IWhatsAppTemplateReader reader, IW
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return Result.Failure(invalid);
             if (await reader.FindAsync(false, id, cancellationToken) is not { } row) return Result.Failure(WhatsAppErrors.TemplateNotFound);
             if (row.Version != request.Version) throw new ConcurrencyConflictException();
-            var accounts = await issuer.RemoveAsync(false, row.MetaName, cancellationToken);
+            var removal = await issuer.RemoveAsync(false, row.MetaName, cancellationToken);
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 if (await templates.GetAsync(id, request.Version, ct) is not { } template) return Result.Failure(WhatsAppErrors.TemplateNotFound);
                 templates.Remove(template);
-                await states.RemoveAsync(accounts, template.MetaName, ct);
+                await states.ApplyRemovalAsync(removal, template.MetaName, template.MetaLanguage, template.Category, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
         });

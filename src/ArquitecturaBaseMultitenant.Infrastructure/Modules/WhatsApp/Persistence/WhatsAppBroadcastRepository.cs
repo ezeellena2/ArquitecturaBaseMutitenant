@@ -92,9 +92,13 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
         if (outboxMessageIds.Count == 0) return [];
         var tenantId = tenant.RequiredTenantId;
         var ids = outboxMessageIds.ToArray();
-        return await context.Set<WhatsAppBroadcastRecipient>()
-            .Where(value => value.TenantId == tenantId && value.OutboxMessageId != null && ids.Contains(value.OutboxMessageId.Value))
-            .ToArrayAsync(ct);
+        var tracked = context.Set<WhatsAppBroadcastRecipient>().Local.Select(value => value.Id).ToHashSet();
+        var rows = await context.Set<WhatsAppBroadcastRecipient>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppBroadcastRecipients" WHERE "TenantId" = {tenantId} AND "OutboxMessageId" = ANY({ids}) ORDER BY "Id" FOR UPDATE
+            """).ToArrayAsync(ct);
+        foreach (var recipient in rows.Where(value => tracked.Contains(value.Id)))
+            await context.Entry(recipient).ReloadAsync(ct);
+        return rows;
     }
 
     public void Add(WhatsAppBroadcast broadcast) { context.RequireTransaction(); _ = tenant.RequiredTenantId; context.Set<WhatsAppBroadcast>().Add(broadcast); }

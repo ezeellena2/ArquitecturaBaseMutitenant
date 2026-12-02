@@ -594,7 +594,15 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.False(await CanResumeAsync(owner, broadcastId));
         await ProblemAsync(ResumeAsync(owner, broadcastId), HttpStatusCode.Conflict, WhatsAppErrors.TemplateNotApprovedCode);
 
-        // Aprobada también en la segunda cuenta, se ofrece y se reanuda.
+        // La sincronización ya la emitió en la segunda cuenta (queda como propia, pendiente); Meta la aprueba y se ofrece y se reanuda.
+        // Un estado que Meta informa sin que la aplicación lo haya emitido no aprueba nada (KAN-306).
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Set<WhatsAppTemplateState>().Add(WhatsAppTemplateState.CreateIssued("waba-" + second, "promo_dos_cuentas", "es_AR",
+                WhatsAppTemplateCategory.Marketing, scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+            await db.SaveChangesAsync(Ct);
+        }
         await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, "waba-" + second, "message_template_status_update",
             new
             {

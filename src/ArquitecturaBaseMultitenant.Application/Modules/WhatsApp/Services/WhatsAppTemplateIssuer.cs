@@ -30,13 +30,21 @@ internal sealed class WhatsAppTemplateIssuer(IWhatsAppChannelReader channels, IW
         return issued.Count > 0 ? issued : first!;
     }
 
-    /// <summary>La borra de cada cuenta. Si Meta no responde, igual se borra acá: el nombre queda ocupado en Meta.</summary>
-    internal async Task<IReadOnlyList<string>> RemoveAsync(bool platform, string metaName, CancellationToken ct)
+    /// <summary>La borra de cada cuenta; separa las que Meta confirmó de las que quedaron pendientes de reintentar (KAN-306).</summary>
+    internal async Task<WhatsAppTemplateRemoval> RemoveAsync(bool platform, string metaName, CancellationToken ct)
     {
         var accounts = await channels.ListTemplateAccountsAsync(platform, ct);
-        foreach (var account in accounts)
-            _ = await client.DeleteAsync(account.WabaId, protector.Unprotect(account.ChannelId, account.EncryptedToken), metaName, ct);
-        return [.. accounts.Select(account => account.WabaId)];
+        var confirmed = new List<string>(accounts.Count);
+        var pending = new List<string>();
+        foreach (var account in accounts.DistinctBy(row => row.WabaId, StringComparer.Ordinal))
+        {
+            if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is { } token
+                && (await client.DeleteAsync(account.WabaId, token, metaName, ct)).IsSuccess)
+                confirmed.Add(account.WabaId);
+            else
+                pending.Add(account.WabaId);
+        }
+        return new WhatsAppTemplateRemoval(confirmed, pending);
     }
 
     internal static WhatsAppTemplateSubmission Submission(WhatsAppTemplateBase template) =>
@@ -54,3 +62,5 @@ internal sealed class WhatsAppTemplateIssuer(IWhatsAppChannelReader channels, IW
 }
 
 internal sealed record WhatsAppIssuedTemplate(string WabaId, WhatsAppMetaTemplate Meta);
+
+internal sealed record WhatsAppTemplateRemoval(IReadOnlyList<string> ConfirmedWabaIds, IReadOnlyList<string> PendingWabaIds);

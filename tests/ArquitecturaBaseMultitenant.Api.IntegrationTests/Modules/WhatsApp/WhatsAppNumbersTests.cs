@@ -675,6 +675,43 @@ public sealed class WhatsAppNumbersTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Reconnecting_a_disconnected_number_reuses_its_stored_pin_only_for_the_same_organization()
+    {
+        var graph = new FakeGraph { TwoStepVerification = true };
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        using var other = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, other, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+
+        using var initial = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct);
+        Assert.Equal(HttpStatusCode.Created, initial.StatusCode);
+        var initialJson = await WhatsAppAttentionJourney.JsonAsync(initial, Ct);
+        var initialId = initialJson.GetProperty("id").GetGuid();
+        var originalPin = graph.RegisteredPins[phoneNumberId];
+
+        using (var disconnected = await owner.DeleteAsync(
+            $"/api/organization/whatsapp/numbers/{initialId}?version={initialJson.GetProperty("version").GetUInt32()}", Ct))
+            Assert.Equal(HttpStatusCode.NoContent, disconnected.StatusCode);
+
+        // Otra Organización nunca recibe el PIN histórico del número desconectado: Meta lo pide y responde 133005.
+        using (var otherAttempt = await WhatsAppAttentionJourney.ConnectAsync(other, phoneNumberId, Ct))
+        {
+            Assert.NotEqual(HttpStatusCode.Created, otherAttempt.StatusCode);
+            Assert.Equal(WhatsAppErrors.NumberTwoStepVerificationCode,
+                (await WhatsAppAttentionJourney.JsonAsync(otherAttempt, Ct)).GetProperty("code").GetString());
+        }
+
+        // La misma Organización sí reutiliza el PIN preservado al reconectar su número desconectado en un nuevo canal.
+        using var reconnected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct);
+        Assert.True(reconnected.StatusCode == HttpStatusCode.Created, await reconnected.Content.ReadAsStringAsync(Ct));
+        var reconnectedId = (await WhatsAppAttentionJourney.JsonAsync(reconnected, Ct)).GetProperty("id").GetGuid();
+        Assert.NotEqual(initialId, reconnectedId);
+        Assert.Equal(originalPin, graph.RegisteredPins[phoneNumberId]);
+    }
+
     /// <summary>Las consultas a los números que hace el contexto que se mide.</summary>
     private sealed class ChannelCommands : DbCommandInterceptor
     {

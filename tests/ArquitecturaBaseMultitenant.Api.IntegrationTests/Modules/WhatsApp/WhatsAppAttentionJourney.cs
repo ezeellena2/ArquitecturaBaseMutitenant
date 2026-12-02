@@ -379,6 +379,8 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     public ConcurrentQueue<(string WabaId, WhatsAppTemplateSubmission Submission)> Created { get; } = new();
     public ConcurrentQueue<(string WabaId, string MetaName)> Deleted { get; } = new();
     public ConcurrentDictionary<string, IReadOnlyList<WhatsAppMetaTemplate>> Accounts { get; } = new(StringComparer.Ordinal);
+    public ConcurrentDictionary<string, Error> CreateFailures { get; } = new(StringComparer.Ordinal);
+    public ConcurrentDictionary<string, Error> DeleteFailures { get; } = new(StringComparer.Ordinal);
     public Error? Failure { get; set; }
     /// <summary>El tope de Meta por 24 horas; null, sin tope.</summary>
     public int? MessagingLimit { get; set; }
@@ -390,6 +392,7 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct)
     {
         Assert.False(string.IsNullOrEmpty(token));
+        if (CreateFailures.TryGetValue(wabaId, out var accountFailure)) return Task.FromResult(Result.Failure<WhatsAppMetaTemplate>(accountFailure));
         if (Failure is { } failure) return Task.FromResult(Result.Failure<WhatsAppMetaTemplate>(failure));
         Created.Enqueue((wabaId, submission));
         return Task.FromResult(Result.Success(new WhatsAppMetaTemplate(Interlocked.Increment(ref next).ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -399,6 +402,9 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     public Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct)
     {
         Deleted.Enqueue((wabaId, metaName));
+        if (DeleteFailures.TryGetValue(wabaId, out var accountFailure)) return Task.FromResult(Result.Failure(accountFailure));
+        if (Accounts.TryGetValue(wabaId, out var current))
+            Accounts[wabaId] = [.. current.Where(item => item.MetaName != metaName)];
         return Task.FromResult(Result.Success());
     }
 
