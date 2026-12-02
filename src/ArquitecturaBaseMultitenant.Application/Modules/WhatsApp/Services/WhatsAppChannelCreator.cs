@@ -1,10 +1,14 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
+using WhatsAppUniqueKeys = ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.UniqueKeys;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
@@ -31,33 +35,167 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
             ? input with { Pin = pin }
             : input;
 
+    internal static Error? ConflictFor(UniqueConstraintViolationException exception) => exception.ConstraintName switch
+    {
+        WhatsAppUniqueKeys.ActiveChannelNumber => WhatsAppErrors.NumberAlreadyConnected,
+        WhatsAppUniqueKeys.ActiveWabaOwner => WhatsAppErrors.WabaAlreadyConnected,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Valida antes de canjear el código de 30 s en Meta que ni el número ni la cuenta pertenezcan a otra organización
+    /// o a Plataforma, y adjunta el PIN guardado cuando se reconecta el mismo número propio.
+    /// </summary>
+    internal Task<Result<WhatsAppSignupStep>> ExecuteOrganizationSignupAsync(ConnectWhatsAppNumberRequest request, CancellationToken ct) =>
+        StartOrFinishAsync(tenant.RequiredTenantId, request.Code, request.PhoneNumberId, request.WabaId,
+            request.Coexistence ?? false, request.ExpectedChannelId, request.SelectionToken, request.SelectedPhoneNumberId, ct);
+
+    internal Task<Result<WhatsAppSignupStep>> ExecutePlatformSignupAsync(ConnectPlatformWhatsAppNumberRequest request, CancellationToken ct) =>
+        StartOrFinishAsync(null, request.Code, request.PhoneNumberId, request.WabaId,
+            request.Coexistence ?? false, request.ExpectedChannelId, request.SelectionToken, request.SelectedPhoneNumberId, ct);
+
+    internal async Task<Result<WhatsAppChannelCheckOutcome>> ProbeCheckAsync(Guid channelId, string wabaId, string phoneNumberId,
+        byte[] encryptedToken, CancellationToken ct)
+    {
+        var token = protector.TryUnprotect(channelId, encryptedToken);
+        if (string.IsNullOrWhiteSpace(token))
+            return WhatsAppChannelCheckOutcome.TokenInvalid();
+        var checkedResult = await graph.CheckChannelAsync(wabaId, phoneNumberId, token, ct);
+        if (checkedResult.IsFailure)
+            return WhatsAppMetaErrors.IsTokenInvalid(checkedResult.Error)
+                ? WhatsAppChannelCheckOutcome.TokenInvalid()
+                : checkedResult.Error;
+        return WhatsAppChannelCheckOutcome.Valid(checkedResult.Value.HasPayment, checkedResult.Value.QualityRating);
+    }
+
+    internal bool ApplyCheck(WhatsAppChannel channel, WhatsAppChannelCheckOutcome outcome)
+    {
+        var beforeStatus = channel.Status;
+        var beforeQuality = channel.QualityRating;
+        if (!outcome.IsTokenValid)
+        {
+            if (!channel.MarkReconnectRequired()) return false;
+            channels.MarkUpdated(channel);
+            audit.Record(channel, "WhatsApp number connection expired", WhatsAppChannelAuditWriter.Status(beforeStatus, channel.Status));
+            return true;
+        }
+        if (!channel.ApplyCheck(outcome.HasPayment, outcome.QualityRating, clock.GetUtcNow().UtcDateTime)) return false;
+        channels.MarkUpdated(channel);
+        var changes = WhatsAppChannelAuditWriter.Status(beforeStatus, channel.Status);
+        changes.AddEnum("whatsappQualityRating", beforeQuality, channel.QualityRating);
+        audit.Record(channel, "WhatsApp number status checked", changes);
+        return true;
+    }
+
+    private async Task<Result<WhatsAppSignupStep>> StartOrFinishAsync(Guid? organizationId, string? code, string? phoneNumberId,
+        string? wabaId, bool coexistence, Guid? expectedChannelId, string? selectionToken, string? selectedPhoneNumberId, CancellationToken ct)
+    {
+        string? expectedPhoneNumberId = null;
+        string? expectedDisplayNumber = null;
+        if (expectedChannelId is { } expectedId)
+        {
+            if (await reader.FindSendingAsync(expectedId, string.Empty, ct) is not { } expected
+                || expected.Status == WhatsAppNumberStatus.Disconnected
+                || expected.OrganizationId != organizationId)
+                return WhatsAppErrors.NumberNotFound;
+            expectedPhoneNumberId = expected.PhoneNumberId;
+            expectedDisplayNumber = organizationId is not null
+                ? (await reader.FindOrganizationAsync(expectedId, clock.GetUtcNow().UtcDateTime, ct))?.DisplayNumber ?? expected.PhoneNumberId
+                : (await reader.FindPlatformStateAsync(ct))?.DisplayNumber ?? expected.PhoneNumberId;
+        }
+
+        if (!string.IsNullOrWhiteSpace(selectionToken))
+        {
+            if (audit.CurrentUserId is not { } currentUserId) return WhatsAppErrors.NumberSelectionInvalid;
+            var selectionInput = new WhatsAppSignupSelectionInput(selectionToken.Trim(), selectedPhoneNumberId!.Trim(),
+                organizationId is null, currentUserId, organizationId, expectedChannelId, expectedPhoneNumberId, expectedDisplayNumber);
+            var selected = await graph.FinishSelectionAsync(selectionInput, ct);
+            if (selected.IsFailure) return selected.Error;
+            var resolvedWabaId = selected.Value.WabaId ?? string.Empty;
+            if (await reader.FindSendingAsync(null, selected.Value.PhoneNumberId, ct) is { } existingNumber
+                && (existingNumber.OrganizationId != organizationId || existingNumber.Id != expectedChannelId))
+                return WhatsAppErrors.NumberAlreadyConnected;
+            if (!string.IsNullOrWhiteSpace(resolvedWabaId)
+                && await reader.FindWabaOwnerAsync(resolvedWabaId, ct) is { } wabaOwner
+                && !wabaOwner.IsOwnedBy(organizationId))
+                return WhatsAppErrors.WabaAlreadyConnected;
+            var normalizedInput = new WhatsAppSignupInput(string.Empty, selected.Value.PhoneNumberId, resolvedWabaId, Coexistence: true,
+                IsPlatform: organizationId is null, UserId: currentUserId, OrganizationId: organizationId,
+                ExpectedChannelId: expectedChannelId, ExpectedPhoneNumberId: expectedPhoneNumberId, ExpectedDisplayNumber: expectedDisplayNumber);
+            return new WhatsAppSignupStep(normalizedInput, selected.Value, null, FromSelection: true);
+        }
+
+        var input = new WhatsAppSignupInput(code!, TextNormalizer.Clean(phoneNumberId), wabaId!.Trim(), coexistence,
+            IsPlatform: organizationId is null, UserId: audit.CurrentUserId, OrganizationId: organizationId,
+            ExpectedChannelId: expectedChannelId, ExpectedPhoneNumberId: expectedPhoneNumberId, ExpectedDisplayNumber: expectedDisplayNumber);
+        var prepared = await PrepareSignupAsync(input, organizationId, ct);
+        if (prepared.IsFailure) return prepared.Error;
+        input = prepared.Value;
+        var started = await graph.StartSignupAsync(input, async (ids, token) =>
+            (IReadOnlySet<string>)new HashSet<string>(await reader.ListActivePhoneIdsAsync(ids, token), StringComparer.Ordinal), ct);
+        if (started.IsFailure) return started.Error;
+        return started.Value.Selection is { } selection
+            ? new WhatsAppSignupStep(input, null, selection, FromSelection: false)
+            : new WhatsAppSignupStep(input, started.Value.Connected, null, FromSelection: false);
+    }
+
+    private async Task<Result<WhatsAppSignupInput>> PrepareSignupAsync(WhatsAppSignupInput input, Guid? organizationId, CancellationToken ct)
+    {
+        Guid? ownedChannelId = input.ExpectedChannelId;
+        if (input.PhoneNumberId is { } known && await reader.FindSendingAsync(null, known, ct) is { } existing)
+        {
+            if (existing.OrganizationId != organizationId) return WhatsAppErrors.NumberAlreadyConnected;
+            ownedChannelId ??= existing.Id;
+        }
+        if (await reader.FindWabaOwnerAsync(input.WabaId, ct) is { } owner && !owner.IsOwnedBy(organizationId))
+            return WhatsAppErrors.WabaAlreadyConnected;
+        return ownedChannelId is { } channelId ? await WithStoredPinAsync(input, channelId, ct) : input;
+    }
+
     internal async Task<Result<WhatsAppConnectedChannel>> ConnectOrganizationAsync(Guid? companyId, WhatsAppSignupInput input,
-        WhatsAppSignupResult signup, CancellationToken ct)
+        WhatsAppSignupResult signup, CancellationToken ct, bool fromSelection = false)
     {
         var organizationId = tenant.RequiredTenantId;
-        await channels.LockNumberAsync(signup.PhoneNumberId, ct);
+        await channels.LockConnectionAsync(signup.PhoneNumberId, input.WabaId, includePlatform: false, ct);
         if (await channels.GetActiveAsync(signup.PhoneNumberId, ct) is { } active)
         {
-            // Se reconecta en el lugar solo el número que se pidió: el que la coexistencia resolvió desde la cuenta puede ser
-            // otro número vigente de la organización, y ese sigue siendo 409.
-            if (active.OrganizationId != organizationId || input.PhoneNumberId is null) return WhatsAppErrors.NumberAlreadyConnected;
+            // Se reconecta en el lugar solo el número esperado o pedido explícitamente en paso 1; en selección múltiple o coexistencia
+            // anónima de alta nueva, un número ya conectado responde 409 salvo que venga ExpectedChannelId.
+            if (active.OrganizationId != organizationId
+                || (input.ExpectedChannelId is { } expectedId && active.Id != expectedId)
+                || (input.ExpectedChannelId is null && (fromSelection || input.PhoneNumberId is null)))
+                return WhatsAppErrors.NumberAlreadyConnected;
+            if (!string.IsNullOrWhiteSpace(input.WabaId)
+                && (await channels.ListActiveByWabaAsync(input.WabaId, ct)).Any(other => other.OrganizationId != organizationId))
+                return WhatsAppErrors.WabaAlreadyConnected;
             var unsubscribe = await PrepareUnsubscribeAsync(active, input.WabaId, ct);
             Reconnect(active, companyId, input, signup);
             return Connected(active, input, signup, unsubscribe);
         }
+        if (!string.IsNullOrWhiteSpace(input.WabaId)
+            && (await channels.ListActiveByWabaAsync(input.WabaId, ct)).Any(other => other.OrganizationId != organizationId))
+            return WhatsAppErrors.WabaAlreadyConnected;
         var zone = (await settings.FindCurrentAsync(ct))?.DefaultTimeZoneId ?? WhatsAppChannel.PlatformUsageTimeZoneId;
         var channel = Add(WhatsAppChannel.Connect(organizationId, companyId, signup.PhoneNumberId, input.WabaId, signup.DisplayNumber,
-            signup.VerifiedName, input.Coexistence, signup.HasPayment, WhatsAppChannelSource.Signup, zone, clock.GetUtcNow().UtcDateTime), signup);
+            signup.VerifiedName, input.Coexistence, signup.HasPayment, WhatsAppChannelSource.Signup, zone,
+            clock.GetUtcNow().UtcDateTime, signup.QualityRating), signup);
         return Connected(channel, input, signup, null);
     }
 
     internal async Task<Result<WhatsAppConnectedChannel>> ConnectPlatformAsync(WhatsAppSignupInput input, WhatsAppSignupResult signup,
-        CancellationToken ct)
+        CancellationToken ct, bool fromSelection = false)
     {
-        await channels.LockNumberAsync(signup.PhoneNumberId, ct);
+        await channels.LockConnectionAsync(signup.PhoneNumberId, input.WabaId, includePlatform: true, ct);
         var current = await channels.GetPlatformAsync(null, ct);
         var active = await channels.GetActiveAsync(signup.PhoneNumberId, ct);
         if (active is not null && active.Id != current?.Id) return WhatsAppErrors.NumberAlreadyConnected;
+        if (input.ExpectedChannelId is { } expectedId && (current is null || current.Id != expectedId))
+            return WhatsAppErrors.NumberNotFound;
+        if (fromSelection && input.ExpectedChannelId is null && current is not null && current.PhoneNumberId == signup.PhoneNumberId)
+            return WhatsAppErrors.NumberAlreadyConnected;
+        if (!string.IsNullOrWhiteSpace(input.WabaId)
+            && (await channels.ListActiveByWabaAsync(input.WabaId, ct)).Any(other => other.OrganizationId is not null))
+            return WhatsAppErrors.WabaAlreadyConnected;
         if (current is not null && current.PhoneNumberId == signup.PhoneNumberId)
         {
             var sameUnsubscribe = await PrepareUnsubscribeAsync(current, input.WabaId, ct);
@@ -69,7 +207,8 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
         if (current is not null)
             unsubscribe = await DisconnectAsync(current, Reason, ct, input.WabaId);
         var channel = Add(WhatsAppChannel.Connect(null, null, signup.PhoneNumberId, input.WabaId, signup.DisplayNumber, signup.VerifiedName,
-            input.Coexistence, signup.HasPayment, WhatsAppChannelSource.Signup, WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc), signup);
+            input.Coexistence, signup.HasPayment, WhatsAppChannelSource.Signup, WhatsAppChannel.PlatformUsageTimeZoneId,
+            nowUtc, signup.QualityRating), signup);
         return Connected(channel, input, signup, unsubscribe);
     }
 
@@ -157,7 +296,8 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
     private void Reconnect(WhatsAppChannel channel, Guid? companyId, WhatsAppSignupInput input, WhatsAppSignupResult signup)
     {
         var (status, company, waba, coexistence) = (channel.Status, channel.CompanyId, channel.WabaId, channel.Coexistence);
-        channel.Reconnect(companyId, input.WabaId, signup.DisplayNumber, signup.VerifiedName, input.Coexistence, signup.HasPayment);
+        channel.Reconnect(companyId, input.WabaId, signup.DisplayNumber, signup.VerifiedName, input.Coexistence, signup.HasPayment,
+            clock.GetUtcNow().UtcDateTime, signup.QualityRating);
         // La coexistencia no registra: el PIN que el número ya tiene en Meta se conserva para cuando vuelva a registrarse.
         channel.ProtectSecrets(protector.Protect(channel.Id, signup.Token),
             signup.Pin is null ? channel.EncryptedPin : protector.Protect(channel.Id, signup.Pin));
@@ -188,6 +328,18 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
 
 /// <summary>El número guardado, la cuenta del alta para volver a suscribirla y la anterior para desuscribir, si quedó sin números.</summary>
 internal sealed record WhatsAppConnectedChannel(WhatsAppChannel Channel, WhatsAppWabaAccess Account, WhatsAppWabaAccess? Unsubscribe);
+
+internal sealed record WhatsAppSignupStep(WhatsAppSignupInput Input, WhatsAppSignupResult? Connected,
+    WhatsAppNumberSelectionResponse? Selection, bool FromSelection)
+{
+    public override string ToString() => nameof(WhatsAppSignupStep);
+}
+
+internal readonly record struct WhatsAppChannelCheckOutcome(bool IsTokenValid, bool HasPayment, WhatsAppQualityRating QualityRating)
+{
+    internal static WhatsAppChannelCheckOutcome TokenInvalid() => new(false, false, WhatsAppQualityRating.Unknown);
+    internal static WhatsAppChannelCheckOutcome Valid(bool hasPayment, WhatsAppQualityRating qualityRating) => new(true, hasPayment, qualityRating);
+}
 
 /// <summary>Una cuenta de Meta con un token que la administra; nunca se registra.</summary>
 internal sealed record WhatsAppWabaAccess(string WabaId, string Token)

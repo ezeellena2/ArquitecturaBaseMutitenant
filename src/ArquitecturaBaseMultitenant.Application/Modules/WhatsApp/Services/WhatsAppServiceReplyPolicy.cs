@@ -35,7 +35,8 @@ internal static class WhatsAppServiceReplyPolicy
     {
         var allowed = await VerifyAsync(channel, windowOpenUntilUtc, nowUtc, channels, zones, ct);
         if (allowed.IsSuccess) return new WhatsAppBotReplyWindow(allowed.Value, CanSend: true);
-        return allowed.Error.Code == WhatsAppErrors.ConversationPaymentRequiredCode && windowOpenUntilUtc is { } expiresAtUtc
+        return allowed.Error.Code is WhatsAppErrors.ConversationPaymentRequiredCode or WhatsAppErrors.ConversationReconnectRequiredCode
+            && windowOpenUntilUtc is { } expiresAtUtc
             ? new WhatsAppBotReplyWindow(expiresAtUtc, CanSend: false)
             : null;
     }
@@ -45,6 +46,7 @@ internal static class WhatsAppServiceReplyPolicy
     {
         if (status == WhatsAppNumberStatus.Disconnected) return WhatsAppErrors.ConversationReadOnly;
         if (windowOpenUntilUtc is not { } expiresAtUtc || expiresAtUtc <= nowUtc) return WhatsAppErrors.ConversationWindowClosed;
+        if (status == WhatsAppNumberStatus.ReconnectRequired) return WhatsAppErrors.ConversationReconnectRequired;
         if (status == WhatsAppNumberStatus.PaymentMissing)
         {
             var month = WhatsAppChannel.UsageMonth(zones.ConvertToLocal(nowUtc, usageTimeZoneId));

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -8,11 +9,13 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -48,6 +51,20 @@ internal static class WhatsAppAttentionJourney
             if (logs is not null) services.AddSingleton<ILoggerProvider>(logs);
         });
     });
+
+    /// <summary>Evita llamadas reales al Cloud API si el outbox corre en segundo plano durante una prueba de atención o webhooks.</summary>
+    internal static WebApplicationFactory<Program> WithFakeCloud(this WebApplicationFactory<Program> host) =>
+        host.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient<WhatsAppCloudClient>().ConfigurePrimaryHttpMessageHandler(() => new AcceptedCloudHandler())));
+
+    private sealed class AcceptedCloudHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"messages\":[{\"id\":\"wamid.fake." + Guid.NewGuid().ToString("N") + "\"}]}"),
+            });
+    }
 
     internal static HttpClient Client(WebApplicationFactory<Program> host) =>
         host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
@@ -218,13 +235,18 @@ internal sealed class FakeGraph : IWhatsAppGraphClient
     private int pins = 100_000;
     public int Signups;
     public bool HasPayment { get; set; } = true;
+    public WhatsAppQualityRating QualityRating { get; set; } = WhatsAppQualityRating.Unknown;
     public string Token { get; set; } = WhatsAppAttentionJourney.Token;
     public string VerifiedName { get; set; } = "Negocio verificado";
+    public string? WabaName { get; set; } = "Cuenta verificada";
     public Error? Failure { get; set; }
+    public Error? CheckFailure { get; set; }
     public Error? UnsubscribeFailure { get; set; }
     public bool ThrowOnUnsubscribe { get; set; }
     /// <summary>Como Meta con la verificación en dos pasos: un número registrado pide su mismo PIN (133005 si no).</summary>
     public bool TwoStepVerification { get; set; }
+    /// <summary>Cuando una WABA en coexistencia devuelve varios números sin elegir uno todavía (KAN-109).</summary>
+    public IReadOnlyList<(string PhoneNumberId, string DisplayNumber, string? VerifiedName)>? MultiNumbers { get; set; }
     /// <summary>Corre en el alta después de suscribir la cuenta, antes de volver: lo que pasa a la par del alta.</summary>
     public Func<WhatsAppSignupInput, Task>? DuringSignup { get; set; }
     /// <summary>Corre antes de que Meta desuscriba la cuenta: lo que pasa a la par de la baja.</summary>
@@ -234,35 +256,98 @@ internal sealed class FakeGraph : IWhatsAppGraphClient
     /// <summary>El PIN con el que quedó registrado cada número.</summary>
     public ConcurrentDictionary<string, string> RegisteredPins { get; } = new(StringComparer.Ordinal);
     private ConcurrentDictionary<string, bool> Subscriptions { get; } = new(StringComparer.Ordinal);
+    private ConcurrentDictionary<string, FakeSelectionState> PendingSelections { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Si la app quedó suscripta a la cuenta: la suscriben el alta y la resuscripción, y la saca la baja.</summary>
     public bool IsSubscribed(string wabaId) => Subscriptions.TryGetValue(wabaId, out var subscribed) && subscribed;
 
     public async Task<Result<WhatsAppSignupResult>> CompleteSignupAsync(WhatsAppSignupInput input, CancellationToken ct)
     {
+        var phoneNumberId = input.PhoneNumberId ?? "pn" + string.Concat(input.WabaId.Where(char.IsAsciiDigit));
+        if (input.ExpectedPhoneNumberId is { } expectedId && !string.Equals(phoneNumberId, expectedId, StringComparison.Ordinal))
+        {
+            var mismatch = DisplayOf(phoneNumberId);
+            return WhatsAppErrors.NumberReconnectMismatch(mismatch.Value, input.ExpectedDisplayNumber ?? expectedId);
+        }
         Interlocked.Increment(ref Signups);
         if (Failure is { } failure) return Result.Failure<WhatsAppSignupResult>(failure);
         Subscriptions[input.WabaId] = true;
-        var phoneNumberId = input.PhoneNumberId ?? "pn" + string.Concat(input.WabaId.Where(char.IsAsciiDigit));
-        var digits = string.Concat(phoneNumberId.Where(char.IsAsciiDigit));
-        var display = PhoneNumber.Create("+54911" + digits[^8..]).Value;
+        var display = DisplayOf(phoneNumberId);
         string? pin = null;
         if (!input.Coexistence)
         {
             pin = input.Pin ?? Interlocked.Increment(ref pins).ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (TwoStepVerification && RegisteredPins.TryGetValue(phoneNumberId, out var registered) && registered != pin)
-                return WhatsAppErrors.NumberMetaRejected(PinMismatch);
+                return WhatsAppErrors.NumberTwoStepVerification(display.Value);
             RegisteredPins[phoneNumberId] = pin;
         }
         if (DuringSignup is { } during) await during(input);
-        return new WhatsAppSignupResult(phoneNumberId, Token, pin, display, VerifiedName, HasPayment);
+        return new WhatsAppSignupResult(phoneNumberId, Token, pin, display, VerifiedName, HasPayment, QualityRating, input.WabaId);
+    }
+
+    public async Task<Result<WhatsAppSignupStartOutcome>> StartSignupAsync(WhatsAppSignupInput input,
+        Func<IReadOnlyCollection<string>, CancellationToken, Task<IReadOnlySet<string>>> findConnectedPhoneIds, CancellationToken ct)
+    {
+        if (Failure is { } failure) return Result.Failure<WhatsAppSignupStartOutcome>(failure);
+        if (input.Coexistence && input.PhoneNumberId is null && MultiNumbers is { Count: > 1 } list)
+        {
+            var connected = await findConnectedPhoneIds([.. list.Select(item => item.PhoneNumberId)], ct);
+            var selectionToken = "sel-" + Guid.NewGuid().ToString("N");
+            PendingSelections[selectionToken] = new(input.WabaId, [.. list], input.UserId ?? Guid.Empty, input.OrganizationId,
+                input.IsPlatform, input.ExpectedChannelId, input.ExpectedPhoneNumberId, input.ExpectedDisplayNumber);
+            return new WhatsAppSignupStartOutcome(null, new WhatsAppNumberSelectionResponse(selectionToken, input.WabaId, WabaName,
+                [.. list.Select(item => new WhatsAppNumberSelectionCandidate(item.PhoneNumberId, item.DisplayNumber, item.VerifiedName,
+                    connected.Contains(item.PhoneNumberId), QualityRating))]));
+        }
+        var single = await CompleteSignupAsync(input, ct);
+        return single.IsSuccess ? new WhatsAppSignupStartOutcome(single.Value, null) : single.Error;
+    }
+
+    public async Task<Result<WhatsAppSignupResult>> FinishSelectionAsync(WhatsAppSignupSelectionInput input, CancellationToken ct)
+    {
+        if (Failure is { } failure) return Result.Failure<WhatsAppSignupResult>(failure);
+        if (!PendingSelections.TryGetValue(input.SelectionToken, out var state)
+            || state.UserId != input.UserId
+            || state.IsPlatform != input.IsPlatform
+            || state.OrganizationId != input.OrganizationId
+            || (state.ExpectedChannelId is { } pChan && input.ExpectedChannelId is { } iChan && pChan != iChan))
+            return WhatsAppErrors.NumberSelectionInvalid;
+        var chosen = state.Candidates.FirstOrDefault(item => item.PhoneNumberId == input.SelectedPhoneNumberId);
+        if (string.IsNullOrEmpty(chosen.PhoneNumberId))
+            return WhatsAppErrors.NumberSelectionInvalid;
+        var expectedPhoneId = state.ExpectedPhoneNumberId ?? input.ExpectedPhoneNumberId;
+        var expectedDisplay = state.ExpectedDisplayNumber ?? input.ExpectedDisplayNumber;
+        if (expectedPhoneId is not null && !string.Equals(chosen.PhoneNumberId, expectedPhoneId, StringComparison.Ordinal))
+            return WhatsAppErrors.NumberReconnectMismatch(chosen.DisplayNumber, expectedDisplay ?? expectedPhoneId);
+        Interlocked.Increment(ref Signups);
+        Subscriptions[state.WabaId] = true;
+        return new WhatsAppSignupResult(chosen.PhoneNumberId, Token, null, PhoneNumber.Create(chosen.DisplayNumber).Value,
+            chosen.VerifiedName ?? VerifiedName, HasPayment, QualityRating, state.WabaId);
     }
 
     public Task<Result<bool>> HasPaymentAsync(string wabaId, string token, CancellationToken ct)
     {
+        if (CheckFailure is { } failure) return Task.FromResult(Result.Failure<bool>(failure));
         Assert.Equal(Token, token);
         return Task.FromResult(Result.Success(HasPayment));
     }
+
+    public Task<Result<WhatsAppChannelCheckResult>> CheckChannelAsync(string wabaId, string phoneNumberId, string token, CancellationToken ct)
+    {
+        if (CheckFailure is { } failure) return Task.FromResult(Result.Failure<WhatsAppChannelCheckResult>(failure));
+        Assert.Equal(Token, token);
+        return Task.FromResult(Result.Success(new WhatsAppChannelCheckResult(HasPayment, QualityRating)));
+    }
+
+    private static PhoneNumber DisplayOf(string phoneNumberId)
+    {
+        var digits = string.Concat(phoneNumberId.Where(char.IsAsciiDigit));
+        if (digits.Length < 8) digits = digits.PadLeft(8, '5');
+        return PhoneNumber.Create("+54911" + digits[^8..]).Value;
+    }
+
+    private sealed record FakeSelectionState(string WabaId, (string PhoneNumberId, string DisplayNumber, string? VerifiedName)[] Candidates,
+        Guid UserId, Guid? OrganizationId, bool IsPlatform, Guid? ExpectedChannelId, string? ExpectedPhoneNumberId, string? ExpectedDisplayNumber);
 
     public Task<Result> SubscribeAsync(string wabaId, string token, CancellationToken ct)
     {
@@ -294,8 +379,10 @@ internal sealed class FakeTemplates : IWhatsAppTemplateClient
     public Error? Failure { get; set; }
     /// <summary>El tope de Meta por 24 horas; null, sin tope.</summary>
     public int? MessagingLimit { get; set; }
+    public Error? MessagingLimitFailure { get; set; }
 
-    public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct) => Task.FromResult(Result.Success(MessagingLimit));
+    public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct) =>
+        Task.FromResult(MessagingLimitFailure is { } failure ? Result.Failure<int?>(failure) : Result.Success(MessagingLimit));
 
     public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct)
     {

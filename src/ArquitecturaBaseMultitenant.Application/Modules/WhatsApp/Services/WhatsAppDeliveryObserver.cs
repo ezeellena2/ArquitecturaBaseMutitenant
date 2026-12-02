@@ -54,8 +54,13 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
 
     public async Task RecordRejectedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime rejectedAtUtc, CancellationToken cancellationToken)
     {
-        if (receipt.SafeCode != WhatsAppSendFailures.PaymentRequired || string.IsNullOrWhiteSpace(receipt.ProviderScope)) return;
-        var updated = await usage.MarkPaymentMissingAsync(receipt.ProviderScope, cancellationToken);
+        if (string.IsNullOrWhiteSpace(receipt.ProviderScope)) return;
+        var updated = receipt.SafeCode switch
+        {
+            WhatsAppSendFailures.PaymentRequired => await usage.MarkPaymentMissingAsync(receipt.ProviderScope, cancellationToken),
+            WhatsAppSendFailures.TokenInvalid => await usage.MarkReconnectRequiredAsync(receipt.ProviderScope, cancellationToken),
+            _ => null,
+        };
         if (updated is { OrganizationId: null })
             afterCommit.Add(ct => cache.RefreshAsync(ct));
     }

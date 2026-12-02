@@ -7,10 +7,12 @@ using Microsoft.Extensions.Options;
 using PhoneNumbers;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <summary>El canal de Plataforma sale del número conectado (decisión 3 de la E11); los países y topes, de la configuración.</summary>
-internal sealed class WhatsAppChannelSettings(IOptions<WhatsAppOptions> options, WhatsAppPlatformChannelState state)
-    : IWhatsAppChannelSettings
+internal sealed class WhatsAppChannelSettings(IOptions<WhatsAppOptions> options, WhatsAppPlatformChannelState state,
+    TimeProvider clock) : IWhatsAppChannelSettings
 {
-    public bool IsEnabled => state.Current is { Status: WhatsAppNumberStatus.Connected };
+    public bool IsEnabled => state.Current is { } current
+        && WhatsAppChannel.ResolveStatus(current.Status, current.RestrictedUntilUtc, current.IsPermanentlyRestricted,
+            clock.GetUtcNow().UtcDateTime) == WhatsAppNumberStatus.Connected;
     public bool IsAttending => state.Current is { Status: not WhatsAppNumberStatus.Disconnected };
     public string? PhoneNumberId => IsAttending ? state.Current?.PhoneNumberId : null;
     public Guid? PlatformChannelId => IsAttending ? state.Current?.Id : null;

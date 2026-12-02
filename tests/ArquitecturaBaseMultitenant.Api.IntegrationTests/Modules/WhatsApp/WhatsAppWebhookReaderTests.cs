@@ -212,4 +212,41 @@ public sealed class WhatsAppWebhookReaderTests
         Assert.Equal(("wamid.echo.video", "video", "Muestra del producto"), (echo.Wamid, echo.ContentType, echo.Text));
         Assert.Empty(logger.Collector.GetSnapshot());
     }
+
+    [Fact]
+    public void Reads_account_restrictions_reinstatements_and_quality_updates()
+    {
+        var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), new FakeLogger<WhatsAppWebhookReader>());
+        var body = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[]
+            {
+                new
+                {
+                    id = "waba-health-1",
+                    changes = new object[]
+                    {
+                        new { field = "account_update", value = new { @event = "ACCOUNT_RESTRICTION", restriction_info = new[] { new { restriction_type = "RESTRICTED_BIZ_INITIATED_MESSAGING", expiration = "1800000000" } } } },
+                        new { field = "account_update", value = new { @event = "DISABLED_UPDATE", ban_info = new { waba_ban_state = "DISABLE" } } },
+                        new { field = "account_update", value = new { @event = "DISABLED_UPDATE", ban_info = new { waba_ban_state = "REINSTATE" } } },
+                        new { field = "phone_number_quality_update", value = new { display_phone_number = "+54 9 11 5555-1234", @event = "FLAGGED", new_quality_score = "YELLOW" } },
+                    },
+                },
+            },
+        });
+
+        var result = reader.Read(Encoding.UTF8.GetBytes(body));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(3, result.Value.AccountUpdates.Count);
+        Assert.Equal((Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountEvent.RestrictionApplied, false, DateTimeOffset.FromUnixTimeSeconds(1800000000).UtcDateTime),
+            (result.Value.AccountUpdates[0].Event, result.Value.AccountUpdates[0].IsPermanent, result.Value.AccountUpdates[0].RestrictionUntilUtc));
+        Assert.Equal((Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountEvent.RestrictionApplied, true),
+            (result.Value.AccountUpdates[1].Event, result.Value.AccountUpdates[1].IsPermanent));
+        Assert.Equal(Application.Modules.WhatsApp.Models.WhatsAppWebhookAccountEvent.RestrictionCleared, result.Value.AccountUpdates[2].Event);
+        var quality = Assert.Single(result.Value.QualityUpdates);
+        Assert.Equal(("waba-health-1", "+54 9 11 5555-1234", WhatsAppQualityRating.Yellow, true),
+            (quality.WabaId, quality.DisplayNumber, quality.QualityRating, quality.Flagged));
+    }
 }

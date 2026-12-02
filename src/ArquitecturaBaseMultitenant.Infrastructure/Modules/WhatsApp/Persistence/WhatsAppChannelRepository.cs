@@ -15,8 +15,26 @@ internal sealed class WhatsAppChannelRepository(ApplicationDbContext context, IT
     public Task LockNumberAsync(string phoneNumberId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(phoneNumberId);
-        return context.AcquireAdvisoryLocksAsync(["module:whatsapp:channel:" + phoneNumberId], ct);
+        return context.AcquireAdvisoryLocksAsync([ChannelLock(phoneNumberId)], ct);
     }
+
+    public Task LockWabaAsync(string wabaId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wabaId);
+        return context.AcquireAdvisoryLocksAsync([WabaLock(wabaId)], ct);
+    }
+
+    public Task LockConnectionAsync(string? phoneNumberId, string? wabaId, bool includePlatform = false, CancellationToken ct = default)
+    {
+        var keys = new List<string>(3);
+        if (!string.IsNullOrWhiteSpace(phoneNumberId)) keys.Add(ChannelLock(phoneNumberId));
+        if (!string.IsNullOrWhiteSpace(wabaId)) keys.Add(WabaLock(wabaId));
+        if (includePlatform) keys.Add(PlatformLock);
+        return context.AcquireAdvisoryLocksAsync(keys, ct);
+    }
+
+    private static string ChannelLock(string phoneNumberId) => "module:whatsapp:channel:" + phoneNumberId.Trim();
+    private static string WabaLock(string wabaId) => "module:whatsapp:waba:" + wabaId.Trim();
 
     public async Task<WhatsAppChannel?> GetOrganizationAsync(Guid id, uint? expectedVersion, CancellationToken ct)
     {

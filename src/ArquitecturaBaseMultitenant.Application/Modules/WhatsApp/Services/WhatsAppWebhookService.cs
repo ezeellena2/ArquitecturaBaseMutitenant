@@ -47,8 +47,9 @@ internal sealed class WhatsAppWebhookService(IWhatsAppSignatureValidator signatu
             // Lo que dejó en la cola durable (lo entrante, los ecos y los fallos de una organización) lo toma el procesador.
             if (result.IsSuccess && (batch.Value.Messages.Count > 0 || batch.Value.MessageEchoes.Count > 0
                 || batch.Value.Statuses.Any(value => value.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read or WhatsAppMessageStatus.Failed))) signal.Notify();
-            // Meta informó que un número quedó sin medio de pago: ingreso y avisos de Plataforma lo ven enseguida.
-            if (result.IsSuccess && batch.Value.Statuses.Any(value => value.ErrorCode == WhatsAppChannelUsageWriter.PaymentRequiredError))
+            // Meta informó falta de pago, token vencido, restricción de cuenta o cambio de calidad: la caché de Plataforma lo ve enseguida.
+            if (result.IsSuccess && (batch.Value.Statuses.Any(value => value.ErrorCode is WhatsAppChannelUsageWriter.PaymentRequiredError or 0 or 190)
+                || batch.Value.AccountUpdates.Count > 0 || batch.Value.QualityUpdates.Count > 0))
                 await channels.RefreshAsync(ct);
             return result;
         });

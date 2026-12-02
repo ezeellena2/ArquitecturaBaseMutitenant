@@ -18,20 +18,38 @@ internal static class WhatsAppRequestRules
     /// (<c>ApplicationPublicApiTests</c>), como <c>PlatformFactorCodeRules</c>.
     /// </summary>
     internal static void NumberToConnect<T>(this AbstractValidator<T> validator, Expression<Func<T, string?>> code,
-        Expression<Func<T, string?>> phoneNumberId, Expression<Func<T, string?>> wabaId, Func<T, bool?> coexistence)
+        Expression<Func<T, string?>> phoneNumberId, Expression<Func<T, string?>> wabaId, Func<T, bool?> coexistence,
+        Expression<Func<T, Guid?>> expectedChannelId, Expression<Func<T, string?>> selectionToken,
+        Expression<Func<T, string?>> selectedPhoneNumberId)
     {
         ArgumentNullException.ThrowIfNull(validator);
         ArgumentNullException.ThrowIfNull(code);
         ArgumentNullException.ThrowIfNull(phoneNumberId);
         ArgumentNullException.ThrowIfNull(wabaId);
         ArgumentNullException.ThrowIfNull(coexistence);
+        ArgumentNullException.ThrowIfNull(expectedChannelId);
+        ArgumentNullException.ThrowIfNull(selectionToken);
+        ArgumentNullException.ThrowIfNull(selectedPhoneNumberId);
 
-        validator.RuleFor(code).NotEmpty().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        var hasSelection = selectionToken.Compile();
+        validator.RuleFor(expectedChannelId).Must(id => id is null || id != Guid.Empty)
+            .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid"));
+        validator.RuleFor(code).NotEmpty().When(request => string.IsNullOrWhiteSpace(hasSelection(request)))
+            .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
         validator.RuleFor(code).MaximumLength(WhatsAppTextLimits.SignupCode).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
-        validator.RuleFor(phoneNumberId).NotEmpty().When(request => coexistence(request) != true).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        validator.RuleFor(phoneNumberId).NotEmpty()
+            .When(request => string.IsNullOrWhiteSpace(hasSelection(request)) && coexistence(request) != true)
+            .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
         validator.RuleFor(phoneNumberId).MaximumLength(WhatsAppTextLimits.MetaIdentifier).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
-        validator.RuleFor(wabaId).NotEmpty().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        validator.RuleFor(wabaId).NotEmpty().When(request => string.IsNullOrWhiteSpace(hasSelection(request)))
+            .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
         validator.RuleFor(wabaId).MaximumLength(WhatsAppTextLimits.MetaIdentifier).WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
+        validator.RuleFor(selectionToken).MaximumLength(WhatsAppTextLimits.SelectionToken)
+            .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
+        validator.RuleFor(selectedPhoneNumberId).NotEmpty().When(request => !string.IsNullOrWhiteSpace(hasSelection(request)))
+            .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"));
+        validator.RuleFor(selectedPhoneNumberId).MaximumLength(WhatsAppTextLimits.MetaIdentifier)
+            .WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.TooLong"));
     }
 
     /// <summary>

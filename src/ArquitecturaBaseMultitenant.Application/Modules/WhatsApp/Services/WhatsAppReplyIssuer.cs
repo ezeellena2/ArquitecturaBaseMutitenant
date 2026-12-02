@@ -42,8 +42,12 @@ internal sealed class WhatsAppReplyIssuer(IWhatsAppChannelRepository channels, I
         if (marketing && (chat is not WhatsAppChat { CustomerId: { } customerId }
             || (await customers.GetAsync(customerId, null, ct))?.Consent != WhatsAppConsent.Accepted)) return WhatsAppErrors.TemplateNotApproved;
         if (variables.Count != template.Variables.Count) return FieldErrors.Validation("variables", WhatsAppTexts.Get("WhatsApp.Validation.VariablesInvalid"));
-        // Las plantillas siempre exigen medio de pago (error 131042 de Meta).
-        if (channel.Status == WhatsAppNumberStatus.PaymentMissing) return WhatsAppErrors.ConversationPaymentRequired;
+        // Plantillas: exigen conexión sana, cuenta no restringida por Meta y medio de pago (error 131042).
+        var effectiveStatus = channel.EffectiveStatus(clock.GetUtcNow().UtcDateTime);
+        if (effectiveStatus == WhatsAppNumberStatus.ReconnectRequired) return WhatsAppErrors.ConversationReconnectRequired;
+        if (effectiveStatus == WhatsAppNumberStatus.Restricted)
+            return WhatsAppErrors.ConversationNumberRestricted(channel.IsPermanentlyRestricted ? null : channel.RestrictedUntilUtc);
+        if (effectiveStatus == WhatsAppNumberStatus.PaymentMissing) return WhatsAppErrors.ConversationPaymentRequired;
         var message = new WhatsAppOutboundMessage(channel.PhoneNumberId, chat.WaId, template.MetaName, template.MetaLanguage, variables,
             ChannelId: channel.Id, QuickReplyPayload: template.HasUnsubscribeButton ? BotButtons.Unsubscribe : null);
         return new WhatsAppIssuedTemplateMessage(outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply)), template.Id,

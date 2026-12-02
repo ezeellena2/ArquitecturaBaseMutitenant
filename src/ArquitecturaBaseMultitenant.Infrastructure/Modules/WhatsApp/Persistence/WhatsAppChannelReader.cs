@@ -11,7 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
 /// <summary>Proyecta los números de la organización del claim y el de Plataforma; el contador sale del mes en la zona de cada número.</summary>
-internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenantContext tenant, ITimeZoneService zones) : IWhatsAppChannelReader
+internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenantContext tenant, ITimeZoneService zones, TimeProvider clock)
+    : IWhatsAppChannelReader
 {
     public async Task<PagedResult<WhatsAppNumberResponse>> ListOrganizationAsync(WhatsAppNumberListRequest request, DateTime nowUtc,
         CancellationToken ct)
@@ -30,27 +31,88 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         return row is null ? null : (await ProjectAsync([row], nowUtc, ct))[0];
     }
 
-    public Task<int> CountOrganizationAsync(WhatsAppNumberStatus? status, CancellationToken ct) =>
-        Organization().CountAsync(value => status == null || value.Status == status, ct);
+    public async Task<int> CountOrganizationAsync(WhatsAppNumberStatus? status, CancellationToken ct)
+    {
+        if (status is null) return await Organization().CountAsync(ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var rows = await Organization()
+            .Select(value => new { value.Status, value.RestrictedUntilUtc, value.IsPermanentlyRestricted })
+            .ToArrayAsync(ct);
+        return rows.Count(value =>
+            WhatsAppChannel.ResolveStatus(value.Status, value.RestrictedUntilUtc, value.IsPermanentlyRestricted, nowUtc) == status);
+    }
 
     public async Task<IReadOnlyList<WhatsAppNumberPendingRow>> ListPaymentMissingAsync(int limit, CancellationToken ct) =>
         await Organization().Where(value => value.Status == WhatsAppNumberStatus.PaymentMissing)
             .OrderBy(value => value.ConnectedAtUtc).ThenBy(value => value.Id).Take(limit)
-            .Select(value => new WhatsAppNumberPendingRow(value.Id, value.DisplayNumber ?? string.Empty, value.ModifiedAtUtc ?? value.ConnectedAtUtc))
+            .Select(value => new WhatsAppNumberPendingRow(value.Id, value.DisplayNumber ?? string.Empty, value.ModifiedAtUtc ?? value.ConnectedAtUtc,
+                WhatsAppNumberStatus.PaymentMissing, null, false))
             .ToArrayAsync(ct);
+
+    public async Task<IReadOnlyList<WhatsAppNumberPendingRow>> ListOrganizationPendingAsync(DateTime nowUtc, CancellationToken ct)
+    {
+        var rows = await Organization()
+            .Select(value => new
+            {
+                value.Id,
+                DisplayNumber = value.DisplayNumber ?? string.Empty,
+                SinceUtc = value.ModifiedAtUtc ?? value.ConnectedAtUtc,
+                value.Status,
+                value.RestrictedUntilUtc,
+                value.IsPermanentlyRestricted,
+            })
+            .ToArrayAsync(ct);
+        return
+        [
+            .. rows
+                .Select(value => new
+                {
+                    value.Id,
+                    value.DisplayNumber,
+                    value.SinceUtc,
+                    Effective = WhatsAppChannel.ResolveStatus(value.Status, value.RestrictedUntilUtc, value.IsPermanentlyRestricted, nowUtc),
+                    value.RestrictedUntilUtc,
+                    value.IsPermanentlyRestricted,
+                })
+                .Where(value => value.Effective is WhatsAppNumberStatus.ReconnectRequired
+                    or WhatsAppNumberStatus.Restricted
+                    or WhatsAppNumberStatus.PaymentMissing)
+                .OrderBy(value => value.Effective switch
+                {
+                    WhatsAppNumberStatus.ReconnectRequired => 0,
+                    WhatsAppNumberStatus.Restricted => 1,
+                    _ => 2,
+                })
+                .ThenBy(value => value.SinceUtc)
+                .ThenBy(value => value.Id)
+                .Select(value => new WhatsAppNumberPendingRow(
+                    value.Id,
+                    value.DisplayNumber,
+                    value.SinceUtc,
+                    value.Effective,
+                    value.Effective == WhatsAppNumberStatus.Restricted && !value.IsPermanentlyRestricted ? value.RestrictedUntilUtc : null,
+                    value.Effective == WhatsAppNumberStatus.Restricted && value.IsPermanentlyRestricted))
+        ];
+    }
+
+    public async Task<IReadOnlyList<string>> ListActivePhoneIdsAsync(IReadOnlyCollection<string> phoneNumberIds, CancellationToken ct) =>
+        phoneNumberIds.Count == 0
+            ? []
+            : await Active().Where(value => phoneNumberIds.Contains(value.PhoneNumberId)).Select(value => value.PhoneNumberId).ToArrayAsync(ct);
 
     public async Task<WhatsAppPlatformNumberRow?> FindPlatformAsync(DateTime nowUtc, CancellationToken ct)
     {
         var row = await Active().SingleOrDefaultAsync(value => value.OrganizationId == null, ct);
         if (row is null) return null;
         var usage = await UsageAsync([row], nowUtc, ct);
-        return new WhatsAppPlatformNumberRow(Project(row, null, usage.GetValueOrDefault(row.Id)), row.ConsultationsEnabled,
+        return new WhatsAppPlatformNumberRow(Project(row, null, usage.GetValueOrDefault(row.Id), nowUtc), row.ConsultationsEnabled,
             usage.GetValueOrDefault(row.Id)?.OtherDelivered ?? 0);
     }
 
     public Task<WhatsAppPlatformChannelRow?> FindPlatformStateAsync(CancellationToken ct) =>
         Active().Where(value => value.OrganizationId == null)
-            .Select(value => new WhatsAppPlatformChannelRow(value.Id, value.PhoneNumberId, value.DisplayNumber, value.Status, value.ConsultationsEnabled))
+            .Select(value => new WhatsAppPlatformChannelRow(value.Id, value.PhoneNumberId, value.DisplayNumber, value.Status,
+                value.ConsultationsEnabled, value.RestrictedUntilUtc, value.IsPermanentlyRestricted))
             .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken ct) =>
@@ -72,7 +134,8 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         (channelId is { } id
             ? context.Set<WhatsAppChannel>().AsNoTracking().Where(value => value.Id == id)
             : Active().Where(value => value.PhoneNumberId == phoneNumberId))
-        .Select(value => new WhatsAppSendingChannelRow(value.Id, value.PhoneNumberId, value.WabaId, value.OrganizationId, value.Status, value.EncryptedToken))
+        .Select(value => new WhatsAppSendingChannelRow(value.Id, value.PhoneNumberId, value.WabaId, value.OrganizationId, value.Status,
+            value.EncryptedToken, value.RestrictedUntilUtc, value.IsPermanentlyRestricted))
         .SingleOrDefaultAsync(ct);
 
     public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct) =>
@@ -84,6 +147,14 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
             .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken)).ToArrayAsync(ct));
 
     public Task<bool> HasActiveAccountAsync(string wabaId, CancellationToken ct) => Active().AnyAsync(value => value.WabaId == wabaId, ct);
+
+    public Task<WhatsAppWabaOwnerRow?> FindWabaOwnerAsync(string wabaId, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(wabaId)
+            ? Task.FromResult<WhatsAppWabaOwnerRow?>(null)
+            : Active().Where(value => value.WabaId == wabaId)
+                .OrderBy(value => value.Id)
+                .Select(value => new WhatsAppWabaOwnerRow(value.OrganizationId))
+                .FirstOrDefaultAsync(ct);
 
     private static WhatsAppTemplateAccountRow[] Accounts(WhatsAppTemplateAccountRow[] rows) =>
         [.. rows.DistinctBy(row => row.WabaId, StringComparer.Ordinal)];
@@ -107,7 +178,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
                 .ToDictionaryAsync(company => company.Id, company => company.Name, ct);
         var usage = await UsageAsync(rows, nowUtc, ct);
         return [.. rows.Select(row => Project(row, row.CompanyId is { } company && companies.TryGetValue(company, out var name)
-            ? new WhatsAppReferenceResponse(company, name) : null, usage.GetValueOrDefault(row.Id)))];
+            ? new WhatsAppReferenceResponse(company, name) : null, usage.GetValueOrDefault(row.Id), nowUtc))];
     }
 
     private async Task<Dictionary<Guid, WhatsAppChannelUsage>> UsageAsync(IReadOnlyList<WhatsAppChannel> rows, DateTime nowUtc, CancellationToken ct)
@@ -120,8 +191,15 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         return usages.Where(value => months[value.ChannelId] == value.Month).ToDictionary(value => value.ChannelId);
     }
 
-    private static WhatsAppNumberResponse Project(WhatsAppChannel row, WhatsAppReferenceResponse? company, WhatsAppChannelUsage? usage) =>
-        new(row.Id, row.DisplayNumber ?? string.Empty, row.VerifiedName, company, row.Status, row.Coexistence,
-            usage?.ServiceDelivered ?? 0, WhatsAppFeature.FreeServiceMessagesPerMonth, usage?.ServiceCharged ?? 0, row.ConnectedAtUtc, row.Version);
+    private static WhatsAppNumberResponse Project(WhatsAppChannel row, WhatsAppReferenceResponse? company, WhatsAppChannelUsage? usage,
+        DateTime nowUtc)
+    {
+        var effectiveStatus = row.EffectiveStatus(nowUtc);
+        var restricted = effectiveStatus == WhatsAppNumberStatus.Restricted;
+        return new(row.Id, row.DisplayNumber ?? string.Empty, row.VerifiedName, company, effectiveStatus, row.Coexistence,
+            usage?.ServiceDelivered ?? 0, WhatsAppFeature.FreeServiceMessagesPerMonth, usage?.ServiceCharged ?? 0, row.ConnectedAtUtc, row.Version,
+            row.QualityRating, row.QualityFlagged, restricted && !row.IsPermanentlyRestricted ? row.RestrictedUntilUtc : null,
+            restricted && row.IsPermanentlyRestricted);
+    }
 
 }

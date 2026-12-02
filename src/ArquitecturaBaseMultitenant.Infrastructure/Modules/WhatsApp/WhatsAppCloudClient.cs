@@ -5,6 +5,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -44,20 +45,37 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
     /// <summary>El código técnico de la difusión que espera al próximo segundo UTC por el tope por número.</summary>
     internal const string BroadcastRateLimitCode = "WhatsApp.Broadcast.RateLimited";
 
+    /// <summary>El código técnico de la difusión que espera en la cola porque su número cayó en bloqueo (KAN-88).</summary>
+    internal const string ChannelBlockedCode = "WhatsApp.Broadcast.ChannelBlocked";
+
     public async Task<OutboxDeliveryReceipt> SendAsync(WhatsAppOutboundMessage message, CancellationToken ct)
     {
         // Todo lo de antes del POST lo resuelve el cliente: una excepción que sale de acá la cola la toma como «Sin confirmar».
         // Un mensaje que no se puede armar no sale nunca: falla sin llamar a Meta, como el payload ilegible del correo.
         try { message.Validate(); }
         catch (ArgumentException) { return Definitive(WhatsAppSendFailures.Rejected); }
-        if (message.Body is not null && message.ReplyExpiresAtUtc <= clock.GetUtcNow().UtcDateTime)
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (message.Body is not null && message.ReplyExpiresAtUtc <= nowUtc)
             return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.WindowClosed, retryable: false);
         WhatsAppChannelCredential? channel;
+        WhatsAppSendingChannelRow? row = null;
         try
         {
             // Desde la E11 el número y el token salen del canal; sin credenciales (pruebas del cliente) vale la configuración.
-            channel = credentials is null ? new WhatsAppChannelCredential(message.PhoneNumberId, options.Value.AccessToken)
-                : await credentials.FindAsync(message.ChannelId, message.PhoneNumberId, ct);
+            if (credentials is null)
+                channel = new WhatsAppChannelCredential(message.PhoneNumberId, options.Value.AccessToken);
+            else
+            {
+                row = await credentials.FindRowAsync(message.ChannelId, message.PhoneNumberId, ct);
+                if (row is not null && row.Status != WhatsAppNumberStatus.Disconnected && message.BroadcastOrganizationId is not null
+                    && WhatsAppChannel.ResolveStatus(row.Status, row.RestrictedUntilUtc, row.IsPermanentlyRestricted, nowUtc) is
+                        WhatsAppNumberStatus.PaymentMissing or WhatsAppNumberStatus.ReconnectRequired or WhatsAppNumberStatus.Restricted)
+                {
+                    if (await HoldBroadcastAsync(message, ct) is { } moduleHeld) return moduleHeld;
+                    return OutboxDeliveryReceipt.Deferred(ChannelBlockedCode);
+                }
+                channel = credentials.Unprotect(row);
+            }
         }
         catch (Exception exception)
         {

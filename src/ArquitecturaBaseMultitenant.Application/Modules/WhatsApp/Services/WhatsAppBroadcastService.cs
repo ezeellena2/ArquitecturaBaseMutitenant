@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -19,14 +20,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// y el consentimiento se vuelve a mirar al salir. Se puede cancelar mientras está programada.
 /// </summary>
 internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, IWhatsAppBroadcastRepository broadcasts, IWhatsAppTemplateReader templates,
-    IWhatsAppContactReader contacts, WhatsAppCostResolver costs, WhatsAppBroadcastChannelResolver channels, IUnitOfWork unitOfWork,
+    IWhatsAppContactReader contacts, WhatsAppCostResolver costs, WhatsAppBroadcastChannelResolver channels, IOutbox outbox, IUnitOfWork unitOfWork,
     IRequestValidator validator, TimeProvider clock, ILogger<WhatsAppBroadcastService> logger) : IWhatsAppBroadcastService
 {
     public Task<Result<WhatsAppBroadcastListResponse>> ListAsync(WhatsAppBroadcastListRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<WhatsAppBroadcastListResponse>(logger, clock, "WhatsAppBroadcastList", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            return new WhatsAppBroadcastListResponse(await reader.ListAsync(request, cancellationToken), await reader.CountScheduledAsync(cancellationToken));
+            return new WhatsAppBroadcastListResponse(await reader.ListAsync(request, cancellationToken),
+                await reader.CountScheduledAsync(cancellationToken), await reader.CountPausedAsync(cancellationToken));
         });
 
     public Task<Result<PagedResult<WhatsAppTemplateOptionResponse>>> ListTemplateOptionsAsync(WhatsAppTemplateOptionListRequest request,
@@ -99,8 +101,48 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
-                await broadcasts.GetForUpdateAsync(id, request.Version, ct) is { } broadcast ? broadcast.Cancel() : Result.Failure(WhatsAppErrors.BroadcastNotFound),
-                CommitPolicy.OnSuccess, cancellationToken);
+            {
+                if (await broadcasts.GetForUpdateAsync(id, request.Version, ct) is not { } broadcast)
+                    return Result.Failure(WhatsAppErrors.BroadcastNotFound);
+                var wasPaused = broadcast.Status == WhatsAppBroadcastStatus.Paused;
+                var cancelled = broadcast.Cancel();
+                if (cancelled.IsFailure) return cancelled;
+                if (wasPaused)
+                {
+                    var nowUtc = clock.GetUtcNow().UtcDateTime;
+                    var seen = new HashSet<Guid>();
+                    while (true)
+                    {
+                        var queued = await broadcasts.ListQueuedAsync(broadcast.Id, WhatsAppBroadcastDispatchService.BatchSize, ct);
+                        if (queued.Count == 0 || queued.All(recipient => !seen.Add(recipient.OutboxMessageId!.Value))) break;
+                        var withdrawn = await outbox.WithdrawAsync([.. queued.Select(recipient => recipient.OutboxMessageId!.Value)], ct);
+                        foreach (var recipient in queued)
+                            if (withdrawn.Contains(recipient.OutboxMessageId!.Value)) recipient.ReturnToPending(nowUtc);
+                        if (withdrawn.Count == 0 || queued.Count < WhatsAppBroadcastDispatchService.BatchSize) break;
+                    }
+                }
+                return cancelled;
+            }, CommitPolicy.OnSuccess, cancellationToken);
+            if (saved.IsFailure) return saved.Error;
+            return await reader.FindAsync(id, cancellationToken) is { } response ? response : WhatsAppErrors.BroadcastNotFound;
+        });
+
+    public Task<Result<WhatsAppBroadcastResponse>> ResumeAsync(Guid id, ResumeWhatsAppBroadcastRequest request, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<WhatsAppBroadcastResponse>(logger, clock, "WhatsAppBroadcastResume", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                if (await broadcasts.GetForUpdateAsync(id, request.Version, ct) is not { } broadcast)
+                    return Result.Failure(WhatsAppErrors.BroadcastNotFound);
+                if (broadcast.Status != WhatsAppBroadcastStatus.Paused)
+                    return Result.Failure(WhatsAppErrors.BroadcastNotPaused);
+                if (await templates.FindAsync(false, broadcast.TemplateId, ct) is not { Status: WhatsAppTemplateStatus.Approved } template)
+                    return Result.Failure(WhatsAppErrors.TemplateNotApproved);
+                var channel = await channels.ResolveAsync(template, ct);
+                if (channel.IsFailure) return Result.Failure(channel.Error);
+                return broadcast.Resume();
+            }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;
             return await reader.FindAsync(id, cancellationToken) is { } response ? response : WhatsAppErrors.BroadcastNotFound;
         });

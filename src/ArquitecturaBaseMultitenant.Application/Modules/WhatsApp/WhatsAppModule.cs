@@ -54,6 +54,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppDeliveryStatusWriter>();
         services.AddScoped<WhatsAppOutboxRetentionWriter>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IPendingItemSource, WhatsAppNumberPendingItems>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IPendingItemSource, WhatsAppBroadcastPendingItems>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IModuleHomeCardSource, WhatsAppModuleHomeCardSource>();
         services.AddScoped<IWhatsAppNumberService, WhatsAppNumberService>();
         services.AddScoped<IPlatformWhatsAppNumberService, PlatformWhatsAppNumberService>();

@@ -37,4 +37,5 @@ public static class WhatsAppTextLimits
     public const int Tag = 40;
     public const int MetaIdentifier = 32;
     public const int SignupCode = 1024;
+    public const int SelectionToken = 16384;
 }

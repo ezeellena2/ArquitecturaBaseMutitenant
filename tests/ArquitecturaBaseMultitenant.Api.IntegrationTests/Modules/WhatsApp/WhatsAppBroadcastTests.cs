@@ -299,6 +299,133 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Blocked_channel_pauses_queued_broadcast_with_metadata_and_manual_resume_finishes_delivery()
+    {
+        var meta = new FakeMeta();
+        await using var host = MetaHost(meta);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var pn = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, pn, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var channelNode = await WhatsAppAttentionJourney.JsonAsync(connected, Ct);
+        var channelId = channelNode.GetProperty("id").GetGuid();
+
+        var templateId = await TemplateAsync(owner, "Promo pausa canal", "Marketing", "Hola, tenés {{1}} de descuento.");
+        await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, "waba-" + pn, "message_template_status_update",
+            new { @event = "APPROVED", message_template_id = 1L, message_template_name = "promo_pausa_canal", message_template_language = "es_AR", reason = "NONE" });
+
+        var ana = WhatsAppAttentionJourney.NewPhone();
+        var beto = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, pn, ana, "Hola", Ct);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, pn, beto, "Hola", Ct);
+        await ConsentAsync(owner, ana, "Accepted", []);
+        await ConsentAsync(owner, beto, "Accepted", []);
+
+        var broadcastId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
+        await DispatchAsync(host);
+
+        // El canal pasa a ReconnectRequired antes de que salga el outbox -> DeliverAsync posterga y DispatchAsync pausa.
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var channel = await db.Set<WhatsAppChannel>().SingleAsync(c => c.Id == channelId, ct);
+                Assert.True(channel.MarkReconnectRequired());
+                services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                    AuditActorKind.System, Guid.Empty, tenantId, "WhatsApp broadcast reconnect fixture",
+                    services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await DeliverAsync(host);
+        Assert.Equal((0, 0), (meta.Count(ana, "promo_pausa_canal"), meta.Count(beto, "promo_pausa_canal")));
+
+        await DispatchAsync(host);
+        var pausedList = await JsonAsync(owner.GetAsync("/api/organization/whatsapp/broadcasts", Ct));
+        Assert.Equal(1, pausedList.GetProperty("paused").GetInt32());
+
+        var pausedDetail = await DetailAsync(owner, broadcastId);
+        var bNode = pausedDetail.GetProperty("broadcast");
+        var version = bNode.GetProperty("version").GetUInt32();
+        Assert.Equal("Paused", bNode.GetProperty("status").GetString());
+        Assert.Equal("ChannelReconnectRequired", bNode.GetProperty("pause").GetProperty("reason").GetString());
+        Assert.False(bNode.GetProperty("pause").GetProperty("canResume").GetBoolean());
+        Assert.All(Recipients(pausedDetail), recipient => Assert.Equal("Pending", recipient.Item2));
+
+        // Intentar reanudar mientras sigue bloqueado -> 409.
+        using (var rejectedResume = await WhatsAppAttentionJourney.PostAsync(owner, $"/api/organization/whatsapp/broadcasts/{broadcastId}/resume",
+            new { version }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, rejectedResume.StatusCode);
+            Assert.Equal(WhatsAppErrors.ConversationReconnectRequiredCode,
+                (await WhatsAppAttentionJourney.JsonAsync(rejectedResume, Ct)).GetProperty("code").GetString());
+        }
+
+        // Reconectar el número habilita canResume y POST /resume envía una sola vez a cada destinatario.
+        using (var reconnected = await WhatsAppAttentionJourney.ConnectAsync(owner, pn, Ct))
+            Assert.Equal(HttpStatusCode.Created, reconnected.StatusCode);
+        Assert.True((await DetailAsync(owner, broadcastId)).GetProperty("broadcast").GetProperty("pause").GetProperty("canResume").GetBoolean());
+
+        using var resumed = await WhatsAppAttentionJourney.PostAsync(owner, $"/api/organization/whatsapp/broadcasts/{broadcastId}/resume",
+            new { version }, Ct);
+        Assert.Equal(HttpStatusCode.OK, resumed.StatusCode);
+        Assert.Equal("Sending", (await WhatsAppAttentionJourney.JsonAsync(resumed, Ct)).GetProperty("status").GetString());
+
+        await DispatchAsync(host);
+        await DeliverAsync(host);
+        Assert.Equal((1, 1), (meta.Count(ana, "promo_pausa_canal"), meta.Count(beto, "promo_pausa_canal")));
+
+        // Otra difusión pausada también puede cancelarse desde Paused.
+        var secondId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var channel = await db.Set<WhatsAppChannel>().SingleAsync(c => c.Id == channelId, ct);
+                channel.ApplyPayment(false, services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+                services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                    AuditActorKind.System, Guid.Empty, tenantId, "WhatsApp broadcast payment missing fixture",
+                    services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        await DispatchAsync(host);
+        var pausedSecond = (await DetailAsync(owner, secondId)).GetProperty("broadcast");
+        Assert.Equal("Paused", pausedSecond.GetProperty("status").GetString());
+        using var cancelled = await owner.PostAsJsonAsync($"/api/organization/whatsapp/broadcasts/{secondId}/cancel",
+            new { version = pausedSecond.GetProperty("version").GetUInt32() }, Ct);
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        Assert.Equal("Cancelled", (await WhatsAppAttentionJourney.JsonAsync(cancelled, Ct)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Messaging_limit_401_error_marks_channel_reconnect_required_and_pauses_broadcast()
+    {
+        var templates = new FakeTemplates { MessagingLimitFailure = WhatsAppErrors.NumberMetaRejected("401") };
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var broadcastId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo 401", "promo_401", WhatsAppAttentionJourney.NewPhone());
+
+        await DispatchAsync(host);
+
+        var detail = await DetailAsync(owner, broadcastId);
+        var bNode = detail.GetProperty("broadcast");
+        Assert.Equal("Paused", bNode.GetProperty("status").GetString());
+        Assert.Equal("ChannelReconnectRequired", bNode.GetProperty("pause").GetProperty("reason").GetString());
+        var numbers = await JsonAsync(owner.GetAsync("/api/organization/whatsapp/numbers", Ct));
+        Assert.Equal(1, numbers.GetProperty("reconnectRequired").GetInt32());
+    }
+
+    [Fact]
     public async Task A_broadcast_message_held_by_the_queue_goes_out_once_without_spending_attempts_when_the_module_is_back()
     {
         var meta = new FakeMeta();

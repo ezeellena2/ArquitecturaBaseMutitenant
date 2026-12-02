@@ -94,6 +94,22 @@ public sealed class WhatsAppAttentionContractTests(ApiFactory factory)
             ("/api/platform/whatsapp/inbox-teams", "platform.whatsapp.attend"), ("/api/organization/whatsapp/numbers/company-options", "whatsapp.manage"),
         })
             Assert.Equal([permission], document["paths"]![path]!["get"]!["x-permissions"]!.AsArray().Select(value => value!.GetValue<string>()));
+
+        // V190 (KAN-109, KAN-42, KAN-88, KAN-52): selección multi-número (202 + cota 100) y reanudación idempotente de difusión.
+        Assert.Equal(100, schemas["WhatsAppNumberSelectionResponse"]!["properties"]!["candidates"]!["maxItems"]!.GetValue<int>());
+        foreach (var connectPath in new[] { "/api/organization/whatsapp/numbers", "/api/platform/whatsapp/number" })
+        {
+            var connectPost = document["paths"]![connectPath]!["post"]!;
+            Assert.NotNull(connectPost["responses"]!["202"]);
+            var codes = connectPost["x-error-codes"]!.AsArray().Select(item => item!["code"]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+            Assert.Contains(WhatsAppErrors.NumberReconnectMismatchCode, codes);
+            Assert.Contains(WhatsAppErrors.NumberTwoStepVerificationCode, codes);
+            Assert.Contains(WhatsAppErrors.NumberSelectionExpiredCode, codes);
+            Assert.Contains(WhatsAppErrors.NumberSelectionInvalidCode, codes);
+        }
+        var resume = document["paths"]!["/api/organization/whatsapp/broadcasts/{id}/resume"]!["post"]!;
+        Assert.Contains(resume["parameters"]!.AsArray(), parameter => parameter!["name"]!.GetValue<string>() == "Idempotency-Key");
+        Assert.Contains(resume["x-error-codes"]!.AsArray(), item => item!["code"]!.GetValue<string>() == WhatsAppErrors.BroadcastNotPausedCode);
     }
 
     [Fact]

@@ -12,6 +12,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppChannelAuditWriter(ICurrentUser user, ISecurityEventRepository events, TimeProvider clock, IRequestInfo request)
 {
+    internal Guid? CurrentUserId => user.UserId;
+
     internal void Record(WhatsAppChannel channel, string reason, SecurityEventChanges changes, bool bySystem = false)
     {
         ArgumentNullException.ThrowIfNull(channel);

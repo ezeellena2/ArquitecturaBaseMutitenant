@@ -37,6 +37,7 @@ public sealed partial class ExplicitRouteInventoryTests
             "GET /api/organization/whatsapp/broadcasts/tags",
             "GET /api/organization/whatsapp/broadcasts/{id:guid}",
             "POST /api/organization/whatsapp/broadcasts/{id:guid}/cancel",
+            "POST /api/organization/whatsapp/broadcasts/{id:guid}/resume",
             "POST /api/organization/whatsapp/phone-imports/preview",
             "POST /api/organization/whatsapp/phone-imports",
             "GET /api/platform/whatsapp/number",

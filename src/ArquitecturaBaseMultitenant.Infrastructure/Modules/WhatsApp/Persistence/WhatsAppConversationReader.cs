@@ -132,6 +132,8 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
                        Linked = false,
                        ChannelNumber = channel.DisplayNumber,
                        ChannelStatus = channel.Status,
+                       ChannelRestrictedUntilUtc = channel.RestrictedUntilUtc,
+                       ChannelIsPermanentlyRestricted = channel.IsPermanentlyRestricted,
                        Version = chat.Version,
                        ChannelWabaId = channel.WabaId,
                    };
@@ -167,6 +169,8 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
                    Linked = context.Set<WhatsAppConversationLink>().Any(link => link.ChatId == chat.Id),
                    ChannelNumber = channel.DisplayNumber,
                    ChannelStatus = channel.Status,
+                   ChannelRestrictedUntilUtc = channel.RestrictedUntilUtc,
+                   ChannelIsPermanentlyRestricted = channel.IsPermanentlyRestricted,
                    Version = chat.Version,
                    ChannelWabaId = channel.WabaId,
                    ContactConsent = customer == null ? null : customer.Consent,
@@ -176,7 +180,8 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
     private static WhatsAppConversationRow Row(ConversationProjection row) => new(row.Id, row.Inbox, row.ContactId, row.ContactName,
         row.Tags is null ? [] : [.. row.Tags], row.MemberUserId, row.WaId, row.LastMessagePreview, row.LastMessageAtUtc, row.AwaitingReply,
         row.TeamId, row.TeamName, row.AssigneeUserId, row.AssigneeMemberId, row.LastInboundAtUtc, row.ChannelId, row.ChannelNumber,
-        row.ChannelStatus, row.Version, row.Linked, row.ContactConsent, row.ChannelWabaId);
+        row.ChannelStatus, row.Version, row.Linked, row.ContactConsent, row.ChannelWabaId,
+        row.ChannelRestrictedUntilUtc, row.ChannelIsPermanentlyRestricted);
 
     private IQueryable<MessageProjection> Project<T>(IQueryable<T> messages) where T : WhatsAppChatMessageBase =>
             from message in messages
@@ -261,6 +266,8 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         public Guid ChannelId { get; init; }
         public string? ChannelNumber { get; init; }
         public WhatsAppNumberStatus ChannelStatus { get; init; }
+        public DateTime? ChannelRestrictedUntilUtc { get; init; }
+        public bool ChannelIsPermanentlyRestricted { get; init; }
         public uint Version { get; init; }
         public bool Linked { get; init; }
         public WhatsAppConsent? ContactConsent { get; init; }

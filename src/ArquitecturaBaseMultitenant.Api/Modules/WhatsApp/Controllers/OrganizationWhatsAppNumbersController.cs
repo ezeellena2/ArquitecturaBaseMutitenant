@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.AspNetCore.Mvc;
@@ -65,6 +66,7 @@ public sealed class OrganizationWhatsAppNumbersController(IWhatsAppNumberService
     [HttpPost]
     [Idempotent]
     [ProducesResponseType<WhatsAppNumberResponse>(201)]
+    [ProducesResponseType<WhatsAppNumberSelectionResponse>(202)]
     [ProducesProblem(400)]
     [ProducesProblem(401)]
     [ProducesProblem(403)]
@@ -73,9 +75,16 @@ public sealed class OrganizationWhatsAppNumbersController(IWhatsAppNumberService
     [ProducesProblem(422)]
     [ProducesProblem(500)]
     [ProducesProblem(503)]
-    public async Task<IActionResult> Connect([FromBody] ConnectWhatsAppNumberHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.ConnectAsync(new ConnectWhatsAppNumberRequest(request.Code, request.PhoneNumberId, request.WabaId, request.CompanyId, request.Coexistence), cancellationToken))
-        .ToCreatedResult(this, nameof(Get), number => new { id = number.Id });
+    public async Task<IActionResult> Connect([FromBody] ConnectWhatsAppNumberHttpRequest request, CancellationToken cancellationToken)
+    {
+        var result = await service.ConnectAsync(new ConnectWhatsAppNumberRequest(
+            request.Code, request.PhoneNumberId, request.WabaId, request.CompanyId, request.Coexistence,
+            request.ExpectedChannelId, request.SelectionToken, request.SelectedPhoneNumberId), cancellationToken);
+        if (result.IsFailure) return Result.Failure<WhatsAppNumberResponse>(result.Error).ToActionResult(this);
+        return result.Value.Selection is { } selection
+            ? Result.Success(selection).ToAcceptedResult(this)
+            : Result.Success(result.Value.Connected!).ToCreatedResult(this, nameof(Get), number => new { id = number.Id });
+    }
 
     [HttpPost("{id:guid}/check")]
     [ResponseVersion("Version")]

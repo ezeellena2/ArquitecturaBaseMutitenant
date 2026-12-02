@@ -1,15 +1,19 @@
 using System.Net;
 using System.Net.Http.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WhatsAppUniqueKeys = ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence.UniqueKeys;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -62,12 +66,16 @@ public sealed class WhatsAppNumberResilienceTests(ApiFactory factory)
         var before = await ChannelAsync(host, number);
         graph.Token = "graph-secret-token-other-org";
 
-        foreach (var client in new[] { ownerB, ownerA })
+        foreach (var (client, expectedCode) in new[]
+        {
+            (ownerB, WhatsAppErrors.WabaAlreadyConnectedCode),
+            (ownerA, WhatsAppErrors.NumberAlreadyConnectedCode),
+        })
         {
             using var resolved = await WhatsAppAttentionJourney.PostAsync(client, "/api/organization/whatsapp/numbers",
                 new { code = "code-coex-" + Guid.NewGuid().ToString("N"), phoneNumberId = (string?)null, wabaId = waba, coexistence = true }, Ct);
             Assert.Equal(HttpStatusCode.Conflict, resolved.StatusCode);
-            Assert.Equal(WhatsAppErrors.NumberAlreadyConnectedCode,
+            Assert.Equal(expectedCode,
                 (await WhatsAppAttentionJourney.JsonAsync(resolved, Ct)).GetProperty("code").GetString());
         }
 
@@ -227,6 +235,105 @@ public sealed class WhatsAppNumberResilienceTests(ApiFactory factory)
         await holder;
         using var updated = await update;
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_waba_owned_by_one_organization_conflicts_for_others_until_every_active_number_disconnects()
+    {
+        var graph = new FakeGraph();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var ownerA = WhatsAppAttentionJourney.Client(host);
+        using var ownerB = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerA, Ct);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerB, Ct);
+        var sharedWaba = "waba-exclusive-" + WhatsAppAttentionJourney.NewNumberId();
+
+        var firstA = await ConnectAsync(ownerA, WhatsAppAttentionJourney.NewNumberId(), sharedWaba);
+        var signupsAfterFirst = graph.Signups;
+
+        // Otra organización con otro número en la misma WABA: 409 WhatsApp.Waba.AlreadyConnected sin gastar el código en Meta.
+        using (var rejected = await WhatsAppAttentionJourney.PostAsync(ownerB, "/api/organization/whatsapp/numbers",
+            new { code = "code-other", phoneNumberId = WhatsAppAttentionJourney.NewNumberId(), wabaId = sharedWaba, coexistence = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+            var body = await WhatsAppAttentionJourney.JsonAsync(rejected, Ct);
+            Assert.Equal(WhatsAppErrors.WabaAlreadyConnectedCode, body.GetProperty("code").GetString());
+            Assert.Equal(signupsAfterFirst, graph.Signups);
+        }
+
+        // La misma organización sí puede sumar un segundo número en esa WABA.
+        var secondA = await ConnectAsync(ownerA, WhatsAppAttentionJourney.NewNumberId(), sharedWaba);
+
+        // Desconectar solo el primero mantiene el dueño sobre la WABA.
+        using (var partialDisconnect = await ownerA.DeleteAsync(
+            $"/api/organization/whatsapp/numbers/{firstA.Id}?version={firstA.Version}", Ct))
+            Assert.Equal(HttpStatusCode.NoContent, partialDisconnect.StatusCode);
+        using (var stillTaken = await WhatsAppAttentionJourney.PostAsync(ownerB, "/api/organization/whatsapp/numbers",
+            new { code = "code-still-taken", phoneNumberId = WhatsAppAttentionJourney.NewNumberId(), wabaId = sharedWaba, coexistence = false }, Ct))
+            Assert.Equal(HttpStatusCode.Conflict, stillTaken.StatusCode);
+
+        // Al desconectar el último activo, la WABA queda libre para otra organización.
+        using (var lastDisconnect = await ownerA.DeleteAsync(
+            $"/api/organization/whatsapp/numbers/{secondA.Id}?version={secondA.Version}", Ct))
+            Assert.Equal(HttpStatusCode.NoContent, lastDisconnect.StatusCode);
+        await ConnectAsync(ownerB, WhatsAppAttentionJourney.NewNumberId(), sharedWaba);
+    }
+
+    [Fact]
+    public async Task Database_exclusion_constraint_blocks_two_active_owners_on_the_same_waba()
+    {
+        var graph = new FakeGraph();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var ownerA = WhatsAppAttentionJourney.Client(host);
+        using var ownerB = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantA) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerA, Ct);
+        var (_, tenantB) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerB, Ct);
+        var waba = "waba-db-excl-" + WhatsAppAttentionJourney.NewNumberId();
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var channels = scope.ServiceProvider.GetRequiredService<IWhatsAppChannelRepository>();
+        var events = scope.ServiceProvider.GetRequiredService<ISecurityEventRepository>();
+        var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+
+        await unitOfWork.ExecuteInTransactionAsync(_ =>
+        {
+            var first = WhatsAppChannel.Connect(tenantA, null, WhatsAppAttentionJourney.NewNumberId(), waba,
+                PhoneNumber.Create("+5491155551111").Value, "Org A", false, true, WhatsAppChannelSource.Signup,
+                WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc);
+            first.ProtectSecrets([1, 2, 3], null);
+            channels.Add(first);
+            events.Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, tenantA, "KAN-54 test org A", nowUtc));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+
+        // Dos organizaciones distintas sobre la misma WABA disparan 23P01 traducida a EX_WhatsAppChannels_WabaId_Owner.
+        var orgConflict = await Assert.ThrowsAsync<UniqueConstraintViolationException>(() =>
+            unitOfWork.ExecuteInTransactionAsync(_ =>
+            {
+                var duplicate = WhatsAppChannel.Connect(tenantB, null, WhatsAppAttentionJourney.NewNumberId(), waba,
+                    PhoneNumber.Create("+5491155552222").Value, "Org B", false, true, WhatsAppChannelSource.Signup,
+                    WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc);
+                duplicate.ProtectSecrets([4, 5, 6], null);
+                channels.Add(duplicate);
+                events.Add(SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, tenantB, "KAN-54 test org B", nowUtc));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.Equal(WhatsAppUniqueKeys.ActiveWabaOwner, orgConflict.ConstraintName);
+
+        // Organización + Plataforma (OrganizationId IS NULL) tampoco pueden compartir la misma WABA.
+        var platformConflict = await Assert.ThrowsAsync<UniqueConstraintViolationException>(() =>
+            unitOfWork.ExecuteInTransactionAsync(_ =>
+            {
+                var platformChannel = WhatsAppChannel.Connect(null, null, WhatsAppAttentionJourney.NewNumberId(), waba,
+                    PhoneNumber.Create("+5491155553333").Value, "Platform", false, true, WhatsAppChannelSource.Signup,
+                    WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc);
+                platformChannel.ProtectSecrets([7, 8, 9], null);
+                channels.Add(platformChannel);
+                events.Add(SecurityEvent.ForPlatformSettings(AuditActorKind.System, Guid.Empty, "KAN-54 test platform", nowUtc));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct));
+        Assert.Equal(WhatsAppUniqueKeys.ActiveWabaOwner, platformConflict.ConstraintName);
     }
 
     private static async Task<(Guid Id, uint Version)> ConnectAsync(HttpClient owner, string number, string waba)

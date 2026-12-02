@@ -3,7 +3,9 @@ using System.Text;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -222,7 +224,120 @@ public sealed class WhatsAppGraphClientTests
         }
     }
 
-    private static WhatsAppGraphClient CreateClient(HttpMessageHandler handler, string appId = "app-1", string appSecret = "secret-1")
+    [Fact]
+    public async Task Coexistence_with_multiple_numbers_returns_sealed_selection_without_subscribing_and_completes_step_two()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        var protection = DataProtectionProvider.Create("graph-multi-number-tests");
+        var calls = new List<string>();
+        using var handler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.PathAndQuery;
+            calls.Add($"{request.Method} {path}");
+            if (path.Contains("/oauth/access_token", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"access_token":"multi-tok"}"""));
+            if (path.Contains("/phone_numbers?", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK,
+                    """{"data":[{"id":"pn-a","display_phone_number":"+54 9 11 4000-0001","verified_name":"Uno","quality_rating":"GREEN"},{"id":"pn-b","display_phone_number":"+54 9 11 4000-0002","verified_name":"Dos","quality_rating":"YELLOW"}]}"""));
+            if (path.Contains("/waba-multi?fields=primary_funding_id", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"primary_funding_id":"fund-1","name":"Mi Empresa WABA"}"""));
+            if (path.EndsWith("/subscribed_apps", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"success":true}"""));
+            if (path.Contains("/pn-b?fields=display_phone_number", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"display_phone_number":"+54 9 11 4000-0002","verified_name":"Dos","quality_rating":"YELLOW"}"""));
+            return Task.FromResult(JsonResponse(HttpStatusCode.NotFound, "{}"));
+        });
+        var client = CreateClient(handler, protection, clock);
+        var userId = Guid.CreateVersion7();
+        var orgId = Guid.CreateVersion7();
+
+        var step1 = await client.StartSignupAsync(
+            new WhatsAppSignupInput("code-multi", null, "waba-multi", Coexistence: true, IsPlatform: false, UserId: userId, OrganizationId: orgId),
+            (_, _) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>(["pn-a"], StringComparer.Ordinal)), Ct);
+
+        Assert.True(step1.IsSuccess);
+        Assert.Null(step1.Value.Connected);
+        Assert.NotNull(step1.Value.Selection);
+        Assert.Equal("Mi Empresa WABA", step1.Value.Selection.WabaName);
+        Assert.Equal(2, step1.Value.Selection.Candidates.Count);
+        Assert.True(step1.Value.Selection.Candidates[0].AlreadyConnected);
+        Assert.False(step1.Value.Selection.Candidates[1].AlreadyConnected);
+        Assert.DoesNotContain(calls, call => call.Contains("/subscribed_apps", StringComparison.Ordinal) || call.Contains("/register", StringComparison.Ordinal));
+
+        // Manipular o cambiar de usuario u organización o teléfono fuera de lista da 400 NumberSelectionInvalid.
+        var wrongUser = await client.FinishSelectionAsync(new(step1.Value.Selection.SelectionToken, "pn-b", false, Guid.CreateVersion7(), orgId, null, null, null), Ct);
+        Assert.Equal(WhatsAppErrors.NumberSelectionInvalidCode, wrongUser.Error.Code);
+        var unlisted = await client.FinishSelectionAsync(new(step1.Value.Selection.SelectionToken, "pn-c", false, userId, orgId, null, null, null), Ct);
+        Assert.Equal(WhatsAppErrors.NumberSelectionInvalidCode, unlisted.Error.Code);
+
+        // Válido conecta el elegido y suscribe sin llamar a /register.
+        var step2 = await client.FinishSelectionAsync(new(step1.Value.Selection.SelectionToken, "pn-b", false, userId, orgId, null, null, null), Ct);
+        Assert.True(step2.IsSuccess);
+        Assert.Equal(("pn-b", WhatsAppQualityRating.Yellow, "waba-multi"), (step2.Value.PhoneNumberId, step2.Value.QualityRating, step2.Value.WabaId));
+        Assert.Contains(calls, call => call.Contains("POST /v23.0/waba-multi/subscribed_apps", StringComparison.Ordinal));
+        Assert.DoesNotContain(calls, call => call.Contains("/register", StringComparison.Ordinal));
+
+        // Vencido tras 10 minutos da 409 NumberSelectionExpired.
+        clock.Advance(TimeSpan.FromMinutes(11));
+        var expired = await client.FinishSelectionAsync(new(step1.Value.Selection.SelectionToken, "pn-b", false, userId, orgId, null, null, null), Ct);
+        Assert.Equal(WhatsAppErrors.NumberSelectionExpiredCode, expired.Error.Code);
+    }
+
+    [Fact]
+    public async Task Reconnect_mismatch_runs_before_subscribe_two_step_133005_maps_to_conflict_and_check_handles_401_and_quality()
+    {
+        var calls = new List<string>();
+        using var mismatchHandler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.PathAndQuery;
+            calls.Add(path);
+            if (path.Contains("/oauth/access_token", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"access_token":"tok"}"""));
+            if (path.Contains("/pn-wrong?fields=display_phone_number", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"display_phone_number":"+54 9 11 5555-2222"}"""));
+            return Task.FromResult(JsonResponse(HttpStatusCode.NotFound, "{}"));
+        });
+        var mismatch = await CreateClient(mismatchHandler).StartSignupAsync(
+            new WhatsAppSignupInput("c", "pn-wrong", "waba-1", false, ExpectedChannelId: Guid.CreateVersion7(),
+                ExpectedPhoneNumberId: "pn-expected", ExpectedDisplayNumber: "+5491155551111"),
+            (_, _) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>()), Ct);
+        Assert.Equal(WhatsAppErrors.NumberReconnectMismatchCode, mismatch.Error.Code);
+        Assert.Equal("+5491155552222", mismatch.Error.Metadata?["selectedNumber"]);
+        Assert.Equal("+5491155551111", mismatch.Error.Metadata?["expectedNumber"]);
+        Assert.DoesNotContain(calls, path => path.Contains("/subscribed_apps", StringComparison.Ordinal));
+
+        using var pinHandler = new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.PathAndQuery;
+            if (path.Contains("/oauth/access_token", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"access_token":"tok"}"""));
+            if (path.EndsWith("/subscribed_apps", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"success":true}"""));
+            if (path.EndsWith("/register", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":133005,"message":"pin mismatch"}}"""));
+            if (path.Contains("/pn-pin?fields=display_phone_number", StringComparison.Ordinal))
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"display_phone_number":"+54 9 11 5555-3333"}"""));
+            return Task.FromResult(JsonResponse(HttpStatusCode.NotFound, "{}"));
+        });
+        var pinResult = await CreateClient(pinHandler).CompleteSignupAsync(new WhatsAppSignupInput("c", "pn-pin", "waba-1", false), Ct);
+        Assert.Equal(WhatsAppErrors.NumberTwoStepVerificationCode, pinResult.Error.Code);
+        Assert.Equal(("133005", "+5491155553333"), (pinResult.Error.Metadata?["metaCode"], pinResult.Error.Metadata?["displayNumber"]));
+
+        using var check401 = new StubHandler((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.Unauthorized, "{}")));
+        var unauthorized = await CreateClient(check401).CheckChannelAsync("waba-1", "pn-1", "tok", Ct);
+        Assert.Equal("401", unauthorized.Error.Metadata?["metaCode"]);
+
+        using var checkOk = new StubHandler((request, _) =>
+            request.RequestUri!.PathAndQuery.Contains("fields=primary_funding_id", StringComparison.Ordinal)
+                ? Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"primary_funding_id":"f1"}"""))
+                : Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"display_phone_number":"+54 9 11 5555-3333","quality_rating":"RED"}""")));
+        var ok = await CreateClient(checkOk).CheckChannelAsync("waba-1", "pn-1", "tok", Ct);
+        Assert.True(ok.IsSuccess);
+        Assert.Equal((true, WhatsAppQualityRating.Red), (ok.Value.HasPayment, ok.Value.QualityRating));
+    }
+
+    private static WhatsAppGraphClient CreateClient(HttpMessageHandler handler, IDataProtectionProvider? dataProtection = null,
+        TimeProvider? clock = null, string appId = "app-1", string appSecret = "secret-1")
     {
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.facebook.com/") };
         return new WhatsAppGraphClient(http, Options.Create(new WhatsAppOptions
@@ -230,7 +345,7 @@ public sealed class WhatsAppGraphClientTests
             GraphApiVersion = "v23.0",
             AppId = appId,
             AppSecret = appSecret,
-        }));
+        }), dataProtection, clock);
     }
 
     private static HttpResponseMessage JsonResponse(HttpStatusCode status, string json) =>

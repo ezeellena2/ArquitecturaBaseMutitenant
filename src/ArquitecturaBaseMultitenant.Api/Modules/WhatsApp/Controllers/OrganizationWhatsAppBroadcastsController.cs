@@ -123,4 +123,18 @@ public sealed class OrganizationWhatsAppBroadcastsController(IWhatsAppBroadcastS
     [ProducesProblem(500)]
     public async Task<IActionResult> Cancel([FromRoute] Guid id, [FromBody] CancelWhatsAppBroadcastHttpRequest request, CancellationToken cancellationToken) =>
         (await service.CancelAsync(id, new CancelWhatsAppBroadcastRequest(request.Version), cancellationToken)).ToActionResult(this);
+
+    [HttpPost("{id:guid}/resume")]
+    [Idempotent]
+    [ResponseVersion("Version")]
+    [ProducesResponseType<WhatsAppBroadcastResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(422)]
+    [ProducesProblem(500)]
+    public async Task<IActionResult> Resume([FromRoute] Guid id, [FromBody] ResumeWhatsAppBroadcastHttpRequest request, CancellationToken cancellationToken) =>
+        (await service.ResumeAsync(id, new ResumeWhatsAppBroadcastRequest(request.Version), cancellationToken)).ToActionResult(this);
 }

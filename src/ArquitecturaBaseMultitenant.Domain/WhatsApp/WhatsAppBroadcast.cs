@@ -27,6 +27,9 @@ public sealed class WhatsAppBroadcast : Entity, ITenantOwned, IVersioned, IAudit
     public DateTime? ScheduledAtUtc { get; private set; }
     public DateTime? StartedAtUtc { get; private set; }
     public DateTime? SentAtUtc { get; private set; }
+    public Guid? PausedChannelId { get; private set; }
+    public WhatsAppBroadcastPauseReason? PausedReason { get; private set; }
+    public DateTime? PausedAtUtc { get; private set; }
     public int Recipients { get; private set; }
     public decimal EstimatedCostAmount { get; private set; }
     public string EstimatedCostCurrency { get; private set; } = string.Empty;
@@ -79,7 +82,7 @@ public sealed class WhatsAppBroadcast : Entity, ITenantOwned, IVersioned, IAudit
 
     public void Finish(DateTime nowUtc)
     {
-        if (Status is WhatsAppBroadcastStatus.Sent or WhatsAppBroadcastStatus.Cancelled) return;
+        if (Status is WhatsAppBroadcastStatus.Sent or WhatsAppBroadcastStatus.Cancelled or WhatsAppBroadcastStatus.Paused) return;
         Status = WhatsAppBroadcastStatus.Sent; StartedAtUtc ??= nowUtc; SentAtUtc = nowUtc;
     }
 
@@ -93,10 +96,39 @@ public sealed class WhatsAppBroadcast : Entity, ITenantOwned, IVersioned, IAudit
         Status = WhatsAppBroadcastStatus.Sending; SentAtUtc = null;
     }
 
+    public void Pause(Guid? channelId, WhatsAppBroadcastPauseReason reason, DateTime nowUtc)
+    {
+        if (!Enum.IsDefined(reason)) throw new ArgumentOutOfRangeException(nameof(reason));
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        if (channelId == Guid.Empty) throw new ArgumentException("Empty channel id.", nameof(channelId));
+        if (Status == WhatsAppBroadcastStatus.Cancelled) return;
+        if (Status == WhatsAppBroadcastStatus.Paused && PausedChannelId == channelId && PausedReason == reason) return;
+        Status = WhatsAppBroadcastStatus.Paused;
+        StartedAtUtc ??= nowUtc;
+        SentAtUtc = null;
+        PausedChannelId = channelId;
+        PausedReason = reason;
+        PausedAtUtc ??= nowUtc;
+    }
+
+    public Result Resume()
+    {
+        if (Status != WhatsAppBroadcastStatus.Paused) return Result.Failure(WhatsAppErrors.BroadcastNotPaused);
+        Status = WhatsAppBroadcastStatus.Sending;
+        PausedChannelId = null;
+        PausedReason = null;
+        PausedAtUtc = null;
+        return Result.Success();
+    }
+
     public Result Cancel()
     {
-        if (Status != WhatsAppBroadcastStatus.Scheduled) return Result.Failure(WhatsAppErrors.BroadcastNotCancellable);
+        if (Status is not (WhatsAppBroadcastStatus.Scheduled or WhatsAppBroadcastStatus.Paused))
+            return Result.Failure(WhatsAppErrors.BroadcastNotCancellable);
         Status = WhatsAppBroadcastStatus.Cancelled;
+        PausedChannelId = null;
+        PausedReason = null;
+        PausedAtUtc = null;
         return Result.Success();
     }
 }

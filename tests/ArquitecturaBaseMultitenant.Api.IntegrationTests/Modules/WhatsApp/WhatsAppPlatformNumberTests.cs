@@ -140,6 +140,103 @@ public sealed class WhatsAppPlatformNumberTests(ApiFactory factory) : IClassFixt
         await PlatformWhatsAppNumberReset.DisconnectAsync(factory, Ct);
     }
 
+    [Fact]
+    public async Task Organization_and_platform_cannot_share_an_active_waba()
+    {
+        await PlatformWhatsAppNumberReset.DisconnectAsync(factory, Ct);
+        var graph = new FakeGraph();
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var orgClient = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, orgClient, Ct);
+        using var platClient = await OperatorAsync(host);
+
+        // Organización toma WABA A -> Plataforma no puede conectar esa misma WABA.
+        var orgWaba = "waba-org-plat-" + WhatsAppAttentionJourney.NewNumberId();
+        using (var orgConnected = await WhatsAppAttentionJourney.PostAsync(orgClient, "/api/organization/whatsapp/numbers",
+            new { code = "code-org", phoneNumberId = WhatsAppAttentionJourney.NewNumberId(), wabaId = orgWaba, coexistence = false }, Ct))
+            Assert.Equal(HttpStatusCode.Created, orgConnected.StatusCode);
+        var signupsBeforePlatform = graph.Signups;
+        using (var platRejected = await WhatsAppAttentionJourney.PostAsync(platClient, "/api/platform/whatsapp/number",
+            new { code = "code-plat-rejected", phoneNumberId = WhatsAppAttentionJourney.NewNumberId(), wabaId = orgWaba, coexistence = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, platRejected.StatusCode);
+            Assert.Equal(WhatsAppErrors.WabaAlreadyConnectedCode,
+                (await WhatsAppAttentionJourney.JsonAsync(platRejected, Ct)).GetProperty("code").GetString());
+            Assert.Equal(signupsBeforePlatform, graph.Signups);
+        }
+
+        // Plataforma toma WABA B -> Organización no puede conectar esa misma WABA.
+        var platWaba = "waba-plat-org-" + WhatsAppAttentionJourney.NewNumberId();
+        using (var platConnected = await WhatsAppAttentionJourney.PostAsync(platClient, "/api/platform/whatsapp/number",
+            new { code = "code-plat-ok", phoneNumberId = WhatsAppAttentionJourney.NewNumberId(), wabaId = platWaba, coexistence = false }, Ct))
+            Assert.Equal(HttpStatusCode.Created, platConnected.StatusCode);
+        var signupsBeforeOrg = graph.Signups;
+        using (var orgRejected = await WhatsAppAttentionJourney.PostAsync(orgClient, "/api/organization/whatsapp/numbers",
+            new { code = "code-org-rejected", phoneNumberId = WhatsAppAttentionJourney.NewNumberId(), wabaId = platWaba, coexistence = false }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, orgRejected.StatusCode);
+            Assert.Equal(WhatsAppErrors.WabaAlreadyConnectedCode,
+                (await WhatsAppAttentionJourney.JsonAsync(orgRejected, Ct)).GetProperty("code").GetString());
+            Assert.Equal(signupsBeforeOrg, graph.Signups);
+        }
+
+        await PlatformWhatsAppNumberReset.DisconnectAsync(factory, Ct);
+    }
+
+    [Fact]
+    public async Task Platform_check_token_error_returns_200_reconnect_required_refreshes_cache_and_falls_back_to_email()
+    {
+        await PlatformWhatsAppNumberReset.DisconnectAsync(factory, Ct);
+        var graph = new FakeGraph { HasPayment = true };
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph);
+        using var client = await OperatorAsync(host);
+
+        var num1 = WhatsAppAttentionJourney.NewNumberId();
+        var num2 = WhatsAppAttentionJourney.NewNumberId();
+        graph.MultiNumbers =
+        [
+            (num1, "+5491155551001", "Plat 1"),
+            (num2, "+5491155551002", "Plat 2"),
+        ];
+
+        using var step1 = await WhatsAppAttentionJourney.PostAsync(client, "/api/platform/whatsapp/number",
+            new { code = "plat-multi", phoneNumberId = (string?)null, wabaId = "waba-plat-multi", coexistence = true }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, step1.StatusCode);
+        var selToken = (await WhatsAppAttentionJourney.JsonAsync(step1, Ct)).GetProperty("selectionToken").GetString()!;
+
+        using var step2 = await WhatsAppAttentionJourney.PostAsync(client, "/api/platform/whatsapp/number",
+            new { selectionToken = selToken, selectedPhoneNumberId = num1 }, Ct);
+        Assert.Equal(HttpStatusCode.Created, step2.StatusCode);
+        var numberNode = (await WhatsAppAttentionJourney.JsonAsync(step2, Ct)).GetProperty("number");
+        var channelId = numberNode.GetProperty("id").GetGuid();
+        var version = numberNode.GetProperty("version").GetUInt32();
+
+        Assert.True(await OffersWhatsAppAsync(client));
+
+        // ExpectedChannelId con otro número devuelve 409 NumberReconnectMismatch.
+        graph.MultiNumbers = null;
+        using (var mismatch = await WhatsAppAttentionJourney.PostAsync(client, "/api/platform/whatsapp/number",
+            new { code = "plat-wrong", phoneNumberId = num2, wabaId = "waba-plat-multi", coexistence = false, expectedChannelId = channelId }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, mismatch.StatusCode);
+            Assert.Equal(WhatsAppErrors.NumberReconnectMismatchCode,
+                (await WhatsAppAttentionJourney.JsonAsync(mismatch, Ct)).GetProperty("code").GetString());
+        }
+
+        // /check ante 401/190 pasa a ReconnectRequired, responde 200 y refresca caché (IsEnabled false, IsAttending true).
+        graph.CheckFailure = WhatsAppErrors.NumberMetaRejected("401");
+        using var checkResp = await client.PostAsJsonAsync("/api/platform/whatsapp/number/check", new { version }, Ct);
+        Assert.Equal(HttpStatusCode.OK, checkResp.StatusCode);
+        var checkedBody = await WhatsAppAttentionJourney.JsonAsync(checkResp, Ct);
+        Assert.Equal("ReconnectRequired", checkedBody.GetProperty("number").GetProperty("status").GetString());
+        Assert.False(await OffersWhatsAppAsync(client));
+        var settings = host.Services.GetRequiredService<Application.Modules.WhatsApp.Interfaces.Integrations.IWhatsAppChannelSettings>();
+        Assert.False(settings.IsEnabled);
+        Assert.True(settings.IsAttending);
+
+        await PlatformWhatsAppNumberReset.DisconnectAsync(factory, Ct);
+    }
+
 
     private static async Task<HttpClient> OperatorAsync(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> host)
     {

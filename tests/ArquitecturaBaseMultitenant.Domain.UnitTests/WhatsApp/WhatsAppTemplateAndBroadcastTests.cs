@@ -152,6 +152,60 @@ public sealed class WhatsAppTemplateAndBroadcastTests
             channel.Reconnect(null, "waba-2", PhoneNumber.Create("+5491155550002").Value, "Nuevo", coexistence: false, hasPayment: true));
     }
 
+    [Fact]
+    public void Channel_health_restrictions_quality_and_precedence_follow_domain_rules()
+    {
+        var channel = WhatsAppChannel.Connect(Guid.CreateVersion7(), null, "pn-health", "waba-health",
+            PhoneNumber.Create("+5491155550099").Value, "Health", false, true, WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires", Now, WhatsAppQualityRating.Green);
+        Assert.Equal((WhatsAppQualityRating.Green, false), (channel.QualityRating, channel.QualityFlagged));
+
+        var future = Now.AddDays(3);
+        Assert.True(channel.ApplyRestriction(false, future, Now));
+        Assert.Equal(WhatsAppNumberStatus.Restricted, channel.EffectiveStatus(Now.AddHours(1)));
+        Assert.Equal(WhatsAppNumberStatus.Connected, channel.EffectiveStatus(future.AddSeconds(1)));
+
+        // Reconexión vencida tiene prioridad sobre restringido y falta de pago; desconectado ignora todo.
+        Assert.True(channel.MarkReconnectRequired());
+        Assert.Equal(WhatsAppNumberStatus.ReconnectRequired, channel.EffectiveStatus(Now.AddHours(1)));
+        Assert.False(channel.ApplyPayment(true, Now));
+        Assert.True(channel.ApplyQuality(WhatsAppQualityRating.Red, flagged: true));
+        Assert.Equal((WhatsAppQualityRating.Red, true), (channel.QualityRating, channel.QualityFlagged));
+
+        Assert.True(channel.ClearRestriction());
+        Assert.Equal(WhatsAppNumberStatus.ReconnectRequired, channel.Status);
+        Assert.True(channel.ApplyCheck(false, WhatsAppQualityRating.Yellow, Now.AddHours(2)));
+        Assert.Equal((WhatsAppNumberStatus.PaymentMissing, WhatsAppQualityRating.Yellow), (channel.Status, channel.QualityRating));
+
+        Assert.True(channel.ApplyRestriction(true, null, Now.AddHours(3)));
+        Assert.Equal(WhatsAppNumberStatus.Restricted, channel.EffectiveStatus(future.AddYears(10)));
+        Assert.True(channel.ClearRestriction());
+        Assert.Equal(WhatsAppNumberStatus.Connected, channel.Status);
+    }
+
+    [Fact]
+    public void Broadcast_pause_resume_and_cancel_from_paused_preserve_consistency()
+    {
+        var channelId = Guid.CreateVersion7();
+        var broadcast = Broadcast(null);
+        Assert.Equal(WhatsAppErrors.BroadcastNotPausedCode, broadcast.Resume().Error.Code);
+
+        broadcast.Start(Now);
+        broadcast.Finish(Now.AddMinutes(1));
+        broadcast.Pause(channelId, WhatsAppBroadcastPauseReason.ChannelReconnectRequired, Now.AddMinutes(2));
+        Assert.Equal((WhatsAppBroadcastStatus.Paused, channelId, WhatsAppBroadcastPauseReason.ChannelReconnectRequired, (DateTime?)null),
+            (broadcast.Status, broadcast.PausedChannelId, broadcast.PausedReason, broadcast.SentAtUtc));
+
+        Assert.True(broadcast.Resume().IsSuccess);
+        Assert.Equal((WhatsAppBroadcastStatus.Sending, (Guid?)null, (WhatsAppBroadcastPauseReason?)null, (DateTime?)null),
+            (broadcast.Status, broadcast.PausedChannelId, broadcast.PausedReason, broadcast.PausedAtUtc));
+        Assert.True(broadcast.IsDue(Now.AddMinutes(3)));
+
+        broadcast.Pause(channelId, WhatsAppBroadcastPauseReason.ChannelRestricted, Now.AddMinutes(4));
+        Assert.True(broadcast.Cancel().IsSuccess);
+        Assert.Equal((WhatsAppBroadcastStatus.Cancelled, (Guid?)null), (broadcast.Status, broadcast.PausedChannelId));
+    }
+
     private static WhatsAppBroadcast Broadcast(DateTime? scheduledAtUtc) => WhatsAppBroadcast.Create("Promo", Guid.CreateVersion7(), "Promo", ["20%"],
         WhatsAppAudienceKind.AllAccepting, null, scheduledAtUtc, 2, new Money(0.12m, CurrencyCode.Create("USD").Value));
 }

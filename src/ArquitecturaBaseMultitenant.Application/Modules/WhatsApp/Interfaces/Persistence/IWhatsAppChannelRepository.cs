@@ -7,6 +7,10 @@ public interface IWhatsAppChannelRepository
 {
     /// <summary>Serializa el alta de un mismo número de Meta, venga de donde venga.</summary>
     Task LockNumberAsync(string phoneNumberId, CancellationToken ct);
+    /// <summary>Serializa el alta o cambio sobre una misma cuenta de Meta.</summary>
+    Task LockWabaAsync(string wabaId, CancellationToken ct);
+    /// <summary>Toma en orden determinista los locks de número, cuenta de Meta y Plataforma.</summary>
+    Task LockConnectionAsync(string? phoneNumberId, string? wabaId, bool includePlatform = false, CancellationToken ct = default);
     /// <summary>Un número de la organización activa, conectado o sin medio de pago; con versión, la exige.</summary>
     Task<WhatsAppChannel?> GetOrganizationAsync(Guid id, uint? expectedVersion, CancellationToken ct);
     /// <summary>El número vigente de Plataforma, bajo su lock; con versión, la exige.</summary>

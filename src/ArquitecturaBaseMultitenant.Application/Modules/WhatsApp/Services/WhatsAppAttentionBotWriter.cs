@@ -24,7 +24,7 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
     TimeProvider clock)
 {
     internal async Task RespondAsync(WhatsAppInboundContext context, WhatsAppChat chat, WhatsAppCustomer? customer, bool newConversation,
-        CancellationToken ct)
+        CancellationToken ct, bool isUnsubscribe = false)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (await WhatsAppServiceReplyPolicy.BotWindowAsync(context.Channel, chat.WindowOpenUntilUtc, nowUtc, channels, zones, ct)
@@ -45,8 +45,8 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
                 await SendAsync(turn, WhatsAppTexts.Get(accepted ? "Bot.PromotionsAccepted" : "Bot.PromotionsDeclined", turn.Profile), ct);
             return;
         }
-        // La baja ya la registró la entrada; el bot la confirma.
-        if (replyId == BotButtons.Unsubscribe)
+        // La baja ya la registró la entrada (por botón o palabra clave); el bot la confirma y corta el menú.
+        if (isUnsubscribe || replyId == BotButtons.Unsubscribe)
         {
             await SendAsync(turn, WhatsAppTexts.Get("Bot.Unsubscribed", turn.Profile), ct);
             return;
