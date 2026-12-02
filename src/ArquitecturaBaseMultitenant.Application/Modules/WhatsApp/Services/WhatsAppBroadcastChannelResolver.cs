@@ -5,64 +5,87 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// El número que manda una difusión: el primero conectado de la organización cuya cuenta de WhatsApp tiene la plantilla
-/// aprobada. Si solo la tienen números bloqueados, devuelve el motivo y el canal con precedencia
-/// <c>ReconnectRequired &gt; Restricted &gt; PaymentMissing</c>.
+/// La regla única de por qué número sale una difusión (KAN-88): la crea, la manda, la pausa, saca su cola y dice si se puede
+/// reanudar, siempre con <see cref="Decide"/>. La plantilla tiene que ser Marketing y estar aprobada (en todas las cuentas de
+/// los números vigentes de la organización, como al crearla), y sale por el primer número conectado; si ninguno lo está, el
+/// bloqueo con precedencia <c>ReconnectRequired &gt; Restricted &gt; PaymentMissing</c> pausa la difusión. Sin plantilla
+/// aprobada no hay pausa: sus destinatarios no salen.
 /// </summary>
-internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppChannelReader channels, IWhatsAppTemplateReader templates,
-    WhatsAppChannelUsageWriter usage, TimeProvider clock)
+internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppBroadcastReader broadcasts, IWhatsAppTemplateReader templates,
+    TimeProvider clock)
 {
-    internal Task<WhatsAppTemplateRow?> FindTemplateAsync(Guid templateId, CancellationToken ct) => templates.FindAsync(false, templateId, ct);
+    internal async Task<WhatsAppBroadcastResolution> ResolveAsync(Guid templateId, CancellationToken ct) =>
+        Decide(await templates.FindAsync(false, templateId, ct), await broadcasts.ListSendingChannelsAsync(ct), clock.GetUtcNow().UtcDateTime);
 
-    internal Task<WhatsAppChannel?> MarkReconnectRequiredAsync(string phoneNumberId, CancellationToken ct) =>
-        usage.MarkReconnectRequiredAsync(phoneNumberId, ct);
-
-    internal async Task<Result<WhatsAppSendingChannelRow>> ResolveAsync(WhatsAppTemplateRow template, CancellationToken ct)
+    /// <summary>La misma regla para varias plantillas, con una sola lectura de los números (la pausa de una página).</summary>
+    internal async Task<IReadOnlyDictionary<Guid, WhatsAppBroadcastResolution>> ResolveManyAsync(IReadOnlyCollection<Guid> templateIds,
+        CancellationToken ct)
     {
-        var detailed = await ResolveDetailedAsync(template, ct);
-        return detailed.Channel is { } channel ? channel : detailed.Error ?? WhatsAppErrors.TemplateNotApproved;
-    }
-
-    internal async Task<WhatsAppBroadcastResolution> ResolveDetailedAsync(WhatsAppTemplateRow template, CancellationToken ct)
-    {
-        if (template.Category != WhatsAppTemplateCategory.Marketing)
-            return new(null, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable, null);
+        var resolutions = new Dictionary<Guid, WhatsAppBroadcastResolution>();
+        if (templateIds.Count == 0) return resolutions;
+        var channels = await broadcasts.ListSendingChannelsAsync(ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        WhatsAppBroadcastResolution? candidate = null;
-        var priority = int.MaxValue;
-        foreach (var account in await channels.ListTemplateAccountsAsync(platform: false, ct))
-        {
-            if (!await templates.IsApprovedInAsync(account.WabaId, template.MetaName, template.MetaLanguage, ct)
-                || await channels.FindSendingAsync(account.ChannelId, string.Empty, ct) is not { } channel) continue;
-            var status = WhatsAppChannel.ResolveStatus(channel.Status, channel.RestrictedUntilUtc, channel.IsPermanentlyRestricted, nowUtc);
-            if (status == WhatsAppNumberStatus.Connected)
-                return new(channel, null, null, null);
-            var (rank, next) = status switch
-            {
-                WhatsAppNumberStatus.ReconnectRequired => (0, new WhatsAppBroadcastResolution(
-                    null, WhatsAppErrors.ConversationReconnectRequired, WhatsAppBroadcastPauseReason.ChannelReconnectRequired, channel.Id)),
-                WhatsAppNumberStatus.Restricted => (1, new WhatsAppBroadcastResolution(
-                    null,
-                    WhatsAppErrors.ConversationNumberRestricted(channel.IsPermanentlyRestricted ? null : channel.RestrictedUntilUtc),
-                    WhatsAppBroadcastPauseReason.ChannelRestricted,
-                    channel.Id)),
-                WhatsAppNumberStatus.PaymentMissing => (2, new WhatsAppBroadcastResolution(
-                    null, WhatsAppErrors.ConversationPaymentRequired, WhatsAppBroadcastPauseReason.ChannelPaymentMissing, channel.Id)),
-                _ => (3, new WhatsAppBroadcastResolution(
-                    null, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable, channel.Id)),
-            };
-            if (rank < priority)
-            {
-                priority = rank;
-                candidate = next;
-            }
-        }
-        return candidate ?? new(null, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable, null);
+        foreach (var templateId in templateIds.Distinct())
+            resolutions[templateId] = Decide(await templates.FindAsync(false, templateId, ct), channels, nowUtc);
+        return resolutions;
     }
+
+    /// <summary>Si todos los números vigentes de la organización pueden mandar: entonces ninguna cola de difusión está frenada.</summary>
+    internal async Task<bool> AllConnectedAsync(CancellationToken ct)
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        return (await broadcasts.ListSendingChannelsAsync(ct)).All(channel => Status(channel, nowUtc) == WhatsAppNumberStatus.Connected);
+    }
+
+    /// <summary>
+    /// La regla: el número con que sale la plantilla, en el orden en que se conectaron; o el error y, si es por los números,
+    /// la pausa con el número que la frena.
+    /// </summary>
+    internal static WhatsAppBroadcastResolution Decide(WhatsAppTemplateRow? template, IReadOnlyList<WhatsAppBroadcastChannelRow> channels,
+        DateTime nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(channels);
+        if (template is not { Status: WhatsAppTemplateStatus.Approved })
+            return new(template, null, WhatsAppErrors.TemplateNotApproved, null, null);
+        if (template.Category != WhatsAppTemplateCategory.Marketing)
+            return new(template, null, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable, null);
+        WhatsAppBroadcastResolution? blocked = null;
+        var priority = int.MaxValue;
+        foreach (var channel in channels)
+        {
+            var status = Status(channel, nowUtc);
+            if (status == WhatsAppNumberStatus.Connected) return new(template, channel, null, null, null);
+            var (rank, error, reason) = Blocked(channel, status);
+            if (rank >= priority) continue;
+            priority = rank;
+            blocked = new(template, null, error, reason, channel);
+        }
+        return blocked ?? new(template, null, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable, null);
+    }
+
+    private static (int Rank, Error Error, WhatsAppBroadcastPauseReason Reason) Blocked(WhatsAppBroadcastChannelRow channel,
+        WhatsAppNumberStatus status) => status switch
+        {
+            WhatsAppNumberStatus.ReconnectRequired => (0, WhatsAppErrors.ConversationReconnectRequired,
+                WhatsAppBroadcastPauseReason.ChannelReconnectRequired),
+            WhatsAppNumberStatus.Restricted => (1,
+                WhatsAppErrors.ConversationNumberRestricted(channel.IsPermanentlyRestricted ? null : channel.RestrictedUntilUtc),
+                WhatsAppBroadcastPauseReason.ChannelRestricted),
+            WhatsAppNumberStatus.PaymentMissing => (2, WhatsAppErrors.ConversationPaymentRequired, WhatsAppBroadcastPauseReason.ChannelPaymentMissing),
+            _ => (3, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable),
+        };
+
+    private static WhatsAppNumberStatus Status(WhatsAppBroadcastChannelRow channel, DateTime nowUtc) =>
+        WhatsAppChannel.ResolveStatus(channel.Status, channel.RestrictedUntilUtc, channel.IsPermanentlyRestricted, nowUtc);
 }
 
+/// <summary>
+/// Lo que decide la regla: con <see cref="Channel"/>, sale (y se puede reanudar); sin él, <see cref="Error"/> y, si la frenan
+/// los números, <see cref="PauseReason"/> con el número que la frena (<see cref="Blocker"/>).
+/// </summary>
 internal readonly record struct WhatsAppBroadcastResolution(
-    WhatsAppSendingChannelRow? Channel,
+    WhatsAppTemplateRow? Template,
+    WhatsAppBroadcastChannelRow? Channel,
     Error? Error,
     WhatsAppBroadcastPauseReason? PauseReason,
-    Guid? BlockerChannelId);
+    WhatsAppBroadcastChannelRow? Blocker);

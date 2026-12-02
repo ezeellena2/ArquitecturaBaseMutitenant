@@ -93,6 +93,9 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppTemplateResponseBuilder>();
         services.AddScoped<WhatsAppCostResolver>();
         services.AddScoped<WhatsAppBroadcastChannelResolver>();
+        services.AddScoped<WhatsAppBroadcastBudgetResolver>();
+        // Cuenta en memoria de la copia las vueltas en que Meta no dijo el tope de una difusión (KAN-109).
+        services.AddSingleton<WhatsAppBroadcastLimitGuard>();
         services.AddScoped<WhatsAppBroadcastRecipientWriter>();
         services.AddScoped<WhatsAppAccountDataRemover>();
         services.AddScoped<IWhatsAppBroadcastDispatchService, WhatsAppBroadcastDispatchService>();

@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 /// pudo mandar; si no, lo último que informó Meta en la fila «accepted» (enviado, entregado, leído o fallido). Mientras Meta no
 /// avise nada, lo que la cola dejó «Sin confirmar» se lee así (decisión 255): no cuenta como enviado ni como «No llegó».
 /// </summary>
-internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock) : IWhatsAppBroadcastReader
+internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppBroadcastReader
 {
     // Las columnas con un dato de la tabla de difusiones (264). Entregados y leídos se cuentan como en la fila y, antes de salir,
     // están vacíos (la raya), al final; la fecha es la de la fila (cuándo salió, si no para cuándo está), y la de alta mientras
@@ -117,61 +117,69 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         .Select(row => new WhatsAppContactBroadcastResponse(row.BroadcastId, row.Name, row.SentAtUtc, row.Status))
         .ToPagedResultAsync(request, ct);
 
-    public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, CancellationToken ct) =>
-        Broadcasts().Where(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Sending || broadcast.Status == WhatsAppBroadcastStatus.Scheduled
-                && (broadcast.ScheduledAtUtc == null || broadcast.ScheduledAtUtc <= nowUtc))
+    public Task<bool> AnyStoppedAsync(DateTime cancelledSinceUtc, CancellationToken ct) =>
+        Broadcasts().AnyAsync(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Paused
+            || broadcast.Status == WhatsAppBroadcastStatus.Cancelled && broadcast.StartedAtUtc != null && broadcast.ModifiedAtUtc >= cancelledSinceUtc, ct);
+
+    public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct)
+    {
+        Guid[] skippedIds = [.. skipped];
+        return Broadcasts().Where(broadcast => (broadcast.Status == WhatsAppBroadcastStatus.Sending || broadcast.Status == WhatsAppBroadcastStatus.Scheduled
+                && (broadcast.ScheduledAtUtc == null || broadcast.ScheduledAtUtc <= nowUtc)) && !skippedIds.Contains(broadcast.Id))
             .OrderBy(broadcast => broadcast.StartedAtUtc ?? broadcast.ScheduledAtUtc ?? broadcast.CreatedAtUtc).ThenBy(broadcast => broadcast.Id)
             .Select(broadcast => new WhatsAppDueBroadcast(broadcast.Id, broadcast.TemplateId, EF.Property<List<string>>(broadcast, "_variables")))
             .FirstOrDefaultAsync(ct);
+    }
 
-    // Desde la cola, que es corta: un mensaje pendiente, sin reservar, de un destinatario de la organización.
-    public Task<Guid?> FindNextQueuedAsync(CancellationToken ct) =>
-        QueuedBroadcasts()
-            .OrderBy(row => row.BroadcastId)
-            .Select(row => (Guid?)row.BroadcastId)
-            .FirstOrDefaultAsync(ct);
-
-    public async Task<WhatsAppPauseBroadcastRow?> FindNextBlockedQueuedAsync(DateTime nowUtc, CancellationToken ct)
+    // La difusión del mensaje que sale primero, en el orden de IX_OutboxMessages_Rotation: la lectura recorre la cola de la
+    // organización y para en el primero que es de un destinatario, sin pasar por el historial de destinatarios (KAN-42).
+    public Task<Guid?> FindNextQueuedAsync(CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        var queued = await (from queuedRow in QueuedBroadcasts()
-                            join broadcast in Broadcasts() on queuedRow.BroadcastId equals broadcast.Id
-                            orderby broadcast.Id
-                            select new { broadcast.Id, broadcast.TemplateId, broadcast.Status, broadcast.PausedChannelId, broadcast.PausedReason })
+        return (from message in QueuedOutbox(tenantId)
+                join recipient in SentRecipients(tenantId) on (Guid?)message.Id equals recipient.OutboxMessageId
+                orderby message.NextAttemptAtUtc, message.Id
+                select (Guid?)recipient.BroadcastId)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppQueuedBroadcastRow>> ListQueuedAsync(CancellationToken ct) =>
+        await (from queued in QueuedRecipients()
+               join broadcast in Broadcasts() on queued.BroadcastId equals broadcast.Id
+               select new { broadcast.Id, broadcast.TemplateId, broadcast.Status, broadcast.PausedChannelId, broadcast.PausedReason })
             .Distinct()
             .OrderBy(row => row.Id)
+            .Select(row => new WhatsAppQueuedBroadcastRow(row.Id, row.TemplateId, row.Status, row.PausedChannelId, row.PausedReason))
             .ToArrayAsync(ct);
-        if (queued.Length == 0) return null;
 
-        var channels = await context.Set<WhatsAppChannel>().AsNoTracking()
-            .Where(channel => channel.OrganizationId == tenantId && channel.Status != WhatsAppNumberStatus.Disconnected)
-            .ToArrayAsync(ct);
-        var templateIds = queued.Select(row => row.TemplateId).Distinct().ToArray();
-        var templateMap = await TemplatesMapAsync(templateIds, [.. channels.Select(c => c.WabaId).Distinct(StringComparer.Ordinal)], ct);
-
-        foreach (var item in queued)
-        {
-            if (item.Status == WhatsAppBroadcastStatus.Paused)
-                return new WhatsAppPauseBroadcastRow(item.Id, item.PausedChannelId, item.PausedReason ?? WhatsAppBroadcastPauseReason.ChannelUnavailable);
-            var blocker = EvaluateBroadcastBlocker(item.TemplateId, channels, templateMap, nowUtc);
-            if (blocker is not null)
-                return new WhatsAppPauseBroadcastRow(item.Id, blocker.Value.Channel?.Id, blocker.Value.Reason);
-        }
-        return null;
-    }
-
-    private IQueryable<WhatsAppBroadcastRecipient> QueuedBroadcasts()
+    public async Task<IReadOnlyList<WhatsAppBroadcastChannelRow>> ListSendingChannelsAsync(CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
-        return from outbox in context.OutboxMessages.AsNoTracking()
-                   .Where(outbox => (outbox.Status == OutboxStatus.Pending || outbox.Status == OutboxStatus.Failed)
-                       && outbox.NextAttemptAtUtc != null && outbox.LeaseId == null)
-               join recipient in context.Set<WhatsAppBroadcastRecipient>().AsNoTracking()
-                   .Where(recipient => recipient.TenantId == tenantId
-                       && (recipient.Status == WhatsAppRecipientStatus.Sent || recipient.Status == WhatsAppRecipientStatus.Replied))
-                   on (Guid?)outbox.Id equals recipient.OutboxMessageId
+        return await context.Set<WhatsAppChannel>().AsNoTracking()
+            .Where(channel => channel.OrganizationId == tenantId && channel.Status != WhatsAppNumberStatus.Disconnected)
+            .OrderBy(channel => channel.ConnectedAtUtc).ThenBy(channel => channel.Id)
+            .Select(channel => new WhatsAppBroadcastChannelRow(channel.Id, channel.PhoneNumberId, channel.DisplayNumber, channel.Status,
+                channel.RestrictedUntilUtc, channel.IsPermanentlyRestricted, channel.EncryptedToken))
+            .ToArrayAsync(ct);
+    }
+
+    // Los destinatarios con su mensaje todavía en la cola de la organización y sin reservar: entra por el índice de la rotación
+    // (prioridad y organización), así no recorre la cola de las demás organizaciones.
+    private IQueryable<WhatsAppBroadcastRecipient> QueuedRecipients()
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return from message in QueuedOutbox(tenantId)
+               join recipient in SentRecipients(tenantId) on (Guid?)message.Id equals recipient.OutboxMessageId
                select recipient;
     }
+
+    private IQueryable<OutboxMessage> QueuedOutbox(Guid tenantId) =>
+        StillToGoBroadcastOutbox(tenantId).Where(message => message.NextAttemptAtUtc != null && message.LeaseId == null);
+
+    private IQueryable<WhatsAppBroadcastRecipient> SentRecipients(Guid tenantId) =>
+        context.Set<WhatsAppBroadcastRecipient>().AsNoTracking()
+            .Where(recipient => recipient.TenantId == tenantId
+                && (recipient.Status == WhatsAppRecipientStatus.Sent || recipient.Status == WhatsAppRecipientStatus.Replied));
 
     public Task<int> CountContactsSentSinceAsync(DateTime sinceUtc, CancellationToken ct)
     {
@@ -204,13 +212,18 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
     // Solo lo que encoló una difusión (tiene su destinatario): las invitaciones y los avisos de la cuenta van por el mismo canal y
     // la misma prioridad, y no ocupan los segundos de las difusiones.
     private IQueryable<OutboxMessage> PendingBroadcastOutbox(Guid tenantId) =>
+        StillToGoBroadcastOutbox(tenantId)
+            .Where(message => context.Set<WhatsAppBroadcastRecipient>().Any(recipient => recipient.TenantId == tenantId
+                && recipient.OutboxMessageId == message.Id));
+
+    // Lo que todavía sale por WhatsApp con la prioridad de las difusiones, de una organización: las columnas y el filtro de
+    // IX_OutboxMessages_Rotation.
+    private IQueryable<OutboxMessage> StillToGoBroadcastOutbox(Guid tenantId) =>
         context.OutboxMessages.AsNoTracking()
             .Where(message => message.Priority == OutboxPriority.Notice
                 && message.TenantId == tenantId
                 && message.Channel == "whatsapp"
-                && (message.Status == OutboxStatus.Pending || message.Status == OutboxStatus.Failed)
-                && context.Set<WhatsAppBroadcastRecipient>().Any(recipient => recipient.TenantId == tenantId
-                    && recipient.OutboxMessageId == message.Id));
+                && (message.Status == OutboxStatus.Pending || message.Status == OutboxStatus.Failed));
 
     private async Task<IReadOnlyList<WhatsAppBroadcastResponse>> ResponsesAsync(IReadOnlyList<WhatsAppBroadcast> broadcasts, CancellationToken ct)
     {
@@ -221,36 +234,15 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
                 .Select(group => new { group.Key.BroadcastId, group.Key.Status, Count = group.Count() }).ToArrayAsync(ct))
             .ToLookup(row => row.BroadcastId);
 
-        var paused = broadcasts.Where(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Paused).ToArray();
-        Dictionary<Guid, WhatsAppBroadcastPauseResponse> pauses = [];
-        if (paused.Length > 0)
-        {
-            var nowUtc = clock.GetUtcNow().UtcDateTime;
-            var tenantId = tenant.RequiredTenantId;
-            var pausedChannelIds = paused.Select(broadcast => broadcast.PausedChannelId).OfType<Guid>().Distinct().ToArray();
-            var orgChannels = await context.Set<WhatsAppChannel>().AsNoTracking()
-                .Where(channel => channel.OrganizationId == tenantId && channel.Status != WhatsAppNumberStatus.Disconnected)
-                .ToArrayAsync(ct);
-            var pausedChannelsById = pausedChannelIds.Length == 0
-                ? new Dictionary<Guid, WhatsAppChannel>()
-                : await context.Set<WhatsAppChannel>().AsNoTracking()
-                    .Where(channel => pausedChannelIds.Contains(channel.Id))
-                    .ToDictionaryAsync(channel => channel.Id, ct);
-            var templateMap = await TemplatesMapAsync([.. paused.Select(b => b.TemplateId).Distinct()],
-                [.. orgChannels.Select(c => c.WabaId).Distinct(StringComparer.Ordinal)], ct);
-            foreach (var broadcast in paused)
-            {
-                var pausedChannel = broadcast.PausedChannelId is { } cid && pausedChannelsById.TryGetValue(cid, out var ch) ? ch : null;
-                var blocker = EvaluateBroadcastBlocker(broadcast.TemplateId, orgChannels, templateMap, nowUtc);
-                var canResume = blocker is null;
-                var reason = blocker?.Reason ?? broadcast.PausedReason ?? WhatsAppBroadcastPauseReason.ChannelUnavailable;
-                var restrictedUntilUtc = !canResume && blocker?.Reason == WhatsAppBroadcastPauseReason.ChannelRestricted
-                    && blocker.Value.Channel is { IsPermanentlyRestricted: false, RestrictedUntilUtc: { } until } && until > nowUtc
-                    ? until : (DateTime?)null;
-                var number = blocker?.Channel?.DisplayNumber ?? pausedChannel?.DisplayNumber;
-                pauses[broadcast.Id] = new WhatsAppBroadcastPauseResponse(reason, number, canResume, restrictedUntilUtc, broadcast.PausedAtUtc);
-            }
-        }
+        // Lo guardado de la pausa: el motivo, el número que la frenó y desde cuándo. Si se puede reanudar, y qué número y plazo
+        // la frenan hoy, lo arma el servicio con la misma regla que la reanuda.
+        var pausedChannelIds = broadcasts.Where(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Paused)
+            .Select(broadcast => broadcast.PausedChannelId).OfType<Guid>().Distinct().ToArray();
+        var pausedNumbers = pausedChannelIds.Length == 0
+            ? []
+            : await context.Set<WhatsAppChannel>().AsNoTracking()
+                .Where(channel => pausedChannelIds.Contains(channel.Id))
+                .ToDictionaryAsync(channel => channel.Id, channel => channel.DisplayNumber, ct);
 
         return [.. broadcasts.Select(broadcast =>
         {
@@ -263,52 +255,12 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
                 Count(WhatsAppRecipientStatus.Delivered, WhatsAppRecipientStatus.Read, WhatsAppRecipientStatus.Replied),
                 Count(WhatsAppRecipientStatus.Read, WhatsAppRecipientStatus.Replied), Count(WhatsAppRecipientStatus.Replied),
                 Count(WhatsAppRecipientStatus.Unsubscribed), Count(WhatsAppRecipientStatus.Failed), Count(WhatsAppRecipientStatus.Uncertain),
-                broadcast.EstimatedCost, broadcast.Version, sent, pauses.GetValueOrDefault(broadcast.Id));
+                broadcast.EstimatedCost, broadcast.Version, sent, broadcast.Status == WhatsAppBroadcastStatus.Paused
+                    ? new WhatsAppBroadcastPauseResponse(broadcast.PausedReason ?? WhatsAppBroadcastPauseReason.ChannelUnavailable,
+                        broadcast.PausedChannelId is { } channelId ? pausedNumbers.GetValueOrDefault(channelId) : null, CanResume: false,
+                        PausedAtUtc: broadcast.PausedAtUtc)
+                    : null);
         })];
-    }
-
-    private async Task<Dictionary<Guid, HashSet<string>>> TemplatesMapAsync(Guid[] templateIds, string[] wabaIds, CancellationToken ct)
-    {
-        if (templateIds.Length == 0 || wabaIds.Length == 0) return [];
-        var tenantId = tenant.RequiredTenantId;
-        var templates = await context.Set<WhatsAppTemplate>().AsNoTracking()
-            .Where(template => template.TenantId == tenantId && templateIds.Contains(template.Id))
-            .Select(template => new { template.Id, template.MetaName, template.MetaLanguage })
-            .ToArrayAsync(ct);
-        if (templates.Length == 0) return [];
-        var approved = await context.Set<WhatsAppTemplateState>().AsNoTracking()
-            .Where(state => wabaIds.Contains(state.WabaId) && state.Status == WhatsAppTemplateStatus.Approved)
-            .Select(state => new { state.WabaId, state.MetaName, state.MetaLanguage, state.Category })
-            .ToArrayAsync(ct);
-        var map = new Dictionary<Guid, HashSet<string>>();
-        foreach (var item in templates)
-        {
-            var matching = approved.Where(state => state.MetaName == item.MetaName && state.MetaLanguage == item.MetaLanguage).ToArray();
-            if (matching.Length == 0 || matching.All(state => state.Category != WhatsAppTemplateCategory.Marketing))
-                continue;
-            map[item.Id] = new HashSet<string>(matching.Select(state => state.WabaId), StringComparer.Ordinal);
-        }
-        return map;
-    }
-
-    private static (WhatsAppBroadcastPauseReason Reason, WhatsAppChannel? Channel)? EvaluateBroadcastBlocker(
-        Guid templateId,
-        WhatsAppChannel[] channels,
-        Dictionary<Guid, HashSet<string>> templateWabas,
-        DateTime nowUtc)
-    {
-        if (!templateWabas.TryGetValue(templateId, out var wabas) || wabas.Count == 0)
-            return (WhatsAppBroadcastPauseReason.ChannelUnavailable, null);
-        var matching = channels.Where(channel => wabas.Contains(channel.WabaId)).ToArray();
-        if (matching.Any(channel => channel.EffectiveStatus(nowUtc) == WhatsAppNumberStatus.Connected))
-            return null;
-        if (matching.FirstOrDefault(channel => channel.EffectiveStatus(nowUtc) == WhatsAppNumberStatus.ReconnectRequired) is { } reconnect)
-            return (WhatsAppBroadcastPauseReason.ChannelReconnectRequired, reconnect);
-        if (matching.FirstOrDefault(channel => channel.EffectiveStatus(nowUtc) == WhatsAppNumberStatus.Restricted) is { } restricted)
-            return (WhatsAppBroadcastPauseReason.ChannelRestricted, restricted);
-        if (matching.FirstOrDefault(channel => channel.EffectiveStatus(nowUtc) == WhatsAppNumberStatus.PaymentMissing) is { } payment)
-            return (WhatsAppBroadcastPauseReason.ChannelPaymentMissing, payment);
-        return (WhatsAppBroadcastPauseReason.ChannelUnavailable, null);
     }
 
     private IQueryable<WhatsAppBroadcast> Broadcasts()

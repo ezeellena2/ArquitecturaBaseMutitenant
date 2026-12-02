@@ -38,13 +38,15 @@ internal sealed class WhatsAppBroadcastRepository(ApplicationDbContext context, 
             .OrderBy(value => value.Id).Take(limit).ToArrayAsync(ct);
     }
 
-    public async Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListQueuedAsync(Guid broadcastId, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListQueuedAsync(Guid broadcastId, Guid? afterRecipientId, int limit,
+        CancellationToken ct)
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
         return await (from recipient in context.Set<WhatsAppBroadcastRecipient>()
                           .Where(value => value.TenantId == tenantId && value.BroadcastId == broadcastId
-                              && (value.Status == WhatsAppRecipientStatus.Sent || value.Status == WhatsAppRecipientStatus.Replied))
+                              && (value.Status == WhatsAppRecipientStatus.Sent || value.Status == WhatsAppRecipientStatus.Replied)
+                              && (afterRecipientId == null || value.Id.CompareTo(afterRecipientId.Value) > 0))
                       // Sin AsNoTracking: en EF vale para toda la consulta, y los destinatarios tienen que quedar seguidos.
                       join outbox in context.OutboxMessages
                           .Where(outbox => (outbox.Status == OutboxStatus.Pending || outbox.Status == OutboxStatus.Failed)

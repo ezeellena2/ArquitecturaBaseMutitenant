@@ -2,155 +2,200 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
-using ArquitecturaBaseMultitenant.Domain.Messaging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Manda una tanda de la difusión que más espera, dentro del alcance de la organización. Respeta el tope de Meta por 24
-/// horas (<c>whatsapp_business_manager_messaging_limit</c>): lo que no entra sale en otra vuelta. Al salir vuelve a mirar el
-/// consentimiento: quien ya no acepta promociones no recibe. Sin un número que la mande (plantilla que dejó de estar
-/// aprobada o sin medio de pago), sus destinatarios quedan como no enviados con el motivo. Con el módulo apagado no encola
-/// nada y saca de la cola lo que todavía no salió (<see cref="PauseNextAsync"/>): la difusión queda en pausa, no cancelada.
+/// Manda una tanda de la difusión que más espera, dentro del alcance de la organización, por el número que elige la regla
+/// única de envío (<see cref="WhatsAppBroadcastChannelResolver"/>), la misma que la crea y la reanuda. Sin un número que la
+/// mande, la difusión queda en <c>Paused</c> con su motivo (<c>ChannelReconnectRequired</c>, <c>ChannelRestricted</c>,
+/// <c>ChannelPaymentMissing</c> o <c>ChannelUnavailable</c>) y el número que la frena; <see cref="PauseNextAsync"/> retira lo
+/// que tenía en la cola, y sigue cuando alguien toca «Reanudar». Solo si la plantilla dejó de estar aprobada en las cuentas de
+/// la organización sus destinatarios quedan como no enviados, con el motivo. Respeta el tope de Meta por 24 horas
+/// (<see cref="WhatsAppBroadcastBudgetResolver"/>): lo que no entra sale en otra vuelta; si Meta no lo dice, esa difusión espera
+/// y las demás siguen, y tras varias vueltas seguidas se pausa con <c>ChannelUnavailable</c>; un token rechazado marca el número
+/// para reconectar y la pausa con <c>ChannelReconnectRequired</c>. Al salir vuelve a mirar el consentimiento: quien ya no acepta
+/// promociones no recibe. Con el módulo apagado no encola nada y <see cref="PauseNextAsync"/> saca de la cola todo lo que no
+/// salió: la difusión no se pausa, sigue cuando el módulo vuelve.
 /// </summary>
-internal sealed class WhatsAppBroadcastDispatchService(IWhatsAppBroadcastReader reader, IWhatsAppBroadcastRepository broadcasts,
-    WhatsAppBroadcastChannelResolver channels, IWhatsAppTemplateClient client, IWhatsAppTokenProtector protector,
+internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcastReader reader, IWhatsAppBroadcastRepository broadcasts,
+    WhatsAppBroadcastChannelResolver channels, WhatsAppBroadcastBudgetResolver budgets, WhatsAppChannelUsageWriter usage,
     IWhatsAppContactReader contacts, IOutbox outbox, WhatsAppModulePolicy module, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<WhatsAppBroadcastDispatchService> logger)
     : IWhatsAppBroadcastDispatchService
 {
     internal const int BatchSize = 500;
 
+    // Una cancelación de hace menos que esto puede haber dejado cola para la vuelta (WhatsAppBroadcastService.CancelAsync).
+    private static readonly TimeSpan CancelledQueueWindow = TimeSpan.FromDays(1);
+
     public Task<Result<bool>> DispatchNextAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync<bool>(logger, clock, "WhatsAppBroadcastDispatch", async () =>
         {
             if (!await module.IsCurrentEnabledAsync(cancellationToken)) return false;
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            if (await reader.FindNextDueAsync(nowUtc, cancellationToken) is not { } due) return false;
-            var template = await channels.FindTemplateAsync(due.TemplateId, cancellationToken);
-            var templateApproved = template is { Status: WhatsAppTemplateStatus.Approved };
-            var resolution = templateApproved
-                ? await channels.ResolveDetailedAsync(template!, cancellationToken)
-                : new WhatsAppBroadcastResolution(null, WhatsAppErrors.TemplateNotApproved, null, null);
-            var healthyChannel = resolution.Channel;
-            var pauseReason = templateApproved ? resolution.PauseReason : null;
-            var blockerChannelId = resolution.BlockerChannelId;
-            string? reconnectPhoneNumberId = null;
-            var budget = BatchSize;
-            if (healthyChannel is not null)
-            {
-                // Las consultas a Meta van antes de la transacción; si no responde, se prueba en la vuelta siguiente.
-                if (protector.TryUnprotect(healthyChannel.Id, healthyChannel.EncryptedToken) is not { } token) return false;
-                var limit = await client.GetMessagingLimitAsync(healthyChannel.PhoneNumberId, token, cancellationToken);
-                if (limit.IsFailure)
-                {
-                    if (!WhatsAppMetaErrors.IsTokenInvalid(limit.Error)) return false;
-                    reconnectPhoneNumberId = healthyChannel.PhoneNumberId;
-                    blockerChannelId = healthyChannel.Id;
-                    healthyChannel = null;
-                    pauseReason = WhatsAppBroadcastPauseReason.ChannelReconnectRequired;
-                }
-                else if (limit.Value is { } max)
-                {
-                    budget = Math.Min(BatchSize, max - await reader.CountContactsSentSinceAsync(nowUtc.AddHours(-24), cancellationToken));
-                    if (budget <= 0) return false;
-                }
-            }
-            return await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async ct =>
-            {
-                if (reconnectPhoneNumberId is not null)
-                    await channels.MarkReconnectRequiredAsync(reconnectPhoneNumberId, ct);
-                if (await broadcasts.GetForUpdateAsync(due.Id, null, ct) is not { } broadcast || !broadcast.IsDue(nowUtc)) return false;
-                if (pauseReason is { } reason)
-                {
-                    broadcast.Pause(blockerChannelId, reason, nowUtc);
-                    return true;
-                }
-                broadcast.Start(nowUtc);
-                // Pide uno más que el presupuesto para saber en esta misma vuelta si ya no queda nadie pendiente.
-                var fetched = await broadcasts.ListPendingAsync(broadcast.Id, budget + 1, ct);
-                var hasMore = fetched.Count > budget;
-                var pending = hasMore ? fetched.Take(budget).ToArray() : fetched;
-                if (healthyChannel is null)
-                    foreach (var recipient in pending) recipient.Fail(resolution.Error?.Code ?? WhatsAppErrors.TemplateNotApprovedCode, nowUtc);
-                else
-                {
-                    var currentSecondStartUtc = WhatsAppFeature.TruncateToSecond(nowUtc);
-                    var queueWindow = await reader.FindQueueWindowAsync(healthyChannel.Id, currentSecondStartUtc, ct);
-                    var perSecondLimit = WhatsAppFeature.MessagesPerSecond(queueWindow.Coexistence);
-                    var slotSecondUtc = queueWindow.TailAtUtc is { } tail ? WhatsAppFeature.TruncateToSecond(tail) : currentSecondStartUtc;
-                    var countInSlot = queueWindow.TailAtUtc is null ? 0 : queueWindow.TailCount;
-                    var consents = await contacts.ListConsentsAsync([.. pending.Select(recipient => recipient.CustomerId)], ct);
-                    foreach (var recipient in pending)
-                    {
-                        if (!consents.TryGetValue(recipient.CustomerId, out var consent) || consent != WhatsAppConsent.Accepted)
-                        {
-                            recipient.MarkUnsubscribed(nowUtc);
-                            continue;
-                        }
-                        if (countInSlot >= perSecondLimit)
-                        {
-                            slotSecondUtc = slotSecondUtc.AddSeconds(1);
-                            countInSlot = 0;
-                        }
-                        var notBeforeUtc = slotSecondUtc <= currentSecondStartUtc ? nowUtc : slotSecondUtc;
-                        // Lleva la organización: la cola no lo manda mientras su módulo esté apagado o su canal bloqueado.
-                        var message = new WhatsAppOutboundMessage(healthyChannel.PhoneNumberId, recipient.WaId, template!.MetaName, template.MetaLanguage,
-                            broadcast.Variables, ChannelId: healthyChannel.Id,
-                            QuickReplyPayload: template.HasUnsubscribeButton ? BotButtons.Unsubscribe : null, BroadcastOrganizationId: broadcast.TenantId);
-                        recipient.MarkSent(outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message),
-                            options: message.QueueOptions(OutboxPriority.Notice, notBeforeUtc)), nowUtc);
-                        countInSlot++;
-                    }
-                }
-                if (!hasMore) broadcast.Finish(nowUtc);
-                return true;
-            }, CommitPolicy.OnSuccess, cancellationToken);
+            if (await FindNextPlanAsync(nowUtc, cancellationToken) is not { } plan
+                || plan.Budget.Kind == WhatsAppBroadcastBudgetKind.Exhausted) return false;
+            var dispatched = await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(ct => ApplyAsync(plan, nowUtc, ct),
+                CommitPolicy.OnSuccess, cancellationToken);
+            if (plan.Budget.Kind == WhatsAppBroadcastBudgetKind.Unavailable && dispatched is { IsSuccess: true, Value: true })
+                LimitUnavailable(logger, plan.BroadcastId, WhatsAppBroadcastLimitGuard.FailedRunsBeforePause);
+            return dispatched;
         });
 
     public Task<Result<bool>> PauseNextAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync<bool>(logger, clock, "WhatsAppBroadcastPause", async () =>
         {
             var nowUtc = clock.GetUtcNow().UtcDateTime;
-            if (!await module.IsCurrentEnabledAsync(cancellationToken))
-            {
-                if (await reader.FindNextQueuedAsync(cancellationToken) is not { } broadcastId) return false;
-                return await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async ct =>
-                {
-                    // El lock de la difusión no deja que una tanda la dé por enviada mientras le devuelve destinatarios.
-                    if (await broadcasts.GetForUpdateAsync(broadcastId, null, ct) is not { } broadcast) return false;
-                    var queued = await broadcasts.ListQueuedAsync(broadcast.Id, BatchSize, ct);
-                    var withdrawn = await outbox.WithdrawAsync([.. queued.Select(recipient => recipient.OutboxMessageId!.Value)], ct);
-                    foreach (var recipient in queued)
-                        if (withdrawn.Contains(recipient.OutboxMessageId!.Value)) recipient.ReturnToPending(nowUtc);
-                    if (withdrawn.Count > 0) broadcast.Reopen();
-                    // Lo que otra copia está reservando no sale (la cola lo posterga) y vuelve en la próxima vuelta.
-                    return withdrawn.Count > 0 && queued.Count == BatchSize;
-                }, CommitPolicy.OnSuccess, cancellationToken);
-            }
-            if (await reader.FindNextBlockedQueuedAsync(nowUtc, cancellationToken) is not { } blocked) return false;
-            return await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(async ct =>
-            {
-                if (await broadcasts.GetForUpdateAsync(blocked.BroadcastId, null, ct) is not { } broadcast) return false;
-                var queued = await broadcasts.ListQueuedAsync(broadcast.Id, BatchSize, ct);
-                if (queued.Count == 0)
-                {
-                    if (broadcast.Status != WhatsAppBroadcastStatus.Paused)
-                        broadcast.Pause(blocked.ChannelId, blocked.Reason, nowUtc);
-                    return false;
-                }
-                var withdrawn = await outbox.WithdrawAsync([.. queued.Select(recipient => recipient.OutboxMessageId!.Value)], ct);
-                foreach (var recipient in queued)
-                    if (withdrawn.Contains(recipient.OutboxMessageId!.Value)) recipient.ReturnToPending(nowUtc);
-                if (withdrawn.Count > 0) broadcast.Pause(blocked.ChannelId, blocked.Reason, nowUtc);
-                return withdrawn.Count > 0 && queued.Count == BatchSize;
-            }, CommitPolicy.OnSuccess, cancellationToken);
+            var enabled = await module.IsCurrentEnabledAsync(cancellationToken);
+            var stopped = enabled ? await FindNextStoppedAsync(nowUtc, cancellationToken) : await FindNextQueuedAsync(cancellationToken);
+            if (stopped is not { } next) return false;
+            return await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(ct => WithdrawAsync(next, enabled, nowUtc, ct),
+                CommitPolicy.OnSuccess, cancellationToken);
         });
+
+    /// <summary>
+    /// Antes de la transacción, la difusión que sale y qué hacer con ella: la regla elige el número y Meta dice cuántos pueden
+    /// salir por él. Una cuyo tope Meta no dijo espera a la vuelta siguiente, y sigue la que le sigue (KAN-109).
+    /// </summary>
+    private async Task<WhatsAppBroadcastPlan?> FindNextPlanAsync(DateTime nowUtc, CancellationToken ct)
+    {
+        while (await reader.FindNextDueAsync(nowUtc, budgets.Waiting, ct) is { } due)
+        {
+            var resolution = await channels.ResolveAsync(due.TemplateId, ct);
+            var budget = resolution.Channel is { } channel
+                ? await budgets.ResolveAsync(due.Id, channel, BatchSize, nowUtc, ct)
+                : new WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind.Ready, BatchSize);
+            if (budget.Kind != WhatsAppBroadcastBudgetKind.Waiting) return new(due.Id, resolution, budget);
+        }
+        return null;
+    }
+
+    private async Task<Result<bool>> ApplyAsync(WhatsAppBroadcastPlan plan, DateTime nowUtc, CancellationToken ct)
+    {
+        var (broadcastId, resolution, budget) = plan;
+        if (budget.Kind == WhatsAppBroadcastBudgetKind.ReconnectRequired)
+            await usage.MarkReconnectRequiredAsync(resolution.Channel!.PhoneNumberId, ct);
+        if (await broadcasts.GetForUpdateAsync(broadcastId, null, ct) is not { } broadcast || !broadcast.IsDue(nowUtc)) return false;
+        if (PauseOf(resolution, budget) is { } pause)
+        {
+            broadcast.Pause(pause.ChannelId, pause.Reason, nowUtc);
+            return true;
+        }
+        broadcast.Start(nowUtc);
+        // Pide uno más que la tanda para saber en esta misma vuelta si ya no queda nadie pendiente.
+        var fetched = await broadcasts.ListPendingAsync(broadcast.Id, budget.Size + 1, ct);
+        var hasMore = fetched.Count > budget.Size;
+        var pending = hasMore ? fetched.Take(budget.Size).ToArray() : fetched;
+        if (resolution.Channel is { } channel)
+            await EnqueueAsync(broadcast, resolution.Template!, channel, pending, nowUtc, ct);
+        else
+            foreach (var recipient in pending) recipient.Fail(resolution.Error?.Code ?? WhatsAppErrors.TemplateNotApprovedCode, nowUtc);
+        if (!hasMore) broadcast.Finish(nowUtc);
+        return true;
+    }
+
+    // La pausa: la de la regla (con el número que la frena), la de un token que Meta rechazó o la de un tope que no llega.
+    private static (Guid? ChannelId, WhatsAppBroadcastPauseReason Reason)? PauseOf(WhatsAppBroadcastResolution resolution,
+        WhatsAppBroadcastBudget budget) => budget.Kind switch
+        {
+            WhatsAppBroadcastBudgetKind.ReconnectRequired => (resolution.Channel!.Id, WhatsAppBroadcastPauseReason.ChannelReconnectRequired),
+            WhatsAppBroadcastBudgetKind.Unavailable => (resolution.Channel!.Id, WhatsAppBroadcastPauseReason.ChannelUnavailable),
+            _ => resolution.PauseReason is { } reason ? (resolution.Blocker?.Id, reason) : null,
+        };
+
+    private async Task EnqueueAsync(WhatsAppBroadcast broadcast, WhatsAppTemplateRow template, WhatsAppBroadcastChannelRow channel,
+        IReadOnlyList<WhatsAppBroadcastRecipient> pending, DateTime nowUtc, CancellationToken ct)
+    {
+        var currentSecondStartUtc = WhatsAppFeature.TruncateToSecond(nowUtc);
+        var queueWindow = await reader.FindQueueWindowAsync(channel.Id, currentSecondStartUtc, ct);
+        var perSecondLimit = WhatsAppFeature.MessagesPerSecond(queueWindow.Coexistence);
+        var slotSecondUtc = queueWindow.TailAtUtc is { } tail ? WhatsAppFeature.TruncateToSecond(tail) : currentSecondStartUtc;
+        var countInSlot = queueWindow.TailAtUtc is null ? 0 : queueWindow.TailCount;
+        var consents = await contacts.ListConsentsAsync([.. pending.Select(recipient => recipient.CustomerId)], ct);
+        foreach (var recipient in pending)
+        {
+            if (!consents.TryGetValue(recipient.CustomerId, out var consent) || consent != WhatsAppConsent.Accepted)
+            {
+                recipient.MarkUnsubscribed(nowUtc);
+                continue;
+            }
+            if (countInSlot >= perSecondLimit)
+            {
+                slotSecondUtc = slotSecondUtc.AddSeconds(1);
+                countInSlot = 0;
+            }
+            var notBeforeUtc = slotSecondUtc <= currentSecondStartUtc ? nowUtc : slotSecondUtc;
+            // Lleva la organización: la cola no lo manda mientras su módulo esté apagado o su canal bloqueado.
+            var message = new WhatsAppOutboundMessage(channel.PhoneNumberId, recipient.WaId, template.MetaName, template.MetaLanguage,
+                broadcast.Variables, ChannelId: channel.Id,
+                QuickReplyPayload: template.HasUnsubscribeButton ? BotButtons.Unsubscribe : null, BroadcastOrganizationId: broadcast.TenantId);
+            recipient.MarkSent(outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message),
+                options: message.QueueOptions(OutboxPriority.Notice, notBeforeUtc)), nowUtc);
+            countInSlot++;
+        }
+    }
+
+    // Con el módulo apagado sale de la cola todo lo de sus difusiones, que siguen sin pausarse.
+    private async Task<WhatsAppStoppedBroadcast?> FindNextQueuedAsync(CancellationToken ct) =>
+        await reader.FindNextQueuedAsync(ct) is { } broadcastId ? new WhatsAppStoppedBroadcast(broadcastId, null, null) : null;
+
+    /// <summary>
+    /// La primera difusión con cola que no tiene que salir: pausada o cancelada (KAN-54), o frenada por la regla de envío. Con
+    /// todos los números sanos y sin pausadas ni cancelaciones recientes no hay ninguna, y no recorre la cola (KAN-42).
+    /// </summary>
+    private async Task<WhatsAppStoppedBroadcast?> FindNextStoppedAsync(DateTime nowUtc, CancellationToken ct)
+    {
+        if (await channels.AllConnectedAsync(ct) && !await reader.AnyStoppedAsync(nowUtc - CancelledQueueWindow, ct)) return null;
+        var resolutions = new Dictionary<Guid, WhatsAppBroadcastResolution>();
+        foreach (var queued in await reader.ListQueuedAsync(ct))
+        {
+            if (queued.Status is WhatsAppBroadcastStatus.Paused or WhatsAppBroadcastStatus.Cancelled)
+                return new(queued.BroadcastId, queued.PausedChannelId, queued.PausedReason ?? WhatsAppBroadcastPauseReason.ChannelUnavailable);
+            if (!resolutions.TryGetValue(queued.TemplateId, out var resolution))
+                resolutions[queued.TemplateId] = resolution = await channels.ResolveAsync(queued.TemplateId, ct);
+            if (resolution is { Channel: null, PauseReason: { } reason })
+                return new(queued.BroadcastId, resolution.Blocker?.Id, reason);
+        }
+        return null;
+    }
+
+    private async Task<Result<bool>> WithdrawAsync(WhatsAppStoppedBroadcast stopped, bool enabled, DateTime nowUtc, CancellationToken ct)
+    {
+        // El lock de la difusión no deja que una tanda la dé por enviada mientras le devuelve destinatarios.
+        if (await broadcasts.GetForUpdateAsync(stopped.BroadcastId, null, ct) is not { } broadcast) return false;
+        var queued = await broadcasts.ListQueuedAsync(broadcast.Id, null, BatchSize, ct);
+        if (queued.Count == 0)
+        {
+            if (stopped.Reason is { } idle) broadcast.Pause(stopped.ChannelId, idle, nowUtc);
+            return false;
+        }
+        var withdrawn = await outbox.WithdrawAsync([.. queued.Select(recipient => recipient.OutboxMessageId!.Value)], ct);
+        foreach (var recipient in queued)
+            if (withdrawn.Contains(recipient.OutboxMessageId!.Value)) recipient.ReturnToPending(nowUtc);
+        if (withdrawn.Count > 0)
+        {
+            // Con el módulo apagado la difusión no se pausa: vuelve a salir cuando se prenda. Una cancelada no se pausa.
+            if (!enabled) broadcast.Reopen();
+            else if (stopped.Reason is { } reason) broadcast.Pause(stopped.ChannelId, reason, nowUtc);
+        }
+        // Lo que otra copia está reservando no sale (la cola lo posterga) y vuelve en la próxima vuelta.
+        return withdrawn.Count > 0 && queued.Count == BatchSize;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "WhatsApp broadcast {BroadcastId} paused: Meta did not return its messaging limit in {FailedRuns} runs in a row.")]
+    private static partial void LimitUnavailable(ILogger logger, Guid broadcastId, int failedRuns);
+
+    private sealed record WhatsAppBroadcastPlan(Guid BroadcastId, WhatsAppBroadcastResolution Resolution, WhatsAppBroadcastBudget Budget);
+
+    /// <summary>Una difusión con cola que sale: si es con el módulo prendido, con la pausa que le corresponde.</summary>
+    private sealed record WhatsAppStoppedBroadcast(Guid BroadcastId, Guid? ChannelId, WhatsAppBroadcastPauseReason? Reason);
 }

@@ -8,7 +8,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -21,7 +24,10 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -561,6 +567,136 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal(1, Recipients(partialDetail).Count(recipient => recipient.Item2 == "Pending"));
     }
 
+    [Fact]
+    public async Task Resume_is_offered_exactly_when_resuming_succeeds_with_two_whatsapp_accounts()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: new FakeTemplates());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var broadcastId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo dos cuentas", "promo_dos_cuentas", WhatsAppAttentionJourney.NewPhone());
+        await PauseAsync(host, tenantId, broadcastId);
+
+        // Un segundo número, de otra cuenta de WhatsApp donde la plantilla todavía no está aprobada: el primero sigue sano, pero
+        // la regla de envío pide la plantilla aprobada en todas las cuentas. «Reanudar» no se ofrece y no reanuda (KAN-88).
+        var second = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, second, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        Assert.False(await CanResumeAsync(owner, broadcastId));
+        await ProblemAsync(ResumeAsync(owner, broadcastId), HttpStatusCode.Conflict, WhatsAppErrors.TemplateNotApprovedCode);
+
+        // Aprobada también en la segunda cuenta, se ofrece y se reanuda.
+        await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, "waba-" + second, "message_template_status_update",
+            new
+            {
+                @event = "APPROVED",
+                message_template_id = 2L,
+                message_template_name = "promo_dos_cuentas",
+                message_template_language = "es_AR",
+                reason = "NONE",
+                message_template_category = "MARKETING",
+            });
+        Assert.True(await CanResumeAsync(owner, broadcastId));
+        using var resumed = await ResumeAsync(owner, broadcastId);
+        Assert.Equal(HttpStatusCode.OK, resumed.StatusCode);
+        Assert.Equal("Sending", (await WhatsAppAttentionJourney.JsonAsync(resumed, Ct)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task A_messaging_limit_meta_does_not_return_holds_only_that_broadcast_and_pauses_it_after_several_runs()
+    {
+        var logs = new CapturedLogs();
+        var templates = new FlakyLimitTemplates(new FakeTemplates());
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), logs, templates: templates.Inner)
+            .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppTemplateClient>();
+                services.AddSingleton<IWhatsAppTemplateClient>(templates);
+            }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var ana = WhatsAppAttentionJourney.NewPhone();
+        var firstId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo tope caido", "promo_tope_caido", ana);
+        var templateId = (await DetailAsync(owner, firstId)).GetProperty("broadcast").GetProperty("template").GetProperty("id").GetGuid();
+        var secondId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
+
+        // Meta no dice el tope de la primera que pide (código 100, no es el token): esa espera y la otra sale igual (KAN-109).
+        templates.NextLimitFailures.Enqueue(WhatsAppErrors.NumberMetaRejected("100"));
+        await DispatchAsync(host);
+        var (first, second) = (Status(await DetailAsync(owner, firstId)), Status(await DetailAsync(owner, secondId)));
+        Assert.True((first, second) is ("Scheduled", "Sent") or ("Sent", "Scheduled"), $"{first} / {second}");
+        var waiting = first == "Scheduled" ? firstId : secondId;
+        Assert.All(Recipients(await DetailAsync(owner, waiting)), recipient => Assert.Equal("Pending", recipient.Item2));
+
+        // Si Meta sigue sin decirlo, la difusión se pausa al llegar a las vueltas seguidas, con el número no disponible.
+        templates.Inner.MessagingLimitFailure = WhatsAppErrors.NumberMetaRejected("100");
+        for (var run = 2; run < WhatsAppBroadcastLimitGuard.FailedRunsBeforePause; run++)
+        {
+            await DispatchAsync(host);
+            Assert.Equal("Scheduled", Status(await DetailAsync(owner, waiting)));
+        }
+        await DispatchAsync(host);
+        var paused = (await DetailAsync(owner, waiting)).GetProperty("broadcast");
+        Assert.Equal("Paused", paused.GetProperty("status").GetString());
+        Assert.Equal("ChannelUnavailable", paused.GetProperty("pause").GetProperty("reason").GetString());
+        Assert.Contains(logs.Records, record => record.Level == LogLevel.Warning && record.Text.Contains(waiting.ToString(), StringComparison.Ordinal)
+            && record.Text.Contains("messaging limit", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Cancelling_a_paused_broadcast_takes_its_messages_out_of_the_queue()
+    {
+        var meta = new FakeMeta();
+        await using var host = MetaHost(meta);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var (ana, beto) = (WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        var broadcastId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo cancelada en cola", "promo_cancelada_en_cola", ana, beto);
+        await DispatchAsync(host);
+        Assert.Equal(2, await QueuedCountAsync(host, tenantId, broadcastId));
+        await PauseAsync(host, tenantId, broadcastId);
+
+        var version = (await DetailAsync(owner, broadcastId)).GetProperty("broadcast").GetProperty("version").GetUInt32();
+        using (var cancelled = await owner.PostAsJsonAsync($"/api/organization/whatsapp/broadcasts/{broadcastId}/cancel", new { version }, Ct))
+            Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+
+        Assert.Equal(0, await QueuedCountAsync(host, tenantId, broadcastId));
+        var detail = await DetailAsync(owner, broadcastId);
+        Assert.Equal("Cancelled", Status(detail));
+        Assert.All(Recipients(detail), recipient => Assert.Equal("Pending", recipient.Item2));
+        await DeliverAsync(host);
+        Assert.Equal((0, 0), (meta.Count(ana, "promo_cancelada_en_cola"), meta.Count(beto, "promo_cancelada_en_cola")));
+    }
+
+    [Fact]
+    public async Task Cancelling_a_paused_broadcast_with_a_long_queue_takes_out_a_bounded_part_and_the_next_run_the_rest()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: new FakeTemplates());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var broadcastId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo cola larga", "promo_cola_larga", WhatsAppAttentionJourney.NewPhone());
+        await DispatchAsync(host);
+        // La cancelación saca a lo sumo sus tandas (KAN-54); el resto queda para la vuelta de las difusiones.
+        const int Left = 101;
+        var atCancel = WhatsAppBroadcastService.CancelWithdrawBatches * WhatsAppBroadcastDispatchService.BatchSize;
+        await CloneQueuedAsync(tenantId, broadcastId, atCancel + Left - 1);
+        Assert.Equal(atCancel + Left, await QueuedCountAsync(host, tenantId, broadcastId));
+        await PauseAsync(host, tenantId, broadcastId);
+
+        var version = (await DetailAsync(owner, broadcastId)).GetProperty("broadcast").GetProperty("version").GetUInt32();
+        using (var cancelled = await owner.PostAsJsonAsync($"/api/organization/whatsapp/broadcasts/{broadcastId}/cancel", new { version }, Ct))
+            Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        Assert.Equal(Left, await QueuedCountAsync(host, tenantId, broadcastId));
+
+        // Con el número sano y sin pausadas, la vuelta igual mira la cancelada con cola y la saca.
+        await DispatchAsync(host);
+        Assert.Equal(0, await QueuedCountAsync(host, tenantId, broadcastId));
+        Assert.Equal("Cancelled", Status(await DetailAsync(owner, broadcastId)));
+    }
+
     private static async Task<Guid> StageDueBroadcastAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient anonymous,
         string templateName, string metaName, params string[] phones)
     {
@@ -590,6 +726,87 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         var senders = scope.ServiceProvider.GetServices<IChannelSender>().Where(sender => sender.Key == "whatsapp").ToArray();
         var processor = scope.ServiceProvider.GetRequiredService<OutboxDeliveryProcessor>();
         for (var processed = 0; processed < 500 && await processor.ProcessOnceAsync(senders, Ct) > 0; processed++) { }
+    }
+
+    /// <summary>Pausa la difusión sin sacar su cola, como la deja el envío hasta la vuelta siguiente.</summary>
+    private static async Task PauseAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid broadcastId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var entered = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var broadcast = await services.GetRequiredService<IWhatsAppBroadcastRepository>().GetForUpdateAsync(broadcastId, null, ct);
+            broadcast!.Pause(null, WhatsAppBroadcastPauseReason.ChannelReconnectRequired, nowUtc);
+            services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                AuditActorKind.System, Guid.Empty, tenantId, "WhatsApp broadcast pause fixture", nowUtc));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    /// <summary>Los mensajes de la difusión que siguen en la cola, por salir.</summary>
+    private static async Task<int> QueuedCountAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid broadcastId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await (from recipient in db.Set<WhatsAppBroadcastRecipient>().AsNoTracking().Where(value => value.BroadcastId == broadcastId)
+                      join message in db.OutboxMessages.AsNoTracking() on recipient.OutboxMessageId equals (Guid?)message.Id
+                      where (message.Status == OutboxStatus.Pending || message.Status == OutboxStatus.Failed) && message.NextAttemptAtUtc != null
+                      select message.Id).CountAsync(Ct);
+    }
+
+    /// <summary>
+    /// Copia en la cola el mensaje del único destinatario de la difusión, cada copia con un destinatario propio, como si la
+    /// difusión hubiera encolado <paramref name="copies"/> mensajes más.
+    /// </summary>
+    private async Task CloneQueuedAsync(Guid tenantId, Guid broadcastId, int copies)
+    {
+        await using var runtime = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, tenantId, Ct);
+        await using var command = new NpgsqlCommand("""
+            WITH source_recipient AS (
+                SELECT * FROM tenant."WhatsAppBroadcastRecipients" WHERE "BroadcastId" = @broadcast AND "OutboxMessageId" IS NOT NULL
+            ), source_message AS (
+                SELECT message.* FROM platform."OutboxMessages" message JOIN source_recipient recipient ON message."Id" = recipient."OutboxMessageId"
+            ), copies AS MATERIALIZED (
+                SELECT gen_random_uuid() AS "MessageId", gen_random_uuid() AS "RecipientId", gen_random_uuid() AS "CustomerId"
+                FROM generate_series(1, @copies)
+            ), messages AS (
+                INSERT INTO platform."OutboxMessages" ("Id", "Attempts", "Channel", "CreatedAtUtc", "DiscardAfterUtc", "EncryptedPayload",
+                    "LastErrorCode", "LeaseExpiresAtUtc", "LeaseId", "NextAttemptAtUtc", "OrderingKey", "Priority", "ProviderMessageId",
+                    "SentAtUtc", "Status", "TenantId", "UserId")
+                SELECT copies."MessageId", message."Attempts", message."Channel", message."CreatedAtUtc", message."DiscardAfterUtc",
+                    message."EncryptedPayload", message."LastErrorCode", message."LeaseExpiresAtUtc", message."LeaseId", message."NextAttemptAtUtc",
+                    message."OrderingKey", message."Priority", message."ProviderMessageId", message."SentAtUtc", message."Status",
+                    message."TenantId", message."UserId"
+                FROM copies CROSS JOIN source_message message
+            )
+            INSERT INTO tenant."WhatsAppBroadcastRecipients" ("TenantId", "Id", "BroadcastId", "ChangedAtUtc", "CustomerId", "FailureReason",
+                "OutboxMessageId", "SentAtUtc", "Status", "WaId")
+            SELECT recipient."TenantId", copies."RecipientId", recipient."BroadcastId", recipient."ChangedAtUtc", copies."CustomerId",
+                recipient."FailureReason", copies."MessageId", recipient."SentAtUtc", recipient."Status", recipient."WaId"
+            FROM copies CROSS JOIN source_recipient recipient;
+            """, runtime);
+        command.Parameters.AddWithValue("broadcast", broadcastId);
+        command.Parameters.AddWithValue("copies", copies);
+        Assert.Equal(copies, await command.ExecuteNonQueryAsync(Ct));
+    }
+
+    private static async Task<HttpResponseMessage> ResumeAsync(HttpClient owner, Guid broadcastId)
+    {
+        var version = (await DetailAsync(owner, broadcastId)).GetProperty("broadcast").GetProperty("version").GetUInt32();
+        return await WhatsAppAttentionJourney.PostAsync(owner, $"/api/organization/whatsapp/broadcasts/{broadcastId}/resume", new { version }, Ct);
+    }
+
+    /// <summary>«Reanudar» en el detalle y en la lista, que tienen que decir lo mismo.</summary>
+    private static async Task<bool> CanResumeAsync(HttpClient owner, Guid broadcastId)
+    {
+        var detail = (await DetailAsync(owner, broadcastId)).GetProperty("broadcast").GetProperty("pause").GetProperty("canResume").GetBoolean();
+        var listed = (await JsonAsync(owner.GetAsync("/api/organization/whatsapp/broadcasts", Ct))).GetProperty("broadcasts").GetProperty("items")
+            .EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == broadcastId).GetProperty("pause").GetProperty("canResume").GetBoolean();
+        Assert.Equal(detail, listed);
+        return detail;
     }
 
     private static string? Status(JsonElement detail) => detail.GetProperty("broadcast").GetProperty("status").GetString();
@@ -729,6 +946,27 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage response)
     {
         using (response) return await WhatsAppAttentionJourney.JsonAsync(response, Ct);
+    }
+
+    /// <summary>Las plantillas de siempre, con un tope de Meta que falla en las próximas consultas que se le encolan.</summary>
+    private sealed class FlakyLimitTemplates(FakeTemplates inner) : IWhatsAppTemplateClient
+    {
+        internal FakeTemplates Inner => inner;
+        internal ConcurrentQueue<Error> NextLimitFailures { get; } = new();
+
+        public Task<Result<WhatsAppMetaTemplate>> CreateAsync(string wabaId, string token, WhatsAppTemplateSubmission submission, CancellationToken ct) =>
+            inner.CreateAsync(wabaId, token, submission, ct);
+
+        public Task<Result> DeleteAsync(string wabaId, string token, string metaName, CancellationToken ct) =>
+            inner.DeleteAsync(wabaId, token, metaName, ct);
+
+        public Task<Result<IReadOnlyList<WhatsAppMetaTemplate>>> ListAsync(string wabaId, string token, CancellationToken ct) =>
+            inner.ListAsync(wabaId, token, ct);
+
+        public Task<Result<int?>> GetMessagingLimitAsync(string phoneNumberId, string token, CancellationToken ct) =>
+            NextLimitFailures.TryDequeue(out var failure)
+                ? Task.FromResult(Result.Failure<int?>(failure))
+                : inner.GetMessagingLimitAsync(phoneNumberId, token, ct);
     }
 
     /// <summary>La Cloud API de Meta: anota a quién le llegó cada plantilla y la acepta.</summary>
