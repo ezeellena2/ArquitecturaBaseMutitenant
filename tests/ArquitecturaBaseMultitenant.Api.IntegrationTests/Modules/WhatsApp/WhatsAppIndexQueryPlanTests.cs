@@ -425,8 +425,9 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
             var messages = await conversations.ListMessagesAsync(null, untakenChatId,
                 new WhatsAppConversationListRequest { Page = 1, PageSize = 20 }, Ct);
             Assert.Single(messages.Items);
-            threadMessageReads = capture.TakeSelects("PlatformWhatsAppChatMessages");
-            acceptedMessageJoins = capture.TakeSelects("WhatsAppMessages");
+            var threadSelects = capture.TakeAllSelects();
+            threadMessageReads = [.. threadSelects.Where(query => query.Sql.Contains("PlatformWhatsAppChatMessages", StringComparison.Ordinal))];
+            acceptedMessageJoins = [.. threadSelects.Where(query => query.Sql.Contains("\"WhatsAppMessages\"", StringComparison.Ordinal))];
         }
 
         Assert.Empty(acceptedMessageJoins);
@@ -712,6 +713,17 @@ public sealed class WhatsAppIndexQueryPlanTests(ITestOutputHelper output)
                 List<CapturedSql> selects = [.. _commands.Where(cmd =>
                     cmd.Sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
                     && cmd.Sql.Contains(tableName, StringComparison.Ordinal))];
+                _commands.Clear();
+                return selects;
+            }
+        }
+
+        /// <summary>Todos los SELECT capturados desde el último vaciado, para filtrarlos por varias tablas sin perder ninguno.</summary>
+        public List<CapturedSql> TakeAllSelects()
+        {
+            lock (_gate)
+            {
+                List<CapturedSql> selects = [.. _commands.Where(cmd => cmd.Sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))];
                 _commands.Clear();
                 return selects;
             }

@@ -39,14 +39,17 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
             var failureReason = chatStatus == WhatsAppChatMessageStatus.Failed ? replayedFailure ?? WhatsAppSendFailures.Rejected : null;
             platformChat.ConsolidateOutbox(chatStatus, receipt.ProviderMessageId, failureReason);
         }
-        if (message.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read
+        if (message.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read or WhatsAppMessageStatus.Failed
             && await channels.GetActiveAsync(receipt.ProviderScope, cancellationToken) is { OrganizationId: not null } channel)
         {
             var eventType = WhatsAppDeliveryStatusPolicy.ToQueuedEventType(message.Status);
             if (!await messages.ExistsDeliveryEventAsync(messageId, eventType, cancellationToken))
             {
-                messages.Add(WhatsAppMessage.DeliveryStatus(receipt.ProviderScope, receipt.ProviderMessageId, messageId, channel.Id,
-                    message.Status, message.OccurredAtUtc, acceptedAtUtc));
+                messages.Add(message.Status == WhatsAppMessageStatus.Failed
+                    ? WhatsAppMessage.DeliveryFailure(receipt.ProviderScope, receipt.ProviderMessageId, messageId, channel.Id,
+                        replayedFailure ?? WhatsAppSendFailures.Rejected, message.OccurredAtUtc, acceptedAtUtc)
+                    : WhatsAppMessage.DeliveryStatus(receipt.ProviderScope, receipt.ProviderMessageId, messageId, channel.Id,
+                        message.Status, message.OccurredAtUtc, acceptedAtUtc));
                 afterCommit.Add(_ => { signal.Notify(); return Task.CompletedTask; });
             }
         }
