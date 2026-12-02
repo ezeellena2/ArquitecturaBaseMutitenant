@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -148,6 +149,62 @@ public sealed class WhatsAppAttentionParityTests(ApiFactory factory) : IClassFix
         Assert.Contains(env.SecondaryAttendantTargetId, ids);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Pass_to_lists_only_active_accounts_that_can_attend_and_a_suspended_account_is_rejected(bool platform)
+    {
+        await using var env = await ScopeEnvironment.StartAsync(factory, platform, Ct);
+        var (suspendedTargetId, suspendedUserId) = await env.AddAttendantAsync(factory, Ct);
+        // Un equipo con quien atiende, quien no tiene el permiso de la bandeja y quien después queda suspendido en toda la plataforma.
+        Guid[] members = [env.SecondaryAttendantTargetId, env.NonAttendantTargetId, suspendedTargetId];
+        var name = "Pasar a " + Guid.NewGuid().ToString("N")[..6];
+        var teamBody = platform ? (object)new { name, memberIds = members } : new { name, inbox = "Customers", memberIds = members };
+        using var createdTeam = await WhatsAppAttentionJourney.PostAsync(env.Primary, env.TeamsBase, teamBody, Ct);
+        Assert.Equal(HttpStatusCode.Created, createdTeam.StatusCode);
+        var teamId = Id(await JsonAsync(createdTeam));
+        await SuspendAsync(env, suspendedUserId);
+
+        var senderPhone = WhatsAppAttentionJourney.NewPhone();
+        await env.ReceiveAsync(senderPhone, "¿Quién me atiende?");
+        var chatId = Id(Row(await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations", Ct)), senderPhone));
+        using (var toTeam = await WhatsAppAttentionJourney.PostAsync(env.Primary, $"{env.ConversationsBase}/conversations/{chatId}/transfer",
+            new { teamId, version = await ConversationVersionAsync(env.Primary, env.ConversationsBase, chatId) }, Ct))
+            Assert.Equal(HttpStatusCode.OK, toTeam.StatusCode);
+
+        // «Pasar a» ofrece solo a quien el pase acepta (KAN-86).
+        var people = (await JsonAsync(await env.Primary.GetAsync(
+            $"{env.ConversationsBase}/conversations/{chatId}/transfer-options/people?pageSize=50", Ct)))
+            .GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ToArray();
+        Assert.Equal([env.SecondaryAttendantTargetId], people);
+
+        // Elegir igual a la cuenta suspendida (una pantalla vieja) es el 400 de siempre en memberId, y el chat no cambia.
+        using (var rejected = await WhatsAppAttentionJourney.PostAsync(env.Primary, $"{env.ConversationsBase}/conversations/{chatId}/transfer",
+            new { memberId = suspendedTargetId, version = await ConversationVersionAsync(env.Primary, env.ConversationsBase, chatId) }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            Assert.True((await WhatsAppAttentionJourney.JsonAsync(rejected, Ct)).GetProperty("errors").TryGetProperty("memberId", out _));
+        }
+        var after = (await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations/{chatId}", Ct)))
+            .GetProperty("conversation");
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("assignee").ValueKind);
+    }
+
+    /// <summary>Suspende la cuenta en toda la plataforma, como Plataforma, sin tocar su membresía ni sus roles.</summary>
+    private async Task SuspendAsync(ScopeEnvironment env, Guid userId)
+    {
+        await using (var owner = new NpgsqlConnection(factory.AdminConnectionString))
+        {
+            await owner.OpenAsync(Ct);
+            await using var suspend = new NpgsqlCommand("""
+                UPDATE identity."AspNetUsers" SET "Status" = 'Suspended' WHERE "Id" = @user_id
+                """, owner);
+            suspend.Parameters.AddWithValue("user_id", userId);
+            Assert.Equal(1, await suspend.ExecuteNonQueryAsync(Ct));
+        }
+        await CacheGenerations.AdvanceAsync(env.Host.Services, Ct, CacheTags.Account(userId));
+    }
+
     [Fact]
     public async Task Platform_transfer_waits_for_an_operator_permission_change_in_progress_and_rejects_when_attend_is_removed()
     {
@@ -270,6 +327,191 @@ public sealed class WhatsAppAttentionParityTests(ApiFactory factory) : IClassFix
         var after = (await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations/{chatId}", Ct)))
             .GetProperty("conversation");
         Assert.Equal(JsonValueKind.Null, after.GetProperty("assignee").ValueKind);
+    }
+
+    /// <summary>
+    /// KAN-61: un equipo de Plataforma admite solo operadores activos, como la organización admite solo miembros activos. Lo
+    /// que se muestra y lo que se valida es lo mismo: quien deja de estar activo sale de la ficha del equipo, y el equipo se
+    /// guarda con lo que muestra la pantalla sin tener que sacarlo a mano.
+    /// </summary>
+    [Fact]
+    public async Task Platform_teams_accept_only_active_operators_and_hide_the_ones_that_stop_being_active()
+    {
+        await using var env = await ScopeEnvironment.StartAsync(factory, platform: true, Ct);
+        using var manager = WhatsAppAttentionJourney.Client(env.Host);
+        var managerAccount = await AccountJourney.RegisterAsync(env.Host, manager, Ct);
+        await PlatformOperators.GrantAsync(env.Host.Services, managerAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+
+        // 1. Operador invitado pendiente (aún no aceptó).
+        using var invitedResp = await PlatformJourney.PostAsync(manager, "/api/platform/operators/invitations",
+            new { email = $"pendiente-{Guid.NewGuid():N}@example.test", permissions = new[] { PlatformPermissions.WhatsApp.Attend } }, Ct);
+        Assert.Equal(HttpStatusCode.Created, invitedResp.StatusCode);
+        var invitedId = Id(await JsonAsync(invitedResp));
+
+        // 2. Un operador que integra un equipo y después lo suspenden.
+        using var suspendedClient = WhatsAppAttentionJourney.Client(env.Host);
+        var suspendedAccount = await AccountJourney.RegisterAsync(env.Host, suspendedClient, Ct);
+        await PlatformOperators.GrantAsync(env.Host.Services, suspendedAccount.UserId, [PlatformPermissions.WhatsApp.Attend], Ct);
+        var members = new[] { env.SecondaryAttendantTargetId, suspendedAccount.UserId };
+        using var validTeam = await WhatsAppAttentionJourney.PostAsync(env.Primary, env.TeamsBase,
+            new { name = "Mesa válida " + Guid.NewGuid().ToString("N")[..6], memberIds = members }, Ct);
+        Assert.Equal(HttpStatusCode.Created, validTeam.StatusCode);
+        var teamId = Id(await JsonAsync(validTeam));
+        using (var suspended = await PlatformJourney.PostAsync(manager, $"/api/platform/accounts/{suspendedAccount.UserId:D}/suspend",
+            new { reason = "Suspendido para prueba" }, Ct))
+            Assert.Equal(HttpStatusCode.NoContent, suspended.StatusCode);
+
+        // 3. Operador con baja programada.
+        using var deletionClient = WhatsAppAttentionJourney.Client(env.Host);
+        var deletionAccount = await AccountJourney.RegisterAsync(env.Host, deletionClient, Ct);
+        await PlatformOperators.GrantAsync(env.Host.Services, deletionAccount.UserId, [PlatformPermissions.WhatsApp.Attend], Ct);
+        using (var deletion = await PlatformJourney.PostAsync(manager, $"/api/platform/accounts/{deletionAccount.UserId:D}/deletion",
+            new { reason = "Baja legal" }, Ct))
+            Assert.Equal(HttpStatusCode.NoContent, deletion.StatusCode);
+
+        // La ficha ya no muestra al suspendido, y el equipo se guarda con lo que muestra, como lo manda la pantalla.
+        var detail = await JsonAsync(await env.Primary.GetAsync($"{env.TeamsBase}/{teamId}", Ct));
+        Guid[] shown = [.. detail.GetProperty("members").EnumerateArray().Select(Id)];
+        Assert.Equal(new[] { env.SecondaryAttendantTargetId }, shown);
+        var detailVersion = detail.GetProperty("version").GetUInt32();
+        using var renamed = await env.Primary.PutAsJsonAsync($"{env.TeamsBase}/{teamId}",
+            new { name = "Mesa renombrada " + Guid.NewGuid().ToString("N")[..6], memberIds = shown, version = detailVersion }, Ct);
+        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        var teamVersion = (await JsonAsync(await env.Primary.GetAsync($"{env.TeamsBase}/{teamId}", Ct))).GetProperty("version").GetUInt32();
+
+        foreach (var invalidOperatorId in new[] { invitedId, suspendedAccount.UserId, deletionAccount.UserId })
+        {
+            using var createRejected = await WhatsAppAttentionJourney.PostAsync(env.Primary, env.TeamsBase,
+                new { name = "Mesa inválida " + Guid.NewGuid().ToString("N")[..6], memberIds = new[] { invalidOperatorId } }, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, createRejected.StatusCode);
+            Assert.True((await WhatsAppAttentionJourney.JsonAsync(createRejected, Ct)).GetProperty("errors").TryGetProperty("memberIds", out _));
+
+            using var updateRejected = await env.Primary.PutAsJsonAsync($"{env.TeamsBase}/{teamId}",
+                new { name = "Mesa editada", memberIds = new[] { invalidOperatorId }, version = teamVersion }, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, updateRejected.StatusCode);
+            Assert.True((await WhatsAppAttentionJourney.JsonAsync(updateRejected, Ct)).GetProperty("errors").TryGetProperty("memberIds", out _));
+        }
+    }
+
+    [Fact]
+    public async Task Removing_attend_permission_or_removing_operator_releases_taken_platform_chats_keeping_team()
+    {
+        await using var env = await ScopeEnvironment.StartAsync(factory, platform: true, Ct);
+        using var manager = WhatsAppAttentionJourney.Client(env.Host);
+        var managerAccount = await AccountJourney.RegisterAsync(env.Host, manager, Ct);
+        await PlatformOperators.GrantAsync(env.Host.Services, managerAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+
+        using var teamResp = await WhatsAppAttentionJourney.PostAsync(env.Primary, env.TeamsBase,
+            new { name = "Mesa soporte " + Guid.NewGuid().ToString("N")[..6], memberIds = new[] { env.SecondaryAttendantTargetId } }, Ct);
+        Assert.Equal(HttpStatusCode.Created, teamResp.StatusCode);
+        var teamId = Id(await JsonAsync(teamResp));
+
+        // 1. Quitar platform.whatsapp.attend libera la consulta tomada conservando el equipo.
+        var sender1 = WhatsAppAttentionJourney.NewPhone();
+        await env.ReceiveAsync(sender1, "Consulta uno");
+        var chat1 = Row(await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations", Ct)), sender1);
+        var chat1Id = Id(chat1);
+        using (var toTeam = await WhatsAppAttentionJourney.PostAsync(env.Primary,
+            $"{env.ConversationsBase}/conversations/{chat1Id}/transfer",
+            new { teamId, version = chat1.GetProperty("version").GetUInt32() }, Ct))
+            Assert.Equal(HttpStatusCode.OK, toTeam.StatusCode);
+        using (var take1 = await env.SecondaryAttendant.PostAsync($"{env.ConversationsBase}/conversations/{chat1Id}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, take1.StatusCode);
+        using (var reply1 = await WhatsAppAttentionJourney.PostAsync(env.SecondaryAttendant,
+            $"{env.ConversationsBase}/conversations/{chat1Id}/messages", new { text = "Te respondo" }, Ct))
+            Assert.Equal(HttpStatusCode.Created, reply1.StatusCode);
+
+        var op1Version = (await JsonAsync(await manager.GetAsync($"/api/platform/accounts/{env.SecondaryAttendantTargetId:D}", Ct)))
+            .GetProperty("operatorVersion").GetUInt32();
+        using (var change = await SendWithKeyAsync(manager, HttpMethod.Put,
+            $"/api/platform/accounts/{env.SecondaryAttendantTargetId:D}/operator",
+            new { version = op1Version, reason = "Ya no atiende consultas", permissions = new[] { PlatformPermissions.WhatsApp.Manage } }))
+            Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+
+        var released1 = (await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations/{chat1Id}", Ct)))
+            .GetProperty("conversation");
+        Assert.Equal(JsonValueKind.Null, released1.GetProperty("assignee").ValueKind);
+        Assert.Equal(teamId, released1.GetProperty("team").GetProperty("id").GetGuid());
+
+        await env.ReceiveAsync(sender1, "Sigo esperando");
+        Assert.NotNull(await PlatformWaitingSinceAsync(env.Host, chat1Id));
+        using (var retake1 = await env.Primary.PostAsync($"{env.ConversationsBase}/conversations/{chat1Id}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, retake1.StatusCode);
+
+        // 2. Dar de baja al operador también libera sus consultas tomadas.
+        using var op2Client = WhatsAppAttentionJourney.Client(env.Host);
+        var op2Account = await AccountJourney.RegisterAsync(env.Host, op2Client, Ct);
+        await PlatformOperators.GrantAsync(env.Host.Services, op2Account.UserId, [PlatformPermissions.WhatsApp.Attend], Ct);
+        await AccountJourney.AuthorizeAsync(op2Client, "platform", Ct);
+
+        var sender2 = WhatsAppAttentionJourney.NewPhone();
+        await env.ReceiveAsync(sender2, "Consulta dos");
+        var chat2Id = Id(Row(await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations", Ct)), sender2));
+        using (var take2 = await op2Client.PostAsync($"{env.ConversationsBase}/conversations/{chat2Id}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, take2.StatusCode);
+
+        var op2Version = (await JsonAsync(await manager.GetAsync($"/api/platform/accounts/{op2Account.UserId:D}", Ct)))
+            .GetProperty("operatorVersion").GetUInt32();
+        using (var removed = await SendWithKeyAsync(manager, HttpMethod.Delete,
+            $"/api/platform/accounts/{op2Account.UserId:D}/operator",
+            new { version = op2Version, reason = "Fin de acceso operador" }))
+            Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+
+        var released2 = (await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations/{chat2Id}", Ct)))
+            .GetProperty("conversation");
+        Assert.Equal(JsonValueKind.Null, released2.GetProperty("assignee").ValueKind);
+        Assert.NotNull(await PlatformWaitingSinceAsync(env.Host, chat2Id));
+        using (var retake2 = await env.Primary.PostAsync($"{env.ConversationsBase}/conversations/{chat2Id}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, retake2.StatusCode);
+    }
+
+    [Fact]
+    public async Task Suspending_a_platform_operator_releases_taken_platform_chats()
+    {
+        await using var env = await ScopeEnvironment.StartAsync(factory, platform: true, Ct);
+        using var manager = WhatsAppAttentionJourney.Client(env.Host);
+        var managerAccount = await AccountJourney.RegisterAsync(env.Host, manager, Ct);
+        await PlatformOperators.GrantAsync(env.Host.Services, managerAccount.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(manager, "platform", Ct);
+
+        var sender = WhatsAppAttentionJourney.NewPhone();
+        await env.ReceiveAsync(sender, "Consulta de operador suspendido");
+        var chatId = Id(Row(await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations", Ct)), sender));
+        using (var take = await env.SecondaryAttendant.PostAsync($"{env.ConversationsBase}/conversations/{chatId}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, take.StatusCode);
+        using (var reply = await WhatsAppAttentionJourney.PostAsync(env.SecondaryAttendant,
+            $"{env.ConversationsBase}/conversations/{chatId}/messages", new { text = "Respondida" }, Ct))
+            Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+
+        using (var suspended = await PlatformJourney.PostAsync(manager,
+            $"/api/platform/accounts/{env.SecondaryAttendantTargetId:D}/suspend",
+            new { reason = "Suspensión temporal" }, Ct))
+            Assert.Equal(HttpStatusCode.NoContent, suspended.StatusCode);
+
+        var released = (await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations/{chatId}", Ct)))
+            .GetProperty("conversation");
+        Assert.Equal(JsonValueKind.Null, released.GetProperty("assignee").ValueKind);
+
+        await env.ReceiveAsync(sender, "Nuevo mensaje tras suspender");
+        Assert.NotNull(await PlatformWaitingSinceAsync(env.Host, chatId));
+        using (var retake = await env.Primary.PostAsync($"{env.ConversationsBase}/conversations/{chatId}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, retake.StatusCode);
+    }
+
+    private static async Task<DateTime?> PlatformWaitingSinceAsync(WebApplicationFactory<Program> host, Guid chatId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<PlatformWhatsAppChat>()
+            .AsNoTracking().SingleAsync(chat => chat.Id == chatId, Ct)).WaitingSinceUtc;
+    }
+
+    private static Task<HttpResponseMessage> SendWithKeyAsync(HttpClient client, HttpMethod method, string path, object body)
+    {
+        var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        return client.SendAsync(request, Ct);
     }
 
     private static async Task<bool> TeamExistsAsync(ScopeEnvironment env, string name) =>
@@ -400,6 +642,21 @@ public sealed class WhatsAppAttentionParityTests(ApiFactory factory) : IClassFix
 
         public Task ReceiveAsync(string from, string text) =>
             WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, from, text, Ct);
+
+        /// <summary>Otra persona que puede atender: el id que se elige y su cuenta.</summary>
+        public async Task<(Guid TargetId, Guid UserId)> AddAttendantAsync(ApiFactory factory, CancellationToken ct)
+        {
+            if (!platform)
+            {
+                var (client, memberId, userId) = await MemberWithPermissionsAsync(factory, host, tenantId!.Value, ct, Permissions.WhatsApp.Customers);
+                client.Dispose();
+                return (memberId, userId);
+            }
+            using var operatorClient = WhatsAppAttentionJourney.Client(host);
+            var account = await AccountJourney.RegisterAsync(host, operatorClient, ct);
+            await PlatformOperators.GrantAsync(host.Services, account.UserId, [PlatformPermissions.WhatsApp.Attend], ct);
+            return (account.UserId, account.UserId);
+        }
 
         public async Task SeedOverOneHundredTeamsWithLastMemberAsync(int count, CancellationToken ct)
         {

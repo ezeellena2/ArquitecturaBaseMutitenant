@@ -20,10 +20,29 @@ public sealed class WhatsAppFailureTextTests
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.MarketingLimit));
             Assert.Equal("No se pudo mandar por un motivo que no conocemos.", WhatsAppConversationResponseBuilder.FailureText("Http.Unexpected"));
             Assert.Null(WhatsAppConversationResponseBuilder.FailureText(null));
+            // Una tanda de difusión que no salió guarda el código de su error y muestra su texto (KAN-45).
+            Assert.Equal("Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+                WhatsAppConversationResponseBuilder.FailureText(WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             Assert.Equal("WhatsApp couldn't deliver it to that number.", WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.Undeliverable"));
             Assert.Equal("WhatsApp held back this promotion because of its marketing message limit per person. Try again later.",
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.MarketingLimit));
+        }
+        finally { CultureInfo.CurrentUICulture = previous; }
+    }
+
+    [Fact]
+    public void A_failure_reported_after_whatsapp_accepted_the_message_says_so_in_both_languages()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es-AR");
+            Assert.Equal("WhatsApp aceptó el mensaje, pero después avisó que no lo pudo entregar por una falla temporal. Probá de nuevo en un rato.",
+                WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.FailedAfterAccepted"));
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("WhatsApp accepted the message, but later reported that it couldn't deliver it because of a temporary failure. Try again in a while.",
+                WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.FailedAfterAccepted"));
         }
         finally { CultureInfo.CurrentUICulture = previous; }
     }
@@ -36,7 +55,7 @@ public sealed class WhatsAppFailureTextTests
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("es-AR");
             var other = WhatsAppConversationResponseBuilder.FailureText("Http.Unexpected");
-            // Los diez motivos (ADR 0066 §3), cada uno con su texto y sin repetirse.
+            // Cada motivo (ADR 0066 §3), con su texto y sin repetirse.
             var texts = WhatsAppSendFailures.All.Select(WhatsAppConversationResponseBuilder.FailureText).ToArray();
             Assert.All(texts, text => Assert.NotEqual(other, text));
             Assert.Equal(texts.Length, texts.Distinct(StringComparer.Ordinal).Count());

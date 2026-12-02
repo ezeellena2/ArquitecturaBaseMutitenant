@@ -14,6 +14,7 @@
   - un mapa de valores por identidad (`IReadOnlyDictionary<Guid, JsonElement?>`, como los valores de los campos de una opción, E13) limpia cada texto con `NormalizedJsonValuesJsonConverter`: uno que queda vacío pasa a `""` (un texto vacío, que «Obligatorio» no acepta) y un sí/no o un `null` quedan como vinieron. Las celdas de un archivo que se importa se limpian igual, con `TextNormalizer.Clean`.
   
   Excepción: una propiedad marcada `[RawText]` (tokens, códigos, contenido que se firma).
+- **Lo que escribe el modelo en una propuesta del asistente** (`propose_action` y `read_action`) entra por otro borde y se limpia igual, en `AssistantActionTools`: el destino con `TextNormalizer.Clean` y cada valor, a cualquier profundidad, con `TextNormalizer.CleanJson`, donde un texto que queda vacío pasa a `""` (KAN-177). Así la fuente valida lo mismo que después recibe la ruta que guarda.
 - **Nivel 2, por tipo**, con constantes en `Domain/Common/TextLimits.cs`:
 
   | Tipo | Regla de validación | Largo | Espacios internos |
@@ -39,7 +40,7 @@
 - `Application/Common/Text/TextNormalizer.cs` y `Api/Json/NormalizedStringJsonConverter.cs` (E1).
 
 ## Lo verifica
-- `TextLimitsTests` (E1) · `NestedInputJsonTests` (E12): los `*HttpInput`, las listas de textos y, desde la E13, los valores de los campos de una opción limpian sus textos como el pedido · `FormCatalogSpreadsheetTests` (E13): las celdas de un archivo
+- `TextLimitsTests` (E1) · `NestedInputJsonTests` (E12): los `*HttpInput`, las listas de textos y, desde la E13, los valores de los campos de una opción limpian sus textos como el pedido · `FormCatalogSpreadsheetTests` (E13): las celdas de un archivo · `AssistantActionCatalogTests` y `TextNormalizerTests` (KAN-177): una propuesta del asistente llega limpia a su fuente
 
 ## Detalle
 [backend.md §20](../architecture/backend.md#20-reglas-de-datos-que-se-aplican-solas)

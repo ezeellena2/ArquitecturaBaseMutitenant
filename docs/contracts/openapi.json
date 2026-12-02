@@ -321,7 +321,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Template.NotApproved; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
+            "description": "Conflict; WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -354,6 +354,36 @@
                       "errors": {
                         "templateId": [
                           "Meta has not approved that template yet."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Broadcast.TemplateWithoutUnsubscribe.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+                      "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "templateId": [
+                          "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Broadcast.TemplateWithoutUnsubscribe.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template.",
+                      "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "templateId": [
+                          "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template."
                         ]
                       }
                     }
@@ -504,6 +534,13 @@
             "field": "templateId",
             "es": "Meta todavía no aprobó esa plantilla.",
             "en": "Meta has not approved that template yet."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+            "field": "templateId",
+            "es": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+            "en": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template."
           },
           {
             "status": 409,
@@ -1244,7 +1281,7 @@
             }
           },
           "409": {
-            "description": "WhatsApp.Template.NotApproved; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
+            "description": "WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1277,6 +1314,36 @@
                       "errors": {
                         "templateId": [
                           "Meta has not approved that template yet."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Broadcast.TemplateWithoutUnsubscribe.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+                      "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "templateId": [
+                          "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing."
+                        ]
+                      }
+                    }
+                  },
+                  "WhatsApp.Broadcast.TemplateWithoutUnsubscribe.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template.",
+                      "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "templateId": [
+                          "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template."
                         ]
                       }
                     }
@@ -1407,6 +1474,13 @@
             "field": "templateId",
             "es": "Meta todavía no aprobó esa plantilla.",
             "en": "Meta has not approved that template yet."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+            "field": "templateId",
+            "es": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+            "en": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template."
           },
           {
             "status": 409,
@@ -1815,7 +1889,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Broadcast.NotPaused; WhatsApp.Template.NotApproved; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
+            "description": "Conflict; WhatsApp.Broadcast.NotPaused; WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1859,6 +1933,26 @@
                       "status": 409,
                       "detail": "Meta has not approved that template yet.",
                       "code": "WhatsApp.Template.NotApproved",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Broadcast.TemplateWithoutUnsubscribe.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+                      "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Broadcast.TemplateWithoutUnsubscribe.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template.",
+                      "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
                       "traceId": "example-trace-id"
                     }
                   },
@@ -2015,6 +2109,13 @@
             "field": null,
             "es": "Meta todavía no aprobó esa plantilla.",
             "en": "Meta has not approved that template yet."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Broadcast.TemplateWithoutUnsubscribe",
+            "field": null,
+            "es": "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
+            "en": "That template can't be used for broadcasts: Meta moved it to Marketing and it has no \"Stop promotions\" button. Create a Marketing template."
           },
           {
             "status": 409,
@@ -103108,7 +103209,7 @@
             ]
           }
         },
-        "description": "Una fila del listado. int? FormCatalogRow.OptionsCount: en uno a mano, todas sus opciones; en uno de miembros, los que cumplen los\nfiltros; en uno de contactos o que no se puede usar, `null`."
+        "description": "Una fila del listado. int? FormCatalogRow.OptionsCount: en uno a mano, todas sus opciones, también las dadas de baja, aunque no se\npueda usar; en uno de miembros o de contactos, `null`: el listado no los cuenta."
       },
       "FormCatalogSample": {
         "required": [
@@ -112203,7 +112304,7 @@
               "null",
               "string"
             ],
-            "description": "El texto del motivo de «No se pudo enviar», en la cultura pedida. El código guardado es uno de: WhatsApp.Send.NotAllowed, WhatsApp.Send.WindowClosed, WhatsApp.Send.Undeliverable, WhatsApp.Send.RateLimited, WhatsApp.Send.MarketingLimit, WhatsApp.Send.TokenInvalid, WhatsApp.Send.PermissionMissing, WhatsApp.Send.Unavailable, WhatsApp.Send.Rejected, WhatsApp.Send.ReadOnly, WhatsApp.Send.PaymentRequired."
+            "description": "El texto del motivo de «No se pudo enviar», en la cultura pedida. El código guardado es uno de: WhatsApp.Send.NotAllowed, WhatsApp.Send.WindowClosed, WhatsApp.Send.Undeliverable, WhatsApp.Send.RateLimited, WhatsApp.Send.MarketingLimit, WhatsApp.Send.TokenInvalid, WhatsApp.Send.PermissionMissing, WhatsApp.Send.Unavailable, WhatsApp.Send.Rejected, WhatsApp.Send.ReadOnly, WhatsApp.Send.PaymentRequired, WhatsApp.Send.FailedAfterAccepted."
           },
           "createdAtUtc": {
             "type": "string",

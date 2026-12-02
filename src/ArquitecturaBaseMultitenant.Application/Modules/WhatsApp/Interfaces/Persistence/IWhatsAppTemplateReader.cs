@@ -14,9 +14,12 @@ public interface IWhatsAppTemplateReader
     Task<PagedResult<WhatsAppTemplateRow>> ListAsync(bool platform, WhatsAppTemplateListRequest request, CancellationToken ct);
     Task<int> CountAsync(bool platform, WhatsAppTemplateStatus? status, CancellationToken ct);
     Task<WhatsAppTemplateRow?> FindAsync(bool platform, Guid id, CancellationToken ct);
-    /// <summary>Las aprobadas de esas categorías: en esa cuenta de WhatsApp o, sin cuenta, aprobadas en todas las del dueño.</summary>
+    /// <summary>
+    /// Las aprobadas de esas categorías: en esa cuenta de WhatsApp o, sin cuenta, aprobadas en todas las del dueño. Con
+    /// <paramref name="unsubscribeButtonRequired"/>, solo las que se crearon con «No recibir más» (las de una difusión, KAN-45).
+    /// </summary>
     Task<PagedResult<WhatsAppTemplateRow>> ListApprovedAsync(bool platform, string? wabaId, IReadOnlyCollection<WhatsAppTemplateCategory> categories,
-        PagedRequest request, CancellationToken ct);
+        bool unsubscribeButtonRequired, PagedRequest request, CancellationToken ct);
     Task<bool> IsApprovedInAsync(string wabaId, string metaName, string metaLanguage, CancellationToken ct);
     /// <summary>Si ya hay una plantilla con ese nombre para Meta.</summary>
     Task<bool> NameTakenAsync(bool platform, string metaName, CancellationToken ct);

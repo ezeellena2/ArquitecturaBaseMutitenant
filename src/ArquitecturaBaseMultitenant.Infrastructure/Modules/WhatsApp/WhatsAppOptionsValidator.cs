@@ -19,6 +19,15 @@ internal sealed partial class WhatsAppOptionsValidator(IOptions<LoginCodeOptions
         var verify = !string.IsNullOrWhiteSpace(options.VerifyToken);
         if (app && !verify) failures.Add("Missing WhatsApp:VerifyToken; WhatsApp:AppSecret requires both webhook secrets.");
         if (verify && !app) failures.Add("Missing WhatsApp:AppSecret; WhatsApp:VerifyToken requires both webhook secrets.");
+        var appId = !string.IsNullOrWhiteSpace(options.AppId);
+        var signupConfig = !string.IsNullOrWhiteSpace(options.EmbeddedSignupConfigId);
+        if (appId && !signupConfig) failures.Add("Missing WhatsApp:EmbeddedSignupConfigId; WhatsApp:AppId requires both embedded signup settings.");
+        if (signupConfig && !appId) failures.Add("Missing WhatsApp:AppId; WhatsApp:EmbeddedSignupConfigId requires both embedded signup settings.");
+        if ((appId || signupConfig) && !app && !verify)
+        {
+            failures.Add("Missing WhatsApp:AppSecret; WhatsApp embedded signup requires both webhook secrets.");
+            failures.Add("Missing WhatsApp:VerifyToken; WhatsApp embedded signup requires both webhook secrets.");
+        }
         if (verify && environment is not null && !environment.IsDevelopment() && !environment.IsEnvironment("Testing")
             && options.VerifyToken!.Trim().Length < MinVerifyTokenLength)
             failures.Add($"WhatsApp:VerifyToken must be at least {MinVerifyTokenLength} characters outside Development and Testing.");

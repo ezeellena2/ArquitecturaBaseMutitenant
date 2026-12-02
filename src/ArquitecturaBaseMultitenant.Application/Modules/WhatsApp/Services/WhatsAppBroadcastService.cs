@@ -44,7 +44,9 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
         OperationLog.RunAsync<PagedResult<WhatsAppTemplateOptionResponse>>(logger, clock, "WhatsAppBroadcastListTemplateOptions", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var page = await templates.ListApprovedAsync(false, null, [WhatsAppTemplateCategory.Marketing], request, cancellationToken);
+            // Solo las que se crearon con «No recibir más»: una Utility que Meta pasó a Marketing no sirve para difusiones (KAN-45).
+            var page = await templates.ListApprovedAsync(false, null, [WhatsAppTemplateCategory.Marketing], unsubscribeButtonRequired: true,
+                request, cancellationToken);
             var unit = page.Items.Count == 0 ? null : await costs.UnitAsync(null, WhatsAppTemplateCategory.Marketing, cancellationToken);
             return page.Map(template => WhatsAppTemplateResponseBuilder.Option(template, unit!));
         });

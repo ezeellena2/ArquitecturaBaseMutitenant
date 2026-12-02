@@ -214,6 +214,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
             {
                 add(400, WhatsAppErrors.BroadcastNoRecipientsCode, "audience");
                 add(409, WhatsAppErrors.TemplateNotApprovedCode, "templateId");
+                add(409, WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode, "templateId");
                 add(409, WhatsAppErrors.ConversationPaymentRequiredCode, null);
                 add(409, WhatsAppErrors.ConversationReconnectRequiredCode, null);
                 add(409, WhatsAppErrors.ConversationNumberRestrictedCode, null);
@@ -223,6 +224,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
             {
                 add(409, WhatsAppErrors.BroadcastNotPausedCode, null);
                 add(409, WhatsAppErrors.TemplateNotApprovedCode, null);
+                add(409, WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode, null);
                 add(409, WhatsAppErrors.ConversationPaymentRequiredCode, null);
                 add(409, WhatsAppErrors.ConversationReconnectRequiredCode, null);
                 add(409, WhatsAppErrors.ConversationNumberRestrictedCode, null);

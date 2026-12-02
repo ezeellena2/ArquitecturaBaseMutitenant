@@ -343,6 +343,86 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         Assert.Null(storedChat.WaitingSinceUtc);
     }
 
+    /// <summary>
+    /// KAN-44: Meta entrega a veces el eco de la respuesta desde el celular (T2) antes que el mensaje del cliente que responde
+    /// (T1 &lt; T2). Ese mensaje no deja el chat esperando ni dispara la bienvenida del bot encima de la respuesta; uno posterior
+    /// a la respuesta, sí espera.
+    /// </summary>
+    [Fact]
+    public async Task A_customer_message_delivered_after_the_phone_reply_to_it_keeps_the_chat_answered_without_the_bot()
+    {
+        const string customers = "/api/organization/whatsapp/customers";
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await ConnectCoexistenceAsync(owner, number))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var nowUtc = TimeProvider.System.GetUtcNow();
+
+        // Un cliente nuevo: llega primero la respuesta del celular y después su mensaje, anterior a ella.
+        var fresh = NewPhone();
+        var outboxBefore = await WhatsAppOutboxCountAsync(host);
+        using (var echo = await WhatsAppAttentionJourney.WebhookAsync(anonymous,
+            EchoWebhook(number, TextEcho(fresh, "wamid.echo.late." + Guid.NewGuid().ToString("N"), "Sí, tenemos", nowUtc.AddMinutes(-2))), Ct))
+            Assert.Equal(HttpStatusCode.OK, echo.StatusCode);
+        await ProcessAsync(host);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, fresh, "¿Tienen stock?", Ct, nowUtc.AddMinutes(-3));
+
+        Assert.Equal(outboxBefore, await WhatsAppOutboxCountAsync(host));
+        var freshRow = ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), fresh);
+        Assert.False(freshRow.GetProperty("unread").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, freshRow.GetProperty("windowOpenUntilUtc").ValueKind);
+        var freshMessages = (await JsonAsync(await owner.GetAsync($"{customers}/conversations/{freshRow.GetProperty("id").GetGuid()}", Ct)))
+            .GetProperty("messages").GetProperty("items").EnumerateArray().Select(item => item.GetProperty("text").GetString()).ToArray();
+        Assert.Equal(2, freshMessages.Length);
+        Assert.Contains("¿Tienen stock?", freshMessages);
+        Assert.Contains("Sí, tenemos", freshMessages);
+
+        // Un chat abierto que ya esperaba: la respuesta del celular lo deja respondido y el mensaje anterior que llega tarde no
+        // lo vuelve a poner a esperar.
+        var open = NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, open, "Hola", Ct, nowUtc.AddMinutes(-10));
+        using (var echo = await WhatsAppAttentionJourney.WebhookAsync(anonymous,
+            EchoWebhook(number, TextEcho(open, "wamid.echo.open." + Guid.NewGuid().ToString("N"), "Hola, decime", nowUtc.AddMinutes(-2))), Ct))
+            Assert.Equal(HttpStatusCode.OK, echo.StatusCode);
+        await ProcessAsync(host);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, open, "Quería consultar", Ct, nowUtc.AddMinutes(-5));
+        var openRow = ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), open);
+        Assert.False(openRow.GetProperty("unread").GetBoolean());
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+            var stored = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChat>().AsNoTracking()
+                .SingleAsync(value => value.WaId == open, Ct);
+            Assert.Null(stored.WaitingSinceUtc);
+            Assert.Equal(nowUtc.AddMinutes(-5).ToUnixTimeSeconds(), new DateTimeOffset(stored.LastInboundAtUtc!.Value).ToUnixTimeSeconds());
+        }
+
+        // Lo que escribe después de la respuesta sí espera.
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, open, "¿Siguen ahí?", Ct, nowUtc);
+        Assert.True(ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), open).GetProperty("unread").GetBoolean());
+
+        // Una conversación nueva (la ventana estaba cerrada) que ya se respondió desde el celular sigue con quien la tenía:
+        // no vuelve al bot ni se queda sin nadie.
+        var returning = NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, returning, "Hola", Ct, nowUtc.AddHours(-30));
+        var returningId = ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), returning).GetProperty("id").GetGuid();
+        using (var taken = await owner.PostAsync($"{customers}/conversations/{returningId}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, taken.StatusCode);
+        var outboxBeforeReturn = await WhatsAppOutboxCountAsync(host);
+        using (var echo = await WhatsAppAttentionJourney.WebhookAsync(anonymous,
+            EchoWebhook(number, TextEcho(returning, "wamid.echo.back." + Guid.NewGuid().ToString("N"), "¡Qué bueno verte!", nowUtc.AddMinutes(-2))), Ct))
+            Assert.Equal(HttpStatusCode.OK, echo.StatusCode);
+        await ProcessAsync(host);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, returning, "Volví", Ct, nowUtc.AddMinutes(-3));
+        Assert.Equal(outboxBeforeReturn, await WhatsAppOutboxCountAsync(host));
+        var returningRow = ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), returning);
+        Assert.NotEqual(JsonValueKind.Null, returningRow.GetProperty("assignee").ValueKind);
+        Assert.False(returningRow.GetProperty("unread").GetBoolean());
+    }
+
     [Fact]
     public async Task History_webhook_is_ignored_and_echo_only_enters_its_own_channel_and_organization()
     {

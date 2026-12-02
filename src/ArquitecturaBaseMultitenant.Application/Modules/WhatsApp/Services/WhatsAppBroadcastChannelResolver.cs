@@ -9,7 +9,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// reanudar, siempre con <see cref="Decide"/>. La plantilla tiene que ser Marketing y estar aprobada (en todas las cuentas de
 /// los números vigentes de la organización, como al crearla), y sale por el primer número conectado; si ninguno lo está, el
 /// bloqueo con precedencia <c>ReconnectRequired &gt; Restricted &gt; PaymentMissing</c> pausa la difusión. Sin plantilla
-/// aprobada no hay pausa: sus destinatarios no salen.
+/// aprobada no hay pausa: sus destinatarios no salen. Tampoco salen, ni hay pausa, si la plantilla se creó sin «No recibir
+/// más» (KAN-45): una Utility que Meta pasó a Marketing no tiene el botón y no sirve para difusiones, ni al crearlas ni al
+/// mandarlas; en una conversación sí.
 /// </summary>
 internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppBroadcastReader broadcasts, IWhatsAppTemplateReader templates,
     TimeProvider clock)
@@ -49,6 +51,8 @@ internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppBroadcastReader 
             return new(template, null, WhatsAppErrors.TemplateNotApproved, null, null);
         if (template.Category != WhatsAppTemplateCategory.Marketing)
             return new(template, null, WhatsAppErrors.TemplateNotApproved, WhatsAppBroadcastPauseReason.ChannelUnavailable, null);
+        if (!template.HasUnsubscribeButton)
+            return new(template, null, WhatsAppErrors.BroadcastTemplateWithoutUnsubscribe, null, null);
         WhatsAppBroadcastResolution? blocked = null;
         var priority = int.MaxValue;
         foreach (var channel in channels)

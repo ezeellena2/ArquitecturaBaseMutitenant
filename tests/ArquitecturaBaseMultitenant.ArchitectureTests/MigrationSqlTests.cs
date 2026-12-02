@@ -21,12 +21,13 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// nada después lo cambia;</item>
 /// <item>un índice sobre una tabla existente va con nombre y con <c>CONCURRENTLY</c>, después de su <c>DROP INDEX
 /// CONCURRENTLY IF EXISTS</c> con el esquema de la tabla, y uno que ya existe se reemplaza con otro nombre, nunca
-/// borrándolo primero;</item>
+/// borrándolo primero; una clave <c>UNIQUE</c> o <c>PRIMARY KEY</c> se le adjunta con <c>USING INDEX</c>, y ni un
+/// <c>EXCLUDE</c> (salvo como excepción anotada) ni una restricción de columna dentro de <c>ADD COLUMN</c> van sobre ella;</item>
 /// <item>una FK o un CHECK sobre una tabla existente entra con <c>NOT VALID</c>, en la transacción, y su <c>VALIDATE
-/// CONSTRAINT</c>, suprimido, va en una migración posterior; un <c>UNIQUE</c> o un <c>PRIMARY KEY</c> escritos en SQL adjuntan
-/// un índice ya construido con <c>USING INDEX</c>, y un <c>EXCLUDE</c>, que no lo admite, va solo como excepción anotada;</item>
+/// CONSTRAINT</c>, suprimido, va en una migración posterior;</item>
 /// <item>lo que el guardia no puede leer es violación (también un comentario SQL o un texto <c>E'…'</c> dentro del string,
-/// y un esquema explícito), y un helper o una extensión del builder que no conoce cuenta como DDL en transacción.</item>
+/// y un esquema explícito), y un helper o una extensión del builder que no conoce cuenta como DDL en transacción; un nombre
+/// del SQL sin comillas se lee en minúsculas, como lo lee PostgreSQL.</item>
 /// </list></item>
 /// </list>
 /// </summary>
@@ -271,6 +272,70 @@ public sealed partial class MigrationSqlTests
 
         Assert.Contains(violations, message => message.Contains(expectedOperation, StringComparison.Ordinal)
             && message.Contains("USING INDEX", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Escritas en SQL, una clave <c>UNIQUE</c> o <c>PRIMARY KEY</c> construyen su índice con la tabla tomada igual que
+    /// <c>AddUniqueConstraint</c> (<c>USING INDEX TABLESPACE</c> no las adjunta a nada), <c>EXCLUDE</c> no se puede adjuntar
+    /// a un índice, y una restricción de columna dentro de <c>ADD COLUMN</c> recorre la tabla con el bloqueo tomado.
+    /// </summary>
+    [Theory]
+    [InlineData("""ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders_Code\" UNIQUE (\"Code\");""", "UNIQUE 'AK_Orders_Code'")]
+    [InlineData("""ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders\"\"Code\" UNIQUE (\"Code\");""", "UNIQUE 'AK_Orders\"Code'")]
+    [InlineData("""ALTER TABLE tenant.\"Orders\" ADD UNIQUE NULLS NOT DISTINCT (\"Code\") USING INDEX TABLESPACE fast;""", "UNIQUE '<sin nombre>'")]
+    [InlineData("""ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Tag\" text, ADD CONSTRAINT pk_orders PRIMARY   KEY (\"Id\");""", "PRIMARY KEY 'pk_orders'")]
+    [InlineData("""ALTER TABLE IF EXISTS tenant.\"Orders\" ADD CONSTRAINT \"EX_Orders_Period\" EXCLUDE USING gist (\"Room\" WITH =, \"Period\" WITH &&);""", "EXCLUDE 'EX_Orders_Period'")]
+    [InlineData("""ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Code\" text UNIQUE;""", "restricción de columna")]
+    [InlineData("""ALTER TABLE tenant.\"Orders\" ADD \"UserId\" uuid REFERENCES identity.\"AspNetUsers\" (\"Id\");""", "restricción de columna")]
+    public void Safety_validator_rejects_keys_exclusions_and_column_constraints_written_in_sql_on_existing_tables(string ddl, string expectedFragment)
+    {
+        var source = MigrationWithUp($$"""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("{{ddl}}");""");
+
+        var violations = FindSafetyViolations("20261201000000_SqlKey.cs", source);
+
+        Assert.Contains(violations, message => message.Contains(expectedFragment, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// La clave que se adjunta con <c>USING INDEX</c>, una clave sobre la tabla que el método crea y una columna sin
+    /// restricción (un texto entre comillas no es una cláusula) no construyen nada con una tabla existente tomada. Suprimida,
+    /// la clave adjunta igual va en la parte en transacción.
+    /// </summary>
+    [Theory]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders_Code\" UNIQUE USING INDEX \"IX_Orders_Code\" DEFERRABLE INITIALLY DEFERRED;");""")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders\"\"Code\" UNIQUE USING INDEX \"IX_Orders_Code\" DEFERRABLE INITIALLY DEFERRED;");""")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD PRIMARY KEY USING INDEX \"IX_Orders_Id\";");""")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.CreateTable(name: "Lines", schema: "tenant", columns: table => new { Id = table.Column<Guid>() }); migrationBuilder.Sql("ALTER TABLE tenant.\"Lines\" ADD CONSTRAINT \"AK_Lines_Id\" UNIQUE (\"Id\"), ADD COLUMN \"Code\" text UNIQUE;");""")]
+    [InlineData("""migrationBuilder.Sql("SET LOCAL lock_timeout = '5s';"); migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD COLUMN \"Kind\" text DEFAULT 'unique check', ADD COLUMN IF NOT EXISTS \"Note\" varchar(20);");""")]
+    public void Safety_validator_accepts_keys_attached_to_an_existing_index_and_plain_columns(string upBody) =>
+        Assert.Empty(FindSafetyViolations("20261201000000_SqlKeyOk.cs", MigrationWithUp(upBody)));
+
+    [Fact]
+    public void Safety_validator_wants_a_key_attached_with_using_index_inside_the_transaction()
+    {
+        var source = MigrationWithUp("""migrationBuilder.Sql("ALTER TABLE tenant.\"Orders\" ADD CONSTRAINT \"AK_Orders_Code\" UNIQUE USING INDEX \"IX_Orders_Code\";", suppressTransaction: true);""");
+
+        var violations = FindSafetyViolations("20261201000000_KeySuppressed.cs", source);
+
+        Assert.Contains(violations, message => message.Contains("'AK_Orders_Code'", StringComparison.Ordinal)
+            && message.Contains("suppressTransaction", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// PostgreSQL pasa a minúsculas un nombre sin comillas: <c>tenant.IX_Orders_Tag</c> es <c>ix_orders_tag</c>, y su
+    /// <c>DROP</c> no suelta el <c>"IX_Orders_Tag"</c> inválido que dejó un corte. El guardia los lee igual que la base.
+    /// </summary>
+    [Theory]
+    [InlineData("""tenant.IX_Orders_Tag;""", """\"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");""", false)]
+    [InlineData("""Tenant.\"IX_Orders_Tag\";""", """\"IX_Orders_Tag\" ON tenant.\"Orders\" (\"Tag\");""", true)]
+    [InlineData("""TENANT.IX_ORDERS_TAG;""", """ix_orders_tag ON tenant.orders (\"Tag\");""", true)]
+    public void Safety_validator_folds_unquoted_sql_names_like_postgresql(string dropped, string created, bool expectedValid)
+    {
+        var source = MigrationWithUp($$"""migrationBuilder.Sql("DROP INDEX CONCURRENTLY IF EXISTS {{dropped}}", suppressTransaction: true); migrationBuilder.Sql("CREATE INDEX CONCURRENTLY {{created}}", suppressTransaction: true);""");
+
+        var violations = FindSafetyViolations("20261201000000_Folded.cs", source);
+
+        Assert.Equal(expectedValid, !violations.Any(message => message.Contains("DROP INDEX CONCURRENTLY IF EXISTS previo", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -1398,13 +1463,20 @@ public sealed partial class MigrationSqlTests
             {
                 if (AddConstraintAction().Match(action.Text) is { Success: true } add)
                 {
-                    var kind = string.Join(' ', add.Groups["kind"].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-                        .ToUpperInvariant();
-                    CheckAddedConstraint(scan, table, NormalizeSqlIdentifier(add.Groups["cname"].Value), kind, action.Clauses, suppressed);
+                    CheckAddedConstraint(scan, table, NormalizeSqlIdentifier(add.Groups["cname"].Value), action.Clauses, suppressed);
+                }
+                else if (AddKeyAction().Match(action.Text) is { Success: true } key)
+                {
+                    CheckAddedKey(scan, table, NormalizeSqlIdentifier(key.Groups["cname"].Value), key.Groups["kind"].Value, action.Text, suppressed);
                 }
                 else if (ValidateConstraintAction().Match(action.Text) is { Success: true } validate)
                 {
                     CheckValidatedConstraint(scan, new ConstraintKey(table, NormalizeSqlIdentifier(validate.Groups["cname"].Value)), suppressed);
+                }
+                else if (AddColumnAction().IsMatch(action.Text) && ColumnConstraintClause().IsMatch(action.Clauses)
+                    && !scan.CreatedTables.Contains(table))
+                {
+                    scan.Violation($"'{Shorten(action.Text)}' sobre tabla existente '{table}' trae una restricción de columna (UNIQUE, PRIMARY KEY, REFERENCES o CHECK) que recorre la tabla con el bloqueo tomado: la columna va sola y la restricción aparte, con ADD CONSTRAINT ... USING INDEX o NOT VALID y su VALIDATE CONSTRAINT.");
                 }
             }
         }
@@ -1412,36 +1484,19 @@ public sealed partial class MigrationSqlTests
 
     /// <summary>
     /// <c>NOT VALID</c> se busca en las cláusulas de la acción, con lo que va entre comillas y entre paréntesis tapado: un
-    /// <c>'NOT VALID'</c> o la expresión del <c>CHECK</c> no son la cláusula. <c>UNIQUE</c> y <c>PRIMARY KEY</c> construyen su
-    /// índice con la tabla tomada salvo que adjunten uno ya construido con <c>USING INDEX</c>, y <c>EXCLUDE</c> no admite ni
-    /// eso ni <c>NOT VALID</c>: sobre una tabla existente va solo como excepción anotada.
+    /// <c>'NOT VALID'</c> o la expresión del <c>CHECK</c> no son la cláusula.
     /// </summary>
-    private static void CheckAddedConstraint(MethodScan scan, TableRef table, string constraintName, string kind, string clauses,
-        bool suppressed)
+    private static void CheckAddedConstraint(MethodScan scan, TableRef table, string constraintName, string clauses, bool suppressed)
     {
         var displayName = string.IsNullOrEmpty(constraintName) ? "<sin nombre>" : constraintName;
-        if (suppressed)
-        {
-            scan.Violation($"ADD CONSTRAINT '{displayName}' va en la parte en transacción, después del SET LOCAL lock_timeout, nunca con suppressTransaction: true: fuera de transacción espera su bloqueo sin tope, y si el bundle se corta antes de anotar la migración, volver a correrla falla porque la restricción ya existe.");
-        }
+        CheckConstraintInTransaction(scan, displayName, suppressed);
 
         if (scan.CreatedTables.Contains(table))
         {
             return;
         }
 
-        if (kind == "EXCLUDE")
-        {
-            scan.Violation($"EXCLUDE '{displayName}' sobre tabla existente '{table}' construye su índice con la tabla tomada, y PostgreSQL no la admite con USING INDEX ni con NOT VALID: va solo como excepción anotada en docs/guides/migracion.md.");
-        }
-        else if (kind is "UNIQUE" or "PRIMARY KEY")
-        {
-            if (!UsingIndexClause().IsMatch(clauses))
-            {
-                scan.Violation($"{kind} '{displayName}' sobre tabla existente '{table}' construye su índice con la tabla tomada: creá el índice con CREATE UNIQUE INDEX CONCURRENTLY en una migración anterior y adjuntalo con ADD CONSTRAINT ... USING INDEX.");
-            }
-        }
-        else if (!NotValidClause().IsMatch(clauses))
+        if (!NotValidClause().IsMatch(clauses))
         {
             scan.Violation($"restricción '{displayName}' sobre tabla existente '{table}' debe agregarse con NOT VALID.");
         }
@@ -1452,6 +1507,36 @@ public sealed partial class MigrationSqlTests
         else
         {
             scan.AddedNotValid.Add(new ConstraintKey(table, constraintName));
+        }
+    }
+
+    /// <summary>
+    /// Una clave <c>UNIQUE</c> o <c>PRIMARY KEY</c> escrita en SQL construye su índice con la tabla tomada, como
+    /// <c>AddUniqueConstraint</c>: sobre una tabla existente se adjunta con <c>USING INDEX</c> a un índice único creado antes
+    /// con <c>CONCURRENTLY</c> (<c>USING INDEX TABLESPACE</c> es otra cosa: elige dónde construirlo). <c>EXCLUDE</c> no se
+    /// puede adjuntar a un índice, así que sobre una tabla existente no tiene forma sin bloqueo.
+    /// </summary>
+    private static void CheckAddedKey(MethodScan scan, TableRef table, string constraintName, string kind, string action, bool suppressed)
+    {
+        var displayName = string.IsNullOrEmpty(constraintName) ? "<sin nombre>" : constraintName;
+        var keyKind = WhitespaceRun().Replace(kind.ToUpperInvariant(), " ");
+        CheckConstraintInTransaction(scan, displayName, suppressed);
+
+        if (scan.CreatedTables.Contains(table) || AttachKeyUsingIndex().IsMatch(action))
+        {
+            return;
+        }
+
+        scan.Violation(keyKind == "EXCLUDE"
+            ? $"EXCLUDE '{displayName}' sobre tabla existente '{table}' construye su índice con la tabla tomada, y PostgreSQL no lo deja adjuntar a uno creado con CONCURRENTLY: va sobre una tabla nueva, o como excepción anotada en la guía y en ExemptAfterCutoff."
+            : $"{keyKind} '{displayName}' sobre tabla existente '{table}' construye su índice con la tabla tomada: creá el índice con CREATE UNIQUE INDEX CONCURRENTLY en una migración anterior y adjuntalo con ADD CONSTRAINT ... {keyKind} USING INDEX.");
+    }
+
+    private static void CheckConstraintInTransaction(MethodScan scan, string displayName, bool suppressed)
+    {
+        if (suppressed)
+        {
+            scan.Violation($"ADD CONSTRAINT '{displayName}' va en la parte en transacción, después del SET LOCAL lock_timeout, nunca con suppressTransaction: true: fuera de transacción espera su bloqueo sin tope, y si el bundle se corta antes de anotar la migración, volver a correrla falla porque la restricción ya existe.");
         }
     }
 
@@ -1987,11 +2072,28 @@ public sealed partial class MigrationSqlTests
     [GeneratedRegex(@"\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:(?<schema>""(?:[^""]|"""")+""|\w+)\.)?(?<table>""(?:[^""]|"""")+""|\w+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AlterTableHead();
 
-    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)\s+)?(?<kind>FOREIGN\s+KEY|CHECK|UNIQUE|PRIMARY\s+KEY|EXCLUDE)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)\s+)?(?:FOREIGN\s+KEY|CHECK)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AddConstraintAction();
 
-    [GeneratedRegex(@"\bUSING\s+INDEX\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex UsingIndexClause();
+    // Una clave que construye su índice (UNIQUE, PRIMARY KEY) o una exclusión, escrita como restricción de tabla; su nombre,
+    // como en AddConstraintAction, puede traer comillas escapadas ("AK_Orders""Code").
+    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?<cname>""(?:[^""]|"""")+""|\w+)\s+)?(?<kind>UNIQUE|PRIMARY\s+KEY|EXCLUDE)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AddKeyAction();
+
+    // La clave que se adjunta a un índice que ya existe: USING INDEX justo después de UNIQUE o PRIMARY KEY, sin columnas.
+    [GeneratedRegex(@"^ADD\s+(?:CONSTRAINT\s+(?:""(?:[^""]|"""")+""|\w+)\s+)?(?:UNIQUE|PRIMARY\s+KEY)\s+USING\s+INDEX\s+(?!TABLESPACE\b)\S", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AttachKeyUsingIndex();
+
+    // ADD [COLUMN]: cualquier ADD que no empiece una restricción de tabla.
+    [GeneratedRegex(@"^ADD\s+(?!CONSTRAINT\b|UNIQUE\b|PRIMARY\b|CHECK\b|FOREIGN\b|EXCLUDE\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AddColumnAction();
+
+    // Una restricción de columna, leída en las cláusulas de la acción (con comillas y paréntesis tapados).
+    [GeneratedRegex(@"\b(?:UNIQUE|PRIMARY\s+KEY|REFERENCES|CHECK)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ColumnConstraintClause();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex WhitespaceRun();
 
     [GeneratedRegex(@"\bNOT\s+VALID\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NotValidClause();

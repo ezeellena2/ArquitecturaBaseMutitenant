@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -116,7 +117,8 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
         }
         return new()
         {
-            Action = new(entry.Action.Key, Text(ActionTexts.NameKey(entry.Action), culture), Text(ActionTexts.DescriptionKey(entry.Action), culture),
+            Action = new(entry.Action.Key, Text(entry.Action, ActionTexts.NameKey(entry.Action), culture),
+                Text(entry.Action, ActionTexts.DescriptionKey(entry.Action), culture),
                 entry.Action.Kind.ToString(), entry.Action.Target is not null || entry.Action.FieldsFromTarget,
                 fields.Where(field => field.Type != AssistantActionFieldType.Consent).Select(field => Describe(entry.Action, field, culture)).ToArray()),
         };
@@ -232,11 +234,11 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
     private static bool InRange(AssistantActionField field, decimal value) =>
         (field.Minimum is not { } minimum || value >= minimum) && (field.Maximum is not { } maximum || value <= maximum);
 
-    private static AssistantActionToolRow[] Rows(IReadOnlyList<AssistantActionDefinition> actions, CultureInfo culture) =>
-        actions.Select(action => new AssistantActionToolRow(action.Key, Text(ActionTexts.NameKey(action), culture))).ToArray();
+    private AssistantActionToolRow[] Rows(IReadOnlyList<AssistantActionDefinition> actions, CultureInfo culture) =>
+        actions.Select(action => new AssistantActionToolRow(action.Key, Text(action, ActionTexts.NameKey(action), culture))).ToArray();
 
-    private static AssistantActionToolField Describe(AssistantActionDefinition action, AssistantActionField field, CultureInfo culture) =>
-        new(field.Name, Text(ActionTexts.FieldKey(action, field.Name), culture), field.Type, field.Required)
+    private AssistantActionToolField Describe(AssistantActionDefinition action, AssistantActionField field, CultureInfo culture) =>
+        new(field.Name, Text(action, ActionTexts.FieldKey(action, field.Name), culture), field.Type, field.Required)
         {
             MaxLength = field.MaxLength,
             MaxItems = field.MaxItems,
@@ -254,8 +256,10 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
 
     private static string AreaOf(string key) => key[..key.IndexOf('.', StringComparison.Ordinal)];
 
-    // Las acciones de un módulo leen sus textos de sus recursos; sin texto, va el id, que no es un dato de nadie.
-    private static string Text(string key, CultureInfo culture) => ActionTexts.ResourceManager.GetString(key, culture) ?? key;
+    // Cada acción lee sus textos de los recursos que declara su fuente: los del núcleo o los de su módulo (KAN-218). Sin texto,
+    // va el id, que no es un dato de nadie.
+    private string Text(AssistantActionDefinition action, string key, CultureInfo culture) =>
+        catalog.TextsOf(action).GetString(key, culture) ?? key;
 
     private sealed record ReadArguments(string? Action, string? Area, string? Field, string? Search, string? Target);
 
@@ -270,7 +274,7 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
         {
             var limit = property.Name switch { "action" or "area" or "field" => NameLength, "search" => TextLength, "target" => TargetLength, _ => 0 };
             if (limit == 0 || property.Value.ValueKind != JsonValueKind.String || values.ContainsKey(property.Name)) return false;
-            var text = property.Value.GetString()!.Trim();
+            var text = TextNormalizer.Clean(property.Value.GetString()) ?? string.Empty;
             if (text.Length == 0 || text.Length > limit) return false;
             values[property.Name] = text;
         }
@@ -295,7 +299,7 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
                     action = property.Value.GetString()!.Trim();
                     break;
                 case "target" when target is null && property.Value.ValueKind is JsonValueKind.String or JsonValueKind.Null:
-                    target = property.Value.ValueKind == JsonValueKind.Null ? null : property.Value.GetString()!.Trim();
+                    target = property.Value.ValueKind == JsonValueKind.Null ? null : TextNormalizer.Clean(property.Value.GetString()) ?? string.Empty;
                     break;
                 case "values" when values is null && property.Value.ValueKind == JsonValueKind.Array
                     && property.Value.GetArrayLength() <= AssistantTechnicalLimits.MaxProposalFields:
@@ -307,7 +311,9 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
                             || !item.TryGetProperty("value", out var value)) return false;
                         var name = field.GetString()!.Trim();
                         if (name.Length == 0 || name.Length > NameLength) return false;
-                        values.Add(new(name, value.Clone()));
+                        // Lo que escribió el modelo se limpia al entrar, como un pedido HTTP (KAN-177): un invisible que el PUT
+                        // limpia no pasa como un valor escrito al validar la propuesta.
+                        values.Add(new(name, TextNormalizer.CleanJson(value)));
                     }
                     break;
                 default:

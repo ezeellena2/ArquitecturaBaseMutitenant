@@ -57,10 +57,12 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
 
     /// <summary>
     /// El motivo de lo que no salió, con su texto para quien lo lee: el envío guarda el código (`WhatsApp.Send.*`), como el
-    /// motivo de rechazo de una plantilla. Un código que no tiene texto dice que no se sabe por qué.
+    /// motivo de rechazo de una plantilla. Una tanda de difusión que no pudo salir guarda el código de su error (la plantilla
+    /// dejó de servir, sin medio de pago) y muestra el texto de ese error. Un código que no tiene texto dice que no se sabe por qué.
     /// </summary>
     internal static string? FailureText(string? code) => code is null ? null
-        : WhatsAppTexts.Find("Send.Failure." + code.Replace("WhatsApp.Send.", "", StringComparison.Ordinal)) ?? WhatsAppTexts.Get("Send.Failure.Other");
+        : WhatsAppTexts.Find("Send.Failure." + code.Replace("WhatsApp.Send.", "", StringComparison.Ordinal))
+            ?? WhatsAppTexts.Find(code) ?? WhatsAppTexts.Get("Send.Failure.Other");
 
     internal static PagedResult<WhatsAppChatMessageResponse> WithFailureTexts(PagedResult<WhatsAppChatMessageResponse> page) =>
         page.Map(message => message with { FailureReason = FailureText(message.FailureReason) });
@@ -90,12 +92,6 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     /// <summary>El nombre de una cuenta (quien tomó el chat o quien escribe); null si la cuenta ya no lo muestra.</summary>
     internal async Task<string?> NameAsync(Guid userId, CancellationToken ct) => (await names.FindAsync([userId], ct)).GetValueOrDefault(userId);
 
-    /// <summary>Si esa persona u operador puede atender la bandeja indicada con sus permisos vigentes (B12).</summary>
-    internal Task<bool> CanAttendAsync(Guid userId, WhatsAppInbox? inbox, CancellationToken ct) =>
-        inbox is { } box
-            ? permissions.HasPermissionAsync(userId, WhatsAppMemberAccessObserver.AttendPermission(box), ct)
-            : platformPermissions.HasPermissionAsync(userId, PlatformPermissions.WhatsApp.Attend, ct);
-
     private Guid Me => user.UserId ?? throw new InvalidOperationException("An authenticated user is required.");
 
     /// <summary>
@@ -108,7 +104,9 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
         if (await reader.FindAsync(inbox, id, ct) is not { } row) return null;
         WhatsAppTemplateCategory[] categories = row.ContactConsent == WhatsAppConsent.Accepted
             ? [WhatsAppTemplateCategory.Utility, WhatsAppTemplateCategory.Marketing] : [WhatsAppTemplateCategory.Utility];
-        var page = await templates.ListApprovedAsync(inbox is null, row.ChannelWabaId ?? string.Empty, categories, request, ct);
+        // En una conversación sirve también la Utility que Meta pasó a Marketing, sin el botón que no tiene (KAN-45).
+        var page = await templates.ListApprovedAsync(inbox is null, row.ChannelWabaId ?? string.Empty, categories, unsubscribeButtonRequired: false,
+            request, ct);
         var units = new Dictionary<WhatsAppTemplateCategory, ArquitecturaBaseMultitenant.Domain.ValueObjects.Money>();
         foreach (var category in page.Items.Select(template => template.Category).Distinct())
             units[category] = await costs.UnitAsync(row.WaId, category, ct);

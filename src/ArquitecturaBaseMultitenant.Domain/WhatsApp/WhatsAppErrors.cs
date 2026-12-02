@@ -40,6 +40,7 @@ public static class WhatsAppErrors
     public const string BroadcastNoRecipientsCode = "WhatsApp.Broadcast.NoRecipients";
     public const string BroadcastNotCancellableCode = "WhatsApp.Broadcast.NotCancellable";
     public const string BroadcastNotPausedCode = "WhatsApp.Broadcast.NotPaused";
+    public const string BroadcastTemplateWithoutUnsubscribeCode = "WhatsApp.Broadcast.TemplateWithoutUnsubscribe";
     public const string ImportInvalidFileCode = "WhatsApp.Import.InvalidFile";
     public const string ImportTooManyRowsCode = "WhatsApp.Import.TooManyRows";
     public const string LinkNotFoundCode = "WhatsApp.Link.NotFound";
@@ -107,6 +108,12 @@ public static class WhatsAppErrors
     public static readonly Error BroadcastNoRecipients = Field(BroadcastNoRecipientsCode, "No contact in that audience accepts promotions.", "audience", ErrorType.Validation);
     public static readonly Error BroadcastNotCancellable = Error.Conflict(BroadcastNotCancellableCode, "The broadcast can no longer be cancelled.");
     public static readonly Error BroadcastNotPaused = Error.Conflict(BroadcastNotPausedCode, "Only paused broadcasts can be resumed.");
+    /// <summary>
+    /// Una difusión es Marketing y cada mensaje lleva «No recibir más» (KAN-45): una Utility que Meta pasó a Marketing se creó sin
+    /// ese botón, así que sirve en una conversación pero no en una difusión.
+    /// </summary>
+    public static readonly Error BroadcastTemplateWithoutUnsubscribe = Field(BroadcastTemplateWithoutUnsubscribeCode,
+        "That template has no unsubscribe button, so it cannot be used for broadcasts.", "templateId", ErrorType.Conflict);
     public static readonly Error ImportInvalidFile = Field(ImportInvalidFileCode, "Upload an .xlsx or .csv file like the sample.", "file", ErrorType.Validation);
     public static readonly Error ImportTooManyRows = Field(ImportTooManyRowsCode, "The file has more than 5,000 rows.", "file", ErrorType.Validation);
     public static readonly Error LinkNotFound = Error.NotFound(LinkNotFoundCode, "Link not found.");

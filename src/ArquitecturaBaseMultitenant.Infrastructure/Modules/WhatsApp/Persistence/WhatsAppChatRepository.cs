@@ -49,6 +49,14 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
             && value.Status != WhatsAppChatMessageStatus.Failed && value.CreatedAtUtc > sinceUtc, ct);
     }
 
+    public Task<bool> HasPhoneEchoSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<WhatsAppChatMessage>().AsNoTracking().AnyAsync(value => value.TenantId == tenantId
+            && value.ChatId == chatId && value.SentFromPhone && value.CreatedAtUtc >= sinceUtc, ct);
+    }
+
     public Task<WhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct)
     {
         context.RequireTransaction();

@@ -14,9 +14,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
 /// Da de alta, reconecta en el lugar o desconecta un número que Meta ya conectó, dentro de la transacción del servicio: bajo el
-/// lock del número, revisa que no esté vigente en otro lado, cifra token y PIN, y deja el evento. Si la cuenta anterior queda
-/// sin números vigentes, devuelve sus datos para desuscribirla después del commit. Lo que se le pide a Meta después del commit
-/// es best-effort: nunca cambia la respuesta y queda en Warning.
+/// lock del número, revisa que no esté vigente en otro lado, cifra token y PIN, y deja el evento. Si el número deja una cuenta,
+/// devuelve sus datos para mirar después del commit si quedó sin números vigentes y, si es así, desuscribirla (KAN-107). Lo que
+/// se le pide a Meta después del commit es best-effort: nunca cambia la respuesta y queda en Warning.
 /// </summary>
 internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository channels, IWhatsAppChannelReader reader,
     IWhatsAppChannelPinReader pins, IWhatsAppTokenProtector protector, WhatsAppChannelAuditWriter audit, ITenantContext tenant,
@@ -175,7 +175,7 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
             if (!string.IsNullOrWhiteSpace(input.WabaId)
                 && (await channels.ListActiveByWabaAsync(input.WabaId, ct)).Any(other => other.OrganizationId != organizationId))
                 return WhatsAppErrors.WabaAlreadyConnected;
-            var unsubscribe = await PrepareUnsubscribeAsync(active, input.WabaId, ct);
+            var unsubscribe = LeftAccount(active, input.WabaId);
             Reconnect(active, companyId, input, signup);
             return Connected(active, input, signup, unsubscribe);
         }
@@ -207,24 +207,23 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
             return WhatsAppErrors.WabaAlreadyConnected;
         if (current is not null && current.PhoneNumberId == signup.PhoneNumberId)
         {
-            var sameUnsubscribe = await PrepareUnsubscribeAsync(current, input.WabaId, ct);
+            var sameUnsubscribe = LeftAccount(current, input.WabaId);
             Reconnect(current, null, input, signup);
             return Connected(current, input, signup, sameUnsubscribe);
         }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         WhatsAppWabaAccess? unsubscribe = null;
         if (current is not null)
-            unsubscribe = await DisconnectAsync(current, Reason, ct, input.WabaId);
+            unsubscribe = Disconnect(current, Reason, input.WabaId);
         var channel = Add(WhatsAppChannel.Connect(null, null, signup.PhoneNumberId, input.WabaId, signup.DisplayNumber, signup.VerifiedName,
             input.Coexistence, signup.HasPayment, WhatsAppChannelSource.Signup, WhatsAppChannel.PlatformUsageTimeZoneId,
             nowUtc, signup.QualityRating), signup);
         return Connected(channel, input, signup, unsubscribe);
     }
 
-    internal async Task<WhatsAppWabaAccess?> DisconnectAsync(WhatsAppChannel channel, string reason, CancellationToken ct,
-        string? replacementWabaId = null)
+    internal WhatsAppWabaAccess? Disconnect(WhatsAppChannel channel, string reason, string? replacementWabaId = null)
     {
-        var unsubscribe = await PrepareUnsubscribeAsync(channel, replacementWabaId, ct);
+        var unsubscribe = LeftAccount(channel, replacementWabaId);
         var before = channel.Status;
         channel.Disconnect(clock.GetUtcNow().UtcDateTime);
         channels.MarkUpdated(channel);
@@ -244,14 +243,18 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
         }, ct);
 
     /// <summary>
-    /// Después del commit desuscribe la cuenta que quedó sin números vigentes. Si un alta de otro número de esa cuenta se
-    /// confirmó mientras tanto, la vuelve a suscribir: así una baja y un alta a la par nunca dejan sin webhook al que quedó.
+    /// Después del commit desuscribe la cuenta que dejó el número, si quedó sin números vigentes. Lo mira recién acá, con lo
+    /// confirmado (KAN-107): dos bajas a la par de los dos últimos números de una cuenta, o una baja y el cambio de cuenta del
+    /// otro, se ven vigentes uno al otro dentro de sus transacciones, y la que se confirma última es la que la desuscribe. Si un
+    /// alta de otro número de esa cuenta se confirmó mientras tanto, la vuelve a suscribir: así una baja y un alta a la par nunca
+    /// dejan sin webhook al que quedó.
     /// </summary>
     internal async Task TryUnsubscribeAsync(WhatsAppWabaAccess? unsubscribe, CancellationToken ct)
     {
         if (unsubscribe is null) return;
         await BestEffortAsync(async () =>
         {
+            if (await reader.HasActiveAccountAsync(unsubscribe.WabaId, ct)) return;
             var unsubscribed = await graph.UnsubscribeAsync(unsubscribe.WabaId, unsubscribe.Token, ct);
             if (unsubscribed.IsFailure)
             {
@@ -280,19 +283,18 @@ internal sealed partial class WhatsAppChannelCreator(IWhatsAppChannelRepository 
         }
     }
 
-    private async Task<WhatsAppWabaAccess?> PrepareUnsubscribeAsync(WhatsAppChannel channel, string? replacementWabaId,
-        CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(channel.WabaId)
+    /// <summary>
+    /// La cuenta que deja el número (se desconecta o pasa a otra), con su token, para decidir después del commit si quedó sin
+    /// números vigentes; null si se queda en la misma o no hay token. Dentro de la transacción no se decide: otra baja a la par
+    /// todavía se vería vigente.
+    /// </summary>
+    private WhatsAppWabaAccess? LeftAccount(WhatsAppChannel channel, string? replacementWabaId) =>
+        string.IsNullOrWhiteSpace(channel.WabaId)
             || string.Equals(channel.WabaId, replacementWabaId, StringComparison.Ordinal)
             || channel.EncryptedToken is not { Length: > 0 }
-            || protector.TryUnprotect(channel.Id, channel.EncryptedToken) is not { Length: > 0 } token)
-            return null;
-        var activeInWaba = await channels.ListActiveByWabaAsync(channel.WabaId, ct);
-        return activeInWaba.All(other => other.Id == channel.Id)
-            ? new WhatsAppWabaAccess(channel.WabaId, token)
-            : null;
-    }
+            || protector.TryUnprotect(channel.Id, channel.EncryptedToken) is not { Length: > 0 } token
+            ? null
+            : new WhatsAppWabaAccess(channel.WabaId, token);
 
     private WhatsAppChannel Add(WhatsAppChannel channel, WhatsAppSignupResult signup)
     {

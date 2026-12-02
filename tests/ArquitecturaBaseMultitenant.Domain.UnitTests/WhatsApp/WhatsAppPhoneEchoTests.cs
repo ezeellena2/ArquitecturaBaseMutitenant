@@ -99,4 +99,23 @@ public sealed class WhatsAppPhoneEchoTests
         Assert.Null(chat.WaitingSinceUtc);
         Assert.Equal("Te respondo en el acto", chat.LastMessagePreview);
     }
+
+    /// <summary>KAN-44: el mensaje que llega después del eco que lo responde abre la ventana, pero no vuelve a esperar.</summary>
+    [Fact]
+    public void Inbound_already_answered_from_the_phone_opens_the_window_without_waiting()
+    {
+        var chat = WhatsAppChat.ForCustomer(Guid.NewGuid(), PhoneNumber.Create("+5491134567894").Value, Guid.NewGuid(), BaseTime.AddMinutes(2));
+        chat.RecordPhoneEcho(BaseTime.AddMinutes(2), "Sí, tenemos");
+        chat.RecordInbound(BaseTime.AddMinutes(1), "¿Tienen stock?", answeredFromPhone: true);
+        Assert.Equal(BaseTime.AddMinutes(1), chat.LastInboundAtUtc);
+        Assert.True(chat.IsWindowOpen(BaseTime.AddMinutes(3)));
+        Assert.False(chat.AwaitingReply);
+        Assert.Null(chat.WaitingSinceUtc);
+        Assert.Equal("Sí, tenemos", chat.LastMessagePreview);
+
+        // Lo que escribe después de la respuesta sí espera.
+        chat.RecordInbound(BaseTime.AddMinutes(4), "¿Siguen ahí?");
+        Assert.True(chat.AwaitingReply);
+        Assert.Equal(BaseTime.AddMinutes(4), chat.WaitingSinceUtc);
+    }
 }

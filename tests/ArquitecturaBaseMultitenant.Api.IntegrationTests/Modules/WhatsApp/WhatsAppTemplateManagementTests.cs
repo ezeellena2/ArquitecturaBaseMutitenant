@@ -3,9 +3,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -122,12 +125,12 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Recategorized_utility_template_sends_without_unsubscribe_button_while_marketing_sends_with_it()
+    public async Task Recategorized_utility_template_goes_without_unsubscribe_button_in_a_chat_and_never_in_a_broadcast()
     {
         var templates = new FakeTemplates();
         await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
         using var owner = WhatsAppAttentionJourney.Client(host);
-        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
         using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct)) Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
         var wabaId = "waba-" + phoneNumberId;
@@ -185,25 +188,64 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
             new { templateId = marketingId, variables = new[] { "20%" } }, Ct))
             Assert.Equal(HttpStatusCode.Created, sentMarketing.StatusCode);
 
-        // También en una difusión, la recategorizada sale sin el botón que no tiene en Meta.
-        using (var broadcast = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/broadcasts", new
+        // En una difusión no (KAN-45, whatsapp.md): no se ofrece y el alta y la estimación la rechazan; la Marketing creada con el
+        // botón sí se ofrece.
+        var options = (await JsonAsync(await owner.GetAsync("/api/organization/whatsapp/broadcasts/template-options", Ct))).GetProperty("items")
+            .EnumerateArray().Select(option => option.GetProperty("templateId").GetGuid()).ToArray();
+        Assert.Equal([marketingId], options);
+        await WithoutUnsubscribeAsync(await owner.GetAsync($"/api/organization/whatsapp/broadcasts/estimate?templateId={utilityId}&kind=AllAccepting", Ct));
+        await WithoutUnsubscribeAsync(await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/broadcasts", new
         {
             name = "Difusión recategorizada",
             templateId = utilityId,
             variables = new[] { "martes" },
             audience = new { kind = "AllAccepting" },
             scheduledAtUtc = (DateTime?)null,
-        }, Ct))
-            Assert.Equal(HttpStatusCode.Created, broadcast.StatusCode);
+        }, Ct));
+
+        // Una que ya estaba programada con ella (la creó la versión anterior mientras convivían) tampoco sale: queda «No llegó» con el motivo.
+        var stale = await AddBroadcastAsync(host, tenantId, utilityId, contact.GetProperty("id").GetGuid(), ana);
         await host.Services.GetServices<IHostedService>().OfType<WhatsAppBroadcastWorker>().Single().RunOnceAsync(Ct);
+        var recipient = Assert.Single((await JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/broadcasts/{stale}", Ct)))
+            .GetProperty("recipients").GetProperty("items").EnumerateArray());
+        Assert.Equal(("Failed", "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing."),
+            (recipient.GetProperty("status").GetString(), recipient.GetProperty("failureReason").GetString()));
 
         var queued = (await OutboxAsync(host)).Where(message => message.To == ana).ToArray();
-        var utilityInChat = Assert.Single(queued, message => message.TemplateName == "aviso_recategorizado" && message.BodyParameters.SequenceEqual(["lunes"]));
+        var utilityInChat = Assert.Single(queued, message => message.TemplateName == "aviso_recategorizado");
+        Assert.True(utilityInChat.BodyParameters.SequenceEqual(["lunes"]));
         Assert.Null(utilityInChat.QuickReplyPayload);
-        var utilityInBroadcast = Assert.Single(queued, message => message.TemplateName == "aviso_recategorizado" && message.BodyParameters.SequenceEqual(["martes"]));
-        Assert.Null(utilityInBroadcast.QuickReplyPayload);
         var marketingInChat = Assert.Single(queued, message => message.TemplateName == "promo_con_baja");
         Assert.Equal(BotButtons.Unsubscribe, marketingInChat.QuickReplyPayload);
+    }
+
+    private static async Task WithoutUnsubscribeAsync(HttpResponseMessage response)
+    {
+        using (response)
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            var problem = await WhatsAppAttentionJourney.JsonAsync(response, Ct);
+            Assert.Equal(WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode, problem.GetProperty("code").GetString());
+            Assert.True(problem.GetProperty("errors").TryGetProperty("templateId", out _));
+        }
+    }
+
+    /// <summary>Una difusión ya guardada con esa plantilla, para el contacto, como la dejaba la versión anterior.</summary>
+    private static async Task<Guid> AddBroadcastAsync(WebApplicationFactory<Program> host, Guid tenantId, Guid templateId, Guid customerId, string waId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var broadcast = WhatsAppBroadcast.Create("Difusión vieja", templateId, "Aviso recategorizado", ["martes"], WhatsAppAudienceKind.AllAccepting,
+            null, null, 1, new Money(0.06m, CurrencyCode.Create("USD").Value));
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            context.Set<WhatsAppBroadcast>().Add(broadcast);
+            context.Set<WhatsAppBroadcastRecipient>().Add(WhatsAppBroadcastRecipient.Create(broadcast.Id, customerId, PhoneNumber.Create(waId).Value, nowUtc));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        return broadcast.Id;
     }
 
     private static async Task<IReadOnlyList<WhatsAppOutboundMessage>> OutboxAsync(WebApplicationFactory<Program> host)

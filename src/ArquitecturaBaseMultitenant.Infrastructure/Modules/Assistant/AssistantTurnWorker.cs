@@ -116,7 +116,7 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
     }
 
     /// <summary>Los pasos del turno, de a una llamada al proveedor y sus herramientas, hasta la respuesta final o un corte.</summary>
-    private async Task RunCallsAsync(TurnRun run, IChatClient client, TurnOutcome outcome, CancellationTokenSource execution)
+    internal async Task RunCallsAsync(TurnRun run, IChatClient client, TurnOutcome outcome, CancellationTokenSource execution)
     {
         var (service, turn, lease) = (run.Service, run.Turn, run.Lease);
         var messages = turn.Messages.ToList();
@@ -132,10 +132,19 @@ internal sealed partial class AssistantTurnWorker(IServiceScopeFactory scopes, T
             outcome.InFlight = true;
             var (updates, counts, pendingDelta) = await StreamWithRetryAsync(run, client, messages, outcome, execution,
                 () => emittedText, () => emittedText = true);
-            // Cortado justo al terminar el stream (el plazo o el apagado): el paso salió y se cobra, así que es incierto.
+            // Cortado justo al terminar el stream (el plazo o el apagado): el paso salió y se cobra, así que es incierto. Lo que ya
+            // llegó (el final del texto y el uso del cierre, que viene sin texto) se guarda antes, con un plazo propio: si no, el paso
+            // quedaría cobrado con el uso de su inicio y sin el final de su texto (KAN-75). Si el turno ya no admite el checkpoint
+            // (se detuvo, perdió el lease o el permiso), lo decide el servicio.
             if (execution.IsCancellationRequested)
             {
-                if (outcome.IsComplete) outcome.Interrupt();
+                if (!outcome.IsComplete) return;
+                if (pendingDelta is not null || counts is not null)
+                {
+                    using var finish = new CancellationTokenSource(options.Value.FinalizationTimeout, Clock);
+                    await service.CheckpointAsync(turn.TurnId, lease, pendingDelta, counts, true, finish.Token);
+                }
+                outcome.Interrupt();
                 return;
             }
             var ended = await service.CheckpointAsync(turn.TurnId, lease, pendingDelta, counts, true, execution.Token);

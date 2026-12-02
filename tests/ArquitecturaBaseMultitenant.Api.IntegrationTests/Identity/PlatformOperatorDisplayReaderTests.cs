@@ -56,6 +56,38 @@ public sealed class PlatformOperatorDisplayReaderTests(ApiFactory factory)
         Assert.Empty(await reader.ListAsync([], Ct));
     }
 
+    /// <summary>
+    /// KAN-61: solo un operador activo integra un equipo de Plataforma o se muestra en él, como un miembro activo en la
+    /// organización. La invitación sin aceptar, la suspensión y la baja programada lo dejan afuera.
+    /// </summary>
+    [Fact]
+    public async Task Operators_with_a_pending_invitation_suspended_or_with_a_scheduled_deletion_do_not_come_back()
+    {
+        var active = Account("Operadora Activa", isOperator: true);
+        var invited = Account("Operadora Invitada", isOperator: false);
+        invited.InvitePlatformOperator(NowUtc.AddDays(7));
+        var suspended = Account("Operadora Suspendida", isOperator: true);
+        Assert.True(suspended.Suspend().IsSuccess);
+        var leaving = Account("Operadora Con Baja", isOperator: true);
+        Assert.True(leaving.RequestDeletion("Pedido legal", NowUtc, 30).IsSuccess);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            var context = services.GetRequiredService<ApplicationDbContext>();
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+            {
+                context.Users.AddRange(active, invited, suspended, leaving);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await using var check = factory.Services.CreateAsyncScope();
+        var rows = await check.ServiceProvider.GetRequiredService<IPlatformOperatorDisplayReader>()
+            .ListAsync([active.Id, invited.Id, suspended.Id, leaving.Id], Ct);
+
+        Assert.Equal(active.Id, Assert.Single(rows).UserId);
+    }
+
     private static ApplicationUser Account(string? displayName, bool isOperator)
     {
         var user = ApplicationUser.Create(displayName, "es-AR", "America/Argentina/Buenos_Aires", NowUtc).Value;

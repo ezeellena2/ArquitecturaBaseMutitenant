@@ -89,6 +89,45 @@ public sealed class PlatformWhatsAppBotQuotaTests(ApiFactory factory) : IClassFi
         Assert.Empty(await OutboxAsync(host, person));
     }
 
+    /// <summary>
+    /// KAN-187: con las consultas apagadas (lo predeterminado) responde solo el bot de ingreso, y también respeta D1: sin medio
+    /// de pago, responde dentro del cupo gratis del mes y pasado el cupo no encola nada.
+    /// </summary>
+    [Fact]
+    public async Task With_consultations_off_and_without_payment_the_sign_in_bot_stops_past_the_free_quota()
+    {
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), settings: new Dictionary<string, string>
+        {
+            ["WhatsApp:PhoneNumberId"] = phoneNumberId,
+            ["WhatsApp:AccessToken"] = "configured-token",
+        });
+        using var operatorClient = WhatsAppAttentionJourney.Client(host);
+        var account = await AccountJourney.RegisterAsync(host, operatorClient, Ct);
+        await PlatformOperators.GrantAsync(host.Services, account.UserId, [PlatformPermissions.WhatsApp.Manage], Ct);
+        await AccountJourney.AuthorizeAsync(operatorClient, "platform", Ct);
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        using (var paymentFailed = await WhatsAppAttentionJourney.WebhookAsync(anonymous, WhatsAppAttentionJourney.Statuses(phoneNumberId,
+            WhatsAppAttentionJourney.Status("wamid.pay." + Guid.NewGuid().ToString("N"), "failed", error: 131042)), Ct))
+            Assert.Equal(HttpStatusCode.OK, paymentFailed.StatusCode);
+        var platformNumber = await WhatsAppAttentionJourney.JsonAsync(await operatorClient.GetAsync("/api/platform/whatsapp/number", Ct), Ct);
+        Assert.False(platformNumber.GetProperty("consultationsEnabled").GetBoolean());
+        var number = platformNumber.GetProperty("number");
+        Assert.Equal("PaymentMissing", number.GetProperty("status").GetString());
+
+        // Sin medio de pago, dentro del cupo gratis el bot de ingreso responde.
+        var withinQuota = WhatsAppAttentionJourney.NewPhone();
+        await InboundAsync(host, anonymous, phoneNumberId, withinQuota, new { type = "text", text = new { body = "Hola" } });
+        Assert.NotEmpty(await OutboxAsync(host, withinQuota));
+
+        // Pasado el cupo gratis del mes, no encola nada.
+        await WhatsAppAttentionJourney.SpendFreeServiceQuotaAsync(host.Services, number.GetProperty("id").GetGuid(), Ct);
+        var pastQuota = WhatsAppAttentionJourney.NewPhone();
+        await InboundAsync(host, anonymous, phoneNumberId, pastQuota, new { type = "text", text = new { body = "Hola" } });
+        Assert.Empty(await OutboxAsync(host, pastQuota));
+    }
+
     private static async Task InboundAsync(WebApplicationFactory<Program> host, HttpClient client, string phoneNumberId, string from, object content)
     {
         var message = new Dictionary<string, object>

@@ -135,7 +135,7 @@ internal sealed class WhatsAppNumberService(IWhatsAppChannelReader reader, IWhat
                 await channels.LockNumberAsync(target.PhoneNumberId, ct);
                 var channel = await channels.GetOrganizationAsync(id, request.Version, ct);
                 if (channel is null) return Result.Failure<WhatsAppWabaAccess?>(WhatsAppErrors.NumberNotFound);
-                return Result.Success(await creator.DisconnectAsync(channel, "WhatsApp number disconnected", ct));
+                return Result.Success(creator.Disconnect(channel, "WhatsApp number disconnected"));
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;
             await creator.TryUnsubscribeAsync(saved.Value, cancellationToken);

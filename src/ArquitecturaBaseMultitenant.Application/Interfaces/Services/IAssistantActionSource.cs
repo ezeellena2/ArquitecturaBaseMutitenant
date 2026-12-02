@@ -1,5 +1,7 @@
+using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -13,6 +15,13 @@ public interface IAssistantActionSource
 {
     /// <summary>Las acciones del área, estáticas: no dependen de quién pide ni de la organización.</summary>
     IReadOnlyList<AssistantActionDefinition> Definitions { get; }
+
+    /// <summary>
+    /// De dónde salen los textos de sus acciones (<c>Action.&lt;id&gt;@&lt;versión&gt;.*</c>, en es y en), estático como sus
+    /// definiciones: los del núcleo, del recurso «Actions»; una fuente de un módulo devuelve los recursos del módulo, que se van
+    /// con él (KAN-218).
+    /// </summary>
+    ResourceManager Texts => ActionTexts.ResourceManager;
 
     /// <summary>Las opciones de un <c>Choice</c> o un <c>Choices</c>, de a 20 y solo lo que quien pide puede dar.</summary>
     Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request, CancellationToken cancellationToken);

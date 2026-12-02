@@ -20,12 +20,13 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// toma los locks, relee la cuenta y aplica las reglas (suspender solo una cuenta activa, reactivar solo una
 /// suspendida); una acción repetida o contradictoria recibe el error de estado. Guarda el cambio con su
 /// SecurityEvent. Suspender y cerrar sesiones revoca todos los accesos; la caché de estado se invalida después del
-/// commit. No hay avisos previstos para estas acciones.
+/// commit. No hay avisos previstos para estas acciones. Suspender avisa a los módulos con <see cref="PlatformAccessNotifier"/>
+/// (KAN-82): lo de Plataforma de un operador, en la transacción; lo de cada organización, después del commit.
 /// </summary>
 internal sealed class PlatformAccountStateService(IUserRepository users, ISignInService sessions,
     ILoginMethodRepository accounts, PlatformOperatorGuard operators, PlatformDelegationGuard delegation,
-    PlatformAuditWriter audit, ICurrentUser currentUser, IUnitOfWork unitOfWork, IRequestValidator validator,
-    TimeProvider clock, ILogger<PlatformAccountStateService> logger) : IPlatformAccountStateService
+    PlatformAuditWriter audit, PlatformAccessNotifier access, ICurrentUser currentUser, IUnitOfWork unitOfWork,
+    IRequestValidator validator, TimeProvider clock, ILogger<PlatformAccountStateService> logger) : IPlatformAccountStateService
 {
     private enum Change { Suspend, Reactivate, RevokeSessions }
 
@@ -50,6 +51,9 @@ internal sealed class PlatformAccountStateService(IUserRepository users, ISignIn
         if (currentUser.UserId == accountId) return UserErrors.CannotModifySelf;
         var result = await unitOfWork.ExecuteInTransactionAsync(tx => ChangeCoreAsync(accountId, request, change, tx),
             CommitPolicy.OnSuccess, ct);
+        // KAN-82: lo de cada organización va después del commit, ya guardado el SecurityEvent y sin una transacción abierta
+        // (regla 5), una organización por vez en su alcance. Confirmada la suspensión, que el pedido se corte no la deja a medias.
+        if (change == Change.Suspend && result.IsSuccess) await access.AccountSuspendedAsync(accountId, CancellationToken.None);
         return result;
     }
 
@@ -78,6 +82,8 @@ internal sealed class PlatformAccountStateService(IUserRepository users, ISignIn
             case Change.Suspend:
                 if (await users.SuspendAsync(accountId, ct) is { IsFailure: true } suspended) return suspended;
                 after = UserStatus.Suspended;
+                // KAN-82: un operador suspendido ya no atiende; lo de Plataforma se suelta en esta misma transacción.
+                if (account.IsPlatformOperator) await access.OperatorAccessChangedAsync(accountId, [], ct);
                 break;
             case Change.Reactivate:
                 var reactivated = await users.ReactivateAsync(accountId, ct);

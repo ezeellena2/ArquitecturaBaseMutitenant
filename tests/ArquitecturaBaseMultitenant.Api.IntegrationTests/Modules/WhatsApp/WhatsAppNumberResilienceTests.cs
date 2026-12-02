@@ -19,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
 /// Tanda 10A (KAN-107, KAN-42): reconectar un número con el PIN que ya tiene en Meta, la coexistencia que resuelve otro número,
-/// el cambio de cuenta, la baja que Meta rechaza y la carrera entre la baja y el alta de una misma cuenta.
+/// el cambio de cuenta, la baja que Meta rechaza y las carreras de una misma cuenta: la baja y el alta, dos bajas, y la baja y
+/// el cambio de cuenta.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppNumberResilienceTests(ApiFactory factory)
@@ -230,6 +231,59 @@ public sealed class WhatsAppNumberResilienceTests(ApiFactory factory)
             Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChannel>().AsNoTracking()
                 .AnyAsync(value => value.PhoneNumberId == number && value.Status != WhatsAppNumberStatus.Disconnected, Ct));
         Assert.False(graph.IsSubscribed(waba));
+    }
+
+    [Fact]
+    public async Task The_last_two_numbers_of_an_account_disconnected_at_once_unsubscribe_it()
+    {
+        var graph = new FakeGraph();
+        var (first, second) = (WhatsAppAttentionJourney.NewNumberId(), WhatsAppAttentionJourney.NewNumberId());
+        // La baja del primero queda retenida antes de su commit, con lo suyo ya escrito, mientras la del segundo corre entera.
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<WhatsAppChannel>()
+            .Any(entry => entry.Entity.PhoneNumberId == first && entry.Entity.Status == WhatsAppNumberStatus.Disconnected));
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph).WithWebHostBuilder(hold.Install);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var waba = "waba-race-" + first;
+        var one = await ConnectAsync(owner, first, waba);
+        var two = await ConnectAsync(owner, second, waba);
+
+        // Dentro de su transacción cada baja ve al otro número vigente (KAN-107): la que se confirma última la desuscribe.
+        var (leftOne, leftTwo) = await hold.RaceAsync(host.Services,
+            () => owner.DeleteAsync($"/api/organization/whatsapp/numbers/{one.Id}?version={one.Version}", Ct),
+            () => owner.DeleteAsync($"/api/organization/whatsapp/numbers/{two.Id}?version={two.Version}", Ct), Ct);
+        using (var response = await leftOne) Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using (var response = await leftTwo) Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        Assert.Contains(waba, graph.Unsubscribed);
+        Assert.False(graph.IsSubscribed(waba));
+    }
+
+    [Fact]
+    public async Task A_number_moved_to_another_account_while_the_other_one_leaves_unsubscribes_the_old_account()
+    {
+        var graph = new FakeGraph();
+        var (moving, leaving) = (WhatsAppAttentionJourney.NewNumberId(), WhatsAppAttentionJourney.NewNumberId());
+        var (oldWaba, newWaba) = ("waba-old-" + moving, "waba-new-" + moving);
+        // El cambio de cuenta queda retenido antes de su commit mientras la baja del otro número de la cuenta vieja corre entera.
+        var hold = new CommitHold(context => context.ChangeTracker.Entries<WhatsAppChannel>()
+            .Any(entry => entry.Entity.PhoneNumberId == moving && entry.Entity.WabaId == newWaba));
+        await using var host = WhatsAppAttentionJourney.Host(factory, graph).WithWebHostBuilder(hold.Install);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await ConnectAsync(owner, moving, oldWaba);
+        var other = await ConnectAsync(owner, leaving, oldWaba);
+
+        var (moved, left) = await hold.RaceAsync(host.Services,
+            () => WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/numbers",
+                new { code = "code-again-" + moving, phoneNumberId = moving, wabaId = newWaba, coexistence = false }, Ct),
+            () => owner.DeleteAsync($"/api/organization/whatsapp/numbers/{other.Id}?version={other.Version}", Ct), Ct);
+        using (var response = await moved) Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using (var response = await left) Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        Assert.Contains(oldWaba, graph.Unsubscribed);
+        Assert.False(graph.IsSubscribed(oldWaba));
+        Assert.True(graph.IsSubscribed(newWaba));
     }
 
     [Fact]

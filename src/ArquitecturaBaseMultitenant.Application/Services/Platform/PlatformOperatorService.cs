@@ -1,12 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
-using ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -32,9 +30,9 @@ internal sealed class PlatformOperatorService(
     PlatformDelegationGuard delegation,
     IUserRepository users,
     IPlatformFactorRepository factors,
-    ISignInService sessions,
+    PlatformAccessNotifier access,
+    PlatformOperatorAccessRemover removal,
     PlatformAuditWriter audit,
-    LoginMethodDomainLinker emailDomains,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -66,6 +64,9 @@ internal sealed class PlatformOperatorService(
                 if (delegated.IsFailure) return delegated.Error;
                 var changed = assignment.Value.ChangePermissions(granted);
                 if (changed.IsFailure) return changed.Error;
+                // KAN-82: si perdió algún permiso, lo que tenía tomado y ya no puede atender queda libre en esta transacción.
+                if (before.Except(granted, StringComparer.Ordinal).Any())
+                    await access.OperatorAccessChangedAsync(accountId, granted, work);
                 audit.RecordOperator(accountId, SecurityEventType.PlatformOperatorPermissionsChanged, request.Reason!,
                     PlatformOperatorChanges.Between(before, granted));
                 return assignment.Value;
@@ -93,9 +94,7 @@ internal sealed class PlatformOperatorService(
                 await factors.InvalidateChallengesAsync(accountId, nowUtc, work);
                 await factors.RevokeSessionsAsync(accountId, nowUtc, work);
                 assignments.Remove(assignment.Value);
-                await users.SetPlatformOperatorAsync(accountId, false, work);
-                await emailDomains.AssignAccountAsync(accountId, work);
-                await sessions.RevokeSessionsAsync(accountId, work);
+                await removal.RemoveAsync(accountId, work);
                 audit.RecordOperator(accountId, SecurityEventType.PlatformOperatorRemoved, request.Reason!,
                     PlatformOperatorChanges.Between(before, []));
                 return Result.Success();
