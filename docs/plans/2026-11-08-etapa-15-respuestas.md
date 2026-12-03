@@ -1,6 +1,6 @@
 # E15 · Respuestas: planilla, detalle, Excel y tablero · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/15-respuestas.md` y su parte `15-parte-datos-y-contrato.md`. Tableros: los de la v175, salvo los que la spec marca «Se redibuja»: la tarea que usa uno de esos espera la versión del lienzo que lo trae, y donde un tablero contradiga una decisión (261 a 264, 266, 267 o 275), manda la decisión. Decisiones pendientes: ninguna.
+**Estado:** pendiente · Spec: `docs/plans/formularios/15-respuestas.md` y su parte `15-parte-datos-y-contrato.md`. Guía por tarea: la del [back](formularios/15-parte-guia-por-tarea.md) y la del [front](formularios/15-parte-guia-front.md), con lo que espera cada tarea de la E14. Tableros: los once, aprobados (v187, decisión 286); ninguna tarea espera al lienzo. Donde un tablero contradiga una decisión (261 a 264, 266, 267 o 275), manda la decisión. Jira: KAN-193, una subtarea por tarea. Decisiones pendientes: ninguna.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -12,7 +12,7 @@
 
 Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](../decisions/0071-conductor-en-carriles.md)): contrato primero; después los carriles del back y el front a la vez; la revisión en paralelo, con los tests enteros y los detectores; los arreglos; la última revisión de código y el cierre. No hay puerta por etapa: el E2E real, la galería y el recorrido van en la verificación de la etapa (abajo), sobre una copia de su corte, mientras se programa la siguiente. Un arreglo corre solo lo que toca. No hay prueba con Meta: la etapa lee lo que ya llegó. La tabla de estado la actualiza el cierre del conductor.
 
-**Reglas de cada chat:** todo en main, sin ramas, worktrees, stash, reset ni push; commits propios con `git commit -- <rutas>`, en español y conventional, con la línea `Tarea: 15-respuestas/<id>`; con la app levantada, nadie edita el `src` del front; TDD donde hay lógica. Cada tarea corre su test dirigido y el build (en el front, `tsc -b` y el lint de lo que tocó), con `node scripts/arneses/verificar.mjs` en el back y `node scripts/verificar.mjs` en el front; los tests enteros, los de integración y los de seguridad corren una vez, en la revisión de la etapa. El contrato no cambia sin anotarlo en «Cambios al contrato»; ninguna clave real pasa por vos; al usuario, solo lo de producto, por la Guía.
+**Reglas de cada chat:** todo en main, sin ramas, worktrees, stash, reset ni push; commits propios con `git commit -- <rutas>`, en español y conventional, con la línea `Tarea: 15-respuestas/<id>`. Los tickets salen de «To Do» y se commitean en `main`. Salen seis PR, uno por bloque: contrato (K0–K1), back-1 (B1–B4), back-2 (B5–B8), back-3 (B9–B12), front-1 (F1–F4) y front-2 (F5–F8). Cada uno va en la rama `e15/<bloque>`, armada en una copia con `cherry-pick` por la línea `Tarea:` sobre `origin/main` o la rama del bloque anterior. El de contrato espera mergeados los PR del back de la E14, y el front-1, los de front-piezas y front-1. Los mergea el usuario (2026-12-03). Cada tarea se evalúa antes en su ticket, y se frena por lo de producto, un plan o un tablero equivocados, un riesgo serio o una forma claramente mejor. Con la app levantada, nadie edita el `src` del front; TDD donde hay lógica. Cada tarea corre su test dirigido y el build (en el front, `tsc -b` y el lint de lo que tocó), con `node scripts/arneses/verificar.mjs` en el back y `node scripts/verificar.mjs` en el front; los tests enteros, los de integración y los de seguridad corren una vez, en la revisión de la etapa. El contrato no cambia sin anotarlo en «Cambios al contrato»; ninguna clave real pasa por vos; al usuario, solo lo de producto, por la Guía.
 
 **Revisión adversarial:** una vez, en la revisión de la etapa, un revisor por cada tema de riesgo de las tareas **(R)**, como dice [AGENTS.md](../../AGENTS.md).
 
@@ -29,6 +29,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | `SearchIndexTests` | lee solo los readers del núcleo | B2 declara la búsqueda del módulo |
 | `SortIndexTests` | en una tabla privada exige `(TenantId, campo, Id)` | precisiones 2 y 3 |
 | EF y las ventanas | EF no traduce `ROW_NUMBER`, `LAG` ni `LEAD` | precisión 4 |
+| Evaluación del 2026-12-03 (back `f1841160`, front `6e229c55`) | la E14 sin programar; `ListCompaniesByIdAsync` ya existe; `FormWorkLeaseStore.cs` choca por `(TenantId, UserId)`; la P2 de la E14 reemplaza a `DetailGrid` | la guía por tarea |
 
 ## Contrato
 
@@ -133,7 +134,7 @@ Todo va en `src/modules/forms`, con i18n es/en, los tipos generados, `shared/for
 **Texto para el chat del Front**
 
 ```text
-Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-15-respuestas.md, la spec 15-respuestas.md con su parte y las decisiones 261 a 264, 266, 267 y 269 de la hoja de ruta. Esperá K1, corré npm run contracts y hacé F1 a F8 contra los tipos generados, copiando los tableros de cada tarea, de la v175 o los que dice «Estado»; si a uno le falta un estado, seguí y avisale a la Guía. No toques el lienzo, las specs, el back ni la tabla de estado del plan. Lo privado nunca va a la URL ni al storage. Reglas: las de «Forma de trabajo» de este plan.
+Leé AGENTS.md del front, ../ArquitecturaBaseMutitenant/docs/plans/2026-11-08-etapa-15-respuestas.md, la spec 15-respuestas.md con su parte y las decisiones 261 a 264, 266, 267 y 269 de la hoja de ruta. Esperá K1, corré npm run contracts y hacé F1 a F8 contra los tipos generados, copiando los tableros aprobados de cada tarea; si a uno le falta un estado, seguí y avisale a la Guía. No toques el lienzo, las specs, el back ni la tabla de estado del plan. Lo privado nunca va a la URL ni al storage. Reglas: las de «Forma de trabajo» de este plan.
 ```
 
 ## Revisión y cierre

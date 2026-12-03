@@ -1,6 +1,6 @@
 # E15 · Respuestas: planilla, detalle, Excel y tablero (spec)
 
-**Estado:** pendiente · spec de la etapa 15 del bloque (decisiones 34, 57, 78 y 79), con el [formato](plantilla.md) de las etapas. Es lo que ArquitecturaBase llama etapa 3, con el menú `MF1`, el detalle completo (`DC0` y `DC1` ajustado) y el tablero `DOC7-A`. **Solo lee,** salvo los ajustes del tablero de cada persona y los campos sellados de cada pregunta, que la captura de la E14 suma a `FormRecordCatalogFields`. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E14. El contrato, los datos y lo que ya se pagó allá están en su [parte de datos y contrato](15-parte-datos-y-contrato.md).
+**Estado:** pendiente · spec de la etapa 15 del bloque (decisiones 34, 57, 78 y 79), con el [formato](plantilla.md) de las etapas. Es lo que ArquitecturaBase llama etapa 3, con el menú `MF1`, el detalle completo (`DC0` y `DC1` ajustado) y el tablero `DOC7-A`. **Solo lee,** salvo los ajustes del tablero de cada persona y los campos sellados de cada pregunta, que la captura de la E14 suma a `FormRecordCatalogFields`. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E14. El contrato, los datos y lo que ya se pagó allá están en su [parte de datos y contrato](15-parte-datos-y-contrato.md). La guía por tarea, la del [back](15-parte-guia-por-tarea.md) y la del [front](15-parte-guia-front.md), baja cada tarea a archivos, molde, test y lo que no se hace.
 
 ## Qué leer
 
