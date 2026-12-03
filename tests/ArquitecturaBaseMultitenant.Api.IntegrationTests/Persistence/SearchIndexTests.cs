@@ -60,6 +60,7 @@ public sealed class SearchIndexTests(ApiFactory factory)
             new("tenant", "FormCatalogs", "Name"),
             new("tenant", "FormCatalogItems", "Text"),
             new("tenant", "FormCatalogItems", "Code"),
+            new("tenant", "FormDefinitions", "Name"),
         ]),
     ];
 

@@ -108,6 +108,11 @@ public sealed class SortIndexTests(ApiFactory factory)
         new("FormCatalogReader.Sort", "valueType", new("tenant", "FormCatalogs", "ValueType")),
         new("FormCatalogReader.Sort", "optionsCount", null),
         new("FormCatalogReader.Sort", "status", null),
+        // Formularios (E14, §3): un formulario proyecta la cantidad de preguntas del borrador, su estado y su último cambio.
+        new("FormReader.Sort", "name", new("tenant", "FormDefinitions", "Name")),
+        new("FormReader.Sort", "questionCount", null),
+        new("FormReader.Sort", "status", null),
+        new("FormReader.Sort", "updatedAtUtc", new("tenant", "FormDefinitions", "ModifiedAtUtc")),
     ];
 
     private static readonly Regex BtreeColumns = new(@"USING btree \((?<columns>[^)]*)\)", RegexOptions.CultureInvariant);

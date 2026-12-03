@@ -35,6 +35,10 @@ public static class FormsModule
         services.AddScoped<IFormCatalogImportService, FormCatalogImportService>();
         services.AddScoped<FormCatalogFileResolver>();
         services.AddScoped<IAssistantActionSource, FormCatalogActionSource>();
+        services.AddScoped<IFormDefinitionService, FormDefinitionService>();
+        services.AddScoped<FormPrefixResolver>();
+        services.AddScoped<FormDraftEditor>();
+        services.AddScoped<FormDetailBuilder>();
         return services;
     }
 }

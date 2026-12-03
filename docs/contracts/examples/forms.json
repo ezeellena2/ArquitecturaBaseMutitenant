@@ -2693,6 +2693,600 @@
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Catalog.NotFound"
       }
+    },
+    {
+      "name": "Alta de formulario con su primer borrador",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "name": "Visita a cliente",
+        "prefix": "VIS",
+        "prefixLocked": false,
+        "audience": "Both",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000022",
+            "type": "ShortText",
+            "label": "Cliente",
+            "help": null,
+            "required": true,
+            "maxLength": 80,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": []
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000023",
+            "type": "MultiChoice",
+            "label": "Fallas",
+            "help": "Elegí hasta 3",
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": 1,
+            "maxSelections": 3,
+            "catalogId": null,
+            "presentation": null,
+            "options": [
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000024",
+                "label": "Frío"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000025",
+                "label": "Ruido"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000026",
+                "label": "Puerta"
+              }
+            ]
+          }
+        ],
+        "titles": [
+          {
+            "titleId": "00000000-0000-4000-8000-000000000027",
+            "text": "Resultado de la visita",
+            "start": 1
+          }
+        ],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": false,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 13
+      }
+    },
+    {
+      "name": "Segundo formulario con prefijo propuesto",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000028",
+        "name": "Control de flota",
+        "prefix": "CON",
+        "prefixLocked": false,
+        "audience": "Employees",
+        "submitLabel": "Guardar",
+        "questions": [],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": false,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 14
+      }
+    },
+    {
+      "name": "Listado de formularios",
+      "method": "GET",
+      "path": "/api/organization/forms",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000028",
+            "name": "Control de flota",
+            "prefix": "CON",
+            "audience": "Employees",
+            "status": "Draft",
+            "questionCount": 0,
+            "updatedAtUtc": "2026-11-27T12:00:00Z",
+            "activeVersionNumber": null,
+            "publishedAtUtc": null,
+            "publication": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "Visita a cliente",
+            "prefix": "VIS",
+            "audience": "Both",
+            "status": "Draft",
+            "questionCount": 2,
+            "updatedAtUtc": "2026-11-27T12:00:00Z",
+            "activeVersionNumber": null,
+            "publishedAtUtc": null,
+            "publication": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Listado de formularios con orden inválido",
+      "method": "GET",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "sort": [
+            "No se puede ordenar por ese campo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Resumen del listado de formularios",
+      "method": "GET",
+      "path": "/api/organization/forms/filter-counts",
+      "status": 200,
+      "body": {
+        "all": 2
+      }
+    },
+    {
+      "name": "Detalle de formulario",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "name": "Visita a cliente",
+        "prefix": "VIS",
+        "prefixLocked": false,
+        "audience": "Both",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000022",
+            "type": "ShortText",
+            "label": "Cliente",
+            "help": null,
+            "required": true,
+            "maxLength": 80,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": []
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000023",
+            "type": "MultiChoice",
+            "label": "Fallas",
+            "help": "Elegí hasta 3",
+            "required": true,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": 1,
+            "maxSelections": 3,
+            "catalogId": null,
+            "presentation": null,
+            "options": [
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000024",
+                "label": "Frío"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000025",
+                "label": "Ruido"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000026",
+                "label": "Puerta"
+              }
+            ]
+          }
+        ],
+        "titles": [
+          {
+            "titleId": "00000000-0000-4000-8000-000000000027",
+            "text": "Resultado de la visita",
+            "start": 1
+          }
+        ],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": false,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 13
+      }
+    },
+    {
+      "name": "Detalle de un formulario que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Alta de formulario sin nombre",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Alta de formulario con prefijo inválido",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "De 1 a 12 mayúsculas o números, primero una letra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixInvalid",
+        "errors": {
+          "prefix": [
+            "De 1 a 12 mayúsculas o números, primero una letra."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Alta de formulario con prefijo ocupado",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otro formulario ya usa ese prefijo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixTaken",
+        "errors": {
+          "prefix": [
+            "Otro formulario ya usa ese prefijo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Alta de formulario con pregunta inválida",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta pregunta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.QuestionInvalid",
+        "errors": {
+          "questions.0": [
+            "Revisá esta pregunta."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Alta de formulario con más de 40 preguntas",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 40 preguntas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.TooManyQuestions",
+        "errors": {
+          "questions": [
+            "Hasta 40 preguntas."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Alta de formulario con más de 20 opciones en elegir varias",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 50 opciones; 20 si se eligen varias.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.TooManyOptions",
+        "errors": {
+          "questions.0.options": [
+            "Hasta 50 opciones; 20 si se eligen varias."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador de formulario",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 200,
+      "body": {
+        "version": 15,
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000022",
+            "type": "ShortText",
+            "label": "Cliente",
+            "help": null,
+            "required": true,
+            "maxLength": 80,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": []
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000029",
+            "type": "Date",
+            "label": "Fecha de la visita",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": []
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000023",
+            "type": "MultiChoice",
+            "label": "Fallas",
+            "help": "Elegí hasta 2",
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": 0,
+            "maxSelections": 2,
+            "catalogId": null,
+            "presentation": null,
+            "options": [
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000024",
+                "label": "Frío"
+              },
+              {
+                "choiceId": "00000000-0000-4000-8000-000000000030",
+                "label": "Luz"
+              }
+            ]
+          }
+        ],
+        "titles": [
+          {
+            "titleId": "00000000-0000-4000-8000-000000000027",
+            "text": "Resultado de la visita",
+            "start": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "Guardar borrador con datos inválidos",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador de un formulario que no existe",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Guardar borrador con versión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Guardar borrador con prefijo inválido",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "De 1 a 12 mayúsculas o números, primero una letra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixInvalid",
+        "errors": {
+          "prefix": [
+            "De 1 a 12 mayúsculas o números, primero una letra."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador con prefijo ocupado",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otro formulario ya usa ese prefijo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixTaken",
+        "errors": {
+          "prefix": [
+            "Otro formulario ya usa ese prefijo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador con identidad de pregunta desconocida",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta pregunta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.QuestionInvalid",
+        "errors": {
+          "questions.0": [
+            "Revisá esta pregunta."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador con más de 40 preguntas",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 40 preguntas.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.TooManyQuestions",
+        "errors": {
+          "questions": [
+            "Hasta 40 preguntas."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador con más de 20 opciones en elegir varias",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Hasta 50 opciones; 20 si se eligen varias.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.TooManyOptions",
+        "errors": {
+          "questions.0.options": [
+            "Hasta 50 opciones; 20 si se eligen varias."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador cambiando un prefijo ya bloqueado",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El prefijo queda fijo al publicar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixLocked",
+        "errors": {
+          "prefix": [
+            "El prefijo queda fijo al publicar."
+          ]
+        }
+      }
     }
   ]
 }

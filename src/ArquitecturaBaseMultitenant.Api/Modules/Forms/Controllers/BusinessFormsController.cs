@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -16,16 +17,16 @@ using Microsoft.FeatureManagement.Mvc;
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 
 /// <summary>
-/// Los formularios de la organización (E14): el listado, el alta y el borrador, comprobar y publicar en WhatsApp, consultar o
-/// resolver una publicación y abrir la vista oficial. Contrato publicado en la K1: cada ruta responde 501 hasta que B3, B5 o B7 la
-/// conecte con su servicio. Un formulario ajeno o con <c>forms</c> apagada responde 404, igual que uno inexistente.
+/// Los formularios de la organización (E14): el listado, el alta y el borrador (B3), comprobar y publicar en WhatsApp, consultar o
+/// resolver una publicación (B5) y abrir la vista oficial (B7). Un formulario ajeno o con <c>forms</c> apagada responde 404, igual
+/// que uno inexistente.
 /// </summary>
 [ApiController]
 [Route("api/organization/forms")]
 [Tags("Forms")]
 [Access(Access.Business)]
 [FeatureGate("forms")]
-public sealed class BusinessFormsController : ControllerBase
+public sealed class BusinessFormsController(IFormDefinitionService forms) : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.Forms.Read)]
@@ -36,7 +37,15 @@ public sealed class BusinessFormsController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult List([FromQuery] FormListHttpQuery query) => Pending();
+    public async Task<IActionResult> List([FromQuery] FormListHttpQuery query, CancellationToken cancellationToken) =>
+        (await forms.ListAsync(new ListFormsRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+            Sort = query.Sort,
+            Search = query.Search,
+            Status = query.Status,
+        }, cancellationToken)).ToActionResult(this);
 
     [HttpGet("filter-counts")]
     [HasPermission(Permissions.Forms.Read)]
@@ -46,7 +55,8 @@ public sealed class BusinessFormsController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult GetFilterCounts() => Pending();
+    public async Task<IActionResult> GetFilterCounts(CancellationToken cancellationToken) =>
+        (await forms.GetFilterCountsAsync(cancellationToken)).ToActionResult(this);
 
     [HttpPost]
     [Idempotent]
@@ -62,7 +72,10 @@ public sealed class BusinessFormsController : ControllerBase
     [ProducesProblem(422)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult Create([FromBody] CreateFormHttpRequest request) => Pending();
+    public async Task<IActionResult> Create([FromBody] CreateFormHttpRequest request, CancellationToken cancellationToken) =>
+        (await forms.CreateAsync(new CreateFormRequest(request.Name, request.Prefix, request.Audience, request.SubmitLabel,
+            ToQuestions(request.Questions), ToTitles(request.Titles)), cancellationToken))
+        .ToCreatedResult(this, nameof(Get), created => new { id = created.Id });
 
     [HttpGet("{id:guid}")]
     [HasPermission(Permissions.Forms.Read)]
@@ -72,7 +85,8 @@ public sealed class BusinessFormsController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult Get([FromRoute] Guid id) => Pending();
+    public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        (await forms.GetAsync(id, cancellationToken)).ToActionResult(this);
 
     [HttpPut("{id:guid}/draft")]
     [ResponseVersion("Version")]
@@ -87,7 +101,11 @@ public sealed class BusinessFormsController : ControllerBase
     [ProducesProblem(413)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult UpdateDraft([FromRoute] Guid id, [FromBody] UpdateFormDraftHttpRequest request) => Pending();
+    public async Task<IActionResult> UpdateDraft([FromRoute] Guid id, [FromBody] UpdateFormDraftHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await forms.UpdateDraftAsync(new UpdateFormDraftRequest(id, request.Name, request.Prefix, request.Audience,
+            request.SubmitLabel, ToQuestions(request.Questions), ToTitles(request.Titles), request.Version),
+            cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/publication-checks")]
     [HasPermission(Permissions.Forms.Publish)]
@@ -173,4 +191,22 @@ public sealed class BusinessFormsController : ControllerBase
     public IActionResult GetPreview([FromRoute] Guid id, [FromRoute] Guid versionId) => Pending();
 
     private IActionResult Pending() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    private static IReadOnlyList<FormQuestionInput>? ToQuestions(IReadOnlyList<FormQuestionHttpInput>? questions) =>
+        questions is null ? null : [.. questions.Select(question => question is null ? null! : new FormQuestionInput(
+            question.FieldId,
+            question.Type,
+            question.Label,
+            question.Help,
+            question.Required,
+            question.MaxLength,
+            question.Decimals,
+            question.MinSelections,
+            question.MaxSelections,
+            question.CatalogId,
+            question.Presentation is null ? null : new FormCatalogPresentationDetail(question.Presentation.Title!, question.Presentation.Description!),
+            question.Options is null ? null : [.. question.Options.Select(option => option is null ? null! : new FormChoiceInput(option.ChoiceId, option.Label))]))];
+
+    private static IReadOnlyList<FormSectionTitleInput>? ToTitles(IReadOnlyList<FormSectionTitleHttpInput>? titles) =>
+        titles is null ? null : [.. titles.Select(title => title is null ? null! : new FormSectionTitleInput(title.TitleId, title.Text, title.Start))];
 }
