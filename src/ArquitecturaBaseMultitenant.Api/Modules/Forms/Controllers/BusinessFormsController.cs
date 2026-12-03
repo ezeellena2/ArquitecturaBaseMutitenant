@@ -9,7 +9,6 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -204,9 +203,9 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(500)]
     [ProducesProblem(501)]
     [ProducesProblem(503)]
-    public IActionResult GetPreview([FromRoute] Guid id, [FromRoute] Guid versionId) => Pending();
-
-    private IActionResult Pending() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetPreview([FromRoute] Guid id, [FromRoute] Guid versionId,
+        CancellationToken cancellationToken) =>
+        (await forms.GetPreviewAsync(id, versionId, cancellationToken)).ToActionResult(this);
 
     private static IReadOnlyList<FormQuestionInput>? ToQuestions(IReadOnlyList<FormQuestionHttpInput>? questions) =>
         questions is null ? null : [.. questions.Select(question => question is null ? null! : new FormQuestionInput(

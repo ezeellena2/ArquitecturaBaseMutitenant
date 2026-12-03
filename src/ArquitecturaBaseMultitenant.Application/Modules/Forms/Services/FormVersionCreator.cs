@@ -61,6 +61,22 @@ internal sealed class FormVersionCreator(
             version.SubmitLabel, version.ReadQuestions(), version.ReadTitles(), version.ContentHash);
     }
 
+    public static StructuredFormVersion ToStructuredVersion(FormStoredPublishedVersionRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return BuildStructuredVersion(
+            row.DefinitionId,
+            row.VersionId,
+            row.Number,
+            row.Prefix,
+            row.Name,
+            row.Audience,
+            row.SubmitLabel,
+            FormDraft.QuestionsFromJson(row.QuestionsJson),
+            FormDraft.TitlesFromJson(row.TitlesJson),
+            row.ContentHash);
+    }
+
     public static IReadOnlyList<FormPublicationChangeResponse> BuildChanges(FormDraft draft,
         IReadOnlyList<FormDraftQuestion>? activeQuestions)
     {

@@ -4008,6 +4008,72 @@
       }
     },
     {
+      "name": "Vista oficial de un formulario que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/versions/{versionId}/preview",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Vista oficial de una versión sin vista oficial",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/versions/{versionId}/preview",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esta versión no tiene vista oficial.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Preview.NotAvailable"
+      }
+    },
+    {
+      "name": "Vista oficial de una versión publicada",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/versions/{versionId}/preview",
+      "status": 200,
+      "body": {
+        "url": "https://business.facebook.com/wa/manage/flows/99887766/preview/?token=preview-token&interactive=true&flow_action=navigate&flow_action_payload=%7B%22screen%22%3A%22FORM%22%2C%22data%22%3A%7B%22field_00000000000040008000000000000099%22%3A%5B%7B%22id%22%3A%22o1%22%2C%22title%22%3A%22Acme%22%7D%2C%7B%22id%22%3A%22o2%22%2C%22title%22%3A%22Delta%22%7D%5D%7D%7D",
+        "expiresAtUtc": "2026-11-27T12:00:00Z"
+      }
+    },
+    {
+      "name": "Vista oficial cuando WhatsApp no responde",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/versions/{versionId}/preview",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "WhatsApp no respondió. Probá de nuevo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Flow.PreviewUnavailable"
+      }
+    },
+    {
+      "name": "Vista oficial superando el tope por minuto",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/versions/{versionId}/preview",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Consultamos a WhatsApp muchas veces seguidas. Probá en un momento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Meta.TooManyCalls",
+        "retryAfter": 45
+      }
+    },
+    {
       "name": "Guardar borrador cambiando un prefijo ya bloqueado",
       "method": "PUT",
       "path": "/api/organization/forms/{id}/draft",

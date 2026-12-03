@@ -153,7 +153,8 @@ internal static partial class WhatsAppFlowBuilder
                 question.MinSelections,
                 question.MaxSelections,
                 question.CatalogId,
-                staticOptions));
+                staticOptions,
+                HasCustomHelp: !string.IsNullOrWhiteSpace(question.Help)));
         }
 
         // Títulos ubicados al final (si llegara una versión tolerante).

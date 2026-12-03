@@ -98,6 +98,5 @@ public sealed class FormVersion : Entity, ITenantOwned
 
     public IReadOnlyList<FormDraftQuestion> ReadQuestions() => FormDraft.QuestionsFromJson(QuestionsJson);
 
-    public IReadOnlyList<FormDraftTitle> ReadTitles() =>
-        TitlesJson is null ? [] : JsonSerializer.Deserialize<List<FormDraftTitle>>(TitlesJson, FormDraft.JsonOptions) ?? [];
+    public IReadOnlyList<FormDraftTitle> ReadTitles() => FormDraft.TitlesFromJson(TitlesJson);
 }

@@ -24,7 +24,8 @@ public sealed record WhatsAppFlowFieldEntry(
     int? MinSelections,
     int? MaxSelections,
     Guid? CatalogId,
-    IReadOnlyDictionary<string, string>? Options);
+    IReadOnlyDictionary<string, string>? Options,
+    bool HasCustomHelp = false);
 
 /// <summary>Mapa sellado completo de un Flow publicado.</summary>
 public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields);
@@ -84,6 +85,15 @@ public sealed record WhatsAppFlowVerifyResult(
     string? AssetSha256 = null,
     IReadOnlyList<string>? ValidationPointers = null,
     string? ErrorCode = null);
+
+public sealed record WhatsAppFlowPreviewResult(
+    WhatsAppFlowHttpOutcome Outcome,
+    string? PreviewUrl = null,
+    DateTime? ExpiresAtUtc = null,
+    string? ErrorCode = null)
+{
+    public override string ToString() => nameof(WhatsAppFlowPreviewResult);
+}
 
 public sealed record WhatsAppFlowBindingRow(
     Guid Id,

@@ -202,6 +202,48 @@ public sealed class WhatsAppFlowClientTests
         Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, blockedRes.ErrorCode);
     }
 
+    [Fact]
+    public async Task GetPreviewAsync_parses_business_facebook_com_preview_and_meta_offset_and_rejects_untrusted_hosts_or_errors()
+    {
+        var okClient = CreateClient((req, _) =>
+        {
+            Assert.Equal(HttpMethod.Get, req.Method);
+            Assert.Equal("https://graph.facebook.com/v26.0/998877?fields=preview.invalidate(false)", req.RequestUri!.ToString());
+            return Task.FromResult(JsonResponse(HttpStatusCode.OK, """
+                {
+                  "id": "998877",
+                  "preview": {
+                    "preview_url": "https://business.facebook.com/wa/manage/flows/998877/preview/?token=abc_123",
+                    "expires_at": "2026-12-04T20:30:00+0000"
+                  }
+                }
+                """));
+        });
+
+        var preview = await okClient.GetPreviewAsync("998877", "tok", Ct);
+        Assert.Equal(WhatsAppFlowHttpOutcome.Success, preview.Outcome);
+        Assert.Equal("https://business.facebook.com/wa/manage/flows/998877/preview/?token=abc_123", preview.PreviewUrl);
+        Assert.Equal(new DateTime(2026, 12, 4, 20, 30, 0, DateTimeKind.Utc), preview.ExpiresAtUtc);
+        Assert.Equal(nameof(WhatsAppFlowPreviewResult), preview.ToString());
+
+        var untrustedClient = CreateClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, """
+            {
+              "id": "998877",
+              "preview": {
+                "preview_url": "https://evilfacebook.com/wa/manage/flows/998877/preview/",
+                "expires_at": "2026-12-04T20:30:00Z"
+              }
+            }
+            """)));
+        var untrusted = await untrustedClient.GetPreviewAsync("998877", "tok", Ct);
+        Assert.Equal(WhatsAppFlowHttpOutcome.DefinitiveFailure, untrusted.Outcome);
+        Assert.Equal(WhatsAppErrors.FlowPreviewUnavailableCode, untrusted.ErrorCode);
+
+        var timedOutClient = CreateClient((_, _) => throw new TaskCanceledException("Simulated timeout"));
+        var timedOut = await timedOutClient.GetPreviewAsync("998877", "tok", Ct);
+        Assert.Equal(WhatsAppFlowHttpOutcome.Uncertain, timedOut.Outcome);
+    }
+
     private static WhatsAppFlowClient CreateClient(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> graphHandler,
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? assetHandler = null)

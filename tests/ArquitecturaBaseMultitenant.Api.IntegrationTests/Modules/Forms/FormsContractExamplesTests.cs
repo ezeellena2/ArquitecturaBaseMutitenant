@@ -10,6 +10,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -973,6 +975,40 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
                 $"{FormsRoot}/{formId}/publications/{Guid.NewGuid()}/resolution", new { outcome = "Published" });
             await PostAsync("Confirmar manualmente que la publicación salió", ResolutionPath,
                 $"{FormsRoot}/{formId}/publications/{pub3Id}/resolution", new { outcome = "Published" });
+        }
+        finally
+        {
+            clock.Unfreeze();
+        }
+
+        // Vista oficial del Flow (E14, B7): éxito, 404 de definición y de versión sin vista, 503 de Meta y 429 del tope por minuto.
+        const string PreviewPath = FormWithId + "/versions/{versionId}/preview";
+        JsonElement detailAfterPubs;
+        using (var detailDoc = await _client.GetFromJsonAsync<JsonDocument>($"{FormsRoot}/{formId}", Ct))
+            detailAfterPubs = detailDoc!.RootElement.Clone();
+        var activeVersionId = detailAfterPubs.GetProperty("activeVersion").GetProperty("id").GetGuid();
+        var catalogQuestionFieldId = detailAfterPubs.GetProperty("questions")[3].GetProperty("fieldId").GetGuid();
+        _recorder.Replace(catalogQuestionFieldId.ToString("N"), "00000000000040008000000000000099");
+
+        clock.Freeze(new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 15, TimeSpan.Zero).AddMinutes(5));
+        try
+        {
+            await GetAsync("Vista oficial de un formulario que no existe", PreviewPath,
+                $"{FormsRoot}/{Guid.NewGuid()}/versions/{activeVersionId}/preview");
+            await GetAsync("Vista oficial de una versión sin vista oficial", PreviewPath,
+                $"{FormsRoot}/{formId}/versions/{Guid.NewGuid()}/preview");
+            await GetAsync("Vista oficial de una versión publicada", PreviewPath,
+                $"{FormsRoot}/{formId}/versions/{activeVersionId}/preview");
+
+            channel.NextPreview = _ => Result.Failure<StructuredPreview>(WhatsAppErrors.FlowPreviewUnavailable);
+            await GetAsync("Vista oficial cuando WhatsApp no responde", PreviewPath,
+                $"{FormsRoot}/{formId}/versions/{activeVersionId}/preview");
+            channel.NextPreview = null;
+
+            using (var thirdCall = await _client.GetAsync($"{FormsRoot}/{formId}/versions/{activeVersionId}/preview", Ct))
+                Assert.Equal(HttpStatusCode.OK, thirdCall.StatusCode);
+            await GetAsync("Vista oficial superando el tope por minuto", PreviewPath,
+                $"{FormsRoot}/{formId}/versions/{activeVersionId}/preview");
         }
         finally
         {
