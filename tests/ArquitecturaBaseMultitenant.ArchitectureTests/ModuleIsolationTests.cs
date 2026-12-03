@@ -16,7 +16,7 @@ public sealed class ModuleIsolationTests
     [Fact]
     public void Detector_rejects_module_dependencies_in_the_core()
     {
-        string[] prefixes = ["ArquitecturaBaseMultitenant.Domain.WhatsApp.", "ArquitecturaBaseMultitenant.Domain.Assistant."];
+        string[] prefixes = ["ArquitecturaBaseMultitenant.Domain.WhatsApp.", "ArquitecturaBaseMultitenant.Domain.Assistant.", "ArquitecturaBaseMultitenant.Domain.Forms."];
         bool Classifies(CallSites.TypeUse use) => IsForbidden(use, prefixes);
         Assert.True(Classifies(new("ArquitecturaBaseMultitenant.Application.Services.Identity.UserService",
             "ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services.IWhatsAppWebhookService")));
@@ -50,6 +50,19 @@ public sealed class ModuleIsolationTests
             "ArquitecturaBaseMultitenant.Application.Models.StructuredData.StructuredContactQuery")));
         Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Infrastructure.StructuredData.DisabledStructuredContactSource",
             "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredContactSource")));
+        // E14: los cuatro puertos de publicación, envío, captura y lectura de tarjetas mantienen desacoplados a Forms y WhatsApp (§7).
+        Assert.True(Classifies(new("ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormChannel",
+            "ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition")));
+        Assert.True(Classifies(new("ArquitecturaBaseMultitenant.Infrastructure.StructuredData.DisabledStructuredFormChannel",
+            "ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppErrors")));
+        Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Application.Modules.Forms.Services.FormPublicationService",
+            "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormChannel")));
+        Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppFormSendService",
+            "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormSource")));
+        Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppInboundProcessor",
+            "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink")));
+        Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence.WhatsAppConversationReader",
+            "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource")));
     }
     private static readonly string[] OptionalDomainPrefixes = InstalledModules.Names
         .Select(module => "ArquitecturaBaseMultitenant.Domain." + module + ".").ToArray();
