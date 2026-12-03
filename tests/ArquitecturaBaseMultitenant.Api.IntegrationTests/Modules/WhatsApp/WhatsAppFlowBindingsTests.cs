@@ -520,6 +520,9 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
 
         public Task<WhatsAppFlowVerifyResult> VerifyAsync(string wabaId, string metaFlowId, string token, CancellationToken ct) =>
             OnVerify(wabaId, metaFlowId, token);
+
+        public Task<WhatsAppFlowPreviewResult> GetPreviewAsync(string metaFlowId, string token, CancellationToken ct) =>
+            Task.FromResult(new WhatsAppFlowPreviewResult(WhatsAppFlowHttpOutcome.Uncertain));
     }
 
     private sealed class NoTenant : ITenantContext

@@ -41,4 +41,7 @@ public interface IFormReader
 
     /// <summary>Las publicaciones fallidas más recientes de la organización activa para la campana (E14, B5).</summary>
     Task<IReadOnlyList<FormFailedPublicationRow>> ListFailedPublicationsAsync(int limit, CancellationToken ct);
+
+    /// <summary>La versión sellada <paramref name="versionId"/> de <paramref name="formId"/> si quedó publicada (E14, B7).</summary>
+    Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct);
 }

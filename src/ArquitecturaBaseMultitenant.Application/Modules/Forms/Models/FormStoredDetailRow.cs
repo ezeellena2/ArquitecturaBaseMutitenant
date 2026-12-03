@@ -40,3 +40,19 @@ public sealed record FormFailedPublicationRow(Guid PublicationId, Guid FormId, s
 {
     public override string ToString() => nameof(FormFailedPublicationRow);
 }
+
+/// <summary>Versión sellada cuya publicación terminó en <see cref="FormPublicationState.Published"/> (E14, B7 y B8).</summary>
+public sealed record FormStoredPublishedVersionRow(
+    Guid DefinitionId,
+    Guid VersionId,
+    int Number,
+    string Prefix,
+    string Name,
+    FormAudience Audience,
+    string SubmitLabel,
+    string QuestionsJson,
+    string? TitlesJson,
+    string ContentHash)
+{
+    public override string ToString() => nameof(FormStoredPublishedVersionRow);
+}

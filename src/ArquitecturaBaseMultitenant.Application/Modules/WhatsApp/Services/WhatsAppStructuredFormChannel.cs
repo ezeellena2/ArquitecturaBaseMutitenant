@@ -18,8 +18,12 @@ internal sealed class WhatsAppStructuredFormChannel(
     IWhatsAppTokenProtector protector,
     IWhatsAppFlowClient client,
     IWhatsAppFlowBindingReader bindingReader,
-    IWhatsAppFlowPublicationService publicationService) : IStructuredFormChannel
+    IWhatsAppFlowPublicationService publicationService,
+    TimeProvider clock) : IStructuredFormChannel
 {
+    public static readonly TimeSpan PreviewTimeout = TimeSpan.FromSeconds(30);
+    private const string PreviewNotAvailableCode = "StructuredData.Preview.NotAvailable";
+
     public bool IsAvailable => true;
 
     public async Task<bool> HasConnectedNumberAsync(CancellationToken ct)
@@ -137,11 +141,72 @@ internal sealed class WhatsAppStructuredFormChannel(
     public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct) =>
         publicationService.ResolveAsync(publicationId, published, ct);
 
-    public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)
+    public async Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult(Result.Failure<StructuredPreview>(WhatsAppErrors.FlowPreviewUnavailable));
+
+        using var timeoutCts = new CancellationTokenSource(PreviewTimeout, clock);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+        var linkedCt = linkedCts.Token;
+
+        try
+        {
+            var bindings = await bindingReader.ListByVersionAsync(request.VersionId, linkedCt);
+            var publishedBindings = bindings
+                .Where(row => row.State == WhatsAppFlowBindingState.Published && !string.IsNullOrWhiteSpace(row.MetaFlowId))
+                .ToArray();
+            if (publishedBindings.Length == 0)
+            {
+                return Error.NotFound(PreviewNotAvailableCode, "This version has no official preview.");
+            }
+
+            var accounts = (await channels.ListTemplateAccountsAsync(platform: false, linkedCt))
+                .DistinctBy(row => row.WabaId, StringComparer.Ordinal)
+                .ToDictionary(row => row.WabaId, StringComparer.Ordinal);
+
+            foreach (var binding in publishedBindings)
+            {
+                if (!accounts.TryGetValue(binding.WabaId, out var account)
+                    || protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { Length: > 0 } token)
+                {
+                    continue;
+                }
+
+                var verified = await client.VerifyAsync(binding.WabaId, binding.MetaFlowId!, token, linkedCt);
+                if (verified.Outcome != WhatsAppFlowHttpOutcome.Success
+                    || verified.RemoteStatus != WhatsAppFlowRemoteStatus.Published
+                    || !string.Equals(verified.AssetSha256, binding.FlowJsonHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var preview = await client.GetPreviewAsync(binding.MetaFlowId!, token, linkedCt);
+                if (preview.Outcome != WhatsAppFlowHttpOutcome.Success
+                    || preview.PreviewUrl is null
+                    || preview.ExpiresAtUtc is not { } expiresAtUtc)
+                {
+                    continue;
+                }
+
+                var link = WhatsAppFlowPreviewLinkBuilder.Build(
+                    preview.PreviewUrl,
+                    request.Version,
+                    binding.FieldMap,
+                    request.Culture,
+                    request.Samples);
+                if (link is not null)
+                {
+                    return new StructuredPreview(link, DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc));
+                }
+            }
+
+            return WhatsAppErrors.FlowPreviewUnavailable;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return WhatsAppErrors.FlowPreviewUnavailable;
+        }
     }
 
     private async Task<BindingExecutionOutcome> ExecuteBindingAsync(

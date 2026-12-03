@@ -8,12 +8,15 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -30,11 +33,19 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     private const string Root = FormsTestData.Forms;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private async Task<FakeTimeProvider> StartClockAsync(int plusMinutes)
+    {
+        // Siembra los legales con el reloj real antes de cualquier FakeTimeProvider adelantado para que factory y host coincidan.
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var now = TimeProvider.System.GetUtcNow().AddMinutes(plusMinutes);
+        return new FakeTimeProvider(new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, TimeSpan.Zero));
+    }
+
     [Fact]
     public async Task Publication_lifecycle_covers_published_uncertain_backoff_failed_needs_review_and_manual_resolution()
     {
         var channel = new FakeFormChannel();
-        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 18, 0, 0, TimeSpan.Zero));
+        var clock = await StartClockAsync(2);
         using var host = CreateHost(channel, clock);
         var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Ciclo publicación");
         using var http = client;
@@ -254,7 +265,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     public async Task Discard_unconfirmed_succeeds_even_after_worker_polls_and_preserves_discard_if_worker_completes_late()
     {
         var channel = new FakeFormChannel();
-        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 19, 0, 0, TimeSpan.Zero));
+        var clock = await StartClockAsync(4);
         using var host = CreateHost(channel, clock);
         var (client, _, _) = await FormsTestData.BusinessAsync(factory, host, "Descarte sin 409");
         using var http = client;
@@ -332,7 +343,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     public async Task Draft_changed_lost_publish_permission_disabled_feature_and_mismatched_key_ring_behave_safely()
     {
         var channel = new FakeFormChannel();
-        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 20, 0, 0, TimeSpan.Zero));
+        var clock = await StartClockAsync(6);
         using var goodHost = CreateHost(channel, clock);
         using var mismatchedRingHost = CreateHost(channel, clock, keyRingReady: false);
 
@@ -520,7 +531,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
                 ErrorCode: "WhatsApp.Flow.Uncertain",
                 Issues: []),
         };
-        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 21, 15, 0, TimeSpan.Zero));
+        var clock = await StartClockAsync(8);
         using var copyA = CreateHost(channel, clock, metaLimitPerMinute: 2);
         using var copyB = CreateHost(channel, clock, metaLimitPerMinute: 2);
 
@@ -581,6 +592,120 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         // Al minuto siguiente Org A vuelve a tener cupo.
         clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal(HttpStatusCode.OK, (await clientA1.PostAsync($"{Root}/{formA}/publications/{pubA}/check", null, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Official_preview_enforces_no_store_formcatalogs_read_samples_quota_and_unavailable_states()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(10);
+        using var host = CreateHost(channel, clock, metaLimitPerMinute: 3);
+        var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Vista oficial");
+        using var owner = ownerClient;
+
+        // Catálogo manual con 25 opciones activas (la primera con '%').
+        var catalogItems = Enumerable.Range(1, 25)
+            .Select(i => ($"P{i:00}", i == 1 ? "2 4 D 100%" : $"Insumo {i:00}"))
+            .ToArray();
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Agroquímicos", catalogItems);
+
+        Guid formId;
+        using (var createReq = new HttpRequestMessage(HttpMethod.Post, Root)
+        {
+            Content = JsonContent.Create(new
+            {
+                name = "Aplicación",
+                audience = "Employees",
+                submitLabel = "Confirmar",
+                questions = new object[]
+                {
+                    new { type = "Choice", label = "Producto", required = true, catalogId = catalog.Id },
+                    new { type = "YesNo", label = "¿Terminado?", required = true },
+                },
+            }),
+        })
+        {
+            createReq.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            using var createRes = await owner.SendAsync(createReq, Ct);
+            Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+            formId = (await ReadJsonAsync(createRes)).GetProperty("id").GetGuid();
+        }
+
+        // Antes de publicar: cualquier versionId responde 404 Forms.Preview.NotAvailable con Cache-Control: no-store.
+        using (var unpublished = await owner.GetAsync($"{Root}/{formId}/versions/{Guid.NewGuid()}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unpublished.StatusCode);
+            Assert.Equal("no-store", unpublished.Headers.CacheControl?.ToString());
+            Assert.Equal(FormPublicationErrors.PreviewNotAvailableCode, (await ReadJsonAsync(unpublished)).GetProperty("code").GetString());
+        }
+
+        // Publica v1.
+        var hash = (await CheckAsync(owner, formId)).GetProperty("contentHash").GetString()!;
+        using (var accepted = await PostPublicationAsync(owner, formId, hash))
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        await RunWorkerIterationAsync(host.Services);
+
+        var detail = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        var versionId = detail.GetProperty("activeVersion").GetProperty("id").GetGuid();
+        var productFieldId = detail.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
+
+        // 1. Dueño (con formcatalogs.read) recibe 200 con no-store, las primeras 20 opciones y '%' escapado dos veces.
+        using (var okRes = await owner.GetAsync($"{Root}/{formId}/versions/{versionId}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+            Assert.Equal("no-store", okRes.Headers.CacheControl?.ToString());
+            var body = await ReadJsonAsync(okRes);
+            var url = body.GetProperty("url").GetString()!;
+            Assert.StartsWith("https://business.facebook.com/", url, StringComparison.Ordinal);
+            Assert.DoesNotContain("debug", url, StringComparison.OrdinalIgnoreCase);
+
+            Assert.True(channel.PreviewRequests.TryDequeue(out var recordedReq));
+            Assert.Equal(20, recordedReq.Samples[productFieldId].Count);
+            Assert.Equal("2 4 D 100%", recordedReq.Samples[productFieldId][0].Text);
+        }
+
+        // 2. Miembro con solo forms.read (sin formcatalogs.read) abre la vista oficial con 0 opciones de catálogo.
+        using var readerOnly = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var readerAccount = await AccountJourney.RegisterAsync(host, readerOnly, Ct);
+        var readerMemberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, readerAccount.UserId, Ct);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var enter = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var role = Role.Create("Solo lector forms", null, RoleScope.Organization, null, [Permissions.Forms.Read]).Value;
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                db.Add(role);
+                db.Add(RoleAssignment.Assign(readerMemberId, role.Id, role.Scope, null, null).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        await AccountJourney.AuthorizeAsync(readerOnly, "business", Ct, tenantId);
+
+        using (var noCatalogPermRes = await readerOnly.GetAsync($"{Root}/{formId}/versions/{versionId}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, noCatalogPermRes.StatusCode);
+            Assert.True(channel.PreviewRequests.TryDequeue(out var withoutSamplesReq));
+            Assert.Empty(withoutSamplesReq.Samples);
+        }
+
+        // 3. Meta no responde -> 503 WhatsApp.Flow.PreviewUnavailable (consume la 3ª llamada del minuto).
+        channel.NextPreview = _ => Result.Failure<StructuredPreview>(WhatsAppErrors.FlowPreviewUnavailable);
+        using (var unavailableRes = await owner.GetAsync($"{Root}/{formId}/versions/{versionId}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailableRes.StatusCode);
+            Assert.Equal(WhatsAppErrors.FlowPreviewUnavailableCode, (await ReadJsonAsync(unavailableRes)).GetProperty("code").GetString());
+        }
+
+        // 4. 4ª llamada en el mismo minuto -> 429 Forms.Meta.TooManyCalls con Retry-After.
+        channel.NextPreview = null;
+        using (var rateLimitedRes = await owner.GetAsync($"{Root}/{formId}/versions/{versionId}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, rateLimitedRes.StatusCode);
+            Assert.NotNull(rateLimitedRes.Headers.RetryAfter?.Delta);
+            Assert.Equal(FormPublicationErrors.MetaTooManyCallsCode, (await ReadJsonAsync(rateLimitedRes)).GetProperty("code").GetString());
+        }
     }
 
     private WebApplicationFactory<Program> CreateHost(
@@ -673,10 +798,12 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         public Func<Guid, StructuredPublicationResult> NextGet { get; set; } =
             _ => new(StructuredPublicationState.Published, false, "Flow · v1 · 00000000", null, []);
         public Func<Guid, Task<StructuredPublicationResult>>? NextGetAsync { get; set; }
+        public Func<StructuredPreviewRequest, Result<StructuredPreview>>? NextPreview { get; set; }
 
         public ConcurrentQueue<Guid> PublishCalls { get; } = new();
         public ConcurrentQueue<Guid> GetCalls { get; } = new();
         public ConcurrentQueue<(Guid PublicationId, bool Published)> ResolveCalls { get; } = new();
+        public ConcurrentQueue<StructuredPreviewRequest> PreviewRequests { get; } = new();
 
         public Task<bool> HasConnectedNumberAsync(CancellationToken ct) => Task.FromResult(ConnectedNumber);
 
@@ -702,7 +829,18 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             return Task.FromResult(Result.Success());
         }
 
-        public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)
+        {
+            PreviewRequests.Enqueue(request);
+            if (NextPreview is not null) return Task.FromResult(NextPreview(request));
+
+            var url = WhatsAppFlowPreviewLinkBuilder.Build(
+                "https://business.facebook.com/wa/manage/flows/99887766/preview/?token=preview-token",
+                request.Version,
+                fieldMapJson: null,
+                request.Culture,
+                request.Samples)!;
+            return Task.FromResult(Result.Success(new StructuredPreview(url, new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc))));
+        }
     }
 }

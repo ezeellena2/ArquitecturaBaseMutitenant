@@ -233,5 +233,8 @@ public sealed class FormDefinitionValidationAndPrefixTests
 
         public Task<IReadOnlyList<FormFailedPublicationRow>> ListFailedPublicationsAsync(int limit, CancellationToken ct) =>
             throw new NotSupportedException();
+
+        public Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 }

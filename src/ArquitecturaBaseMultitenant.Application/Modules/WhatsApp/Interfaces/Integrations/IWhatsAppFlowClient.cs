@@ -16,4 +16,6 @@ public interface IWhatsAppFlowClient
     Task<WhatsAppFlowPublishResult> PublishAsync(string metaFlowId, string token, CancellationToken ct);
 
     Task<WhatsAppFlowVerifyResult> VerifyAsync(string wabaId, string metaFlowId, string token, CancellationToken ct);
+
+    Task<WhatsAppFlowPreviewResult> GetPreviewAsync(string metaFlowId, string token, CancellationToken ct);
 }

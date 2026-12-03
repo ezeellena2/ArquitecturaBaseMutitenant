@@ -441,5 +441,6 @@ public sealed class FormPublicationChecksAndValidationTests
         public Task<bool> ExistsAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
         public Task<FormPublicationCheckContextRow?> FindPublicationCheckContextAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
         public Task<FormStoredPublicationRow?> FindPublicationAsync(Guid formId, Guid publicationId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct) => throw new NotSupportedException();
     }
 }

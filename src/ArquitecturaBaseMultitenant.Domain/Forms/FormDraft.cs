@@ -49,6 +49,11 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         return JsonSerializer.Deserialize<List<FormDraftQuestion>>(json, JsonOptions) ?? [];
     }
 
+    public static IReadOnlyList<FormDraftTitle> TitlesFromJson(string? json) =>
+        string.IsNullOrWhiteSpace(json)
+            ? []
+            : JsonSerializer.Deserialize<List<FormDraftTitle>>(json, JsonOptions) ?? [];
+
     /// <summary>SHA-256 en minúsculas del JSON canónico del contenido publicable (formato versionado y orden fijo, §3).</summary>
     public string ComputeContentHash(string name)
     {

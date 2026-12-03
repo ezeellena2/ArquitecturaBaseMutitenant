@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -6,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Options;
 using Polly;
@@ -199,6 +201,65 @@ internal sealed class WhatsAppFlowClient(
             default:
                 return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain);
         }
+    }
+
+    public async Task<WhatsAppFlowPreviewResult> GetPreviewAsync(string metaFlowId, string token, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(metaFlowId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+
+        var response = await SendGraphAsync(HttpMethod.Get,
+            Uri.EscapeDataString(metaFlowId) + "?fields=preview.invalidate(false)", token, content: null, ct);
+        if (response.Outcome != WhatsAppFlowHttpOutcome.Success || response.Document is null)
+        {
+            response.Document?.Dispose();
+            return new WhatsAppFlowPreviewResult(
+                response.Outcome == WhatsAppFlowHttpOutcome.Success ? WhatsAppFlowHttpOutcome.Uncertain : response.Outcome,
+                ErrorCode: response.ErrorCode);
+        }
+
+        using var document = response.Document;
+        if (!WhatsAppMetaJson.TryProperty(document.RootElement, "preview", out var previewNode))
+        {
+            return new WhatsAppFlowPreviewResult(WhatsAppFlowHttpOutcome.Uncertain);
+        }
+
+        var previewUrl = WhatsAppMetaJson.Text(previewNode, "preview_url");
+        var expiresAtText = WhatsAppMetaJson.Text(previewNode, "expires_at");
+        if (!WhatsAppFlowPreviewLinkBuilder.TryParseMetaPreviewUri(previewUrl, out _)
+            || !TryParseMetaInstantUtc(expiresAtText, out var expiresAtUtc))
+        {
+            return new WhatsAppFlowPreviewResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, ErrorCode: WhatsAppErrors.FlowPreviewUnavailableCode);
+        }
+
+        return new WhatsAppFlowPreviewResult(WhatsAppFlowHttpOutcome.Success, previewUrl, expiresAtUtc);
+    }
+
+    internal static bool TryParseMetaInstantUtc(string? raw, out DateTime instantUtc)
+    {
+        instantUtc = default;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+
+        var normalized = raw.Trim();
+        // Meta suele enviar desplazamientos como +0000 sin dos puntos: lo normalizamos a +00:00 para ISO-8601 estricto.
+        if (normalized.Length >= 24
+            && normalized[^5] is '+' or '-'
+            && char.IsAsciiDigit(normalized[^4])
+            && char.IsAsciiDigit(normalized[^3])
+            && char.IsAsciiDigit(normalized[^2])
+            && char.IsAsciiDigit(normalized[^1]))
+        {
+            normalized = normalized[..^2] + ":" + normalized[^2..];
+        }
+
+        if (!DateTimeOffset.TryParse(normalized, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
+        {
+            return false;
+        }
+
+        instantUtc = parsed.UtcDateTime;
+        return true;
     }
 
     private async Task<WhatsAppFlowVerifyResult> DownloadAndHashFlowAssetAsync(string metaFlowId, string token, CancellationToken ct)

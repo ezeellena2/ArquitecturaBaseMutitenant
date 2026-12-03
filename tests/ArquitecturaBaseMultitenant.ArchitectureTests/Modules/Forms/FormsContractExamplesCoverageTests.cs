@@ -21,14 +21,7 @@ public sealed class FormsContractExamplesCoverageTests
     /// Lo que ninguna corrida puede dar todavía, con su motivo: un código en todas sus rutas, o una sola respuesta con la forma
     /// «MÉTODO ruta status código». La tarea que lo produce graba su ejemplo y lo saca de acá.
     /// </summary>
-    private static readonly Dictionary<string, string> NotReachableYet = new(StringComparer.Ordinal)
-    {
-        ["GET /api/organization/forms/{id}/versions/{versionId}/preview 200"] = "E14 B7: vista oficial responde 501 en K1",
-        ["GET /api/organization/forms/{id}/versions/{versionId}/preview 404 Forms.Definition.NotFound"] = "E14 B7: vista oficial responde 501 en K1",
-        ["GET /api/organization/forms/{id}/versions/{versionId}/preview 429 Forms.Meta.TooManyCalls"] = "E14 B7: vista oficial responde 501 en K1",
-        ["Forms.Preview.NotAvailable"] = "E14 B7: versión sin vista oficial",
-        ["WhatsApp.Flow.PreviewUnavailable"] = "E14 B7: Meta no contestó la vista oficial",
-    };
+    private static readonly Dictionary<string, string> NotReachableYet = new(StringComparer.Ordinal);
 
     [Fact]
     public void Every_forms_response_and_business_error_has_an_example_of_a_real_run()
@@ -162,7 +155,8 @@ public sealed class FormsContractExamplesCoverageTests
     }
 
     private static bool IsBusiness(string code) =>
-        code.StartsWith("Forms.", StringComparison.Ordinal) || code is "General.ConcurrencyConflict" or "Validation.Failed";
+        code.StartsWith("Forms.", StringComparison.Ordinal)
+        || code is "General.ConcurrencyConflict" or "Validation.Failed" or "WhatsApp.Flow.PreviewUnavailable";
 
     private static string Key(string method, string path, int status, string? code) =>
         $"{method} {path} {status}" + (code is null ? "" : " " + code);

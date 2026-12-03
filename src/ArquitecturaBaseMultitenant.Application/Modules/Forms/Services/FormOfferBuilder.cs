@@ -54,6 +54,8 @@ internal sealed class FormOfferBuilder(
     IMemberDirectoryReader memberDirectory,
     IStructuredContactSource contacts)
 {
+    public const int PreviewSampleLimit = 20;
+
     public async Task<FormOfferBuildResult> BuildAsync(StructuredFormVersion version, StructuredRecipient recipient,
         string? cultureName = null, CancellationToken ct = default)
     {
@@ -94,6 +96,128 @@ internal sealed class FormOfferBuilder(
         }
 
         return new FormOfferBuildResult(offers, optionCounts, problems);
+    }
+
+    /// <summary>
+    /// Las opciones de ejemplo en memoria para la vista oficial de una versión sellada (E14, §6.5 y B7): hasta 20 activas en orden por
+    /// pregunta de catálogo, ninguna sin <c>formcatalogs.read</c>, y en miembros y contactos la lista que vería quien consulta.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<StructuredSampleOption>>> BuildPreviewSamplesAsync(
+        StructuredFormVersion version,
+        Guid? viewerUserId,
+        bool canReadCatalogs,
+        string? cultureName = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        if (!canReadCatalogs)
+        {
+            return new Dictionary<Guid, IReadOnlyList<StructuredSampleOption>>();
+        }
+
+        var catalogQuestions = version.Questions.Where(question => question.CatalogId is not null).ToList();
+        if (catalogQuestions.Count == 0)
+        {
+            return new Dictionary<Guid, IReadOnlyList<StructuredSampleOption>>();
+        }
+
+        var catalogsById = await LoadCatalogsAsync(catalogQuestions, ct);
+        var states = await filtersPolicy.DecideStatesAsync([.. catalogsById.Values], ct);
+        var samples = new Dictionary<Guid, IReadOnlyList<StructuredSampleOption>>(catalogQuestions.Count);
+        var presentationCache = new Dictionary<Guid, FormCatalogPresentationRow?>();
+        DisplayFormatContext? culture = null;
+
+        foreach (var question in catalogQuestions)
+        {
+            var catalogId = question.CatalogId!.Value;
+            if (!catalogsById.TryGetValue(catalogId, out var catalog) || !catalog.IsActive || states[catalogId].Reason is not null)
+            {
+                samples[question.FieldId] = [];
+                continue;
+            }
+
+            if (catalog.Source == FormCatalogSource.Manual)
+            {
+                var (manualSamples, loadedCulture) = await BuildManualPreviewSamplesAsync(question, catalog, cultureName, culture,
+                    presentationCache, ct);
+                culture = loadedCulture;
+                samples[question.FieldId] = manualSamples;
+                continue;
+            }
+
+            samples[question.FieldId] = await BuildFilteredPreviewSamplesAsync(catalog, viewerUserId, ct);
+        }
+
+        return samples;
+    }
+
+    private async Task<(IReadOnlyList<StructuredSampleOption> Samples, DisplayFormatContext? Culture)> BuildManualPreviewSamplesAsync(
+        StructuredFormQuestion question,
+        FormCatalogStoredRow catalog,
+        string? cultureName,
+        DisplayFormatContext? culture,
+        Dictionary<Guid, FormCatalogPresentationRow?> presentationCache,
+        CancellationToken ct)
+    {
+        if (!presentationCache.TryGetValue(catalog.Id, out var storedPresentation))
+        {
+            storedPresentation = await catalogReader.FindPresentationAsync(catalog.Id, ct);
+            presentationCache[catalog.Id] = storedPresentation;
+        }
+
+        if (storedPresentation is null) return ([], culture);
+
+        var fields = FormCatalogField.ListFromJson(storedPresentation.FieldsJson);
+        if (!TryResolveLayout(question.Presentation, storedPresentation.Presentation, fields, catalog.ValueType, out var layout))
+        {
+            return ([], culture);
+        }
+
+        string[] fieldKeys = [.. layout.Fields.Values.Select(field => field.Key).Distinct(StringComparer.Ordinal)];
+        var batch = await catalogReader.ListActiveItemBatchAsync(catalog.Id, fieldKeys, afterPosition: null, take: PreviewSampleLimit, ct);
+        if (batch.Count == 0) return ([], culture);
+
+        culture ??= await values.CultureAsync(cultureName, ct);
+        var built = await presentations.BuildAsync(layout, batch, culture, ct);
+        IReadOnlyList<StructuredSampleOption> options =
+        [
+            .. built.Where(item => item.Issue is null)
+                .Select(shown => new StructuredSampleOption(shown.Title, shown.Description.Length == 0 ? null : shown.Description)),
+        ];
+        return (options, culture);
+    }
+
+    private async Task<IReadOnlyList<StructuredSampleOption>> BuildFilteredPreviewSamplesAsync(
+        FormCatalogStoredRow catalog,
+        Guid? viewerUserId,
+        CancellationToken ct)
+    {
+        var filters = catalog.Filters!;
+        if (catalog.Source == FormCatalogSource.Members)
+        {
+            var list = await memberDirectory.ListAsync(
+                FormCatalogPreviewBuilder.MembersQueryForRecipient(filters, PreviewSampleLimit, viewerUserId), ct);
+            return
+            [
+                .. list.Rows.Take(PreviewSampleLimit).Select(row =>
+                {
+                    var formatted = FormCatalogPreviewBuilder.Option(row.Name, row.Details);
+                    return new StructuredSampleOption(formatted.Text, formatted.Detail);
+                }),
+            ];
+        }
+
+        var page = await contacts.ListAsync(
+            FormCatalogPreviewBuilder.ContactsQuery(filters, PreviewSampleLimit, recipientContactId: null), ct);
+        var withTags = filters.Detail == ContactsCatalogSource.Tags;
+        return
+        [
+            .. page.Contacts.Take(PreviewSampleLimit).Select(contact =>
+            {
+                var formatted = FormCatalogPreviewBuilder.Option(contact.Name, withTags ? contact.Tags : []);
+                return new StructuredSampleOption(formatted.Text, formatted.Detail);
+            }),
+        ];
     }
 
     private static int MaxOptionsFor(StructuredQuestionType type) =>

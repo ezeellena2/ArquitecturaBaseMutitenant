@@ -335,6 +335,29 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         return [.. rows.Select(row => new FormFailedPublicationRow(row.Id, row.FormId, row.FormName, row.VersionNumber, AsUtc(row.FailedAtUtc)))];
     }
 
+    public Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return (from version in context.Set<FormVersion>().AsNoTracking()
+                where version.TenantId == tenantId && version.DefinitionId == formId && version.Id == versionId
+                join form in context.Set<FormDefinition>().AsNoTracking().Where(item => item.TenantId == tenantId)
+                    on version.DefinitionId equals form.Id
+                join publication in context.Set<FormPublication>().AsNoTracking().Where(item => item.TenantId == tenantId)
+                    on version.Id equals publication.VersionId
+                where publication.State == FormPublicationState.Published
+                select new FormStoredPublishedVersionRow(
+                    form.Id,
+                    version.Id,
+                    version.Number,
+                    form.Prefix,
+                    version.Name,
+                    version.Audience,
+                    version.SubmitLabel,
+                    version.QuestionsJson,
+                    version.TitlesJson,
+                    version.ContentHash)).SingleOrDefaultAsync(ct);
+    }
+
     private IQueryable<Guid> FormsUsingCatalog(Guid tenantId, Guid catalogId)
     {
         var catalogText = catalogId.ToString("D");

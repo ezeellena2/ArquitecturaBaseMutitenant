@@ -279,6 +279,60 @@ public sealed class FormOfferBuilderTests
         Assert.Equal(["marca"], Assert.Single(harness.CatalogReader.RequestedFieldKeys));
     }
 
+    [Fact]
+    public async Task Preview_samples_take_first_20_active_options_and_viewer_recipient_view_and_none_without_formcatalogs_read()
+    {
+        var manualCatalogId = Guid.NewGuid();
+        var membersCatalogId = Guid.NewGuid();
+        var contactsCatalogId = Guid.NewGuid();
+        var viewerUserId = Guid.NewGuid();
+        var viewerMemberId = Guid.NewGuid();
+
+        var harness = new OfferTestHarness();
+        harness.AddManualCatalog(manualCatalogId, "Repuestos", totalActive: 50);
+        harness.MemberByUser[viewerUserId] = viewerMemberId;
+        harness.Members.Add(new MemberDirectoryRow(viewerMemberId, "Laura Ríos", ["Norte"]));
+        for (var i = 1; i <= 25; i++)
+        {
+            harness.Members.Add(new MemberDirectoryRow(Guid.NewGuid(), $"Técnico {i:00}", ["Norte"]));
+            harness.Contacts.Add(new StructuredContact(Guid.NewGuid(), $"Cliente {i:00}", ["VIP"]));
+        }
+
+        harness.AddMembersCatalog(membersCatalogId, "Técnicos", new CatalogFilters(
+            MembersCatalogSource.Version, [], ExcludeRecipient: true, MembersCatalogSource.Company, null, viewerMemberId));
+        harness.AddContactsCatalog(contactsCatalogId, "Clientes", new CatalogFilters(
+            ContactsCatalogSource.Version, [], ExcludeRecipient: false, ContactsCatalogSource.Tags, null, null));
+
+        var qManual = Guid.NewGuid();
+        var qMembers = Guid.NewGuid();
+        var qContacts = Guid.NewGuid();
+        var version = Version(
+            CatalogChoice(qManual, "Repuesto", manualCatalogId, required: true),
+            CatalogChoice(qMembers, "Técnico", membersCatalogId, required: true),
+            CatalogChoice(qContacts, "Cliente", contactsCatalogId, required: false));
+
+        // 1. Sin formcatalogs.read -> ninguna opción de ejemplo ni lecturas de catálogo.
+        var withoutPermission = await harness.Builder.BuildPreviewSamplesAsync(version, viewerUserId, canReadCatalogs: false, "es-AR", Ct);
+        Assert.Empty(withoutPermission);
+        Assert.Empty(harness.CatalogReader.BatchTakes);
+
+        // 2. Con formcatalogs.read -> primeras 20 activas en orden, y en miembros/contactos la lista que vería quien mira.
+        var withPermission = await harness.Builder.BuildPreviewSamplesAsync(version, viewerUserId, canReadCatalogs: true, "es-AR", Ct);
+        Assert.Equal([(manualCatalogId, 20)], harness.CatalogReader.BatchTakes);
+        Assert.Equal(20, withPermission[qManual].Count);
+        Assert.Equal("Opción 1", withPermission[qManual][0].Text);
+        Assert.Equal("Opción 20", withPermission[qManual][19].Text);
+
+        Assert.Equal(20, withPermission[qMembers].Count);
+        Assert.DoesNotContain(withPermission[qMembers], option => option.Text == "Laura Ríos");
+        Assert.Equal("Técnico 01", withPermission[qMembers][0].Text);
+        Assert.Equal("Norte", withPermission[qMembers][0].Detail);
+
+        Assert.Equal(20, withPermission[qContacts].Count);
+        Assert.Equal("Cliente 01", withPermission[qContacts][0].Text);
+        Assert.Equal("VIP", withPermission[qContacts][0].Detail);
+    }
+
     private static StructuredFormVersion Version(params StructuredFormQuestion[] questions) =>
         new(Guid.NewGuid(), Guid.NewGuid(), 1, "VIS", "Visita", StructuredFormAudience.Both, "Enviar", questions, [], new string('a', 64));
 
