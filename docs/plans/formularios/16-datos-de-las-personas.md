@@ -2,7 +2,7 @@
 
 **Estado:** pendiente · spec de la etapa 16 del bloque (decisiones 34, 78 y 105), con el [formato](plantilla.md) de las etapas. Es la segunda mitad de lo que ArquitecturaBase llama E2, entera: los datos de las personas y los filtros que los usan, juntos en una etapa, así nada queda sin quién lo use. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E15.
 
-**Partes.** El contrato, los datos y lo que ya se pagó allá siguen en la [parte de datos y contrato](16-parte-datos-y-contrato.md); lo demás está acá.
+**Partes.** El contrato, los datos y lo que ya se pagó allá siguen en la [parte de datos y contrato](16-parte-datos-y-contrato.md); la guía por tarea, en la del [back](16-parte-guia-por-tarea.md) y la del [front](16-parte-guia-front.md); lo demás está acá.
 
 ## Qué leer
 
