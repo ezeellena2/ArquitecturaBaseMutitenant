@@ -577,7 +577,7 @@
     <value>The option wasn&#x27;t offered.</value>
   </data>
   <data name="WhatsApp.Flow.TextTooLong" xml:space="preserve">
-    <value>Up to {0} characters; it has {1}.</value>
+    <value>The text exceeds the character limit.</value>
   </data>
   <data name="WhatsApp.Flow.TooManyComponents" xml:space="preserve">
     <value>Up to 50 items.</value>
