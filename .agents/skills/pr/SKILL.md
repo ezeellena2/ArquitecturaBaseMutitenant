@@ -13,7 +13,7 @@ Sirve para llevar a `main` un trabajo terminado que espera en el working tree, c
 - **La rama se arma por fuera:** un índice temporal, `commit-tree` y `push <sha>:refs/heads/<rama>`. En GitHub queda igual que una rama hecha con checkout.
 - **Se prueba en una copia** de ese commit dentro de `.local/copias/`, porque el checkout tiene trabajo de otros y no prueba lo que de verdad va en el PR.
 - **`/ship` no sirve acá.** Solo arranca si lo tipea la persona, y trabaja sobre la rama del checkout, que es `main`, con trabajo ajeno a medio commitear. Esta skill hace su parte: revisa, arregla, mira el CI y mergea cuando la persona lo pidió.
-- **El CI tarda cerca de una hora**, porque corre la suite entera. No se consulta en un bucle. Con Auto-fix prendido, la app avisa cuando falla; cuando pasa no avisa, y la persona dice «seguí».
+- **El CI tarda unos 10 minutos**, con la integración repartida en cuatro trabajos. No se consulta en un bucle. Con Auto-fix prendido, la app avisa cuando falla; cuando pasa no avisa, y la persona dice «seguí».
 
 ## 1. Antes de empezar
 
@@ -67,18 +67,19 @@ Sirve para llevar a `main` un trabajo terminado que espera en el working tree, c
 
 ## 6. El CI, paso por paso, y qué hacer si falla
 
-El CI es `.github/workflows/ci.yml`. Corre una vez por PR (`pull_request`) y en cada push a `main`. Un push nuevo al PR corta la corrida vieja, y una corrida que pasa los 50 minutos se corta sola.
+El CI es `.github/workflows/ci.yml`. Corre una vez por PR (`pull_request`) y en cada push a `main`. Un push nuevo al PR corta la corrida vieja. Tiene seis trabajos a la vez, cada uno con su tope de minutos: «Verificar formato», «Compilar y tests rápidos» y la integración en cuatro partes, de «Integración 1 de 4» a «Integración 4 de 4». `build-and-test` junta el resultado y falla si falló alguno: el trabajo que hay que mirar es el que quedó en rojo.
 
 | Paso | Qué mira | Si falla |
 |---|---|---|
 | Probar generador de datos de referencia | los scripts de `scripts/datos-de-referencia` | un cambio en los datos de referencia: correr `npm test` en esa carpeta |
-| Probar arneses | `node --test "scripts/arneses/**/*.test.mjs"`, por ejemplo que cada skill tenga `name` y `description` | correr ese mismo comando; casi siempre es una skill o un arnés mal formado |
+| Probar arneses y el reparto de la integración | `node --test` de `scripts/arneses` y de `Support/repartir-clases.test.mjs`, por ejemplo que cada skill tenga `name` y `description` | correr ese mismo comando; casi siempre es una skill o un arnés mal formado |
 | Detectar desvíos de documentación | `realinear-docs --detectar` | es informativo y no frena |
 | Verificar formato | `dotnet format --verify-no-changes` de toda la solución | correr `dotnet format` sobre los archivos del PR y commitear |
 | Compilar | build Release con `TreatWarningsAsErrors` | una advertencia ya es un error: arreglarla, nunca silenciarla |
 | Verificar contrato OpenAPI versionado | que el build no cambie `docs/contracts/openapi.json` | el PR cambió el contrato y no trae el archivo regenerado: sumarlo desde la copia |
-| Probar | la suite entera: Domain, Application, Architecture e Integration con Docker (unos 20 minutos) | leer el test que falló con `gh run view <id> --log-failed`; si no es del PR, comprobarlo contra `main` antes de tocar nada |
-| Mostrar los tests colgados | solo si falló: si ningún test avanzó en 10 minutos, `--hangdump` cortó la corrida y deja la lista de los que seguían corriendo (y el volcado, en el artefacto `volcado-del-cuelgue`) | arreglar ese test; nunca subir el tope |
+| Probar Domain, Application y Architecture | los tests rápidos, en «Compilar y tests rápidos» | leer el test que falló con `gh run view <id> --log-failed`; si no es del PR, comprobarlo contra `main` antes de tocar nada |
+| Probar la parte N | la integración con Docker, repartida en cuatro trabajos por `Support/repartir-clases.mjs` según `api-test-durations.json`; la parte 4 corre además las clases que la medición no tiene | igual que el anterior; el informe de xUnit de cada parte queda en el artefacto `informes-integracion-<n>` |
+| Mostrar los tests colgados | solo si falló: si ningún test avanzó en 10 minutos, `--hangdump` cortó la corrida y deja la lista de los que seguían corriendo (y el volcado, en el artefacto `volcado-del-cuelgue-<trabajo>`) | arreglar ese test; nunca subir el tope |
 
 - **Los comentarios de bots no son revisiones.** Codex sin cupo o CodeRabbit con «fewer than 10 stars» no piden ningún cambio: se avisa en una línea y no se toca nada.
 - **Un evento de Auto-fix** con una falla real se arregla en el checkout sobre las rutas del PR, se prueba en la copia y se sube como commit nuevo a la rama, otra vez con el índice temporal y con la cabeza de la rama como padre. Nunca force-push.

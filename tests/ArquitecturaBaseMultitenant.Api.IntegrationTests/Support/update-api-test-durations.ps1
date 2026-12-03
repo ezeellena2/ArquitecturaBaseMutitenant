@@ -1,18 +1,27 @@
-param([Parameter(Mandatory)][string]$Report)
+param([Parameter(Mandatory)][string[]]$Report)
 
-# Reescribe api-test-durations.json con los segundos de cada clase de un informe de xUnit de la integración entera: el
-# ejecutable de tests con -result-xml, o dotnet test con --report-xunit. ApiTestCollectionFactory pesa con eso cada
-# colección y ApiTestCollectionOrderer larga primero las más lentas; una clase que no figura pesa sus casos al promedio.
+# Reescribe api-test-durations.json con los segundos de cada clase de los informes de xUnit de la integración entera: el
+# ejecutable de tests con -result-xml, o dotnet test con --report-xunit-xml, o los cuatro del CI (el artefacto
+# informes-integracion-<parte>). ApiTestCollectionFactory pesa con eso cada colección, ApiTestCollectionOrderer larga
+# primero las más lentas y repartir-clases.mjs reparte las clases entre los trabajos del CI; una clase que no figura pesa
+# sus casos al promedio.
 #
 #   pwsh -NoProfile -File tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report informe.xml
+#   & ./tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Support/update-api-test-durations.ps1 -Report ((Get-ChildItem informes -Recurse -Filter *.xml -File).FullName)
+#   (los cuatro informes, desde una sesión de PowerShell: pwsh -File no pasa un arreglo a -Report)
 $ErrorActionPreference = 'Stop'
 $prefix = 'ArquitecturaBaseMultitenant.Api.IntegrationTests.'
-[xml]$xml = Get-Content -LiteralPath $Report -Raw
 $seconds = @{}
-foreach ($test in $xml.SelectNodes('//test')) {
+# El CI reparte por clase: una clase en dos informes es un informe repetido o dos corridas mezcladas, que sumarían dos
+# veces sus segundos y torcerían el reparto.
+$reportOf = @{}
+foreach ($test in $Report | ForEach-Object { ([xml](Get-Content -LiteralPath $_ -Raw)).SelectNodes('//test') }) {
     $type = [string]$test.type
     if (-not $type.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
     $name = $type.Substring($prefix.Length)
+    $file = $test.OwnerDocument
+    if ($reportOf.ContainsKey($name) -and -not [object]::ReferenceEquals($reportOf[$name], $file)) { throw "La clase $name está en dos informes: pasá un solo informe por parte, de la misma corrida." }
+    $reportOf[$name] = $file
     # Un cast de PowerShell lee el número sin la cultura de la máquina: «0.01», no «0,01».
     $seconds[$name] = [double]$seconds[$name] + [double]$test.time
 }

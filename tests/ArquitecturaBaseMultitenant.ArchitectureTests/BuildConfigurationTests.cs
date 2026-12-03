@@ -37,12 +37,30 @@ public sealed partial class BuildConfigurationTests
         Assert.Equal("10.0-recommended", Assert.Single(document.Descendants("AnalysisLevel")).Value);
     }
 
+    /// <summary>
+    /// El CI reparte los tests en trabajos paralelos (2/12): los rápidos corren en un lazo de proyectos y la integración en
+    /// partes. Cada proyecto de tests de la solución tiene que correr en alguno, para que uno nuevo no quede afuera.
+    /// </summary>
     [Fact]
-    public void Backend_ci_tests_the_solution_and_pins_official_action_commits()
+    public void Backend_ci_tests_every_test_project_of_the_solution_and_pins_official_action_commits()
     {
+        const string Prefix = "ArquitecturaBaseMultitenant.";
+        const string Integration = "Api.IntegrationTests";
         var workflow = File.ReadAllText(Path.Combine(SolutionRoot.FullPath, ".github", "workflows", "ci.yml"));
+        var solution = XDocument.Load(Path.Combine(SolutionRoot.FullPath, "ArquitecturaBaseMultitenant.slnx"));
+        var testProjects = solution.Descendants("Project")
+            .Select(project => project.Attribute("Path")!.Value)
+            .Where(path => path.StartsWith("tests/", StringComparison.Ordinal))
+            .Select(path => Path.GetFileNameWithoutExtension(path)[Prefix.Length..])
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        var fastLoop = Regex.Match(workflow, @"for proyecto in (?<projects>[^;\r\n]+); do", RegexOptions.CultureInvariant);
 
-        Assert.Contains("dotnet test --solution ArquitecturaBaseMultitenant.slnx", workflow, StringComparison.Ordinal);
+        Assert.True(fastLoop.Success, "El CI no corre los tests rápidos en su lazo de proyectos.");
+        Assert.Equal(testProjects, fastLoop.Groups["projects"].Value.Split(' ').Append(Integration).Order(StringComparer.Ordinal));
+        Assert.Contains($"dotnet test --project \"tests/{Prefix}$proyecto/{Prefix}$proyecto.csproj\"", workflow, StringComparison.Ordinal);
+        Assert.Contains($"dotnet test --project tests/{Prefix}{Integration}/{Prefix}{Integration}.csproj", workflow, StringComparison.Ordinal);
+        Assert.Contains($"tests/{Prefix}{Integration}/Support/repartir-clases.mjs", workflow, StringComparison.Ordinal);
         AssertActionPins(workflow, ["checkout", "setup-dotnet", "setup-node", "upload-artifact"]);
     }
 
@@ -257,8 +275,10 @@ public sealed partial class BuildConfigurationTests
 
     private static void AssertActionPins(string workflow, IReadOnlyCollection<string> expectedActions)
     {
+        // Cada trabajo del CI usa sus acciones: la misma puede aparecer varias veces, siempre fijada al mismo commit.
         var matches = ActionReference().Matches(workflow);
-        Assert.Equal(expectedActions.Count, matches.Count);
+        Assert.Equal(expectedActions.Order(StringComparer.Ordinal),
+            matches.Select(match => match.Groups["action"].Value).Distinct().Order(StringComparer.Ordinal));
         foreach (Match match in matches)
         {
             var action = match.Groups["action"].Value;
