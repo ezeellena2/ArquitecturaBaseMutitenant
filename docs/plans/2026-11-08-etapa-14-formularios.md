@@ -1,6 +1,6 @@
 # E14 · Formularios: crear, publicar, mandar y recibir · plan ejecutable
 
-**Estado:** pendiente · Spec: [`formularios/14-formularios.md`](formularios/14-formularios.md), con sus partes de [decisiones y flujos](formularios/14-parte-decisiones-y-flujos.md), [datos y contrato](formularios/14-parte-datos-y-contrato.md) [archivos, tests y Meta](formularios/14-parte-archivos-tests-y-meta.md) y [premisas, criterios y acciones](formularios/14-parte-premisas-criterios-y-acciones.md). Tableros: los de la v175, salvo los que la spec marca «Se redibujan con el traspaso 18, tanda 2»: la tarea que usa uno de esos espera la versión del lienzo que lo trae, y donde un tablero contradiga la 261 a la 264 o la 275, manda la decisión.
+**Estado:** pendiente · Spec: [`formularios/14-formularios.md`](formularios/14-formularios.md), con sus partes de [decisiones y flujos](formularios/14-parte-decisiones-y-flujos.md), [datos y contrato](formularios/14-parte-datos-y-contrato.md) [archivos, tests y Meta](formularios/14-parte-archivos-tests-y-meta.md) y [premisas, criterios y acciones](formularios/14-parte-premisas-criterios-y-acciones.md) y la guía por tarea, del [back](formularios/14-parte-guia-por-tarea.md) y del [front](formularios/14-parte-guia-front.md), que baja cada tarea a archivos, molde, test y lo que no se hace. Tableros: los de la última versión aprobada del lienzo, con los redibujados de la 285 (v186) y la 306 (v191), así que ninguna tarea espera al lienzo. Donde un tablero contradiga la 261 a la 264 o la 275, manda la decisión. Jira: KAN-192, una subtarea por tarea.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
@@ -30,6 +30,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | [E9], #51 y CSP | cuotas cerradas; sin caché nueva; `Enter` deja `TenantKind` en null; `frame-src` trae `https://*.facebook.com` | worker con `ExecutionActor`, captura con `SetFromAccess`; test de `business.facebook.com` |
 | Guardas | un `I*Service` por servicio; `[Idempotent]` en cada `POST` con 201 o 202; ningún lector del idioma de una cuenta | `IWhatsAppFormSendService` e `IAccountCultureReader` |
 | Front | solo `Page` arma pestañas, sin barra con una sola | pestañas por `Page tabs` |
+| Evaluación del 2026-12-03 (back `2bf9eb77`, front `3bc0e512`) | nada de la E14 programado; la lista de K0 existe, salvo las dos piezas que crea la E14; `notifications` está en `ModuleNotificationKind` y ningún módulo lo usa todavía; las dos fichas que nombra F3 son del front | la §18 y la §19 de la spec y las tareas sueltas P1 a P3 (290 a 292) del backlog, antes de F2 |
 
 ## Contrato
 

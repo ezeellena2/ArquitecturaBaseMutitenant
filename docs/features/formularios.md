@@ -1,6 +1,6 @@
 # Formularios
 
-**Revisado:** 2026-11-29
+**Revisado:** 2026-12-03
 
 Módulo quitable `Forms`: una organización arma catálogos de opciones y, desde la E14, formularios que manda por WhatsApp. Hoy tiene solo los catálogos (E12, [spec](../plans/formularios/12-catalogos.md)) y sus campos (E13, [spec](../plans/formularios/13-campos.md)). Es un módulo aparte de WhatsApp: se hablan por puertos neutrales del núcleo, y el núcleo nunca referencia `*.Modules.Forms`. Las reglas generales están en [AGENTS.md](../../AGENTS.md), [modulos](../rules/modulos.md) y [modulos-habilitados](../rules/modulos-habilitados.md); las decisiones de producto, en la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md).
 
@@ -31,6 +31,15 @@ Módulo quitable `Forms`: una organización arma catálogos de opciones y, desde
 - **Asistente:** `catalogoptions.edit@1` toma los campos activos del catálogo destino como dato, sin versión nueva, y la propuesta suma una columna por campo.
 
 En el front, las pantallas están en `src/modules/forms` (listado, editor, modal de opciones, modal de campos, «En WhatsApp», «Columnas», importar, filtros y la propuesta del asistente), aportadas por `registration.ts` al panel «Gestión de formularios».
+
+## Formularios (E14)
+
+Lo planeado para la E14 ([spec](../plans/formularios/14-formularios.md), guía por tarea del [back](../plans/formularios/14-parte-guia-por-tarea.md) y del [front](../plans/formularios/14-parte-guia-front.md)); se completa al cerrarla:
+- **La lista «Formularios»** (E14), en «Gestión de formularios», arriba de «Catálogos»: cada formulario se abre en «Diseño», con siete tipos de pregunta, «elegir varias», títulos de sección, el prefijo de numeración y la vista previa en el teléfono. El contenido no tiene idioma.
+- **Publicar en WhatsApp** (E14): un Flow por versión y por cuenta de WhatsApp Business, con su estado en la etiqueta del encabezado («Publicando», «Publicado», «Sin confirmar», «Necesita revisión» o «No se pudo publicar»), «Salió» y «No salió» para lo que Meta no aclara, y la vista oficial en un diálogo.
+- **Mandar y recibir** (E14): «Enviar formulario» desde un chat de Internos o de Clientes, según para quién es el formulario, con el tiempo para contestar de la Configuración de WhatsApp. La respuesta llega numerada (`VIS-000123`), sin duplicados, y se ve en una tarjeta del chat; sin `formrecords.read`, solo el número.
+- **Preguntas de un catálogo** (E14): las opciones se arman al mandar, para cada destinatario, con un tope de 200 en «elegir una» y de 20 en «elegir varias». Una opción que eligió una respuesta no se borra, y el catálogo dice qué formularios lo usan.
+- **Permisos** (E14): `forms.read`, `forms.manage`, `forms.publish`, `formrecords.create` y `formrecords.read`.
 
 ## Carpetas
 

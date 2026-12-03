@@ -17,6 +17,8 @@
 | §3, §4, §5 y §7 | [datos y contrato](14-parte-datos-y-contrato.md) |
 | §8, §10 y §14 | [archivos, tests y Meta](14-parte-archivos-tests-y-meta.md) |
 | §11, §12, §16, §17 y los textos de los errores | [premisas, contactos, criterios y acciones](14-parte-premisas-criterios-y-acciones.md) |
+| §18 | [guía por tarea](14-parte-guia-por-tarea.md): lo común y cada tarea del contrato y del back, con sus archivos, su molde, su test y lo que no se hace (2026-12-03) |
+| §19 | [guía por tarea del front](14-parte-guia-front.md) |
 
 ## Qué leer
 
