@@ -272,7 +272,7 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         var customer = NewPhone();
         await InboundAsync(host, anonymous, phoneNumberId, customer, Text("Hola"));
 
-        var (deleted, _) = await hold.RaceAsync<int>(host.Services,
+        var (deleted, inbound) = await hold.RaceAsync<int>(host.Services,
             async () =>
             {
                 using var response = await client.DeleteAsync($"/api/organization/whatsapp/teams/{deletedTeamId}?version={teamVersion}", Ct);
@@ -287,6 +287,8 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
 
         Assert.True(hold.SecondWaited, "El enrutamiento del bot no esperó el lock consultivo del equipo durante su baja.");
         Assert.Equal((int)HttpStatusCode.NoContent, await deleted);
+        // Una falla de la entrada tiene que romper el test: el chat del saludo inicial ya no tiene equipo.
+        Assert.Equal(200, await inbound);
         var (chat, _, _) = await CustomerChatAsync(host, tenant, customer);
         Assert.Null(chat.TeamId);
     }

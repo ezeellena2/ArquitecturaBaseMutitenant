@@ -31,7 +31,7 @@ public sealed class PrincipalFactoryTests
     [Theory]
     [InlineData(Access.Consumer, TenantKind.Personal)]
     [InlineData(Access.Business, TenantKind.Business)]
-    public async Task Refresh_outside_platform_rejects_revoked_security_stamp_and_preserves_matching_stamp(
+    public async Task Refresh_outside_platform_rejects_revoked_security_stamp_preserves_matching_stamp_and_accepts_unstamped_grant(
         Access access, TenantKind kind)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -50,10 +50,13 @@ public sealed class PrincipalFactoryTests
         signIn.SecurityStamp = "stamp-2";
         Assert.Null(await factory.RefreshAsync(principal, ct));
 
+        // ADR 0060: el grant sin sello que emitió la versión anterior sigue valiendo mientras conviven, sin tomar el sello actual.
         var withoutStamp = principal.Clone();
         ((ClaimsIdentity)withoutStamp.Identity!).RemoveClaim(
             withoutStamp.FindFirst(BrowserSessionKeys.SecurityStamp)!);
-        Assert.Null(await factory.RefreshAsync(withoutStamp, ct));
+        var unstamped = await factory.RefreshAsync(withoutStamp, ct);
+        Assert.NotNull(unstamped);
+        Assert.Null(unstamped.GetClaim(BrowserSessionKeys.SecurityStamp));
     }
 
     [Fact]

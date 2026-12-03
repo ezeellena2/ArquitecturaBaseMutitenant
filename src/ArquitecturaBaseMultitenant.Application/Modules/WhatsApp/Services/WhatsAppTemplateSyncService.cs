@@ -24,6 +24,8 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
         {
             ArgumentNullException.ThrowIfNull(account);
             if (protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { } token) return false;
+            // Se toma antes de pedir la lista: lo que se emita y guarde mientras Meta responde no figura en ella y no se borra.
+            var listedAtUtc = clock.GetUtcNow().UtcDateTime;
             var listed = await client.ListAsync(account.WabaId, token, cancellationToken);
             if (listed.IsFailure)
             {
@@ -54,7 +56,7 @@ internal sealed partial class WhatsAppTemplateSyncService(IWhatsAppTemplateReade
                 : [.. listed.Value.Where(item => !confirmedDeleted.Contains(item.MetaName))];
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                await states.ApplyAsync(account.WabaId, remaining, replaceAll: true, ct);
+                await states.ApplyAsync(account.WabaId, remaining, fullListAtUtc: listedAtUtc, ct);
                 return Result.Success(true);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });

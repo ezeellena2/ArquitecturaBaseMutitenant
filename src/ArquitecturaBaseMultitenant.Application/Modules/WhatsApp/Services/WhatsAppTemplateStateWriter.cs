@@ -32,7 +32,12 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
         }
     }
 
-    internal async Task ApplyAsync(string wabaId, IReadOnlyCollection<WhatsAppMetaTemplate> updates, bool replaceAll, CancellationToken ct)
+    /// <summary>
+    /// Aplica lo que vino de Meta. Con <paramref name="fullListAtUtc"/>, la hora en que se pidió la lista entera de la cuenta,
+    /// además quita lo que la lista no trae, salvo lo escrito desde esa hora (una plantilla recién emitida): queda para la próxima.
+    /// </summary>
+    internal async Task ApplyAsync(string wabaId, IReadOnlyCollection<WhatsAppMetaTemplate> updates, DateTime? fullListAtUtc,
+        CancellationToken ct)
     {
         if (!await channels.HasActiveAccountAsync(wabaId, ct)) return;
         await states.LockAsync(wabaId, ct);
@@ -58,9 +63,10 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
             }
             state.Apply(update.MetaTemplateId, update.Status, update.Category, update.RejectionReason, nowUtc);
         }
-        if (replaceAll)
+        if (fullListAtUtc is { } listedAtUtc)
         {
-            foreach (var stale in current.Where(value => !seen.Contains((value.MetaName, value.MetaLanguage))
+            foreach (var stale in current.Where(value => value.UpdatedAtUtc < listedAtUtc
+                && !seen.Contains((value.MetaName, value.MetaLanguage))
                 && !(value.PendingDeletion && seenNames.Contains(value.MetaName))).ToArray())
             {
                 states.Remove(stale);

@@ -111,14 +111,15 @@ public sealed class OpenIdPrincipalFactory(IConnectService service, IPlatformSes
         else
         {
             securityStamp = stored.GetClaim(BrowserSessionKeys.SecurityStamp);
-            if (string.IsNullOrEmpty(securityStamp))
-                return null;
         }
 
         var principal = await BuildAsync(userId, access, tenantId, stored.GetScopes(),
             BrowserSessionKeys.ReadStartedAtUtc(stored.GetClaim(BrowserSessionKeys.StartedAtUtc)), platformSessionId,
             securityStamp, cancellationToken);
-        if (principal is null || access == Access.Platform)
+        // ADR 0060: la versión anterior emite códigos y refresh tokens sin sello; mientras convivan valen sin comparar, y nunca
+        // con el sello actual en lugar del que falta. Se vuelve obligatorio cuando venzan los grants sin sello: un despliegue
+        // después de este, pasados RefreshTokenDays; la cadena sin sello que siga viva entonces vuelve a pedir el ingreso.
+        if (principal is null || access == Access.Platform || string.IsNullOrEmpty(securityStamp))
             return principal;
 
         return string.Equals(securityStamp, await signIn.GetSecurityStampAsync(userId, cancellationToken), StringComparison.Ordinal)

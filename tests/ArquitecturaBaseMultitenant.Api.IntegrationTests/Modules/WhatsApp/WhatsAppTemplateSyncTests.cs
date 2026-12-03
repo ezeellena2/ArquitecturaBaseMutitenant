@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -300,6 +301,52 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_template_issued_while_meta_lists_the_account_stays_owned_and_one_meta_no_longer_lists_is_removed()
+    {
+        var client = new CountingTemplateClient();
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppTemplateClient>();
+                services.AddSingleton<IWhatsAppTemplateClient>(client);
+            }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var waba = "waba-" + number;
+
+        // Una plantilla ajena que Meta tenía en la cuenta y ya no lista.
+        client.Accounts[waba] = [new("951", "vieja_ajena", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)];
+        await SyncAccountAsync(host, waba);
+        client.Accounts[waba] = [];
+
+        // Meta arma la lista antes de que exista la plantilla; mientras responde, la persona la crea y su estado se guarda.
+        client.DuringList = async wabaId =>
+        {
+            if (wabaId != waba) return;
+            client.DuringList = null;
+            using var created = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/templates", new
+            {
+                name = "Aviso Carrera",
+                category = "Utility",
+                language = "es-AR",
+                body = "Hola {{1}}, tu pedido está listo.",
+                variables = new[] { new { label = "nombre", example = "Ana" } },
+            }, Ct);
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        };
+        await SyncAccountAsync(host, waba);
+
+        await using var check = host.Services.CreateAsyncScope();
+        var states = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppTemplateState>()
+            .AsNoTracking().Where(state => state.WabaId == waba).ToListAsync(Ct);
+        var issued = Assert.Single(states);
+        Assert.Equal(("aviso_carrera", false), (issued.MetaName, issued.IsUnowned));
+    }
+
+    [Fact]
     public async Task An_unowned_template_in_meta_never_approves_an_organization_template_and_failed_deletions_retry_on_sync()
     {
         var templates = new FakeTemplates();
@@ -447,6 +494,19 @@ public sealed class WhatsAppTemplateSyncTests(ApiFactory factory)
 
     private static Task SyncOnceAsync(WebApplicationFactory<Program> host) =>
         host.Services.GetServices<IHostedService>().OfType<WhatsAppTemplateSyncWorker>().Single().RunOnceAsync(Ct);
+
+    /// <summary>
+    /// Solo la vuelta de la cuenta, sin la que crea las faltantes: el Meta de prueba acepta crear de nuevo un nombre que ya tiene,
+    /// y eso taparía una plantilla propia borrada por la vuelta (el real lo rechaza y la plantilla queda ajena).
+    /// </summary>
+    private static async Task SyncAccountAsync(WebApplicationFactory<Program> host, string wabaId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var account = (await scope.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>().ListAllTemplateAccountsAsync(Ct))
+            .First(row => row.WabaId == wabaId);
+        var synced = await scope.ServiceProvider.GetRequiredService<IWhatsAppTemplateSyncService>().SyncAccountAsync(account, Ct);
+        Assert.True(synced is { IsSuccess: true, Value: true });
+    }
 
     private static WhatsAppTemplateSyncWorker CreateWorker(IServiceProvider services, TimeProvider clock) =>
         new(services.GetRequiredService<IServiceScopeFactory>(),
