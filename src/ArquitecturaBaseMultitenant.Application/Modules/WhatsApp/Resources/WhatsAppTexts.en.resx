@@ -651,4 +651,28 @@
   <data name="SignIn.WhatsAppLink" xml:space="preserve">
     <value>Signed in with a WhatsApp link</value>
   </data>
+  <data name="Flow.Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="Flow.No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="Flow.ChooseUpTo" xml:space="preserve">
+    <value>Choose up to {0}</value>
+  </data>
+  <data name="Flow.NumberHelp.Whole" xml:space="preserve">
+    <value>Whole number, no thousands separator</value>
+  </data>
+  <data name="Flow.NumberHelp.DecimalOne" xml:space="preserve">
+    <value>No thousands separator; up to 1 decimal with a dot</value>
+  </data>
+  <data name="Flow.NumberHelp.DecimalMany" xml:space="preserve">
+    <value>No thousands separator; up to {0} decimals with a dot</value>
+  </data>
+  <data name="Flow.OpenButton" xml:space="preserve">
+    <value>Open form</value>
+  </data>
+  <data name="Flow.DefaultMessage" xml:space="preserve">
+    <value>Fill in the form &quot;{0}&quot;.</value>
+  </data>
 </root>
