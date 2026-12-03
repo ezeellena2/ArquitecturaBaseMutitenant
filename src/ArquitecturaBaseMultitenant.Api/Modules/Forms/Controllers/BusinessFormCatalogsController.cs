@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
@@ -131,6 +132,19 @@ public sealed class BusinessFormCatalogsController(
             Status = query.Status,
             Ids = query.Ids,
         }, cancellationToken)).ToActionResult(this);
+
+    /// <summary>Los formularios que usan el catálogo (E14, §5): pide <c>forms.read</c>, porque da nombres de formularios; 501 hasta la B4.</summary>
+    [HttpGet("{id:guid}/used-by")]
+    [HasPermission(Permissions.Forms.Read)]
+    [ProducesResponseType<PagedResult<FormCatalogUsedByRow>>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult ListUsedBy([FromRoute] Guid id, [FromQuery] FormCatalogUsedByHttpQuery query) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
 
     [HttpPost("{id:guid}/imports/previews")]
     [FormCatalogFileSlot(FormWorkLeaseKind.Preview)]

@@ -170,7 +170,17 @@ public sealed record WhatsAppPhoneImportResponse(int Linked, int Invited, int In
 
 /// <summary>Una conversación vinculada, como la ve la persona: solo desde que la vinculó (D5).</summary>
 public sealed record PersonalWhatsAppConversationResponse(Guid Id, string OrganizationName, DateTime LinkedAtUtc, DateTime? LastMessageAtUtc,
-    string? LastMessagePreview, string DisplayNumber);
+    string? LastMessagePreview, string DisplayNumber)
+{
+    /// <summary>Si el último mensaje visible es su respuesta a un formulario («Vos: Respondiste …», E14, K1).</summary>
+    public PersonalWhatsAppLastFormResponse? LastForm { get; init; }
+}
+
+/// <summary>El nombre del formulario en la fila de «Mensajes» del perfil personal (E14, K1).</summary>
+public sealed record PersonalWhatsAppLastFormResponse(string FormName)
+{
+    public override string ToString() => nameof(PersonalWhatsAppLastFormResponse);
+}
 
 public sealed record PersonalWhatsAppConversationListRequest : PagedRequest;
 

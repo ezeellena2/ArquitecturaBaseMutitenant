@@ -11,9 +11,17 @@ public static class Permissions
         public const string Configure = "assistant.configure";
     }
 
-    /// <summary>Catálogos de Formularios (E12): «Administrar catálogos» incluye «Ver catálogos» (decisión 260).</summary>
+    /// <summary>
+    /// Formularios, respuestas y catálogos (E12 y E14): «Diseñar formularios» y «Publicar formularios» incluyen «Ver formularios»,
+    /// y «Administrar catálogos» incluye «Ver catálogos» (decisión 260).
+    /// </summary>
     public static class Forms
     {
+        public const string Read = "forms.read";
+        public const string Manage = "forms.manage";
+        public const string Publish = "forms.publish";
+        public const string RecordsCreate = "formrecords.create";
+        public const string RecordsRead = "formrecords.read";
         public const string CatalogsRead = "formcatalogs.read";
         public const string CatalogsManage = "formcatalogs.manage";
     }
@@ -91,6 +99,11 @@ public static class Permissions
         WhatsApp.Internal,
         WhatsApp.Broadcasts,
         WhatsApp.Manage,
+        Forms.Read,
+        Forms.Manage,
+        Forms.Publish,
+        Forms.RecordsCreate,
+        Forms.RecordsRead,
         Forms.CatalogsRead,
         Forms.CatalogsManage,
     ];
@@ -120,6 +133,8 @@ public static class Permissions
             [Companies.Manage] = [Companies.Read],
             [Settings.Manage] = [Settings.Read],
             [Company.Members.Manage] = [Company.Members.Read],
+            [Forms.Manage] = [Forms.Read],
+            [Forms.Publish] = [Forms.Read],
             [Forms.CatalogsManage] = [Forms.CatalogsRead],
         }.AsReadOnly();
 

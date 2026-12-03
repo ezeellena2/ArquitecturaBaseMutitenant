@@ -13,15 +13,17 @@ public sealed record FormCatalogResponse(Guid Id, string Name, string? Descripti
     FormCatalogFilters? Filters, IReadOnlyList<FormCatalogReference>? Roles, IReadOnlyList<FormCatalogReference>? Companies,
     FormCatalogSample? Sample, bool IsActive, bool Usable, FormCatalogUnusableReason? UnusableReason, bool CanManage,
     FormCatalogItemCounts ItemCounts, DateTime ModifiedAtUtc, string? ModifiedBy, uint Version, IReadOnlyList<FormCatalogFieldDetail> Fields,
-    FormCatalogPresentationDetail Presentation, FormCatalogPresentationIssues PresentationIssues);
+    FormCatalogPresentationDetail Presentation, FormCatalogPresentationIssues PresentationIssues, int? UsedByCount);
 
 /// <summary>
 /// Un campo de las opciones (E13): su identidad, su clave fija, su nombre, su tipo y sus reglas. <see cref="SourceCatalogId"/> y
 /// <see cref="SourceCatalogName"/> son el catálogo de «De un catálogo»; <see cref="Min"/> y <see cref="Max"/>, el límite de un
 /// número (como texto, para no perder precisión) o de una fecha (<c>yyyy-MM-dd</c>); <see cref="ValuesCount"/>, las opciones con valor.
+/// Desde la E14, <see cref="InUse"/> dice si un formulario lo usa, y <see cref="UsedIn"/> trae hasta tres preguntas (<c>null</c> sin <c>forms.read</c>).
 /// </summary>
 public sealed record FormCatalogFieldDetail(Guid Id, string Key, string Name, FormCatalogFieldType Type, Guid? SourceCatalogId,
-    string? SourceCatalogName, bool Required, bool Unique, int? MaxLength, string? Min, string? Max, bool IsActive, int ValuesCount);
+    string? SourceCatalogName, bool Required, bool Unique, int? MaxLength, string? Min, string? Max, bool IsActive, int ValuesCount,
+    bool InUse, IReadOnlyList<FormCatalogFieldUsage>? UsedIn);
 
 /// <summary>
 /// Qué arma el título y la descripción de cada opción en WhatsApp (E13): cada uno es una lista de lugares, unidos con « · »; un

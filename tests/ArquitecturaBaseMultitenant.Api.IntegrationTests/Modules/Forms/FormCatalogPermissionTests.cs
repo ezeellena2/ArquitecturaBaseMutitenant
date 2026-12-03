@@ -30,6 +30,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
 {
     private const string Read = Permissions.Forms.CatalogsRead;
     private const string Manage = Permissions.Forms.CatalogsManage;
+    private const string FormsRead = Permissions.Forms.Read;
 
     private static readonly (string Method, string Route, string Permission)[] Routes =
     [
@@ -39,6 +40,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         ("GET", "/{id:guid}", Read),
         ("PUT", "/{id:guid}", Manage),
         ("GET", "/{id:guid}/items", Read),
+        ("GET", "/{id:guid}/used-by", FormsRead),
         ("POST", "/{id:guid}/imports/previews", Manage),
         ("POST", "/{id:guid}/imports", Manage),
         ("GET", "/{id:guid}/export", Read),
@@ -69,6 +71,7 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Permisos", ("A", "Uno"));
         using var without = await FormsTestData.MemberAsync(factory, tenantId, permission: null);
         using var reader = await FormsTestData.MemberAsync(factory, tenantId, Read);
+        using var formsReader = await FormsTestData.MemberAsync(factory, tenantId, FormsRead);
         using var anonymous = FormsTestData.Client(factory);
         // El dueño de una organización sin Formularios: tiene todos los permisos, y el módulo apagado lo esconde antes.
         using var off = FormsTestData.Client(factory);
@@ -86,10 +89,15 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
             using (var denied = await SendAsync(without, method, path))
                 Assert.True(denied.StatusCode == HttpStatusCode.Forbidden, $"{method} {path} sin permisos: {(int)denied.StatusCode}");
             using var read = await SendAsync(reader, method, path);
-            if (permission == Manage)
+            if (permission != Read)
                 Assert.True(read.StatusCode == HttpStatusCode.Forbidden, $"{method} {path} solo con {Read}: {(int)read.StatusCode}");
             else
                 Assert.True(read.StatusCode != HttpStatusCode.Forbidden, $"{method} {path} con {Read}: 403");
+            using var forms = await SendAsync(formsReader, method, path);
+            if (permission != FormsRead)
+                Assert.True(forms.StatusCode == HttpStatusCode.Forbidden, $"{method} {path} solo con {FormsRead}: {(int)forms.StatusCode}");
+            else
+                Assert.True(forms.StatusCode != HttpStatusCode.Forbidden, $"{method} {path} con {FormsRead}: 403");
         }
     }
 

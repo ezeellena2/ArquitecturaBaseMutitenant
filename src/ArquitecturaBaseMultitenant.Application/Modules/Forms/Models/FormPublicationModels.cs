@@ -1,0 +1,43 @@
+using ArquitecturaBaseMultitenant.Domain.Forms;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+
+/// <summary>
+/// Lo que muestra el diálogo «Publicar en WhatsApp» (E14, §5 y T25): no escribe nada y devuelve el <see cref="ContentHash"/> del
+/// borrador guardado que luego exige <c>POST …/publications</c> (T8).
+/// </summary>
+public sealed record PublicationCheckResponse(string ContentHash, bool CanPublish, int NextVersionNumber, bool HasConnectedNumber,
+    bool HasAccountWithoutFlow, IReadOnlyList<FormPublicationIssueResponse> Issues,
+    IReadOnlyList<FormPublicationChangeResponse> Changes)
+{
+    public override string ToString() => nameof(PublicationCheckResponse);
+}
+
+/// <summary>
+/// Un problema detectado al comprobar o al publicar (E14, T24 y T26): apunta a una pregunta (<see cref="FieldId"/>), una opción
+/// (<see cref="ChoiceId"/>), un título de sección (<see cref="TitleId"/>) o al formulario entero.
+/// </summary>
+public sealed record FormPublicationIssueResponse(Guid? FieldId, Guid? TitleId, Guid? ChoiceId, string Path, string Code,
+    int? Limit, int? Length);
+
+/// <summary>Un cambio del borrador respecto de la versión activa, para «Qué se publica» (E14, §5).</summary>
+public sealed record FormPublicationChangeResponse(FormPublicationChangeKind Kind, Guid FieldId, string Label)
+{
+    public override string ToString() => nameof(FormPublicationChangeResponse);
+}
+
+/// <summary>La respuesta 202 al iniciar o repetir con la misma clave una publicación en WhatsApp (E14, §5).</summary>
+public sealed record FormPublicationAcceptedResponse(Guid PublicationId, FormPublicationState State);
+
+/// <summary>El estado detallado de una publicación (E14, §5 y decisión 175), en el detalle del formulario y en las rutas de publicación.</summary>
+public sealed record FormPublicationResponse(Guid Id, FormPublicationState State, int VersionNumber, string? FlowName,
+    string? ErrorCode, IReadOnlyList<FormPublicationIssueResponse>? Issues, string? RequestedBy = null)
+{
+    public override string ToString() => nameof(FormPublicationResponse);
+}
+
+/// <summary>El enlace interactivo temporal de la vista oficial de Meta (E14, §5 y decisión 176).</summary>
+public sealed record FormPreviewLinkResponse(string Url, DateTime ExpiresAtUtc)
+{
+    public override string ToString() => nameof(FormPreviewLinkResponse);
+}

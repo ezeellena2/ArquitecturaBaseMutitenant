@@ -54,6 +54,37 @@
   <data name="Forms.Catalog.FieldValueDuplicate.Option" xml:space="preserve"><value>Ya lo tiene la opción {n}.</value></data>
   <data name="Forms.Catalog.SourceInUse" xml:space="preserve"><value>Lo usan campos de otros catálogos. Quitalos antes de darlo de baja.</value></data>
   <data name="Forms.Catalog.PresentationInvalid" xml:space="preserve"><value>Revisá qué va en el título y en la descripción.</value></data>
+  <data name="Forms.Catalog.FieldInUse" xml:space="preserve"><value>Un formulario usa este campo.</value></data>
+  <data name="Forms.Definition.NotFound" xml:space="preserve"><value>No encontramos el formulario.</value></data>
+  <data name="Forms.Definition.PrefixTaken" xml:space="preserve"><value>Otro formulario ya usa ese prefijo.</value></data>
+  <data name="Forms.Definition.PrefixLocked" xml:space="preserve"><value>El prefijo queda fijo al publicar.</value></data>
+  <data name="Forms.Definition.PrefixInvalid" xml:space="preserve"><value>De 1 a 12 mayúsculas o números, primero una letra.</value></data>
+  <data name="Forms.Draft.QuestionInvalid" xml:space="preserve"><value>Revisá esta pregunta.</value></data>
+  <data name="Forms.Draft.TooManyQuestions" xml:space="preserve"><value>Hasta 40 preguntas.</value></data>
+  <data name="Forms.Draft.TooManyOptions" xml:space="preserve"><value>Hasta 50 opciones; 20 si se eligen varias.</value></data>
+  <data name="Forms.Draft.CatalogUnavailable" xml:space="preserve"><value>Este catálogo no se puede usar.</value></data>
+  <data name="Forms.Draft.CatalogTooLarge" xml:space="preserve"><value>Pasa el tope de WhatsApp.</value></data>
+  <data name="Forms.Draft.CatalogPresentationInvalid" xml:space="preserve"><value>Una opción queda vacía o no entra.</value></data>
+  <data name="Forms.Publication.Incomplete" xml:space="preserve"><value>Falta completar esto.</value></data>
+  <data name="Forms.Publication.ChannelIssues" xml:space="preserve"><value>WhatsApp no puede mostrar parte.</value></data>
+  <data name="Forms.Publication.InProgress" xml:space="preserve"><value>Ya hay una publicación en curso.</value></data>
+  <data name="Forms.Publication.NothingToPublish" xml:space="preserve"><value>No hay nada nuevo.</value></data>
+  <data name="Forms.Publication.DraftChanged" xml:space="preserve"><value>El borrador cambió; revisalo.</value></data>
+  <data name="Forms.Publication.ChannelUnavailable" xml:space="preserve"><value>No hay un número conectado.</value></data>
+  <data name="Forms.Publication.NotFound" xml:space="preserve"><value>No encontramos la publicación.</value></data>
+  <data name="Forms.Publication.NotResolvable" xml:space="preserve"><value>Ya no necesita revisión.</value></data>
+  <data name="Forms.Publication.NotDiscardable" xml:space="preserve"><value>Esta publicación ya no se puede descartar.</value></data>
+  <data name="Forms.Meta.TooManyCalls" xml:space="preserve"><value>Consultamos a WhatsApp muchas veces seguidas. Probá en un momento.</value></data>
+  <data name="Forms.Preview.NotAvailable" xml:space="preserve"><value>Esta versión no tiene vista oficial.</value></data>
+  <data name="Forms.Record.InvalidResponse" xml:space="preserve"><value>La respuesta no coincide.</value></data>
+  <data name="Forms.Record.ReplayConflict" xml:space="preserve"><value>La respuesta llegó otra vez, distinta.</value></data>
+  <data name="Forms.Record.NotAllowed" xml:space="preserve"><value>Ya no puede responder formularios.</value></data>
+  <data name="Forms.Record.OptionWithdrawn" xml:space="preserve"><value>Eligió una opción que se dio de baja.</value></data>
+  <data name="Forms.Offer.TooManyOptions" xml:space="preserve"><value>Pasa el tope de WhatsApp.</value></data>
+  <data name="Forms.Offer.TooFewOptions" xml:space="preserve"><value>No llega al mínimo.</value></data>
+  <data name="Forms.Offer.NoOptions" xml:space="preserve"><value>No hay opciones.</value></data>
+  <data name="Forms.Offer.CatalogUnavailable" xml:space="preserve"><value>El catálogo ya no se puede usar.</value></data>
+  <data name="Forms.Offer.PresentationInvalid" xml:space="preserve"><value>Una opción queda vacía o no entra.</value></data>
   <data name="Forms.CatalogImport.FileChanged" xml:space="preserve"><value>El archivo no es el que se revisó. Revisá de nuevo.</value></data>
   <data name="Forms.CatalogImport.FileInvalid" xml:space="preserve"><value>El archivo no es un XLSX ni un CSV en UTF-8.</value></data>
   <data name="Forms.CatalogImport.FileInvalid.Limits" xml:space="preserve"><value>El archivo pasa los topes.</value></data>

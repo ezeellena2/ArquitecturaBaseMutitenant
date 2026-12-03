@@ -86,5 +86,11 @@ public sealed partial class ExplicitRouteInventoryTests
                 $"GET {prefix}/conversations/{{id:guid}}/transfer-options/people",
                 $"POST {prefix}/conversations/{{id:guid}}/messages/{{messageid:guid}}/review",
             ]);
+        foreach (var prefix in new[] { "/api/organization/whatsapp/customers", "/api/organization/whatsapp/internal" })
+            routes.AddRange(
+            [
+                $"GET {prefix}/conversations/{{id:guid}}/forms",
+                $"POST {prefix}/conversations/{{id:guid}}/forms",
+            ]);
     }
 }

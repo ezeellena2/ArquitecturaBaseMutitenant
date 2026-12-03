@@ -41,7 +41,7 @@ public sealed class OrganizationWhatsAppSettingsController(IWhatsAppSettingsServ
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Update([FromBody] UpdateWhatsAppOrganizationSettingsHttpRequest request, CancellationToken cancellationToken) =>
-        (await service.UpdateAsync(new UpdateWhatsAppOrganizationSettingsRequest(request.ChatRetentionDays, request.Version), cancellationToken))
+        (await service.UpdateAsync(new UpdateWhatsAppOrganizationSettingsRequest(request.ChatRetentionDays, request.Version, request.FlowSessionHours), cancellationToken))
         .ToActionResult(this);
 }
 
@@ -71,5 +71,5 @@ public sealed class PlatformWhatsAppSettingsController(IPlatformWhatsAppSettings
     [ProducesProblem(500)]
     public async Task<IActionResult> Update([FromBody] UpdatePlatformWhatsAppSettingsHttpRequest request, CancellationToken cancellationToken) =>
         (await service.UpdateAsync(new UpdatePlatformWhatsAppSettingsRequest(request.AllowedCountries, request.ChatRetentionDays,
-            request.MaxOrganizationChatRetentionDays, request.Version), cancellationToken)).ToActionResult(this);
+            request.MaxOrganizationChatRetentionDays, request.Version, request.MaxFlowSessionHours), cancellationToken)).ToActionResult(this);
 }

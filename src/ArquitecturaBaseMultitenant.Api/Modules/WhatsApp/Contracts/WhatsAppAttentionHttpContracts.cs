@@ -36,12 +36,12 @@ public sealed record UpdateWhatsAppNumberHttpRequest(Guid? CompanyId, uint? Vers
 
 public sealed record UpdatePlatformWhatsAppNumberHttpRequest(bool? ConsultationsEnabled, uint? Version);
 
-/// <summary>La configuración de WhatsApp de la plataforma (B18), con su versión.</summary>
+/// <summary>La configuración de WhatsApp de la plataforma (B18 y E14, 270), con su versión; <c>maxFlowSessionHours</c> es opcional para convivir entre versiones (0060).</summary>
 public sealed record UpdatePlatformWhatsAppSettingsHttpRequest(IReadOnlyList<string>? AllowedCountries, int? ChatRetentionDays,
-    int? MaxOrganizationChatRetentionDays, uint? Version);
+    int? MaxOrganizationChatRetentionDays, uint? Version, int? MaxFlowSessionHours = null);
 
-/// <summary>La configuración de WhatsApp de la organización (B18), con su versión.</summary>
-public sealed record UpdateWhatsAppOrganizationSettingsHttpRequest(int? ChatRetentionDays, uint? Version);
+/// <summary>La configuración de WhatsApp de la organización (B18 y E14, 270), con su versión; <c>flowSessionHours</c> es opcional para convivir entre versiones (0060).</summary>
+public sealed record UpdateWhatsAppOrganizationSettingsHttpRequest(int? ChatRetentionDays, uint? Version, int? FlowSessionHours = null);
 
 public sealed record UpdateWhatsAppBotHttpRequest(string? Welcome, string? OutOfHours, WhatsAppBotScheduleInput? Schedule,
     IReadOnlyList<WhatsAppBotMenuOptionInput>? Menu, bool? AskPromotions, bool? OfferAccountLink, Guid? EmployeesTeamId, uint? Version);
@@ -74,6 +74,12 @@ public sealed record TransferWhatsAppConversationHttpRequest(Guid? TeamId, Guid?
 public sealed record SendWhatsAppTemplateHttpRequest(Guid? TemplateId, IReadOnlyList<string>? Variables)
 {
     public override string ToString() => nameof(SendWhatsAppTemplateHttpRequest);
+}
+
+/// <summary>Mandar un formulario desde una conversación de la organización (E14, §5); <c>text</c> en <c>null</c> usa el mensaje por defecto (T10).</summary>
+public sealed record SendWhatsAppFormHttpRequest(Guid? DefinitionId, Guid? VersionId, string? Text)
+{
+    public override string ToString() => nameof(SendWhatsAppFormHttpRequest);
 }
 
 /// <summary>Las tablas de la ficha de un contacto: sort es el id de una columna con un dato (264), con «-» delante para el sentido inverso.</summary>

@@ -1,0 +1,64 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+
+/// <summary>El listado «Formularios» (E14, §5): orden estable por nombre, cantidad de preguntas, estado o último cambio (264).</summary>
+public sealed record ListFormsRequest : PagedRequest
+{
+    public static readonly IReadOnlyCollection<string> SortableFields = ["name", "questionCount", "status", "updatedAtUtc"];
+
+    public FormStatusFilter? Status { get; init; }
+}
+
+/// <summary>Crear un formulario con su primer borrador; sin <see cref="Prefix"/>, el servidor propone uno libre (E14, K1).</summary>
+public sealed record CreateFormRequest(string? Name, string? Prefix, FormAudience? Audience, string? SubmitLabel,
+    IReadOnlyList<FormQuestionInput>? Questions, IReadOnlyList<FormSectionTitleInput>? Titles)
+{
+    public override string ToString() => nameof(CreateFormRequest);
+}
+
+/// <summary>Guardar el borrador de un formulario con concurrencia optimista (E14, §5).</summary>
+public sealed record UpdateFormDraftRequest(Guid FormId, string? Name, string? Prefix, FormAudience? Audience, string? SubmitLabel,
+    IReadOnlyList<FormQuestionInput>? Questions, IReadOnlyList<FormSectionTitleInput>? Titles, uint? Version)
+{
+    public override string ToString() => nameof(UpdateFormDraftRequest);
+}
+
+/// <summary>Una pregunta recibida al crear o guardar un borrador; una nueva llega con <see cref="FieldId"/> en <c>null</c>.</summary>
+public sealed record FormQuestionInput(Guid? FieldId, FormQuestionType? Type, string? Label, string? Help, bool? Required,
+    int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
+    FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceInput>? Options)
+{
+    public override string ToString() => nameof(FormQuestionInput);
+}
+
+/// <summary>Una opción propia recibida al crear o guardar un borrador; una nueva llega con <see cref="ChoiceId"/> en <c>null</c>.</summary>
+public sealed record FormChoiceInput(Guid? ChoiceId, string? Label)
+{
+    public override string ToString() => nameof(FormChoiceInput);
+}
+
+/// <summary>Un título de sección recibido al crear o guardar un borrador; uno nuevo llega con <see cref="TitleId"/> en <c>null</c>.</summary>
+public sealed record FormSectionTitleInput(Guid? TitleId, string? Text, int? Start)
+{
+    public override string ToString() => nameof(FormSectionTitleInput);
+}
+
+/// <summary>Iniciar una publicación con el <see cref="ContentHash"/> comprobado en el diálogo (E14, T8).</summary>
+public sealed record CreateFormPublicationRequest(Guid FormId, string? ContentHash);
+
+/// <summary>Resolver manualmente una publicación en <c>NeedsReview</c> («Salió» o «No salió», E14, decisión 175).</summary>
+public sealed record ResolveFormPublicationRequest(Guid FormId, Guid PublicationId, FormPublicationResolutionOutcome? Outcome);
+
+/// <summary>El listado paginado «Lo usan» de un catálogo (E14, §5): orden por <c>name</c>.</summary>
+public sealed record CatalogUsedByRequest : PagedRequest
+{
+    public static readonly IReadOnlyCollection<string> SortableFields = ["name"];
+}
+
+/// <summary>Un formulario que usa el catálogo, en <c>GET /api/organization/forms/catalogs/{id}/used-by</c> (E14, §5).</summary>
+public sealed record FormCatalogUsedByRow(Guid FormId, string Name)
+{
+    public override string ToString() => nameof(FormCatalogUsedByRow);
+}

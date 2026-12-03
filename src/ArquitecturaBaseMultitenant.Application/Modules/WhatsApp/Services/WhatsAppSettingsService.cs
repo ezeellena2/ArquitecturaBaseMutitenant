@@ -31,7 +31,8 @@ internal sealed class WhatsAppSettingsService(IWhatsAppSettingsReader reader, IW
         {
             var row = await reader.FindOrganizationAsync(cancellationToken);
             var (days, max) = await resolver.OrganizationChatRetentionAsync(cancellationToken);
-            return new WhatsAppOrganizationSettingsResponse(days, max, row?.Version ?? 0);
+            return new WhatsAppOrganizationSettingsResponse(days, max, row?.Version ?? 0,
+                WhatsAppSettingsLimits.DefaultFlowSessionHours, WhatsAppSettingsLimits.DefaultMaxFlowSessionHours);
         });
 
     public Task<Result<VersionResponse>> UpdateAsync(UpdateWhatsAppOrganizationSettingsRequest request, CancellationToken cancellationToken)
@@ -95,7 +96,7 @@ internal sealed class PlatformWhatsAppSettingsService(IWhatsAppSettingsRepositor
         {
             var settings = await resolver.PlatformAsync(cancellationToken);
             return new PlatformWhatsAppSettingsResponse(settings.AllowedCountries, settings.ChatRetentionDays,
-                settings.MaxOrganizationChatRetentionDays, settings.Version);
+                settings.MaxOrganizationChatRetentionDays, settings.Version, WhatsAppSettingsLimits.DefaultMaxFlowSessionHours);
         });
 
     public Task<Result<VersionResponse>> UpdateAsync(UpdatePlatformWhatsAppSettingsRequest request, CancellationToken cancellationToken)

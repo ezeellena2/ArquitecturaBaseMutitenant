@@ -1,0 +1,22 @@
+using ArquitecturaBaseMultitenant.Domain.Results;
+
+namespace ArquitecturaBaseMultitenant.Domain.Forms;
+
+/// <summary>Errores al capturar una respuesta de un formulario (E14, §4); los textos están en FormsTexts.</summary>
+public static class FormRecordErrors
+{
+    public const string InvalidResponseCode = "Forms.Record.InvalidResponse";
+    public static readonly Error InvalidResponse = Error.Validation(InvalidResponseCode, "The response doesn't match.");
+
+    public const string ReplayConflictCode = "Forms.Record.ReplayConflict";
+    public static readonly Error ReplayConflict = Error.Conflict(ReplayConflictCode, "The response arrived again, different.");
+
+    public const string NotAllowedCode = "Forms.Record.NotAllowed";
+    public static readonly Error NotAllowed = Error.Forbidden(NotAllowedCode, "They can no longer answer forms.");
+
+    public const string OptionWithdrawnCode = "Forms.Record.OptionWithdrawn";
+    public static Error OptionWithdrawn(string? fieldLabel = null) => fieldLabel is null
+        ? Error.Conflict(OptionWithdrawnCode, "They chose a deactivated option.")
+        : Error.Conflict(OptionWithdrawnCode, "They chose a deactivated option.",
+            new Dictionary<string, object?> { ["fieldLabel"] = fieldLabel });
+}

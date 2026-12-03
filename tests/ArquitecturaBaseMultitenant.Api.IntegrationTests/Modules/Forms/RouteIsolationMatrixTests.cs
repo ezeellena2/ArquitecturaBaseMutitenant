@@ -9,6 +9,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 public sealed partial class RouteIsolationMatrixTests
 {
     private const string FormsRoot = "/api/organization/forms/catalogs";
+    private const string DefinitionsRoot = "/api/organization/forms";
+    private const string FormsPending = "Las rutas de formularios y used-by responden 501 hasta B3, B4, B5 y B7: todavía no hay datos de nadie";
 
     static partial void AddFormsCases(Dictionary<string, RouteCase> cases)
     {
@@ -21,6 +23,21 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"POST {FormsRoot}/{{id:guid}}/imports/previews"] = Foreign(w => As(ForeignPath(w) + "/imports/previews", ImportForm(null)));
         cases[$"POST {FormsRoot}/{{id:guid}}/imports"] = Foreign(w => As(ForeignPath(w) + "/imports", ImportForm(new string('0', 64))));
         cases[$"GET {FormsRoot}/{{id:guid}}/export"] = Foreign(w => As(ForeignPath(w) + "/export"));
+
+        foreach (var pending in new[]
+        {
+            $"GET {FormsRoot}/{{id:guid}}/used-by",
+            $"GET {DefinitionsRoot}/{{id:guid}}",
+            $"PUT {DefinitionsRoot}/{{id:guid}}/draft",
+            $"POST {DefinitionsRoot}/{{id:guid}}/publication-checks",
+            $"POST {DefinitionsRoot}/{{id:guid}}/publications",
+            $"GET {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}",
+            $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/check",
+            $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/resolution",
+            $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/discard",
+            $"GET {DefinitionsRoot}/{{id:guid}}/versions/{{versionid:guid}}/preview",
+        })
+            cases[pending] = Shared(FormsPending);
     }
 
     static partial void AddFormsSeed(List<Func<World, Task>> seeds) => seeds.Add(SeedFormsAsync);

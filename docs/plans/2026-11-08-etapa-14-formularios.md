@@ -162,6 +162,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 ## Cambios al contrato
 
 - **K0 (2026-12-03, 514a3f7e):** sin diferencias.
+- **K1 (2026-12-03):** `FormDetailResponse` explicita `hasConnectedNumber`, `modifiedAtUtc` y `modifiedBy`; `PublicationCheckResponse` explicita `hasConnectedNumber` y `hasAccountWithoutFlow` (103); `FormPublicationIssueResponse` suma `titleId?` («Ir al título», T24) y `FormPublicationResponse`, `requestedBy?`; `WhatsAppFormValueResponse.value` se publica como `string | string[] (≤20) | null` para «Elegir varias» y «Sin respuesta»; `CoreTextsNeutralTests` suma `"formrecord"` a `ModuleWords` (las excepciones de permisos de `Permissions.Forms` ya son automáticas desde KAN-58).
 
 ## Para decidir
 

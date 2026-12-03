@@ -14,6 +14,9 @@ public static class WhatsAppFeature
     public const int MaxTeamMembers = 200;
     public const int MaxTemplateLanguages = 10;
     public const int MaxMemberPreview = 3;
+    public const int MaxFlowQuestions = 40;
+    public const int MaxFlowOfferOptions = 200;
+    public const int MaxFlowMultiChoiceOptions = 20;
     /// <summary>Tope de mensajes por segundo por número en la Cloud API (estándar y aplicación WhatsApp Business en coexistencia).</summary>
     public const int StandardMessagesPerSecond = 80;
     public const int CoexistenceMessagesPerSecond = 20;
@@ -38,4 +41,5 @@ public static class WhatsAppTextLimits
     public const int MetaIdentifier = 32;
     public const int SignupCode = 1024;
     public const int SelectionToken = 16384;
+    public const int FlowMessageBody = 1024;
 }

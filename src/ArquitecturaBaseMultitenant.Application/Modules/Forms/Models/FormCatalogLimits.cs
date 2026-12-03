@@ -48,6 +48,8 @@ public static class FormCatalogLimits
     public const int MaxInvalidRows = 50;
     /// <summary>Los ejemplos de las opciones que no entran en WhatsApp (E13).</summary>
     public const int PresentationExamples = 3;
+    /// <summary>Las preguntas de formularios que se nombran al quitar un campo en uso (<c>usedIn</c> y <c>FieldInUse.forms</c>, E14, §5).</summary>
+    public const int MaxFieldUsages = 3;
     /// <summary>Opciones de la vista previa: con más, avisa <c>exceedsLimit</c> (§4).</summary>
     public const int PreviewOptions = 200;
     /// <summary>

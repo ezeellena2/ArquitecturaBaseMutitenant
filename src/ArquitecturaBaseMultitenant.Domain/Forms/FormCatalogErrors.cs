@@ -24,6 +24,8 @@ public static class FormCatalogErrors
         { Metadata = new Dictionary<string, object?> { ["uses"] = uses } };
     /// <summary>El uso de <see cref="ItemInUse"/> por las opciones de otro catálogo, con su frase en el front (E13).</summary>
     public const string UsedByOptions = "options";
+    /// <summary>El uso de <see cref="ItemInUse"/> por una respuesta de un formulario, con su frase en el front (E14, 129).</summary>
+    public const string UsedByRecords = "records";
     public const string DuplicateCodeCode = "Forms.Catalog.DuplicateCode";
     /// <summary>El código ya existe en el catálogo: <c>n</c> es el número de la opción que ya lo tiene.</summary>
     public static Error DuplicateCode(int index, int optionNumber) =>
@@ -116,6 +118,17 @@ public static class FormCatalogErrors
     public const string PresentationInvalidCode = "Forms.Catalog.PresentationInvalid";
     /// <summary>Un lugar de la presentación que no existe, repetido, o el título sin lugar.</summary>
     public static readonly Error PresentationInvalid = Field(PresentationInvalidCode, "Check what goes in the title and the description.", "presentation", ErrorType.Validation);
+    public const string FieldInUseCode = "Forms.Catalog.FieldInUse";
+    /// <summary>El uso de <see cref="FieldInUse"/> en la presentación de una pregunta «De un catálogo» (E14, T22).</summary>
+    public const string FieldUsedByPresentation = "presentation";
+    /// <summary>
+    /// Quitar un campo de las opciones que usa un formulario (E14, T22): <c>uses</c> dice dónde (en E14, <see cref="FieldUsedByPresentation"/>)
+    /// y <c>forms</c> trae hasta tres preguntas que lo usan (<c>null</c> sin <c>forms.read</c>).
+    /// </summary>
+    public static Error FieldInUse(int index, IReadOnlyList<string> uses, IReadOnlyList<FormCatalogFieldUsage>? forms) =>
+        Field(FieldInUseCode, "A form uses this field.", $"fields.{index}", ErrorType.Conflict)
+            with
+        { Metadata = new Dictionary<string, object?> { ["uses"] = uses, ["forms"] = forms } };
 
     private static string FieldValue(int index, Guid fieldId) => $"items.{index}.fields.{fieldId}";
 
