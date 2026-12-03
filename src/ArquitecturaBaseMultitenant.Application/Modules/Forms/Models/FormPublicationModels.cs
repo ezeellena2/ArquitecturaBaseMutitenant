@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -40,4 +42,16 @@ public sealed record FormPublicationResponse(Guid Id, FormPublicationState State
 public sealed record FormPreviewLinkResponse(string Url, DateTime ExpiresAtUtc)
 {
     public override string ToString() => nameof(FormPreviewLinkResponse);
+}
+
+/// <summary>Trabajo técnico listo en <c>platform.FormPublicationWorks</c> para el worker de publicación (E14, B5).</summary>
+public sealed record FormPublicationWorkRow(Guid PublicationId, ExecutionActor Actor);
+
+/// <summary>
+/// Lo que reclama una fase del worker de publicación antes de hablar con el canal fuera de toda UoW (E14, §6.4):
+/// cuando <see cref="IsCheckOnly"/> es <c>true</c>, solo verifica el estado (<c>GetPublicationAsync</c>) sin repetir un POST.
+/// </summary>
+public sealed record FormPublicationExecution(Guid PublicationId, bool IsCheckOnly, StructuredFormVersion? Version)
+{
+    public override string ToString() => nameof(FormPublicationExecution);
 }

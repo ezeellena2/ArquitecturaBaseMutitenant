@@ -142,7 +142,7 @@ public sealed class FormPublication : Entity, ITenantOwned, IVersioned
     {
         if (completedAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC timestamp required.", nameof(completedAtUtc));
         if (State is FormPublicationState.Accepted or FormPublicationState.Preparing
-            or FormPublicationState.Publishing or FormPublicationState.Unconfirmed)
+            or FormPublicationState.Publishing or FormPublicationState.Unconfirmed or FormPublicationState.NeedsReview)
         {
             State = FormPublicationState.Failed;
             ErrorCode = CleanErrorCode(errorCode);

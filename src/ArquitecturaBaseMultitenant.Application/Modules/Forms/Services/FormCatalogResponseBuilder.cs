@@ -30,7 +30,7 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         ArgumentNullException.ThrowIfNull(catalogs);
         var states = await filters.DecideStatesAsync(catalogs, contactsChannelAvailable, ct);
         var usedByCounts = canReadForms && catalogs.Count > 0
-            ? await formReader.CountUsingCatalogsAsync([.. catalogs.Select(catalog => catalog.Id)], ct)
+            ? await formReader.ListCatalogUsageCountsAsync([.. catalogs.Select(catalog => catalog.Id)], ct)
             : null;
         return [.. catalogs.Select(catalog => ToRow(
             catalog,
@@ -53,7 +53,7 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         var canReadForms = granted.Contains(Permissions.Forms.Read, StringComparer.Ordinal);
         var (fields, presentation, issues) = await FieldsOfAsync(catalog, canReadForms, ct);
         int? usedByCount = canReadForms
-            ? (await formReader.CountUsingCatalogsAsync([catalog.Id], ct)).GetValueOrDefault(catalog.Id, 0)
+            ? (await formReader.ListCatalogUsageCountsAsync([catalog.Id], ct)).GetValueOrDefault(catalog.Id, 0)
             : null;
         return new FormCatalogResponse(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             ToResponse(catalog.Filters), state.Roles, state.Companies, sample, catalog.IsActive, catalog.IsActive && reason is null,

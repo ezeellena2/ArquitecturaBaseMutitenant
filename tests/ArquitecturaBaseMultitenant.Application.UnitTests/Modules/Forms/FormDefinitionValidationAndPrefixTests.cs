@@ -210,7 +210,7 @@ public sealed class FormDefinitionValidationAndPrefixTests
         public Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct) =>
             Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
 
-        public Task<IReadOnlyDictionary<Guid, int>> CountUsingCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
+        public Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct) =>
@@ -220,6 +220,18 @@ public sealed class FormDefinitionValidationAndPrefixTests
             throw new NotSupportedException();
 
         public Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<bool> ExistsAsync(Guid formId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<FormPublicationCheckContextRow?> FindPublicationCheckContextAsync(Guid formId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<FormStoredPublicationRow?> FindPublicationAsync(Guid formId, Guid publicationId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<FormFailedPublicationRow>> ListFailedPublicationsAsync(int limit, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 }

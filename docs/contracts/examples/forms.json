@@ -2760,7 +2760,7 @@
         "publication": null,
         "canManage": true,
         "canPublish": true,
-        "hasConnectedNumber": false,
+        "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
         "version": 13
@@ -2784,7 +2784,7 @@
         "publication": null,
         "canManage": true,
         "canPublish": true,
-        "hasConnectedNumber": false,
+        "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
         "version": 14
@@ -2924,7 +2924,7 @@
         "publication": null,
         "canManage": true,
         "canPublish": true,
-        "hasConnectedNumber": false,
+        "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
         "version": 13
@@ -3523,6 +3523,488 @@
             "Hasta 50 opciones; 20 si se eligen varias."
           ]
         }
+      }
+    },
+    {
+      "name": "Comprobar qué se publica",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "contentHash": "c7d462fd233a741a293f4c10a9e846650ecd53473cfde1686dc96277e4f44194",
+        "canPublish": true,
+        "nextVersionNumber": 1,
+        "hasConnectedNumber": true,
+        "hasAccountWithoutFlow": false,
+        "issues": [],
+        "changes": []
+      }
+    },
+    {
+      "name": "Comprobar publicación de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Publicar sin hash de contenido",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "contentHash": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Publicar un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Publicar con un hash viejo",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El borrador cambió; revisalo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.DraftChanged"
+      }
+    },
+    {
+      "name": "Publicar sin número conectado",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "No hay un número conectado.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.ChannelUnavailable"
+      }
+    },
+    {
+      "name": "Publicar con un problema del canal",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "WhatsApp no puede mostrar parte.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.ChannelIssues",
+        "issues": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000022",
+            "titleId": null,
+            "choiceId": null,
+            "path": "questions.0.label",
+            "code": "WhatsApp.Flow.LabelTooLong",
+            "limit": 20,
+            "length": 25
+          }
+        ]
+      }
+    },
+    {
+      "name": "Iniciar publicación en WhatsApp",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 202,
+      "body": {
+        "publicationId": "00000000-0000-4000-8000-000000000032",
+        "state": "Accepted"
+      }
+    },
+    {
+      "name": "Publicar mientras otra sigue en curso",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya hay una publicación en curso.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.InProgress",
+        "publicationId": "00000000-0000-4000-8000-000000000032"
+      }
+    },
+    {
+      "name": "Publicar sin cambios nuevos",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "No hay nada nuevo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.NothingToPublish"
+      }
+    },
+    {
+      "name": "Publicar un formulario incompleto",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Falta completar esto.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.Incomplete",
+        "errors": {
+          "questions": [
+            "Falta completar esto."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Publicar con presentación propia inválida",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá esta pregunta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.QuestionInvalid",
+        "errors": {
+          "questions.0": [
+            "Revisá esta pregunta."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Publicar con un catálogo dado de baja",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este catálogo no se puede usar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.CatalogUnavailable",
+        "errors": {
+          "questions.0.catalogId": [
+            "Este catálogo no se puede usar."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Publicar con un catálogo que supera el tope",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Pasa el tope de WhatsApp.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.CatalogTooLarge",
+        "errors": {
+          "questions.0.catalogId": [
+            "Pasa el tope de WhatsApp."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Publicar con una opción de catálogo que no entra",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Una opción queda vacía o no entra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.CatalogPresentationInvalid",
+        "errors": {
+          "questions.0.presentation": [
+            "Una opción queda vacía o no entra."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Leer estado de publicación",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000032",
+        "state": "Published",
+        "versionNumber": 1,
+        "flowName": "Visita a cliente · v1 · ab63a1f9",
+        "errorCode": null,
+        "issues": null,
+        "requestedBy": null
+      }
+    },
+    {
+      "name": "Leer publicación de un formulario que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Leer una publicación que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la publicación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.NotFound"
+      }
+    },
+    {
+      "name": "Consultar publicación de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/check",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Consultar una publicación que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/check",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la publicación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.NotFound"
+      }
+    },
+    {
+      "name": "Consultar publicación sin confirmar",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/check",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000033",
+        "state": "Unconfirmed",
+        "versionNumber": 2,
+        "flowName": "Visita a cliente · v2 · 11223344",
+        "errorCode": null,
+        "issues": null,
+        "requestedBy": null
+      }
+    },
+    {
+      "name": "Resolver una publicación que no está en revisión",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/resolution",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya no necesita revisión.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.NotResolvable"
+      }
+    },
+    {
+      "name": "Descartar publicación de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/discard",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Descartar una publicación que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/discard",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la publicación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.NotFound"
+      }
+    },
+    {
+      "name": "Descartar una publicación sin confirmar",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/discard",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000033",
+        "state": "Failed",
+        "versionNumber": 2,
+        "flowName": "Visita a cliente · v2 · 11223344",
+        "errorCode": null,
+        "issues": null,
+        "requestedBy": null
+      }
+    },
+    {
+      "name": "Descartar una publicación ya cerrada",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/discard",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Esta publicación ya no se puede descartar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.NotDiscardable"
+      }
+    },
+    {
+      "name": "Consultar publicación superando el tope por minuto",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/check",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Consultamos a WhatsApp muchas veces seguidas. Probá en un momento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Meta.TooManyCalls",
+        "retryAfter": 45
+      }
+    },
+    {
+      "name": "Resolver publicación sin indicar resultado",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/resolution",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "outcome": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Resolver publicación de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/resolution",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Resolver una publicación que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/resolution",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos la publicación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.NotFound"
+      }
+    },
+    {
+      "name": "Confirmar manualmente que la publicación salió",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications/{publicationId}/resolution",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000034",
+        "state": "Published",
+        "versionNumber": 3,
+        "flowName": "Visita a cliente · v3 · 55667788",
+        "errorCode": null,
+        "issues": null,
+        "requestedBy": null
       }
     },
     {
