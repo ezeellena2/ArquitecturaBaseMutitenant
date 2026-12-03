@@ -149,9 +149,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # Los segundos de cada clase: update-api-test-durations.ps1 los vuelca en api-test-durations.json.
+      # Los segundos de cada clase: update-api-test-durations.ps1 los vuelca en api-test-durations.json. Es informativo:
+      # si la subida falla, la parte no cae.
       - name: Guardar el informe de la parte
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: informes-integracion-${{ matrix.parte }}
