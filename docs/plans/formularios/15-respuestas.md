@@ -127,6 +127,8 @@ Abreviaturas: `D/`, `A/`, `I/` y `P/` son las capas del back; `F/`, el front, y 
 | B10 | La lista | suma a `IFormReader.cs` y `FormReader.cs` [E14] | esos mismos | sin consultas por fila; `overview` con el nombre de la versión activa; borrador cambiado; cada orden, sin respuestas al final |
 | B11 | Rutas y ficha | `P/Modules/Forms/Controllers/BusinessFormRecordsController.cs`, `FormRecordFileResults.cs`, `Contracts/*`, `FormsContractContributor.cs`; suma la variante a `paginado-y-busqueda.md`; suma las relaciones a `GrowingCollectionContractTests` | `BusinessAssistantController.cs`, `WhatsAppFileResults.cs` | cada ruta con 401, 403, feature apagada = 404, 400 y paginado; `ToString` sin filtros; los filtros privados nunca por query; ejemplos exportados |
 | B12 | Medir el volumen | prueba de volumen del módulo | la de la E12 | EXPLAIN sobre el SQL real de EF con 10.000 respuestas |
+| B13 | El dataset `form_submissions@1` (ADR 0074; espera a KAN-335) | `A/Modules/Forms/Services/FormSubmissionsReportDataset.cs`, registrado en `FormsModule.cs`; su consulta sobre `FormRecordQueryFilters` | el primer dataset de KAN-335 | permiso, feature apagada, otra organización, igual a la planilla, «elegir varias», `SubjectUserIds`, EXPLAIN |
+| B14 | Respuestas por MCP (ADR 0074; espera a KAN-341) | `A/Modules/Forms/Services/FormRecordMcpCapabilitySource.cs`, registrada en `FormsModule.cs`; las exclusiones en `CapabilityCoverageTests` | la primera fuente de KAN-341 | permiso de la credencial, feature apagada, otra organización, la bandeja, `CapabilityCoverageTests` |
 
 **Front:**
 
@@ -171,6 +173,8 @@ Abreviaturas: `D/`, `A/`, `I/` y `P/` son las capas del back; `F/`, el front, y 
 ## Acciones del asistente
 
 Ninguna ([0068](../../decisions/0068-acciones-del-asistente.md)): la etapa solo lee, y los ajustes del tablero son la vista de cada persona.
+
+Por el [ADR 0074](../../decisions/0074-ia-integral-reportes-y-mcp.md) (2026-12-03), la etapa suma el dataset de reportes `form_submissions@1` (B13) y las lecturas por MCP (B14), en el bloque `e15/ia`, cuando estén KAN-335 y KAN-341. Están en la [guía por tarea](15-parte-guia-por-tarea.md#las-tareas-de-ia-reportes-y-mcp-adr-0074).
 
 ## Fuera de esta etapa
 

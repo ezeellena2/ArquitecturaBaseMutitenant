@@ -19,6 +19,12 @@
 - **La P2 de la E14 reemplaza `DetailGrid`** por una sola pieza de etiqueta y valor (decisión 291). F7 usa esa pieza.
 - **Tableros:** los once de la E15 están en el lienzo y aprobados (v187, decisión 286), y se redibujaron el 2026-11-29. Ninguna tarea espera al lienzo.
 - **Spec contra plan:** para la navegación y la bandeja del chat manda el plan (precisiones 4 y 10), no la spec.
+- **ADR 0074 (sumado el 2026-12-03 por pedido del usuario):**
+  - **pilar 1:** sin acciones del asistente, porque la etapa solo lee y los ajustes del tablero son la vista de cada persona;
+  - **pilar 2:** B13 declara el dataset `form_submissions@1`, que el ADR nombra «desde E15»;
+  - **pilar 3:** B14 expone las lecturas y el dataset por MCP, y declara las exclusiones.
+
+  `IReportDatasetSource` e `IMcpCapabilitySource` todavía no existen (`rg` no da nada): los dejan KAN-335 y KAN-341. Los nombres de esas piezas son los del ADR y se ajustan a los que dejen esos tickets. KAN-335 cuenta `form_submissions@1` entre sus primeros datasets «al entrar E15»: lo programa B13, no KAN-335.
 
 **Abreviaturas:**
 - `D/`, `A/`, `I/` y `P/` son `src/ArquitecturaBaseMultitenant.{Domain,Application,Infrastructure,Api}/`;
@@ -33,9 +39,10 @@
 4. Antes del commit, repasá lo tuyo con las listas de los tres cazadores (`CAZADORES`, en `.agents/workflows/etapa.js`).
 5. Commit en `main`, solo con tus rutas, con las líneas `Tarea: 15-respuestas/<id>` y `Jira: KAN-<n>`. Cerrá el ticket con un comentario: el commit, los tests que pasaron y los avisos.
 
-**Bloques y PR:** salen seis PR, uno por bloque: contrato (K0–K1), back-1 (B1–B4), back-2 (B5–B8), back-3 (B9–B12), front-1 (F1–F4) y front-2 (F5–F8). Se arman como los de la E14, con la rama `e15/<bloque>` en una copia y `cherry-pick` por la línea `Tarea:`, y los mergea el usuario.
+**Bloques y PR:** salen siete PR, uno por bloque: contrato (K0–K1), back-1 (B1–B4), back-2 (B5–B8), back-3 (B9–B12), front-1 (F1–F4), front-2 (F5–F8) e ia (B13–B14). Se arman como los de la E14, con la rama `e15/<bloque>` en una copia y `cherry-pick` por la línea `Tarea:`, y los mergea el usuario.
 - El PR del contrato espera a que estén mergeados los cuatro PR del back de la E14.
 - El front-1 espera a los PR de front-piezas y front-1 de la E14.
+- **El de ia va al final y no frena a nadie.** Espera mergeados `e15/back-3`, KAN-335 (para B13) y KAN-341 (para B14). Ningún otro bloque lo espera, tampoco el contrato de la E16, y la etapa puede llegar a «Código listo» sin él. Si KAN-335 o KAN-341 no están, B13 y B14 quedan en «To Do» y el bloque sale cuando lleguen.
 
 **Premisas comunes:** las de la [§18.1 de la E14](14-parte-guia-por-tarea.md#181-lo-que-vale-para-todas) valen igual (capas y helpers, guardado, errores, accesos, tiempo y números, textos, logs, datos y dos versiones, carpetas nuevas y front). Estas son las propias de la E15:
 - **La etapa solo lee.** Solo abren una UoW los ajustes del tablero y la captura de la E14, que escribe `FormRecordCatalogFields`. Los `POST` de búsqueda responden 200, sin `[Idempotent]` ni `version`. Te frena `TransactionBoundaryTests`.
@@ -47,7 +54,7 @@
 - **Los porcentajes y las sumas los calcula el back,** con `AwayFromZero`, y el front los muestra con `PercentText`.
 - **Lo que manda sobre la spec:** el tablero aprobado del lienzo. Si choca con las decisiones 261 a 264, 266, 267 o 275, manda la decisión.
 
-**Fuera de la E15:** lo de «Fuera de esta etapa» de la spec. No hay acciones del asistente.
+**Fuera de la E15:** lo de «Fuera de esta etapa» de la spec. No hay acciones del asistente, y nada escribe por MCP.
 
 ### Orden y dependencias
 
@@ -67,6 +74,8 @@
 | B10 | back | B9 | B3 (`IFormReader`, `FormReader` y la lista) |
 | B11 | back | B10 | — |
 | B12 | back | B11 | — |
+| B13 | back | B12 (y con él, B3, B4, B5 y B9) y KAN-335 mergeado | — |
+| B14 | back | B13 y KAN-341 mergeado | — |
 | F1 | front | K1 commiteado | F1 (`api/forms.ts`) |
 | F2 | front | F1 | F2 (`FormsPage`, `FormPage`, `formTabs` y `registration.ts`) y P1 |
 | F3 | front | F2 | F2 |
@@ -477,3 +486,108 @@ Copia `BusinessAssistantController.cs` y `WhatsAppFileResults.cs`.
 **Qué no hacer.** No escribas a mano el SQL del EXPLAIN.
 
 **Cómo se comprueba.** El test, solo, con `--integracion`.
+
+### Las tareas de IA, reportes y MCP (ADR 0074)
+
+Van en el bloque `e15/ia`, después de B12. No las programa el carril del back hasta que KAN-335 o KAN-341 estén mergeados: mientras tanto, se saltean y se anotan.
+
+#### B13 · El dataset `form_submissions@1`
+
+**Qué pasa.** El asistente no puede cruzar ni agrupar respuestas para armar un reporte a pedido. El ADR 0074 (pilar 2) nombra `form_submissions@1` «desde E15». Prioridad media. Riesgos: aislamiento y datos. Espera a KAN-335 mergeado.
+
+**Cómo verlo.** `rg "IReportDatasetSource" src` no da nada hasta KAN-335; después, `rg "form_submissions@1" src` no da nada.
+
+**Dónde está.**
+- `A/Modules/Forms/Services/FormSubmissionsReportDataset.cs`, que implementa `IReportDatasetSource` [KAN-335] y se registra en `FormsModule.cs`;
+- la consulta, en `I/Modules/Forms/Persistence/Readers/FormRecordReader.cs`, sobre `FormRecordQueryFilters` (B4), con la forma de declararla que deje KAN-335;
+- los textos del dataset y de sus dimensiones, en `FormsTexts.resx` y `.en.resx`, si el puerto los pide;
+- el test, en `T/Api.IntegrationTests/Modules/Forms/FormSubmissionsReportDatasetTests.cs`.
+
+Copia el primer dataset que deje KAN-335 (`members@1` o el que llegue antes) y, para registrarlo en el módulo, `FormCatalogActionSource.cs`. Los nombres del puerto, del ejecutor (`SemanticReportExecutor`) y de sus piezas son los del ADR: se ajustan a los de KAN-335.
+
+**Qué hacer.**
+- **Clave y acceso:**
+  - `form_submissions@1`, con `Access.Business` y la feature `forms`: apagada, el dataset no se lista y el pedido da 404;
+  - el permiso vivo es `formrecords.read` (`HasPermissionAsync`);
+  - exportar el reporte pide `formrecords.export`, como el Excel de B8. Si el puerto de KAN-335 no tiene un permiso propio para exportar, el dataset no ofrece la exportación, y se anota en «Cambios al contrato».
+- **Una fila por respuesta** (`FormRecords`), bajo RLS.
+- **Las dimensiones fijas:**
+  - `form`, el formulario (`eq` e `in`), con el nombre de la versión activa, como `overview` de B10;
+  - `received`, la fecha de recepción (`between`, `gte`, `gt`, `lte` y `lt`), que agrupa por día, semana o mes. La zona la pone el ejecutor de KAN-335: el dataset no convierte fechas;
+  - `company`, las empresas de quien respondió (`eq` e `in`): una respuesta cuenta en cada una de sus empresas, como «elegir varias» en B6;
+  - `respondent`, quien respondió (`eq` e `in`), con el nombre por lote de B5, y `isCustomer` (`eq`), que es la columna «Es cliente» del Excel.
+- **Las preguntas, con un solo formulario.** Si el pedido fija `form eq <id>`, cada columna de `FormRecordColumnsBuilder` (B3) es una dimensión más. Lleva la clave de la precisión 1 y, en las de catálogo, sus subcolumnas selladas. Según el tipo de la pregunta:
+  - elegir una, sí o no y elegir varias: agrupa y filtra con `in`. En «elegir varias», la respuesta cuenta en cada opción, con su texto sellado;
+  - número: filtra con `eq`, `gte`, `lte` y `between`, y tiene las métricas `sum`, `avg`, `min` y `max`, como texto decimal canónico y con `AwayFromZero`;
+  - fecha: filtra con `between`, `gte` y `lte`, y agrupa por día, semana o mes;
+  - texto: solo `contains` normalizado, que es la búsqueda de B4. No se agrupa ni se proyecta.
+
+  Cada filtro se traduce a `FormRecordCondition` (B1) y corre por `FormRecordQueryFilters`, la misma función de la planilla. `answered`, `unanswered` y `notAsked` no entran, porque no están en la lista cerrada del ADR; una pregunta sin respuesta cae en el grupo vacío.
+- **Las métricas:** `count` de respuestas y `count_distinct` de `respondent`, más las de los números. No hay `Money`: los montos por moneda llegan con la E19, que suma la moneda obligatoria a este dataset.
+- **La privacidad:**
+  - `SubjectUserIds` lleva los `RespondentUserId` de las filas que proyecta o agrupa por persona. Los clientes de WhatsApp no son cuentas y no van;
+  - una respuesta con `RespondentUserId` en `null` (la baja de la cuenta, B11 de la E14) sale como «Persona sin información»;
+  - el origen y la conversación no se proyectan.
+- **El volumen:** `FormRecordsVolumeTests` (B12) suma al EXPLAIN la consulta del dataset agrupada por una opción y por semana, y cada una usa su índice de B2.
+
+**Qué no hacer.**
+- No copies filtros ni orden: todo pasa por `FormRecordQueryFilters`. Te frena `DuplicateCodeTests`.
+- Ni SQL a mano ni expresiones en texto ([0053](../../decisions/README.md)): solo lo que declara el dataset.
+- No leas tablas de WhatsApp ni de la cuenta: los nombres salen de los puertos de B5. Te frena `ModuleIsolationTests`.
+- Sin dimensiones de preguntas cuando el pedido no fija un formulario: las claves de columna son de cada formulario.
+- No toques el motor de KAN-335. Si le falta algo, avisá y frená.
+
+**Cómo se comprueba.** `FormSubmissionsReportDatasetTests`, de integración, y la batería genérica de datasets si KAN-335 la deja:
+- sin `formrecords.read`, el dataset no se lista ni corre;
+- con `forms` apagada, no se lista;
+- otra organización da 0 filas, y un `form` ajeno, el mismo 404 que la planilla;
+- un filtro por una pregunta trae las mismas respuestas que la planilla con la misma condición;
+- agrupar por «elegir varias» cuenta la respuesta en cada opción, y una opción retirada sale con su texto sellado;
+- `sum` y `avg` de un número;
+- `SubjectUserIds` trae a los miembros que respondieron y no a los clientes;
+- sin `formrecords.export`, no se ofrece exportar;
+- el EXPLAIN de `FormRecordsVolumeTests`.
+
+#### B14 · Respuestas por MCP
+
+**Qué pasa.** Un sistema externo conectado por MCP no puede leer las respuestas de una organización. Es el pilar 3 del ADR 0074. Prioridad media. Riesgos: permisos y aislamiento. Espera a KAN-341 mergeado y a B13.
+
+**Cómo verlo.** `rg "IMcpCapabilitySource" src` no da nada hasta KAN-341; después, Forms no aporta capacidades.
+
+**Dónde está.**
+- `A/Modules/Forms/Services/FormRecordMcpCapabilitySource.cs`, que implementa `IMcpCapabilitySource` [KAN-341] y se registra en `FormsModule.cs`;
+- las exclusiones de `BusinessFormRecordsController`, en la lista cerrada de `CapabilityCoverageTests` [KAN-341], cada una con su motivo;
+- el test, en `T/Api.IntegrationTests/Modules/Forms/FormRecordMcpCapabilityTests.cs`.
+
+Copia la primera fuente de capacidades que deje KAN-341 y sus tests. Los nombres son los del ADR: se ajustan a los de KAN-341.
+
+**Qué hacer.**
+- **Las lecturas** delegan en los mismos servicios de la etapa, sin lógica propia, y cada esquema lleva su versión (`@1`):
+  - `forms.records.overview@1`: los formularios con `recordCount` y `lastRecord` (`GET /overview`, B10);
+  - `forms.records.columns@1`: las columnas y sus claves (B3), que un sistema necesita para filtrar;
+  - `forms.records.search@1`: la planilla, con los filtros y el orden en el cuerpo, y el paginado y los topes de B4;
+  - `forms.records.get@1`: el detalle, con la forma de su versión (B7). El origen dice quién la mandó y cuándo; la conversación y su bandeja van solo si la credencial tiene `whatsapp.customers` o `whatsapp.internal`, como en B7.
+- **El reporte:** `form_submissions@1` (B13), por la capacidad de reportes de KAN-341.
+- **Las acciones:** ninguna, porque la etapa solo lee.
+- **Las exclusiones,** con su motivo:
+  - el tablero y sus ajustes (`POST …/records/dashboard` y `GET` y `PUT …/dashboard-settings`): son la vista de cada persona, y una credencial no es una persona. Los agregados van por `form_submissions@1`;
+  - `facets`, `facet-options` y `navigation`: son piezas de la pantalla. Los conteos van por el dataset, y un sistema pagina con `search`;
+  - la exportación `.xlsx`: es un archivo para personas, y un sistema lee paginado.
+- **Permiso y aislamiento:**
+  - cada capacidad pide el permiso de su ruta, contra los de la credencial;
+  - con `forms` apagada, no se lista y da 404;
+  - un id de otra organización da el mismo 404 que la ruta;
+  - los filtros y la búsqueda van en el cuerpo y nunca a los logs.
+
+**Qué no hacer.**
+- No reescribas filtros, permisos ni lecturas: delegá en los servicios.
+- La organización sale de la credencial, nunca de un parámetro.
+- Sin escrituras ni `IExecutionActorScope`: la etapa solo lee.
+
+**Cómo se comprueba.** `FormRecordMcpCapabilityTests`, de integración:
+- una credencial sin `formrecords.read` no lista ni corre las capacidades;
+- con `forms` apagada, no se listan y dan 404;
+- un id de otra organización da 404;
+- sin el permiso de la bandeja, no hay conversación;
+- `search` da lo mismo que la ruta con el mismo cuerpo;
+- `CapabilityCoverageTests` en verde, con las exclusiones de arriba.
