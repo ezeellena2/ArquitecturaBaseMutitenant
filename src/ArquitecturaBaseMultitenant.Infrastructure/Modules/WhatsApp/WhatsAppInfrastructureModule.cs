@@ -68,6 +68,8 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppContactReader, WhatsAppContactReader>();
         services.AddScoped<IWhatsAppConversationLinkRepository, WhatsAppConversationLinkRepository>();
         services.AddScoped<IWhatsAppConversationLinkReader, WhatsAppConversationLinkReader>();
+        services.AddScoped<IWhatsAppFlowBindingRepository, WhatsAppFlowBindingRepository>();
+        services.AddScoped<IWhatsAppFlowBindingReader, WhatsAppFlowBindingReader>();
         services.AddSingleton<Application.Modules.WhatsApp.Interfaces.Integrations.IWhatsAppContactSpreadsheet, WhatsAppContactSpreadsheet>();
         services.AddScoped<Application.Modules.WhatsApp.Interfaces.Integrations.IWhatsAppWaitingEmailRenderer, Email.WhatsAppWaitingEmailRenderer>();
         services.AddSingleton<IWhatsAppTokenProtector, WhatsAppTokenProtector>();
@@ -111,6 +113,14 @@ public static class WhatsAppInfrastructureModule
             .RemoveAllLoggers()
             .RemoveAllResilienceHandlers()
             .AddStandardResilienceHandler(resilience => ConfigureMetaResilience(resilience, templateTimeout));
+        services.AddHttpClient<IWhatsAppFlowClient, WhatsAppFlowClient>(client => { client.BaseAddress = new Uri("https://graph.facebook.com/"); client.Timeout = templateTimeout; })
+            .RemoveAllLoggers()
+            .RemoveAllResilienceHandlers()
+            .AddStandardResilienceHandler(resilience => ConfigureMetaResilience(resilience, templateTimeout));
+        services.AddHttpClient(WhatsAppFlowClient.AssetClientName, client => client.Timeout = templateTimeout)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers()
+            .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
         services.AddScoped<IChannelSender, WhatsAppChannelSender>();
         var section = configuration.GetSection(WhatsAppOptions.SectionName);
