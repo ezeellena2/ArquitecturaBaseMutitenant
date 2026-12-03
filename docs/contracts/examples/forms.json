@@ -3021,6 +3021,25 @@
       }
     },
     {
+      "name": "Alta de formulario con catálogo no disponible",
+      "method": "POST",
+      "path": "/api/organization/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este catálogo no se puede usar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.CatalogUnavailable",
+        "errors": {
+          "questions.0.catalogId": [
+            "Este catálogo no se puede usar."
+          ]
+        }
+      }
+    },
+    {
       "name": "Alta de formulario con más de 40 preguntas",
       "method": "POST",
       "path": "/api/organization/forms",
@@ -3116,6 +3135,27 @@
                 "label": "Luz"
               }
             ]
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "type": "Choice",
+            "label": "Proveedor",
+            "help": null,
+            "required": false,
+            "maxLength": null,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": "00000000-0000-4000-8000-000000000015",
+            "presentation": {
+              "title": [
+                "text"
+              ],
+              "description": [
+                "field:00000000-0000-4000-8000-000000000020"
+              ]
+            },
+            "options": []
           }
         ],
         "titles": [
@@ -3123,6 +3163,203 @@
             "titleId": "00000000-0000-4000-8000-000000000027",
             "text": "Resultado de la visita",
             "start": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "Detalle de catálogo usado por un formulario",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "name": "Proveedores",
+        "description": null,
+        "source": "Manual",
+        "valueType": "Text",
+        "filters": null,
+        "roles": null,
+        "companies": null,
+        "sample": null,
+        "isActive": true,
+        "usable": true,
+        "unusableReason": null,
+        "canManage": true,
+        "itemCounts": {
+          "total": 2,
+          "active": 2
+        },
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 11,
+        "fields": [
+          {
+            "id": "00000000-0000-4000-8000-000000000016",
+            "key": "cuit",
+            "name": "CUIT",
+            "type": "Text",
+            "sourceCatalogId": null,
+            "sourceCatalogName": null,
+            "required": true,
+            "unique": true,
+            "maxLength": null,
+            "min": null,
+            "max": null,
+            "isActive": true,
+            "valuesCount": 2,
+            "inUse": false,
+            "usedIn": []
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000017",
+            "key": "plazo_de_pago",
+            "name": "Plazo de pago",
+            "type": "WholeNumber",
+            "sourceCatalogId": null,
+            "sourceCatalogName": null,
+            "required": false,
+            "unique": false,
+            "maxLength": null,
+            "min": null,
+            "max": null,
+            "isActive": true,
+            "valuesCount": 1,
+            "inUse": false,
+            "usedIn": []
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "key": "zona",
+            "name": "Zona",
+            "type": "Text",
+            "sourceCatalogId": null,
+            "sourceCatalogName": null,
+            "required": false,
+            "unique": false,
+            "maxLength": null,
+            "min": null,
+            "max": null,
+            "isActive": true,
+            "valuesCount": 0,
+            "inUse": true,
+            "usedIn": [
+              {
+                "formId": "00000000-0000-4000-8000-000000000021",
+                "formName": "Visita a cliente",
+                "fieldId": "00000000-0000-4000-8000-000000000031",
+                "questionLabel": "Proveedor",
+                "version": "Draft"
+              }
+            ]
+          }
+        ],
+        "presentation": {
+          "title": [
+            "field:00000000-0000-4000-8000-000000000020"
+          ],
+          "description": [
+            "text"
+          ]
+        },
+        "presentationIssues": {
+          "count": 2,
+          "examples": [
+            {
+              "itemId": "00000000-0000-4000-8000-000000000018",
+              "text": "Acme",
+              "issue": "TitleEmpty"
+            },
+            {
+              "itemId": "00000000-0000-4000-8000-000000000019",
+              "text": "Delta",
+              "issue": "TitleEmpty"
+            }
+          ]
+        },
+        "usedByCount": 1
+      }
+    },
+    {
+      "name": "Formularios que usan el catálogo",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}/used-by",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "formId": "00000000-0000-4000-8000-000000000021",
+            "name": "Visita a cliente"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Formularios que usan el catálogo con orden inválido",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}/used-by",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "sort": [
+            "No se puede ordenar por ese campo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Formularios que usan un catálogo que no está",
+      "method": "GET",
+      "path": "/api/organization/forms/catalogs/{id}/used-by",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos este catálogo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.NotFound"
+      }
+    },
+    {
+      "name": "Guardar quitando un campo que usa un formulario",
+      "method": "PUT",
+      "path": "/api/organization/forms/catalogs/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Un formulario usa este campo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Catalog.FieldInUse",
+        "errors": {
+          "fields.2": [
+            "Un formulario usa este campo."
+          ]
+        },
+        "uses": [
+          "presentation"
+        ],
+        "forms": [
+          {
+            "formId": "00000000-0000-4000-8000-000000000021",
+            "formName": "Visita a cliente",
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "questionLabel": "Proveedor",
+            "version": "Draft"
           }
         ]
       }
@@ -3227,6 +3464,25 @@
         "errors": {
           "questions.0": [
             "Revisá esta pregunta."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar borrador con catálogo no disponible",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/draft",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este catálogo no se puede usar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Draft.CatalogUnavailable",
+        "errors": {
+          "questions.0.catalogId": [
+            "Este catálogo no se puede usar."
           ]
         }
       }

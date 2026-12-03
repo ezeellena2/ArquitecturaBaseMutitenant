@@ -27,6 +27,12 @@ internal sealed class FormCatalogFieldValuePolicy(DisplayFormatter formatter)
     public Task<DisplayFormatContext> CultureAsync(CancellationToken ct) =>
         formatter.CreateForCurrentCultureAsync(TimeZoneInfo.Utc.Id, ct);
 
+    /// <summary>La cultura explícita de un destinatario o, si es vacía, la del pedido en curso.</summary>
+    public Task<DisplayFormatContext> CultureAsync(string? cultureName, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(cultureName)
+            ? CultureAsync(ct)
+            : formatter.CreateAsync(cultureName, TimeZoneInfo.Utc.Id, ct);
+
     /// <summary>
     /// Lo que escribió una persona, leído con la cultura del pedido: el número y la fecha como en la E12 (también su texto canónico),
     /// sí o no con las palabras de la cultura o <c>true</c> y <c>false</c>, y una fuente por la identidad de su opción. En un texto

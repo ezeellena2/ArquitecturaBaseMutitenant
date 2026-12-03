@@ -6,10 +6,62 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
-/// Crea una definición de formulario con su fila de estado y aplica la edición del borrador dentro de la UoW del servicio (E14, B3).
+/// Crea una definición de formulario con su fila de estado y aplica la edición del borrador dentro de la UoW del servicio (E14, B3 y B4).
 /// </summary>
-internal sealed class FormDraftEditor(IFormDefinitionRepository repository)
+internal sealed class FormDraftEditor(
+    IFormDefinitionRepository repository,
+    IFormCatalogRepository catalogRepository,
+    IFormCatalogReader catalogReader)
 {
+    /// <summary>Los catálogos distintos que nombran las preguntas del pedido: se bloquean antes de leerlos.</summary>
+    public static IReadOnlyList<Guid> CatalogIdsOf(IReadOnlyList<FormQuestionInput>? questions) =>
+        [.. (questions ?? []).Select(question => question?.CatalogId).OfType<Guid>().Where(id => id != Guid.Empty).Distinct()];
+
+    /// <summary>Toma el bloqueo de cada catálogo referenciado en las preguntas del pedido.</summary>
+    public Task LockCatalogsAsync(IReadOnlyList<FormQuestionInput>? questions, CancellationToken ct)
+    {
+        var ids = CatalogIdsOf(questions);
+        return ids.Count == 0 ? Task.CompletedTask : catalogRepository.LockAsync(ids, ct);
+    }
+
+    /// <summary>
+    /// Verifica que cada catálogo referenciado exista en la organización (<see cref="FormDraftErrors.CatalogUnavailable"/> para uno
+    /// inexistente o ajeno, permitiendo dados de baja o no usables según §6b.1) y que una presentación propia solo aparezca en uno a
+    /// mano y no use <c>value</c> en uno de texto.
+    /// </summary>
+    public async Task<Result> ValidateCatalogsAsync(IReadOnlyList<FormQuestionInput>? questions, CancellationToken ct)
+    {
+        if (questions is not { Count: > 0 }) return Result.Success();
+        var ids = CatalogIdsOf(questions);
+        var found = ids.Count == 0
+            ? []
+            : (await catalogReader.ListFieldSourcesAsync(ids, ct)).ToDictionary(row => row.Id);
+
+        for (var index = 0; index < questions.Count; index++)
+        {
+            var question = questions[index];
+            if (question is null) return FormDraftErrors.QuestionInvalid(index);
+            if (question.CatalogId is not { } catalogId) continue;
+            if (question.Type is not (FormQuestionType.Choice or FormQuestionType.MultiChoice) || catalogId == Guid.Empty)
+                return FormDraftErrors.QuestionInvalid(index);
+            if (!found.TryGetValue(catalogId, out var catalog))
+                return FormDraftErrors.CatalogUnavailable(index);
+
+            if (question.Presentation is { } own)
+            {
+                if (catalog.Source != FormCatalogSource.Manual)
+                    return FormDraftErrors.QuestionInvalid(index);
+                if (catalog.ValueType == FormCatalogValueType.Text
+                    && (own.Title.Contains(FormCatalogPresentation.Value, StringComparer.Ordinal)
+                        || own.Description.Contains(FormCatalogPresentation.Value, StringComparer.Ordinal)))
+                {
+                    return FormDraftErrors.QuestionInvalid(index);
+                }
+            }
+        }
+
+        return Result.Success();
+    }
     /// <summary>Comprueba fuera de la UoW las reglas puras del alta (prefijo explícito, topes de preguntas/opciones y forma).</summary>
     public static Error? CheckBeforeCreate(CreateFormRequest request)
     {

@@ -21,9 +21,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// las fuentes de sus campos; el armado de las respuestas de lectura, su estado «No se puede usar» y los avisos de WhatsApp viven
 /// en <see cref="FormCatalogResponseBuilder"/>.
 /// </summary>
-internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalogRepository repository, FormCatalogItemEditor editor,
-    FormCatalogFieldEditor fieldEditor, FormCatalogFiltersPolicy filters, FormCatalogResponseBuilder responses,
-    IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<FormCatalogService> logger) : IFormCatalogService
+internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalogRepository repository, IFormReader formReader,
+    FormCatalogItemEditor editor, FormCatalogFieldEditor fieldEditor, FormCatalogFiltersPolicy filters,
+    FormCatalogResponseBuilder responses, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
+    ILogger<FormCatalogService> logger) : IFormCatalogService
 {
     public Task<Result<PagedResult<FormCatalogRow>>> ListAsync(ListFormCatalogsRequest request, CancellationToken cancellationToken)
     {
@@ -32,14 +33,18 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var sort = SortDescriptor.Parse(request.Sort);
+            var canReadForms = await responses.CanReadFormsAsync(cancellationToken);
+            var effectiveRequest = !canReadForms && string.Equals(sort?.Field, "usedByCount", StringComparison.OrdinalIgnoreCase)
+                ? request with { Sort = null }
+                : request;
             var needsChannel = string.Equals(sort?.Field, "status", StringComparison.OrdinalIgnoreCase)
                 && request.Source is not (FormCatalogSourceFilter.Manual or FormCatalogSourceFilter.Members)
                 && request.Status != FormCatalogStatusFilter.Inactive;
             bool? contactsChannelAvailable = needsChannel
                 ? await filters.IsContactsChannelAvailableAsync(cancellationToken)
                 : null;
-            var page = await reader.ListAsync(request, contactsChannelAvailable ?? true, cancellationToken);
-            return Result.Success(page.WithItems(await responses.RowsAsync(page.Items, contactsChannelAvailable, cancellationToken)));
+            var page = await reader.ListAsync(effectiveRequest, contactsChannelAvailable ?? true, cancellationToken);
+            return Result.Success(page.WithItems(await responses.RowsAsync(page.Items, contactsChannelAvailable, canReadForms, cancellationToken)));
         });
     }
 
@@ -65,6 +70,18 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
             if (await reader.FindAsync(catalogId, cancellationToken) is not { } catalog) return FormCatalogErrors.NotFound;
             return await responses.ItemsWithIssuesAsync(catalog, await reader.ListItemsAsync(catalogId, request, cancellationToken),
                 cancellationToken);
+        });
+    }
+
+    public Task<Result<PagedResult<FormCatalogUsedByRow>>> ListUsedByAsync(Guid catalogId, CatalogUsedByRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<PagedResult<FormCatalogUsedByRow>>(logger, clock, "ListFormCatalogUsedBy", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (await reader.FindAsync(catalogId, cancellationToken) is null) return FormCatalogErrors.NotFound;
+            return await formReader.ListUsingCatalogAsync(catalogId, request, cancellationToken);
         });
     }
 

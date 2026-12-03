@@ -96,8 +96,7 @@ public sealed class FormVersion : Entity, ITenantOwned
         return errors.Count == 0 ? Result.Success() : FormPublicationErrors.Incomplete(errors);
     }
 
-    public IReadOnlyList<FormDraftQuestion> ReadQuestions() =>
-        JsonSerializer.Deserialize<List<FormDraftQuestion>>(QuestionsJson, FormDraft.JsonOptions) ?? [];
+    public IReadOnlyList<FormDraftQuestion> ReadQuestions() => FormDraft.QuestionsFromJson(QuestionsJson);
 
     public IReadOnlyList<FormDraftTitle> ReadTitles() =>
         TitlesJson is null ? [] : JsonSerializer.Deserialize<List<FormDraftTitle>>(TitlesJson, FormDraft.JsonOptions) ?? [];

@@ -39,6 +39,7 @@ public static class FormsModule
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();
         services.AddScoped<FormDetailBuilder>();
+        services.AddScoped<FormOfferBuilder>();
         return services;
     }
 }

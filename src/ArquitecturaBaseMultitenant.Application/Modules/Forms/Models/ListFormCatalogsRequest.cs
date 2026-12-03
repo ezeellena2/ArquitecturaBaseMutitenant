@@ -5,7 +5,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 /// <summary>El listado de catálogos; <see cref="PagedRequest.Search"/> busca por el nombre.</summary>
 public sealed record ListFormCatalogsRequest : PagedRequest
 {
-    public static readonly IReadOnlyCollection<string> SortableFields = ["name", "source", "valueType", "optionsCount", "status"];
+    public static readonly IReadOnlyCollection<string> SortableFields =
+        ["name", "source", "valueType", "optionsCount", "usedByCount", "status"];
 
     public FormCatalogSourceFilter? Source { get; init; }
     public FormCatalogStatusFilter? Status { get; init; }

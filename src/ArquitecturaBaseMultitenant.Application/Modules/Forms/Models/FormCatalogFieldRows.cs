@@ -11,5 +11,12 @@ public sealed record FormCatalogFieldsRow(string FieldsJson, string Presentation
 /// <summary>El jsonb de los campos, también los quitados, y el de la presentación de un catálogo, sin contar valores (E13).</summary>
 public sealed record FormCatalogPresentationRow(string FieldsJson, string Presentation);
 
-/// <summary>Un catálogo que puede ser la fuente de un campo «De un catálogo» (111): a mano y activo, de la misma organización.</summary>
-public sealed record FormCatalogFieldSourceRow(Guid Id, string Name, FormCatalogSource Source, bool IsActive);
+/// <summary>Un catálogo de la organización consultado al validar campos «De un catálogo» (111) o preguntas de catálogo (E14, §6b.1).</summary>
+public sealed record FormCatalogFieldSourceRow(Guid Id, string Name, FormCatalogSource Source, bool IsActive,
+    FormCatalogValueType ValueType = FormCatalogValueType.Text);
+
+/// <summary>Uso de un campo de opciones de un catálogo en la presentación propia de una pregunta de formulario (E14, §5 y T22).</summary>
+public sealed record FormCatalogFieldUsageRow(Guid CatalogFieldId, FormCatalogFieldUsage Usage)
+{
+    public override string ToString() => nameof(FormCatalogFieldUsageRow);
+}
