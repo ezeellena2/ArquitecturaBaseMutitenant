@@ -2,8 +2,10 @@ using System.Reflection;
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.Controllers.Auth;
 using ArquitecturaBaseMultitenant.Api.Controllers.Account;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
@@ -83,6 +85,16 @@ public sealed class ControllerServiceRepositoryTests
     }
 
     [Fact]
+    public void Detector_allows_parameterless_contract_controller_only_when_all_actions_declare_501()
+    {
+        Assert.Empty(InvalidConstructorDependencies(typeof(PendingContractProbeController)));
+        Assert.Contains(InvalidConstructorDependencies(typeof(MixedParameterlessProbeController)),
+            description => description.Contains("missing an application service", StringComparison.Ordinal));
+        Assert.Contains(InvalidConstructorDependencies(typeof(EmptyParameterlessProbeController)),
+            description => description.Contains("missing an application service", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Old_endpoint_and_handler_pipeline_types_are_absent()
     {
         Assert.DoesNotContain(ApiAssembly.GetTypes(), type =>
@@ -107,6 +119,11 @@ public sealed class ControllerServiceRepositoryTests
         }
 
         var parameters = constructors[0].GetParameters();
+        if (parameters.Length == 0 && IsPendingContractController(controller))
+        {
+            return [];
+        }
+
         string[] missingService = parameters.Any(parameter => IsApplicationService(parameter.ParameterType))
             ? [] : new[] { $"{controller.FullName}: missing an application service" };
 
@@ -115,6 +132,28 @@ public sealed class ControllerServiceRepositoryTests
                 && !IsApprovedProtocolDependency(controller, parameter.ParameterType))
             .Select(parameter => $"{controller.FullName}: {parameter.ParameterType.FullName}"));
     }
+
+    private static bool IsPendingContractController(Type controller)
+    {
+        var declaredActions = controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(IsControllerAction)
+            .ToArray();
+
+        return declaredActions.Length > 0
+            && controller.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .Where(method => method.DeclaringType != typeof(object)
+                    && method.DeclaringType?.Assembly != typeof(ControllerBase).Assembly
+                    && IsControllerAction(method))
+                .All(DeclaresNotImplementedProblem);
+    }
+
+    private static bool IsControllerAction(MethodInfo method) =>
+        !method.IsSpecialName && !method.IsDefined(typeof(NonActionAttribute), inherit: true);
+
+    private static bool DeclaresNotImplementedProblem(MethodInfo action) =>
+        action.GetCustomAttributes<ProducesResponseTypeAttribute>(inherit: true)
+            .Any(response => response.StatusCode == StatusCodes.Status501NotImplemented
+                && response.Type == typeof(ProblemDetails));
 
     private static bool IsApplicationService(Type type) => ApplicationNamespaceShape.IsServiceContract(type);
 
@@ -201,5 +240,24 @@ public sealed class ControllerServiceRepositoryTests
     }
 
     private sealed class InheritedEndpoint : InheritedEndpointBase;
+
+    private sealed class PendingContractProbeController : ControllerBase
+    {
+        [HttpGet]
+        [ProducesProblem(StatusCodes.Status501NotImplemented)]
+        public StatusCodeResult List() => StatusCode(StatusCodes.Status501NotImplemented);
+    }
+
+    private sealed class MixedParameterlessProbeController : ControllerBase
+    {
+        [HttpGet]
+        [ProducesProblem(StatusCodes.Status501NotImplemented)]
+        public StatusCodeResult Pending() => StatusCode(StatusCodes.Status501NotImplemented);
+
+        [HttpPost]
+        public OkResult Active() => Ok();
+    }
+
+    private sealed class EmptyParameterlessProbeController : ControllerBase;
 #pragma warning restore CA1812, CS9113
 }
