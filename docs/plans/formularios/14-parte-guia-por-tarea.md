@@ -24,7 +24,9 @@
 5. **Commiteá** en `main`, solo tus rutas: `git commit -m "feat(forms): <qué hace>" -m "Tarea: 14-formularios/<id>" -m "Jira: KAN-<n>" -- <rutas>`.
 6. **En Jira:** comentá el commit y los tests que pasaron, y pasá la subtarea a «In Review». Nunca a «Done»: eso lo hace Claude en «Código listo» (KAN-248).
 
-**Estas subtareas no van con el skill `ticket`:** son tareas de un plan aprobado, sin análisis ni visto bueno por tarea. Van con la forma de trabajo de la etapa (`.local/antigravity/desarrollo.md`): commit por tarea en `main` y sin push. El PR de la etapa lo arma Claude en el cierre.
+**Estas subtareas no van con el skill `ticket`:** son tareas de un plan aprobado. No llevan el análisis largo ni el PR propio de un ticket suelto. Van con la forma de trabajo de la etapa, que está en «Forma de trabajo» del plan y en `.local/antigravity/desarrollo.md`:
+- cada tarea se evalúa antes de programarla, se avisa lo que se encuentra y se commitea en `main`, sin push;
+- cada bloque sale en su PR, que el usuario revisa y mergea en GitHub (decisiones del usuario del 2026-12-03).
 
 **Orden:** primero K0 y K1. Después van dos carriles a la vez, uno por repo: el back de B1 a B12, cada una después de la anterior; el front de F1 a F9, que arranca con K1 commiteado. Las tres tareas sueltas del front (P1 a P3) van antes de F2. Las del back están acá, en la §18.3; las del front, en la [§19](14-parte-guia-front.md).
 
