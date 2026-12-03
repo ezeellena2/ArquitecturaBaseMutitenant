@@ -1,0 +1,28 @@
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Configurations;
+
+/// <summary>
+/// La fila de estado operativo de un formulario (E14, §3 y T7): versión activa, bloqueo del prefijo y numeración correlativa, sin
+/// <c>IVersioned</c> ni auditoría para no invalidar la edición del borrador.
+/// </summary>
+internal sealed class FormDefinitionStateConfiguration : IEntityTypeConfiguration<FormDefinitionState>
+{
+    public void Configure(EntityTypeBuilder<FormDefinitionState> builder)
+    {
+        builder.ToTable("FormDefinitionStates", Schemas.Tenant);
+        builder.HasKey(state => new { state.TenantId, state.DefinitionId });
+        builder.Ignore(state => state.IsPrefixLocked);
+        builder.HasOne<Domain.Tenancy.Tenant>().WithMany().HasForeignKey(state => state.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FormDefinition>().WithMany().HasForeignKey(state => new { state.TenantId, state.DefinitionId })
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<FormVersion>().WithMany()
+            .HasForeignKey(state => new { state.TenantId, state.DefinitionId, state.ActiveVersionId })
+            .HasPrincipalKey(version => new { version.TenantId, version.DefinitionId, version.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
