@@ -73,6 +73,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppConversationService>(provider => provider.GetRequiredService<WhatsAppConversationService>());
         services.AddScoped<IWhatsAppUntakenService>(provider => provider.GetRequiredService<WhatsAppConversationService>());
         services.AddScoped<IPlatformWhatsAppConversationService, PlatformWhatsAppConversationService>();
+        services.AddScoped<IPlatformWhatsAppUntakenService, PlatformWhatsAppUntakenService>();
         services.AddScoped<WhatsAppSettingsResolver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IModuleLimitContributor, WhatsAppModuleLimitContributor>();
         services.AddScoped<IWhatsAppSettingsService, WhatsAppSettingsService>();

@@ -95,6 +95,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
         // El contador del menú cuenta solo las bandejas que la persona puede ver; no declara un permiso único.
         "/api/organization/whatsapp/untaken" => null,
         _ when path.StartsWith("/api/platform/whatsapp/conversations", StringComparison.Ordinal)
+            || path == "/api/platform/whatsapp/untaken"
             || path == "/api/platform/whatsapp/inbox-teams" => PlatformPermissions.WhatsApp.Attend,
         _ when path.StartsWith("/api/platform/", StringComparison.Ordinal) => PlatformPermissions.WhatsApp.Manage,
         _ when path.StartsWith("/api/organization/whatsapp/customers", StringComparison.Ordinal) => Permissions.WhatsApp.Customers,
@@ -219,6 +220,8 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
                 add(409, WhatsAppErrors.ConversationReconnectRequiredCode, null);
                 add(409, WhatsAppErrors.ConversationNumberRestrictedCode, null);
             }
+            // Sin ninguna tarifa vigente no hay costo que mostrar ni confirmar: la estimación lo informa como null y crear responde 409.
+            if (path.EndsWith("/broadcasts", StringComparison.Ordinal) && method == HttpMethod.Post) add(409, WhatsAppErrors.RatesUnavailableCode, null);
             if (path.EndsWith("/cancel", StringComparison.Ordinal)) add(409, WhatsAppErrors.BroadcastNotCancellableCode, null);
             if (path.EndsWith("/resume", StringComparison.Ordinal))
             {

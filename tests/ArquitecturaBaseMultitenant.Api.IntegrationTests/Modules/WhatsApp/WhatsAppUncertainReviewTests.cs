@@ -108,9 +108,9 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
         var listed = Message(await JsonAsync(owner.GetAsync($"{Customers}/conversations/{chat}", Ct)), first);
         Assert.Equal((reviewer, reviewedAt), (listed.GetProperty("reviewedByName").GetString(), listed.GetProperty("reviewedAtUtc").GetDateTime()));
 
-        // Un aviso de Meta posterior manda sobre la cola: ya no está «Sin confirmar» y no hay nada que revisar.
-        await AcceptedAsync(host, phoneNumberId, elsewhereRow.Id, WhatsAppMessageStatus.Delivered);
-        Assert.Equal("Delivered", Message(await JsonAsync(owner.GetAsync($"{Customers}/conversations/{otherChat}", Ct)), elsewhere)
+        // Cuando el outbox pasa a enviado, la consulta ya lo refleja y no hay nada que revisar (KAN-189 quitó el JOIN a accepted).
+        await OutboxRows.SetStatusAsync(host.Services, elsewhereRow.Id, OutboxStatus.Sent, Ct);
+        Assert.Equal("Sent", Message(await JsonAsync(owner.GetAsync($"{Customers}/conversations/{otherChat}", Ct)), elsewhere)
             .GetProperty("status").GetString());
         await ProblemAsync(owner.PostAsync(Review(Customers, otherChat, elsewhere), null, Ct), HttpStatusCode.Conflict,
             WhatsAppErrors.MessageNotUncertainCode);
@@ -357,20 +357,6 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
         scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
         return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChatMessage>().AsNoTracking()
             .SingleAsync(value => value.Id == message, Ct)).OutboxMessageId!.Value;
-    }
-
-    /// <summary>Lo que Meta informó del envío: la fila «accepted» con su estado.</summary>
-    private static async Task AcceptedAsync(WebApplicationFactory<Program> host, string phoneNumberId, Guid outboxId, WhatsAppMessageStatus status)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
-        {
-            services.GetRequiredService<ApplicationDbContext>().Add(WhatsAppMessage.Create(phoneNumberId, "wamid.b7." + Guid.NewGuid().ToString("N"),
-                "accepted", WhatsAppMessageDirection.Outbound, WhatsAppMessageKind.Text, status, now, now, outboxMessageId: outboxId));
-            return Task.FromResult(Result.Success());
-        }, CommitPolicy.OnSuccess, Ct);
     }
 
     /// <summary>Un chat de Internos con dos envíos del Dueño: uno que va a quedar «Sin confirmar» y otro pendiente.</summary>

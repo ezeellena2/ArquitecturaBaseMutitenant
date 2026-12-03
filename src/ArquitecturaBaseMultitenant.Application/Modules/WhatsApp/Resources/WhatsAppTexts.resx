@@ -333,6 +333,9 @@
   <data name="WhatsApp.Broadcast.NotPaused" xml:space="preserve">
     <value>Solo podés reanudar una difusión que está en pausa.</value>
   </data>
+  <data name="WhatsApp.Rates.Unavailable" xml:space="preserve">
+    <value>No hay tarifas activas de WhatsApp para calcular el costo de la difusión.</value>
+  </data>
   <data name="WhatsApp.Import.InvalidFile" xml:space="preserve">
     <value>Subí un archivo .xlsx o .csv como el ejemplo.</value>
   </data>

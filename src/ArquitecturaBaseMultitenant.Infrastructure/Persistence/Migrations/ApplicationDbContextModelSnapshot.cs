@@ -3943,6 +3943,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TeamId", "WaitingSinceUtc");
 
+                    b.HasIndex(new[] { "LastMessageAtUtc", "Id" }, "IX_PlatformWhatsAppChats_Untaken")
+                        .HasFilter("\"AssigneeUserId\" IS NULL");
+
                     b.ToTable("PlatformWhatsAppChats", "platform");
                 });
 

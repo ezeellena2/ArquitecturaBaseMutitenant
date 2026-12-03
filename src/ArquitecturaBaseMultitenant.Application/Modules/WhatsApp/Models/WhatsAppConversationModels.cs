@@ -102,7 +102,7 @@ public sealed record AddWhatsAppNoteRequest(string? Text)
 public sealed record TransferWhatsAppConversationRequest(Guid? TeamId, Guid? MemberId, uint? Version);
 
 public sealed record WhatsAppTemplateOptionResponse(Guid TemplateId, string Name, WhatsAppTemplateCategory Category, string Body,
-    IReadOnlyList<string> Variables, Money EstimatedCost);
+    IReadOnlyList<string> Variables, Money? EstimatedCost, bool IsApproximate);
 
 /// <summary>Un equipo al que se puede pasar el chat, con la cantidad de personas.</summary>
 public sealed record WhatsAppTransferTeamResponse(Guid Id, string Name, int MemberCount);
@@ -114,6 +114,9 @@ public sealed record WhatsAppTransferOptionListRequest : PagedRequest;
 
 /// <summary>Los sin tomar de cada bandeja que la persona puede ver; null en la que no tiene permiso.</summary>
 public sealed record WhatsAppUntakenResponse(int? Customers, int? Internal);
+
+/// <summary>Cuántas consultas en Plataforma esperan ser tomadas.</summary>
+public sealed record WhatsAppPlatformUntakenResponse(int Untaken);
 
 public sealed record WhatsAppTemplateOptionListRequest : PagedRequest;
 

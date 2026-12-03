@@ -107,7 +107,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
         // En una conversación sirve también la Utility que Meta pasó a Marketing, sin el botón que no tiene (KAN-45).
         var page = await templates.ListApprovedAsync(inbox is null, row.ChannelWabaId ?? string.Empty, categories, unsubscribeButtonRequired: false,
             request, ct);
-        var units = new Dictionary<WhatsAppTemplateCategory, ArquitecturaBaseMultitenant.Domain.ValueObjects.Money>();
+        var units = new Dictionary<WhatsAppTemplateCategory, WhatsAppUnitCost>();
         foreach (var category in page.Items.Select(template => template.Category).Distinct())
             units[category] = await costs.UnitAsync(row.WaId, category, ct);
         return page.Map(template => WhatsAppTemplateResponseBuilder.Option(template, units[template.Category]));

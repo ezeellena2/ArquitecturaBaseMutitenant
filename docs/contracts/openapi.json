@@ -321,7 +321,7 @@
             }
           },
           "409": {
-            "description": "Conflict; WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted",
+            "description": "Conflict; WhatsApp.Template.NotApproved; WhatsApp.Broadcast.TemplateWithoutUnsubscribe; WhatsApp.Conversation.PaymentRequired; WhatsApp.Conversation.ReconnectRequired; WhatsApp.Conversation.NumberRestricted; WhatsApp.Rates.Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -447,6 +447,26 @@
                       "code": "WhatsApp.Conversation.NumberRestricted",
                       "traceId": "example-trace-id"
                     }
+                  },
+                  "WhatsApp.Rates.Unavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "No hay tarifas activas de WhatsApp para calcular el costo de la difusión.",
+                      "code": "WhatsApp.Rates.Unavailable",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "WhatsApp.Rates.Unavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "There are no active WhatsApp rates to calculate the broadcast cost.",
+                      "code": "WhatsApp.Rates.Unavailable",
+                      "traceId": "example-trace-id"
+                    }
                   }
                 }
               }
@@ -562,6 +582,13 @@
             "field": null,
             "es": "WhatsApp restringió el envío de plantillas y difusiones en este número.",
             "en": "WhatsApp restricted sending templates and broadcasts from this number."
+          },
+          {
+            "status": 409,
+            "code": "WhatsApp.Rates.Unavailable",
+            "field": null,
+            "es": "No hay tarifas activas de WhatsApp para calcular el costo de la difusión.",
+            "en": "There are no active WhatsApp rates to calculate the broadcast cost."
           },
           {
             "status": 429,
@@ -19219,6 +19246,137 @@
         ],
         "x-module-gate": "installed-management",
         "x-recent-authentication": true
+      }
+    },
+    "/api/platform/whatsapp/untaken": {
+      "get": {
+        "tags": [
+          "WhatsApp Platform inquiries"
+        ],
+        "description": "Atención por WhatsApp (ADR 0038). La organización sale del token y el número de Meta; nunca del cuerpo.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppPlatformUntakenResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppPlatformUntakenResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsAppPlatformUntakenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.whatsapp.attend"
+        ],
+        "x-module-gate": "installed-management"
       }
     },
     "/api/organization/whatsapp/settings": {
@@ -112038,8 +112196,7 @@
       "WhatsAppBroadcastEstimateResponse": {
         "required": [
           "recipients",
-          "estimatedCost",
-          "country"
+          "isApproximate"
         ],
         "type": "object",
         "properties": {
@@ -112048,13 +112205,26 @@
             "format": "int32"
           },
           "estimatedCost": {
-            "$ref": "#/components/schemas/Money"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
           },
           "country": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isApproximate": {
+            "type": "boolean"
           }
         },
-        "description": "Cuántos reciben y cuánto cuesta, con el país (ISO 3166) de las tarifas usadas."
+        "description": "Cuántos reciben y cuánto cuesta, con el país (ISO 3166) de las tarifas usadas; null si no hay tarifas vigentes."
       },
       "WhatsAppBroadcastListResponse": {
         "required": [
@@ -113220,6 +113390,19 @@
           }
         }
       },
+      "WhatsAppPlatformUntakenResponse": {
+        "required": [
+          "untaken"
+        ],
+        "type": "object",
+        "properties": {
+          "untaken": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cuántas consultas en Plataforma esperan ser tomadas."
+      },
       "WhatsAppQualityRating": {
         "enum": [
           "Unknown",
@@ -113478,7 +113661,7 @@
           "category",
           "body",
           "variables",
-          "estimatedCost"
+          "isApproximate"
         ],
         "type": "object",
         "properties": {
@@ -113503,7 +113686,17 @@
             }
           },
           "estimatedCost": {
-            "$ref": "#/components/schemas/Money"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "isApproximate": {
+            "type": "boolean"
           }
         }
       },

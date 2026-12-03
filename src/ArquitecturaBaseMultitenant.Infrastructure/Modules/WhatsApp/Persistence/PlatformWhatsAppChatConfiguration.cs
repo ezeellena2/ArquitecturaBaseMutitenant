@@ -16,6 +16,7 @@ internal sealed class PlatformWhatsAppChatConfiguration : IEntityTypeConfigurati
         WhatsAppChatMapping.Configure(builder, WhatsAppChatContentConverter.Platform);
         builder.HasIndex(value => new { value.ChannelId, value.WaId }).IsUnique();
         builder.HasIndex(value => new { value.LastMessageAtUtc, value.Id });
+        builder.HasIndex(value => new { value.LastMessageAtUtc, value.Id }, "IX_PlatformWhatsAppChats_Untaken").HasFilter("\"AssigneeUserId\" IS NULL");
         builder.HasIndex(value => new { value.TeamId, value.WaitingSinceUtc });
     }
 }

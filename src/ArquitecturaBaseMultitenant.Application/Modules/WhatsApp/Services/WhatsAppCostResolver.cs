@@ -19,48 +19,75 @@ internal sealed class WhatsAppCostResolver(IWhatsAppRateReader rates, ICurrencyC
     {
         var pricing = Pricing(category);
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var (fallback, unit) = await ResolveFallbackAsync(pricing, today, ct);
-        var countries = waIds.GroupBy(waId => settings.CountryOf(waId) ?? fallback, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var resolved = await ResolveFallbackAsync(pricing, today, ct);
+        if (resolved is null)
+            return new WhatsAppCostEstimate(null, null, false);
+
+        var (fallback, unit, usedTableFallback) = resolved.Value;
+        var isApproximate = usedTableFallback;
+        var countries = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var waId in waIds)
+        {
+            var detected = settings.CountryOf(waId);
+            if (detected is null)
+                isApproximate = true;
+            var country = detected ?? fallback;
+            countries[country] = countries.GetValueOrDefault(country) + 1;
+        }
+
         var total = 0m;
         foreach (var (country, count) in countries)
         {
             var price = country == fallback ? unit : await rates.FindAsync(country, pricing, today, ct);
-            total += (price is not null && price.Currency == unit.Currency ? price : unit).Amount * count;
+            if (price is null || price.Currency != unit.Currency)
+            {
+                isApproximate = true;
+                total += unit.Amount * count;
+            }
+            else
+            {
+                total += price.Amount * count;
+            }
         }
         var shown = countries.Count == 0 ? fallback
             : countries.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key, StringComparer.Ordinal).First().Key;
-        return new WhatsAppCostEstimate(await RoundAsync(new Money(total, unit.Currency), ct), shown);
+        return new WhatsAppCostEstimate(await RoundAsync(new Money(total, unit.Currency), ct), shown, isApproximate);
     }
 
     /// <summary>Lo que cuesta un mensaje a ese número (o, sin número, en el país habilitado).</summary>
-    internal async Task<Money> UnitAsync(string? waId, WhatsAppTemplateCategory category, CancellationToken ct) =>
-        waId is null ? await FallbackUnitAsync(category, ct) : (await EstimateAsync([waId], category, ct)).Cost;
-
-    private async Task<Money> FallbackUnitAsync(WhatsAppTemplateCategory category, CancellationToken ct)
+    internal async Task<WhatsAppUnitCost> UnitAsync(string? waId, WhatsAppTemplateCategory category, CancellationToken ct)
     {
-        var (_, unit) = await ResolveFallbackAsync(Pricing(category), DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), ct);
-        return await RoundAsync(unit, ct);
+        if (waId is null)
+            return await FallbackUnitAsync(category, ct);
+
+        var estimate = await EstimateAsync([waId], category, ct);
+        return new WhatsAppUnitCost(estimate.Cost, estimate.IsApproximate);
+    }
+
+    private async Task<WhatsAppUnitCost> FallbackUnitAsync(WhatsAppTemplateCategory category, CancellationToken ct)
+    {
+        var resolved = await ResolveFallbackAsync(Pricing(category), DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), ct);
+        if (resolved is null)
+            return new WhatsAppUnitCost(null, false);
+
+        return new WhatsAppUnitCost(await RoundAsync(resolved.Value.Unit, ct), resolved.Value.UsedTableFallback);
     }
 
     /// <summary>
     /// Primer país habilitado que tenga tarifa vigente en la tabla de Meta; si ninguno la tiene (por una configuración previa),
-    /// toma la primera tarifa vigente disponible para no romper las pantallas con 500.
+    /// toma la primera tarifa vigente disponible para no romper las pantallas con 500, o null si no hay tarifas vigentes.
     /// </summary>
-    private async Task<(string Country, Money Unit)> ResolveFallbackAsync(WhatsAppPricingCategory pricing, DateOnly today, CancellationToken ct)
+    private async Task<(string Country, Money Unit, bool UsedTableFallback)?> ResolveFallbackAsync(WhatsAppPricingCategory pricing, DateOnly today, CancellationToken ct)
     {
         var allowed = await configuration.AllowedCountriesAsync(ct);
-        if (allowed.Count == 0)
-            throw new InvalidOperationException("WhatsApp has no allowed country.");
-
         foreach (var country in allowed)
             if (await rates.FindAsync(country, pricing, today, ct) is { } price)
-                return (country, price);
+                return (country, price, false);
 
         if (await rates.FindFallbackAsync(pricing, today, ct) is { } fallback)
-            return fallback;
+            return (fallback.CountryCode, fallback.Price, true);
 
-        throw new InvalidOperationException("The WhatsApp rate table does not cover any country.");
+        return null;
     }
 
     private async Task<Money> RoundAsync(Money money, CancellationToken ct) =>
@@ -74,4 +101,6 @@ internal sealed class WhatsAppCostResolver(IWhatsAppRateReader rates, ICurrencyC
     };
 }
 
-internal sealed record WhatsAppCostEstimate(Money Cost, string Country);
+internal sealed record WhatsAppUnitCost(Money? Cost, bool IsApproximate);
+
+internal sealed record WhatsAppCostEstimate(Money? Cost, string? Country, bool IsApproximate);
