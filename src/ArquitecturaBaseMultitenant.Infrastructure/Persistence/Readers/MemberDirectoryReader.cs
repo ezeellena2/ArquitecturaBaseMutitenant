@@ -117,7 +117,13 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
             && (member.Status == MemberStatus.Active || (!activeOnly && member.Status == MemberStatus.Inactive))
         join user in context.Users.AsNoTracking() on member.UserId equals user.Id
         where user.DeletedAtUtc == null && user.DeletionLeaseId == null && user.DisplayName != null && user.DisplayName != string.Empty
-        select new NamedMember { MemberId = member.Id, DisplayName = user.DisplayName!, Active = member.Status == MemberStatus.Active };
+        select new NamedMember
+        {
+            MemberId = member.Id,
+            UserId = user.Id,
+            DisplayName = user.DisplayName!,
+            Active = member.Status == MemberStatus.Active,
+        };
 
     private IQueryable<NamedMember> Filter(IQueryable<NamedMember> members, MemberDirectoryQuery query, Guid tenantId)
     {
@@ -155,6 +161,7 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
 
         foreach (var active in query.Active) members = members.Where(member => member.Active == active);
         if (query.ExcludedMemberId is { } excluded) members = members.Where(member => member.MemberId != excluded);
+        if (query.ExcludedUserId is { } excludedUser) members = members.Where(member => member.UserId != excludedUser);
         return members;
     }
 
@@ -204,6 +211,7 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
     private sealed class NamedMember
     {
         public Guid MemberId { get; init; }
+        public Guid UserId { get; init; }
         public string DisplayName { get; init; } = string.Empty;
         public bool Active { get; init; }
     }

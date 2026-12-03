@@ -27,6 +27,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         ["source"] = catalog => catalog.Source,
         ["valueType"] = catalog => catalog.ValueType,
         ["optionsCount"] = catalog => catalog.OptionsCount,
+        ["usedByCount"] = catalog => catalog.UsedByCount,
         ["status"] = catalog => catalog.Status,
     };
 
@@ -55,7 +56,9 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         var sort = SortDescriptor.Parse(request.Sort);
         var projected = string.Equals(sort?.Field, "status", StringComparison.OrdinalIgnoreCase)
             ? ProjectWithStatus(tenantId, catalogs, contactsChannelAvailable)
-            : Project(tenantId, catalogs);
+            : string.Equals(sort?.Field, "usedByCount", StringComparison.OrdinalIgnoreCase)
+                ? ProjectWithUsedBy(tenantId, catalogs)
+                : Project(tenantId, catalogs);
         var page = await projected
             .ApplySort(sort, Sort, DefaultSort, catalog => catalog.Id)
             .ToPagedResultAsync(request, ct);
@@ -119,7 +122,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         var tenantId = tenantContext.RequiredTenantId;
         return await context.Set<FormCatalog>().AsNoTracking()
             .Where(catalog => catalog.TenantId == tenantId && catalogIds.Contains(catalog.Id))
-            .Select(catalog => new FormCatalogFieldSourceRow(catalog.Id, catalog.Name, catalog.Source, catalog.IsActive))
+            .Select(catalog => new FormCatalogFieldSourceRow(catalog.Id, catalog.Name, catalog.Source, catalog.IsActive, catalog.ValueType))
             .ToListAsync(ct);
     }
 
@@ -359,15 +362,25 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
     private static IQueryable<FormCatalogOptionRow> Options(IQueryable<FormCatalogItem> items) =>
         items.Select(item => new FormCatalogOptionRow(item.Id, item.Code, item.CodeNormalized, item.Text, item.Position, item.IsActive));
 
-    // Sin ordenar por estado, el estado no se calcula: lo decide la regla del dominio al leer cada fila de la página.
+    // Sin ordenar por estado ni por Lo usan, esas columnas no se calculan: se resuelven al leer solo las filas de la página.
     private IQueryable<CatalogProjection> Project(Guid tenantId, IQueryable<FormCatalog> catalogs) =>
-        Project(tenantId, catalogs.Select(catalog => new CatalogWithStatus { Catalog = catalog, Status = 0 }));
+        Project(tenantId, catalogs.Select(catalog => new CatalogWithStatus { Catalog = catalog, Status = 0, UsedByCount = 0 }));
 
     private IQueryable<CatalogProjection> ProjectWithStatus(Guid tenantId, IQueryable<FormCatalog> catalogs,
         bool contactsChannelAvailable) =>
         Project(tenantId, from catalog in catalogs
                           join status in CatalogStatuses(tenantId, contactsChannelAvailable) on catalog.Id equals status.Id
-                          select new CatalogWithStatus { Catalog = catalog, Status = status.Status });
+                          select new CatalogWithStatus { Catalog = catalog, Status = status.Status, UsedByCount = 0 });
+
+    private IQueryable<CatalogProjection> ProjectWithUsedBy(Guid tenantId, IQueryable<FormCatalog> catalogs) =>
+        Project(tenantId, from catalog in catalogs
+                          join used in CatalogUsedByCounts(tenantId) on catalog.Id equals used.Id
+                          select new CatalogWithStatus
+                          {
+                              Catalog = catalog,
+                              Status = 0,
+                              UsedByCount = used.UsedByCount,
+                          });
 
     private IQueryable<CatalogProjection> Project(Guid tenantId, IQueryable<CatalogWithStatus> catalogs) =>
         catalogs.Select(row => new CatalogProjection
@@ -385,11 +398,53 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             OptionsCount = row.Catalog.Source == FormCatalogSource.Manual
                 ? context.Set<FormCatalogItem>().Count(item => item.TenantId == tenantId && item.CatalogId == row.Catalog.Id)
                 : null,
+            UsedByCount = row.UsedByCount,
             Status = row.Status,
             ModifiedAtUtc = row.Catalog.ModifiedAtUtc ?? row.Catalog.CreatedAtUtc,
             ModifiedBy = row.Catalog.ModifiedBy ?? row.Catalog.CreatedBy,
             Version = row.Catalog.Version,
         });
+
+    private IQueryable<CatalogUsedByProjection> CatalogUsedByCounts(Guid tenantId) =>
+        context.Database.SqlQuery<CatalogUsedByProjection>($"""
+            SELECT
+                c."Id" AS "Id",
+                COALESCE(counts.used_by_count, 0)::int AS "UsedByCount"
+            FROM tenant."FormCatalogs" AS c
+            LEFT JOIN (
+                SELECT
+                    u.catalog_id,
+                    count(DISTINCT u.form_id)::int AS used_by_count
+                FROM (
+                    SELECT
+                        CASE WHEN btrim(q ->> 'catalogId') ~* {UuidPattern} THEN btrim(q ->> 'catalogId')::uuid ELSE NULL END AS catalog_id,
+                        d."Id" AS form_id
+                    FROM tenant."FormDefinitions" AS d
+                    CROSS JOIN LATERAL jsonb_array_elements(
+                        CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
+                            THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END
+                    ) AS q
+                    WHERE d."TenantId" = {tenantId} AND (q ->> 'catalogId') IS NOT NULL
+                    UNION
+                    SELECT
+                        CASE WHEN btrim(q ->> 'catalogId') ~* {UuidPattern} THEN btrim(q ->> 'catalogId')::uuid ELSE NULL END AS catalog_id,
+                        d."Id" AS form_id
+                    FROM tenant."FormDefinitions" AS d
+                    INNER JOIN tenant."FormDefinitionStates" AS s
+                        ON s."TenantId" = d."TenantId" AND s."DefinitionId" = d."Id"
+                    INNER JOIN tenant."FormVersions" AS v
+                        ON v."TenantId" = s."TenantId" AND v."Id" = s."ActiveVersionId"
+                    CROSS JOIN LATERAL jsonb_array_elements(
+                        CASE WHEN jsonb_typeof(v."Questions") = 'array'
+                            THEN v."Questions" ELSE '[]'::jsonb END
+                    ) AS q
+                    WHERE d."TenantId" = {tenantId} AND (q ->> 'catalogId') IS NOT NULL
+                ) AS u
+                WHERE u.catalog_id IS NOT NULL
+                GROUP BY u.catalog_id
+            ) AS counts ON counts.catalog_id = c."Id"
+            WHERE c."TenantId" = {tenantId}
+            """);
 
     /// <summary>
     /// Calcula en PostgreSQL el orden por estado de cada catálogo de la organización (0 activo y usable, 1 no se puede usar,
@@ -478,6 +533,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         public int TotalItems { get; init; }
         public int ActiveItems { get; init; }
         public int? OptionsCount { get; init; }
+        public int UsedByCount { get; init; }
         public int Status { get; init; }
         public DateTime ModifiedAtUtc { get; init; }
         public Guid? ModifiedBy { get; init; }
@@ -522,11 +578,18 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         public int Status { get; init; }
     }
 
-    /// <summary>El catálogo con su orden por estado, para armar las dos proyecciones del listado con una sola.</summary>
+    private sealed class CatalogUsedByProjection
+    {
+        public Guid Id { get; init; }
+        public int UsedByCount { get; init; }
+    }
+
+    /// <summary>El catálogo con su orden por estado o por «Lo usan», para armar las proyecciones del listado con una sola.</summary>
     private sealed class CatalogWithStatus
     {
         public FormCatalog Catalog { get; init; } = null!;
         public int Status { get; init; }
+        public int UsedByCount { get; init; }
     }
 
     private sealed class CandidateProjection

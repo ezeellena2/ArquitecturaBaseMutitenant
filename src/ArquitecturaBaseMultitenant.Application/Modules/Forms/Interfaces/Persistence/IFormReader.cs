@@ -17,4 +17,16 @@ public interface IFormReader
     Task<IReadOnlySet<string>> ListPrefixesAsync(CancellationToken ct);
 
     Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct);
+
+    /// <summary>Cuántos formularios distintos usan cada catálogo (en su borrador o en su versión activa, E14, §5).</summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountUsingCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
+
+    /// <summary>Los formularios que usan <paramref name="catalogId"/> en su borrador o en su versión activa, paginados (E14, §5).</summary>
+    Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct);
+
+    /// <summary>Las preguntas de borrador o de versión activa cuya presentación propia usa campos de <paramref name="catalogId"/> (E14, T22).</summary>
+    Task<IReadOnlyList<FormCatalogFieldUsageRow>> ListCatalogFieldUsagesAsync(Guid catalogId, CancellationToken ct);
+
+    /// <summary>De <paramref name="itemIds"/>, las opciones de <paramref name="catalogId"/> que eligió alguna respuesta guardada (E14, 129).</summary>
+    Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
 }

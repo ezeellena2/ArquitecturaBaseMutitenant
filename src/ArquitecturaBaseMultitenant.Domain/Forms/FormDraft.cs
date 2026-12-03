@@ -20,7 +20,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
     public const int MaxChoiceOptions = 50;
     public const int MaxMultiChoiceOptions = 20;
     public const int MaxNumberDecimals = 6;
-    public const int MaxPresentationPlaces = 10;
+    public const int MaxPresentationPlaces = 4 + FormCatalogField.MaxActive;
 
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -41,6 +41,12 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
             ?? throw new InvalidOperationException("The form draft JSON is empty.");
         return new FormDraft(stored.Format <= 0 ? CurrentFormat : stored.Format, stored.Audience,
             stored.SubmitLabel ?? string.Empty, stored.Questions ?? [], stored.Titles ?? []);
+    }
+
+    public static IReadOnlyList<FormDraftQuestion> QuestionsFromJson(string json)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+        return JsonSerializer.Deserialize<List<FormDraftQuestion>>(json, JsonOptions) ?? [];
     }
 
     /// <summary>SHA-256 en minúsculas del JSON canónico del contenido publicable (formato versionado y orden fijo, §3).</summary>

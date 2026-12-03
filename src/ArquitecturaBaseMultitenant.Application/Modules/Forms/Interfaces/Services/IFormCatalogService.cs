@@ -12,6 +12,8 @@ public interface IFormCatalogService
     Task<Result<FormCatalogResponse>> GetAsync(Guid catalogId, CancellationToken cancellationToken);
     Task<Result<PagedResult<FormCatalogItemRow>>> ListItemsAsync(Guid catalogId, ListFormCatalogItemsRequest request,
         CancellationToken cancellationToken);
+    Task<Result<PagedResult<FormCatalogUsedByRow>>> ListUsedByAsync(Guid catalogId, CatalogUsedByRequest request,
+        CancellationToken cancellationToken);
     Task<Result<FormCatalogCreatedResponse>> CreateAsync(CreateFormCatalogRequest request, CancellationToken cancellationToken);
     Task<Result<FormCatalogUpdatedResponse>> UpdateAsync(UpdateFormCatalogRequest request, CancellationToken cancellationToken);
 }

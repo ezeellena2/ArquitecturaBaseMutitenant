@@ -1,7 +1,10 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -20,8 +23,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// lo que usan otros catálogos: una opción que es valor de un campo activo de otro no se borra, y un catálogo que es fuente de campos
 /// activos no se da de baja. Un error de cualquier paso revierte todo el guardado.
 /// </summary>
-internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, IFormCatalogReader reader, FormCatalogFieldValuePolicy values,
-    FormCatalogFieldOptionPolicy options, FormCatalogFieldChangePolicy changes)
+internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, IFormCatalogReader reader, IFormReader formReader,
+    FormCatalogFieldValuePolicy values, FormCatalogFieldOptionPolicy options, FormCatalogFieldChangePolicy changes,
+    IPermissionService permissions, ICurrentUser user)
 {
     /// <summary>Las opciones que se cargan juntas para escribir lo convertido.</summary>
     internal const int ItemsPerWrite = 500;
@@ -197,6 +201,8 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         var culture = await values.CultureAsync(ct);
         var active = catalog.ChangeFields(drafts, name => FormCatalogFieldValuePolicy.KeyTakenBy(name, culture));
         if (active.IsFailure) return active.Error;
+        var inUse = await CheckFieldsNotInUseByFormsAsync(catalog.Id, before, fields, ct);
+        if (inUse.IsFailure) return inUse.Error;
         var removals = await CheckRemovalsAsync(catalog.Id, before, fields, confirmedRemovals, culture, ct);
         if (removals.IsFailure) return removals.Error;
         var converted = await changes.DecideAsync(catalog, before, items, ct);
@@ -239,10 +245,37 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         return Result.Success();
     }
 
+    private async Task<Result> CheckFieldsNotInUseByFormsAsync(Guid catalogId, IReadOnlyList<FormCatalogField> before,
+        IReadOnlyList<FormCatalogFieldInput> fields, CancellationToken ct)
+    {
+        var kept = fields.Select(field => field.Id).OfType<Guid>().ToHashSet();
+        var removed = before.Where(field => field.IsActive && !kept.Contains(field.Id)).OrderBy(field => field.Position).ToList();
+        if (removed.Count == 0) return Result.Success();
+
+        var usages = await formReader.ListCatalogFieldUsagesAsync(catalogId, ct);
+        if (usages.Count == 0) return Result.Success();
+
+        var byField = usages.GroupBy(row => row.CatalogFieldId)
+            .ToDictionary(group => group.Key, group => group.Select(row => row.Usage).ToArray());
+
+        foreach (var field in removed)
+        {
+            if (!byField.TryGetValue(field.Id, out var fieldUsages) || fieldUsages.Length == 0) continue;
+            var canReadForms = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct);
+            IReadOnlyList<FormCatalogFieldUsage>? exposedForms = canReadForms
+                ? [.. fieldUsages.Take(FormCatalogLimits.MaxFieldUsages)]
+                : null;
+            return FormCatalogErrors.FieldInUse(field.Position, [FormCatalogErrors.FieldUsedByPresentation], exposedForms);
+        }
+
+        return Result.Success();
+    }
+
     /// <summary>
-    /// Las opciones por borrar que una opción de otro catálogo tiene como valor de un campo activo (129, E13): no se borra ninguna, y
-    /// el error nombra la primera en el orden del pedido, con <see cref="FormCatalogErrors.UsedByOptions"/>. Darla de baja no se
-    /// frena: lo guardado que la nombra se conserva (lección 1).
+    /// Las opciones por borrar que una opción de otro catálogo tiene como valor de un campo activo (129, E13) o que eligió una
+    /// respuesta de un formulario (E14): no se borra ninguna, y el error nombra la primera en el orden del pedido, con
+    /// <see cref="FormCatalogErrors.UsedByOptions"/> y <see cref="FormCatalogErrors.UsedByRecords"/>. Darla de baja no se frena: lo
+    /// guardado que la nombra se conserva (lección 1).
     /// </summary>
     /// <param name="catalog">El catálogo, ya bloqueado.</param>
     /// <param name="ids">Las opciones por borrar, en el orden del pedido (<c>deleteItems.{i}</c>), todas de este catálogo.</param>
@@ -252,9 +285,16 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(ids);
         if (ids.Count == 0 || catalog.Source != FormCatalogSource.Manual) return Result.Success();
-        var used = (await repository.ListItemsUsedByOptionsAsync(catalog.Id, ids, ct)).ToHashSet();
+        var usedByOptions = (await repository.ListItemsUsedByOptionsAsync(catalog.Id, ids, ct)).ToHashSet();
+        var usedByRecords = (await formReader.ListCatalogItemsUsedByRecordsAsync(catalog.Id, ids, ct)).ToHashSet();
         for (var index = 0; index < ids.Count; index++)
-            if (used.Contains(ids[index])) return FormCatalogErrors.ItemInUse(index, [FormCatalogErrors.UsedByOptions]);
+        {
+            var uses = new List<string>(2);
+            if (usedByOptions.Contains(ids[index])) uses.Add(FormCatalogErrors.UsedByOptions);
+            if (usedByRecords.Contains(ids[index])) uses.Add(FormCatalogErrors.UsedByRecords);
+            if (uses.Count > 0) return FormCatalogErrors.ItemInUse(index, uses);
+        }
+
         return Result.Success();
     }
 

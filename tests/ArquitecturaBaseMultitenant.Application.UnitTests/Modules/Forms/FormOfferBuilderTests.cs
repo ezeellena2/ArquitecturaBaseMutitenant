@@ -1,0 +1,459 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Phones;
+using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
+using ArquitecturaBaseMultitenant.Infrastructure.Time;
+using Microsoft.Extensions.Time.Testing;
+using CatalogFilters = ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogFilters;
+
+namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
+
+/// <summary>
+/// El armado de la oferta de una pregunta «De un catálogo» (E14, B4, §6b.2 y §10): lee una fila más que el tope (<c>201</c> en
+/// «elegir una», <c>21</c> en «elegir varias») sin traer todo el catálogo, reporta los cinco problemas de <see cref="FormOfferErrors"/>,
+/// aplica la presentación del catálogo o la propia de la pregunta, corta nombres largos con <see cref="FormOptionTitle"/> poniendo el
+/// nombre completo primero en el detalle y respeta «Sin incluir a quien lo recibe».
+/// </summary>
+public sealed class FormOfferBuilderTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly DateTime NowUtc = new(2026, 12, 3, 15, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task Manual_choice_and_multichoice_read_one_more_than_the_limit_and_report_too_many_options()
+    {
+        var choiceCatalogId = Guid.NewGuid();
+        var multiCatalogId = Guid.NewGuid();
+        var harness = new OfferTestHarness();
+        harness.AddManualCatalog(choiceCatalogId, "Repuestos", totalActive: 500);
+        harness.AddManualCatalog(multiCatalogId, "Fallas", totalActive: 100);
+
+        var choiceFieldId = Guid.NewGuid();
+        var multiFieldId = Guid.NewGuid();
+        var version = Version(
+            CatalogChoice(choiceFieldId, "Repuesto", choiceCatalogId, required: true),
+            CatalogMultiChoice(multiFieldId, "Fallas", multiCatalogId, min: 1, max: 5));
+
+        var result = await harness.Builder.BuildAsync(version, StructuredRecipient.Member(Guid.NewGuid()), "es-AR", Ct);
+
+        Assert.False(result.CanSend);
+        Assert.Equal(FormOfferErrors.TooManyOptions, result.FirstError());
+        Assert.Equal(
+            [(choiceFieldId, FormOfferErrors.TooManyOptionsCode), (multiFieldId, FormOfferErrors.TooManyOptionsCode)],
+            result.Problems.Select(problem => (problem.FieldId!.Value, problem.Code)));
+        Assert.Equal([(choiceFieldId, 500), (multiFieldId, 100)],
+            result.OptionCounts.Select(count => (count.FieldId, count.Count)));
+
+        // Lee exactamente 201 en «elegir una» y 21 en «elegir varias», nunca las 500 ni las 100 opciones.
+        Assert.Equal([(choiceCatalogId, 201), (multiCatalogId, 21)], harness.CatalogReader.BatchTakes);
+    }
+
+    [Fact]
+    public async Task Multi_choice_below_minimum_reports_too_few_options_with_min_selections()
+    {
+        var catalogId = Guid.NewGuid();
+        var harness = new OfferTestHarness();
+        harness.AddManualCatalog(catalogId, "Equipos", totalActive: 2);
+
+        var fieldId = Guid.NewGuid();
+        var version = Version(CatalogMultiChoice(fieldId, "Equipos revisados", catalogId, min: 3, max: 5));
+
+        var result = await harness.Builder.BuildAsync(version, StructuredRecipient.Member(Guid.NewGuid()), "es-AR", Ct);
+
+        var problem = Assert.Single(result.Problems);
+        Assert.Equal(fieldId, problem.FieldId);
+        Assert.Equal("Equipos revisados", problem.Label);
+        Assert.Equal(FormOfferErrors.TooFewOptionsCode, problem.Code);
+        Assert.Equal(3, problem.MinSelections);
+        Assert.Equal(FormOfferErrors.TooFewOptions, result.FirstError());
+        Assert.Equal(2, Assert.Single(result.OptionCounts).Count);
+    }
+
+    [Fact]
+    public async Task Empty_filtered_catalog_reports_no_options_when_required_and_succeeds_empty_when_optional()
+    {
+        var catalogId = Guid.NewGuid();
+        var harness = new OfferTestHarness();
+        harness.AddMembersCatalog(catalogId, "Supervisores", new CatalogFilters(
+            MembersCatalogSource.Version, [], ExcludeRecipient: false, null, null, null));
+
+        var requiredId = Guid.NewGuid();
+        var optionalId = Guid.NewGuid();
+        var optionalMultiId = Guid.NewGuid();
+        var version = Version(
+            CatalogChoice(requiredId, "Supervisor obligatorio", catalogId, required: true),
+            CatalogChoice(optionalId, "Supervisor opcional", catalogId, required: false),
+            CatalogMultiChoice(optionalMultiId, "Acompañantes opcionales", catalogId, min: 0, max: 3));
+
+        var result = await harness.Builder.BuildAsync(version, StructuredRecipient.Member(Guid.NewGuid()), "es-AR", Ct);
+
+        var problem = Assert.Single(result.Problems);
+        Assert.Equal(requiredId, problem.FieldId);
+        Assert.Equal(FormOfferErrors.NoOptionsCode, problem.Code);
+        Assert.Equal(FormOfferErrors.NoOptions, result.FirstError());
+        Assert.Empty(result.Offers[optionalId]);
+        Assert.Empty(result.Offers[optionalMultiId]);
+    }
+
+    [Fact]
+    public async Task Inactive_missing_or_unusable_catalogs_report_catalog_unavailable()
+    {
+        var inactiveId = Guid.NewGuid();
+        var emptyManualId = Guid.NewGuid();
+        var contactsNoChannelId = Guid.NewGuid();
+        var missingId = Guid.NewGuid();
+
+        var harness = new OfferTestHarness { ContactsChannelAvailable = false };
+        harness.AddManualCatalog(inactiveId, "Dado de baja", totalActive: 3, isActive: false);
+        harness.AddManualCatalog(emptyManualId, "Sin activas", totalActive: 0, isActive: true);
+        harness.AddContactsCatalog(contactsNoChannelId, "Clientes VIP", new CatalogFilters(
+            ContactsCatalogSource.Version, [], ExcludeRecipient: false, null, null, null));
+
+        var f1 = Guid.NewGuid();
+        var f2 = Guid.NewGuid();
+        var f3 = Guid.NewGuid();
+        var f4 = Guid.NewGuid();
+        var version = Version(
+            CatalogChoice(f1, "P1", inactiveId, required: false),
+            CatalogChoice(f2, "P2", emptyManualId, required: false),
+            CatalogChoice(f3, "P3", contactsNoChannelId, required: true),
+            CatalogChoice(f4, "P4", missingId, required: true));
+
+        var result = await harness.Builder.BuildAsync(version, StructuredRecipient.Member(Guid.NewGuid()), "es-AR", Ct);
+
+        Assert.Equal([f1, f2, f3, f4], result.Problems.Select(problem => problem.FieldId!.Value));
+        Assert.All(result.Problems, problem => Assert.Equal(FormOfferErrors.CatalogUnavailableCode, problem.Code));
+        Assert.Equal(FormOfferErrors.CatalogUnavailable, result.FirstError());
+    }
+
+    [Fact]
+    public async Task Invalid_option_presentation_in_catalog_or_question_reports_presentation_invalid()
+    {
+        var catalogA = Guid.NewGuid();
+        var catalogB = Guid.NewGuid();
+        var zoneField = new FormCatalogField(Guid.NewGuid(), "zona", "Zona", FormCatalogFieldType.Text, null, false, false, null, null, null, 0, true);
+
+        var harness = new OfferTestHarness();
+        // Catálogo A: la presentación del propio catálogo usa «zona», que está vacía en la opción activa -> TitleEmpty.
+        harness.AddManualCatalog(
+            catalogA,
+            "Proveedores A",
+            [new FormCatalogStoredItemRow(Guid.NewGuid(), "P1", "P1", "Acme", null, null, 0, true, "{}")],
+            fields: [zoneField],
+            presentation: new FormCatalogPresentation([FormCatalogPresentation.Field(zoneField.Id)], [FormCatalogPresentation.Text]));
+
+        // Catálogo B: presentación válida en el catálogo, pero la presentación propia de la pregunta supera 30 caracteres en el título.
+        harness.AddManualCatalog(
+            catalogB,
+            "Proveedores B",
+            [new FormCatalogStoredItemRow(Guid.NewGuid(), "CODIGO-LARGO", "CODIGO-LARGO", "Distribuidora del Sur Argentino", "Detalle", null, 0, true, "{}")]);
+
+        var qA = Guid.NewGuid();
+        var qB = Guid.NewGuid();
+        var version = Version(
+            CatalogChoice(qA, "Proveedor A", catalogA, required: true),
+            CatalogChoice(qB, "Proveedor B", catalogB, required: true,
+                presentation: new StructuredOptionPresentation([FormCatalogPresentation.Text, FormCatalogPresentation.Code], [])));
+
+        var result = await harness.Builder.BuildAsync(version, StructuredRecipient.Member(Guid.NewGuid()), "es-AR", Ct);
+
+        Assert.Equal([qA, qB], result.Problems.Select(problem => problem.FieldId!.Value));
+        Assert.All(result.Problems, problem => Assert.Equal(FormOfferErrors.PresentationInvalidCode, problem.Code));
+        Assert.Equal(FormOfferErrors.PresentationInvalid, result.FirstError());
+    }
+
+    [Fact]
+    public async Task Members_and_contacts_cut_long_names_with_form_option_title_and_exclude_recipient()
+    {
+        var membersCatalogId = Guid.NewGuid();
+        var contactsCatalogId = Guid.NewGuid();
+        var recipientUserId = Guid.NewGuid();
+        var recipientMemberId = Guid.NewGuid();
+        var otherMemberId = Guid.NewGuid();
+        var contact1Id = Guid.NewGuid();
+        var contact2Id = Guid.NewGuid();
+        const string longMemberName = "María de los Ángeles Fernández Ruiz";
+        const string longContactName = "Comercializadora Agropecuaria Pampeana S.A.";
+
+        var harness = new OfferTestHarness();
+        harness.MemberByUser[recipientUserId] = recipientMemberId;
+        harness.Members =
+        [
+            new MemberDirectoryRow(recipientMemberId, "Quien recibe", ["Ventas"]),
+            new MemberDirectoryRow(otherMemberId, longMemberName, ["Logística", "Norte"]),
+        ];
+        harness.Contacts =
+        [
+            new StructuredContact(contact1Id, longContactName, ["Mayorista"]),
+            new StructuredContact(contact2Id, "Ana Paz", []),
+        ];
+
+        harness.AddMembersCatalog(membersCatalogId, "Compañeros", new CatalogFilters(
+            MembersCatalogSource.Version, [], ExcludeRecipient: true, MembersCatalogSource.Company, null, null));
+        harness.AddContactsCatalog(contactsCatalogId, "Clientes", new CatalogFilters(
+            ContactsCatalogSource.Version, [], ExcludeRecipient: true, ContactsCatalogSource.Tags, null, null));
+
+        var qMembers = Guid.NewGuid();
+        var qContacts = Guid.NewGuid();
+        var version = Version(
+            CatalogChoice(qMembers, "Compañero", membersCatalogId, required: true),
+            CatalogMultiChoice(qContacts, "Clientes visitados", contactsCatalogId, min: 1, max: 5));
+
+        var forMember = await harness.Builder.BuildAsync(version, StructuredRecipient.Member(recipientUserId), "es-AR", Ct);
+        Assert.True(forMember.CanSend);
+
+        var offeredMember = Assert.Single(forMember.Offers[qMembers]);
+        Assert.Equal(new StructuredCatalogItemRef(membersCatalogId, otherMemberId), offeredMember.ItemRef);
+        Assert.Equal(30, offeredMember.Text.Length);
+        Assert.EndsWith(FormOptionTitle.Ellipsis, offeredMember.Text, StringComparison.Ordinal);
+        Assert.Equal(longMemberName + " · Logística, Norte", offeredMember.Detail);
+        Assert.Null(offeredMember.Code);
+        Assert.Null(offeredMember.Value);
+
+        var forContact = await harness.Builder.BuildAsync(version, StructuredRecipient.Contact(contact1Id), "es-AR", Ct);
+        Assert.True(forContact.CanSend);
+        var offeredContact = Assert.Single(forContact.Offers[qContacts]);
+        Assert.Equal(new StructuredCatalogItemRef(contactsCatalogId, contact2Id), offeredContact.ItemRef);
+        Assert.Equal("Ana Paz", offeredContact.Text);
+        Assert.Null(offeredContact.Detail);
+    }
+
+    [Fact]
+    public async Task Manual_offer_requests_only_referenced_field_keys_and_seals_code_and_typed_value()
+    {
+        var catalogId = Guid.NewGuid();
+        var usedField = new FormCatalogField(Guid.NewGuid(), "marca", "Marca", FormCatalogFieldType.Text, null, false, false, null, null, null, 0, true);
+        var unusedField = new FormCatalogField(Guid.NewGuid(), "interno", "Interno", FormCatalogFieldType.Text, null, false, false, null, null, null, 1, true);
+        var itemId = Guid.NewGuid();
+
+        var harness = new OfferTestHarness();
+        harness.AddManualCatalog(
+            catalogId,
+            "Insumos",
+            [
+                new FormCatalogStoredItemRow(
+                    itemId,
+                    "INS-01",
+                    "INS-01",
+                    "Fertilizante",
+                    "Bolsa 50 kg",
+                    "1250.5",
+                    0,
+                    true,
+                    JsonSerializer.Serialize(new Dictionary<string, string> { ["marca"] = "AgroSur", ["interno"] = "Secreto" })),
+            ],
+            valueType: FormCatalogValueType.DecimalNumber,
+            fields: [usedField, unusedField]);
+
+        var fieldId = Guid.NewGuid();
+        var version = Version(CatalogChoice(
+            fieldId,
+            "Insumo",
+            catalogId,
+            required: true,
+            presentation: new StructuredOptionPresentation(
+                [FormCatalogPresentation.Text],
+                [FormCatalogPresentation.Field(usedField.Id), FormCatalogPresentation.Value])));
+
+        var result = await harness.Builder.BuildAsync(version, StructuredRecipient.Member(Guid.NewGuid()), "es-AR", Ct);
+
+        Assert.True(result.CanSend);
+        var option = Assert.Single(result.Offers[fieldId]);
+        Assert.Equal(new StructuredCatalogItemRef(catalogId, itemId), option.ItemRef);
+        Assert.Equal("Fertilizante", option.Text);
+        Assert.Equal("AgroSur · 1.250,5", option.Detail);
+        Assert.Equal("INS-01", option.Code);
+        Assert.Equal("1250.5", option.Value);
+        Assert.Equal(["marca"], Assert.Single(harness.CatalogReader.RequestedFieldKeys));
+    }
+
+    private static StructuredFormVersion Version(params StructuredFormQuestion[] questions) =>
+        new(Guid.NewGuid(), Guid.NewGuid(), 1, "VIS", "Visita", StructuredFormAudience.Both, "Enviar", questions, [], new string('a', 64));
+
+    private static StructuredFormQuestion CatalogChoice(Guid fieldId, string label, Guid catalogId, bool required,
+        StructuredOptionPresentation? presentation = null) =>
+        new(fieldId, StructuredQuestionType.Choice, label, null, required, null, null, null, null, catalogId, presentation, []);
+
+    private static StructuredFormQuestion CatalogMultiChoice(Guid fieldId, string label, Guid catalogId, int min, int max,
+        StructuredOptionPresentation? presentation = null) =>
+        new(fieldId, StructuredQuestionType.MultiChoice, label, null, min > 0, null, null, min, max, catalogId, presentation, []);
+
+    private sealed class OfferTestHarness
+    {
+        public FakeCatalogReader CatalogReader { get; } = new();
+        public Dictionary<Guid, Guid> MemberByUser { get; } = [];
+        public List<MemberDirectoryRow> Members { get; set; } = [];
+        public List<StructuredContact> Contacts { get; set; } = [];
+        public bool ContactsChannelAvailable { get; set; } = true;
+
+        public FormOfferBuilder Builder
+        {
+            get
+            {
+                var referenceCatalog = new JsonReferenceDataCatalog();
+                var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc));
+                var formatter = new DisplayFormatter(referenceCatalog, referenceCatalog, referenceCatalog, referenceCatalog,
+                    referenceCatalog, new LibPhoneNumberDisplayFormatter(), new TimeZoneService(clock), clock);
+                var values = new FormCatalogFieldValuePolicy(formatter);
+                var presentations = new FormCatalogPresentationBuilder(CatalogReader, values);
+                var directory = new FakeMemberDirectory(this);
+                var contactSource = new FakeContactSource(this);
+                var filtersPolicy = new FormCatalogFiltersPolicy(directory, contactSource, new NoPermissions(), new NoCurrentUser());
+                return new FormOfferBuilder(CatalogReader, presentations, filtersPolicy, values, directory, contactSource);
+            }
+        }
+
+        public void AddManualCatalog(Guid id, string name, int totalActive, bool isActive = true)
+        {
+            var items = Enumerable.Range(0, totalActive)
+                .Select(i => new FormCatalogStoredItemRow(Guid.NewGuid(), $"C{i + 1}", $"C{i + 1}", $"Opción {i + 1}", null, null, i, true, "{}"))
+                .ToArray();
+            AddManualCatalog(id, name, items, isActive: isActive);
+        }
+
+        public void AddManualCatalog(Guid id, string name, FormCatalogStoredItemRow[] items,
+            FormCatalogValueType valueType = FormCatalogValueType.Text, bool isActive = true,
+            FormCatalogField[]? fields = null, FormCatalogPresentation? presentation = null)
+        {
+            var activeCount = items.Count(item => item.IsActive);
+            CatalogReader.Catalogs[id] = new FormCatalogStoredRow(id, name, null, FormCatalogSource.Manual, valueType, null,
+                isActive, items.Length, activeCount, NowUtc, null, 1);
+            CatalogReader.Items[id] = [.. items];
+            CatalogReader.Presentations[id] = new FormCatalogPresentationRow(
+                FormCatalogField.ToJson(fields ?? []),
+                (presentation ?? FormCatalogPresentation.Default).ToJson());
+        }
+
+        public void AddMembersCatalog(Guid id, string name, CatalogFilters filters, bool isActive = true) =>
+            CatalogReader.Catalogs[id] = new FormCatalogStoredRow(id, name, null, FormCatalogSource.Members, FormCatalogValueType.Text,
+                filters, isActive, 0, 0, NowUtc, null, 1);
+
+        public void AddContactsCatalog(Guid id, string name, CatalogFilters filters, bool isActive = true) =>
+            CatalogReader.Catalogs[id] = new FormCatalogStoredRow(id, name, null, FormCatalogSource.Contacts, FormCatalogValueType.Text,
+                filters, isActive, 0, 0, NowUtc, null, 1);
+    }
+
+    private sealed class FakeCatalogReader : IFormCatalogReader
+    {
+        public Dictionary<Guid, FormCatalogStoredRow> Catalogs { get; } = [];
+        public Dictionary<Guid, List<FormCatalogStoredItemRow>> Items { get; } = [];
+        public Dictionary<Guid, FormCatalogPresentationRow> Presentations { get; } = [];
+        public List<(Guid CatalogId, int Take)> BatchTakes { get; } = [];
+        public List<string[]> RequestedFieldKeys { get; } = [];
+
+        public Task<FormCatalogStoredRow?> FindAsync(Guid catalogId, CancellationToken ct) =>
+            Task.FromResult(Catalogs.GetValueOrDefault(catalogId));
+
+        public Task<FormCatalogPresentationRow?> FindPresentationAsync(Guid catalogId, CancellationToken ct) =>
+            Task.FromResult(Presentations.GetValueOrDefault(catalogId));
+
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId,
+            IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct)
+        {
+            BatchTakes.Add((catalogId, take));
+            string[] keys = [.. fieldKeys];
+            RequestedFieldKeys.Add(keys);
+            var keySet = keys.ToHashSet(StringComparer.Ordinal);
+            var list = Items.GetValueOrDefault(catalogId) ?? [];
+            return Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. list
+                .Where(item => item.IsActive && (afterPosition is null || item.Position > afterPosition))
+                .OrderBy(item => item.Position).Take(take)
+                .Select(item => keySet.Count == 0
+                    ? item with { FieldValuesJson = "{}" }
+                    : item with
+                    {
+                        FieldValuesJson = JsonSerializer.Serialize(FormCatalogItem.FieldValuesFromJson(item.FieldValuesJson)
+                            .Where(entry => keySet.Contains(entry.Key))
+                            .ToDictionary(entry => entry.Key, entry => entry.Value)),
+                    })]);
+        }
+
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<FormCatalogOptionRow>>([]);
+        public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormCatalogFilterCountsResponse> CountFiltersAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormCatalogFieldsRow?> FindFieldsAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogFieldSourceRow>> ListFieldSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<FormCatalogItemRow>> ListItemsAsync(Guid catalogId, ListFormCatalogItemsRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByTextsAsync(Guid catalogId, IReadOnlyCollection<string> normalizedTexts, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogItemCandidateRow>> ListItemCandidatesAsync(Guid catalogId, IReadOnlyCollection<string> searches, int perSearch, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeMemberDirectory(OfferTestHarness harness) : IMemberDirectoryReader
+    {
+        public Task<MemberDirectoryResponse> ListAsync(MemberDirectoryQuery query, CancellationToken ct)
+        {
+            var excludedMember = query.ExcludedMemberId
+                ?? (query.ExcludedUserId is { } userId && harness.MemberByUser.TryGetValue(userId, out var mapped) ? mapped : null);
+            var filtered = harness.Members
+                .Where(row => excludedMember is null || row.MemberId != excludedMember)
+                .ToList();
+            var exceeds = filtered.Count > query.Limit;
+            return Task.FromResult(new MemberDirectoryResponse([.. filtered.Take(query.Limit)], filtered.Count, exceeds));
+        }
+
+        public Task<IReadOnlyList<MemberDirectoryNameRow>> ListRolesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<MemberDirectoryNameRow>>([]);
+        public Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<MemberDirectoryNameRow>>([]);
+        public Task<MemberDirectorySampleRow?> FindSampleAsync(Guid memberId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<MemberDirectorySampleRow>> ListSamplesAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<MemberDirectoryNameRow>> ListRolesAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<MemberDirectoryNameRow>> ListCompaniesAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class FakeContactSource(OfferTestHarness harness) : IStructuredContactSource
+    {
+        public Task<bool> IsAvailableAsync(CancellationToken ct) => Task.FromResult(harness.ContactsChannelAvailable);
+        public Task<bool> IsRestrictedForCurrentUserAsync(CancellationToken ct) => Task.FromResult(false);
+
+        public Task<StructuredContactPage> ListAsync(StructuredContactQuery query, CancellationToken ct)
+        {
+            var filtered = harness.Contacts
+                .Where(contact => query.ExcludedContactId is null || contact.Id != query.ExcludedContactId)
+                .ToList();
+            var exceeds = filtered.Count > query.Limit;
+            return Task.FromResult(new StructuredContactPage([.. filtered.Take(query.Limit)], filtered.Count, exceeds));
+        }
+
+        public Task<StructuredContact?> FindAsync(Guid contactId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<StructuredContact>> ListPageAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class NoPermissions : IPermissionService
+    {
+        public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetPermissionsByCompanyAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<ArquitecturaBaseMultitenant.Application.Models.Roles.BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasCompanyPermissionAsync(ArquitecturaBaseMultitenant.Application.Models.Roles.BusinessPermissions granted, Guid companyId, string permission, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasCompanyRequirementAsync(Guid userId, Guid companyId, string permission, string? organizationPermission, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class NoCurrentUser : ICurrentUser
+    {
+        public Guid? UserId => null;
+        public Domain.Users.Access? Access => null;
+    }
+}

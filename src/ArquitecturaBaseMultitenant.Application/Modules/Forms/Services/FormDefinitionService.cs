@@ -112,7 +112,10 @@ internal sealed partial class FormDefinitionService(
 
     private async Task<Result<FormDefinition>> CreateCoreAsync(CreateFormRequest request, CancellationToken ct)
     {
+        await draftEditor.LockCatalogsAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
+        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, ct);
+        if (catalogsCheck.IsFailure) return catalogsCheck.Error;
         var prefix = await prefixResolver.ResolveForCreateAsync(request.Name, request.Prefix, ct);
         if (prefix.IsFailure) return prefix.Error;
         return draftEditor.Create(request, prefix.Value);
@@ -121,6 +124,7 @@ internal sealed partial class FormDefinitionService(
     private async Task<Result<(FormDefinition Definition, FormDraft Draft)>> UpdateDraftCoreAsync(
         UpdateFormDraftRequest request, CancellationToken ct)
     {
+        await draftEditor.LockCatalogsAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
         var definition = await repository.GetByIdAsync(request.FormId, request.Version!.Value, ct);
         if (definition is null) return FormDefinitionErrors.NotFound;
@@ -129,11 +133,14 @@ internal sealed partial class FormDefinitionService(
 
         var state = await repository.GetStateAsync(request.FormId, ct);
         var isPrefixLocked = state?.IsPrefixLocked == true;
+        var publishedFieldIds = await reader.ListPublishedFieldIdsAsync(request.FormId, ct);
 
         var prefixCheck = await prefixResolver.ValidateChangeAsync(definition, request.Prefix, isPrefixLocked, ct);
         if (prefixCheck.IsFailure) return prefixCheck.Error;
 
-        var publishedFieldIds = await reader.ListPublishedFieldIdsAsync(request.FormId, ct);
+        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, ct);
+        if (catalogsCheck.IsFailure) return catalogsCheck.Error;
+
         var saved = draftEditor.Save(definition, request, isPrefixLocked, publishedFieldIds);
         if (saved.IsFailure) return saved.Error;
 

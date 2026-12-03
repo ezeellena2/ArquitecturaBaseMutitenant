@@ -10,7 +10,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
@@ -143,8 +142,15 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult ListUsedBy([FromRoute] Guid id, [FromQuery] FormCatalogUsedByHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListUsedBy([FromRoute] Guid id, [FromQuery] FormCatalogUsedByHttpQuery query,
+        CancellationToken cancellationToken) =>
+        (await catalogs.ListUsedByAsync(id, new CatalogUsedByRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+            Search = query.Search,
+            Sort = query.Sort,
+        }, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/imports/previews")]
     [FormCatalogFileSlot(FormWorkLeaseKind.Preview)]

@@ -517,12 +517,28 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             Assert.NotEmpty(await template.Content.ReadAsByteArrayAsync(Ct));
         }
 
-        await RecordFormDefinitionExamplesAsync(tenantId);
+        await RecordFormDefinitionExamplesAsync(
+            tenantId,
+            suppliersId,
+            supplierVersion,
+            cuit,
+            supplierFields[0].GetProperty("key").GetString()!,
+            plazo,
+            supplierFields[1].GetProperty("key").GetString()!,
+            zona);
 
         _recorder.Publish();
     }
 
-    private async Task RecordFormDefinitionExamplesAsync(Guid tenantId)
+    private async Task RecordFormDefinitionExamplesAsync(
+        Guid tenantId,
+        Guid suppliersId,
+        uint supplierVersion,
+        Guid cuitFieldId,
+        string cuitKey,
+        Guid plazoFieldId,
+        string plazoKey,
+        Guid zonaFieldId)
     {
         const string FormsRoot = FormsTestData.Forms;
         const string FormWithId = FormsRoot + "/{id}";
@@ -590,6 +606,12 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             audience = "Customers",
             questions = new object[] { new { fieldId = Guid.NewGuid(), type = "ShortText", label = "Notas", required = false } },
         }, idempotent: true);
+        await PostAsync("Alta de formulario con catálogo no disponible", FormsRoot, FormsRoot, new
+        {
+            name = "Pedido",
+            audience = "Customers",
+            questions = new object[] { new { type = "Choice", label = "Proveedor", required = true, catalogId = Guid.NewGuid() } },
+        }, idempotent: true);
         await PostAsync("Alta de formulario con más de 40 preguntas", FormsRoot, FormsRoot,
             new { name = "Largo", audience = "Employees", questions = fortyOneQuestions }, idempotent: true);
         await PostAsync("Alta de formulario con más de 20 opciones en elegir varias", FormsRoot, FormsRoot, new
@@ -635,11 +657,40 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
                         new { label = "Luz" },
                     },
                 },
+                new
+                {
+                    type = "Choice",
+                    label = "Proveedor",
+                    required = false,
+                    catalogId = suppliersId,
+                    presentation = new
+                    {
+                        title = new[] { "text" },
+                        description = new[] { "field:" + zonaFieldId.ToString("D") },
+                    },
+                },
             },
             titles = new object[] { new { titleId = t0Id, text = "Resultado de la visita", start = 2 } },
             version = formVersion,
         });
         var nextVersion = updatedDraft.GetProperty("version").GetUInt32();
+
+        await GetAsync("Detalle de catálogo usado por un formulario", WithId, $"{Root}/{suppliersId}");
+        await GetAsync("Formularios que usan el catálogo", WithId + "/used-by", $"{Root}/{suppliersId}/used-by");
+        await GetAsync("Formularios que usan el catálogo con orden inválido", WithId + "/used-by", $"{Root}/{suppliersId}/used-by?sort=status");
+        await GetAsync("Formularios que usan un catálogo que no está", WithId + "/used-by", $"{Root}/{Guid.NewGuid()}/used-by");
+        await PutAsync("Guardar quitando un campo que usa un formulario", suppliersId, new
+        {
+            name = "Proveedores",
+            isActive = true,
+            version = supplierVersion,
+            fields = new object[]
+            {
+                new { id = cuitFieldId, key = cuitKey, name = "CUIT", type = "Text", required = true, unique = true },
+                new { id = plazoFieldId, key = plazoKey, name = "Plazo de pago", type = "WholeNumber", required = false, unique = false },
+            },
+            presentation = new { title = new[] { "text" }, description = new[] { "detail" } },
+        });
 
         await PutDraftAsync("Guardar borrador con datos inválidos", formId, FormDraftPath,
             new { name = "", prefix = "VIS", audience = "Both", questions = Array.Empty<object>(), version = nextVersion });
@@ -657,6 +708,14 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             prefix = "VIS",
             audience = "Both",
             questions = new object[] { new { fieldId = Guid.NewGuid(), type = "ShortText", label = "Otra", required = false } },
+            version = nextVersion,
+        });
+        await PutDraftAsync("Guardar borrador con catálogo no disponible", formId, FormDraftPath, new
+        {
+            name = "Visita",
+            prefix = "VIS",
+            audience = "Both",
+            questions = new object[] { new { type = "Choice", label = "Proveedor", required = true, catalogId = Guid.NewGuid() } },
             version = nextVersion,
         });
         await PutDraftAsync("Guardar borrador con más de 40 preguntas", formId, FormDraftPath,

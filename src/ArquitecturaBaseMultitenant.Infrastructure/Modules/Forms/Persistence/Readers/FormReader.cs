@@ -20,6 +20,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         ["updatedAtUtc"] = form => form.UpdatedAtUtc,
     };
 
+    private static readonly SortMap<FormDefinition> UsedBySort = new()
+    {
+        ["name"] = form => form.Name,
+    };
+
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
 
     public async Task<PagedResult<FormSummaryResponse>> ListAsync(ListFormsRequest request, CancellationToken ct)
@@ -189,6 +194,164 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         return ids.ToHashSet();
     }
 
+    public async Task<IReadOnlyDictionary<Guid, int>> CountUsingCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(catalogIds);
+        if (catalogIds.Count == 0) return new Dictionary<Guid, int>();
+        var tenantId = tenantContext.RequiredTenantId;
+        string[] wanted = [.. catalogIds.Distinct().Select(id => id.ToString("D"))];
+        var rows = await context.Database.SqlQuery<CatalogUsageCountProjection>($"""
+            SELECT used.catalog_id::uuid AS "CatalogId", count(DISTINCT used.form_id)::int AS "Count"
+            FROM (
+                SELECT lower(btrim(q ->> 'catalogId')) AS catalog_id, d."Id" AS form_id
+                FROM tenant."FormDefinitions" AS d
+                CROSS JOIN LATERAL jsonb_array_elements(
+                    CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
+                        THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END
+                ) AS q
+                WHERE d."TenantId" = {tenantId} AND lower(btrim(q ->> 'catalogId')) = ANY({wanted}::text[])
+                UNION
+                SELECT lower(btrim(q ->> 'catalogId')) AS catalog_id, d."Id" AS form_id
+                FROM tenant."FormDefinitions" AS d
+                INNER JOIN tenant."FormDefinitionStates" AS s
+                    ON s."TenantId" = d."TenantId" AND s."DefinitionId" = d."Id"
+                INNER JOIN tenant."FormVersions" AS v
+                    ON v."TenantId" = s."TenantId" AND v."Id" = s."ActiveVersionId"
+                CROSS JOIN LATERAL jsonb_array_elements(
+                    CASE WHEN jsonb_typeof(v."Questions") = 'array'
+                        THEN v."Questions" ELSE '[]'::jsonb END
+                ) AS q
+                WHERE d."TenantId" = {tenantId} AND lower(btrim(q ->> 'catalogId')) = ANY({wanted}::text[])
+            ) AS used
+            GROUP BY used.catalog_id
+            """).ToListAsync(ct);
+
+        return rows.ToDictionary(row => row.CatalogId, row => row.Count);
+    }
+
+    public Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var tenantId = tenantContext.RequiredTenantId;
+        var usedFormIds = FormsUsingCatalog(tenantId, catalogId);
+        return context.Set<FormDefinition>().AsNoTracking()
+            .Where(form => form.TenantId == tenantId && usedFormIds.Contains(form.Id))
+            .ApplySearch(request.Search, form => form.Name)
+            .ApplySort(SortDescriptor.Parse(request.Sort), UsedBySort, DefaultSort, form => form.Id)
+            .Select(form => new FormCatalogUsedByRow(form.Id, form.Name))
+            .ToPagedResultAsync(request, ct);
+    }
+
+    public async Task<IReadOnlyList<FormCatalogFieldUsageRow>> ListCatalogFieldUsagesAsync(Guid catalogId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var usedFormIds = FormsUsingCatalog(tenantId, catalogId);
+        var forms = await (from form in context.Set<FormDefinition>().AsNoTracking()
+                           where form.TenantId == tenantId && usedFormIds.Contains(form.Id)
+                           join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                               on form.Id equals state.DefinitionId into stateGroup
+                           from state in stateGroup.DefaultIfEmpty()
+                           join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                               on state.ActiveVersionId equals version.Id into versionGroup
+                           from version in versionGroup.DefaultIfEmpty()
+                           orderby form.Name, form.Id
+                           select new
+                           {
+                               form.Id,
+                               form.Name,
+                               form.Draft,
+                               ActiveQuestionsJson = version != null ? version.QuestionsJson : null,
+                           }).ToListAsync(ct);
+
+        var usages = new List<FormCatalogFieldUsageRow>();
+        var seen = new HashSet<(Guid CatalogFieldId, Guid FormId, Guid QuestionFieldId)>();
+        foreach (var form in forms)
+        {
+            AppendFieldUsages(catalogId, form.Id, form.Name, FormDraft.FromJson(form.Draft).Questions,
+                FormCatalogFieldUsageVersion.Draft, seen, usages);
+            if (form.ActiveQuestionsJson is not null)
+            {
+                AppendFieldUsages(catalogId, form.Id, form.Name, FormDraft.QuestionsFromJson(form.ActiveQuestionsJson),
+                    FormCatalogFieldUsageVersion.Active, seen, usages);
+            }
+        }
+
+        return usages;
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId,
+        IReadOnlyCollection<Guid> itemIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        if (itemIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        Guid[] wanted = [.. itemIds.Distinct()];
+        return await context.Database.SqlQuery<Guid>($"""
+            SELECT probe.item_id AS "Value"
+            FROM unnest({wanted}) AS probe(item_id)
+            WHERE EXISTS (
+                SELECT 1 FROM tenant."FormRecordValues" AS v
+                WHERE v."TenantId" = {tenantId} AND v."CatalogId" = {catalogId} AND v."ChoiceId" = probe.item_id
+            )
+            """).ToListAsync(ct);
+    }
+
+    private IQueryable<Guid> FormsUsingCatalog(Guid tenantId, Guid catalogId)
+    {
+        var catalogText = catalogId.ToString("D");
+        return context.Database.SqlQuery<Guid>($"""
+            SELECT d."Id" AS "Value"
+            FROM tenant."FormDefinitions" AS d
+            WHERE d."TenantId" = {tenantId}
+              AND EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements(
+                      CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
+                          THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END
+                  ) AS q
+                  WHERE lower(btrim(q ->> 'catalogId')) = {catalogText}
+              )
+            UNION
+            SELECT d."Id" AS "Value"
+            FROM tenant."FormDefinitions" AS d
+            INNER JOIN tenant."FormDefinitionStates" AS s
+                ON s."TenantId" = d."TenantId" AND s."DefinitionId" = d."Id"
+            INNER JOIN tenant."FormVersions" AS v
+                ON v."TenantId" = s."TenantId" AND v."Id" = s."ActiveVersionId"
+            WHERE d."TenantId" = {tenantId}
+              AND EXISTS (
+                  SELECT 1
+                  FROM jsonb_array_elements(
+                      CASE WHEN jsonb_typeof(v."Questions") = 'array'
+                          THEN v."Questions" ELSE '[]'::jsonb END
+                  ) AS q
+                  WHERE lower(btrim(q ->> 'catalogId')) = {catalogText}
+              )
+            """);
+    }
+
+    private static void AppendFieldUsages(Guid catalogId, Guid formId, string formName,
+        IReadOnlyList<FormDraftQuestion> questions, FormCatalogFieldUsageVersion version,
+        HashSet<(Guid CatalogFieldId, Guid FormId, Guid QuestionFieldId)> seen, List<FormCatalogFieldUsageRow> usages)
+    {
+        foreach (var question in questions)
+        {
+            if (question.CatalogId != catalogId || question.Presentation is not { } presentation) continue;
+            var fieldIds = presentation.Title.Concat(presentation.Description)
+                .Select(FormCatalogPresentation.FieldIdOf)
+                .OfType<Guid>()
+                .Distinct();
+            foreach (var catalogFieldId in fieldIds)
+            {
+                if (seen.Add((catalogFieldId, formId, question.FieldId)))
+                {
+                    usages.Add(new FormCatalogFieldUsageRow(catalogFieldId,
+                        new FormCatalogFieldUsage(formId, formName, question.FieldId, question.Label, version)));
+                }
+            }
+        }
+    }
+
     private IQueryable<QuestionCountProjection> QuestionCounts(Guid tenantId) =>
         context.Database.SqlQuery<QuestionCountProjection>($"""
             SELECT
@@ -268,5 +431,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         public Guid DefinitionId { get; init; }
         public string State { get; init; } = string.Empty;
         public int VersionNumber { get; init; }
+    }
+
+    private sealed class CatalogUsageCountProjection
+    {
+        public Guid CatalogId { get; init; }
+        public int Count { get; init; }
     }
 }
