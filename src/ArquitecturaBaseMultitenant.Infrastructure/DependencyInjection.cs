@@ -87,9 +87,7 @@ public static class DependencyInjection
         services.AddMessaging(configuration, environment);
         services.AddEmail(configuration, environment);
         services.AddBackgroundJobs();
-        // Sin un módulo de mensajería no hay contactos; el que los da se registra después y la reemplaza (C12 de la E12).
-        services.TryAddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredContactSource,
-            StructuredData.DisabledStructuredContactSource>();
+        services.AddStructuredData();
 
         // El exportador construye el host sin PostgreSQL; solo allí usa el JSON que alimenta el seed.
         if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider")
@@ -120,6 +118,28 @@ public static class DependencyInjection
                 services.AddHostedService<InvitationRetentionWorker>();
             }
         }
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registra con <c>TryAdd</c> las versiones apagadas de los puertos neutrales de datos estructurados (E12 y E14, §7); cada módulo
+    /// opcional reemplaza después los suyos.
+    /// </summary>
+    public static IServiceCollection AddStructuredData(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredContactSource,
+            StructuredData.DisabledStructuredContactSource>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredFormSource,
+            StructuredData.DisabledStructuredFormSource>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredFormChannel,
+            StructuredData.DisabledStructuredFormChannel>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink,
+            StructuredData.DisabledStructuredRecordSink>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource,
+            StructuredData.DisabledStructuredRecordSource>();
 
         return services;
     }
