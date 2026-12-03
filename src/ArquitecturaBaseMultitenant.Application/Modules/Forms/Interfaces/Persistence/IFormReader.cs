@@ -29,4 +29,16 @@ public interface IFormReader
 
     /// <summary>De <paramref name="itemIds"/>, las opciones de <paramref name="catalogId"/> que eligió alguna respuesta guardada (E14, 129).</summary>
     Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
+
+    /// <summary>Existe la definición de formulario en la organización activa (E14, B5).</summary>
+    Task<bool> ExistsAsync(Guid formId, CancellationToken ct);
+
+    /// <summary>Contexto de solo lectura para <c>publication-checks</c> (E14, §6.3 y B5).</summary>
+    Task<FormPublicationCheckContextRow?> FindPublicationCheckContextAsync(Guid formId, CancellationToken ct);
+
+    /// <summary>Detalle persistido de una publicación puntual del formulario (E14, B5).</summary>
+    Task<FormStoredPublicationRow?> FindPublicationAsync(Guid formId, Guid publicationId, CancellationToken ct);
+
+    /// <summary>Las publicaciones fallidas más recientes de la organización activa para la campana (E14, B5).</summary>
+    Task<IReadOnlyList<FormFailedPublicationRow>> ListFailedPublicationsAsync(int limit, CancellationToken ct);
 }

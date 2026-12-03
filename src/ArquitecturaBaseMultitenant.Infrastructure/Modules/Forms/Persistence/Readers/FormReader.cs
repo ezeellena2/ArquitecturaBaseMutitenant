@@ -108,24 +108,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     public async Task<FormStoredDetailRow?> FindAsync(Guid formId, CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
-        var row = await (from form in context.Set<FormDefinition>().AsNoTracking()
-                         where form.TenantId == tenantId && form.Id == formId
-                         join state in context.Set<FormDefinitionState>().AsNoTracking().Where(item => item.TenantId == tenantId)
-                             on form.Id equals state.DefinitionId into stateGroup
-                         from state in stateGroup.DefaultIfEmpty()
-                         select new
-                         {
-                             form.Id,
-                             form.Name,
-                             form.Prefix,
-                             form.Audience,
-                             form.Draft,
-                             ModifiedAtUtc = form.ModifiedAtUtc ?? form.CreatedAtUtc,
-                             ModifiedBy = form.ModifiedBy ?? form.CreatedBy,
-                             form.Version,
-                             PrefixLocked = state != null && state.PrefixLockedAtUtc != null,
-                             ActiveVersionId = state != null ? state.ActiveVersionId : null,
-                         }).SingleOrDefaultAsync(ct);
+        var row = await FindHeaderAndStateAsync(tenantId, formId, ct);
         if (row is null) return null;
 
         FormStoredActiveVersionRow? activeVersion = null;
@@ -135,19 +118,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             activeVersion = versions.GetValueOrDefault(activeVersionId);
         }
 
-        var latestPublication = await (from publication in context.Set<FormPublication>().AsNoTracking()
-                                       where publication.TenantId == tenantId && publication.DefinitionId == formId
-                                       join version in context.Set<FormVersion>().AsNoTracking().Where(item => item.TenantId == tenantId)
-                                           on publication.VersionId equals version.Id
-                                       orderby publication.RequestedAtUtc descending, publication.Id descending
-                                       select new FormStoredPublicationRow(
-                                           publication.Id,
-                                           publication.State,
-                                           version.Number,
-                                           publication.FlowName,
-                                           publication.ErrorCode,
-                                           publication.Issues,
-                                           publication.RequestedByUserId)).FirstOrDefaultAsync(ct);
+        var latestPublication = await QueryPublications(tenantId, formId, publicationId: null).FirstOrDefaultAsync(ct);
 
         return new FormStoredDetailRow(
             row.Id,
@@ -296,6 +267,74 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             """).ToListAsync(ct);
     }
 
+    public Task<bool> ExistsAsync(Guid formId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Set<FormDefinition>().AsNoTracking()
+            .AnyAsync(form => form.TenantId == tenantId && form.Id == formId, ct);
+    }
+
+    public async Task<FormPublicationCheckContextRow?> FindPublicationCheckContextAsync(Guid formId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var row = await FindHeaderAndStateAsync(tenantId, formId, ct);
+        if (row is null) return null;
+
+        var lastVersionNumber = await context.Set<FormVersion>().AsNoTracking()
+            .Where(version => version.TenantId == tenantId && version.DefinitionId == formId)
+            .Select(version => (int?)version.Number)
+            .MaxAsync(ct) ?? 0;
+
+        var openPublicationId = await context.Set<FormPublication>().AsNoTracking()
+            .Where(publication => publication.TenantId == tenantId && publication.DefinitionId == formId
+                && publication.State != FormPublicationState.Published && publication.State != FormPublicationState.Failed)
+            .Select(publication => (Guid?)publication.Id)
+            .SingleOrDefaultAsync(ct);
+
+        FormStoredVersionSnapshotRow? activeVersion = null;
+        if (row.ActiveVersionId is { } activeId)
+        {
+            activeVersion = await context.Set<FormVersion>().AsNoTracking()
+                .Where(version => version.TenantId == tenantId && version.Id == activeId)
+                .Select(version => new FormStoredVersionSnapshotRow(
+                    version.Id,
+                    version.Number,
+                    version.QuestionsJson,
+                    version.TitlesJson,
+                    version.ContentHash))
+                .SingleOrDefaultAsync(ct);
+        }
+
+        return new FormPublicationCheckContextRow(row.Id, row.Name, row.Prefix, row.Draft, lastVersionNumber, openPublicationId, activeVersion);
+    }
+
+    public Task<FormStoredPublicationRow?> FindPublicationAsync(Guid formId, Guid publicationId, CancellationToken ct) =>
+        QueryPublications(tenantContext.RequiredTenantId, formId, publicationId).SingleOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<FormFailedPublicationRow>> ListFailedPublicationsAsync(int limit, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        var tenantId = tenantContext.RequiredTenantId;
+        var rows = await (from publication in context.Set<FormPublication>().AsNoTracking()
+                          where publication.TenantId == tenantId && publication.State == FormPublicationState.Failed
+                          join form in context.Set<FormDefinition>().AsNoTracking().Where(item => item.TenantId == tenantId)
+                              on publication.DefinitionId equals form.Id
+                          join version in context.Set<FormVersion>().AsNoTracking().Where(item => item.TenantId == tenantId)
+                              on publication.VersionId equals version.Id
+                          let failedAtUtc = publication.CompletedAtUtc ?? publication.RequestedAtUtc
+                          orderby failedAtUtc descending, publication.Id descending
+                          select new
+                          {
+                              publication.Id,
+                              FormId = form.Id,
+                              FormName = form.Name,
+                              VersionNumber = version.Number,
+                              FailedAtUtc = failedAtUtc,
+                          }).Take(limit).ToListAsync(ct);
+
+        return [.. rows.Select(row => new FormFailedPublicationRow(row.Id, row.FormId, row.FormName, row.VersionNumber, AsUtc(row.FailedAtUtc)))];
+    }
+
     private IQueryable<Guid> FormsUsingCatalog(Guid tenantId, Guid catalogId)
     {
         var catalogText = catalogId.ToString("D");
@@ -406,7 +445,44 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             row => new FormSummaryPublicationResponse(Enum.Parse<FormPublicationState>(row.State), row.VersionNumber));
     }
 
+    private Task<FormHeaderAndStateProjection?> FindHeaderAndStateAsync(Guid tenantId, Guid formId, CancellationToken ct) =>
+        (from form in context.Set<FormDefinition>().AsNoTracking()
+         where form.TenantId == tenantId && form.Id == formId
+         join state in context.Set<FormDefinitionState>().AsNoTracking().Where(item => item.TenantId == tenantId)
+             on form.Id equals state.DefinitionId into stateGroup
+         from state in stateGroup.DefaultIfEmpty()
+         select new FormHeaderAndStateProjection(
+             form.Id,
+             form.Name,
+             form.Prefix,
+             form.Audience,
+             form.Draft,
+             form.ModifiedAtUtc ?? form.CreatedAtUtc,
+             form.ModifiedBy ?? form.CreatedBy,
+             form.Version,
+             state != null && state.PrefixLockedAtUtc != null,
+             state != null ? state.ActiveVersionId : null)).SingleOrDefaultAsync(ct);
+
+    private IQueryable<FormStoredPublicationRow> QueryPublications(Guid tenantId, Guid formId, Guid? publicationId) =>
+        from publication in context.Set<FormPublication>().AsNoTracking()
+        where publication.TenantId == tenantId && publication.DefinitionId == formId
+            && (publicationId == null || publication.Id == publicationId)
+        join version in context.Set<FormVersion>().AsNoTracking().Where(item => item.TenantId == tenantId)
+            on publication.VersionId equals version.Id
+        orderby publication.RequestedAtUtc descending, publication.Id descending
+        select new FormStoredPublicationRow(
+            publication.Id,
+            publication.State,
+            version.Number,
+            publication.FlowName,
+            publication.ErrorCode,
+            publication.Issues,
+            publication.RequestedByUserId);
+
     private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private sealed record FormHeaderAndStateProjection(Guid Id, string Name, string Prefix, FormAudience Audience, string Draft,
+        DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId);
 
     private sealed class FormSortRow
     {

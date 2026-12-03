@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -40,14 +41,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
 
         var publication = row.Publication is null
             ? null
-            : new FormPublicationResponse(
-                row.Publication.Id,
-                row.Publication.State,
-                row.Publication.VersionNumber,
-                row.Publication.FlowName,
-                row.Publication.ErrorCode,
-                DeserializeIssues(row.Publication.IssuesJson),
-                resolvedNames.GetValueOrDefault(row.Publication.RequestedByUserId));
+            : ToPublicationResponse(row.Publication, resolvedNames.GetValueOrDefault(row.Publication.RequestedByUserId));
 
         var modifiedBy = row.ModifiedBy is { } modId ? resolvedNames.GetValueOrDefault(modId) : null;
 
@@ -70,8 +64,30 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.Version);
     }
 
+    public async Task<FormPublicationResponse> BuildPublicationAsync(FormStoredPublicationRow row, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var resolvedNames = await names.FindAsync([row.RequestedByUserId], ct);
+        return ToPublicationResponse(row, resolvedNames.GetValueOrDefault(row.RequestedByUserId));
+    }
+
+    public static string? SerializeIssues(IReadOnlyList<StructuredFormIssue> issues)
+    {
+        ArgumentNullException.ThrowIfNull(issues);
+        if (issues.Count == 0) return null;
+        var mapped = issues
+            .Take(FormLimits.MaxPublicationIssues)
+            .Select(FormVersionCreator.ToIssueResponse)
+            .ToArray();
+        return JsonSerializer.Serialize(mapped, JsonOptions);
+    }
+
+    private static FormPublicationResponse ToPublicationResponse(FormStoredPublicationRow row, string? requestedBy) =>
+        new(row.Id, row.State, row.VersionNumber, row.FlowName, row.ErrorCode, DeserializeIssues(row.IssuesJson), requestedBy);
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },
     };
 

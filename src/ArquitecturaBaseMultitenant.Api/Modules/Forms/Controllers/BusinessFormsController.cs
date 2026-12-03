@@ -26,7 +26,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Tags("Forms")]
 [Access(Access.Business)]
 [FeatureGate("forms")]
-public sealed class BusinessFormsController(IFormDefinitionService forms) : ControllerBase
+public sealed class BusinessFormsController(IFormDefinitionService forms, IFormPublicationService publications) : ControllerBase
 {
     [HttpGet]
     [HasPermission(Permissions.Forms.Read)]
@@ -115,7 +115,8 @@ public sealed class BusinessFormsController(IFormDefinitionService forms) : Cont
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult CheckPublication([FromRoute] Guid id) => Pending();
+    public async Task<IActionResult> CheckPublication([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        (await publications.CheckAsync(id, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/publications")]
     [Idempotent]
@@ -130,7 +131,14 @@ public sealed class BusinessFormsController(IFormDefinitionService forms) : Cont
     [ProducesProblem(500)]
     [ProducesProblem(501)]
     [ProducesProblem(503)]
-    public IActionResult CreatePublication([FromRoute] Guid id, [FromBody] CreateFormPublicationHttpRequest request) => Pending();
+    public async Task<IActionResult> CreatePublication([FromRoute] Guid id, [FromBody] CreateFormPublicationHttpRequest request,
+        CancellationToken cancellationToken)
+    {
+        var created = await publications.CreateAsync(new CreateFormPublicationRequest(id, request.ContentHash), cancellationToken);
+        return created.IsSuccess
+            ? AcceptedAtAction(nameof(GetPublication), new { id, publicationId = created.Value.PublicationId }, created.Value)
+            : created.ToActionResult(this);
+    }
 
     [HttpGet("{id:guid}/publications/{publicationId:guid}")]
     [HasPermission(Permissions.Forms.Read)]
@@ -140,7 +148,9 @@ public sealed class BusinessFormsController(IFormDefinitionService forms) : Cont
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult GetPublication([FromRoute] Guid id, [FromRoute] Guid publicationId) => Pending();
+    public async Task<IActionResult> GetPublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
+        CancellationToken cancellationToken) =>
+        (await publications.GetAsync(id, publicationId, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/publications/{publicationId:guid}/check")]
     [HasPermission(Permissions.Forms.Publish)]
@@ -151,7 +161,9 @@ public sealed class BusinessFormsController(IFormDefinitionService forms) : Cont
     [ProducesProblem(429)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult RefreshPublication([FromRoute] Guid id, [FromRoute] Guid publicationId) => Pending();
+    public async Task<IActionResult> RefreshPublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
+        CancellationToken cancellationToken) =>
+        (await publications.CheckPublicationAsync(id, publicationId, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/publications/{publicationId:guid}/resolution")]
     [HasPermission(Permissions.Forms.Publish)]
@@ -163,8 +175,10 @@ public sealed class BusinessFormsController(IFormDefinitionService forms) : Cont
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult ResolvePublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
-        [FromBody] ResolveFormPublicationHttpRequest request) => Pending();
+    public async Task<IActionResult> ResolvePublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
+        [FromBody] ResolveFormPublicationHttpRequest request, CancellationToken cancellationToken) =>
+        (await publications.ResolveAsync(new ResolveFormPublicationRequest(id, publicationId, request.Outcome), cancellationToken))
+        .ToActionResult(this);
 
     [HttpPost("{id:guid}/publications/{publicationId:guid}/discard")]
     [HasPermission(Permissions.Forms.Publish)]
@@ -175,7 +189,9 @@ public sealed class BusinessFormsController(IFormDefinitionService forms) : Cont
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult DiscardPublication([FromRoute] Guid id, [FromRoute] Guid publicationId) => Pending();
+    public async Task<IActionResult> DiscardPublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
+        CancellationToken cancellationToken) =>
+        (await publications.DiscardAsync(id, publicationId, cancellationToken)).ToActionResult(this);
 
     [HttpGet("{id:guid}/versions/{versionId:guid}/preview")]
     [NoStore]

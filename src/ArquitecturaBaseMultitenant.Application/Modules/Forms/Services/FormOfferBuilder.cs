@@ -232,7 +232,7 @@ internal sealed class FormOfferBuilder(
         return new StructuredOfferedOption(new StructuredCatalogItemRef(catalogId, itemId), formatted.Text, formatted.Detail);
     }
 
-    private static bool TryResolveLayout(StructuredOptionPresentation? ownPresentation, string catalogPresentationJson,
+    internal static bool TryResolveLayout(StructuredOptionPresentation? ownPresentation, string catalogPresentationJson,
         IReadOnlyList<FormCatalogField> fields, FormCatalogValueType valueType, out FormCatalogPresentationLayout layout)
     {
         if (ownPresentation is null)

@@ -7,13 +7,29 @@ public sealed class FormsOptions
 {
     public const string SectionName = "Forms";
     public FormCatalogFileOptions CatalogFiles { get; set; } = new();
+    public FormMetaCallOptions MetaCalls { get; set; } = new();
+    public bool PublicationWorkerEnabled { get; set; } = true;
+    public TimeSpan PublicationWorkerInterval { get; set; } = TimeSpan.FromMilliseconds(200);
+    public TimeSpan PublicationLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
 
-    /// <summary>Al menos una operación por organización, la instalación con lugar para una organización entera y plazos acotados.</summary>
+    /// <summary>Al menos una operación por organización, la instalación con lugar para una organización entera, plazos y cupo de Meta acotados.</summary>
     public static bool IsValid(FormsOptions options) =>
         options?.CatalogFiles is { MaxPerOrganization: >= 1 and <= 1000 } files
         && files.MaxPerInstallation >= files.MaxPerOrganization && files.MaxPerInstallation <= 10_000
         && files.BodyTimeout > TimeSpan.Zero && files.BodyTimeout <= FormWorkLease.MaxDuration
-        && files.RequestTimeout >= files.BodyTimeout && files.RequestTimeout <= FormWorkLease.MaxDuration;
+        && files.RequestTimeout >= files.BodyTimeout && files.RequestTimeout <= FormWorkLease.MaxDuration
+        && options.MetaCalls is { PerOrganizationPerMinute: >= 1 and <= 10_000 }
+        && options.PublicationWorkerInterval > TimeSpan.Zero
+        && options.PublicationLeaseDuration > TimeSpan.Zero;
+}
+
+/// <summary>
+/// Tope de costo de consultas interactivas a Meta por organización y minuto (<c>Forms:MetaCalls:PerOrganizationPerMinute</c>, 20 por
+/// defecto, E14 §12), contado entre copias en <c>platform.FormMetaCallCounters</c>.
+/// </summary>
+public sealed class FormMetaCallOptions
+{
+    public int PerOrganizationPerMinute { get; set; } = 20;
 }
 
 /// <summary>

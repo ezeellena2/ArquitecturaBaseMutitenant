@@ -3,17 +3,17 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
-using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
@@ -36,8 +36,20 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
     public async Task A_real_run_records_every_response_and_business_error_of_the_catalogs()
     {
         // Con el tope del cuerpo de Kestrel, que TestServer no trae: el 413 del alta de más de 512 KiB sale como en producción.
+        var channel = new FormPublicationsTests.FakeFormChannel();
+        var clock = new ControllableClock();
         using var host = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter>(new KestrelRequestFeatures())));
+        {
+            builder.UseSetting("Forms:MetaCalls:PerOrganizationPerMinute", "3");
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IStartupFilter>(new KestrelRequestFeatures());
+                services.RemoveAll<IStructuredFormChannel>();
+                services.AddScoped<IStructuredFormChannel>(_ => channel);
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(clock);
+            });
+        });
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Ejemplos de catálogos");
         using var http = client;
         _client = client;
@@ -518,27 +530,35 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         }
 
         await RecordFormDefinitionExamplesAsync(
-            tenantId,
+            host.Services,
+            channel,
+            clock,
             suppliersId,
             supplierVersion,
             cuit,
             supplierFields[0].GetProperty("key").GetString()!,
             plazo,
             supplierFields[1].GetProperty("key").GetString()!,
-            zona);
+            zona,
+            inactive.Id,
+            full.Id);
 
         _recorder.Publish();
     }
 
     private async Task RecordFormDefinitionExamplesAsync(
-        Guid tenantId,
+        IServiceProvider hostServices,
+        FormPublicationsTests.FakeFormChannel channel,
+        ControllableClock clock,
         Guid suppliersId,
         uint supplierVersion,
         Guid cuitFieldId,
         string cuitKey,
         Guid plazoFieldId,
         string plazoKey,
-        Guid zonaFieldId)
+        Guid zonaFieldId,
+        Guid inactiveCatalogId,
+        Guid fullCatalogId)
     {
         const string FormsRoot = FormsTestData.Forms;
         const string FormWithId = FormsRoot + "/{id}";
@@ -577,9 +597,10 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
         var c0Id = createdForm.GetProperty("questions")[1].GetProperty("options")[0].GetProperty("choiceId").GetGuid();
         var t0Id = createdForm.GetProperty("titles")[0].GetProperty("titleId").GetGuid();
 
-        // Segundo formulario para probar choque de prefijo al editar.
-        await PostAsync("Segundo formulario con prefijo propuesto", FormsRoot, FormsRoot,
+        // Segundo formulario para probar choque de prefijo al editar y publicación incompleta.
+        var emptyForm = await PostAsync("Segundo formulario con prefijo propuesto", FormsRoot, FormsRoot,
             new { name = "Control de flota", audience = "Employees", submitLabel = "Guardar" }, idempotent: true);
+        var emptyFormId = emptyForm.GetProperty("id").GetGuid();
 
         await GetAsync("Listado de formularios", FormsRoot, FormsRoot + "?sort=-updatedAtUtc");
         await GetAsync("Listado de formularios con orden inválido", FormsRoot, FormsRoot + "?sort=unknown");
@@ -740,27 +761,299 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             version = nextVersion,
         });
 
-        await LockFormPrefixAsync(tenantId, formId);
+        await RecordFormPublicationExamplesAsync(
+            hostServices,
+            channel,
+            clock,
+            formId,
+            q0Id,
+            emptyFormId,
+            suppliersId,
+            inactiveCatalogId,
+            fullCatalogId);
+
         await PutDraftAsync("Guardar borrador cambiando un prefijo ya bloqueado", formId, FormDraftPath,
             new { name = "Visita", prefix = "OTRO", audience = "Both", questions = Array.Empty<object>(), version = nextVersion });
     }
 
-    private async Task LockFormPrefixAsync(Guid tenantId, Guid formId)
+    private async Task RecordFormPublicationExamplesAsync(
+        IServiceProvider hostServices,
+        FormPublicationsTests.FakeFormChannel channel,
+        ControllableClock clock,
+        Guid formId,
+        Guid q0Id,
+        Guid emptyFormId,
+        Guid suppliersId,
+        Guid inactiveCatalogId,
+        Guid fullCatalogId)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
-        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        const string FormsRoot = FormsTestData.Forms;
+        const string FormWithId = FormsRoot + "/{id}";
+        const string ChecksPath = FormWithId + "/publication-checks";
+        const string PublicationsPath = FormWithId + "/publications";
+        const string PublicationWithId = PublicationsPath + "/{publicationId}";
+        const string CheckPubPath = PublicationWithId + "/check";
+        const string ResolutionPath = PublicationWithId + "/resolution";
+        const string DiscardPath = PublicationWithId + "/discard";
+
+        var preCheck = await PostEmptyAsync(null, ChecksPath, $"{FormsRoot}/{formId}/publication-checks");
+        var contentHash = preCheck.GetProperty("contentHash").GetString()!;
+        _recorder.Replace(contentHash, "c7d462fd233a741a293f4c10a9e846650ecd53473cfde1686dc96277e4f44194");
+        await PostEmptyAsync("Comprobar qué se publica", ChecksPath, $"{FormsRoot}/{formId}/publication-checks");
+        await PostEmptyAsync("Comprobar publicación de un formulario que no existe", ChecksPath,
+            $"{FormsRoot}/{Guid.NewGuid()}/publication-checks");
+
+        await PostAsync("Publicar sin hash de contenido", PublicationsPath, $"{FormsRoot}/{formId}/publications",
+            new { contentHash = "" }, idempotent: true);
+        await PostAsync("Publicar un formulario que no existe", PublicationsPath, $"{FormsRoot}/{Guid.NewGuid()}/publications",
+            new { contentHash }, idempotent: true);
+        await PostAsync("Publicar con un hash viejo", PublicationsPath, $"{FormsRoot}/{formId}/publications",
+            new { contentHash = new string('0', 64) }, idempotent: true);
+
+        channel.ConnectedNumber = false;
+        await PostAsync("Publicar sin número conectado", PublicationsPath, $"{FormsRoot}/{formId}/publications",
+            new { contentHash }, idempotent: true);
+        channel.ConnectedNumber = true;
+
+        channel.NextCheck = _ => new StructuredFormCheck([
+            new StructuredFormIssue(q0Id, null, null, "questions.0.label", "WhatsApp.Flow.LabelTooLong", 20, 25),
+        ]);
+        await PostAsync("Publicar con un problema del canal", PublicationsPath, $"{FormsRoot}/{formId}/publications",
+            new { contentHash }, idempotent: true);
+        channel.NextCheck = _ => StructuredFormCheck.Valid;
+
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Published,
+            RequiresReview: false,
+            FlowName: "Visita a cliente · v1 · ab63a1f9",
+            ErrorCode: null,
+            Issues: []);
+        var accepted = await PostAsync("Iniciar publicación en WhatsApp", PublicationsPath, $"{FormsRoot}/{formId}/publications",
+            new { contentHash }, idempotent: true);
+        var pub1Id = accepted.GetProperty("publicationId").GetGuid();
+
+        await PostAsync("Publicar mientras otra sigue en curso", PublicationsPath, $"{FormsRoot}/{formId}/publications",
+            new { contentHash }, idempotent: true);
+
+        await FormPublicationsTests.RunWorkerIterationAsync(hostServices);
+
+        await PostAsync("Publicar sin cambios nuevos", PublicationsPath, $"{FormsRoot}/{formId}/publications",
+            new { contentHash }, idempotent: true);
+
+        // Errores del borrador comprobados al iniciar la publicación.
+        var emptyHash = (await PostEmptyAsync(null, ChecksPath, $"{FormsRoot}/{emptyFormId}/publication-checks"))
+            .GetProperty("contentHash").GetString()!;
+        await PostAsync("Publicar un formulario incompleto", PublicationsPath, $"{FormsRoot}/{emptyFormId}/publications",
+            new { contentHash = emptyHash }, idempotent: true);
+
+        var invalidPresentationForm = await CreateSilentFormAsync("Presentación inválida", new
         {
-            var db = services.GetRequiredService<ApplicationDbContext>();
-            var state = await db.Set<FormDefinitionState>()
-                .SingleAsync(row => row.TenantId == tenantId && row.DefinitionId == formId, token);
-            state.LockPrefix(nowUtc);
-            db.Entry(state).State = EntityState.Modified;
-            return Result.Success();
-        }, CommitPolicy.OnSuccess, Ct);
-        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+            type = "Choice",
+            label = "Proveedor",
+            required = true,
+            catalogId = suppliersId,
+            presentation = new { title = new[] { "field:" + Guid.NewGuid().ToString("D") }, description = Array.Empty<string>() },
+        });
+        var invalidPresentationHash = (await PostEmptyAsync(null, ChecksPath, $"{FormsRoot}/{invalidPresentationForm}/publication-checks"))
+            .GetProperty("contentHash").GetString()!;
+        await PostAsync("Publicar con presentación propia inválida", PublicationsPath, $"{FormsRoot}/{invalidPresentationForm}/publications",
+            new { contentHash = invalidPresentationHash }, idempotent: true);
+
+        var inactiveCatalogForm = await CreateSilentFormAsync("Catálogo dado de baja", new
+        {
+            type = "Choice",
+            label = "Talle",
+            required = true,
+            catalogId = inactiveCatalogId,
+        });
+        var inactiveCatalogHash = (await PostEmptyAsync(null, ChecksPath, $"{FormsRoot}/{inactiveCatalogForm}/publication-checks"))
+            .GetProperty("contentHash").GetString()!;
+        await PostAsync("Publicar con un catálogo dado de baja", PublicationsPath, $"{FormsRoot}/{inactiveCatalogForm}/publications",
+            new { contentHash = inactiveCatalogHash }, idempotent: true);
+
+        var tooLargeCatalogForm = await CreateSilentFormAsync("Catálogo grande", new
+        {
+            type = "Choice",
+            label = "Ítem",
+            required = true,
+            catalogId = fullCatalogId,
+        });
+        var tooLargeCatalogHash = (await PostEmptyAsync(null, ChecksPath, $"{FormsRoot}/{tooLargeCatalogForm}/publication-checks"))
+            .GetProperty("contentHash").GetString()!;
+        await PostAsync("Publicar con un catálogo que supera el tope", PublicationsPath, $"{FormsRoot}/{tooLargeCatalogForm}/publications",
+            new { contentHash = tooLargeCatalogHash }, idempotent: true);
+
+        var longTitleCatalog = await CreateSilentCatalogWithLongPresentationAsync();
+        var invalidCatalogPresentationForm = await CreateSilentFormAsync("Catálogo con título largo", new
+        {
+            type = "Choice",
+            label = "Opción",
+            required = true,
+            catalogId = longTitleCatalog,
+        });
+        var invalidCatalogPresentationHash = (await PostEmptyAsync(null, ChecksPath, $"{FormsRoot}/{invalidCatalogPresentationForm}/publication-checks"))
+            .GetProperty("contentHash").GetString()!;
+        await PostAsync("Publicar con una opción de catálogo que no entra", PublicationsPath, $"{FormsRoot}/{invalidCatalogPresentationForm}/publications",
+            new { contentHash = invalidCatalogPresentationHash }, idempotent: true);
+
+        // Lectura de publicación.
+        await GetAsync("Leer estado de publicación", PublicationWithId, $"{FormsRoot}/{formId}/publications/{pub1Id}");
+        await GetAsync("Leer publicación de un formulario que no existe", PublicationWithId,
+            $"{FormsRoot}/{Guid.NewGuid()}/publications/{pub1Id}");
+        await GetAsync("Leer una publicación que no existe", PublicationWithId,
+            $"{FormsRoot}/{formId}/publications/{Guid.NewGuid()}");
+
+        // Publicación sin confirmar -> consultar, fallo de resolución fuera de NeedsReview y descartar.
+        channel.AccountWithoutFlow = true;
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain,
+            RequiresReview: false,
+            FlowName: "Visita a cliente · v2 · 11223344",
+            ErrorCode: null,
+            Issues: []);
+        channel.NextGet = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain,
+            RequiresReview: false,
+            FlowName: "Visita a cliente · v2 · 11223344",
+            ErrorCode: null,
+            Issues: []);
+        var pub2Id = await StartSilentPublicationAsync(formId, contentHash);
+        await FormPublicationsTests.RunWorkerIterationAsync(hostServices);
+
+        var now = TimeProvider.System.GetUtcNow();
+        clock.Freeze(new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 15, TimeSpan.Zero));
+        try
+        {
+            await PostEmptyAsync("Consultar publicación de un formulario que no existe", CheckPubPath,
+                $"{FormsRoot}/{Guid.NewGuid()}/publications/{pub2Id}/check");
+            await PostEmptyAsync("Consultar una publicación que no existe", CheckPubPath,
+                $"{FormsRoot}/{formId}/publications/{Guid.NewGuid()}/check");
+            await PostEmptyAsync("Consultar publicación sin confirmar", CheckPubPath,
+                $"{FormsRoot}/{formId}/publications/{pub2Id}/check");
+
+            await PostAsync("Resolver una publicación que no está en revisión", ResolutionPath,
+                $"{FormsRoot}/{formId}/publications/{pub2Id}/resolution", new { outcome = "Published" });
+
+            await PostEmptyAsync("Descartar publicación de un formulario que no existe", DiscardPath,
+                $"{FormsRoot}/{Guid.NewGuid()}/publications/{pub2Id}/discard");
+            await PostEmptyAsync("Descartar una publicación que no existe", DiscardPath,
+                $"{FormsRoot}/{formId}/publications/{Guid.NewGuid()}/discard");
+            await PostEmptyAsync("Descartar una publicación sin confirmar", DiscardPath,
+                $"{FormsRoot}/{formId}/publications/{pub2Id}/discard");
+            await PostEmptyAsync("Descartar una publicación ya cerrada", DiscardPath,
+                $"{FormsRoot}/{formId}/publications/{pub2Id}/discard");
+
+            // Publicación en NeedsReview -> tope por minuto en /check y resolución manual.
+            channel.NextPublish = _ => new StructuredPublicationResult(
+                StructuredPublicationState.Uncertain,
+                RequiresReview: true,
+                FlowName: "Visita a cliente · v3 · 55667788",
+                ErrorCode: null,
+                Issues: []);
+            channel.NextGet = _ => new StructuredPublicationResult(
+                StructuredPublicationState.Uncertain,
+                RequiresReview: true,
+                FlowName: "Visita a cliente · v3 · 55667788",
+                ErrorCode: null,
+                Issues: []);
+            var pub3Id = await StartSilentPublicationAsync(formId, contentHash);
+            await FormPublicationsTests.RunWorkerIterationAsync(hostServices);
+
+            // Ya consumió 1 de 3 llamadas en pub2Id; 2 llamadas más agotan la ventana y la 4ª graba el 429 con retryAfter=45 fijo.
+            await PostEmptyAsync(null, CheckPubPath, $"{FormsRoot}/{formId}/publications/{pub3Id}/check");
+            await PostEmptyAsync(null, CheckPubPath, $"{FormsRoot}/{formId}/publications/{pub3Id}/check");
+            await PostEmptyAsync("Consultar publicación superando el tope por minuto", CheckPubPath,
+                $"{FormsRoot}/{formId}/publications/{pub3Id}/check");
+
+            await PostAsync("Resolver publicación sin indicar resultado", ResolutionPath,
+                $"{FormsRoot}/{formId}/publications/{pub3Id}/resolution", new { });
+            await PostAsync("Resolver publicación de un formulario que no existe", ResolutionPath,
+                $"{FormsRoot}/{Guid.NewGuid()}/publications/{pub3Id}/resolution", new { outcome = "Published" });
+            await PostAsync("Resolver una publicación que no existe", ResolutionPath,
+                $"{FormsRoot}/{formId}/publications/{Guid.NewGuid()}/resolution", new { outcome = "Published" });
+            await PostAsync("Confirmar manualmente que la publicación salió", ResolutionPath,
+                $"{FormsRoot}/{formId}/publications/{pub3Id}/resolution", new { outcome = "Published" });
+        }
+        finally
+        {
+            clock.Unfreeze();
+        }
+
+        channel.AccountWithoutFlow = false;
+    }
+
+    private sealed class ControllableClock : TimeProvider
+    {
+        private DateTimeOffset? _frozenUtc;
+
+        public void Freeze(DateTimeOffset instantUtc) => _frozenUtc = instantUtc;
+
+        public void Unfreeze() => _frozenUtc = null;
+
+        public override DateTimeOffset GetUtcNow() => _frozenUtc ?? System.GetUtcNow();
+    }
+
+    private async Task<Guid> CreateSilentFormAsync(string name, object question)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Forms)
+        {
+            Content = JsonContent.Create(new { name, audience = "Employees", submitLabel = "Enviar", questions = new[] { question } }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var response = await _client.SendAsync(request, Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return document.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private async Task<Guid> CreateSilentCatalogWithLongPresentationAsync()
+    {
+        using var createRequest = new HttpRequestMessage(HttpMethod.Post, Root)
+        {
+            Content = JsonContent.Create(new
+            {
+                name = "Códigos largos",
+                source = "Manual",
+                items = new[] { new { localId = "n1", code = "CODIGO-LARGO-001", text = "Texto de veinte car.", isActive = true } },
+            }),
+        };
+        createRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var createResponse = await _client.SendAsync(createRequest, Ct);
+        Assert.True(createResponse.StatusCode == HttpStatusCode.Created, await createResponse.Content.ReadAsStringAsync(Ct));
+        using var createdDoc = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync(Ct));
+        var id = createdDoc.RootElement.GetProperty("catalog").GetProperty("id").GetGuid();
+        var version = createdDoc.RootElement.GetProperty("catalog").GetProperty("version").GetUInt32();
+
+        await PutAsync(null, id, new
+        {
+            name = "Códigos largos",
+            isActive = true,
+            version,
+            presentation = new { title = new[] { "code", "text" }, description = Array.Empty<string>() },
+        });
+        return id;
+    }
+
+    private async Task<Guid> StartSilentPublicationAsync(Guid formId, string contentHash)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{formId}/publications")
+        {
+            Content = JsonContent.Create(new { contentHash }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var response = await _client.SendAsync(request, Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync(Ct));
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return document.RootElement.GetProperty("publicationId").GetGuid();
+    }
+
+    private async Task<JsonElement> PostEmptyAsync(string? name, string path, string url)
+    {
+        using var response = await _client.PostAsync(url, content: null, Ct);
+        if (name is not null) return await _recorder.RecordAsync(name, "POST", path, response, Ct);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return document.RootElement.Clone();
     }
 
     private async Task<JsonElement> PutDraftAsync(string name, Guid formId, string path, object body)
