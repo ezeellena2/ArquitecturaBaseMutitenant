@@ -78,8 +78,12 @@ public sealed class WhatsAppUncertainContractTests(ApiFactory factory)
         var aboveMaximum = Assert.Single(organization["put"]!["x-error-codes"]!.AsArray(),
             value => value!["code"]!.GetValue<string>() == WhatsAppErrors.ChatRetentionOutOfRangeCode)!;
         Assert.Equal((400, "chatRetentionDays"), (aboveMaximum["status"]!.GetValue<int>(), aboveMaximum["field"]!.GetValue<string>()));
+        var flowAboveMaximum = Assert.Single(organization["put"]!["x-error-codes"]!.AsArray(),
+            value => value!["code"]!.GetValue<string>() == WhatsAppErrors.FlowSessionHoursOutOfRangeCode)!;
+        Assert.Equal((400, "flowSessionHours"), (flowAboveMaximum["status"]!.GetValue<int>(), flowAboveMaximum["field"]!.GetValue<string>()));
         Assert.DoesNotContain(platform["put"]!["x-error-codes"]!.AsArray(),
-            value => value!["code"]!.GetValue<string>() == WhatsAppErrors.ChatRetentionOutOfRangeCode);
+            value => value!["code"]!.GetValue<string>() == WhatsAppErrors.ChatRetentionOutOfRangeCode
+                || value!["code"]!.GetValue<string>() == WhatsAppErrors.FlowSessionHoursOutOfRangeCode);
         var schemas = document["components"]!["schemas"]!;
         var platformBody = schemas["UpdatePlatformWhatsAppSettingsHttpRequest"]!["properties"]!;
         Assert.Equal(1, platformBody["allowedCountries"]!["minItems"]!.GetValue<int>());
@@ -90,10 +94,16 @@ public sealed class WhatsAppUncertainContractTests(ApiFactory factory)
             Assert.Equal(WhatsAppSettingsLimits.MinChatRetentionDays, range["minimum"]!.GetValue<int>());
             Assert.Equal(WhatsAppSettingsLimits.MaxChatRetentionDays, range["maximum"]!.GetValue<int>());
         }
-        Assert.Equal(["allowedCountries", "chatRetentionDays", "maxOrganizationChatRetentionDays", "version"],
+        foreach (var flowRange in new[] { platformBody["maxFlowSessionHours"]!,
+            schemas["UpdateWhatsAppOrganizationSettingsHttpRequest"]!["properties"]!["flowSessionHours"]! })
+        {
+            Assert.Equal(WhatsAppSettingsLimits.MinFlowSessionHours, flowRange["minimum"]!.GetValue<int>());
+            Assert.Equal(WhatsAppSettingsLimits.MaxFlowSessionHours, flowRange["maximum"]!.GetValue<int>());
+        }
+        Assert.Equal(["allowedCountries", "chatRetentionDays", "maxFlowSessionHours", "maxOrganizationChatRetentionDays", "version"],
             schemas["PlatformWhatsAppSettingsResponse"]!["required"]!.AsArray().Select(value => value!.GetValue<string>()).Order(StringComparer.Ordinal));
-        // La organización lee el máximo que fija la plataforma: la pantalla lo nombra en la (i) y en el error (WA-Config-Base2).
-        Assert.Equal(["chatRetentionDays", "maxOrganizationChatRetentionDays", "version"],
+        // La organización lee los máximos que fija la plataforma: la pantalla los nombra en la (i) y en el error (WA-Config-Base2 y E14, 270).
+        Assert.Equal(["chatRetentionDays", "flowSessionHours", "maxFlowSessionHours", "maxOrganizationChatRetentionDays", "version"],
             schemas["WhatsAppOrganizationSettingsResponse"]!["required"]!.AsArray().Select(value => value!.GetValue<string>()).Order(StringComparer.Ordinal));
     }
 

@@ -14,8 +14,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed partial class CoreTextsNeutralTests
 {
-    // `formcatalog` es el prefijo de los tipos y los permisos de Formularios. Cada módulo instalado tiene que tener la suya.
-    private static readonly string[] ModuleWords = ["whatsapp", "asistente", "assistant", "formularios", "formcatalog"];
+    // `formcatalog` y `formrecord` son los prefijos de los tipos y los permisos de Formularios. Cada módulo instalado tiene que tener la suya.
+    private static readonly string[] ModuleWords = ["whatsapp", "asistente", "assistant", "formularios", "formcatalog", "formrecord"];
 
     private const string AllModules = "all";
 
@@ -155,6 +155,8 @@ public sealed partial class CoreTextsNeutralTests
     [InlineData("formcatalogs.read", true)]
     [InlineData("Area.formcatalogs", true)]
     [InlineData("FormCatalogNotFound", true)]
+    [InlineData("formrecords.read", true)]
+    [InlineData("Area.formrecords", true)]
     [InlineData("whatsapp.manage", true)]
     [InlineData("asistente", true)]
     [InlineData("assistant.use", true)]

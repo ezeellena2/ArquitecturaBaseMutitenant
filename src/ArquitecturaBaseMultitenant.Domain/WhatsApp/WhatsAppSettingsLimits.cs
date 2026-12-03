@@ -12,4 +12,12 @@ public static class WhatsAppSettingsLimits
 
     /// <summary>El máximo que una organización puede elegir para sus chats, si Plataforma no lo cambió.</summary>
     public const int DefaultMaxOrganizationChatRetentionDays = 3650;
+
+    /// <summary>Tiempo para contestar un formulario por WhatsApp (E14, decisión 270): 24 h por defecto, de 1 a 168 h.</summary>
+    public const int DefaultFlowSessionHours = 24;
+    public const int MinFlowSessionHours = 1;
+    public const int MaxFlowSessionHours = 168;
+
+    /// <summary>El máximo que una organización puede elegir para contestar un formulario, si Plataforma no lo cambió.</summary>
+    public const int DefaultMaxFlowSessionHours = 168;
 }

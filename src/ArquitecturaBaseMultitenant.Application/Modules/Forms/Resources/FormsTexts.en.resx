@@ -54,6 +54,37 @@
   <data name="Forms.Catalog.FieldValueDuplicate.Option" xml:space="preserve"><value>Option {n} already has it.</value></data>
   <data name="Forms.Catalog.SourceInUse" xml:space="preserve"><value>Fields in other catalogs use it. Remove them before deactivating it.</value></data>
   <data name="Forms.Catalog.PresentationInvalid" xml:space="preserve"><value>Check what goes in the title and the description.</value></data>
+  <data name="Forms.Catalog.FieldInUse" xml:space="preserve"><value>A form uses this field.</value></data>
+  <data name="Forms.Definition.NotFound" xml:space="preserve"><value>We couldn&#x27;t find the form.</value></data>
+  <data name="Forms.Definition.PrefixTaken" xml:space="preserve"><value>Another form already uses this prefix.</value></data>
+  <data name="Forms.Definition.PrefixLocked" xml:space="preserve"><value>The prefix is fixed once published.</value></data>
+  <data name="Forms.Definition.PrefixInvalid" xml:space="preserve"><value>1 to 12 capital letters or digits, a letter first.</value></data>
+  <data name="Forms.Draft.QuestionInvalid" xml:space="preserve"><value>Check this question.</value></data>
+  <data name="Forms.Draft.TooManyQuestions" xml:space="preserve"><value>Up to 40 questions.</value></data>
+  <data name="Forms.Draft.TooManyOptions" xml:space="preserve"><value>Up to 50 options; 20 for several.</value></data>
+  <data name="Forms.Draft.CatalogUnavailable" xml:space="preserve"><value>This catalog can&#x27;t be used.</value></data>
+  <data name="Forms.Draft.CatalogTooLarge" xml:space="preserve"><value>It exceeds WhatsApp&#x27;s limit.</value></data>
+  <data name="Forms.Draft.CatalogPresentationInvalid" xml:space="preserve"><value>An option is empty or too long.</value></data>
+  <data name="Forms.Publication.Incomplete" xml:space="preserve"><value>This is missing.</value></data>
+  <data name="Forms.Publication.ChannelIssues" xml:space="preserve"><value>WhatsApp can&#x27;t show part of it.</value></data>
+  <data name="Forms.Publication.InProgress" xml:space="preserve"><value>A publication is in progress.</value></data>
+  <data name="Forms.Publication.NothingToPublish" xml:space="preserve"><value>There&#x27;s nothing new.</value></data>
+  <data name="Forms.Publication.DraftChanged" xml:space="preserve"><value>The draft changed; check it.</value></data>
+  <data name="Forms.Publication.ChannelUnavailable" xml:space="preserve"><value>No number is connected.</value></data>
+  <data name="Forms.Publication.NotFound" xml:space="preserve"><value>We couldn&#x27;t find the publication.</value></data>
+  <data name="Forms.Publication.NotResolvable" xml:space="preserve"><value>It no longer needs review.</value></data>
+  <data name="Forms.Publication.NotDiscardable" xml:space="preserve"><value>This publication can no longer be discarded.</value></data>
+  <data name="Forms.Meta.TooManyCalls" xml:space="preserve"><value>We asked WhatsApp too many times in a row. Try again in a moment.</value></data>
+  <data name="Forms.Preview.NotAvailable" xml:space="preserve"><value>This version has no official preview.</value></data>
+  <data name="Forms.Record.InvalidResponse" xml:space="preserve"><value>The response doesn&#x27;t match.</value></data>
+  <data name="Forms.Record.ReplayConflict" xml:space="preserve"><value>The response arrived again, different.</value></data>
+  <data name="Forms.Record.NotAllowed" xml:space="preserve"><value>They can no longer answer forms.</value></data>
+  <data name="Forms.Record.OptionWithdrawn" xml:space="preserve"><value>They chose a deactivated option.</value></data>
+  <data name="Forms.Offer.TooManyOptions" xml:space="preserve"><value>It exceeds WhatsApp&#x27;s limit.</value></data>
+  <data name="Forms.Offer.TooFewOptions" xml:space="preserve"><value>It&#x27;s below the minimum.</value></data>
+  <data name="Forms.Offer.NoOptions" xml:space="preserve"><value>There are no options.</value></data>
+  <data name="Forms.Offer.CatalogUnavailable" xml:space="preserve"><value>The catalog can no longer be used.</value></data>
+  <data name="Forms.Offer.PresentationInvalid" xml:space="preserve"><value>An option is empty or too long.</value></data>
   <data name="Forms.CatalogImport.FileChanged" xml:space="preserve"><value>This isn't the file you reviewed. Review it again.</value></data>
   <data name="Forms.CatalogImport.FileInvalid" xml:space="preserve"><value>The file isn't an XLSX or a UTF-8 CSV.</value></data>
   <data name="Forms.CatalogImport.FileInvalid.Limits" xml:space="preserve"><value>The file is over the limits.</value></data>

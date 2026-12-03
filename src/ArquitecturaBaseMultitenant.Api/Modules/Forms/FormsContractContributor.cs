@@ -7,16 +7,17 @@ using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.OpenApi;
 using FormsPermissions = ArquitecturaBaseMultitenant.Domain.Authorization.Permissions.Forms;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
 
 /// <summary>
-/// Documenta las rutas de los catálogos (E12, y los campos de la E13): acceso, permiso, módulo, errores con sus textos y los topes
+/// Documenta las rutas de Formularios y sus catálogos (E12, E13 y E14): acceso, permiso, módulo, errores con sus textos y los topes
 /// de las listas.
 /// </summary>
-internal sealed class FormsContractContributor : IHttpContractContributor
+internal sealed partial class FormsContractContributor : IHttpContractContributor
 {
     private const string Prefix = "/api/organization/forms/catalogs";
     private static readonly ResourceManager Resources = new("ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources.FormsTexts", typeof(FormCatalogRow).Assembly);
@@ -40,14 +41,26 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         ("CreateFormCatalogHttpRequest", "fields", FormCatalogLimits.MaxFields), ("UpdateFormCatalogHttpRequest", "fields", FormCatalogLimits.MaxFields),
         ("UpdateFormCatalogHttpRequest", "confirmedFieldRemovals", FormCatalogLimits.MaxFields),
         ("FormCatalogUpdatedResponse", "fieldIdentityMap", FormCatalogLimits.MaxFields),
+        ("FormCatalogFieldDetail", "usedIn", FormCatalogLimits.MaxFieldUsages),
+        ("FormDetailResponse", "questions", FormLimits.MaxQuestions), ("FormDetailResponse", "titles", FormLimits.MaxSectionTitles),
+        ("FormDraftUpdatedResponse", "questions", FormLimits.MaxQuestions), ("FormDraftUpdatedResponse", "titles", FormLimits.MaxSectionTitles),
+        ("FormQuestionResponse", "options", FormLimits.MaxQuestionOptions),
+        ("CreateFormHttpRequest", "questions", FormLimits.MaxQuestions), ("CreateFormHttpRequest", "titles", FormLimits.MaxSectionTitles),
+        ("UpdateFormDraftHttpRequest", "questions", FormLimits.MaxQuestions), ("UpdateFormDraftHttpRequest", "titles", FormLimits.MaxSectionTitles),
+        ("FormQuestionHttpInput", "options", FormLimits.MaxQuestionOptions),
+        ("PublicationCheckResponse", "issues", FormLimits.MaxPublicationIssues), ("PublicationCheckResponse", "changes", FormLimits.MaxPublicationChanges),
+        ("FormPublicationResponse", "issues", FormLimits.MaxPublicationIssues),
     ];
 
-    // Los topes de una opción, que el validador anidado no publica: la pantalla los lee de validationConstraints (269).
+    // Los topes de una opción y del borrador de un formulario (269): la pantalla los lee del contrato.
     private static readonly (string Schema, string Property, int MaxLength)[] Lengths =
     [
         ("FormCatalogItemHttpInput", "code", FormsTextLimits.OptionCode), ("FormCatalogItemHttpInput", "text", FormsTextLimits.OptionText),
         ("FormCatalogItemHttpInput", "detail", FormsTextLimits.OptionDetail),
         ("FormCatalogFieldHttpInput", "name", FormsTextLimits.FieldName), ("FormCatalogFieldHttpInput", "key", FormsTextLimits.FieldKey),
+        ("CreateFormHttpRequest", "name", FormsTextLimits.FormName), ("CreateFormHttpRequest", "prefix", FormsTextLimits.FormPrefix),
+        ("UpdateFormDraftHttpRequest", "name", FormsTextLimits.FormName), ("UpdateFormDraftHttpRequest", "prefix", FormsTextLimits.FormPrefix),
+        ("FormSectionTitleHttpInput", "text", FormsTextLimits.SectionTitle),
     ];
 
     /// <summary>La clave de un campo: nace del nombre, en minúsculas y sin acentos (E13).</summary>
@@ -108,8 +121,12 @@ internal sealed class FormsContractContributor : IHttpContractContributor
                         },
                     },
                 };
+                DescribeFormsProblemProperties(document, problem.Properties);
             }
+            DescribeFormSchemas(schemas);
         }
+
+        DescribeFormsOperations(document);
 
         foreach (var (path, item) in document.Paths.Where(pair => pair.Key.StartsWith(Prefix, StringComparison.Ordinal)))
             foreach (var (method, operation) in item.Operations ?? [])
@@ -137,7 +154,8 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         method == HttpMethod.Post && (path == Prefix || path.EndsWith("/imports", StringComparison.Ordinal));
 
     private static string Permission(string path, HttpMethod method) =>
-        method == HttpMethod.Put || method == HttpMethod.Post && !path.EndsWith("/catalogs/previews", StringComparison.Ordinal)
+        path.EndsWith("/used-by", StringComparison.Ordinal) ? FormsPermissions.Read
+        : method == HttpMethod.Put || method == HttpMethod.Post && !path.EndsWith("/catalogs/previews", StringComparison.Ordinal)
             || path.Contains("/sources/", StringComparison.Ordinal)
             ? FormsPermissions.CatalogsManage : FormsPermissions.CatalogsRead;
 
@@ -161,7 +179,10 @@ internal sealed class FormsContractContributor : IHttpContractContributor
         var export = path.EndsWith("/export", StringComparison.Ordinal);
         var filtersPreview = path == Prefix + "/previews";
         var template = path.EndsWith("/template", StringComparison.Ordinal);
-        if (!(withId && method == HttpMethod.Get && !path.EndsWith("/items", StringComparison.Ordinal)) && !path.EndsWith("/filter-counts", StringComparison.Ordinal)
+        var usedBy = path.EndsWith("/used-by", StringComparison.Ordinal);
+        if (usedBy) errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
+        if (!(withId && method == HttpMethod.Get && !path.EndsWith("/items", StringComparison.Ordinal) && !usedBy)
+            && !path.EndsWith("/filter-counts", StringComparison.Ordinal)
             && !path.EndsWith("/sources/members", StringComparison.Ordinal))
             // La plantilla solo recibe el tipo: uno que no existe no llega al validador y lo rechaza el binding.
             errors.Add(path.EndsWith("/template", StringComparison.Ordinal)
@@ -209,6 +230,7 @@ internal sealed class FormsContractContributor : IHttpContractContributor
             Add(400, FormCatalogErrors.FieldValueRequiredCode, "items.{i}.fields.{fieldId}");
             Add(400, FormCatalogErrors.FieldValueDuplicateCode, "items.{i}.fields.{fieldId}");
             Add(409, FormCatalogErrors.SourceInUseCode);
+            Add(409, FormCatalogErrors.FieldInUseCode, "fields.{i}");
         }
         if (preview || apply)
         {
@@ -243,6 +265,7 @@ internal sealed class FormsContractContributor : IHttpContractContributor
             : "Alta con Location: sin tipo, Text; Members con condiciones exige sampleMemberId. Uno a mano puede traer fields, que nacen sin valores, y presentation (E13). Devuelve el detalle y el mapa de ids de las opciones nuevas.";
         if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "Solo {all, active}: lo que dice el resumen del listado (262).";
         if (path.EndsWith("/items", StringComparison.Ordinal)) return "Opciones por posición, paginadas, con search y status (active, inactive o all), y ids repetido (hasta 100 y sin vacíos) para nombrar las opciones de una fuente. Cada opción trae fields (el valor canónico de cada campo por su id: número como texto, fecha yyyy-MM-dd, sí/no booleano y una fuente con el id de su opción) y presentationIssue (E13).";
+        if (path.EndsWith("/used-by", StringComparison.Ordinal)) return "Formularios que usan el catálogo (E14, §5), paginados, con search y sort por name (con - delante el otro sentido). Pide forms.read, porque devuelve nombres de formularios; 501 hasta la B4.";
         if (path.EndsWith("/imports/previews", StringComparison.Ordinal)) return "Revisa el archivo o lo pegado (mode append al pegar, replace con un archivo) sin escribir: versión leída, SHA-256 y las cuatro listas paginadas con el page y el pageSize del pedido. Una columna por campo activo, por su nombre o su clave, con sus errores por fila y columna (Forms.Catalog.FieldValueInvalid, FieldValueRequired y FieldValueDuplicate, E13). De a una por persona (Busy) y con lugar en la organización y la instalación (429 TooManyAtOnce, con Retry-After).";
         if (path.EndsWith("/imports", StringComparison.Ordinal)) return "Aplica lo revisado en una UoW: el mismo archivo (409 FileChanged si el SHA-256 difiere), la versión de la revisión, skipErrorRows y confirmedDeactivations con la cantidad exacta. Más del 25 % de bajas o del 10 % de filas con error sin confirmar es 400 ConfirmationRequired.";
         if (path.EndsWith("/export", StringComparison.Ordinal)) return "XLSX con todas las opciones, activas y dadas de baja, con las columnas de la plantilla (C10) y una por campo activo, como en pantalla (119). De a una por persona.";

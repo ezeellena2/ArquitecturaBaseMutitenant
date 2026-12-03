@@ -393,7 +393,8 @@
           "presentationIssues": {
             "count": 0,
             "examples": []
-          }
+          },
+          "usedByCount": 0
         },
         "itemIdentityMap": [
           {
@@ -476,7 +477,8 @@
           "presentationIssues": {
             "count": 0,
             "examples": []
-          }
+          },
+          "usedByCount": 0
         },
         "itemIdentityMap": []
       }
@@ -526,7 +528,8 @@
           "presentationIssues": {
             "count": 0,
             "examples": []
-          }
+          },
+          "usedByCount": 0
         },
         "itemIdentityMap": []
       }
@@ -576,7 +579,8 @@
           "presentationIssues": {
             "count": 0,
             "examples": []
-          }
+          },
+          "usedByCount": 0
         },
         "itemIdentityMap": []
       }
@@ -620,7 +624,8 @@
           "presentationIssues": {
             "count": 0,
             "examples": []
-          }
+          },
+          "usedByCount": 0
         },
         "itemIdentityMap": [
           {
@@ -865,7 +870,8 @@
             "optionsCount": null,
             "isActive": true,
             "usable": false,
-            "unusableReason": "ChannelUnavailable"
+            "unusableReason": "ChannelUnavailable",
+            "usedByCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000012",
@@ -876,7 +882,8 @@
             "optionsCount": 1,
             "isActive": true,
             "usable": true,
-            "unusableReason": null
+            "unusableReason": null,
+            "usedByCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000009",
@@ -887,7 +894,8 @@
             "optionsCount": null,
             "isActive": true,
             "usable": true,
-            "unusableReason": null
+            "unusableReason": null,
+            "usedByCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000005",
@@ -898,7 +906,8 @@
             "optionsCount": 3,
             "isActive": true,
             "usable": true,
-            "unusableReason": null
+            "unusableReason": null,
+            "usedByCount": 0
           },
           {
             "id": "00000000-0000-4000-8000-000000000010",
@@ -909,7 +918,8 @@
             "optionsCount": null,
             "isActive": true,
             "usable": true,
-            "unusableReason": null
+            "unusableReason": null,
+            "usedByCount": 0
           }
         ],
         "page": 1,
@@ -987,7 +997,8 @@
         "presentationIssues": {
           "count": 0,
           "examples": []
-        }
+        },
+        "usedByCount": 0
       }
     },
     {
@@ -1054,7 +1065,8 @@
         "presentationIssues": {
           "count": 0,
           "examples": []
-        }
+        },
+        "usedByCount": 0
       }
     },
     {
@@ -1441,7 +1453,9 @@
               "min": null,
               "max": null,
               "isActive": true,
-              "valuesCount": 0
+              "valuesCount": 0,
+              "inUse": false,
+              "usedIn": []
             },
             {
               "id": "00000000-0000-4000-8000-000000000017",
@@ -1456,7 +1470,9 @@
               "min": null,
               "max": null,
               "isActive": true,
-              "valuesCount": 0
+              "valuesCount": 0,
+              "inUse": false,
+              "usedIn": []
             }
           ],
           "presentation": {
@@ -1470,7 +1486,8 @@
           "presentationIssues": {
             "count": 0,
             "examples": []
-          }
+          },
+          "usedByCount": 0
         },
         "itemIdentityMap": [
           {
@@ -1562,7 +1579,9 @@
             "min": null,
             "max": null,
             "isActive": true,
-            "valuesCount": 2
+            "valuesCount": 2,
+            "inUse": false,
+            "usedIn": []
           },
           {
             "id": "00000000-0000-4000-8000-000000000017",
@@ -1577,7 +1596,9 @@
             "min": null,
             "max": null,
             "isActive": true,
-            "valuesCount": 1
+            "valuesCount": 1,
+            "inUse": false,
+            "usedIn": []
           },
           {
             "id": "00000000-0000-4000-8000-000000000020",
@@ -1592,7 +1613,9 @@
             "min": null,
             "max": null,
             "isActive": true,
-            "valuesCount": 0
+            "valuesCount": 0,
+            "inUse": false,
+            "usedIn": []
           }
         ],
         "presentation": {
@@ -1617,7 +1640,8 @@
               "issue": "TitleEmpty"
             }
           ]
-        }
+        },
+        "usedByCount": 0
       }
     },
     {

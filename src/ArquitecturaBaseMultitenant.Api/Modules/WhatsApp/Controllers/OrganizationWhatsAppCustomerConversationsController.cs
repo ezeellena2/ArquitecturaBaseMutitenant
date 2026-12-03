@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 [Access(Access.Business)]
 [FeatureGate(WhatsAppFeature.Key)]
 [HasPermission(Permissions.WhatsApp.Customers)]
-public sealed class OrganizationWhatsAppCustomerConversationsController(IWhatsAppConversationService service) : WhatsAppConversationsControllerBase(service)
+public sealed class OrganizationWhatsAppCustomerConversationsController(IWhatsAppConversationService service) : OrganizationWhatsAppConversationsControllerBase(service)
 {
     protected override WhatsAppInbox? Inbox => WhatsAppInbox.Customers;
 }
@@ -24,7 +24,7 @@ public sealed class OrganizationWhatsAppCustomerConversationsController(IWhatsAp
 [Access(Access.Business)]
 [FeatureGate(WhatsAppFeature.Key)]
 [HasPermission(Permissions.WhatsApp.Internal)]
-public sealed class OrganizationWhatsAppInternalConversationsController(IWhatsAppConversationService service) : WhatsAppConversationsControllerBase(service)
+public sealed class OrganizationWhatsAppInternalConversationsController(IWhatsAppConversationService service) : OrganizationWhatsAppConversationsControllerBase(service)
 {
     protected override WhatsAppInbox? Inbox => WhatsAppInbox.Internal;
 }

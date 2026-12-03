@@ -78,6 +78,14 @@ public static class WhatsAppErrors
     public static Error ChatRetentionOutOfRange(int maxChatRetentionDays) => Error.Validation(ChatRetentionOutOfRangeCode,
         "The retention is above the platform maximum.", new Dictionary<string, object?> { [MaxChatRetentionDaysKey] = maxChatRetentionDays });
 
+    /// <summary>
+    /// E14 (decisión 270): el tiempo para contestar un formulario por WhatsApp va de 1 al máximo que fija la plataforma al guardar.
+    /// </summary>
+    public const string FlowSessionHoursOutOfRangeCode = "WhatsApp.Settings.FlowSessionHoursOutOfRange";
+    public const string MaxFlowSessionHoursKey = "maxFlowSessionHours";
+    public static Error FlowSessionHoursOutOfRange(int maxFlowSessionHours) => Error.Validation(FlowSessionHoursOutOfRangeCode,
+        "The time to answer is above the platform maximum.", new Dictionary<string, object?> { [MaxFlowSessionHoursKey] = maxFlowSessionHours });
+
     /// <summary>Al menos un país habilitado debe tener tarifas de Meta cargadas para estimar costos de plantillas y difusiones.</summary>
     public const string CountriesWithoutRatesCode = "WhatsApp.Settings.CountriesWithoutRates";
     public static readonly Error CountriesWithoutRates = Field(CountriesWithoutRatesCode,
@@ -136,6 +144,52 @@ public static class WhatsAppErrors
     public static Error PhoneImportTooManyInvitations(int dailyLimit) => Error.Validation(PhoneImportTooManyInvitationsCode,
         "The upload has more invitations than can be sent by WhatsApp in a day, and nothing was saved.",
         new Dictionary<string, object?> { [DailyLimitKey] = dailyLimit });
+
+    // Formularios por WhatsApp (E14, §4): armar y publicar el Flow, la vista oficial, mandar desde el chat y recibir la respuesta.
+    public const string FlowOptionNotOfferedCode = "WhatsApp.Flow.OptionNotOffered";
+    public static readonly Error FlowOptionNotOffered = Error.Validation(FlowOptionNotOfferedCode, "The option wasn't offered.");
+
+    public const string FlowTextTooLongCode = "WhatsApp.Flow.TextTooLong";
+    public static readonly Error FlowTextTooLong = Error.Validation(FlowTextTooLongCode, "Text exceeds the maximum length.");
+
+    public const string FlowTooManyComponentsCode = "WhatsApp.Flow.TooManyComponents";
+    public static readonly Error FlowTooManyComponents = Error.Validation(FlowTooManyComponentsCode, "Up to 50 items.");
+
+    public const string FlowResponseTooLargeCode = "WhatsApp.Flow.ResponseTooLarge";
+    public static readonly Error FlowResponseTooLarge = Error.Validation(FlowResponseTooLargeCode, "The response may exceed the limit.");
+
+    public const string FlowUnsupportedConfigurationCode = "WhatsApp.Flow.UnsupportedConfiguration";
+    public static readonly Error FlowUnsupportedConfiguration = Error.Validation(FlowUnsupportedConfigurationCode, "It can't be shown this way.");
+
+    public const string FlowProviderRejectedCode = "WhatsApp.Flow.ProviderRejected";
+    public static readonly Error FlowProviderRejected = Error.Failure(FlowProviderRejectedCode, "WhatsApp rejected the publication.");
+
+    public const string FlowValidationFailedCode = "WhatsApp.Flow.ValidationFailed";
+    public static readonly Error FlowValidationFailed = Error.Failure(FlowValidationFailedCode, "WhatsApp didn't accept the form.");
+
+    public const string FlowAccountUnavailableCode = "WhatsApp.Flow.AccountUnavailable";
+    public static readonly Error FlowAccountUnavailable = Error.ServiceUnavailable(FlowAccountUnavailableCode, "The WhatsApp account isn't available.");
+
+    public const string FlowPreviewUnavailableCode = "WhatsApp.Flow.PreviewUnavailable";
+    public static readonly Error FlowPreviewUnavailable = Error.ServiceUnavailable(FlowPreviewUnavailableCode, "WhatsApp didn't respond. Try again.");
+
+    public const string FlowNotPublishedForNumberCode = "WhatsApp.Flow.NotPublishedForNumber";
+    public static readonly Error FlowNotPublishedForNumber = Error.Conflict(FlowNotPublishedForNumberCode, "It isn't published for this number.");
+
+    public const string FlowNumberAmbiguousCode = "WhatsApp.Flow.NumberAmbiguous";
+    public static readonly Error FlowNumberAmbiguous = Error.Validation(FlowNumberAmbiguousCode, "The number can be read two ways.");
+
+    public const string FlowSessionExpiredCode = "WhatsApp.Flow.SessionExpired";
+    public static readonly Error FlowSessionExpired = Error.Conflict(FlowSessionExpiredCode, "The response arrived too late.");
+
+    public const string ChatNotEmployeeCode = "WhatsApp.Chat.NotEmployee";
+    public static readonly Error ChatNotEmployee = Error.Conflict(ChatNotEmployeeCode, "They're no longer a member.");
+
+    public const string ChatFormUnavailableCode = "WhatsApp.Chat.FormUnavailable";
+    public static readonly Error ChatFormUnavailable = Error.Conflict(ChatFormUnavailableCode, "It can no longer be sent.");
+
+    public const string ChatSendPendingCode = "WhatsApp.Chat.SendPending";
+    public static readonly Error ChatSendPending = Error.Conflict(ChatSendPendingCode, "A message is being sent.");
 
     private static ValidationError Field(string code, string description, string field, ErrorType type) =>
         new(code, description, new Dictionary<string, string[]> { [field] = [code] }, type);
