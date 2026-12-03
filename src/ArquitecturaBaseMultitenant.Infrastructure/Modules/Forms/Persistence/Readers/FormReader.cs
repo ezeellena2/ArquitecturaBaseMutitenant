@@ -1,0 +1,272 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
+
+/// <summary>Proyecta formularios de la organización activa con orden estable y búsqueda sin acentos (E14, B3).</summary>
+internal sealed class FormReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormReader
+{
+    private static readonly SortMap<FormSortRow> Sort = new()
+    {
+        ["name"] = form => form.Name,
+        ["questionCount"] = form => form.QuestionCount,
+        ["status"] = form => form.Status,
+        ["updatedAtUtc"] = form => form.UpdatedAtUtc,
+    };
+
+    private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
+
+    public async Task<PagedResult<FormSummaryResponse>> ListAsync(ListFormsRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var tenantId = tenantContext.RequiredTenantId;
+
+        var definitions = context.Set<FormDefinition>().AsNoTracking()
+            .Where(form => form.TenantId == tenantId)
+            .ApplySearch(request.Search, form => form.Name);
+
+        var joined = from form in definitions
+                     join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                         on form.Id equals state.DefinitionId into stateGroup
+                     from state in stateGroup.DefaultIfEmpty()
+                     join counts in QuestionCounts(tenantId) on form.Id equals counts.Id
+                     select new
+                     {
+                         Form = form,
+                         ActiveVersionId = state != null ? state.ActiveVersionId : null,
+                         counts.QuestionCount,
+                     };
+
+        joined = request.Status switch
+        {
+            FormStatusFilter.Published => joined.Where(row => row.ActiveVersionId != null),
+            FormStatusFilter.Drafts => joined.Where(row => row.ActiveVersionId == null),
+            _ => joined,
+        };
+
+        var projected = joined.Select(row => new FormSortRow
+        {
+            Id = row.Form.Id,
+            Name = row.Form.Name,
+            Prefix = row.Form.Prefix,
+            Audience = row.Form.Audience,
+            Status = row.ActiveVersionId != null ? FormStatus.Published : FormStatus.Draft,
+            QuestionCount = row.QuestionCount,
+            UpdatedAtUtc = row.Form.ModifiedAtUtc ?? row.Form.CreatedAtUtc,
+            ActiveVersionId = row.ActiveVersionId,
+        });
+
+        var page = await projected
+            .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, row => row.Id)
+            .ToPagedResultAsync(request, ct);
+        if (page.Items.Count == 0)
+        {
+            return page.WithItems<FormSummaryResponse>([]);
+        }
+
+        var formIds = page.Items.Select(row => row.Id).ToArray();
+        var activeVersionIds = page.Items.Select(row => row.ActiveVersionId).OfType<Guid>().Distinct().ToArray();
+        var activeVersions = await LoadActiveVersionsAsync(tenantId, activeVersionIds, ct);
+        var latestPublications = await LoadLatestSummaryPublicationsAsync(tenantId, formIds, ct);
+
+        return page.Map(row =>
+        {
+            var active = row.ActiveVersionId is { } activeId ? activeVersions.GetValueOrDefault(activeId) : null;
+            return new FormSummaryResponse(
+                row.Id,
+                row.Name,
+                row.Prefix,
+                row.Audience,
+                row.Status,
+                row.QuestionCount,
+                AsUtc(row.UpdatedAtUtc),
+                active?.Number,
+                active?.PublishedAtUtc,
+                latestPublications.GetValueOrDefault(row.Id));
+        });
+    }
+
+    public async Task<FormFilterCountsResponse> CountFiltersAsync(CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var total = await context.Set<FormDefinition>().AsNoTracking()
+            .CountAsync(form => form.TenantId == tenantId, ct);
+        return new FormFilterCountsResponse(total);
+    }
+
+    public async Task<FormStoredDetailRow?> FindAsync(Guid formId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var row = await (from form in context.Set<FormDefinition>().AsNoTracking()
+                         where form.TenantId == tenantId && form.Id == formId
+                         join state in context.Set<FormDefinitionState>().AsNoTracking().Where(item => item.TenantId == tenantId)
+                             on form.Id equals state.DefinitionId into stateGroup
+                         from state in stateGroup.DefaultIfEmpty()
+                         select new
+                         {
+                             form.Id,
+                             form.Name,
+                             form.Prefix,
+                             form.Audience,
+                             form.Draft,
+                             ModifiedAtUtc = form.ModifiedAtUtc ?? form.CreatedAtUtc,
+                             ModifiedBy = form.ModifiedBy ?? form.CreatedBy,
+                             form.Version,
+                             PrefixLocked = state != null && state.PrefixLockedAtUtc != null,
+                             ActiveVersionId = state != null ? state.ActiveVersionId : null,
+                         }).SingleOrDefaultAsync(ct);
+        if (row is null) return null;
+
+        FormStoredActiveVersionRow? activeVersion = null;
+        if (row.ActiveVersionId is { } activeVersionId)
+        {
+            var versions = await LoadActiveVersionsAsync(tenantId, [activeVersionId], ct);
+            activeVersion = versions.GetValueOrDefault(activeVersionId);
+        }
+
+        var latestPublication = await (from publication in context.Set<FormPublication>().AsNoTracking()
+                                       where publication.TenantId == tenantId && publication.DefinitionId == formId
+                                       join version in context.Set<FormVersion>().AsNoTracking().Where(item => item.TenantId == tenantId)
+                                           on publication.VersionId equals version.Id
+                                       orderby publication.RequestedAtUtc descending, publication.Id descending
+                                       select new FormStoredPublicationRow(
+                                           publication.Id,
+                                           publication.State,
+                                           version.Number,
+                                           publication.FlowName,
+                                           publication.ErrorCode,
+                                           publication.Issues,
+                                           publication.RequestedByUserId)).FirstOrDefaultAsync(ct);
+
+        return new FormStoredDetailRow(
+            row.Id,
+            row.Name,
+            row.Prefix,
+            row.PrefixLocked,
+            row.Audience,
+            row.Draft,
+            activeVersion,
+            latestPublication,
+            AsUtc(row.ModifiedAtUtc),
+            row.ModifiedBy,
+            row.Version);
+    }
+
+    public Task<bool> PrefixExistsAsync(string prefix, Guid? excludedFormId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Set<FormDefinition>().AsNoTracking()
+            .AnyAsync(form => form.TenantId == tenantId && form.Prefix == prefix
+                && (excludedFormId == null || form.Id != excludedFormId), ct);
+    }
+
+    public async Task<IReadOnlySet<string>> ListPrefixesAsync(CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var prefixes = await context.Set<FormDefinition>().AsNoTracking()
+            .Where(form => form.TenantId == tenantId)
+            .Select(form => form.Prefix)
+            .ToListAsync(ct);
+        return prefixes.ToHashSet(StringComparer.Ordinal);
+    }
+
+    public async Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var ids = await context.Database.SqlQuery<Guid>($"""
+            SELECT DISTINCT (q ->> 'fieldId')::uuid AS "Value"
+            FROM tenant."FormVersions" AS v,
+                 jsonb_array_elements(v."Questions") AS q
+            WHERE v."TenantId" = {tenantId} AND v."DefinitionId" = {formId}
+            """).ToListAsync(ct);
+        return ids.ToHashSet();
+    }
+
+    private IQueryable<QuestionCountProjection> QuestionCounts(Guid tenantId) =>
+        context.Database.SqlQuery<QuestionCountProjection>($"""
+            SELECT
+                d."Id" AS "Id",
+                CASE
+                    WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
+                        THEN jsonb_array_length(d."Draft" -> 'questions')
+                    ELSE 0
+                END AS "QuestionCount"
+            FROM tenant."FormDefinitions" AS d
+            WHERE d."TenantId" = {tenantId}
+            """);
+
+    private async Task<Dictionary<Guid, FormStoredActiveVersionRow>> LoadActiveVersionsAsync(Guid tenantId, Guid[] versionIds,
+        CancellationToken ct)
+    {
+        if (versionIds.Length == 0) return [];
+        var rows = await (from version in context.Set<FormVersion>().AsNoTracking()
+                          where version.TenantId == tenantId && versionIds.Contains(version.Id)
+                          join publication in context.Set<FormPublication>().AsNoTracking().Where(item => item.TenantId == tenantId)
+                              on version.Id equals publication.VersionId into pubGroup
+                          from publication in pubGroup.DefaultIfEmpty()
+                          select new
+                          {
+                              version.Id,
+                              version.Number,
+                              PublishedAtUtc = publication != null && publication.CompletedAtUtc != null
+                                  ? publication.CompletedAtUtc.Value
+                                  : version.CreatedAtUtc,
+                          }).ToListAsync(ct);
+
+        return rows.ToDictionary(row => row.Id, row => new FormStoredActiveVersionRow(row.Id, row.Number, AsUtc(row.PublishedAtUtc)));
+    }
+
+    private async Task<Dictionary<Guid, FormSummaryPublicationResponse>> LoadLatestSummaryPublicationsAsync(Guid tenantId,
+        Guid[] formIds, CancellationToken ct)
+    {
+        var rows = await context.Database.SqlQuery<LatestPublicationProjection>($"""
+            SELECT DISTINCT ON (p."DefinitionId")
+                p."DefinitionId" AS "DefinitionId",
+                p."State" AS "State",
+                v."Number" AS "VersionNumber"
+            FROM tenant."FormPublications" AS p
+            INNER JOIN tenant."FormVersions" AS v
+                ON v."TenantId" = p."TenantId" AND v."Id" = p."VersionId"
+            WHERE p."TenantId" = {tenantId} AND p."DefinitionId" = ANY({formIds})
+            ORDER BY p."DefinitionId", p."RequestedAtUtc" DESC, p."Id" DESC
+            """).ToListAsync(ct);
+
+        return rows.ToDictionary(
+            row => row.DefinitionId,
+            row => new FormSummaryPublicationResponse(Enum.Parse<FormPublicationState>(row.State), row.VersionNumber));
+    }
+
+    private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private sealed class FormSortRow
+    {
+        public Guid Id { get; init; }
+        public string Name { get; init; } = string.Empty;
+        public string Prefix { get; init; } = string.Empty;
+        public FormAudience Audience { get; init; }
+        public FormStatus Status { get; init; }
+        public int QuestionCount { get; init; }
+        public DateTime UpdatedAtUtc { get; init; }
+        public Guid? ActiveVersionId { get; init; }
+    }
+
+    private sealed class QuestionCountProjection
+    {
+        public Guid Id { get; init; }
+        public int QuestionCount { get; init; }
+    }
+
+    private sealed class LatestPublicationProjection
+    {
+        public Guid DefinitionId { get; init; }
+        public string State { get; init; } = string.Empty;
+        public int VersionNumber { get; init; }
+    }
+}

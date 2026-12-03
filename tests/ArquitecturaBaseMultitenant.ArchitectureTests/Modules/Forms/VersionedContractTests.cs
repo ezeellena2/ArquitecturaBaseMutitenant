@@ -14,6 +14,7 @@ public sealed partial class VersionedContractTests
     {
         Assert.Equal(typeof(uint), VersionType(typeof(FormCatalogUpdatedResponse), "Version"));
         Assert.Equal(typeof(uint), VersionType(typeof(FormCatalogImportPreviewResponse), "Version"));
+        Assert.Equal(typeof(uint), VersionType(typeof(FormDraftUpdatedResponse), "Version"));
         foreach (var name in new[] { nameof(BusinessFormCatalogsController.Update), nameof(BusinessFormCatalogsController.PreviewImport),
                      nameof(BusinessFormCatalogsController.ApplyImport) })
         {
@@ -21,5 +22,9 @@ public sealed partial class VersionedContractTests
             Assert.True(IsVersionedSave(action), name);
             Assert.True(AnswersTheNewVersion(action), name);
         }
+
+        var draftAction = typeof(BusinessFormsController).GetMethod(nameof(BusinessFormsController.UpdateDraft))!;
+        Assert.True(IsVersionedSave(draftAction), nameof(BusinessFormsController.UpdateDraft));
+        Assert.True(AnswersTheNewVersion(draftAction), nameof(BusinessFormsController.UpdateDraft));
     }
 }

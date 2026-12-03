@@ -24,6 +24,8 @@ public static class FormsModule
         services.AddSingleton<IPersistenceModelContributor, FormsModelContributor>();
         services.AddScoped<IFormCatalogRepository, FormCatalogRepository>();
         services.AddScoped<IFormCatalogReader, FormCatalogReader>();
+        services.AddScoped<IFormDefinitionRepository, FormDefinitionRepository>();
+        services.AddScoped<IFormReader, FormReader>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.
         services.AddScoped<IFormWorkLease>(provider => new FormWorkLeaseStore(
