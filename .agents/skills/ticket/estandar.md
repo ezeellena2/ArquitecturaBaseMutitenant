@@ -30,19 +30,11 @@ Si un ticket encaja mejor en otro épico que el de su tema, va en el que encaja.
 - **Tipo de ticket:**
   - `Error`: algo falla o hace lo que no debe, como un hueco de seguridad, un dato que se pierde o un envío que no sale.
   - `Tarea`: una mejora, un ajuste de diseño, algo que falta, un cambio de documentación, una comprobación o una decisión.
-- **`priority`:** `High` si la gravedad es alta, `Medium` si es media y `Low` si es baja.
-- **`labels`, siempre:**
-  - la gravedad: `gravedad-alta`, `gravedad-media` o `gravedad-baja`;
-  - `back` y/o `front`.
-- **`labels`, cuando corresponde:**
-  - el origen, por ejemplo `revision-2026-11-27`, y una `antigravity-T0N-MM` por cada hallazgo de esa revisión;
-  - `ya-en-backlog`: ya estaba anotado en `docs/backlog.md`, y el ítem va en «Origen»;
-  - `ya-decidido`: una decisión (ADR o regla) lo deja para después;
-  - `necesita-prueba`: no se confirma sin correr algo;
-  - `sin-verificar`: lo cargó alguien y todavía nadie lo comprobó contra el código;
-  - `descartado`: se cerró sin arreglo, con el motivo en un comentario;
-  - `decision-de-producto`: lo decide el dueño;
-  - `e10`, `e12` o la etapa que sea: se arregla dentro de esa etapa.
+- **`priority`:** `High` si la gravedad es alta, `Medium` si es media y `Low` si es baja (la criticidad va solo en este campo nativo de Jira, nunca como etiqueta).
+- **`labels` (lista cerrada acordada con el usuario):**
+  - **corte, siempre:** `back`, `front` y/o `contrato`;
+  - **etapa, cuando corresponde:** `e10`, `e12` a `e25` (según la etapa donde se resuelve) o `post-e25` (lo que queda para después del cierre del bloque E12–E25).
+  - **Prohibido crear etiquetas nuevas o de ruido:** nunca usar `gravedad-*`, `revision-*`, `antigravity-*`, `auditoria-*`, `ya-en-backlog`, `ya-decidido`, `necesita-prueba`, `sin-verificar`, `descartado`, `decision-de-producto` ni etiquetas por tema suelto. Ese contexto va escrito en `## Impacto` y `## Origen`.
 - **`summary` (el título):** una frase en español llano que diga qué pasa, sin jerga ni números de hallazgos. Por ejemplo: «Un correo corporativo revocado sigue sirviendo para entrar, por Google y por las altas».
 
 ## Descripción (markdown, en este orden)

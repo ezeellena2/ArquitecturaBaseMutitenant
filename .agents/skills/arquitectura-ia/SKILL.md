@@ -1,0 +1,40 @@
+---
+name: arquitectura-ia
+description: Audita en modo solo lectura qué áreas y etapas cumplen la arquitectura integral de IA, reportes semánticos y servidor MCP (ADR 0068 y ADR 0074), qué ABMs, datasets, capacidades MCP o documentos faltan y qué recordar antes de planificar o cerrar una etapa. Usala cuando pidan revisar la cobertura de IA/MCP, antes de planificar o cerrar una etapa, o para recordar pendientes de arquitectura de IA.
+---
+
+# /arquitectura-ia [etapa o área opcional]
+
+Guardián de **solo lectura** (no modifica archivos ni corre procesos pesados) para que ninguna etapa ni área se olvide de implementar ni documentar los tres pilares de [`ADR 0074`](../../../docs/decisions/0074-ia-integral-reportes-y-mcp.md) y [`ADR 0068`](../../../docs/decisions/0068-acciones-del-asistente.md).
+
+## Cuándo usarla
+
+- Al arrancar `/plan-etapa` de cualquier etapa desde la `E14` en adelante.
+- Antes de dar por listo el alcance de una etapa nueva o de un área nueva (`docs/guides/agregar-un-area.md`).
+- Cuando el usuario pregunte qué falta del Asistente, de los reportes a pedido o de los conectores MCP, o pida controlar que las decisiones y ADRs no hayan quedado colgadas sin implementar ni documentar.
+
+## Qué revisar (paso a paso, solo leyendo el código real y los docs)
+
+1. **Leer el marco vigente:**
+   - [`docs/decisions/0068-acciones-del-asistente.md`](../../../docs/decisions/0068-acciones-del-asistente.md) y [`docs/decisions/0074-ia-integral-reportes-y-mcp.md`](../../../docs/decisions/0074-ia-integral-reportes-y-mcp.md);
+   - [`docs/plans/2026-09-27-plan-de-desarrollo.md`](../../../docs/plans/2026-09-27-plan-de-desarrollo.md) (estado real de las etapas y filas de IA/reportes/MCP).
+
+2. **Cruzar el código real de `src/` contra los tres pilares (un «terminado» se comprueba contra el código, nunca contra planes):**
+   - **Pilar 1 · ABMs en el Asistente (`IAssistantActionSource`):**
+     - Listar todos los controllers de `src/ArquitecturaBaseMultitenant.Api/Controllers/` y `src/ArquitecturaBaseMultitenant.Api/Modules/*/Controllers/` que tienen operaciones `POST`, `PUT`, `PATCH` o `DELETE` de negocio (excluyendo auth/webhooks/técnicos).
+     - Cruzarlos contra todas las implementaciones de `IAssistantActionSource` en `src/` y sus adaptadores en el front (`../ArquitecturaBaseMutitenantFront/src/`).
+     - Marcar qué altas, ediciones, bajas («Dar de baja» / «Reactivar») o eliminaciones todavía no tienen acción declarada.
+   - **Pilar 2 · Consultas de negocio y reportes a pedido (`IAssistantTool` + `IReportDatasetSource`):**
+     - Listar las herramientas de lectura en `Modules/Assistant/` y las fuentes `IReportDatasetSource` registradas.
+     - Verificar que toda entidad operativa consultable por la organización tenga lectura puntual y, cuando corresponda a listados/métricas cruzables, su dataset semántico con dimensiones/métricas cerradas, `FORCE RLS`, permiso vivo y moneda explícita en `Money`.
+   - **Pilar 3 · Servidor MCP e Integraciones externas (`IMcpCapabilitySource` + credenciales por organización):**
+     - Verificar el estado del módulo/borde MCP, credenciales `ITenantOwned` con `ADR 0061` («nadie da lo que no tiene»), cuotas dedicadas, `Idempotency-Key`, auditoría por credencial y la existencia del test `CapabilityCoverageTests` en `ArchitectureTests`.
+
+3. **Cruzar documentación viva y trazabilidad (anti-olvido):**
+   - Cada área tocada debe tener actualizada su ficha en `docs/features/<área>.md` (secciones `Carpetas` y `Lo verifica`), sin enlaces rotos ni documentos huérfanos.
+   - Toda ADR nueva en `docs/decisions/` debe tener su fila en `docs/decisions/README.md`, su referencia en la hoja de ruta (`docs/plans/2026-09-27-plan-de-desarrollo.md`) si deja trabajo por hacer, y su ticket en Jira (`KAN-4` o `KAN-7`, respetando `.agents/skills/ticket/estandar.md`). Los tickets troncales vigentes de la `ADR 0074` son `KAN-334` (ABMs E5–E13), `KAN-335` (motor de reportes semánticos) y `KAN-341` (servidor MCP, credenciales por organización y `CapabilityCoverageTests`).
+
+4. **Devolver una tabla corta y accionable en español llano:**
+   - **Cubierto hoy en código** (con archivo real comprobado).
+   - **Falta en la etapa/área consultada** (separando Pilar 1 ABMs, Pilar 2 Reportes, Pilar 3 MCP y Documentación).
+   - **Tickets/etapas dueños de lo pendiente** para que nada quede suelto.
