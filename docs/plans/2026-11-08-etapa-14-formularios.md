@@ -160,6 +160,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
+- **K0 (2026-12-03, 514a3f7e):** sin diferencias.
 
 ## Para decidir
 
