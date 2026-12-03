@@ -13,6 +13,7 @@ internal sealed class LoginMethodDomainLinker(ITenantDomainRepository domains, I
     {
         ArgumentNullException.ThrowIfNull(method);
         if (DomainOf(email) is not { } emailDomain) return;
+        await domains.LockDomainAsync(emailDomain, cancellationToken);
         var organizationId = await domains.FindVerifiedOrganizationIdAsync(emailDomain, cancellationToken);
         if (organizationId is { } id) method.AssignManagedByOrganization(id);
     }

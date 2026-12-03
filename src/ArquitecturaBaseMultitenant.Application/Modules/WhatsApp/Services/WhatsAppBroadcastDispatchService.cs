@@ -82,6 +82,17 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
     private async Task<Result<bool>> ApplyAsync(WhatsAppBroadcastPlan plan, DateTime nowUtc, CancellationToken ct)
     {
         var (broadcastId, resolution, budget) = plan;
+        var size = budget.Size;
+        if (budget.Kind == WhatsAppBroadcastBudgetKind.Ready && resolution.Channel is { } sending)
+        {
+            // Dos copias pueden haber calculado el tope antes de esta transacción: el canal se serializa y el cupo se vuelve a contar (KAN-299).
+            await broadcasts.LockChannelAsync(sending.Id, ct);
+            if (budget.Limit is { } max)
+            {
+                size = Math.Min(BatchSize, max - await reader.CountContactsSentSinceAsync(nowUtc.AddHours(-24), ct));
+                if (size <= 0) return false;
+            }
+        }
         if (budget.Kind == WhatsAppBroadcastBudgetKind.ReconnectRequired)
             await usage.MarkReconnectRequiredAsync(resolution.Channel!.PhoneNumberId, ct);
         if (await broadcasts.GetForUpdateAsync(broadcastId, null, ct) is not { } broadcast || !broadcast.IsDue(nowUtc)) return false;
@@ -92,9 +103,9 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         }
         broadcast.Start(nowUtc);
         // Pide uno más que la tanda para saber en esta misma vuelta si ya no queda nadie pendiente.
-        var fetched = await broadcasts.ListPendingAsync(broadcast.Id, budget.Size + 1, ct);
-        var hasMore = fetched.Count > budget.Size;
-        var pending = hasMore ? fetched.Take(budget.Size).ToArray() : fetched;
+        var fetched = await broadcasts.ListPendingAsync(broadcast.Id, size + 1, ct);
+        var hasMore = fetched.Count > size;
+        var pending = hasMore ? fetched.Take(size).ToArray() : fetched;
         if (resolution.Channel is { } channel)
             await EnqueueAsync(broadcast, resolution.Template!, channel, pending, nowUtc, ct);
         else

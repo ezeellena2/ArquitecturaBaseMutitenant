@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -70,7 +71,7 @@ internal sealed partial class AssistantTurnWriter
         var cost = new Money(calls.Sum(row => row.Cost.Amount), operation.ReservedCost.Currency).Round(12);
         var (consumed, reserved) = await ReadDailyQuotaAsync(operation, ct);
         var remaining = Math.Max(0, operation.DailyLimit - consumed - reserved);
-        Money? monthlyUsed = operation.BudgetMonthId is { } monthId
+        Money? monthlyUsed = Access != Access.Consumer && operation.BudgetMonthId is { } monthId
             ? new Money(await finance.GetCommittedCostAsync(monthId, operation.Funding, ct), cost.Currency).Round(12) : null;
         var result = new AssistantTurnResultResponse(id, message, 0, new AssistantTurnUsageResponse(
             checked((int)calls.Sum(row => row.InputTokens)), checked((int)calls.Sum(row => row.OutputTokens)),

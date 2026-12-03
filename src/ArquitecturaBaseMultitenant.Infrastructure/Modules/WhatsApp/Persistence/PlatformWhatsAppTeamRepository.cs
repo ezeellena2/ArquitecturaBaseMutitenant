@@ -9,6 +9,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 
 internal sealed class PlatformWhatsAppTeamRepository(ApplicationDbContext context) : IPlatformWhatsAppTeamRepository
 {
+    public Task LockAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        context.RequireTransaction();
+        var keys = ids.Where(id => id != Guid.Empty)
+            .Distinct()
+            .Order()
+            .Select(id => "module:whatsapp:platform-team:" + id.ToString("N"))
+            .ToArray();
+        return keys.Length == 0 ? Task.CompletedTask : context.AcquireAdvisoryLocksInOneCallAsync(keys, ct);
+    }
+
     public async Task<IReadOnlyList<PlatformWhatsAppTeam>> ListAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         context.RequireTransaction();

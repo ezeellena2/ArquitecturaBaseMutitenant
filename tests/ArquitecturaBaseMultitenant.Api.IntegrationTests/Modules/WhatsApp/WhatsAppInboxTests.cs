@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -639,6 +640,123 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
         }
     }
 
+    [Theory]
+    [InlineData("take")]
+    [InlineData("send")]
+    [InlineData("template")]
+    public async Task Take_send_or_template_waiting_on_role_permission_removal_does_not_take_or_send(string operation)
+    {
+        var templates = new FakeTemplates();
+        var hold = default(CommitHold);
+        Guid targetRoleId = Guid.Empty;
+        hold = new CommitHold(context => targetRoleId != Guid.Empty && context.ChangeTracker.Entries<Role>()
+            .Any(entry => entry.Entity.Id == targetRoleId && !entry.Entity.Permissions.Contains(Permissions.WhatsApp.Customers)));
+        await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        await using var host = baseHost.WithWebHostBuilder(hold.Install);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        var wabaId = "waba-" + phoneNumberId;
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        var templateId = operation == "template"
+            ? await CreateApprovedTemplateAsync(owner, wabaId, "Seguimiento", "seguimiento", "Utility",
+                "Hola {{1}}, seguimos tu consulta.", [new { label = "nombre", example = "Ana" }])
+            : Guid.Empty;
+
+        targetRoleId = await CreateOrgRoleAsync(owner, "Atención clientes", Permissions.WhatsApp.Customers, Permissions.Audit.Read);
+        var agent = await AgentWithRolesAsync(host, tenant, targetRoleId);
+        using var agentClient = agent.Client;
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, customer, "Hola", Ct);
+        var chatId = Id(Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer));
+        var roleVersion = (await JsonAsync(await owner.GetAsync($"/api/roles/{targetRoleId}", Ct))).GetProperty("version").GetUInt32();
+        var outboxBefore = await OutboxCountAsync(host);
+
+        var (edited, acted) = await hold.RaceAsync(host.Services,
+            () => owner.PutAsJsonAsync($"/api/roles/{targetRoleId}", new
+            {
+                name = "Solo auditoría",
+                description = (string?)null,
+                scope = "Organization",
+                companyId = (Guid?)null,
+                permissions = new[] { Permissions.Audit.Read },
+                version = roleVersion,
+            }, Ct),
+            () => operation switch
+            {
+                "take" => agentClient.PostAsync($"{Customers}/conversations/{chatId}/take", null, Ct),
+                "send" => WhatsAppAttentionJourney.PostAsync(agentClient, $"{Customers}/conversations/{chatId}/messages",
+                    new { text = "Respuesta tardía" }, Ct),
+                _ => WhatsAppAttentionJourney.PostAsync(agentClient, $"{Customers}/conversations/{chatId}/templates",
+                    new { templateId, variables = new[] { "Ana" } }, Ct),
+            }, Ct);
+
+        Assert.True(hold.SecondWaited, $"La acción '{operation}' no esperó el lock de la persona.");
+        using (var roleResponse = await edited) Assert.Equal(HttpStatusCode.OK, roleResponse.StatusCode);
+        using (var actionResponse = await acted) Assert.Equal(HttpStatusCode.NotFound, actionResponse.StatusCode);
+        var row = Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("assignee").ValueKind);
+        Assert.Equal(outboxBefore, await OutboxCountAsync(host));
+    }
+
+    [Fact]
+    public async Task Two_simultaneous_role_edits_removing_whatsapp_permission_release_the_agents_chats()
+    {
+        Guid firstRoleId = Guid.Empty;
+        var hold = new CommitHold(context => firstRoleId != Guid.Empty && context.ChangeTracker.Entries<Role>()
+            .Any(entry => entry.Entity.Id == firstRoleId && !entry.Entity.Permissions.Contains(Permissions.WhatsApp.Customers)));
+        await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = baseHost.WithWebHostBuilder(hold.Install);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        var salesTeamId = await CreateTeamAsync(owner, "Ventas", "Customers");
+        firstRoleId = await CreateOrgRoleAsync(owner, "Atención 1", Permissions.WhatsApp.Customers, Permissions.Audit.Read);
+        var secondRoleId = await CreateOrgRoleAsync(owner, "Atención 2", Permissions.WhatsApp.Customers, Permissions.Audit.Read);
+        var agent = await AgentWithRolesAsync(host, tenant, firstRoleId, secondRoleId);
+        using var agentClient = agent.Client;
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, customer, "Hola", Ct);
+        var chat = Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer);
+        var chatId = await AssignAndTakeAsync(owner, agentClient, Customers, chat, salesTeamId);
+
+        var firstVersion = (await JsonAsync(await owner.GetAsync($"/api/roles/{firstRoleId}", Ct))).GetProperty("version").GetUInt32();
+        var secondVersion = (await JsonAsync(await owner.GetAsync($"/api/roles/{secondRoleId}", Ct))).GetProperty("version").GetUInt32();
+
+        var (firstEdit, secondEdit) = await hold.RaceAsync(host.Services,
+            () => owner.PutAsJsonAsync($"/api/roles/{firstRoleId}", new
+            {
+                name = "Atención 1 sin WhatsApp",
+                description = (string?)null,
+                scope = "Organization",
+                companyId = (Guid?)null,
+                permissions = new[] { Permissions.Audit.Read },
+                version = firstVersion,
+            }, Ct),
+            () => owner.PutAsJsonAsync($"/api/roles/{secondRoleId}", new
+            {
+                name = "Atención 2 sin WhatsApp",
+                description = (string?)null,
+                scope = "Organization",
+                companyId = (Guid?)null,
+                permissions = new[] { Permissions.Audit.Read },
+                version = secondVersion,
+            }, Ct), Ct);
+
+        Assert.True(hold.SecondWaited, "La segunda edición de rol debe esperar el lock de las personas afectadas.");
+        using (var firstResponse = await firstEdit) Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        using (var secondResponse = await secondEdit) Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        await AssertUntakenInTeamAsync(owner, Customers, chatId, salesTeamId);
+    }
+
     // Saca «whatsapp.customers» del rol y cuenta las consultas de su transacción que leen chats, asignaciones o membresías.
     private static async Task<int> CountRoleEditAsync(HttpClient owner, ChatAndRoleQueryCounter counter, Guid roleId, string name)
     {
@@ -700,6 +818,54 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
             await Task.Delay(50, Ct);
         }
         Assert.Fail("La transferencia no esperó el lock de la persona.");
+    }
+
+    [Fact]
+    public async Task Transfer_to_team_waiting_on_team_deletion_returns_404()
+    {
+        var deletedTeamId = Guid.Empty;
+        var hold = new CommitHold(context => deletedTeamId != Guid.Empty && context.ChangeTracker.Entries<AuditEntry>()
+            .Any(entry => entry.Entity.Action == AuditAction.Deleted
+                && entry.Entity.EntityType == nameof(WhatsAppTeam)
+                && entry.Entity.EntityId == deletedTeamId));
+        await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = baseHost.WithWebHostBuilder(hold.Install);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, customer, "Hola", Ct);
+        var chat = Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer);
+        var chatId = Id(chat);
+        var chatVersion = chat.GetProperty("version").GetUInt32();
+
+        using var createdTeam = await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/teams",
+            new { name = "Ventas concurrente", inbox = "Customers", memberIds = Array.Empty<Guid>() }, Ct);
+        Assert.Equal(HttpStatusCode.Created, createdTeam.StatusCode);
+        var teamJson = await WhatsAppAttentionJourney.JsonAsync(createdTeam, Ct);
+        deletedTeamId = teamJson.GetProperty("id").GetGuid();
+        var teamVersion = teamJson.GetProperty("version").GetUInt32();
+
+        var (deleted, transferred) = await hold.RaceAsync(host.Services,
+            () => owner.DeleteAsync($"/api/organization/whatsapp/teams/{deletedTeamId}?version={teamVersion}", Ct),
+            () => WhatsAppAttentionJourney.PostAsync(owner, $"{Customers}/conversations/{chatId}/transfer",
+                new { teamId = deletedTeamId, version = chatVersion }, Ct),
+            Ct);
+
+        Assert.True(hold.SecondWaited, "El pase al equipo no esperó el lock consultivo del equipo durante su baja.");
+        using (var deleteResponse = await deleted) Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+        using (var transferResponse = await transferred)
+        {
+            Assert.Equal(HttpStatusCode.NotFound, transferResponse.StatusCode);
+            Assert.Equal(WhatsAppErrors.TeamNotFoundCode, await CodeAsync(transferResponse));
+        }
+
+        var row = Row(await JsonAsync(await owner.GetAsync($"{Customers}/conversations", Ct)), customer);
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("team").ValueKind);
     }
 
     private static async Task<Guid> CreateTeamAsync(HttpClient owner, string name, string inbox)

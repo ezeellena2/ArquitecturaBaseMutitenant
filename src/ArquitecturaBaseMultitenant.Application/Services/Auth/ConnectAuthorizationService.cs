@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.Logging;
 
@@ -13,14 +14,19 @@ internal sealed class ConnectAuthorizationService(
     TimeProvider timeProvider, ILogger<ConnectAuthorizationService> logger) : IConnectAuthorizationService
 {
     public Task<Result<string>> CreateAsync(Guid userId, Access access, Guid? tenantId,
-        string sessionId, string clientId, IReadOnlyCollection<string> scopes,
+        string sessionId, string securityStamp, string clientId, IReadOnlyCollection<string> scopes,
         CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, timeProvider, "CreateConnectAuthorization", () =>
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+            ArgumentException.ThrowIfNullOrWhiteSpace(securityStamp);
             ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
-            return unitOfWork.ExecuteInTransactionAsync(async ct =>
-                Result.Success(await store.CreateAsync(userId, access, tenantId,
-                    sessionId, clientId, scopes, ct)), CommitPolicy.OnSuccess, cancellationToken);
+            return unitOfWork.ExecuteInTransactionAsync<Result<string>>(async ct =>
+            {
+                var status = await store.LockActiveSessionAsync(userId, tenantId, securityStamp, ct);
+                if (status == ConnectAuthorizationValidation.InvalidSession) return UserErrors.NotFound;
+                if (status == ConnectAuthorizationValidation.InactiveTenant) return TenantErrors.Suspended;
+                return await store.CreateAsync(userId, access, tenantId, sessionId, clientId, scopes, ct);
+            }, CommitPolicy.OnSuccess, cancellationToken);
         });
 }

@@ -11,13 +11,40 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateRepository states, IWhatsAppChannelReader channels, TimeProvider clock)
 {
-    internal async Task ApplyAsync(string wabaId, IReadOnlyCollection<WhatsAppMetaTemplate> updates, bool replaceAll, CancellationToken ct)
+    /// <summary>Registra como propias las variantes recién aceptadas por Meta en esa cuenta.</summary>
+    internal async Task RecordIssuedAsync(string wabaId, IReadOnlyCollection<WhatsAppMetaTemplate> issued, CancellationToken ct)
+    {
+        if (issued.Count == 0 || !await channels.HasActiveAccountAsync(wabaId, ct)) return;
+        await states.LockAsync(wabaId, ct);
+        var current = (await states.ListAsync(wabaId, ct)).ToList();
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        foreach (var item in issued)
+        {
+            var language = WhatsAppTemplateBase.ToMetaLanguage(item.MetaLanguage);
+            var state = current.Find(value => value.MetaName == item.MetaName && value.MetaLanguage == language);
+            if (state is null)
+            {
+                state = WhatsAppTemplateState.CreateIssued(wabaId, item.MetaName, language, item.Category ?? WhatsAppTemplateCategory.Utility, nowUtc);
+                states.Add(state);
+                current.Add(state);
+            }
+            state.RecordIssued(item.MetaTemplateId, item.Status, item.Category, item.RejectionReason, nowUtc);
+        }
+    }
+
+    /// <summary>
+    /// Aplica lo que vino de Meta. Con <paramref name="fullListAtUtc"/>, la hora en que se pidió la lista entera de la cuenta,
+    /// además quita lo que la lista no trae, salvo lo escrito desde esa hora (una plantilla recién emitida): queda para la próxima.
+    /// </summary>
+    internal async Task ApplyAsync(string wabaId, IReadOnlyCollection<WhatsAppMetaTemplate> updates, DateTime? fullListAtUtc,
+        CancellationToken ct)
     {
         if (!await channels.HasActiveAccountAsync(wabaId, ct)) return;
         await states.LockAsync(wabaId, ct);
         var current = (await states.ListAsync(wabaId, ct)).ToList();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var seen = new HashSet<(string, string)>();
+        var seenNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var update in updates)
         {
             var language = WhatsAppTemplateBase.ToMetaLanguage(update.MetaLanguage);
@@ -28,6 +55,7 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
                 if (state is not null) { states.Remove(state); current.Remove(state); }
                 continue;
             }
+            seenNames.Add(update.MetaName);
             if (state is null)
             {
                 state = WhatsAppTemplateState.Create(wabaId, update.MetaName, language, update.Category ?? WhatsAppTemplateCategory.Utility, nowUtc);
@@ -35,17 +63,39 @@ internal sealed class WhatsAppTemplateStateWriter(IWhatsAppTemplateStateReposito
             }
             state.Apply(update.MetaTemplateId, update.Status, update.Category, update.RejectionReason, nowUtc);
         }
-        if (replaceAll)
-            foreach (var stale in current.Where(value => !seen.Contains((value.MetaName, value.MetaLanguage))).ToArray()) states.Remove(stale);
+        if (fullListAtUtc is { } listedAtUtc)
+        {
+            foreach (var stale in current.Where(value => value.UpdatedAtUtc < listedAtUtc
+                && !seen.Contains((value.MetaName, value.MetaLanguage))
+                && !(value.PendingDeletion && seenNames.Contains(value.MetaName))).ToArray())
+            {
+                states.Remove(stale);
+            }
+        }
     }
 
-    /// <summary>Quita el nombre de esas cuentas, en todos sus idiomas: la plantilla se borró.</summary>
-    internal async Task RemoveAsync(IReadOnlyCollection<string> wabaIds, string metaName, CancellationToken ct)
+    /// <summary>Quita las cuentas donde Meta confirmó el borrado y deja marcadas para reintentar las que fallaron (KAN-306).</summary>
+    internal async Task ApplyRemovalAsync(WhatsAppTemplateRemoval removal, string metaName, string metaLanguage,
+        WhatsAppTemplateCategory category, CancellationToken ct)
     {
-        foreach (var wabaId in wabaIds.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        var confirmed = removal.ConfirmedWabaIds.ToHashSet(StringComparer.Ordinal);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        foreach (var wabaId in confirmed.Concat(removal.PendingWabaIds).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             await states.LockAsync(wabaId, ct);
-            foreach (var state in (await states.ListAsync(wabaId, ct)).Where(value => value.MetaName == metaName)) states.Remove(state);
+            var matching = (await states.ListAsync(wabaId, ct)).Where(value => value.MetaName == metaName).ToArray();
+            if (confirmed.Contains(wabaId))
+            {
+                foreach (var state in matching) states.Remove(state);
+                continue;
+            }
+            if (!await channels.HasActiveAccountAsync(wabaId, ct)) continue;
+            if (matching.Length == 0)
+            {
+                states.Add(WhatsAppTemplateState.CreatePendingDeletion(wabaId, metaName, metaLanguage, category, nowUtc));
+                continue;
+            }
+            foreach (var state in matching) state.MarkPendingDeletion(nowUtc);
         }
     }
 }

@@ -11,6 +11,8 @@ public static class BrowserSessionKeys
     public const string PlatformScheme = "Identity.Platform";
     public const string CookieSessionId = "mt_session_id";
     public const string StartedAtUtc = "session_started_at";
+    public const string SecurityStampClaimType = "AspNet.Identity.SecurityStamp";
+    public const string SecurityStamp = "security_stamp";
 
     /// <summary>La sesión de Plataforma del token (E9): la evidencia del segundo factor y de su prueba reciente.</summary>
     public const string PlatformSessionId = "platform_session";

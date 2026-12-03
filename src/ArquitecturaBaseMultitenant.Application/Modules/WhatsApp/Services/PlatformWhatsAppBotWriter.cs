@@ -15,8 +15,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// que abre el ingreso, sin enlace secreto (179). Esa respuesta sale como el bot de ingreso, sin quedar en la conversación.
 /// </summary>
 internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository bots, WhatsAppBotResolver resolver,
-    IPlatformWhatsAppChatRepository chats, IWhatsAppChannelRepository channels, WhatsAppSignInReplyIssuer signIn, ITimeZoneService zones,
-    WhatsAppBotReplyBuilder replies, IOutbox outbox, TimeProvider clock)
+    IPlatformWhatsAppChatRepository chats, WhatsAppTeamGuard teamGuard, IWhatsAppChannelRepository channels,
+    WhatsAppSignInReplyIssuer signIn, ITimeZoneService zones, IOutbox outbox, TimeProvider clock)
 {
     internal async Task RespondAsync(WhatsAppInboundContext context, PlatformWhatsAppChat chat, bool newConversation, CancellationToken ct)
     {
@@ -34,10 +34,13 @@ internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository b
         }
         if (chat.IsAttended) return;
         var bot = await bots.GetAsync(null, ct) ?? await resolver.PlatformAsync(ct);
-        var profile = await replies.CultureAsync(context.OriginalAccount?.Culture, ct);
+        var profile = await resolver.CultureAsync(context.OriginalAccount?.Culture, ct);
         if (optionId is { } id && bot.FindOption(id) is { } option)
         {
-            if (option.Action == WhatsAppBotAction.Team) chat.RouteToTeam(option.TeamId!.Value);
+            if (option.Action == WhatsAppBotAction.Team && option.TeamId is { } teamId)
+            {
+                if (await teamGuard.LockAndExistsAsync(platform: true, teamId, ct)) chat.RouteToTeam(teamId);
+            }
             else Send(channel, chat, option.Reply!, window, profile, nowUtc);
             return;
         }

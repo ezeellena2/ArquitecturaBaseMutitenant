@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -51,6 +52,74 @@ public sealed class AssistantTurnProviderRoundtripTests
         var quota = await db.Set<AssistantPlatformKeyDailyQuota>().SingleAsync(row => row.UserId == session.Account.UserId, Ct);
         Assert.Equal(1, quota.ConsumedQueries);
         Assert.Equal(0, quota.ReservedQueries);
+    }
+
+    [Fact]
+    public async Task Consumer_turn_result_omits_shared_personal_monthly_used_cost()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("consumer");
+        session.Provider.Release();
+
+        var firstConversation = await session.ConversationAsync();
+        using (var firstSend = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{firstConversation.Id:D}/messages", AssistantTurnTestSession.Body(firstConversation), Guid.NewGuid()))
+        using (var firstResponse = await session.OpenStreamAsync(firstSend, Ct))
+        using (var firstStream = await AssistantSseTestReader.OpenAsync(firstResponse, Ct))
+        {
+            var done = await firstStream.TerminalAsync(Ct);
+            Assert.Equal("done", done.Event);
+            var result = done.Data.Deserialize<AssistantTurnResultResponse>(AssistantTurnTestSession.Json)!;
+            Assert.Null(result.Usage.MonthlyUsedCost);
+        }
+
+        await using (var scope = session.Host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var personalOperations = await db.Set<AssistantFinancialOperation>().AsNoTracking()
+                .Where(row => row.UserId == session.Account.UserId && row.BudgetMonthId != null)
+                .ToArrayAsync(Ct);
+            var firstOperation = Assert.Single(personalOperations);
+            Assert.Equal(AssistantFinancialState.Completed, firstOperation.State);
+            var firstCost = await db.Set<AssistantFinancialCall>().AsNoTracking()
+                .Where(call => call.OperationId == firstOperation.Id)
+                .SumAsync(call => call.Cost.Amount, Ct);
+            Assert.True(firstCost > 0m);
+        }
+
+        using var secondClient = AssistantTurnTestSession.NewClient(session.Host);
+        await AccountJourney.RegisterAsync(session.Host, secondClient, Ct);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(secondClient, session.Path + "/notice");
+
+        AssistantConversationSummaryResponse secondConversation;
+        using (var createRequest = AssistantTurnTestSession.Request(HttpMethod.Post, session.Path + "/conversations", "{}", Guid.NewGuid()))
+        using (var created = await secondClient.SendAsync(createRequest, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            secondConversation = (await created.Content.ReadFromJsonAsync<AssistantConversationSummaryResponse>(AssistantTurnTestSession.Json, Ct))!;
+        }
+
+        var secondKey = Guid.NewGuid();
+        var secondBody = AssistantTurnTestSession.Body(secondConversation);
+        using (var secondSend = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{secondConversation.Id:D}/messages", secondBody, secondKey))
+        using (var secondResponse = await secondClient.SendAsync(secondSend, HttpCompletionOption.ResponseHeadersRead, Ct).WaitAsync(TimeSpan.FromSeconds(20), Ct))
+        using (var secondStream = await AssistantSseTestReader.OpenAsync(secondResponse, Ct))
+        {
+            var done = await secondStream.TerminalAsync(Ct);
+            Assert.Equal("done", done.Event);
+            var result = done.Data.Deserialize<AssistantTurnResultResponse>(AssistantTurnTestSession.Json)!;
+            Assert.Null(result.Usage.MonthlyUsedCost);
+        }
+
+        using (var replayRequest = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{secondConversation.Id:D}/messages", secondBody, secondKey))
+        using (var replayResponse = await secondClient.SendAsync(replayRequest, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, replayResponse.StatusCode);
+            var replay = await replayResponse.Content.ReadFromJsonAsync<AssistantTurnResultResponse>(AssistantTurnTestSession.Json, Ct);
+            Assert.NotNull(replay);
+            Assert.Null(replay!.Usage.MonthlyUsedCost);
+        }
     }
 
     [Fact]

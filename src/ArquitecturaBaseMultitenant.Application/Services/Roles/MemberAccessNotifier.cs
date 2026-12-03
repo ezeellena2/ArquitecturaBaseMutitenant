@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Roles;
 /// observador lee y bloquea de una vez lo de todas. Lo efectivo sale de <see cref="Permissions.OrganizationEffective"/>, lo
 /// mismo que lee <see cref="PermissionService"/>.
 /// </summary>
-internal sealed class MemberAccessNotifier(IRoleReader roles, IEnumerable<IMemberAccessObserver> observers)
+internal sealed class MemberAccessNotifier(IRoleReader roles, IMemberRepository members, IEnumerable<IMemberAccessObserver> observers)
 {
     /// <summary>Lo que le queda a cada persona, ya calculado (vacío si dejó de estar activa).</summary>
     internal async Task NotifyAsync(IReadOnlyDictionary<Guid, IReadOnlyCollection<string>> effectiveByUser, CancellationToken ct)
@@ -28,14 +28,18 @@ internal sealed class MemberAccessNotifier(IRoleReader roles, IEnumerable<IMembe
         }, ct);
 
     /// <summary>
-    /// Un rol de organización perdió permisos: lo efectivo de cada persona activa que lo tiene, con el rol editado según sus
-    /// permisos nuevos, todavía sin guardar. Lee las personas y los permisos de sus otros roles en un número fijo de consultas.
+    /// Un rol de organización perdió permisos: bloquea por persona antes de leer sus otros roles (en el orden
+    /// rol -> persona -> whatsapp-assignee) y avisa con lo confirmado.
     /// </summary>
     internal async Task NotifyRoleChangedAsync(Role role, IReadOnlyCollection<string> previousPermissions, CancellationToken ct)
     {
         if (role.Scope != RoleScope.Organization || !observers.Any()
             || !previousPermissions.Except(role.Permissions, StringComparer.Ordinal).Any()) return;
         var holders = await roles.ListActiveHoldersAsync(role.Id, ct);
+        if (holders.Count == 0) return;
+        Guid[] userIds = [.. holders.Select(holder => holder.UserId).Distinct().Order()];
+        await members.LockUsersAsync(userIds, ct);
+        holders = [.. (await roles.ListActiveHoldersAsync(role.Id, ct)).Where(holder => userIds.Contains(holder.UserId))];
         if (holders.Count == 0) return;
         var otherRoleIds = holders.SelectMany(holder => holder.RoleIds).Where(id => id != role.Id).Distinct().ToArray();
         var granted = await roles.ListPermissionsByRoleAsync(otherRoleIds, ct);

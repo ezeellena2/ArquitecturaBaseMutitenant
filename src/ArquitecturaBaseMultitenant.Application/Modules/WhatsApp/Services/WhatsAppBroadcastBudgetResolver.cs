@@ -29,7 +29,7 @@ internal sealed class WhatsAppBroadcastBudgetResolver(IWhatsAppTemplateClient cl
         failures.Forget(broadcastId);
         if (limit.Value is not { } max) return new(WhatsAppBroadcastBudgetKind.Ready, batchSize);
         var size = Math.Min(batchSize, max - await reader.CountContactsSentSinceAsync(nowUtc.AddHours(-24), ct));
-        return size > 0 ? new(WhatsAppBroadcastBudgetKind.Ready, size) : new(WhatsAppBroadcastBudgetKind.Exhausted, 0);
+        return size > 0 ? new(WhatsAppBroadcastBudgetKind.Ready, size, max) : new(WhatsAppBroadcastBudgetKind.Exhausted, 0);
     }
 
     private WhatsAppBroadcastBudget Failed(Guid broadcastId, Error? error)
@@ -45,8 +45,11 @@ internal sealed class WhatsAppBroadcastBudgetResolver(IWhatsAppTemplateClient cl
     }
 }
 
-/// <summary>Qué hacer con la difusión: mandar <see cref="Size"/> destinatarios, esperar, pausarla o pedir reconectar.</summary>
-internal readonly record struct WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind Kind, int Size);
+/// <summary>
+/// Qué hacer con la difusión: mandar <see cref="Size"/> destinatarios, esperar, pausarla o pedir reconectar. <see cref="Limit"/> es el
+/// tope de Meta, para volver a contar el cupo dentro de la transacción.
+/// </summary>
+internal readonly record struct WhatsAppBroadcastBudget(WhatsAppBroadcastBudgetKind Kind, int Size, int? Limit = null);
 
 internal enum WhatsAppBroadcastBudgetKind
 {

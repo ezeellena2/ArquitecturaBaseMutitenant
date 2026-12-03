@@ -16,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// (<see cref="WhatsAppAttendancePolicy"/>).
 /// </summary>
 internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
-    IWhatsAppTeamReader teamReader, WhatsAppConversationResponseBuilder responses, WhatsAppReplyIssuer replies,
+    WhatsAppTeamGuard teamGuard, WhatsAppConversationResponseBuilder responses, WhatsAppReplyIssuer replies,
     WhatsAppConversationLinkWriter links, WhatsAppAttendancePolicy attendance, ICurrentUser user, TimeProvider clock)
 {
     internal async Task<Result> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
@@ -66,11 +66,11 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
             // En la organización se ubica sin tracking para saber qué cuenta bloquear, y se relee después del lock: una baja
             // que terminó mientras esperaba la deja afuera.
             var member = request.MemberId is { } memberId
-                ? (await teamReader.ListActiveMembersAsync([memberId], ct)).SingleOrDefault() : null;
+                ? (await teamGuard.ListActiveMembersAsync([memberId], ct)).SingleOrDefault() : null;
             if (member is not null)
             {
                 await chats.LockAssigneesAsync([member.UserId], ct);
-                if ((await teamReader.ListActiveMembersAsync([member.MemberId], ct)).Count == 1)
+                if ((await teamGuard.ListActiveMembersAsync([member.MemberId], ct)).Count == 1)
                     assigneeUserId = member.UserId;
             }
         }
@@ -80,6 +80,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
             await platformChats.LockOperatorsAsync(ct);
             assigneeUserId = accountId;
         }
+        if (request.TeamId is { } requestedTeamId) await teamGuard.LockAsync(inbox, requestedTeamId, ct);
 
         if (await GetForUpdateAsync(inbox, id, request.Version, ct) is not { } chat)
             return Result.Failure(WhatsAppErrors.ConversationNotFound);
@@ -87,7 +88,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         if (request.MemberId is not null && (assigneeUserId is not { } userId || !await attendance.CanAttendAsync(userId, inbox, ct)))
             return Result.Failure(FieldErrors.Validation("memberId", WhatsAppTexts.Get("WhatsApp.Validation.SelectionInvalid")));
         // Un equipo de la otra bandeja, o de la organización en Plataforma, no existe para esta conversación.
-        if (request.TeamId is { } teamId && !await TeamExistsInScopeAsync(inbox, teamId, ct))
+        if (request.TeamId is { } teamId && !await teamGuard.ExistsInScopeAsync(inbox, teamId, ct))
             return Result.Failure(WhatsAppErrors.TeamNotFound);
         chat.Transfer(request.TeamId, assigneeUserId, clock.GetUtcNow().UtcDateTime);
         return Result.Success();
@@ -175,9 +176,4 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         inbox is not null
             ? await chats.GetMessageAsync(id, messageId, ct)
             : await platformChats.GetMessageAsync(id, messageId, ct);
-
-    private async Task<bool> TeamExistsInScopeAsync(WhatsAppInbox? inbox, Guid teamId, CancellationToken ct) =>
-        inbox is { } box
-            ? (await teamReader.FindOrganizationAsync(teamId, ct))?.Inbox == box
-            : await teamReader.FindPlatformAsync(teamId, ct) is not null;
 }

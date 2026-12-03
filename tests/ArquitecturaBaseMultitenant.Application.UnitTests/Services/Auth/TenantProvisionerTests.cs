@@ -93,7 +93,9 @@ public sealed class TenantProvisionerTests
         public Member? Member { get; } = member;
         public int AddCount { get; private set; }
 
+        public Task LockAsync(Guid memberId, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task LockUserAsync(Guid userId, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task LockUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task<Member?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult(Member?.UserId == userId ? Member : null);
         public Task<Member?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>

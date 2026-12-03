@@ -157,7 +157,6 @@ public abstract class AssistantControllerBase(IAssistantConversationService serv
         (await service.FeedbackAsync(id, messageId, new AssistantFeedbackRequest(request.Rating, request.Version), cancellationToken)).ToActionResult(this);
 
     [HttpPost("conversations/{id:guid}/attachments")]
-    [RateLimit(RateLimitProfile.AssistantConversation)]
     [AssistantUploadSlot]
     [IdempotencyDurable(typeof(AssistantDurableAdapter))]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]

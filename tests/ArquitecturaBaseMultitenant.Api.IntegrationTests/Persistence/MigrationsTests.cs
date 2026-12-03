@@ -86,6 +86,26 @@ public sealed class MigrationsTests
         Assert.True(forceRls < requireCreatedAt);
     }
 
+    [Fact]
+    public void WhatsApp_template_state_ownership_migration_sets_lock_timeout_and_guards_down_data_loss()
+    {
+        using var context = CreateContext();
+        var migrations = context.Database.GetMigrations().ToArray();
+        var target = Assert.Single(migrations, name => name.EndsWith("_WhatsAppTemplateStateOwnership", StringComparison.Ordinal));
+        var previous = migrations[Array.IndexOf(migrations, target) - 1];
+        var migrator = context.GetService<IMigrator>();
+
+        var up = migrator.GenerateScript(fromMigration: previous, toMigration: target);
+        Assert.Contains("SET LOCAL lock_timeout = '5s';", up, StringComparison.Ordinal);
+        Assert.Contains("ALTER TABLE identity.\"WhatsAppTemplateStates\" ADD \"IsUnowned\" boolean NOT NULL DEFAULT FALSE;", up, StringComparison.Ordinal);
+        Assert.Contains("ALTER TABLE identity.\"WhatsAppTemplateStates\" ADD \"PendingDeletion\" boolean NOT NULL DEFAULT FALSE;", up, StringComparison.Ordinal);
+
+        var down = migrator.GenerateScript(fromMigration: target, toMigration: previous);
+        Assert.Contains("SET LOCAL lock_timeout = '5s';", down, StringComparison.Ordinal);
+        Assert.Contains("WHERE \"IsUnowned\" OR \"PendingDeletion\"", down, StringComparison.Ordinal);
+        Assert.Contains("RAISE EXCEPTION", down, StringComparison.Ordinal);
+    }
+
     private static ApplicationDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()

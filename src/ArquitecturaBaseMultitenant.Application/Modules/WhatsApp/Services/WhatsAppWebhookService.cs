@@ -38,7 +38,7 @@ internal sealed class WhatsAppWebhookService(IWhatsAppSignatureValidator signatu
                     if (written.IsFailure) return written;
                     // Estado y categoría de las plantillas (B6): por cuenta de WhatsApp, en el orden de las cuentas.
                     foreach (var account in batch.Value.TemplateUpdates.GroupBy(value => value.WabaId, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal))
-                        await templates.ApplyAsync(account.Key, [.. account.Select(value => value.Update)], replaceAll: false, c);
+                        await templates.ApplyAsync(account.Key, [.. account.Select(value => value.Update)], fullListAtUtc: null, c);
                     return written;
                 }, CommitPolicy.OnSuccess, ct);
             }

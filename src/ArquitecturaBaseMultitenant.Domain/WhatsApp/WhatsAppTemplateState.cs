@@ -18,9 +18,21 @@ public sealed class WhatsAppTemplateState : Entity
     public WhatsAppTemplateStatus Status { get; private set; }
     public WhatsAppTemplateCategory Category { get; private set; }
     public string? RejectionReason { get; private set; }
+    public bool IsUnowned { get; private set; }
+    public bool PendingDeletion { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
 
-    public static WhatsAppTemplateState Create(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc)
+    public static WhatsAppTemplateState Create(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc) =>
+        NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: true, pendingDeletion: false);
+
+    public static WhatsAppTemplateState CreateIssued(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc) =>
+        NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: false, pendingDeletion: false);
+
+    public static WhatsAppTemplateState CreatePendingDeletion(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category, DateTime nowUtc) =>
+        NewState(wabaId, metaName, metaLanguage, category, nowUtc, isUnowned: true, pendingDeletion: true);
+
+    private static WhatsAppTemplateState NewState(string wabaId, string metaName, string metaLanguage, WhatsAppTemplateCategory category,
+        DateTime nowUtc, bool isUnowned, bool pendingDeletion)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(wabaId);
         ArgumentException.ThrowIfNullOrWhiteSpace(metaName);
@@ -32,8 +44,27 @@ public sealed class WhatsAppTemplateState : Entity
             MetaLanguage = WhatsAppTemplateBase.ToMetaLanguage(metaLanguage),
             Category = category,
             Status = WhatsAppTemplateStatus.Pending,
+            IsUnowned = isUnowned,
+            PendingDeletion = pendingDeletion,
             UpdatedAtUtc = nowUtc,
         };
+    }
+
+    /// <summary>Registra la variante recién emitida por la aplicación en esa cuenta de Meta.</summary>
+    public void RecordIssued(string? metaTemplateId, WhatsAppTemplateStatus? status, WhatsAppTemplateCategory? category,
+        string? rejectionReason, DateTime nowUtc)
+    {
+        IsUnowned = false;
+        PendingDeletion = false;
+        Apply(metaTemplateId, status, category, rejectionReason, nowUtc);
+    }
+
+    /// <summary>Marca que la plantilla local se borró pero Meta todavía no confirmó su baja en esta cuenta.</summary>
+    public void MarkPendingDeletion(DateTime nowUtc)
+    {
+        IsUnowned = true;
+        PendingDeletion = true;
+        UpdatedAtUtc = nowUtc;
     }
 
     /// <summary>Aplica lo que vino de Meta; lo que no vino queda como estaba.</summary>

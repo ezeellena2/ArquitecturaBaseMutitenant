@@ -9,8 +9,24 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 /// <summary>Prepara las membresías privadas del tenant activo para los casos de uso de alta o cambio. Exige alcance de tenant y transacción antes de leer o agregar.</summary>
 internal sealed class MemberRepository(ApplicationDbContext context, ITenantContext tenantContext) : IMemberRepository
 {
+    public Task LockAsync(Guid memberId, CancellationToken cancellationToken) =>
+        context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenantContext.RequiredTenantId, "member", memberId)], cancellationToken);
+
     public Task LockUserAsync(Guid userId, CancellationToken cancellationToken) =>
         context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenantContext.RequiredTenantId, "member-user", userId)], cancellationToken);
+
+    public Task LockUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.AcquireAdvisoryLocksInOneCallAsync(
+            userIds.Where(userId => userId != Guid.Empty)
+                .Distinct()
+                .Order()
+                .Select(userId => AdvisoryLockKeys.For(tenantId, "member-user", userId)),
+            cancellationToken);
+    }
+
     public Task<Member?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         context.RequireTransaction();

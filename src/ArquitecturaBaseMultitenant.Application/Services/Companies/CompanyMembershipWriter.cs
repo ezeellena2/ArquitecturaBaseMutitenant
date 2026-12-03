@@ -16,8 +16,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Companies;
 internal sealed class CompanyMembershipWriter(
     ICompanyReader companies,
     ICompanyMembershipRepository memberships,
-    IMemberRepository members,
-    IMemberReader memberReader,
+    CompanyMemberGuard memberGuard,
     IRoleRepository roles,
     IRoleAssignmentRepository assignments,
     RoleAssignmentGuard roleGuard,
@@ -25,11 +24,12 @@ internal sealed class CompanyMembershipWriter(
 {
     public async Task<Result> AddAsync(AddCompanyMemberRequest request, CancellationToken ct)
     {
+        await memberGuard.LockByMemberIdAsync(request.MemberId!.Value, ct);
         var active = await LockActiveCompanyAsync(request.CompanyId, ct);
         if (active.IsFailure) return active;
         var checkedRoles = await roleGuard.CheckAsync(request.RoleIds!, request.CompanyId, ct);
         if (checkedRoles.IsFailure) return checkedRoles.Error;
-        var member = await members.GetByIdAsync(request.MemberId!.Value, ct);
+        var member = await memberGuard.GetByIdAsync(request.MemberId!.Value, ct);
         if (member is null) return CompanyMembershipErrors.NotFound;
         if (member.Status is not (MemberStatus.Active or MemberStatus.Invited))
             return CompanyMembershipErrors.MemberInactive;
@@ -48,6 +48,7 @@ internal sealed class CompanyMembershipWriter(
     public async Task<Result<CompanyMembership>> UpdateRolesAsync(UpdateCompanyMemberRolesRequest request,
         CancellationToken ct)
     {
+        await memberGuard.LockByMemberIdAsync(request.MemberId, ct);
         var active = await LockActiveCompanyAsync(request.CompanyId, ct);
         if (active.IsFailure) return active.Error;
         var checkedRoles = await roleGuard.CheckAsync(request.RoleIds!, request.CompanyId, ct);
@@ -57,7 +58,7 @@ internal sealed class CompanyMembershipWriter(
             request.Version!.Value, ct);
         if (membership is null) return CompanyMembershipErrors.NotFound;
         if (membership.Status != CompanyMembershipStatus.Active) return CompanyMembershipErrors.MemberInactive;
-        var member = await members.GetByIdAsync(membership.MemberId, ct);
+        var member = await memberGuard.GetByIdAsync(membership.MemberId, ct);
         if (member is null || member.Status != MemberStatus.Active)
             return CompanyMembershipErrors.MemberInactive;
 
@@ -87,12 +88,13 @@ internal sealed class CompanyMembershipWriter(
     public async Task<Result<CompanyMembership>> ChangeStatusAsync(ChangeCompanyMemberStatusRequest request,
         CancellationToken ct)
     {
+        await memberGuard.LockByMemberIdAsync(request.MemberId, ct);
         var active = await LockActiveCompanyAsync(request.CompanyId, ct);
         if (active.IsFailure) return active.Error;
         var membership = await memberships.GetByIdAsync(request.CompanyId, request.MemberId,
             request.Version!.Value, ct);
         if (membership is null) return CompanyMembershipErrors.NotFound;
-        var member = await members.GetByIdAsync(membership.MemberId, ct);
+        var member = await memberGuard.GetByIdAsync(membership.MemberId, ct);
         if (member is null) return CompanyMembershipErrors.NotFound;
         var targetStatus = request.Status!.Value;
         if (targetStatus == CompanyMembershipStatus.Active
@@ -100,7 +102,7 @@ internal sealed class CompanyMembershipWriter(
             return CompanyMembershipErrors.MemberInactive;
         if (targetStatus == CompanyMembershipStatus.Active && member.UserId is { } userId)
         {
-            var user = await memberReader.FindByUserIdAsync(userId, ct);
+            var user = await memberGuard.FindByUserIdAsync(userId, ct);
             if (user is null || user.UserStatus != UserStatus.Active)
                 return CompanyMembershipErrors.MemberInactive;
         }

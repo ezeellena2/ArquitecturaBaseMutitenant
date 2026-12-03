@@ -50,7 +50,7 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
         if (wabaId is null) rows = rows.Where(row => row.Status == WhatsAppTemplateStatus.Approved);
         else
         {
-            var approved = context.Set<WhatsAppTemplateState>().AsNoTracking()
+            var approved = OwnedStates()
                 .Where(state => state.WabaId == wabaId && state.Status == WhatsAppTemplateStatus.Approved);
             rows = rows.Where(row => approved.Any(state => state.MetaName == row.MetaName && state.MetaLanguage == row.MetaLanguage));
         }
@@ -59,7 +59,7 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
     }
 
     public Task<bool> IsApprovedInAsync(string wabaId, string metaName, string metaLanguage, CancellationToken ct) =>
-        context.Set<WhatsAppTemplateState>().AsNoTracking().AnyAsync(state => state.WabaId == wabaId && state.MetaName == metaName
+        OwnedStates().AnyAsync(state => state.WabaId == wabaId && state.MetaName == metaName
             && state.MetaLanguage == metaLanguage && state.Status == WhatsAppTemplateStatus.Approved, ct);
 
     public Task<bool> NameTakenAsync(bool platform, string metaName, CancellationToken ct) => platform
@@ -72,7 +72,7 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
             .FirstOrDefaultAsync(ct);
         var accounts = Channels(platform: true).Select(channel => channel.WabaId);
         var states = await context.Set<WhatsAppTemplateState>().AsNoTracking()
-            .Where(state => accounts.Contains(state.WabaId) && metaNames.Contains(state.MetaName))
+            .Where(state => accounts.Contains(state.WabaId) && !state.PendingDeletion && metaNames.Contains(state.MetaName))
             .OrderBy(state => state.MetaName).ThenBy(state => state.MetaLanguage).ThenBy(state => state.WabaId)
             .Select(state => new WhatsAppTemplateStateRow(state.MetaName, state.MetaLanguage, state.Status, state.Category, state.RejectionReason, state.UpdatedAtUtc))
             .ToArrayAsync(ct);
@@ -81,9 +81,12 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
 
     public async Task<IReadOnlyList<WhatsAppTemplateRow>> ListMissingInAccountAsync(string wabaId, CancellationToken ct)
     {
-        var present = context.Set<WhatsAppTemplateState>().AsNoTracking().Where(state => state.WabaId == wabaId);
+        var owned = OwnedStates().Where(state => state.WabaId == wabaId);
+        var pendingDeletions = context.Set<WhatsAppTemplateState>().AsNoTracking()
+            .Where(state => state.WabaId == wabaId && state.PendingDeletion);
         var rows = await Organization()
-            .Where(template => !present.Any(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage))
+            .Where(template => !owned.Any(state => state.MetaName == template.MetaName && state.MetaLanguage == template.MetaLanguage)
+                && !pendingDeletions.Any(state => state.MetaName == template.MetaName))
             .OrderBy(template => template.CreatedAtUtc).ThenBy(template => template.Id)
             .ToArrayAsync(ct);
         return [.. rows.Select(template => new WhatsAppTemplateRow(template.Id, template.Name, template.MetaName, template.Language,
@@ -91,11 +94,22 @@ internal sealed class WhatsAppTemplateReader(ApplicationDbContext context, ITena
             WhatsAppTemplateStatus.Pending, null, template.ModifiedAtUtc ?? template.CreatedAtUtc, template.Version))];
     }
 
+    public async Task<IReadOnlyList<string>> ListPendingDeletionNamesAsync(string wabaId, CancellationToken ct) =>
+        await context.Set<WhatsAppTemplateState>().AsNoTracking()
+            .Where(state => state.WabaId == wabaId && state.PendingDeletion)
+            .OrderBy(state => state.MetaName)
+            .Select(state => state.MetaName)
+            .Distinct()
+            .ToArrayAsync(ct);
+
+    private IQueryable<WhatsAppTemplateState> OwnedStates() =>
+        context.Set<WhatsAppTemplateState>().AsNoTracking().Where(state => !state.IsUnowned && !state.PendingDeletion);
+
     private IQueryable<TemplateProjection> Project(bool platform)
     {
         var channels = Channels(platform);
         var accounts = channels.Select(channel => channel.WabaId);
-        var states = context.Set<WhatsAppTemplateState>().AsNoTracking().Where(state => accounts.Contains(state.WabaId));
+        var states = OwnedStates().Where(state => accounts.Contains(state.WabaId));
         return platform ? Project(context.Set<PlatformWhatsAppTemplate>().AsNoTracking(), channels, states)
             : Project(Organization(), channels, states);
     }

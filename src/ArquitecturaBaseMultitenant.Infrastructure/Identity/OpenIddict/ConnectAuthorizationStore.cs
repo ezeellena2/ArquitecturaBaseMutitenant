@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
+using Microsoft.EntityFrameworkCore;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -15,6 +16,29 @@ internal sealed class ConnectAuthorizationStore(
     ApplicationDbContext context) : IConnectAuthorizationStore
 {
     internal const string SessionIdProperty = "session_id";
+
+    public async Task<ConnectAuthorizationValidation> LockActiveSessionAsync(Guid userId, Guid? tenantId,
+        string securityStamp, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        var userRows = await context.Database.SqlQuery<int>($"""
+            SELECT 1 AS "Value"
+            FROM identity."AspNetUsers" u
+            WHERE u."Id" = {userId} AND u."SecurityStamp" = {securityStamp} AND u."Status" = 'Active'
+            FOR SHARE OF u
+            """).ToArrayAsync(cancellationToken);
+        if (userRows.Length == 0) return ConnectAuthorizationValidation.InvalidSession;
+        if (tenantId is not { } organizationId) return ConnectAuthorizationValidation.Valid;
+        var tenantRows = await context.Database.SqlQuery<int>($"""
+            SELECT 1 AS "Value"
+            FROM platform."Tenants" t
+            WHERE t."Id" = {organizationId} AND t."Status" = 'Active'
+            FOR SHARE OF t
+            """).ToArrayAsync(cancellationToken);
+        return tenantRows.Length == 0
+            ? ConnectAuthorizationValidation.InactiveTenant
+            : ConnectAuthorizationValidation.Valid;
+    }
 
     public async Task<string> CreateAsync(Guid userId, Access access, Guid? tenantId,
         string sessionId, string clientId, IReadOnlyCollection<string> scopes,

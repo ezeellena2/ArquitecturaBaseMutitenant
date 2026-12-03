@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -650,7 +651,15 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.False(await CanResumeAsync(owner, broadcastId));
         await ProblemAsync(ResumeAsync(owner, broadcastId), HttpStatusCode.Conflict, WhatsAppErrors.TemplateNotApprovedCode);
 
-        // Aprobada también en la segunda cuenta, se ofrece y se reanuda.
+        // La sincronización ya la emitió en la segunda cuenta (queda como propia, pendiente); Meta la aprueba y se ofrece y se reanuda.
+        // Un estado que Meta informa sin que la aplicación lo haya emitido no aprueba nada (KAN-306).
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Set<WhatsAppTemplateState>().Add(WhatsAppTemplateState.CreateIssued("waba-" + second, "promo_dos_cuentas", "es_AR",
+                WhatsAppTemplateCategory.Marketing, scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+            await db.SaveChangesAsync(Ct);
+        }
         await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, "waba-" + second, "message_template_status_update",
             new
             {
@@ -909,6 +918,67 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
 
         var list = await JsonAsync(owner.GetAsync("/api/organization/whatsapp/broadcasts", Ct));
         Assert.Empty(list.GetProperty("broadcasts").GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Two_parallel_dispatches_respect_the_24h_messaging_limit()
+    {
+        var secondBroadcastId = Guid.Empty;
+        var hold = new CommitHold(context => secondBroadcastId != Guid.Empty
+            && context.ChangeTracker.Entries<WhatsAppBroadcastRecipient>()
+                .Any(entry => entry.Entity.BroadcastId == secondBroadcastId && entry.Entity.Status == WhatsAppRecipientStatus.Sent));
+        var templates = new FakeTemplates { MessagingLimit = 2 };
+        await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: templates);
+        await using var host = baseHost.WithWebHostBuilder(hold.Install);
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+
+        var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, phoneNumberId, Ct))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var templateId = await TemplateAsync(owner, "Promo tope paralelo", "Marketing", "Hola, tenés {{1}} de descuento.");
+        await WhatsAppTemplateManagementTests.TemplateWebhookAsync(owner, "waba-" + phoneNumberId, "message_template_status_update",
+            new { @event = "APPROVED", message_template_id = 1L, message_template_name = "promo_tope_paralelo", message_template_language = "es_AR", reason = "NONE" });
+
+        var (ana, beto, caro) = (WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        foreach (var phone in new[] { ana, beto, caro })
+            await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, phone, "Hola", Ct);
+        await ConsentAsync(owner, ana, "Accepted", []);
+
+        var firstBroadcastId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
+        await DispatchAsync(host);
+        Assert.Equal("Sent", Status(await DetailAsync(owner, firstBroadcastId)));
+
+        await ConsentAsync(owner, ana, "Declined", []);
+        await ConsentAsync(owner, beto, "Accepted", []);
+        await ConsentAsync(owner, caro, "Accepted", []);
+        secondBroadcastId = (await CreateAsync(owner, templateId, null)).GetProperty("id").GetGuid();
+
+        async Task<bool> DispatchOnceAsync()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+            var dispatched = await scope.ServiceProvider.GetRequiredService<IWhatsAppBroadcastDispatchService>().DispatchNextAsync(Ct);
+            Assert.True(dispatched.IsSuccess);
+            return dispatched.Value;
+        }
+
+        var (first, second) = await hold.RaceAsync(host.Services, DispatchOnceAsync, DispatchOnceAsync, Ct);
+        Assert.True(hold.SecondWaited, "La segunda copia no esperó el lock consultivo del canal de difusiones.");
+        Assert.Equal([false, true], new[] { await first, await second }.Order());
+
+        var secondDetail = await DetailAsync(owner, secondBroadcastId);
+        Assert.Equal("Sending", Status(secondDetail));
+        Assert.Equal(1, Recipients(secondDetail).Count(recipient => recipient.Item2 == "Sent"));
+        Assert.Equal(1, Recipients(secondDetail).Count(recipient => recipient.Item2 == "Pending"));
+
+        await using var verifyScope = host.Services.CreateAsyncScope();
+        verifyScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+        var sentCount = await verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppBroadcastRecipient>().AsNoTracking()
+            .CountAsync(recipient => recipient.Status == WhatsAppRecipientStatus.Sent, Ct);
+        Assert.Equal(2, sentCount);
     }
 
     private static async Task<Guid> StageDueBroadcastAsync(WebApplicationFactory<Program> host, HttpClient owner, HttpClient anonymous,

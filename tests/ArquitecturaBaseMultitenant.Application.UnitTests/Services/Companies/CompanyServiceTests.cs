@@ -4,10 +4,12 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
+using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Services.Companies;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Application.Validation.Companies;
+using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ReferenceData;
@@ -101,7 +103,7 @@ public sealed class CompanyServiceTests
         var reader = new FakeCompanyReader();
         var service = new CompanyService(reader, companyRepository,
             new CompanyCreator(reader, companyRepository, companyMembershipRepository,
-                new FakeMemberRepository { Member = member }, new FakeRoleRepository { Role = companyAdminRole },
+                Guard(member), new FakeRoleRepository { Role = companyAdminRole },
                 assignmentRepository, new IdentifiedCurrentUser(userId)),
             CreateReferenceDataResolver(), fixture.Validator, unitOfWork, fixture.TimeProvider, fixture.Logger);
 
@@ -155,7 +157,7 @@ public sealed class CompanyServiceTests
         var companyRepository = new FakeCompanyRepository();
         var service = new CompanyService(reader, companyRepository,
             new CompanyCreator(reader, companyRepository, new FakeCompanyMembershipRepository(),
-                new FakeMemberRepository { Member = member }, new FakeRoleRepository(),
+                Guard(member), new FakeRoleRepository(),
                 new FakeRoleAssignmentRepository(), new IdentifiedCurrentUser(userId)),
             CreateReferenceDataResolver(), fixture.Validator, unitOfWork, fixture.TimeProvider, fixture.Logger);
 
@@ -224,7 +226,7 @@ public sealed class CompanyServiceTests
         var reader = new FakeCompanyReader();
         var service = new CompanyService(reader, companyRepository,
             new CompanyCreator(reader, companyRepository, new FakeCompanyMembershipRepository(),
-                new FakeMemberRepository { Member = member }, new FakeRoleRepository(),
+                Guard(member), new FakeRoleRepository(),
                 new FakeRoleAssignmentRepository(), new IdentifiedCurrentUser(userId)),
             CreateReferenceDataResolver(culture), fixture.Validator, unitOfWork, fixture.TimeProvider, fixture.Logger);
 
@@ -240,10 +242,13 @@ public sealed class CompanyServiceTests
         var repository = companyRepository ?? new FakeCompanyRepository();
         return new CompanyService(reader, repository,
             new CompanyCreator(reader, repository, new FakeCompanyMembershipRepository(),
-                new FakeMemberRepository(), new FakeRoleRepository(), new FakeRoleAssignmentRepository(),
+                Guard(), new FakeRoleRepository(), new FakeRoleAssignmentRepository(),
                 new FakeCurrentUser()),
             CreateReferenceDataResolver(culture), fixture.Validator, transaction, fixture.TimeProvider, fixture.Logger);
     }
+
+    private static CompanyMemberGuard Guard(Member? member = null) =>
+        new(new FakeMemberReader(), new FakeMemberRepository { Member = member }, new FakeLoginMethodRepository());
 
     /// <summary>Los tipos fiscales y las culturas reales de los datos de referencia; la organización, con su cultura.</summary>
     private static CompanyReferenceDataResolver CreateReferenceDataResolver(string culture = "es-AR")
@@ -320,13 +325,43 @@ public sealed class CompanyServiceTests
     internal sealed class FakeMemberRepository : IMemberRepository
     {
         public Member? Member { get; init; }
+        public Task LockAsync(Guid memberId, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task LockUserAsync(Guid userId, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task LockUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task<Member?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Member);
         public Task<Member?> GetByIdAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Member);
         public Task<Member?> GetByIdAsync(Guid id, uint expectedVersion, CancellationToken cancellationToken) =>
             Task.FromResult(Member);
         public void Add(Member member) { }
         public void MarkUpdated(Member member) { }
+    }
+
+    internal sealed class FakeMemberReader : IMemberReader
+    {
+        public Task<Guid?> FindUserIdAsync(Guid memberId, CancellationToken cancellationToken) =>
+            Task.FromResult<Guid?>(null);
+        public Task<MemberRow?> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult<MemberRow?>(null);
+        public Task<IReadOnlyList<MemberRow>> ListCurrentTenantAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<MemberRow>>([]);
+    }
+
+    internal sealed class FakeLoginMethodRepository : ILoginMethodRepository
+    {
+        public Task LockUserAsync(Guid userId, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<LoginMethodRow?> GetIdentityHintAsync(Guid userId, Guid methodId, CancellationToken cancellationToken) =>
+            Task.FromResult<LoginMethodRow?>(null);
+        public Task<LoginMethod?> GetByIdForUserAsync(Guid userId, Guid methodId, CancellationToken cancellationToken) =>
+            Task.FromResult<LoginMethod?>(null);
+        public Task<IReadOnlyList<LoginMethod>> ListByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LoginMethod>>([]);
+        public Task ClearPrimaryAsync(Guid userId, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<LoginMethod?> GetByIdAsync(Guid methodId, CancellationToken cancellationToken) =>
+            Task.FromResult<LoginMethod?>(null);
+        public Task<IReadOnlyList<LoginMethod>> ListVerifiedByEmailDomainAsync(OrganizationEmailDomain domain,
+            CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<LoginMethod>>([]);
+        public void Add(LoginMethod method) { }
+        public void Remove(LoginMethod method) { }
     }
 
     internal sealed class FakeRoleRepository : IRoleRepository

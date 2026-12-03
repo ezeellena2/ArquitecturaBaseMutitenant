@@ -13,7 +13,7 @@ internal sealed class CompanyCreator(
     ICompanyReader reader,
     ICompanyRepository companies,
     ICompanyMembershipRepository memberships,
-    IMemberRepository members,
+    CompanyMemberGuard memberGuard,
     IRoleRepository roles,
     IRoleAssignmentRepository assignments,
     ICurrentUser currentUser)
@@ -26,7 +26,7 @@ internal sealed class CompanyCreator(
         if (currentUser.UserId is not { } userId || userId == Guid.Empty)
             return AccessErrors.NotMember;
 
-        var member = await members.GetByUserIdAsync(userId, cancellationToken);
+        var member = await memberGuard.LockAndGetByUserIdAsync(userId, cancellationToken);
         if (member is null) return AccessErrors.NotMember;
         if (member.Status != MemberStatus.Active) return MemberErrors.Inactive;
         var adminRole = await roles.GetByNameAsync(SystemRoles.CompanyAdmin, cancellationToken);

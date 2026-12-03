@@ -26,6 +26,9 @@ internal sealed class OrganizationUserStatusEditor(
     internal async Task<Result<Member>> ChangeStatusAsync(ChangeOrganizationUserStatusRequest request,
         Guid? currentUserId, CancellationToken ct)
     {
+        if (await memberReader.FindUserIdAsync(request.MemberId, ct) is { } changingUserId)
+            await loginMethods.LockUserAsync(changingUserId, ct);
+        await members.LockAsync(request.MemberId, ct);
         var member = await members.GetByIdAsync(request.MemberId, request.Version!.Value, ct);
         if (member is null) return MemberErrors.NotFound;
         var actedOn = await delegation.CheckActOnAsync(member,

@@ -5,6 +5,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 /// <summary>Las difusiones de la organización del claim y sus destinatarios. Exige la transacción del caso de uso.</summary>
 public interface IWhatsAppBroadcastRepository
 {
+    /// <summary>Serializa el cálculo del tope diario y el envío del canal entre copias de la Api.</summary>
+    Task LockChannelAsync(Guid channelId, CancellationToken ct);
     /// <summary>La difusión con el lock de su fila (la cancelación y el envío no se cruzan); con versión, la exige.</summary>
     Task<WhatsAppBroadcast?> GetForUpdateAsync(Guid id, uint? expectedVersion, CancellationToken ct);
     /// <summary>Los primeros destinatarios que todavía no salieron.</summary>
@@ -23,6 +25,7 @@ public interface IWhatsAppBroadcastRepository
     /// una que llega después espera a esta: la entrega nunca guarda encima de ellas.
     /// </summary>
     Task<WhatsAppBroadcastRecipient?> GetByOutboxMessageForUpdateAsync(Guid outboxMessageId, CancellationToken ct);
+    /// <summary>Los destinatarios asociados a esos mensajes del outbox, bloqueados (<c>FOR UPDATE</c>) en orden de identificador para consolidar sin pisar respuestas ni bajas.</summary>
     Task<IReadOnlyList<WhatsAppBroadcastRecipient>> ListByOutboxMessagesAsync(IReadOnlyCollection<Guid> outboxMessageIds, CancellationToken ct);
     void Add(WhatsAppBroadcast broadcast);
     void AddRecipients(IEnumerable<WhatsAppBroadcastRecipient> recipients);

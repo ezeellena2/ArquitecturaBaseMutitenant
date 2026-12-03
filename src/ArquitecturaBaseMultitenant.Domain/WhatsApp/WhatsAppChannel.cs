@@ -277,7 +277,7 @@ public sealed class WhatsAppChannel : Entity, IGlobalSecurityAudited, IVersioned
         ConsultationsEnabled = enabled;
     }
 
-    /// <summary>D7: deja los chats para leer. Las credenciales se descartan.</summary>
+    /// <summary>D7: deja los chats para leer, descarta el token y conserva el PIN cifrado para reconectar el mismo número.</summary>
     public void Disconnect(DateTime nowUtc)
     {
         if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
@@ -285,7 +285,6 @@ public sealed class WhatsAppChannel : Entity, IGlobalSecurityAudited, IVersioned
         Status = WhatsAppNumberStatus.Disconnected;
         DisconnectedAtUtc = nowUtc;
         EncryptedToken = [];
-        EncryptedPin = null;
     }
 
     /// <summary>Plataforma no tiene zona propia: su cupo se corta en UTC.</summary>

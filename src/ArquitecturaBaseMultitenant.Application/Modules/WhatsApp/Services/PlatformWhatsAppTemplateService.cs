@@ -65,7 +65,7 @@ internal sealed class PlatformWhatsAppTemplateService(IWhatsAppTemplateReader re
                 var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
                 {
                     templates.Add(template);
-                    foreach (var variant in issued.Value) await states.ApplyAsync(variant.WabaId, [variant.Meta], replaceAll: false, ct);
+                    foreach (var variant in issued.Value) await states.RecordIssuedAsync(variant.WabaId, [variant.Meta], ct);
                     Record("WhatsApp template created", 0, 1);
                     return Result.Success();
                 }, CommitPolicy.OnSuccess, cancellationToken);
@@ -83,12 +83,12 @@ internal sealed class PlatformWhatsAppTemplateService(IWhatsAppTemplateReader re
             // Las del sistema no tienen fila: no se encuentran para borrar.
             if (await reader.FindAsync(true, id, cancellationToken) is not { } row) return Result.Failure(WhatsAppErrors.TemplateNotFound);
             if (row.Version != request.Version) throw new ConcurrencyConflictException();
-            var accounts = await issuer.RemoveAsync(true, row.MetaName, cancellationToken);
+            var removal = await issuer.RemoveAsync(true, row.MetaName, cancellationToken);
             return await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 if (await templates.GetAsync(id, request.Version, ct) is not { } template) return Result.Failure(WhatsAppErrors.TemplateNotFound);
                 templates.Remove(template);
-                await states.RemoveAsync(accounts, template.MetaName, ct);
+                await states.ApplyRemovalAsync(removal, template.MetaName, template.MetaLanguage, template.Category, ct);
                 Record("WhatsApp template deleted", 1, 0);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);

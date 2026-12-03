@@ -5,12 +5,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence;
 
-/// <summary>Proyecta solo el PIN cifrado de un número vigente, sin seguirlo: el alta lo relee después bajo el lock del número.</summary>
+/// <summary>Proyecta solo el PIN cifrado más reciente del mismo dueño para ese número, sin seguir la entidad.</summary>
 internal sealed class WhatsAppChannelPinReader(ApplicationDbContext context) : IWhatsAppChannelPinReader
 {
-    public Task<WhatsAppChannelPinRow?> FindAsync(Guid channelId, CancellationToken ct) =>
+    public Task<WhatsAppChannelPinRow?> FindLatestAsync(Guid? organizationId, string phoneNumberId, CancellationToken ct) =>
         context.Set<WhatsAppChannel>().AsNoTracking()
-            .Where(value => value.Id == channelId && value.Status != WhatsAppNumberStatus.Disconnected && value.EncryptedPin != null)
+            .Where(value => value.OrganizationId == organizationId && value.PhoneNumberId == phoneNumberId && value.EncryptedPin != null)
+            .OrderByDescending(value => value.Status != WhatsAppNumberStatus.Disconnected)
+            .ThenByDescending(value => value.ConnectedAtUtc)
+            .ThenByDescending(value => value.Id)
             .Select(value => new WhatsAppChannelPinRow(value.Id, value.EncryptedPin!))
-            .SingleOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(ct);
 }

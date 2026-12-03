@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -198,6 +199,98 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         var late = NewPhone();
         await InboundAsync(host, anonymous, phoneNumberId, late, Text("Hola"), TimeProvider.System.GetUtcNow().AddHours(-25));
         Assert.Empty(await OutboxAsync(host, late));
+    }
+
+    [Fact]
+    public async Task Saving_bot_waiting_on_team_deletion_returns_team_not_found()
+    {
+        var deletedTeamId = Guid.Empty;
+        var hold = new CommitHold(context => deletedTeamId != Guid.Empty && context.ChangeTracker.Entries<AuditEntry>()
+            .Any(entry => entry.Entity.Action == AuditAction.Deleted
+                && entry.Entity.EntityType == nameof(WhatsAppTeam)
+                && entry.Entity.EntityId == deletedTeamId));
+        await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = baseHost.WithWebHostBuilder(hold.Install);
+        using var client = WhatsAppAttentionJourney.Client(host);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
+        var numberId = await ConnectAsync(client);
+
+        using var createdTeam = await WhatsAppAttentionJourney.PostAsync(client, "/api/organization/whatsapp/teams",
+            new { name = "Ventas bot", inbox = "Customers", memberIds = Array.Empty<Guid>() }, Ct);
+        Assert.Equal(HttpStatusCode.Created, createdTeam.StatusCode);
+        var teamJson = await WhatsAppAttentionJourney.JsonAsync(createdTeam, Ct);
+        deletedTeamId = teamJson.GetProperty("id").GetGuid();
+        var teamVersion = teamJson.GetProperty("version").GetUInt32();
+
+        var (deleted, saved) = await hold.RaceAsync(host.Services,
+            () => client.DeleteAsync($"/api/organization/whatsapp/teams/{deletedTeamId}?version={teamVersion}", Ct),
+            () => client.PutAsJsonAsync($"/api/organization/whatsapp/numbers/{numberId}/bot",
+                Bot([Team("Ventas", deletedTeamId)], 0), Ct),
+            Ct);
+
+        Assert.True(hold.SecondWaited, "El guardado del bot no esperó el lock consultivo del equipo durante su baja.");
+        using (var deleteResponse = await deleted) Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
+        using (var saveResponse = await saved)
+        {
+            Assert.Equal(HttpStatusCode.NotFound, saveResponse.StatusCode);
+            Assert.Equal(WhatsAppErrors.TeamNotFoundCode, await CodeAsync(saveResponse));
+        }
+
+        var currentBot = await WhatsAppAttentionJourney.JsonAsync(
+            await client.GetAsync($"/api/organization/whatsapp/numbers/{numberId}/bot", Ct), Ct);
+        Assert.Equal(0, currentBot.GetProperty("menu").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Inbound_routing_waiting_on_team_deletion_does_not_route_to_deleted_team()
+    {
+        var deletedTeamId = Guid.Empty;
+        var hold = new CommitHold(context => deletedTeamId != Guid.Empty && context.ChangeTracker.Entries<AuditEntry>()
+            .Any(entry => entry.Entity.Action == AuditAction.Deleted
+                && entry.Entity.EntityType == nameof(WhatsAppTeam)
+                && entry.Entity.EntityId == deletedTeamId));
+        await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = baseHost.WithWebHostBuilder(hold.Install);
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
+        var numberId = await ConnectAsync(client);
+        var phoneNumberId = await PhoneNumberIdAsync(host, numberId);
+
+        using var createdTeam = await WhatsAppAttentionJourney.PostAsync(client, "/api/organization/whatsapp/teams",
+            new { name = "Ventas ingreso", inbox = "Customers", memberIds = Array.Empty<Guid>() }, Ct);
+        Assert.Equal(HttpStatusCode.Created, createdTeam.StatusCode);
+        var teamJson = await WhatsAppAttentionJourney.JsonAsync(createdTeam, Ct);
+        deletedTeamId = teamJson.GetProperty("id").GetGuid();
+        var teamVersion = teamJson.GetProperty("version").GetUInt32();
+
+        using var savedBot = await client.PutAsJsonAsync($"/api/organization/whatsapp/numbers/{numberId}/bot",
+            Bot([Team("Ventas", deletedTeamId)], 0), Ct);
+        Assert.Equal(HttpStatusCode.OK, savedBot.StatusCode);
+        var salesOption = (await WhatsAppAttentionJourney.JsonAsync(savedBot, Ct)).GetProperty("menu")[0].GetProperty("id").GetGuid();
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var customer = NewPhone();
+        await InboundAsync(host, anonymous, phoneNumberId, customer, Text("Hola"));
+
+        var (deleted, inbound) = await hold.RaceAsync<int>(host.Services,
+            async () =>
+            {
+                using var response = await client.DeleteAsync($"/api/organization/whatsapp/teams/{deletedTeamId}?version={teamVersion}", Ct);
+                return (int)response.StatusCode;
+            },
+            async () =>
+            {
+                await InboundAsync(host, anonymous, phoneNumberId, customer, Choice("list_reply", BotButtons.Option(salesOption), "Ventas"));
+                return 200;
+            },
+            Ct);
+
+        Assert.True(hold.SecondWaited, "El enrutamiento del bot no esperó el lock consultivo del equipo durante su baja.");
+        Assert.Equal((int)HttpStatusCode.NoContent, await deleted);
+        // Una falla de la entrada tiene que romper el test: el chat del saludo inicial ya no tiene equipo.
+        Assert.Equal(200, await inbound);
+        var (chat, _, _) = await CustomerChatAsync(host, tenant, customer);
+        Assert.Null(chat.TeamId);
     }
 
     private static IEnumerable<string?> Texts(IEnumerable<WhatsAppChatMessage> messages, WhatsAppMessageDirection direction) =>

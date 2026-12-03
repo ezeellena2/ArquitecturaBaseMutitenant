@@ -27,6 +27,8 @@ public interface IWhatsAppTemplateReader
     Task<WhatsAppPlatformTemplateStates> ListPlatformStatesAsync(IReadOnlyCollection<string> metaNames, CancellationToken ct);
     /// <summary>Las plantillas de la organización del claim que todavía no tienen estado registrado en esa cuenta de WhatsApp.</summary>
     Task<IReadOnlyList<WhatsAppTemplateRow>> ListMissingInAccountAsync(string wabaId, CancellationToken ct);
+    /// <summary>Los nombres en Meta cuyo borrado quedó pendiente de confirmar en esa cuenta de WhatsApp.</summary>
+    Task<IReadOnlyList<string>> ListPendingDeletionNamesAsync(string wabaId, CancellationToken ct);
 }
 
 /// <summary>Los estados de Meta en la cuenta de Plataforma y desde cuándo está conectado su número (null sin número).</summary>
