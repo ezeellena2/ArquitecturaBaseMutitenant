@@ -26,6 +26,10 @@ public sealed class FormsPersonalDataPurgeTests
     private static readonly Dictionary<string, Retained> Retention = new(StringComparer.Ordinal)
     {
         ["tenant.FormWorkLeases"] = Kept("la barrera de archivos de una persona (C11): se suelta al terminar y, si el proceso se cae, vence sola a los dos minutos"),
+        ["tenant.FormVersions"] = Kept("la versión sellada del formulario (E14): conserva el id de quien la publicó, como la auditoría"),
+        ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
+        ["tenant.FormRecords"] = Kept("la respuesta del formulario se conserva (decisión 23); la baja de la cuenta deja RespondentUserId en null"),
+        ["platform.FormPublicationWorks"] = Kept("el descubrimiento técnico de una publicación (E14): sin contenido de negocio, conserva el id del actor como la auditoría"),
     };
 
     [Fact]

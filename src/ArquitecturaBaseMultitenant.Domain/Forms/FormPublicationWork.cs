@@ -1,0 +1,108 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
+namespace ArquitecturaBaseMultitenant.Domain.Forms;
+
+/// <summary>
+/// Registro técnico global en <c>platform.FormPublicationWorks</c> para descubrir publicaciones listas sin recorrer todas las
+/// organizaciones ni guardar contenido de negocio (E14, §3 y T4; molde <c>AssistantTurnWork</c>).
+/// </summary>
+public sealed class FormPublicationWork : Entity
+{
+    public static readonly TimeSpan InitialRetryDelay = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan MaxRetryDelay = TimeSpan.FromMinutes(15);
+
+    private FormPublicationWork() { }
+    private FormPublicationWork(Guid id) : base(id) { }
+
+    public Guid TenantId { get; private set; }
+    public Guid ActorUserId { get; private set; }
+    public string Culture { get; private set; } = string.Empty;
+    public string TimeZoneId { get; private set; } = string.Empty;
+    public FormPublicationWorkStatus Status { get; private set; } = FormPublicationWorkStatus.Pending;
+    public DateTime? LeaseExpiresAtUtc { get; private set; }
+    public DateTime? NextCheckAtUtc { get; private set; }
+    public int Attempts { get; private set; }
+
+    public bool IsTerminal => Status is FormPublicationWorkStatus.Completed or FormPublicationWorkStatus.Failed;
+
+    public static FormPublicationWork Create(Guid publicationId, Guid tenantId, Guid actorUserId, string culture,
+        string timeZoneId, DateTime? nextCheckAtUtc = null)
+    {
+        if (publicationId == Guid.Empty || tenantId == Guid.Empty || actorUserId == Guid.Empty)
+            throw new ArgumentException("A complete publication work binding is required.");
+        if (nextCheckAtUtc is { Kind: not DateTimeKind.Utc })
+            throw new ArgumentException("UTC timestamp required.", nameof(nextCheckAtUtc));
+        ArgumentException.ThrowIfNullOrWhiteSpace(culture);
+        ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
+        if (culture.Trim().Length > TextLimits.ShortName) throw new ArgumentException("Culture is too long.", nameof(culture));
+        if (timeZoneId.Trim().Length > TextLimits.ShortName) throw new ArgumentException("TimeZoneId is too long.", nameof(timeZoneId));
+
+        return new FormPublicationWork(publicationId)
+        {
+            TenantId = tenantId,
+            ActorUserId = actorUserId,
+            Culture = culture.Trim(),
+            TimeZoneId = timeZoneId.Trim(),
+            Status = FormPublicationWorkStatus.Pending,
+            NextCheckAtUtc = nextCheckAtUtc,
+            Attempts = 0,
+        };
+    }
+
+    public bool Claim(DateTime nowUtc, TimeSpan leaseDuration)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc || leaseDuration <= TimeSpan.Zero)
+            throw new ArgumentException("A positive UTC lease is required.");
+        if (IsTerminal) return false;
+        if (Status == FormPublicationWorkStatus.Running && LeaseExpiresAtUtc > nowUtc) return false;
+        if (Status == FormPublicationWorkStatus.Pending && NextCheckAtUtc > nowUtc) return false;
+
+        Status = FormPublicationWorkStatus.Running;
+        LeaseExpiresAtUtc = nowUtc.Add(leaseDuration);
+        return true;
+    }
+
+    /// <summary>Programa la próxima consulta con espera creciente (15 s, el doble cada vez, hasta 15 min, §6.4).</summary>
+    public void ScheduleNextCheck(DateTime nowUtc, DateTime? explicitNextCheckAtUtc = null)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC timestamp required.", nameof(nowUtc));
+        if (explicitNextCheckAtUtc is { Kind: not DateTimeKind.Utc })
+            throw new ArgumentException("UTC timestamp required.", nameof(explicitNextCheckAtUtc));
+
+        Attempts = checked(Attempts + 1);
+        Status = FormPublicationWorkStatus.Pending;
+        LeaseExpiresAtUtc = null;
+        NextCheckAtUtc = explicitNextCheckAtUtc ?? nowUtc.Add(NextDelay(Attempts));
+    }
+
+    public static TimeSpan NextDelay(int attempt)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(attempt, 1);
+        var shift = Math.Min(attempt - 1, 10);
+        var seconds = InitialRetryDelay.TotalSeconds * (1 << shift);
+        return seconds >= MaxRetryDelay.TotalSeconds ? MaxRetryDelay : TimeSpan.FromSeconds(seconds);
+    }
+
+    public void Complete()
+    {
+        Status = FormPublicationWorkStatus.Completed;
+        LeaseExpiresAtUtc = null;
+        NextCheckAtUtc = null;
+    }
+
+    public void Fail()
+    {
+        Status = FormPublicationWorkStatus.Failed;
+        LeaseExpiresAtUtc = null;
+        NextCheckAtUtc = null;
+    }
+}
+
+/// <summary>Estado técnico del descubrimiento de una publicación en <c>platform.FormPublicationWorks</c>.</summary>
+public enum FormPublicationWorkStatus
+{
+    Pending,
+    Running,
+    Completed,
+    Failed,
+}

@@ -11,4 +11,16 @@ public static class UniqueKeys
     public const string FormCatalogItemCode = "AK_FormCatalogItems_TenantId_CatalogId_CodeNormalized";
     /// <summary>La posición de una opción, única por catálogo; la maneja el servidor.</summary>
     public const string FormCatalogItemPosition = "AK_FormCatalogItems_TenantId_CatalogId_Position";
+    /// <summary>El prefijo de numeración de un formulario, único por organización y nunca reciclado (E14, §3 y §4).</summary>
+    public const string FormPrefix = "IX_FormDefinitions_TenantId_Prefix";
+    /// <summary>El número correlativo de una versión sellada, único por formulario (E14, §3).</summary>
+    public const string FormVersionNumber = "IX_FormVersions_TenantId_DefinitionId_Number";
+    /// <summary>Cada versión sellada tiene a lo sumo una publicación asociada (E14, §3).</summary>
+    public const string FormPublicationVersion = "IX_FormPublications_TenantId_VersionId";
+    /// <summary>Una sola publicación abierta (no terminada en Published o Failed) por formulario (E14, §3).</summary>
+    public const string FormPublicationOpen = "IX_FormPublications_TenantId_DefinitionId_Open";
+    /// <summary>El número correlativo de una respuesta, único por formulario (E14, §3).</summary>
+    public const string FormRecordNumber = "IX_FormRecords_TenantId_DefinitionId_Number";
+    /// <summary>La clave de idempotencia del origen de una respuesta (<c>whatsapp:&lt;sessionId&gt;</c>), única por organización (E14, §3).</summary>
+    public const string FormRecordSourceKey = "IX_FormRecords_TenantId_SourceKey";
 }
