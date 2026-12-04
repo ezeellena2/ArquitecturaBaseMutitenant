@@ -110,6 +110,8 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
+        var effectiveOccurredAtUtc = AlignReplyTimestamp(clampedOccurredAtUtc, session.SentAtUtc, sessionChat!.LastMessageAtUtc);
+
         if (session.Inbox == WhatsAppInbox.Customers)
         {
             var customer = await EnsureCustomerAsync(waId, nowUtc, ct);
@@ -118,7 +120,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
                 customer.TakeProfileName(protector.Unprotect(encryptedProfile), nowUtc);
             }
 
-            customer.RecordConversation(clampedOccurredAtUtc);
+            customer.RecordConversation(effectiveOccurredAtUtc);
         }
 
         message.ClearProfileName();
@@ -126,9 +128,9 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         var chatMessage = existingChatMessage;
         if (chatMessage is null)
         {
-            chatMessage = WhatsAppChatMessage.InboundForm(sessionChat!.Id, message.Wamid, session.Id, clampedOccurredAtUtc);
+            chatMessage = WhatsAppChatMessage.InboundForm(sessionChat.Id, message.Wamid, session.Id, effectiveOccurredAtUtc);
             chats.Add(chatMessage);
-            sessionChat.RecordInbound(clampedOccurredAtUtc, preview: null);
+            sessionChat.RecordInboundForm(effectiveOccurredAtUtc, chatMessage.Id);
         }
 
         session.AttachResponse(chatMessage.Id);
@@ -195,9 +197,9 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             claim,
             organizationId,
             session.Id,
-            sessionChat!.Id,
+            sessionChat.Id,
             chatMessage.Id,
-            clampedOccurredAtUtc,
+            effectiveOccurredAtUtc,
             message.OriginalUserId,
             capture));
     }
@@ -247,9 +249,10 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         if (chat is null) return;
 
         var clampedOccurredAtUtc = message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc;
-        var chatMessage = WhatsAppChatMessage.InboundForm(chat.Id, message.Wamid, session.Id, clampedOccurredAtUtc);
+        var effectiveOccurredAtUtc = AlignReplyTimestamp(clampedOccurredAtUtc, session.SentAtUtc, chat.LastMessageAtUtc);
+        var chatMessage = WhatsAppChatMessage.InboundForm(chat.Id, message.Wamid, session.Id, effectiveOccurredAtUtc);
         chats.Add(chatMessage);
-        chat.RecordInbound(clampedOccurredAtUtc, preview: null);
+        chat.RecordInboundForm(effectiveOccurredAtUtc, chatMessage.Id);
         session.Reject(chatMessage.Id, WhatsAppErrors.FlowProviderRejectedCode);
     }
 
@@ -282,13 +285,30 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             chats.Add(chat);
         }
 
-        customer?.RecordConversation(occurredAtUtc);
+        var effectiveOccurredAtUtc = AlignSameSecond(occurredAtUtc, chat.LastMessageAtUtc);
+        customer?.RecordConversation(effectiveOccurredAtUtc);
         if (existingChatMessage is null)
         {
-            chats.Add(WhatsAppChatMessage.InboundForm(chat.Id, message.Wamid, flowSessionId: null, occurredAtUtc));
-            chat.RecordInbound(occurredAtUtc, preview: null);
+            var unrecognized = WhatsAppChatMessage.InboundForm(chat.Id, message.Wamid, flowSessionId: null, effectiveOccurredAtUtc);
+            chats.Add(unrecognized);
+            chat.RecordInboundForm(effectiveOccurredAtUtc, unrecognized.Id);
         }
     }
+
+    /// <summary>
+    /// Meta entrega <c>timestamp</c> truncado a segundos enteros: una respuesta a una sesión no puede quedar fechada antes de su envío ni,
+    /// dentro del mismo segundo entero, detrás del último mensaje ya asentado en el chat.
+    /// </summary>
+    private static DateTime AlignReplyTimestamp(DateTime occurredAtUtc, DateTime sessionSentAtUtc, DateTime chatLastMessageAtUtc)
+    {
+        var aligned = occurredAtUtc < sessionSentAtUtc ? sessionSentAtUtc : occurredAtUtc;
+        return AlignSameSecond(aligned, chatLastMessageAtUtc);
+    }
+
+    private static DateTime AlignSameSecond(DateTime occurredAtUtc, DateTime chatLastMessageAtUtc) =>
+        occurredAtUtc < chatLastMessageAtUtc && (chatLastMessageAtUtc - occurredAtUtc) < TimeSpan.FromSeconds(1)
+            ? chatLastMessageAtUtc
+            : occurredAtUtc;
 
     private async Task<WhatsAppCustomer> EnsureCustomerAsync(PhoneNumber waId, DateTime nowUtc, CancellationToken ct)
     {

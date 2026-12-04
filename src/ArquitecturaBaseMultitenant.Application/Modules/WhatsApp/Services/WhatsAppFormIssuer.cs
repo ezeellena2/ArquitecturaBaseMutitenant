@@ -97,8 +97,15 @@ internal sealed class WhatsAppFormIssuer(
             nowUtc);
 
         chats.Add(message);
-        locked.Chat.RecordOutbound(nowUtc, built.BodyText);
-        await links.CopyAsync(locked.Chat.Id, WhatsAppMessageDirection.Outbound, built.BodyText, null, nowUtc, null, ct);
+        locked.Chat.RecordOutboundForm(nowUtc, message.Id);
+        await links.CopyFormSentAsync(
+            locked.Chat.Id,
+            built.Session.Id,
+            built.Session.FormName,
+            built.Session.VersionNumber,
+            built.BodyText,
+            nowUtc,
+            ct);
 
         return new SendWhatsAppFormResponse(built.Session.Id, message.Id);
     }

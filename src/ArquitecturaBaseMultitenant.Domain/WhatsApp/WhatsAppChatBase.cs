@@ -54,7 +54,12 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     {
         RequireUtc(occurredAtUtc);
         if (LastInboundAtUtc is null || occurredAtUtc > LastInboundAtUtc) LastInboundAtUtc = occurredAtUtc;
-        if (occurredAtUtc >= LastMessageAtUtc) { LastMessageAtUtc = occurredAtUtc; LastMessagePreview = Preview(preview); }
+        if (occurredAtUtc >= LastMessageAtUtc)
+        {
+            LastMessageAtUtc = occurredAtUtc;
+            LastMessagePreview = Preview(preview);
+            OnNonFormMessageRecorded();
+        }
         if (answeredFromPhone) return;
         AwaitingReply = true;
         if (!IsTaken) WaitingSinceUtc ??= occurredAtUtc;
@@ -64,7 +69,10 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     public void RecordOutbound(DateTime nowUtc, string? preview)
     {
         RequireUtc(nowUtc);
-        LastMessageAtUtc = nowUtc; LastMessagePreview = Preview(preview); AwaitingReply = false;
+        LastMessageAtUtc = nowUtc;
+        LastMessagePreview = Preview(preview);
+        AwaitingReply = false;
+        OnNonFormMessageRecorded();
     }
 
     /// <summary>
@@ -79,8 +87,9 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         {
             LastMessageAtUtc = occurredAtUtc;
             LastMessagePreview = Preview(preview);
+            OnNonFormMessageRecorded();
         }
-        else if (answersLatestInbound && LastMessagePreview is null)
+        else if (answersLatestInbound && LastMessagePreview is null && !HasLastFormMessage)
         {
             LastMessagePreview = Preview(preview);
         }
@@ -97,8 +106,17 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     public void RecordBotReply(DateTime nowUtc, string? preview)
     {
         RequireUtc(nowUtc);
-        if (nowUtc >= LastMessageAtUtc) { LastMessageAtUtc = nowUtc; LastMessagePreview = Preview(preview); }
+        if (nowUtc >= LastMessageAtUtc)
+        {
+            LastMessageAtUtc = nowUtc;
+            LastMessagePreview = Preview(preview);
+            OnNonFormMessageRecorded();
+        }
     }
+
+    protected virtual bool HasLastFormMessage => false;
+
+    protected virtual void OnNonFormMessageRecorded() { }
 
     /// <summary>La retención de los chats (272): la vista previa del último mensaje vencido se borra con él.</summary>
     public void ClearPreview() => LastMessagePreview = null;

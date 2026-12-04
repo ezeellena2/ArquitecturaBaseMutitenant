@@ -53,6 +53,8 @@ public static class FormsModule
         services.AddScoped<IFormRecordService, FormRecordService>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink,
             FormRecordSink>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource,
+            FormRecordSource>();
         return services;
     }
 }

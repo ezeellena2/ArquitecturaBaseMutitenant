@@ -26,6 +26,8 @@ public interface IWhatsAppConversationReader
     Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, CancellationToken ct);
     /// <summary>Hay un mensaje saliente del chat en cola, en curso o esperando reintento en el outbox (un «Sin confirmar» no cuenta, 240).</summary>
     Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct);
+    /// <summary>Los <c>RecordId</c> asociados a sesiones de formulario completadas, en una sola consulta (E14, B10).</summary>
+    Task<IReadOnlyDictionary<Guid, Guid>> ListSessionRecordIdsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct);
 }
 
 public sealed record WhatsAppWaitingRow(Guid TeamId, int Count, DateTime OldestWaitingSinceUtc);
@@ -38,7 +40,7 @@ public sealed record WhatsAppConversationRow(Guid Id, WhatsAppInbox? Inbox, Guid
     Guid? MemberUserId, string WaId, string? LastMessagePreview, DateTime LastMessageAtUtc, bool AwaitingReply, Guid? TeamId, string? TeamName,
     Guid? AssigneeUserId, Guid? AssigneeMemberId, DateTime? LastInboundAtUtc, Guid ChannelId, string? ChannelNumber,
     WhatsAppNumberStatus ChannelStatus, uint Version, bool LinkedToAccount = false, WhatsAppConsent? ContactConsent = null, string? ChannelWabaId = null,
-    DateTime? ChannelRestrictedUntilUtc = null, bool ChannelIsPermanentlyRestricted = false)
+    DateTime? ChannelRestrictedUntilUtc = null, bool ChannelIsPermanentlyRestricted = false, WhatsAppConversationLastFormResponse? LastForm = null)
 {
     public override string ToString() => nameof(WhatsAppConversationRow);
 }
