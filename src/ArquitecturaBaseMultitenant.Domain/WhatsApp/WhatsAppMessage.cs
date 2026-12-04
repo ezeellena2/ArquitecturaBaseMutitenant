@@ -207,8 +207,8 @@ public sealed class WhatsAppMessage : Entity, IVersioned
         FailureReason = TruncateReason(reason);
     }
     private static string TruncateReason(string reason) => reason.Length > TextLimits.ShortName ? reason[..TextLimits.ShortName] : reason;
-    public void ClearText() { EncryptedText = null; EncryptedProfileName = null; }
-    public void ClearPersonalData() { EncryptedText = null; EncryptedProfileName = null; ContactId = null; }
+    public void ClearText() { EncryptedText = null; EncryptedProfileName = null; ProtectedFlowResponse = null; }
+    public void ClearPersonalData() { EncryptedText = null; EncryptedProfileName = null; ProtectedFlowResponse = null; ContactId = null; }
     public void MarkOutboundAccepted(DateTime nowUtc)
     {
         if (Direction != WhatsAppMessageDirection.Outbound || nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("Outbound UTC required.");

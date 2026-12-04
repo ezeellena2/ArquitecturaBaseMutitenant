@@ -27,13 +27,7 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
             WHERE "TenantId" = {tenantId} AND "TokenHash" = {tokenHash}
             FOR UPDATE
             """).ToArrayAsync(ct);
-        var session = rows.SingleOrDefault();
-        if (session is not null && context.Entry(session).State == EntityState.Unchanged)
-        {
-            await context.Entry(session).ReloadAsync(ct);
-        }
-
-        return session;
+        return await ReloadSingleAsync(rows, ct);
     }
 
     public async Task<WhatsAppFlowSession?> GetForUpdateAsync(Guid sessionId, CancellationToken ct)
@@ -46,13 +40,7 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
             WHERE "TenantId" = {tenantId} AND "Id" = {sessionId}
             FOR UPDATE
             """).ToArrayAsync(ct);
-        var session = rows.SingleOrDefault();
-        if (session is not null && context.Entry(session).State == EntityState.Unchanged)
-        {
-            await context.Entry(session).ReloadAsync(ct);
-        }
-
-        return session;
+        return await ReloadSingleAsync(rows, ct);
     }
 
     public async Task<WhatsAppFlowSession?> GetByResponseMessageForUpdateAsync(Guid responseMessageId, CancellationToken ct)
@@ -65,6 +53,50 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
             WHERE "TenantId" = {tenantId} AND "ResponseMessageId" = {responseMessageId}
             FOR UPDATE
             """).ToArrayAsync(ct);
+        return await ReloadSingleAsync(rows, ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(
+        DateTime nowUtc,
+        DateTime abandonedBeforeUtc,
+        int limit,
+        CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (limit <= 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        var rows = await context.Set<WhatsAppFlowSession>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppFlowSessions"
+            WHERE "TenantId" = {tenantId}
+              AND "ProtectedOffer" IS NOT NULL
+              AND ("State" <> 'Pending'
+                OR ("ExpiresAtUtc" <= {nowUtc} AND ("ResponseMessageId" IS NULL OR "ExpiresAtUtc" <= {abandonedBeforeUtc})))
+            ORDER BY "ExpiresAtUtc", "Id"
+            LIMIT {limit} FOR UPDATE SKIP LOCKED
+            """).ToArrayAsync(ct);
+        foreach (var row in rows)
+        {
+            if (context.Entry(row).State == EntityState.Unchanged)
+            {
+                await context.Entry(row).ReloadAsync(ct);
+            }
+        }
+
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<WhatsAppFlowSession>> ListInvolvingUserAsync(Guid userId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (userId == Guid.Empty) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        return await context.Set<WhatsAppFlowSession>()
+            .Where(session => session.TenantId == tenantId && (session.SentByUserId == userId || session.RecipientUserId == userId))
+            .ToArrayAsync(ct);
+    }
+
+    private async Task<WhatsAppFlowSession?> ReloadSingleAsync(WhatsAppFlowSession[] rows, CancellationToken ct)
+    {
         var session = rows.SingleOrDefault();
         if (session is not null && context.Entry(session).State == EntityState.Unchanged)
         {

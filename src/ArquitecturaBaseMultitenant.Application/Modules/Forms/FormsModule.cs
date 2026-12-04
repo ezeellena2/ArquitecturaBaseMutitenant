@@ -55,6 +55,8 @@ public static class FormsModule
             FormRecordSink>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource,
             FormRecordSource>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant,
+            FormsAccountDeletionParticipant>();
         return services;
     }
 }

@@ -7,12 +7,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// escribió (respuestas y notas) y en lo que revisó, las conversaciones que tenía tomadas y sus vínculos con las copias de los mensajes.
 /// </summary>
 internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
-    IWhatsAppConversationLinkRepository links)
+    IWhatsAppConversationLinkRepository links, IWhatsAppFlowSessionRepository flowSessions)
 {
     internal async Task ForgetOrganizationAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
         foreach (var chat in await chats.ListTakenByAsync([userId], ct)) chat.Transfer(null, null, nowUtc);
         foreach (var message in await chats.ListAuthoredByAsync(userId, ct)) message.ForgetAuthor(userId);
+        foreach (var session in await flowSessions.ListInvolvingUserAsync(userId, ct)) session.ForgetUser(userId);
     }
 
     internal async Task ForgetPlatformAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
