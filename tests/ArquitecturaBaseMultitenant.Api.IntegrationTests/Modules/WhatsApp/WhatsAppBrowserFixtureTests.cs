@@ -83,6 +83,60 @@ public sealed class WhatsAppBrowserFixtureTests
             "{\"Kind\":\"recoveryNotice\",\"RecoveryId\":\"invalid\"}"));
     }
 
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void Simulated_flow_client_and_sender_are_unavailable_outside_testing(string environment)
+    {
+        var hostEnv = new FixtureEnvironment { EnvironmentName = environment };
+        Assert.Throws<InvalidOperationException>(() => new FakeWhatsAppFlowClient(hostEnv, TimeProvider.System));
+        Assert.Throws<InvalidOperationException>(() => new FlowTokenRecordingSender(hostEnv, TimeProvider.System));
+    }
+
+    [Fact]
+    public void Flow_simulation_commands_validate_field_keys_answer_shapes_and_indices()
+    {
+        var deliver = new WhatsAppBrowserRequest("orgDeliver", "e14-sim", "+5491134567860");
+        Assert.True(deliver.IsValid());
+        Assert.False((deliver with { Answers = new Dictionary<string, JsonElement>() }).IsValid());
+        Assert.False((deliver with { FlowIndex = 0 }).IsValid());
+
+        var fieldId = Guid.CreateVersion7();
+        using var doc = JsonDocument.Parse($$"""
+            {
+              "Kind": "orgFormReply",
+              "Scenario": "e14-sim",
+              "Phone": "+5491134567860",
+              "Answers": {
+                "{{fieldId:D}}": "Metalúrgica Sur",
+                "field_0195b3a0111170008000000000000001": ["o1", "o2"],
+                "field_0195b3a0111170008000000000000002": null
+              },
+              "FlowIndex": 0
+            }
+            """);
+        var reply = JsonSerializer.Deserialize<WhatsAppBrowserRequest>(doc.RootElement.GetRawText())!;
+        Assert.True(reply.IsValid());
+        Assert.False((reply with { Answers = null }).IsValid());
+        Assert.False((reply with { FlowIndex = -1 }).IsValid());
+        Assert.False((reply with { FlowIndex = 101 }).IsValid());
+        Assert.False((reply with { Kind = "orgProcess" }).IsValid());
+
+        using var hostileToken = JsonDocument.Parse("""{"flow_token":"injected"}""");
+        var withTokenKey = reply with
+        {
+            Answers = hostileToken.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()),
+        };
+        Assert.False(withTokenKey.IsValid());
+
+        using var hostileControl = JsonDocument.Parse("{\"field_0195b3a0111170008000000000000001\":\"bad\\u0000val\"}");
+        var withNul = reply with
+        {
+            Answers = hostileControl.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()),
+        };
+        Assert.False(withNul.IsValid());
+    }
+
     private sealed class FixtureEnvironment : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = "Testing";
