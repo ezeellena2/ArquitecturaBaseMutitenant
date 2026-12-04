@@ -84,9 +84,10 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
         var presentation = FormCatalogPresentation.FromJson(stored.Presentation);
         Guid[] sourceIds = [.. fields.Select(field => field.SourceCatalogId).OfType<Guid>().Distinct()];
         var sources = (await reader.ListFieldSourcesAsync(sourceIds, ct)).ToDictionary(source => source.Id, source => source.Name);
-        var usagesByField = fields.Count == 0
+        var fieldIds = fields.Select(field => field.Id).ToArray();
+        var usagesByField = fieldIds.Length == 0
             ? []
-            : (await formReader.ListCatalogFieldUsagesAsync(catalog.Id, ct))
+            : (await formReader.ListCatalogFieldUsagesAsync(catalog.Id, fieldIds, FormCatalogLimits.MaxFieldUsages, ct))
                 .GroupBy(row => row.CatalogFieldId)
                 .ToDictionary(group => group.Key, group => group.Select(row => row.Usage).ToArray());
 

@@ -252,7 +252,8 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         var removed = before.Where(field => field.IsActive && !kept.Contains(field.Id)).OrderBy(field => field.Position).ToList();
         if (removed.Count == 0) return Result.Success();
 
-        var usages = await formReader.ListCatalogFieldUsagesAsync(catalogId, ct);
+        var removedIds = removed.Select(field => field.Id).ToArray();
+        var usages = await formReader.ListCatalogFieldUsagesAsync(catalogId, removedIds, FormCatalogLimits.MaxFieldUsages, ct);
         if (usages.Count == 0) return Result.Success();
 
         var byField = usages.GroupBy(row => row.CatalogFieldId)

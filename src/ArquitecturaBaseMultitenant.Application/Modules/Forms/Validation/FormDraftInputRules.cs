@@ -30,7 +30,11 @@ internal static class FormDraftInputRules
             .NotNull().WithMessage(_ => ValidationTexts.Required)
             .IsInEnum().WithMessage(_ => ValidationTexts.Required);
         validator.RuleFor(submitLabel)
-            .Must(label => label is null || label.Length <= FormsTextLimits.SubmitLabel)
+            .Must((_, label, context) =>
+            {
+                context.MessageFormatter.AppendArgument("MaxLength", FormsTextLimits.SubmitLabel);
+                return label is null || label.Length <= FormsTextLimits.SubmitLabel;
+            })
             .WithMessage(_ => ValidationTexts.MaxLength);
     }
 
