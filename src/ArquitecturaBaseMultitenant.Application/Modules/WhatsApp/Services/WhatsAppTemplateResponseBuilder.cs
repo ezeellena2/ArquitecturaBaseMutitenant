@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -17,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// cultura del catálogo de ese idioma (CC24), la predeterminada de la instalación si es de ese idioma, y uno sin cultura no se lista.
 /// </summary>
 internal sealed class WhatsAppTemplateResponseBuilder(IWhatsAppSystemTemplates system, IWhatsAppTemplateReader reader,
-    ICultureCatalog cultures, TimeProvider clock)
+    ICultureCatalog cultures, WhatsAppCostResolver costs, TimeProvider clock)
 {
     internal static WhatsAppTemplateResponse Response(WhatsAppTemplateRow row) => new(row.Id, row.Name, row.Category,
         [new WhatsAppTemplateLanguageResponse(row.Language, row.Category)], row.Body,
@@ -62,6 +63,22 @@ internal sealed class WhatsAppTemplateResponseBuilder(IWhatsAppSystemTemplates s
     internal static WhatsAppTemplateOptionResponse Option(WhatsAppTemplateRow template, WhatsAppUnitCost cost) =>
         new(template.Id, template.Name, template.Category, template.Body, [.. template.Variables.Select(variable => variable.Label)],
             cost.Cost, cost.IsApproximate);
+
+    /// <summary>Las plantillas aprobadas disponibles para una conversación, con el costo unitario al país del destinatario.</summary>
+    internal async Task<PagedResult<WhatsAppTemplateOptionResponse>> ConversationOptionsAsync(WhatsAppConversationRow row,
+        WhatsAppTemplateOptionListRequest request, CancellationToken ct)
+    {
+        WhatsAppTemplateCategory[] categories = row.ContactConsent == WhatsAppConsent.Accepted
+            ? [WhatsAppTemplateCategory.Utility, WhatsAppTemplateCategory.Marketing]
+            : [WhatsAppTemplateCategory.Utility];
+        // En una conversación sirve también la Utility que Meta pasó a Marketing, sin el botón que no tiene (KAN-45).
+        var page = await reader.ListApprovedAsync(row.Inbox is null, row.ChannelWabaId ?? string.Empty, categories, unsubscribeButtonRequired: false,
+            request, ct);
+        var units = new Dictionary<WhatsAppTemplateCategory, WhatsAppUnitCost>();
+        foreach (var category in page.Items.Select(template => template.Category).Distinct())
+            units[category] = await costs.UnitAsync(row.WaId, category, ct);
+        return page.Map(template => Option(template, units[template.Category]));
+    }
 
     /// <summary>El identificador fijo de una plantilla del sistema: sale de su clave, no de una fila.</summary>
     internal static Guid SystemId(string key) => new(SHA256.HashData(Encoding.UTF8.GetBytes("whatsapp-system-template:" + key)).AsSpan(0, 16));

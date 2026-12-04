@@ -1,0 +1,1809 @@
+{
+  "examples": [
+    {
+      "name": "Conversación con formulario recién enviado",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations",
+      "status": 200,
+      "body": {
+        "conversations": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "inbox": "Customers",
+              "contactId": "00000000-0000-4000-8000-000000000002",
+              "contactName": null,
+              "displayNumber": "+5491155550101",
+              "tags": [],
+              "lastMessagePreview": null,
+              "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+              "unread": false,
+              "team": null,
+              "assignee": {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "name": "Lucía Fernández"
+              },
+              "linkedToAccount": true,
+              "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+              "readOnly": false,
+              "accountId": null,
+              "version": 1,
+              "channel": {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "displayNumber": "+5491155550100",
+                "status": "Connected"
+              },
+              "assignedToMe": true,
+              "lastForm": {
+                "formName": "Visita a cliente",
+                "state": "Sent"
+              }
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 1,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        },
+        "counts": {
+          "customers": 1,
+          "internal": 0,
+          "untaken": 0
+        }
+      }
+    },
+    {
+      "name": "Revisar formulario sin confirmar",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/messages/{messageId}/review",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "kind": "Form",
+        "direction": "Outbound",
+        "author": "Lucía Fernández",
+        "text": "Completá el formulario «Visita a cliente».",
+        "mediaKind": null,
+        "status": "Uncertain",
+        "failureReason": null,
+        "createdAtUtc": "2026-11-27T12:00:00Z",
+        "reviewedByName": "Lucía Fernández",
+        "reviewedAtUtc": "2026-11-27T12:00:00Z",
+        "sentFromPhone": false,
+        "form": {
+          "sessionId": "00000000-0000-4000-8000-000000000006",
+          "formName": "Visita a cliente",
+          "versionNumber": 1,
+          "state": "Waiting",
+          "errorCode": null,
+          "errorFieldLabel": null,
+          "displayNumber": null,
+          "values": null,
+          "canReadValues": false
+        }
+      }
+    },
+    {
+      "name": "Fila sigue sin confirmar después de revisar el mensaje",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations",
+      "status": 200,
+      "body": {
+        "conversations": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "inbox": "Customers",
+              "contactId": "00000000-0000-4000-8000-000000000002",
+              "contactName": null,
+              "displayNumber": "+5491155550101",
+              "tags": [],
+              "lastMessagePreview": null,
+              "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+              "unread": false,
+              "team": null,
+              "assignee": {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "name": "Lucía Fernández"
+              },
+              "linkedToAccount": true,
+              "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+              "readOnly": false,
+              "accountId": null,
+              "version": 1,
+              "channel": {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "displayNumber": "+5491155550100",
+                "status": "Connected"
+              },
+              "assignedToMe": true,
+              "lastForm": {
+                "formName": "Visita a cliente",
+                "state": "Unconfirmed"
+              }
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 1,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        },
+        "counts": {
+          "customers": 1,
+          "internal": 0,
+          "untaken": 0
+        }
+      }
+    },
+    {
+      "name": "Conversación con respuesta guardada sin valores en la fila",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations",
+      "status": 200,
+      "body": {
+        "conversations": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "inbox": "Customers",
+              "contactId": "00000000-0000-4000-8000-000000000002",
+              "contactName": "Cliente Flow",
+              "displayNumber": "+5491155550101",
+              "tags": [],
+              "lastMessagePreview": null,
+              "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+              "unread": true,
+              "team": null,
+              "assignee": {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "name": "Lucía Fernández"
+              },
+              "linkedToAccount": true,
+              "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+              "readOnly": false,
+              "accountId": null,
+              "version": 2,
+              "channel": {
+                "id": "00000000-0000-4000-8000-000000000004",
+                "displayNumber": "+5491155550100",
+                "status": "Connected"
+              },
+              "assignedToMe": true,
+              "lastForm": {
+                "formName": "Visita a cliente",
+                "state": "Saved"
+              }
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 1,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        },
+        "counts": {
+          "customers": 1,
+          "internal": 0,
+          "untaken": 0
+        }
+      }
+    },
+    {
+      "name": "Hilo con formulario respondido y valores visibles",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000002",
+          "contactName": "Cliente Flow",
+          "displayNumber": "+5491155550101",
+          "tags": [],
+          "lastMessagePreview": null,
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": true,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Lucía Fernández"
+          },
+          "linkedToAccount": true,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 2,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "displayNumber": "+5491155550100",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": {
+            "formName": "Visita a cliente",
+            "state": "Saved"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000006",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": "VIS-000001",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000008",
+                    "label": "Cliente",
+                    "type": "ShortText",
+                    "value": "Ferretería Rosales Confidencial",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000009",
+                    "label": "Observaciones",
+                    "type": "LongText",
+                    "value": null,
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000010",
+                    "label": "Monto estimado",
+                    "type": "Number",
+                    "value": "12,5",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000011",
+                    "label": "Fecha de la visita",
+                    "type": "Date",
+                    "value": "2026-09-26",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000012",
+                    "label": "¿Se concretó la venta?",
+                    "type": "YesNo",
+                    "value": "Sí",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000013",
+                    "label": "Motivo",
+                    "type": "Choice",
+                    "value": "Seguimiento",
+                    "catalogName": "Motivos de visita",
+                    "code": "SEG",
+                    "detail": "Prioridad alta"
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000014",
+                    "label": "Fallas",
+                    "type": "MultiChoice",
+                    "value": [
+                      "Ruido",
+                      "Frío"
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000005",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": "Lucía Fernández",
+              "text": "Completá el formulario «Visita a cliente».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": "Lucía Fernández",
+              "reviewedAtUtc": "2026-11-27T12:00:00Z",
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000006",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000015",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Listo: vas a ver esta conversación en «Mensajes» de tu cuenta.",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000016",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Vincular mi cuenta",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000017",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "¿Querés ver esta conversación en «Mensajes» de tu cuenta?",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000018",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Bienvenidos",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000019",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Hola, quiero vincular",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 7,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Hilo con respuesta guardada sin permiso formrecords.read",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000002",
+          "contactName": "Cliente Flow",
+          "displayNumber": "+5491155550101",
+          "tags": [],
+          "lastMessagePreview": null,
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": true,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Lucía Fernández"
+          },
+          "linkedToAccount": true,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 2,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "displayNumber": "+5491155550100",
+            "status": "Connected"
+          },
+          "assignedToMe": false,
+          "lastForm": {
+            "formName": "Visita a cliente",
+            "state": "Saved"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000006",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": "VIS-000001",
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000005",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": "Lucía Fernández",
+              "text": "Completá el formulario «Visita a cliente».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": "Lucía Fernández",
+              "reviewedAtUtc": "2026-11-27T12:00:00Z",
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000006",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000015",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Listo: vas a ver esta conversación en «Mensajes» de tu cuenta.",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000016",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Vincular mi cuenta",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000017",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "¿Querés ver esta conversación en «Mensajes» de tu cuenta?",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000018",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Bienvenidos",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000019",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Hola, quiero vincular",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 7,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Listado de Mensajes personales con respuesta propia",
+      "method": "GET",
+      "path": "/api/me/whatsapp/conversations",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "organizationName": "La Clementina",
+            "linkedAtUtc": "2026-11-27T12:00:00Z",
+            "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+            "lastMessagePreview": null,
+            "displayNumber": "+5491155550100",
+            "lastForm": {
+              "formName": "Visita a cliente"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Conversación personal con tarjeta enviada y respuesta propia",
+      "method": "GET",
+      "path": "/api/me/whatsapp/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000020",
+          "organizationName": "La Clementina",
+          "linkedAtUtc": "2026-11-27T12:00:00Z",
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "lastMessagePreview": null,
+          "displayNumber": "+5491155550100",
+          "lastForm": {
+            "formName": "Visita a cliente"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000021",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000006",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": "VIS-000001",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000008",
+                    "label": "Cliente",
+                    "type": "ShortText",
+                    "value": "Ferretería Rosales Confidencial",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000009",
+                    "label": "Observaciones",
+                    "type": "LongText",
+                    "value": null,
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000010",
+                    "label": "Monto estimado",
+                    "type": "Number",
+                    "value": "12,5",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000011",
+                    "label": "Fecha de la visita",
+                    "type": "Date",
+                    "value": "2026-09-26",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000012",
+                    "label": "¿Se concretó la venta?",
+                    "type": "YesNo",
+                    "value": "Sí",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000013",
+                    "label": "Motivo",
+                    "type": "Choice",
+                    "value": "Seguimiento",
+                    "catalogName": "Motivos de visita",
+                    "code": "SEG",
+                    "detail": "Prioridad alta"
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000014",
+                    "label": "Fallas",
+                    "type": "MultiChoice",
+                    "value": [
+                      "Ruido",
+                      "Frío"
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000022",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Completá el formulario «Visita a cliente».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000006",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000023",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Listo: vas a ver esta conversación en «Mensajes» de tu cuenta.",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 3,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Hilo con estados vencido sin respuesta, fallido, opción dada de baja, tardío, no reconocido y guardando",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000024",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000025",
+          "contactName": "Cliente Flow",
+          "displayNumber": "+5491155550102",
+          "tags": [],
+          "lastMessagePreview": null,
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": true,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Lucía Fernández"
+          },
+          "linkedToAccount": false,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 3,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "displayNumber": "+5491155550100",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": {
+            "formName": "Visita a cliente",
+            "state": "Saving"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000026",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000027",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saving",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000028",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": "Lucía Fernández",
+              "text": "Completá el formulario «Visita a cliente».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000027",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Waiting",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000029",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": null,
+                "formName": null,
+                "versionNumber": null,
+                "state": "Unrecognized",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000030",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000031",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Late",
+                "errorCode": "WhatsApp.Flow.SessionExpired",
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000032",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": "Lucía Fernández",
+              "text": "Completá el formulario «Visita a cliente».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000031",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Unanswered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000033",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000034",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Rejected",
+                "errorCode": "Forms.Record.OptionWithdrawn",
+                "errorFieldLabel": "Motivo",
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000035",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": "Lucía Fernández",
+              "text": "Completá el formulario «Visita a cliente».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000034",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Waiting",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000036",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": "Lucía Fernández",
+              "text": "Completá el formulario «Visita a cliente».",
+              "mediaKind": null,
+              "status": "Failed",
+              "failureReason": "WhatsApp no pudo entregarlo a ese número.",
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000037",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Waiting",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000038",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": "Lucía Fernández",
+              "text": "Completá el formulario «Visita a cliente».",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000039",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Unanswered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000040",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": "Bienvenidos",
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000041",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": "Hola estados",
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 50,
+          "totalCount": 11,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Hilo cuando el mensaje de WhatsApp venció por retención y la respuesta sigue guardada",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}",
+      "status": 200,
+      "body": {
+        "conversation": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "inbox": "Customers",
+          "contactId": "00000000-0000-4000-8000-000000000002",
+          "contactName": "Cliente Flow",
+          "displayNumber": "+5491155550101",
+          "tags": [],
+          "lastMessagePreview": null,
+          "lastMessageAtUtc": "2026-11-27T12:00:00Z",
+          "unread": true,
+          "team": null,
+          "assignee": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Lucía Fernández"
+          },
+          "linkedToAccount": true,
+          "windowOpenUntilUtc": "2026-11-27T12:00:00Z",
+          "readOnly": false,
+          "accountId": null,
+          "version": 4,
+          "channel": {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "displayNumber": "+5491155550100",
+            "status": "Connected"
+          },
+          "assignedToMe": true,
+          "lastForm": {
+            "formName": "Visita a cliente",
+            "state": "Saved"
+          }
+        },
+        "messages": {
+          "items": [
+            {
+              "id": "00000000-0000-4000-8000-000000000042",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000043",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": "WhatsApp.Message.Unavailable",
+                "errorFieldLabel": null,
+                "displayNumber": "VIS-000005",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000008",
+                    "label": "Cliente",
+                    "type": "ShortText",
+                    "value": "Cliente lote 5",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000009",
+                    "label": "Observaciones",
+                    "type": "LongText",
+                    "value": null,
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000010",
+                    "label": "Monto estimado",
+                    "type": "Number",
+                    "value": "10",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000011",
+                    "label": "Fecha de la visita",
+                    "type": "Date",
+                    "value": "2026-09-27",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000012",
+                    "label": "¿Se concretó la venta?",
+                    "type": "YesNo",
+                    "value": "No",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000013",
+                    "label": "Motivo",
+                    "type": "Choice",
+                    "value": "Entrega",
+                    "catalogName": "Motivos de visita",
+                    "code": "ENT",
+                    "detail": "Turno tarde"
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000014",
+                    "label": "Fallas",
+                    "type": "MultiChoice",
+                    "value": [
+                      "Frío"
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000044",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000043",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000045",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000046",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": "WhatsApp.Message.Unavailable",
+                "errorFieldLabel": null,
+                "displayNumber": "VIS-000004",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000008",
+                    "label": "Cliente",
+                    "type": "ShortText",
+                    "value": "Cliente lote 4",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000009",
+                    "label": "Observaciones",
+                    "type": "LongText",
+                    "value": null,
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000010",
+                    "label": "Monto estimado",
+                    "type": "Number",
+                    "value": "10",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000011",
+                    "label": "Fecha de la visita",
+                    "type": "Date",
+                    "value": "2026-09-27",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000012",
+                    "label": "¿Se concretó la venta?",
+                    "type": "YesNo",
+                    "value": "No",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000013",
+                    "label": "Motivo",
+                    "type": "Choice",
+                    "value": "Entrega",
+                    "catalogName": "Motivos de visita",
+                    "code": "ENT",
+                    "detail": "Turno tarde"
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000014",
+                    "label": "Fallas",
+                    "type": "MultiChoice",
+                    "value": [
+                      "Frío"
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000047",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000046",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000048",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000049",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": "WhatsApp.Message.Unavailable",
+                "errorFieldLabel": null,
+                "displayNumber": "VIS-000003",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000008",
+                    "label": "Cliente",
+                    "type": "ShortText",
+                    "value": "Cliente lote 3",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000009",
+                    "label": "Observaciones",
+                    "type": "LongText",
+                    "value": null,
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000010",
+                    "label": "Monto estimado",
+                    "type": "Number",
+                    "value": "10",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000011",
+                    "label": "Fecha de la visita",
+                    "type": "Date",
+                    "value": "2026-09-27",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000012",
+                    "label": "¿Se concretó la venta?",
+                    "type": "YesNo",
+                    "value": "No",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000013",
+                    "label": "Motivo",
+                    "type": "Choice",
+                    "value": "Entrega",
+                    "catalogName": "Motivos de visita",
+                    "code": "ENT",
+                    "detail": "Turno tarde"
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000014",
+                    "label": "Fallas",
+                    "type": "MultiChoice",
+                    "value": [
+                      "Frío"
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000050",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000049",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000051",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000052",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": "WhatsApp.Message.Unavailable",
+                "errorFieldLabel": null,
+                "displayNumber": "VIS-000002",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000008",
+                    "label": "Cliente",
+                    "type": "ShortText",
+                    "value": "Cliente lote 2",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000009",
+                    "label": "Observaciones",
+                    "type": "LongText",
+                    "value": null,
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000010",
+                    "label": "Monto estimado",
+                    "type": "Number",
+                    "value": "10",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000011",
+                    "label": "Fecha de la visita",
+                    "type": "Date",
+                    "value": "2026-09-27",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000012",
+                    "label": "¿Se concretó la venta?",
+                    "type": "YesNo",
+                    "value": "No",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000013",
+                    "label": "Motivo",
+                    "type": "Choice",
+                    "value": "Entrega",
+                    "catalogName": "Motivos de visita",
+                    "code": "ENT",
+                    "detail": "Turno tarde"
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000014",
+                    "label": "Fallas",
+                    "type": "MultiChoice",
+                    "value": [
+                      "Frío"
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000053",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000052",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000007",
+              "kind": "Form",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000006",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Saved",
+                "errorCode": "WhatsApp.Message.Unavailable",
+                "errorFieldLabel": null,
+                "displayNumber": "VIS-000001",
+                "values": [
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000008",
+                    "label": "Cliente",
+                    "type": "ShortText",
+                    "value": "Ferretería Rosales Confidencial",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000009",
+                    "label": "Observaciones",
+                    "type": "LongText",
+                    "value": null,
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000010",
+                    "label": "Monto estimado",
+                    "type": "Number",
+                    "value": "12,5",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000011",
+                    "label": "Fecha de la visita",
+                    "type": "Date",
+                    "value": "2026-09-26",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000012",
+                    "label": "¿Se concretó la venta?",
+                    "type": "YesNo",
+                    "value": "Sí",
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000013",
+                    "label": "Motivo",
+                    "type": "Choice",
+                    "value": "Seguimiento",
+                    "catalogName": "Motivos de visita",
+                    "code": "SEG",
+                    "detail": "Prioridad alta"
+                  },
+                  {
+                    "fieldId": "00000000-0000-4000-8000-000000000014",
+                    "label": "Fallas",
+                    "type": "MultiChoice",
+                    "value": [
+                      "Ruido",
+                      "Frío"
+                    ],
+                    "catalogName": null,
+                    "code": null,
+                    "detail": null
+                  }
+                ],
+                "canReadValues": true
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000005",
+              "kind": "Form",
+              "direction": "Outbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": "Lucía Fernández",
+              "reviewedAtUtc": "2026-11-27T12:00:00Z",
+              "sentFromPhone": false,
+              "form": {
+                "sessionId": "00000000-0000-4000-8000-000000000006",
+                "formName": "Visita a cliente",
+                "versionNumber": 1,
+                "state": "Answered",
+                "errorCode": null,
+                "errorFieldLabel": null,
+                "displayNumber": null,
+                "values": null,
+                "canReadValues": false
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000015",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000016",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000017",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000018",
+              "kind": "Text",
+              "direction": "Outbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Sent",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000019",
+              "kind": "Text",
+              "direction": "Inbound",
+              "author": null,
+              "text": null,
+              "mediaKind": null,
+              "status": "Received",
+              "failureReason": null,
+              "createdAtUtc": "2026-11-27T12:00:00Z",
+              "reviewedByName": null,
+              "reviewedAtUtc": null,
+              "sentFromPhone": false,
+              "form": null
+            }
+          ],
+          "page": 1,
+          "pageSize": 50,
+          "totalCount": 15,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    }
+  ]
+}

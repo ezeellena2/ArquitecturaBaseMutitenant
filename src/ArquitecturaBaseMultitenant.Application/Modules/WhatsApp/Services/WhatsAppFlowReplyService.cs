@@ -19,6 +19,7 @@ internal sealed partial class WhatsAppFlowReplyService(
     IWhatsAppMessageRepository messages,
     IWhatsAppFlowSessionRepository sessions,
     WhatsAppFlowReplyClaimWriter claimWriter,
+    WhatsAppConversationLinkWriter links,
     WhatsAppModulePolicy module,
     IWhatsAppInboundSettings settings,
     IUnitOfWork unitOfWork,
@@ -80,6 +81,17 @@ internal sealed partial class WhatsAppFlowReplyService(
                     if (captureResult.IsSuccess)
                     {
                         var receipt = captureResult.Value;
+                        if (session.State == WhatsAppFlowSessionState.Pending)
+                        {
+                            await links.CopyFormReplyAsync(
+                                pending.ConversationId,
+                                session.Id,
+                                receipt.Card,
+                                pending.OccurredAtUtc,
+                                pending.OriginalUserId,
+                                c);
+                        }
+
                         session.Complete(pending.ChatMessageId, receipt.RecordId, receipt.DisplayNumber);
                     }
                     else if (session.State == WhatsAppFlowSessionState.Pending)

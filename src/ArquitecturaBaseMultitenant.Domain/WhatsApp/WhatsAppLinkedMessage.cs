@@ -15,6 +15,8 @@ public sealed class WhatsAppLinkedMessage : Entity, IConsumerBusinessShared
     public Guid LinkId { get; private set; }
     public WhatsAppMessageDirection Direction { get; private set; }
     public string? Text { get; private set; }
+    /// <summary>Tarjeta de formulario serializada y cifrada con el propósito de la copia vinculada (E14, T16 y ADR 0065).</summary>
+    public string? FormCard { get; private set; }
     public WhatsAppMediaKind? MediaKind { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
 
@@ -35,12 +37,40 @@ public sealed class WhatsAppLinkedMessage : Entity, IConsumerBusinessShared
         };
     }
 
+    /// <summary>Copia un formulario enviado o su respuesta propia sellando el identificador de esta fila dentro de <see cref="FormCard"/> (E14, B10 y ADR 0065).</summary>
+    public static WhatsAppLinkedMessage CopyForm(WhatsAppConversationLink link, WhatsAppMessageDirection direction, string? text,
+        Func<Guid, string> buildFormCard, DateTime createdAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        ArgumentNullException.ThrowIfNull(buildFormCard);
+        if (createdAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(createdAtUtc));
+        if (text?.Length > WhatsAppTextLimits.MessageText) throw new ArgumentException("The text is too long.", nameof(text));
+        var message = new WhatsAppLinkedMessage
+        {
+            ConsumerTenantId = link.ConsumerTenantId,
+            LinkId = link.Id,
+            Direction = direction,
+            Text = text,
+            CreatedAtUtc = createdAtUtc,
+        };
+        message.FormCard = buildFormCard(message.Id);
+        return message;
+    }
+
     /// <summary>La baja de la persona borra lo que ella escribió; lo que le mandó la organización queda.</summary>
     public void ReplaceConsumerCopy()
     {
-        if (Direction == WhatsAppMessageDirection.Inbound) Text = null;
+        if (Direction == WhatsAppMessageDirection.Inbound)
+        {
+            Text = null;
+            FormCard = null;
+        }
     }
 
     /// <summary>La retención de los chats de la organización (272): la copia vence con el mensaje, en las dos direcciones.</summary>
-    public void ClearText() => Text = null;
+    public void ClearText()
+    {
+        Text = null;
+        FormCard = null;
+    }
 }
