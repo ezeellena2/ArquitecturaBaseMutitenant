@@ -26,6 +26,7 @@ public sealed class FormsPersonalDataPurgeTests
     private static readonly Dictionary<string, Retained> Retention = new(StringComparer.Ordinal)
     {
         ["tenant.FormWorkLeases"] = Kept("la barrera de archivos de una persona (C11): se suelta al terminar y, si el proceso se cae, vence sola a los dos minutos"),
+        ["tenant.FormDashboardSettings"] = Purged("AccountDeletionWorker", "los ajustes personales del tablero (E15): la baja de la cuenta los borra con FormsAccountDeletionParticipant"),
         ["tenant.FormVersions"] = Kept("la versión sellada del formulario (E14): conserva el id de quien la publicó, como la auditoría"),
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
         ["tenant.FormRecords"] = Kept("la respuesta del formulario se conserva (decisión 23); FormsAccountDeletionParticipant deja RespondentUserId en null en la baja de cuenta (B11, junto con la captura en B9)"),
@@ -88,6 +89,8 @@ public sealed class FormsPersonalDataPurgeTests
             .Concat(type.GetComplexProperties().SelectMany(complex => ColumnsOf(complex.ComplexType)));
 
     private static Retained Kept(string why) => new(null, why);
+
+    private static Retained Purged(string purger, string why) => new(purger, why);
 
     /// <param name="PurgedBy">Quién la purga, o null si se conserva.</param>
     /// <param name="Why">Qué borra y cuándo, o por qué se conserva.</param>

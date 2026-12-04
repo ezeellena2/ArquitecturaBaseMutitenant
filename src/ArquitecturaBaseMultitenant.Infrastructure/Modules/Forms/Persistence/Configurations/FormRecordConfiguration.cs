@@ -39,5 +39,9 @@ internal sealed class FormRecordConfiguration : IEntityTypeConfiguration<FormRec
             .HasDatabaseName(FormsUniqueKeys.FormRecordSourceKey);
         builder.HasIndex(record => new { record.TenantId, record.RespondentUserId })
             .HasFilter("\"RespondentUserId\" IS NOT NULL");
+        builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.SubmittedAtUtc, record.Id });
+        builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.RespondentUserId });
+        builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.RespondentContactId });
+        builder.HasIndex(record => record.RespondentCompanyIds).HasMethod("gin");
     }
 }
