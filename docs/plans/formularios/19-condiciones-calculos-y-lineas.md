@@ -28,7 +28,7 @@ Antes de empezar, en este orden:
    | [tests](../../rules/tests.md) | qué lleva test y dónde va |
 
 4. **Código para copiar:** la columna «Copia de» de los [pasos](19-parte-contrato-datos-y-pasos.md#pasos).
-5. **Referencia de producto,** solo para leer: en ArquitecturaBase, el traspaso 12 (`docs/plans/2026-11-11-traspaso-multitenant-renglones.md`) y, en `docs/features/formularios.md`, que manda sobre él, las tres secciones «El bloque de renglones…» y «Cálculos»; en `ArquitecturaBaseFront`, `docs/design/renglones-en-formularios.md`. Mandan esta spec y las reglas y los diseños de este proyecto (108). La referencia de los Flows es la §14 de la E14.
+5. **Referencia de producto,** solo para leer: en ArquitecturaBase, el traspaso 12 (`git show 022f3686:docs/plans/2026-11-11-traspaso-multitenant-renglones.md`) y, en `docs/features/formularios.md`, que manda sobre él, las tres secciones «El bloque de renglones…» y «Cálculos»; en `ArquitecturaBaseFront`, `docs/design/renglones-en-formularios.md`. Mandan esta spec y las reglas y los diseños de este proyecto (108). La referencia de los Flows es la §14 de la E14.
 
 ## Qué se construye
 

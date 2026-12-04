@@ -10,7 +10,7 @@ Antes de empezar, en este orden:
 2. **Decisiones** de la hoja de ruta: 28, 35, 43, 46, 52, 68, 69, 77, 78, 206, 261 a 264, 268 a 271 y 278. ADR [0051](../../decisions/0051-precision-tecnica-de-costos-ia.md), [0068](../../decisions/0068-acciones-del-asistente.md) y [0070](../../decisions/0070-motor-que-contesta-whatsapp.md), el motor que contesta, con el paso «Elegir quién contesta».
 3. **Fichas y guías:** [modulos](../../rules/modulos.md), [concurrencia](../../rules/concurrencia.md), [multitenancy](../../rules/multitenancy.md), [guardado](../../rules/guardado.md), [paginado-y-busqueda](../../rules/paginado-y-busqueda.md), [tests](../../rules/tests.md) y la [receta de acciones](../../guides/agregar-una-accion-al-asistente.md).
 4. **Código para copiar:** la columna «Copia de» de los [pasos](#pasos).
-5. **Referencia de producto,** solo para leer: en `../ArquitecturaBase/docs/plans/2026-10-23-traspaso-multitenant/`, el anexo F, F2.
+5. **Referencia de producto,** solo para leer: en `git show 022f3686:docs/plans/2026-10-23-traspaso-multitenant/`, el anexo F, F2.
 
 ## Qué se construye
 
