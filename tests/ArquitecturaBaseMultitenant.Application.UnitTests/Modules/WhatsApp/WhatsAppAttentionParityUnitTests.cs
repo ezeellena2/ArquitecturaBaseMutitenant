@@ -471,5 +471,6 @@ public sealed class WhatsAppAttentionParityUnitTests
             CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, CancellationToken ct) =>
             throw new NotSupportedException();
+        public Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct) => Task.FromResult(false);
     }
 }

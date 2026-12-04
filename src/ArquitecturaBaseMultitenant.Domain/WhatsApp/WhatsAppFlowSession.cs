@@ -1,0 +1,162 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
+namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+/// <summary>Estado durable de una sesión de formulario enviada por WhatsApp (E14, §3 y §6.6).</summary>
+public enum WhatsAppFlowSessionState
+{
+    Pending,
+    Completed,
+    Rejected,
+    Expired,
+}
+
+/// <summary>
+/// Sesión durable de un formulario enviado desde una conversación de WhatsApp de la organización (E14, §3, §6.6 y 270).
+/// El <c>flow_token</c> viaja solo hacia Meta; acá se guarda únicamente su SHA-256 (<see cref="TokenHash"/>).
+/// <see cref="ExpiresAtUtc"/> se fija al mandar con <c>Effective(FlowSessionHours)</c>, así bajar el máximo después no acorta
+/// una sesión ya emitida. <see cref="ProtectedOffer"/> guarda la oferta dinámica cifrada con <c>IPayloadProtector</c> (T19).
+/// </summary>
+public sealed class WhatsAppFlowSession : Entity, ITenantOwned
+{
+    private WhatsAppFlowSession() { }
+
+    public Guid TenantId { get; private set; }
+    public Guid ConversationId { get; private set; }
+    public WhatsAppInbox Inbox { get; private set; }
+    public Guid? RecipientUserId { get; private set; }
+    public Guid? RecipientContactId { get; private set; }
+    public Guid? SentByUserId { get; private set; }
+    public Guid VersionId { get; private set; }
+    public int VersionNumber { get; private set; }
+    public Guid BindingId { get; private set; }
+    public string FormName { get; private set; } = string.Empty;
+    public string Culture { get; private set; } = string.Empty;
+    public string TokenHash { get; private set; } = string.Empty;
+    public DateTime SentAtUtc { get; private set; }
+    public DateTime ExpiresAtUtc { get; private set; }
+    public WhatsAppFlowSessionState State { get; private set; }
+    public Guid? RecordId { get; private set; }
+    public string? RecordNumber { get; private set; }
+    public string? ErrorCode { get; private set; }
+    public string? ErrorFieldLabel { get; private set; }
+    public Guid? ResponseMessageId { get; private set; }
+    public string? ProtectedOffer { get; private set; }
+    public string? OfferHash { get; private set; }
+
+    public static WhatsAppFlowSession CreateForMember(
+        Guid conversationId,
+        Guid recipientUserId,
+        Guid sentByUserId,
+        Guid versionId,
+        int versionNumber,
+        Guid bindingId,
+        string formName,
+        string culture,
+        string tokenHash,
+        DateTime sentAtUtc,
+        DateTime expiresAtUtc,
+        string? protectedOffer,
+        string? offerHash)
+    {
+        if (recipientUserId == Guid.Empty) throw new ArgumentException("A recipient user is required.", nameof(recipientUserId));
+        return CreateCore(WhatsAppInbox.Internal, conversationId, recipientUserId, null, sentByUserId, versionId, versionNumber,
+            bindingId, formName, culture, tokenHash, sentAtUtc, expiresAtUtc, protectedOffer, offerHash);
+    }
+
+    public static WhatsAppFlowSession CreateForCustomer(
+        Guid conversationId,
+        Guid recipientContactId,
+        Guid sentByUserId,
+        Guid versionId,
+        int versionNumber,
+        Guid bindingId,
+        string formName,
+        string culture,
+        string tokenHash,
+        DateTime sentAtUtc,
+        DateTime expiresAtUtc,
+        string? protectedOffer,
+        string? offerHash)
+    {
+        if (recipientContactId == Guid.Empty) throw new ArgumentException("A recipient contact is required.", nameof(recipientContactId));
+        return CreateCore(WhatsAppInbox.Customers, conversationId, null, recipientContactId, sentByUserId, versionId, versionNumber,
+            bindingId, formName, culture, tokenHash, sentAtUtc, expiresAtUtc, protectedOffer, offerHash);
+    }
+
+    /// <summary>La cuenta se eliminó (B11): olvida su usuario en quién envió y en quién recibió, sin perder la sesión.</summary>
+    public void ForgetUser(Guid userId)
+    {
+        if (RecipientUserId == userId) RecipientUserId = null;
+        if (SentByUserId == userId) SentByUserId = null;
+    }
+
+    /// <summary>Limpia la oferta cifrada cuando la sesión ya se procesó o venció (§6.9).</summary>
+    public void ClearOffer() => ProtectedOffer = null;
+
+    public override string ToString() => nameof(WhatsAppFlowSession);
+
+    private static WhatsAppFlowSession CreateCore(
+        WhatsAppInbox inbox,
+        Guid conversationId,
+        Guid? recipientUserId,
+        Guid? recipientContactId,
+        Guid sentByUserId,
+        Guid versionId,
+        int versionNumber,
+        Guid bindingId,
+        string formName,
+        string culture,
+        string tokenHash,
+        DateTime sentAtUtc,
+        DateTime expiresAtUtc,
+        string? protectedOffer,
+        string? offerHash)
+    {
+        if (conversationId == Guid.Empty) throw new ArgumentException("A conversation is required.", nameof(conversationId));
+        if (sentByUserId == Guid.Empty) throw new ArgumentException("A sender user is required.", nameof(sentByUserId));
+        if (versionId == Guid.Empty) throw new ArgumentException("A version is required.", nameof(versionId));
+        ArgumentOutOfRangeException.ThrowIfLessThan(versionNumber, 1);
+        if (bindingId == Guid.Empty) throw new ArgumentException("A flow binding is required.", nameof(bindingId));
+        ArgumentException.ThrowIfNullOrWhiteSpace(formName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(culture);
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
+        if (sentAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC timestamp required.", nameof(sentAtUtc));
+        if (expiresAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC timestamp required.", nameof(expiresAtUtc));
+        if (expiresAtUtc <= sentAtUtc) throw new ArgumentException("Expiration must be after sent instant.", nameof(expiresAtUtc));
+
+        var trimmedName = formName.Trim();
+        var trimmedCulture = culture.Trim();
+        var trimmedHash = tokenHash.Trim();
+        if (trimmedName.Length > WhatsAppFlowLimits.ScreenTitle)
+            throw new ArgumentException("FormName exceeds maximum length.", nameof(formName));
+        if (trimmedCulture.Length > TextLimits.ShortName)
+            throw new ArgumentException("Culture exceeds maximum length.", nameof(culture));
+        if (trimmedHash.Length != WhatsAppFlowLimits.ContentHashLength)
+            throw new ArgumentException("TokenHash must be a 64-char SHA-256 hex digest.", nameof(tokenHash));
+        if ((protectedOffer is null) != (offerHash is null))
+            throw new ArgumentException("ProtectedOffer and OfferHash must both be null or both be populated.");
+        if (offerHash is not null && offerHash.Trim().Length != WhatsAppFlowLimits.ContentHashLength)
+            throw new ArgumentException("OfferHash must be a 64-char SHA-256 hex digest.", nameof(offerHash));
+
+        return new WhatsAppFlowSession
+        {
+            ConversationId = conversationId,
+            Inbox = inbox,
+            RecipientUserId = recipientUserId,
+            RecipientContactId = recipientContactId,
+            SentByUserId = sentByUserId,
+            VersionId = versionId,
+            VersionNumber = versionNumber,
+            BindingId = bindingId,
+            FormName = trimmedName,
+            Culture = trimmedCulture,
+            TokenHash = trimmedHash,
+            SentAtUtc = sentAtUtc,
+            ExpiresAtUtc = expiresAtUtc,
+            State = WhatsAppFlowSessionState.Pending,
+            ProtectedOffer = protectedOffer,
+            OfferHash = offerHash?.Trim(),
+        };
+    }
+}

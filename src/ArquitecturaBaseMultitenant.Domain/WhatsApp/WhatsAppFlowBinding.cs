@@ -56,6 +56,8 @@ public static class WhatsAppFlowLimits
     public const int MaxResponseBytes = 16_384;
     public const int ContentHashLength = 64;
     public const int ErrorCode = 120;
+    public const int FlowTokenMaxLength = 128;
+    public const int FlowCtaMaxLength = 20;
 }
 
 /// <summary>

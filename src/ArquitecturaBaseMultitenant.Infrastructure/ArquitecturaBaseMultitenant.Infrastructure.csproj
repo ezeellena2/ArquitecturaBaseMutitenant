@@ -32,6 +32,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ArquitecturaBaseMultitenant.Application.UnitTests" />
     <InternalsVisibleTo Include="ArquitecturaBaseMultitenant.Api.IntegrationTests" />
   </ItemGroup>
 

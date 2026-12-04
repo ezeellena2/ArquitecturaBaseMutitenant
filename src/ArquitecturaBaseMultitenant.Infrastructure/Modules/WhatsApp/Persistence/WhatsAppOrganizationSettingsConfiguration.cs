@@ -14,6 +14,7 @@ internal sealed class WhatsAppOrganizationSettingsConfiguration : IEntityTypeCon
             table.HasCheckConstraint("CK_WhatsAppOrganizationSettings_ChatRetentionDays",
                 $"\"ChatRetentionDays\" BETWEEN {WhatsAppSettingsLimits.MinChatRetentionDays} AND {WhatsAppSettingsLimits.MaxChatRetentionDays}"));
         builder.HasKey(value => new { value.TenantId, value.Id });
+        builder.Property(value => value.FlowSessionHours).HasDefaultValue(WhatsAppSettingsLimits.DefaultFlowSessionHours);
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(value => value.TenantId).IsUnique();

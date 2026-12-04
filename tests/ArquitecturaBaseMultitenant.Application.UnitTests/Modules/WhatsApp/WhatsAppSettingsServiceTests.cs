@@ -90,22 +90,118 @@ public sealed class WhatsAppSettingsServiceTests
     }
 
     [Fact]
-    public async Task Chat_retention_is_a_count_of_ninety_from_one_whose_maximum_is_the_platform_one_or_its_default()
+    public async Task Chat_retention_and_flow_session_hours_are_counts_whose_maximums_come_from_platform_or_defaults()
     {
         var reader = new Reader();
         var contributor = new WhatsAppModuleLimitContributor(reader);
         var resolver = new ModuleLimitResolver([contributor]);
 
-        var definition = Assert.Single(contributor.Limits);
-        Assert.Equal(new ModuleLimitDefinition("whatsapp.chatRetentionDays", ModuleLimitKind.Count, 90, 1), definition);
-        var withoutRow = await resolver.ResolveAsync(definition.Key, Guid.NewGuid(), Ct);
-        reader.Platform = new(["AR"], 120, 30, 4);
-        var withRow = await resolver.ResolveAsync(definition.Key, null, Ct);
+        Assert.Equal(
+        [
+            new ModuleLimitDefinition("whatsapp.chatRetentionDays", ModuleLimitKind.Count, 90, 1),
+            new ModuleLimitDefinition("whatsapp.flowSessionHours", ModuleLimitKind.Count, 24, 1),
+        ], contributor.Limits);
+        var retentionWithoutRow = await resolver.ResolveAsync("whatsapp.chatRetentionDays", Guid.NewGuid(), Ct);
+        var flowWithoutRow = await resolver.ResolveAsync("whatsapp.flowSessionHours", Guid.NewGuid(), Ct);
+        reader.Platform = new(["AR"], 120, 30, 4, 12);
+        var retentionWithRow = await resolver.ResolveAsync("whatsapp.chatRetentionDays", null, Ct);
+        var flowWithRow = await resolver.ResolveAsync("whatsapp.flowSessionHours", null, Ct);
 
-        Assert.Equal((WhatsAppSettingsLimits.DefaultMaxOrganizationChatRetentionDays, 90), (withoutRow.Count, withoutRow.Effective(null)));
+        Assert.Equal((WhatsAppSettingsLimits.DefaultMaxOrganizationChatRetentionDays, 90),
+            (retentionWithoutRow.Count, retentionWithoutRow.Effective(null)));
+        Assert.Equal((WhatsAppSettingsLimits.DefaultMaxFlowSessionHours, 24),
+            (flowWithoutRow.Count, flowWithoutRow.Effective(null)));
         // El plazo de los chats de la plataforma (120) no es el tope de las organizaciones.
-        Assert.Equal((30, 30, 20), (withRow.Count, withRow.Effective(null), withRow.Effective(20)));
+        Assert.Equal((30, 30, 20), (retentionWithRow.Count, retentionWithRow.Effective(null), retentionWithRow.Effective(20)));
+        Assert.Equal((12, 12, 8, 12), (flowWithRow.Count, flowWithRow.Effective(null), flowWithRow.Effective(8), flowWithRow.Effective(96)));
         await Assert.ThrowsAsync<ArgumentException>(() => contributor.ReadPlatformMaximumAsync("whatsapp.other", Ct));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(168, true)]
+    [InlineData(0, false)]
+    [InlineData(169, false)]
+    public async Task Organization_flow_session_hours_go_from_one_to_global_maximum(int hours, bool valid)
+    {
+        using var fixture = new ServiceFixture<WhatsAppSettingsService>(new UpdateWhatsAppOrganizationSettingsRequestValidator());
+        var (service, repository, unitOfWork) = Organization(fixture, new Reader());
+
+        var result = await service.UpdateAsync(new(90, 0, hours), Ct);
+
+        Assert.Equal(valid, result.IsSuccess);
+        if (valid)
+        {
+            Assert.Equal(hours, repository.Organization!.FlowSessionHours);
+            return;
+        }
+        Assert.Equal("flowSessionHours", Assert.Single(Assert.IsType<ValidationError>(result.Error).Errors).Key);
+        Assert.Equal(0, unitOfWork.Transactions);
+    }
+
+    [Fact]
+    public async Task Organization_flow_session_hours_cannot_pass_platform_maximum_and_lowering_maximum_keeps_saved_value_while_shortening_effective_hours()
+    {
+        using var fixture = new ServiceFixture<WhatsAppSettingsService>(new UpdateWhatsAppOrganizationSettingsRequestValidator());
+        var reader = new Reader { Platform = new(["AR"], 90, 3650, 4, 72) };
+        var (service, repository, unitOfWork) = Organization(fixture, reader);
+
+        var over = await service.UpdateAsync(new(90, 0, 80), Ct);
+        var top = await service.UpdateAsync(new(90, 0, 72), Ct);
+
+        var refused = Assert.IsType<ValidationError>(over.Error);
+        Assert.Equal(WhatsAppErrors.FlowSessionHoursOutOfRangeCode, refused.Code);
+        var (field, messages) = Assert.Single(refused.Errors);
+        Assert.Equal("flowSessionHours", field);
+        Assert.Contains("72", Assert.Single(messages), StringComparison.Ordinal);
+        Assert.DoesNotContain("{", messages[0], StringComparison.Ordinal);
+        Assert.Equal(1, unitOfWork.Rollbacks);
+        Assert.True(top.IsSuccess);
+        Assert.Equal(72, repository.Organization!.FlowSessionHours);
+
+        // Decisión 285 y 0060: si la organización guardó 96 y después Plataforma baja el máximo a 48, el GET devuelve 96 y máximo 48,
+        // un PUT de una versión anterior sin flowSessionHours conserva 96, y el envío efectivo usa 48.
+        reader.Organization = new(90, 5, 96);
+        reader.Platform = new(["AR"], 90, 3650, 6, 48);
+        var loaded = await service.GetAsync(Ct);
+        Assert.Equal((96, 48), (loaded.Value.FlowSessionHours, loaded.Value.MaxFlowSessionHours));
+
+        var resolver = new WhatsAppSettingsResolver(reader, new Channel(),
+            new ModuleLimitResolver([new WhatsAppModuleLimitContributor(reader)]), new FakeTenantContext { TenantId = Guid.NewGuid() });
+        Assert.Equal(48, await resolver.OrganizationFlowSessionHoursAsync(Ct));
+
+        repository.SetExistingOrganization(repository.Organization!);
+        Assert.True((await service.UpdateAsync(new(60, 0, null), Ct)).IsSuccess);
+        Assert.Equal((60, 72), (repository.Organization!.ChatRetentionDays, repository.Organization.FlowSessionHours));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(168, true)]
+    [InlineData(0, false)]
+    [InlineData(169, false)]
+    public async Task Platform_max_flow_session_hours_go_from_one_to_168_and_preserve_saved_value_when_omitted(int maxHours, bool valid)
+    {
+        using var fixture = new ServiceFixture<PlatformWhatsAppSettingsService>(new UpdatePlatformWhatsAppSettingsRequestValidator(new Countries()));
+        var reader = new Reader { Platform = new(["AR"], 90, 3650, 2, 72) };
+        var (service, repository, unitOfWork) = Platform(fixture, reader);
+
+        var loaded = await service.GetAsync(Ct);
+        Assert.Equal(72, loaded.Value.MaxFlowSessionHours);
+
+        var result = await service.UpdateAsync(new(["AR"], 90, 3650, 0, maxHours), Ct);
+        Assert.Equal(valid, result.IsSuccess);
+        if (!valid)
+        {
+            Assert.Equal("maxFlowSessionHours", Assert.Single(Assert.IsType<ValidationError>(result.Error).Errors).Key);
+            Assert.Equal(0, unitOfWork.Transactions);
+            return;
+        }
+        Assert.Equal(maxHours, repository.Platform!.MaxFlowSessionHours);
+
+        // ADR 0060: una versión anterior que omite maxFlowSessionHours conserva lo guardado.
+        Assert.True((await service.UpdateAsync(new(["AR"], 60, 365, 0, null), Ct)).IsSuccess);
+        Assert.Equal(maxHours, repository.Platform.MaxFlowSessionHours);
     }
 
     [Fact]
@@ -309,6 +405,7 @@ public sealed class WhatsAppSettingsServiceTests
         public void Add(WhatsAppOrganizationSettings settings) => (Organization, OrganizationAdded) = (settings, true);
         public void MarkUpdated(WhatsAppPlatformSettings settings) => Platform = settings;
         public void MarkUpdated(WhatsAppOrganizationSettings settings) => Organization = settings;
+        public void SetExistingOrganization(WhatsAppOrganizationSettings settings) => (Organization, OrganizationAdded) = (settings, false);
     }
 
     /// <summary>Andorra, Argentina y Uruguay habilitados; Brasil, en el catálogo pero apagado.</summary>

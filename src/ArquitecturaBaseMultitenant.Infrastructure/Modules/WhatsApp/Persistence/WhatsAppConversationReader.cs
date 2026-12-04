@@ -104,6 +104,21 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
             .Select(group => new WhatsAppWaitingRow(group.Key, group.Count(), group.Min(chat => chat.WaitingSinceUtc!.Value))).ToArrayAsync(ct);
     }
 
+    public Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return (from message in context.Set<WhatsAppChatMessage>().AsNoTracking()
+                where message.TenantId == tenantId
+                    && message.ChatId == chatId
+                    && message.Direction == WhatsAppMessageDirection.Outbound
+                    && message.Status == WhatsAppChatMessageStatus.Pending
+                    && message.OutboxMessageId != null
+                join outbox in context.OutboxMessages.AsNoTracking()
+                    on message.OutboxMessageId equals outbox.Id
+                where outbox.Status == OutboxStatus.Pending
+                select message.Id).AnyAsync(ct);
+    }
+
     private IQueryable<ConversationProjection> Rows(WhatsAppInbox? inbox)
     {
         var channels = context.Set<WhatsAppChannel>().AsNoTracking();

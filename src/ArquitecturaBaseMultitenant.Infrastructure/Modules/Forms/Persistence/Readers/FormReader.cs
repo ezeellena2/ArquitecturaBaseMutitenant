@@ -358,6 +358,73 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     version.ContentHash)).SingleOrDefaultAsync(ct);
     }
 
+    public async Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
+        IReadOnlyCollection<FormAudience> audiences, PagedRequest page, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(audiences);
+        ArgumentNullException.ThrowIfNull(page);
+        if (audiences.Count == 0) return PagedResult.Empty<FormStoredPublishedVersionRow>(page);
+
+        var tenantId = tenantContext.RequiredTenantId;
+        FormAudience[] allowed = [.. audiences.Distinct()];
+        var definitions = context.Set<FormDefinition>().AsNoTracking()
+            .Where(form => form.TenantId == tenantId)
+            .ApplySearch(page.Search, form => form.Name);
+
+        return await (from form in definitions
+                      join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                          on form.Id equals state.DefinitionId
+                      where state.ActiveVersionId != null
+                      join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                          on state.ActiveVersionId equals version.Id
+                      where allowed.Contains(version.Audience)
+                      orderby form.Name, form.Id
+                      select new FormStoredPublishedVersionRow(
+                          form.Id,
+                          version.Id,
+                          version.Number,
+                          form.Prefix,
+                          version.Name,
+                          version.Audience,
+                          version.SubmitLabel,
+                          version.QuestionsJson,
+                          version.TitlesJson,
+                          version.ContentHash))
+            .ToPagedResultAsync(page, ct);
+    }
+
+    public Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
+        Guid formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(audiences);
+        if (audiences.Count == 0 || formId == Guid.Empty || versionId == Guid.Empty)
+        {
+            return Task.FromResult<FormStoredPublishedVersionRow?>(null);
+        }
+
+        var tenantId = tenantContext.RequiredTenantId;
+        FormAudience[] allowed = [.. audiences.Distinct()];
+        return (from form in context.Set<FormDefinition>().AsNoTracking()
+                where form.TenantId == tenantId && form.Id == formId
+                join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                    on form.Id equals state.DefinitionId
+                where state.ActiveVersionId == versionId
+                join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                    on state.ActiveVersionId equals version.Id
+                where allowed.Contains(version.Audience)
+                select new FormStoredPublishedVersionRow(
+                    form.Id,
+                    version.Id,
+                    version.Number,
+                    form.Prefix,
+                    version.Name,
+                    version.Audience,
+                    version.SubmitLabel,
+                    version.QuestionsJson,
+                    version.TitlesJson,
+                    version.ContentHash)).SingleOrDefaultAsync(ct);
+    }
+
     private IQueryable<Guid> FormsUsingCatalog(Guid tenantId, Guid catalogId)
     {
         var catalogText = catalogId.ToString("D");

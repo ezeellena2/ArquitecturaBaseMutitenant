@@ -1,0 +1,9 @@
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+
+/// <summary>Persistencia de sesiones de formularios enviados desde conversaciones de WhatsApp de la organización (E14, §3 y §6.6).</summary>
+public interface IWhatsAppFlowSessionRepository
+{
+    void Add(WhatsAppFlowSession session);
+}
