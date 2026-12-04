@@ -41,5 +41,5 @@ public static class FormLimits
     /// <summary>Filas máximas por tarjeta de opciones o personas en el tablero de respuestas (E15).</summary>
     public const int MaxDashboardBreakdownRows = 6;
     /// <summary>Claves máximas combinadas entre <c>hiddenCards</c> y <c>countBy</c> en los ajustes del tablero (E15).</summary>
-    public const int MaxDashboardSettingKeys = 100;
+    public const int MaxDashboardSettingKeys = FormDashboardSettings.MaxKeys;
 }

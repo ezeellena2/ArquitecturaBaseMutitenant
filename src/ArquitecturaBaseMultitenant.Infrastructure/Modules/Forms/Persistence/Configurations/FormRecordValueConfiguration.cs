@@ -32,5 +32,8 @@ internal sealed class FormRecordValueConfiguration : IEntityTypeConfiguration<Fo
         builder.Property(val => val.ChoiceValue).HasMaxLength(FormsTextLimits.ChoiceValue);
         builder.Property(val => val.ChoiceFields).HasColumnType("jsonb");
         builder.HasIndex(val => new { val.TenantId, val.CatalogId, val.ChoiceId });
+        builder.HasIndex(val => new { val.TenantId, val.FieldId, val.ChoiceId });
+        builder.HasIndex(val => new { val.TenantId, val.FieldId, val.NumberValue });
+        builder.HasIndex(val => new { val.TenantId, val.FieldId, val.DateValue });
     }
 }
