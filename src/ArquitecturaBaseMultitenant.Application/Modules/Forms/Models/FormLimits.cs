@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Domain.Forms;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 /// <summary>
@@ -23,9 +25,9 @@ public static class FormLimits
     /// <summary>Cambios respecto de la versión activa al comprobar la publicación (hasta 40 quitadas + 40 agregadas o cambiadas).</summary>
     public const int MaxPublicationChanges = 80;
     /// <summary>Condiciones combinadas al filtrar respuestas de un formulario (E15, §Contrato).</summary>
-    public const int MaxRecordFilterConditions = 20;
+    public const int MaxRecordFilterConditions = FormRecordCondition.MaxConditions;
     /// <summary>Valores admitidos por lista en los filtros de respuestas (<c>companies</c>, <c>respondents</c>, <c>versions</c> y <c>values</c>, E15).</summary>
-    public const int MaxRecordFilterValues = 100;
+    public const int MaxRecordFilterValues = FormRecordCondition.MaxValues;
     /// <summary>Dimensiones pedidas en una lectura de facetas de respuestas (E15).</summary>
     public const int MaxFacetDimensions = 100;
     /// <summary>Opciones devueltas por dimensión en la vista inicial de facetas de respuestas (E15).</summary>
