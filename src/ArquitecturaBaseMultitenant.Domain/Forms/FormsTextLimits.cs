@@ -34,4 +34,16 @@ public static class FormsTextLimits
     public const int QuestionHelp = 500;
     /// <summary>El texto de una opción propia en el borrador; el perfil de WhatsApp comprueba hasta 30 caracteres al publicar (E14, §14).</summary>
     public const int ChoiceLabel = 200;
+    /// <summary>El SHA-256 en hexadecimal del JSON canónico de una versión sellada (E14, §3).</summary>
+    public const int ContentHash = 64;
+    /// <summary>El nombre del Flow en Meta, hasta 80 caracteres en NFC (E14, §3 y §14).</summary>
+    public const int FlowName = 80;
+    /// <summary>El código de error persistido en una publicación fallida o incierta (E14, §3).</summary>
+    public const int PublicationErrorCode = 120;
+    /// <summary>La clave de idempotencia del origen de una respuesta (<c>whatsapp:&lt;sessionId&gt;</c>, E14, §3).</summary>
+    public const int RecordSourceKey = 200;
+    /// <summary>El texto de una respuesta de formulario (E14, §3).</summary>
+    public const int RecordTextValue = 10_000;
+    /// <summary>El valor canónico sellado de una opción de catálogo tipado en una respuesta (E14, §3).</summary>
+    public const int ChoiceValue = 60;
 }

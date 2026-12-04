@@ -47,7 +47,7 @@ public sealed class FrontendReturnUrlTests
     [InlineData("\"/empresas\"", true)]
     [InlineData("\"/terminos\"", true)]
     [InlineData("\"/privacidad\"", true)]
-    [InlineData("\"/sin-permiso\"", true)]
+    [InlineData("\"/sin-permiso\"", false)]
     [InlineData("\"/mas\"", true)]
     [InlineData("RedirectUri = \"/\"", true)]
     [InlineData("[\"returnUrl\"] = \"/\"", true)]

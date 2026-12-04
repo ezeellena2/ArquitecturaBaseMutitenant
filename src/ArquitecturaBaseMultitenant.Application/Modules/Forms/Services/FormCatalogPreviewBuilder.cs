@@ -38,7 +38,14 @@ internal sealed class FormCatalogPreviewBuilder(IMemberDirectoryReader members, 
     }
 
     /// <summary>Las condiciones de «Miembros» en la consulta del directorio; las columnas y los valores ya los validó la fuente.</summary>
-    public static MemberDirectoryQuery MembersQuery(CatalogFilters filters, int limit)
+    public static MemberDirectoryQuery MembersQuery(CatalogFilters filters, int limit) =>
+        MembersQuery(filters, limit, excludedMemberId: filters?.SampleId, excludedUserId: null);
+
+    /// <summary>Igual que <see cref="MembersQuery(CatalogFilters, int)"/> pero excluyendo a la cuenta destinataria al armar la oferta.</summary>
+    public static MemberDirectoryQuery MembersQueryForRecipient(CatalogFilters filters, int limit, Guid? recipientUserId) =>
+        MembersQuery(filters, limit, excludedMemberId: null, excludedUserId: recipientUserId);
+
+    private static MemberDirectoryQuery MembersQuery(CatalogFilters filters, int limit, Guid? excludedMemberId, Guid? excludedUserId)
     {
         ArgumentNullException.ThrowIfNull(filters);
         var conditions = filters.Conditions;
@@ -50,7 +57,8 @@ internal sealed class FormCatalogPreviewBuilder(IMemberDirectoryReader members, 
             Companies = [.. Ids(conditions, MembersCatalogSource.Company)],
             Active = [.. conditions.Where(condition => condition.Column == MembersCatalogSource.Active)
                 .Select(condition => condition.Values[0] == "true")],
-            ExcludedMemberId = filters.ExcludeRecipient ? filters.SampleId : null,
+            ExcludedMemberId = filters.ExcludeRecipient ? excludedMemberId : null,
+            ExcludedUserId = filters.ExcludeRecipient ? excludedUserId : null,
             Detail = filters.Detail switch
             {
                 MembersCatalogSource.Role => MemberDirectoryDetail.Roles,
@@ -62,14 +70,18 @@ internal sealed class FormCatalogPreviewBuilder(IMemberDirectoryReader members, 
     }
 
     /// <summary>Las condiciones de «Contactos» en la consulta del canal: por etiqueta, sin distinguir mayúsculas.</summary>
-    public static StructuredContactQuery ContactsQuery(CatalogFilters filters, int limit)
+    public static StructuredContactQuery ContactsQuery(CatalogFilters filters, int limit) =>
+        ContactsQuery(filters, limit, filters?.SampleId);
+
+    /// <summary>Igual que <see cref="ContactsQuery(CatalogFilters, int)"/> pero excluyendo al contacto destinatario si corresponde.</summary>
+    public static StructuredContactQuery ContactsQuery(CatalogFilters filters, int limit, Guid? recipientContactId)
     {
         ArgumentNullException.ThrowIfNull(filters);
         return new StructuredContactQuery(limit)
         {
             Tags = [.. filters.Conditions.Where(condition => condition.Column == ContactsCatalogSource.Tags)
                 .Select(condition => new StructuredContactTagCondition(condition.Values, condition.Operator == FormCatalogOperators.HasAny))],
-            ExcludedContactId = filters.ExcludeRecipient ? filters.SampleId : null,
+            ExcludedContactId = filters.ExcludeRecipient ? recipientContactId : null,
             Descending = filters.Sort?.Descending ?? false,
         };
     }

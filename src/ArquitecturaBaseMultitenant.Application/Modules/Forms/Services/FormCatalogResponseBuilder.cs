@@ -16,21 +16,29 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// edición, permiso de administración, campos con el nombre de su fuente y conteo de valores, presentación en WhatsApp y avisos de
 /// lo que no entra (<see cref="FormCatalogPresentationBuilder"/>), y los avisos de presentación por página de opciones.
 /// </summary>
-internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, FormCatalogPresentationBuilder presentations,
-    FormCatalogFiltersPolicy filters, IUserDisplayNameReader names, IPermissionService permissions, ICurrentUser user)
+internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFormReader formReader,
+    FormCatalogPresentationBuilder presentations, FormCatalogFiltersPolicy filters, IUserDisplayNameReader names,
+    IPermissionService permissions, ICurrentUser user)
 {
-    /// <summary>Las filas del listado con su estado «No se puede usar» calculado en bloque para toda la página.</summary>
+    public Task<bool> CanReadFormsAsync(CancellationToken ct) =>
+        user.UserId is { } me ? permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct) : Task.FromResult(false);
+
+    /// <summary>Las filas del listado con su estado «No se puede usar» y «Lo usan» calculados en bloque para toda la página.</summary>
     public async Task<IReadOnlyList<FormCatalogRow>> RowsAsync(IReadOnlyList<FormCatalogStoredRow> catalogs,
-        bool? contactsChannelAvailable, CancellationToken ct)
+        bool? contactsChannelAvailable, bool canReadForms, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalogs);
         var states = await filters.DecideStatesAsync(catalogs, contactsChannelAvailable, ct);
-        var canReadForms = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct);
-        int? usedByCount = canReadForms ? 0 : null;
-        return [.. catalogs.Select(catalog => ToRow(catalog, states[catalog.Id].Reason, usedByCount))];
+        var usedByCounts = canReadForms && catalogs.Count > 0
+            ? await formReader.ListCatalogUsageCountsAsync([.. catalogs.Select(catalog => catalog.Id)], ct)
+            : null;
+        return [.. catalogs.Select(catalog => ToRow(
+            catalog,
+            states[catalog.Id].Reason,
+            usedByCounts is null ? null : usedByCounts.GetValueOrDefault(catalog.Id, 0)))];
     }
 
-    /// <summary>El detalle completo de un catálogo leído, con filtros, muestra, permisos, campos, presentación y avisos.</summary>
+    /// <summary>El detalle completo de un catálogo leído, con filtros, muestra, permisos, campos, presentación, avisos y «Lo usan».</summary>
     public async Task<FormCatalogResponse> DetailAsync(FormCatalogStoredRow catalog, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalog);
@@ -44,10 +52,13 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
         var canManage = granted.Contains(Permissions.Forms.CatalogsManage, StringComparer.Ordinal);
         var canReadForms = granted.Contains(Permissions.Forms.Read, StringComparer.Ordinal);
         var (fields, presentation, issues) = await FieldsOfAsync(catalog, canReadForms, ct);
+        int? usedByCount = canReadForms
+            ? (await formReader.ListCatalogUsageCountsAsync([catalog.Id], ct)).GetValueOrDefault(catalog.Id, 0)
+            : null;
         return new FormCatalogResponse(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             ToResponse(catalog.Filters), state.Roles, state.Companies, sample, catalog.IsActive, catalog.IsActive && reason is null,
             reason, canManage, new FormCatalogItemCounts(catalog.TotalItems, catalog.ActiveItems), catalog.ModifiedAtUtc, modifiedBy,
-            catalog.Version, fields, presentation, issues, canReadForms ? 0 : null);
+            catalog.Version, fields, presentation, issues, usedByCount);
     }
 
     /// <summary>La página de opciones con el aviso de lo que no entra en WhatsApp en cada una (<c>presentationIssue</c>).</summary>
@@ -61,8 +72,8 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
             reason, usedByCount);
 
     /// <summary>
-    /// Los campos del detalle en su orden, primero los activos y después los quitados, con el nombre de su fuente y cuántas opciones
-    /// tienen un valor; lo que arma el título y la descripción en WhatsApp, y cuántas opciones activas no entran.
+    /// Los campos del detalle en su orden, primero los activos y después los quitados, con el nombre de su fuente, cuántas opciones
+    /// tienen un valor y si algún formulario los usa (<c>inUse</c> siempre, y <c>usedIn</c> con hasta 3 preguntas si tiene <c>forms.read</c>).
     /// </summary>
     private async Task<(IReadOnlyList<FormCatalogFieldDetail> Fields, FormCatalogPresentationDetail Presentation,
         FormCatalogPresentationIssues Issues)> FieldsOfAsync(FormCatalogStoredRow catalog, bool canReadForms, CancellationToken ct)
@@ -73,11 +84,25 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
         var presentation = FormCatalogPresentation.FromJson(stored.Presentation);
         Guid[] sourceIds = [.. fields.Select(field => field.SourceCatalogId).OfType<Guid>().Distinct()];
         var sources = (await reader.ListFieldSourcesAsync(sourceIds, ct)).ToDictionary(source => source.Id, source => source.Name);
-        IReadOnlyList<FormCatalogFieldUsage>? emptyUsages = canReadForms ? [] : null;
-        return ([.. fields.Select(field => new FormCatalogFieldDetail(field.Id, field.Key, field.Name, field.Type, field.SourceCatalogId,
-                field.SourceCatalogId is { } sourceId ? sources.GetValueOrDefault(sourceId) : null, field.Required, field.Unique,
-                field.MaxLength, field.Min, field.Max, field.IsActive, stored.ValuesCount.GetValueOrDefault(field.Key),
-                false, emptyUsages))],
+        var fieldIds = fields.Select(field => field.Id).ToArray();
+        var usagesByField = fieldIds.Length == 0
+            ? []
+            : (await formReader.ListCatalogFieldUsagesAsync(catalog.Id, fieldIds, FormCatalogLimits.MaxFieldUsages, ct))
+                .GroupBy(row => row.CatalogFieldId)
+                .ToDictionary(group => group.Key, group => group.Select(row => row.Usage).ToArray());
+
+        return ([.. fields.Select(field =>
+            {
+                var used = usagesByField.GetValueOrDefault(field.Id);
+                var inUse = used is { Length: > 0 };
+                IReadOnlyList<FormCatalogFieldUsage>? usedIn = canReadForms
+                    ? [.. (used ?? []).Take(FormCatalogLimits.MaxFieldUsages)]
+                    : null;
+                return new FormCatalogFieldDetail(field.Id, field.Key, field.Name, field.Type, field.SourceCatalogId,
+                    field.SourceCatalogId is { } sourceId ? sources.GetValueOrDefault(sourceId) : null, field.Required, field.Unique,
+                    field.MaxLength, field.Min, field.Max, field.IsActive, stored.ValuesCount.GetValueOrDefault(field.Key),
+                    inUse, usedIn);
+            })],
             new FormCatalogPresentationDetail(presentation.Title, presentation.Description),
             await presentations.IssuesAsync(catalog, presentation, fields, ct));
     }

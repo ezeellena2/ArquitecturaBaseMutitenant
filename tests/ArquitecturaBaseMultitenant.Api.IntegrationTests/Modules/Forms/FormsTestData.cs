@@ -17,6 +17,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// <summary>Lo que arman las pruebas de las rutas de Formularios: el módulo prendido y una organización con su dueño.</summary>
 internal static class FormsTestData
 {
+    internal const string Forms = "/api/organization/forms";
     internal const string Catalogs = "/api/organization/forms/catalogs";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

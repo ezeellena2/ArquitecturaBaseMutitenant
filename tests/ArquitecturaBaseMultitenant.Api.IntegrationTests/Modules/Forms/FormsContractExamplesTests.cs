@@ -8,8 +8,11 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
@@ -514,7 +517,256 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             Assert.NotEmpty(await template.Content.ReadAsByteArrayAsync(Ct));
         }
 
+        await RecordFormDefinitionExamplesAsync(
+            tenantId,
+            suppliersId,
+            supplierVersion,
+            cuit,
+            supplierFields[0].GetProperty("key").GetString()!,
+            plazo,
+            supplierFields[1].GetProperty("key").GetString()!,
+            zona);
+
         _recorder.Publish();
+    }
+
+    private async Task RecordFormDefinitionExamplesAsync(
+        Guid tenantId,
+        Guid suppliersId,
+        uint supplierVersion,
+        Guid cuitFieldId,
+        string cuitKey,
+        Guid plazoFieldId,
+        string plazoKey,
+        Guid zonaFieldId)
+    {
+        const string FormsRoot = FormsTestData.Forms;
+        const string FormWithId = FormsRoot + "/{id}";
+        const string FormDraftPath = FormWithId + "/draft";
+
+        var createdForm = await PostAsync("Alta de formulario con su primer borrador", FormsRoot, FormsRoot, new
+        {
+            name = "Visita a cliente",
+            audience = "Both",
+            submitLabel = "Enviar",
+            questions = new object[]
+            {
+                new { type = "ShortText", label = "Cliente", required = true, maxLength = 80 },
+                new
+                {
+                    type = "MultiChoice",
+                    label = "Fallas",
+                    help = "Elegí hasta 3",
+                    required = true,
+                    minSelections = 1,
+                    maxSelections = 3,
+                    options = new object[]
+                    {
+                        new { label = "Frío" },
+                        new { label = "Ruido" },
+                        new { label = "Puerta" },
+                    },
+                },
+            },
+            titles = new object[] { new { text = "Resultado de la visita", start = 1 } },
+        }, idempotent: true);
+        var formId = createdForm.GetProperty("id").GetGuid();
+        var formVersion = createdForm.GetProperty("version").GetUInt32();
+        var q0Id = createdForm.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
+        var q1Id = createdForm.GetProperty("questions")[1].GetProperty("fieldId").GetGuid();
+        var c0Id = createdForm.GetProperty("questions")[1].GetProperty("options")[0].GetProperty("choiceId").GetGuid();
+        var t0Id = createdForm.GetProperty("titles")[0].GetProperty("titleId").GetGuid();
+
+        // Segundo formulario para probar choque de prefijo al editar.
+        await PostAsync("Segundo formulario con prefijo propuesto", FormsRoot, FormsRoot,
+            new { name = "Control de flota", audience = "Employees", submitLabel = "Guardar" }, idempotent: true);
+
+        await GetAsync("Listado de formularios", FormsRoot, FormsRoot + "?sort=-updatedAtUtc");
+        await GetAsync("Listado de formularios con orden inválido", FormsRoot, FormsRoot + "?sort=unknown");
+        await GetAsync("Resumen del listado de formularios", FormsRoot + "/filter-counts", FormsRoot + "/filter-counts");
+        await GetAsync("Detalle de formulario", FormWithId, $"{FormsRoot}/{formId}");
+        await GetAsync("Detalle de un formulario que no existe", FormWithId, $"{FormsRoot}/{Guid.NewGuid()}");
+
+        var fortyOneQuestions = Enumerable.Range(1, 41)
+            .Select(index => (object)new { type = "ShortText", label = $"P{index}", required = false })
+            .ToArray();
+        var twentyOneOptions = Enumerable.Range(1, 21)
+            .Select(index => (object)new { label = $"Opción {index}" })
+            .ToArray();
+
+        await PostAsync("Alta de formulario sin nombre", FormsRoot, FormsRoot,
+            new { name = "", audience = "Employees" }, idempotent: true);
+        await PostAsync("Alta de formulario con prefijo inválido", FormsRoot, FormsRoot,
+            new { name = "Pedido", prefix = "1PED", audience = "Customers" }, idempotent: true);
+        await PostAsync("Alta de formulario con prefijo ocupado", FormsRoot, FormsRoot,
+            new { name = "Otra visita", prefix = "VIS", audience = "Customers" }, idempotent: true);
+        await PostAsync("Alta de formulario con pregunta inválida", FormsRoot, FormsRoot, new
+        {
+            name = "Pedido",
+            audience = "Customers",
+            questions = new object[] { new { fieldId = Guid.NewGuid(), type = "ShortText", label = "Notas", required = false } },
+        }, idempotent: true);
+        await PostAsync("Alta de formulario con catálogo no disponible", FormsRoot, FormsRoot, new
+        {
+            name = "Pedido",
+            audience = "Customers",
+            questions = new object[] { new { type = "Choice", label = "Proveedor", required = true, catalogId = Guid.NewGuid() } },
+        }, idempotent: true);
+        await PostAsync("Alta de formulario con más de 40 preguntas", FormsRoot, FormsRoot,
+            new { name = "Largo", audience = "Employees", questions = fortyOneQuestions }, idempotent: true);
+        await PostAsync("Alta de formulario con más de 20 opciones en elegir varias", FormsRoot, FormsRoot, new
+        {
+            name = "Opciones",
+            audience = "Employees",
+            questions = new object[]
+            {
+                new
+                {
+                    type = "MultiChoice",
+                    label = "Ítems",
+                    required = true,
+                    minSelections = 1,
+                    maxSelections = 5,
+                    options = twentyOneOptions,
+                },
+            },
+        }, idempotent: true);
+
+        var updatedDraft = await PutDraftAsync("Guardar borrador de formulario", formId, FormDraftPath, new
+        {
+            name = "Visita a cliente",
+            prefix = "VIS",
+            audience = "Both",
+            submitLabel = "Confirmar visita",
+            questions = new object[]
+            {
+                new { fieldId = q0Id, type = "ShortText", label = "Cliente", required = true, maxLength = 80 },
+                new { type = "Date", label = "Fecha de la visita", required = false },
+                new
+                {
+                    fieldId = q1Id,
+                    type = "MultiChoice",
+                    label = "Fallas",
+                    help = "Elegí hasta 2",
+                    required = false,
+                    minSelections = 0,
+                    maxSelections = 2,
+                    options = new object[]
+                    {
+                        new { choiceId = c0Id, label = "Frío" },
+                        new { label = "Luz" },
+                    },
+                },
+                new
+                {
+                    type = "Choice",
+                    label = "Proveedor",
+                    required = false,
+                    catalogId = suppliersId,
+                    presentation = new
+                    {
+                        title = new[] { "text" },
+                        description = new[] { "field:" + zonaFieldId.ToString("D") },
+                    },
+                },
+            },
+            titles = new object[] { new { titleId = t0Id, text = "Resultado de la visita", start = 2 } },
+            version = formVersion,
+        });
+        var nextVersion = updatedDraft.GetProperty("version").GetUInt32();
+
+        await GetAsync("Detalle de catálogo usado por un formulario", WithId, $"{Root}/{suppliersId}");
+        await GetAsync("Formularios que usan el catálogo", WithId + "/used-by", $"{Root}/{suppliersId}/used-by");
+        await GetAsync("Formularios que usan el catálogo con orden inválido", WithId + "/used-by", $"{Root}/{suppliersId}/used-by?sort=status");
+        await GetAsync("Formularios que usan un catálogo que no está", WithId + "/used-by", $"{Root}/{Guid.NewGuid()}/used-by");
+        await PutAsync("Guardar quitando un campo que usa un formulario", suppliersId, new
+        {
+            name = "Proveedores",
+            isActive = true,
+            version = supplierVersion,
+            fields = new object[]
+            {
+                new { id = cuitFieldId, key = cuitKey, name = "CUIT", type = "Text", required = true, unique = true },
+                new { id = plazoFieldId, key = plazoKey, name = "Plazo de pago", type = "WholeNumber", required = false, unique = false },
+            },
+            presentation = new { title = new[] { "text" }, description = new[] { "detail" } },
+        });
+
+        await PutDraftAsync("Guardar borrador con datos inválidos", formId, FormDraftPath,
+            new { name = "", prefix = "VIS", audience = "Both", questions = Array.Empty<object>(), version = nextVersion });
+        await PutDraftAsync("Guardar borrador de un formulario que no existe", Guid.NewGuid(), FormDraftPath,
+            new { name = "Visita", prefix = "VIS", audience = "Both", questions = Array.Empty<object>(), version = nextVersion });
+        await PutDraftAsync("Guardar borrador con versión vieja", formId, FormDraftPath,
+            new { name = "Visita", prefix = "VIS", audience = "Both", questions = Array.Empty<object>(), version = formVersion });
+        await PutDraftAsync("Guardar borrador con prefijo inválido", formId, FormDraftPath,
+            new { name = "Visita", prefix = "1VIS", audience = "Both", questions = Array.Empty<object>(), version = nextVersion });
+        await PutDraftAsync("Guardar borrador con prefijo ocupado", formId, FormDraftPath,
+            new { name = "Visita", prefix = "CON", audience = "Both", questions = Array.Empty<object>(), version = nextVersion });
+        await PutDraftAsync("Guardar borrador con identidad de pregunta desconocida", formId, FormDraftPath, new
+        {
+            name = "Visita",
+            prefix = "VIS",
+            audience = "Both",
+            questions = new object[] { new { fieldId = Guid.NewGuid(), type = "ShortText", label = "Otra", required = false } },
+            version = nextVersion,
+        });
+        await PutDraftAsync("Guardar borrador con catálogo no disponible", formId, FormDraftPath, new
+        {
+            name = "Visita",
+            prefix = "VIS",
+            audience = "Both",
+            questions = new object[] { new { type = "Choice", label = "Proveedor", required = true, catalogId = Guid.NewGuid() } },
+            version = nextVersion,
+        });
+        await PutDraftAsync("Guardar borrador con más de 40 preguntas", formId, FormDraftPath,
+            new { name = "Visita", prefix = "VIS", audience = "Both", questions = fortyOneQuestions, version = nextVersion });
+        await PutDraftAsync("Guardar borrador con más de 20 opciones en elegir varias", formId, FormDraftPath, new
+        {
+            name = "Visita",
+            prefix = "VIS",
+            audience = "Both",
+            questions = new object[]
+            {
+                new
+                {
+                    type = "MultiChoice",
+                    label = "Ítems",
+                    required = true,
+                    minSelections = 1,
+                    maxSelections = 5,
+                    options = twentyOneOptions,
+                },
+            },
+            version = nextVersion,
+        });
+
+        await LockFormPrefixAsync(tenantId, formId);
+        await PutDraftAsync("Guardar borrador cambiando un prefijo ya bloqueado", formId, FormDraftPath,
+            new { name = "Visita", prefix = "OTRO", audience = "Both", questions = Array.Empty<object>(), version = nextVersion });
+    }
+
+    private async Task LockFormPrefixAsync(Guid tenantId, Guid formId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var state = await db.Set<FormDefinitionState>()
+                .SingleAsync(row => row.TenantId == tenantId && row.DefinitionId == formId, token);
+            state.LockPrefix(nowUtc);
+            db.Entry(state).State = EntityState.Modified;
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+    }
+
+    private async Task<JsonElement> PutDraftAsync(string name, Guid formId, string path, object body)
+    {
+        using var response = await _client.PutAsJsonAsync($"{FormsTestData.Forms}/{formId}/draft", body, Ct);
+        return await _recorder.RecordAsync(name, "PUT", path, response, Ct);
     }
 
     private static object Item(string code, string text) => new { localId = "n" + code, code, text, isActive = true };
