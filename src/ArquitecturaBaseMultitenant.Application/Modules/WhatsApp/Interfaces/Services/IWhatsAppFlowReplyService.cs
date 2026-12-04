@@ -43,4 +43,6 @@ public interface IWhatsAppFlowReplyService
     Task<Result> CompleteAsync(WhatsAppPendingFlowCapture pending, Result<StructuredRecordReceipt> captureResult, CancellationToken ct);
 
     Task<Result> FailAsync(WhatsAppInboundClaim claim, CancellationToken ct);
+
+    Task<Result<int>> ClearExpiredOffersAsync(CancellationToken ct);
 }

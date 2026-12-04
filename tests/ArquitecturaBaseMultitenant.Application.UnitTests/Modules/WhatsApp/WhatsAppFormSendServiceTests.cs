@@ -575,6 +575,8 @@ public sealed class WhatsAppFormSendServiceTests
         public Task<WhatsAppFlowSession?> GetByTokenHashForUpdateAsync(string tokenHash, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppFlowSession?> GetForUpdateAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppFlowSession?> GetByResponseMessageForUpdateAsync(Guid responseMessageId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, int limit, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<WhatsAppFlowSession>> ListInvolvingUserAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeSettingsReader : IWhatsAppSettingsReader

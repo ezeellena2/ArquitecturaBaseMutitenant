@@ -25,9 +25,8 @@ public sealed class ModuleRemovalGuideTests
         ["WhatsApp"] = "quitar-whatsapp.md",
     };
 
-    // Formularios se declara quitable (docs/features/formularios.md) y todavía no tiene su guía: hasta que exista no se le
-    // piden sus cruces. Cuando se escriba, sale de acá y esta guarda le pide nombrarlos.
-    private static readonly HashSet<string> PendingGuides = new(StringComparer.Ordinal) { "Forms" };
+    // Módulos declarados quitables cuya guía de retiro todavía no se escribió.
+    private static readonly HashSet<string> PendingGuides = new(StringComparer.Ordinal);
 
     private static readonly Lazy<SourceFile[]> Sources = new(() => ReadSources(SolutionRoot.FullPath));
 

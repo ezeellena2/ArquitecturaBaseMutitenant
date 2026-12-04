@@ -38,16 +38,19 @@ public sealed class WhatsAppMessageTests
             WhatsAppMessageDirection.Inbound, WhatsAppMessageKind.Authentication, WhatsAppMessageStatus.Pending,
             Now, Now, encryptedProfileName: "ciphertext"));
     [Fact]
-    public void The_purge_and_the_processing_also_clear_the_profile_name()
+    public void The_purge_and_the_processing_also_clear_the_profile_name_and_flow_response()
     {
         var purged = WhatsAppMessage.Create("number", "wamid", "inbound", WhatsAppMessageDirection.Inbound,
-            WhatsAppMessageKind.Unsupported, WhatsAppMessageStatus.Pending, Now, Now, contentType: "image", encryptedProfileName: "ciphertext");
+            WhatsAppMessageKind.Unsupported, WhatsAppMessageStatus.Pending, Now, Now, contentType: "image",
+            encryptedProfileName: "ciphertext", protectedFlowResponse: "protected-flow");
         purged.ClearText();
-        Assert.Null(purged.EncryptedProfileName);
+        Assert.Equal((null, null), (purged.EncryptedProfileName, purged.ProtectedFlowResponse));
         var processed = WhatsAppMessage.Create("number", "wamid", "inbound", WhatsAppMessageDirection.Inbound,
-            WhatsAppMessageKind.Text, WhatsAppMessageStatus.Pending, Now, Now, Guid.NewGuid(), encryptedText: "ciphertext", encryptedProfileName: "ciphertext");
+            WhatsAppMessageKind.Text, WhatsAppMessageStatus.Pending, Now, Now, Guid.NewGuid(), encryptedText: "ciphertext",
+            encryptedProfileName: "ciphertext", protectedFlowResponse: "protected-flow");
         processed.ClearPersonalData();
-        Assert.Equal((null, null, null), (processed.EncryptedText, processed.EncryptedProfileName, processed.ContactId));
+        Assert.Equal((null, null, null, null),
+            (processed.EncryptedText, processed.EncryptedProfileName, processed.ProtectedFlowResponse, processed.ContactId));
     }
     [Fact]
     public void Phone_echo_can_be_leased_as_queued_while_delivery_callbacks_cannot()

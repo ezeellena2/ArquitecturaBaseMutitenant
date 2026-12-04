@@ -28,6 +28,7 @@ public static class WhatsAppInfrastructureModule
         services.AddSingleton<IWhatsAppInboundSettings, Inbound.WhatsAppInboundSettings>();
         services.AddHostedService<Inbound.WhatsAppInboundProcessor>();
         services.AddHostedService<Retention.WhatsAppMessageRetentionWorker>();
+        services.AddHostedService<WhatsAppFlowSessionCleanupWorker>();
         services.AddHostedService<WhatsAppWaitingNoticeWorker>();
         services.AddHostedService<WhatsAppTemplateSyncWorker>();
         services.AddHostedService<WhatsAppBroadcastWorker>();

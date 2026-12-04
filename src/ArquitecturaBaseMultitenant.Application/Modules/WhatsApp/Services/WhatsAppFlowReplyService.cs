@@ -27,6 +27,7 @@ internal sealed partial class WhatsAppFlowReplyService(
     ILogger<WhatsAppFlowReplyService> logger) : IWhatsAppFlowReplyService
 {
     private const string FieldLabelMetadataKey = "fieldLabel";
+    internal const int OfferCleanupBatchSize = 100;
 
     public Task<Result<WhatsAppFlowReplyClaimResult>> ClaimAsync(WhatsAppInboundClaim claim, CancellationToken ct) =>
         OperationLog.RunAsync<WhatsAppFlowReplyClaimResult>(logger, clock, "ClaimWhatsAppFlowReply", async () =>
@@ -164,6 +165,17 @@ internal sealed partial class WhatsAppFlowReplyService(
 
             return result;
         });
+
+    public Task<Result<int>> ClearExpiredOffersAsync(CancellationToken ct) =>
+        OperationLog.RunAsync<int>(logger, clock, "ClearExpiredWhatsAppFlowOffers", () =>
+            unitOfWork.ExecuteInTransactionAsync<Result<int>>(async c =>
+            {
+                var nowUtc = clock.GetUtcNow().UtcDateTime;
+                var abandonedBeforeUtc = nowUtc - WhatsAppFlowReplySchedule.UnknownProfileWindow;
+                var expired = await sessions.ListExpiredOffersAsync(nowUtc, abandonedBeforeUtc, OfferCleanupBatchSize, c);
+                foreach (var session in expired) session.ClearOffer();
+                return Result.Success(expired.Count);
+            }, CommitPolicy.OnSuccess, ct));
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp Flow session {SessionId} captured record {RecordId}.")]
     private static partial void LogReplyCompleted(ILogger logger, Guid sessionId, Guid recordId);
