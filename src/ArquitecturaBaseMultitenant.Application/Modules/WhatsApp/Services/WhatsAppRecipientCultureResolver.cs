@@ -1,5 +1,7 @@
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -10,10 +12,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppRecipientCultureResolver(
     IAccountCultureReader accounts,
-    ITenantSettingsReader tenantSettings)
+    ITenantSettingsReader tenantSettings,
+    ICultureCatalog cultures)
 {
-    private const string FallbackCulture = "es-AR";
-
     internal async Task<string> ResolveAsync(WhatsAppInbox inbox, Guid? memberUserId, string waId, CancellationToken ct)
     {
         var accountCulture = inbox == WhatsAppInbox.Internal && memberUserId is { } userId
@@ -28,6 +29,6 @@ internal sealed class WhatsAppRecipientCultureResolver(
         var organization = await tenantSettings.FindCurrentAsync(ct);
         return !string.IsNullOrWhiteSpace(organization?.DefaultCulture)
             ? organization.DefaultCulture
-            : FallbackCulture;
+            : (await new CultureProfiles(cultures).LoadAsync(null, ct)).Entry.Code;
     }
 }

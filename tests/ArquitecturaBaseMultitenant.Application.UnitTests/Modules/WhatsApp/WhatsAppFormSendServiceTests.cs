@@ -347,7 +347,8 @@ public sealed class WhatsAppFormSendServiceTests
 
             var tenantContext = new FakeTenantContext { TenantId = TenantId };
             var currentUser = new StubCurrentUser(OperatorUserId);
-            var cultureResolver = new WhatsAppRecipientCultureResolver(AccountCultures, TenantSettings);
+            var cultureResolver = new WhatsAppRecipientCultureResolver(
+                AccountCultures, TenantSettings, new ArquitecturaBaseMultitenant.Infrastructure.ReferenceData.JsonReferenceDataCatalog());
             var sendPolicy = new WhatsAppFormSendPolicy(
                 ConversationReader, new FakeChannelReader(Channels), Channels, ActiveMembers,
                 new ArquitecturaBaseMultitenant.Infrastructure.Time.TimeZoneService(Fixture.TimeProvider), Names, currentUser, Fixture.TimeProvider);

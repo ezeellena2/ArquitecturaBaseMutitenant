@@ -261,37 +261,37 @@ internal static partial class WhatsAppFlowBuilder
             switch (question.Type)
             {
                 case StructuredQuestionType.Number when string.IsNullOrWhiteSpace(question.Help):
-                {
-                    var decimals = Math.Clamp(question.Decimals ?? 0, 0, 6);
-                    var numKey = NumberHelpDataKey(decimals);
-                    if (!data.ContainsKey(numKey))
                     {
-                        data[numKey] = FormatNumberHelp(decimals, lang);
+                        var decimals = Math.Clamp(question.Decimals ?? 0, 0, 6);
+                        var numKey = NumberHelpDataKey(decimals);
+                        if (!data.ContainsKey(numKey))
+                        {
+                            data[numKey] = FormatNumberHelp(decimals, lang);
+                        }
+                        break;
                     }
-                    break;
-                }
 
                 case StructuredQuestionType.YesNo:
-                {
-                    if (!data.ContainsKey(YesNoDataKey))
                     {
-                        data[YesNoDataKey] = new JsonArray(
-                            new JsonObject { ["id"] = "true", ["title"] = WhatsAppTexts.Get("Flow.Yes", lang) },
-                            new JsonObject { ["id"] = "false", ["title"] = WhatsAppTexts.Get("Flow.No", lang) });
+                        if (!data.ContainsKey(YesNoDataKey))
+                        {
+                            data[YesNoDataKey] = new JsonArray(
+                                new JsonObject { ["id"] = "true", ["title"] = WhatsAppTexts.Get("Flow.Yes", lang) },
+                                new JsonObject { ["id"] = "false", ["title"] = WhatsAppTexts.Get("Flow.No", lang) });
+                        }
+                        break;
                     }
-                    break;
-                }
 
                 case StructuredQuestionType.MultiChoice when string.IsNullOrWhiteSpace(question.Help):
-                {
-                    var max = ResolveMaxSelections(question);
-                    var multiKey = MultiChoiceHelpDataKey(max);
-                    if (!data.ContainsKey(multiKey))
                     {
-                        data[multiKey] = FormatChooseUpTo(max, lang);
+                        var max = ResolveMaxSelections(question);
+                        var multiKey = MultiChoiceHelpDataKey(max);
+                        if (!data.ContainsKey(multiKey))
+                        {
+                            data[multiKey] = FormatChooseUpTo(max, lang);
+                        }
+                        break;
                     }
-                    break;
-                }
             }
 
             if (question.CatalogId is not null)
@@ -429,136 +429,136 @@ internal static partial class WhatsAppFlowBuilder
         switch (question.Type)
         {
             case StructuredQuestionType.ShortText:
-            {
-                var node = new JsonObject
                 {
-                    ["type"] = "TextInput",
-                    ["name"] = key,
-                    ["label"] = question.Label,
-                    ["input-type"] = "text",
-                    ["required"] = question.Required,
-                    ["max-chars"] = question.MaxLength ?? WhatsAppFlowLimits.DefaultShortTextChars,
-                };
-                if (help is not null) node["helper-text"] = help;
-                return node;
-            }
+                    var node = new JsonObject
+                    {
+                        ["type"] = "TextInput",
+                        ["name"] = key,
+                        ["label"] = question.Label,
+                        ["input-type"] = "text",
+                        ["required"] = question.Required,
+                        ["max-chars"] = question.MaxLength ?? WhatsAppFlowLimits.DefaultShortTextChars,
+                    };
+                    if (help is not null) node["helper-text"] = help;
+                    return node;
+                }
 
             case StructuredQuestionType.LongText:
-            {
-                var node = new JsonObject
                 {
-                    ["type"] = "TextArea",
-                    ["name"] = key,
-                    ["label"] = question.Label,
-                    ["required"] = question.Required,
-                    ["max-length"] = question.MaxLength ?? WhatsAppFlowLimits.DefaultLongTextChars,
-                };
-                if (help is not null) node["helper-text"] = help;
-                return node;
-            }
+                    var node = new JsonObject
+                    {
+                        ["type"] = "TextArea",
+                        ["name"] = key,
+                        ["label"] = question.Label,
+                        ["required"] = question.Required,
+                        ["max-length"] = question.MaxLength ?? WhatsAppFlowLimits.DefaultLongTextChars,
+                    };
+                    if (help is not null) node["helper-text"] = help;
+                    return node;
+                }
 
             case StructuredQuestionType.Number:
-            {
-                var decimals = Math.Clamp(question.Decimals ?? 0, 0, 6);
-                string helperText;
-                if (help is not null)
                 {
-                    helperText = help;
-                }
-                else
-                {
-                    var dataKey = NumberHelpDataKey(decimals);
-                    EnsureStringDataSchema(dataSchema, dataKey, FormatNumberHelp(decimals, "es"));
-                    helperText = $"${{data.{dataKey}}}";
-                }
+                    var decimals = Math.Clamp(question.Decimals ?? 0, 0, 6);
+                    string helperText;
+                    if (help is not null)
+                    {
+                        helperText = help;
+                    }
+                    else
+                    {
+                        var dataKey = NumberHelpDataKey(decimals);
+                        EnsureStringDataSchema(dataSchema, dataKey, FormatNumberHelp(decimals, "es"));
+                        helperText = $"${{data.{dataKey}}}";
+                    }
 
-                return new JsonObject
-                {
-                    ["type"] = "TextInput",
-                    ["name"] = key,
-                    ["label"] = question.Label,
-                    ["input-type"] = "text",
-                    ["required"] = question.Required,
-                    ["max-chars"] = WhatsAppFlowLimits.MaxNumberChars,
-                    ["pattern"] = NumberPattern,
-                    ["helper-text"] = helperText,
-                };
-            }
+                    return new JsonObject
+                    {
+                        ["type"] = "TextInput",
+                        ["name"] = key,
+                        ["label"] = question.Label,
+                        ["input-type"] = "text",
+                        ["required"] = question.Required,
+                        ["max-chars"] = WhatsAppFlowLimits.MaxNumberChars,
+                        ["pattern"] = NumberPattern,
+                        ["helper-text"] = helperText,
+                    };
+                }
 
             case StructuredQuestionType.Date:
-            {
-                var node = new JsonObject
                 {
-                    ["type"] = "CalendarPicker",
-                    ["name"] = key,
-                    ["label"] = question.Label,
-                    ["mode"] = "single",
-                    ["required"] = question.Required,
-                };
-                if (help is not null) node["helper-text"] = help;
-                return node;
-            }
+                    var node = new JsonObject
+                    {
+                        ["type"] = "CalendarPicker",
+                        ["name"] = key,
+                        ["label"] = question.Label,
+                        ["mode"] = "single",
+                        ["required"] = question.Required,
+                    };
+                    if (help is not null) node["helper-text"] = help;
+                    return node;
+                }
 
             case StructuredQuestionType.YesNo:
-            {
-                EnsureOptionArrayDataSchema(dataSchema, YesNoDataKey, includeDescription: false,
-                    new JsonArray(
-                        new JsonObject { ["id"] = "true", ["title"] = "Sí" },
-                        new JsonObject { ["id"] = "false", ["title"] = "No" }));
-
-                var node = new JsonObject
                 {
-                    ["type"] = "RadioButtonsGroup",
-                    ["name"] = key,
-                    ["label"] = question.Label,
-                    ["required"] = question.Required,
-                    ["data-source"] = $"${{data.{YesNoDataKey}}}",
-                };
-                if (help is not null) node["description"] = help;
-                return node;
-            }
+                    EnsureOptionArrayDataSchema(dataSchema, YesNoDataKey, includeDescription: false,
+                        new JsonArray(
+                            new JsonObject { ["id"] = "true", ["title"] = "Sí" },
+                            new JsonObject { ["id"] = "false", ["title"] = "No" }));
+
+                    var node = new JsonObject
+                    {
+                        ["type"] = "RadioButtonsGroup",
+                        ["name"] = key,
+                        ["label"] = question.Label,
+                        ["required"] = question.Required,
+                        ["data-source"] = $"${{data.{YesNoDataKey}}}",
+                    };
+                    if (help is not null) node["description"] = help;
+                    return node;
+                }
 
             case StructuredQuestionType.Choice:
-            {
-                return new JsonObject
                 {
-                    ["type"] = "Dropdown",
-                    ["name"] = key,
-                    ["label"] = question.Label,
-                    ["required"] = question.Required,
-                    ["data-source"] = BuildOptionsDataSource(question, key, dataSchema),
-                };
-            }
+                    return new JsonObject
+                    {
+                        ["type"] = "Dropdown",
+                        ["name"] = key,
+                        ["label"] = question.Label,
+                        ["required"] = question.Required,
+                        ["data-source"] = BuildOptionsDataSource(question, key, dataSchema),
+                    };
+                }
 
             default:
-            {
-                var min = Math.Max(0, question.MinSelections ?? (question.Required ? 1 : 0));
-                var max = ResolveMaxSelections(question);
-                string description;
-                if (help is not null)
                 {
-                    description = help;
-                }
-                else
-                {
-                    var multiKey = MultiChoiceHelpDataKey(max);
-                    EnsureStringDataSchema(dataSchema, multiKey, FormatChooseUpTo(max, "es"));
-                    description = $"${{data.{multiKey}}}";
-                }
+                    var min = Math.Max(0, question.MinSelections ?? (question.Required ? 1 : 0));
+                    var max = ResolveMaxSelections(question);
+                    string description;
+                    if (help is not null)
+                    {
+                        description = help;
+                    }
+                    else
+                    {
+                        var multiKey = MultiChoiceHelpDataKey(max);
+                        EnsureStringDataSchema(dataSchema, multiKey, FormatChooseUpTo(max, "es"));
+                        description = $"${{data.{multiKey}}}";
+                    }
 
-                var node = new JsonObject
-                {
-                    ["type"] = "CheckboxGroup",
-                    ["name"] = key,
-                    ["label"] = question.Label,
-                    ["description"] = description,
-                    ["required"] = min > 0,
-                    ["min-selected-items"] = min,
-                    ["max-selected-items"] = max,
-                    ["data-source"] = BuildOptionsDataSource(question, key, dataSchema),
-                };
-                return node;
-            }
+                    var node = new JsonObject
+                    {
+                        ["type"] = "CheckboxGroup",
+                        ["name"] = key,
+                        ["label"] = question.Label,
+                        ["description"] = description,
+                        ["required"] = min > 0,
+                        ["min-selected-items"] = min,
+                        ["max-selected-items"] = max,
+                        ["data-source"] = BuildOptionsDataSource(question, key, dataSchema),
+                    };
+                    return node;
+                }
         }
     }
 

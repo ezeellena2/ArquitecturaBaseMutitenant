@@ -336,49 +336,49 @@ internal sealed partial class FormPublicationService(
         switch (outcome.State)
         {
             case StructuredPublicationState.Published:
-            {
-                var activated = publication.PublishAndActivate(state, nowUtc);
-                if (activated.IsFailure) return activated;
-                work?.Complete();
-                LogPublicationPublished(logger, publication.DefinitionId, publication.Id);
-                return Result.Success();
-            }
+                {
+                    var activated = publication.PublishAndActivate(state, nowUtc);
+                    if (activated.IsFailure) return activated;
+                    work?.Complete();
+                    LogPublicationPublished(logger, publication.DefinitionId, publication.Id);
+                    return Result.Success();
+                }
 
             case StructuredPublicationState.Pending:
-            {
-                if (publication.State == FormPublicationState.NeedsReview) return Result.Success();
-                var pending = publication.MarkPublishing();
-                if (pending.IsFailure) return pending;
-                work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
-                return Result.Success();
-            }
+                {
+                    if (publication.State == FormPublicationState.NeedsReview) return Result.Success();
+                    var pending = publication.MarkPublishing();
+                    if (pending.IsFailure) return pending;
+                    work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
+                    return Result.Success();
+                }
 
             case StructuredPublicationState.Uncertain when outcome.RequiresReview:
-            {
-                var review = publication.RequireReview(outcome.ErrorCode);
-                if (review.IsFailure) return review;
-                work?.Complete();
-                return Result.Success();
-            }
+                {
+                    var review = publication.RequireReview(outcome.ErrorCode);
+                    if (review.IsFailure) return review;
+                    work?.Complete();
+                    return Result.Success();
+                }
 
             case StructuredPublicationState.Uncertain:
-            {
-                if (publication.State == FormPublicationState.NeedsReview) return Result.Success();
-                var unconfirmed = publication.MarkUnconfirmed(outcome.ErrorCode);
-                if (unconfirmed.IsFailure) return unconfirmed;
-                work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
-                return Result.Success();
-            }
+                {
+                    if (publication.State == FormPublicationState.NeedsReview) return Result.Success();
+                    var unconfirmed = publication.MarkUnconfirmed(outcome.ErrorCode);
+                    if (unconfirmed.IsFailure) return unconfirmed;
+                    work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
+                    return Result.Success();
+                }
 
             default:
-            {
-                var issuesJson = FormDetailBuilder.SerializeIssues(outcome.Issues);
-                var failed = publication.Fail(outcome.ErrorCode, issuesJson, nowUtc);
-                if (failed.IsFailure) return failed;
-                work?.Fail();
-                LogPublicationFailed(logger, publication.DefinitionId, publication.Id, outcome.ErrorCode ?? "none");
-                return Result.Success();
-            }
+                {
+                    var issuesJson = FormDetailBuilder.SerializeIssues(outcome.Issues);
+                    var failed = publication.Fail(outcome.ErrorCode, issuesJson, nowUtc);
+                    if (failed.IsFailure) return failed;
+                    work?.Fail();
+                    LogPublicationFailed(logger, publication.DefinitionId, publication.Id, outcome.ErrorCode ?? "none");
+                    return Result.Success();
+                }
         }
     }
 
