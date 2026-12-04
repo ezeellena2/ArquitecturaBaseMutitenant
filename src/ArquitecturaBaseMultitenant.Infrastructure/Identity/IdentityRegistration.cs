@@ -108,6 +108,7 @@ internal static class IdentityRegistration
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Persistence.IActiveMemberPhoneReader, ActiveMemberPhoneReader>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Persistence.IPlatformOperatorDisplayReader, PlatformOperatorDisplayReader>();
         services.AddScoped<IUserStatusReader, UserStatusReader>();
+        services.AddScoped<IAccountCultureReader, AccountCultureReader>();
         return services;
     }
 

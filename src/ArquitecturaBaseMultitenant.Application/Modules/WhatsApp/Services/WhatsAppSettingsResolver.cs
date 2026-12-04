@@ -41,4 +41,19 @@ internal sealed class WhatsAppSettingsResolver(IWhatsAppSettingsReader reader, I
     /// <summary>El tope del plazo de los chats de la organización activa, leído en cada uso.</summary>
     public Task<ModuleLimitCeiling> OrganizationChatRetentionCeilingAsync(CancellationToken ct) =>
         limits.ResolveAsync(WhatsAppModuleLimitContributor.ChatRetentionDaysKey, tenant.TenantId, ct);
+
+    /// <summary>
+    /// El tiempo para contestar un formulario en la organización activa, recortado a su tope al momento de mandar (270): bajar el
+    /// máximo en Plataforma acorta los envíos nuevos sin tocar lo guardado ni las sesiones ya emitidas.
+    /// </summary>
+    public async Task<int> OrganizationFlowSessionHoursAsync(CancellationToken ct)
+    {
+        var ceiling = await OrganizationFlowSessionCeilingAsync(ct);
+        var own = (await reader.FindOrganizationAsync(ct))?.FlowSessionHours;
+        return ceiling.Effective(own);
+    }
+
+    /// <summary>El tope del tiempo para contestar un formulario de la organización activa, leído en cada uso.</summary>
+    public Task<ModuleLimitCeiling> OrganizationFlowSessionCeilingAsync(CancellationToken ct) =>
+        limits.ResolveAsync(WhatsAppModuleLimitContributor.FlowSessionHoursKey, tenant.TenantId, ct);
 }

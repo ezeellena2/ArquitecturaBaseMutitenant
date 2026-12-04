@@ -21,3 +21,38 @@ public sealed record FormStoredPublicationRow(Guid Id, FormPublicationState Stat
 {
     public override string ToString() => nameof(FormStoredPublicationRow);
 }
+
+/// <summary>Instantánea de una versión sellada para comparar cambios del borrador y comprobar cuentas sin el Flow (E14, B5).</summary>
+public sealed record FormStoredVersionSnapshotRow(Guid Id, int Number, string QuestionsJson, string? TitlesJson, string ContentHash)
+{
+    public override string ToString() => nameof(FormStoredVersionSnapshotRow);
+}
+
+/// <summary>Los datos persistidos que necesita <c>publication-checks</c> sin abrir transacción (E14, §6.3).</summary>
+public sealed record FormPublicationCheckContextRow(Guid Id, string Name, string Prefix, string DraftJson, int LastVersionNumber,
+    Guid? OpenPublicationId, FormStoredVersionSnapshotRow? ActiveVersion)
+{
+    public override string ToString() => nameof(FormPublicationCheckContextRow);
+}
+
+/// <summary>Una publicación fallida para avisar en la campana a quien tiene <c>forms.publish</c> (E14, B5).</summary>
+public sealed record FormFailedPublicationRow(Guid PublicationId, Guid FormId, string FormName, int VersionNumber, DateTime FailedAtUtc)
+{
+    public override string ToString() => nameof(FormFailedPublicationRow);
+}
+
+/// <summary>Versión sellada cuya publicación terminó en <see cref="FormPublicationState.Published"/> (E14, B7 y B8).</summary>
+public sealed record FormStoredPublishedVersionRow(
+    Guid DefinitionId,
+    Guid VersionId,
+    int Number,
+    string Prefix,
+    string Name,
+    FormAudience Audience,
+    string SubmitLabel,
+    string QuestionsJson,
+    string? TitlesJson,
+    string ContentHash)
+{
+    public override string ToString() => nameof(FormStoredPublishedVersionRow);
+}

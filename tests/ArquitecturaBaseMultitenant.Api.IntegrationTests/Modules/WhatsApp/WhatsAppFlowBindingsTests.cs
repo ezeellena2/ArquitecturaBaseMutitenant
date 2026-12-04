@@ -1,0 +1,534 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Npgsql;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
+
+/// <summary>
+/// Pruebas de integración de publicación de WhatsApp Flows (E14, §6.4, §10, §14 y B6): <c>InFlight</c> commiteado antes de cada POST
+/// hacia Meta, republicación ante una WABA nueva sin Flow (103), verificación sin repetir POST ante dudas o cortes, <c>Create</c> sin id
+/// resuelto con «Salió», mapeo de <c>141006</c> a <c>WhatsApp.Flow.AccountUnavailable</c>, aislamiento RLS y migración <c>Up</c>/<c>Down</c>.
+/// </summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
+{
+    private const string FormsRoot = FormsTestData.Forms;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task InFlight_is_committed_before_every_post_and_second_waba_enables_republish_under_decision_103()
+    {
+        var graph = new FakeGraph();
+        var flowClient = new FakeFlowClient();
+        using var host = CreateHost(graph, flowClient);
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+
+        var phone1 = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected1 = await WhatsAppAttentionJourney.ConnectAsync(client, phone1, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, connected1.StatusCode);
+        }
+
+        var formId = await CreatePublishableFormAsync(client, "Orden de visita");
+
+        // En cada POST (Create, Upload, Publish), abrimos un scope aparte a PostgreSQL y verificamos que InFlight ya está commiteado.
+        var observedInFlightSteps = new ConcurrentQueue<(string WabaId, WhatsAppFlowPublicationStep Step, WhatsAppFlowBindingState State)>();
+        byte[]? uploadedJson = null;
+        var nextMetaId = 770010;
+
+        flowClient.OnCreate = async (wabaId, _, flowName) =>
+        {
+            Assert.Contains("Orden de visita · v", flowName, StringComparison.Ordinal);
+            var row = await ReadCommittedBindingAsync(host.Services, tenantId, wabaId);
+            observedInFlightSteps.Enqueue((wabaId, row.Step, row.State));
+            var generatedId = Interlocked.Increment(ref nextMetaId).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return new WhatsAppFlowCreateResult(WhatsAppFlowHttpOutcome.Success, generatedId);
+        };
+
+        flowClient.OnUpload = async (metaFlowId, _, bytes) =>
+        {
+            uploadedJson = bytes;
+            var wabaId = await FindWabaByMetaFlowIdAsync(host.Services, tenantId, metaFlowId);
+            var row = await ReadCommittedBindingAsync(host.Services, tenantId, wabaId);
+            observedInFlightSteps.Enqueue((wabaId, row.Step, row.State));
+            return new WhatsAppFlowUploadResult(WhatsAppFlowHttpOutcome.Success, []);
+        };
+
+        flowClient.OnPublish = async (metaFlowId, _) =>
+        {
+            var wabaId = await FindWabaByMetaFlowIdAsync(host.Services, tenantId, metaFlowId);
+            var row = await ReadCommittedBindingAsync(host.Services, tenantId, wabaId);
+            observedInFlightSteps.Enqueue((wabaId, row.Step, row.State));
+            return new WhatsAppFlowPublishResult(WhatsAppFlowHttpOutcome.Success, []);
+        };
+
+        flowClient.OnVerify = (_, _, _) =>
+        {
+            var sha = Convert.ToHexStringLower(SHA256.HashData(uploadedJson!));
+            return Task.FromResult(new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Published, AssetSha256: sha));
+        };
+
+        var check1 = await CheckAsync(client, formId);
+        Assert.True(check1.GetProperty("canPublish").GetBoolean());
+        Assert.True(check1.GetProperty("hasConnectedNumber").GetBoolean());
+        Assert.False(check1.GetProperty("hasAccountWithoutFlow").GetBoolean());
+        var hash1 = check1.GetProperty("contentHash").GetString()!;
+
+        using (var pub1Res = await PostPublicationAsync(client, formId, hash1))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, pub1Res.StatusCode);
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+
+        var stepsV1 = observedInFlightSteps.ToArray();
+        Assert.Equal(3, stepsV1.Length);
+        Assert.All(stepsV1, item => Assert.Equal(WhatsAppFlowBindingState.InFlight, item.State));
+        Assert.Equal(
+            [WhatsAppFlowPublicationStep.Create, WhatsAppFlowPublicationStep.Upload, WhatsAppFlowPublicationStep.Publish],
+            stepsV1.Select(item => item.Step).ToArray());
+
+        var bindingV1 = await ReadCommittedBindingAsync(host.Services, tenantId, "waba-" + phone1);
+        Assert.Equal(WhatsAppFlowBindingState.Published, bindingV1.State);
+        Assert.Equal("770011", bindingV1.MetaFlowId);
+        Assert.Equal("flow-static-7.3-r9", bindingV1.Profile);
+        Assert.NotNull(bindingV1.PublishedAtUtc);
+
+        // Con la única cuenta publicada, sin editar el borrador no hay nada para publicar.
+        var checkSame = await CheckAsync(client, formId);
+        Assert.False(checkSame.GetProperty("canPublish").GetBoolean());
+        Assert.False(checkSame.GetProperty("hasAccountWithoutFlow").GetBoolean());
+
+        // Decisión 103: conectar un segundo número en otra WABA prende hasAccountWithoutFlow y habilita publicar v2 en las dos cuentas.
+        var phone2 = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected2 = await WhatsAppAttentionJourney.ConnectAsync(client, phone2, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, connected2.StatusCode);
+        }
+
+        var checkNewWaba = await CheckAsync(client, formId);
+        Assert.True(checkNewWaba.GetProperty("canPublish").GetBoolean());
+        Assert.True(checkNewWaba.GetProperty("hasAccountWithoutFlow").GetBoolean());
+        Assert.Equal(2, checkNewWaba.GetProperty("nextVersionNumber").GetInt32());
+
+        observedInFlightSteps.Clear();
+        Guid pub2Id;
+        using (var pub2Res = await PostPublicationAsync(client, formId, hash1))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, pub2Res.StatusCode);
+            pub2Id = (await ReadJsonAsync(pub2Res)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+
+        var bindingsV2 = await ReadBindingsByPublicationAsync(host.Services, tenantId, pub2Id);
+        Assert.Equal(2, bindingsV2.Count);
+        Assert.All(bindingsV2, row => Assert.Equal(WhatsAppFlowBindingState.Published, row.State));
+        Assert.Equal(6, observedInFlightSteps.Count);
+
+        var checkAfterBoth = await CheckAsync(client, formId);
+        Assert.False(checkAfterBoth.GetProperty("hasAccountWithoutFlow").GetBoolean());
+        Assert.False(checkAfterBoth.GetProperty("canPublish").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Uncertain_publish_create_without_id_and_141006_never_repeat_posts_or_adopt_by_name()
+    {
+        var graph = new FakeGraph();
+        var flowClient = new FakeFlowClient();
+        using var host = CreateHost(graph, flowClient);
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, client, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+
+        var phone = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(client, phone, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        }
+
+        // 1. Publish incierto -> queda Unconfirmed/Uncertain; al consultar solo corre VerifyAsync y nunca repite POST.
+        var formA = await CreatePublishableFormAsync(client, "Formulario A");
+        var hashA = (await CheckAsync(client, formA)).GetProperty("contentHash").GetString()!;
+        byte[]? uploadedA = null;
+        var postCalls = 0;
+
+        flowClient.OnCreate = (_, _, _) =>
+        {
+            Interlocked.Increment(ref postCalls);
+            return Task.FromResult(new WhatsAppFlowCreateResult(WhatsAppFlowHttpOutcome.Success, "880011"));
+        };
+        flowClient.OnUpload = (_, _, bytes) =>
+        {
+            Interlocked.Increment(ref postCalls);
+            uploadedA = bytes;
+            return Task.FromResult(new WhatsAppFlowUploadResult(WhatsAppFlowHttpOutcome.Success, []));
+        };
+        flowClient.OnPublish = (_, _) =>
+        {
+            Interlocked.Increment(ref postCalls);
+            return Task.FromResult(new WhatsAppFlowPublishResult(WhatsAppFlowHttpOutcome.Uncertain, []));
+        };
+        flowClient.OnVerify = (_, _, _) =>
+            Task.FromResult(new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain));
+
+        Guid pubA;
+        using (var res = await PostPublicationAsync(client, formA, hashA))
+        {
+            pubA = (await ReadJsonAsync(res)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal(3, postCalls);
+
+        var unconfirmed = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formA}/publications/{pubA}", Ct);
+        Assert.Equal("Unconfirmed", unconfirmed.GetProperty("state").GetString());
+
+        // Cualquier nuevo POST fallaría la prueba: consultar solo llama a VerifyAsync.
+        flowClient.OnCreate = (_, _, _) => throw new InvalidOperationException("Must not repeat Create POST.");
+        flowClient.OnUpload = (_, _, _) => throw new InvalidOperationException("Must not repeat Upload POST.");
+        flowClient.OnPublish = (_, _) => throw new InvalidOperationException("Must not repeat Publish POST.");
+        flowClient.OnVerify = (_, _, _) => Task.FromResult(new WhatsAppFlowVerifyResult(
+            WhatsAppFlowHttpOutcome.Success,
+            WhatsAppFlowRemoteStatus.Published,
+            AssetSha256: Convert.ToHexStringLower(SHA256.HashData(uploadedA!))));
+
+        using (var checkRes = await PostIdempotentAsync(client, $"{FormsRoot}/{formA}/publications/{pubA}/check", new { }))
+        {
+            Assert.Equal(HttpStatusCode.OK, checkRes.StatusCode);
+            Assert.Equal("Published", (await ReadJsonAsync(checkRes)).GetProperty("state").GetString());
+        }
+        Assert.Equal(3, postCalls);
+
+        // 2. Create incierto sin id -> NeedsReview; no adopta por nombre y «Salió» marca el vínculo Published con MetaFlowId null.
+        var formB = await CreatePublishableFormAsync(client, "Formulario B");
+        var hashB = (await CheckAsync(client, formB)).GetProperty("contentHash").GetString()!;
+        var createCallsB = 0;
+
+        flowClient.OnCreate = (_, _, _) =>
+        {
+            Interlocked.Increment(ref createCallsB);
+            return Task.FromResult(new WhatsAppFlowCreateResult(WhatsAppFlowHttpOutcome.Uncertain));
+        };
+        flowClient.OnVerify = (_, _, _) => throw new InvalidOperationException("Must not call Verify without MetaFlowId.");
+
+        Guid pubB;
+        using (var res = await PostPublicationAsync(client, formB, hashB))
+        {
+            pubB = (await ReadJsonAsync(res)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal(1, createCallsB);
+
+        var review = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formB}/publications/{pubB}", Ct);
+        Assert.Equal("NeedsReview", review.GetProperty("state").GetString());
+
+        using (var resolved = await PostIdempotentAsync(client, $"{FormsRoot}/{formB}/publications/{pubB}/resolution", new { outcome = "Published" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, resolved.StatusCode);
+            Assert.Equal("Published", (await ReadJsonAsync(resolved)).GetProperty("state").GetString());
+        }
+
+        var resolvedBindings = await ReadBindingsByPublicationAsync(host.Services, tenantId, pubB);
+        var resolvedBinding = Assert.Single(resolvedBindings);
+        Assert.Equal(WhatsAppFlowBindingState.Published, resolvedBinding.State);
+        Assert.Null(resolvedBinding.MetaFlowId);
+
+        // 3. Error 141006 -> WhatsApp.Flow.AccountUnavailable definitivo.
+        var formC = await CreatePublishableFormAsync(client, "Formulario C");
+        var hashC = (await CheckAsync(client, formC)).GetProperty("contentHash").GetString()!;
+        flowClient.OnCheckPhones = (_, _) => Task.FromResult(
+            new WhatsAppFlowAccountCheckResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, WhatsAppErrors.FlowAccountUnavailableCode));
+
+        Guid pubC;
+        using (var res = await PostPublicationAsync(client, formC, hashC))
+        {
+            pubC = (await ReadJsonAsync(res)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+
+        var failed = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formC}/publications/{pubC}", Ct);
+        Assert.Equal("Failed", failed.GetProperty("state").GetString());
+        Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, failed.GetProperty("errorCode").GetString());
+        var failedBinding = Assert.Single(await ReadBindingsByPublicationAsync(host.Services, tenantId, pubC));
+        Assert.Equal(WhatsAppFlowBindingState.Failed, failedBinding.State);
+        Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, failedBinding.ErrorCode);
+    }
+
+    [Fact]
+    public async Task Rls_isolates_flow_bindings_across_organizations_and_migration_roundtrips_with_data_guard()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+
+        var ownerA = await AccountJourney.RegisterAsync(isolated, client, Ct);
+        var tenantA = await OrganizationJourney.StageAsync(isolated, ownerA, "Flows Org A " + Guid.NewGuid().ToString("N")[..8], Ct);
+        var ownerB = await AccountJourney.RegisterAsync(isolated, client, Ct);
+        var tenantB = await OrganizationJourney.StageAsync(isolated, ownerB, "Flows Org B " + Guid.NewGuid().ToString("N")[..8], Ct);
+
+        var pubId = Guid.CreateVersion7();
+        var versionId = Guid.CreateVersion7();
+        Guid bindingId;
+
+        await using (var scopeA = isolated.Services.CreateAsyncScope())
+        {
+            var sp = scopeA.ServiceProvider;
+            using var _ = sp.GetRequiredService<ITenantScope>().Enter(tenantA);
+            var repo = sp.GetRequiredService<IWhatsAppFlowBindingRepository>();
+            var now = sp.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var binding = WhatsAppFlowBinding.Create(
+                pubId,
+                versionId,
+                "waba-rls-a",
+                "Encuesta · v1 · 12345678",
+                WhatsAppFlowLimits.Profile,
+                new string('a', 64),
+                """{"fields":[]}""",
+                now);
+            bindingId = binding.Id;
+            await sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                repo.Add(binding);
+                return Task.FromResult(ArquitecturaBaseMultitenant.Domain.Results.Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        // Organización B no ve ni bloquea el vínculo de A.
+        await using (var scopeB = isolated.Services.CreateAsyncScope())
+        {
+            var sp = scopeB.ServiceProvider;
+            using var _ = sp.GetRequiredService<ITenantScope>().Enter(tenantB);
+            Assert.Empty(await sp.GetRequiredService<IWhatsAppFlowBindingReader>().ListByPublicationAsync(pubId, Ct));
+            await sp.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+            {
+                Assert.Null(await sp.GetRequiredService<IWhatsAppFlowBindingRepository>().GetForUpdateAsync(bindingId, ct));
+                return ArquitecturaBaseMultitenant.Domain.Results.Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        // Sin app.tenant_id con el rol de runtime (mt_app), RLS forzada devuelve 0 filas, e intentar cambiar TenantId falla por trigger.
+        await using (var runtimeConn = new NpgsqlConnection(isolated.ConnectionString))
+        {
+            await runtimeConn.OpenAsync(Ct);
+            await using var countCmd = new NpgsqlCommand("""SELECT count(*) FROM tenant."WhatsAppFlowBindings" """, runtimeConn);
+            Assert.Equal(0L, await countCmd.ExecuteScalarAsync(Ct));
+
+            await using var setTenant = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, false)", runtimeConn);
+            setTenant.Parameters.AddWithValue("tenant", tenantA.ToString());
+            await setTenant.ExecuteNonQueryAsync(Ct);
+
+            await using var mutateTenant = new NpgsqlCommand(
+                """UPDATE tenant."WhatsAppFlowBindings" SET "TenantId" = @other WHERE "Id" = @id""", runtimeConn);
+            mutateTenant.Parameters.AddWithValue("other", tenantB);
+            mutateTenant.Parameters.AddWithValue("id", bindingId);
+            await Assert.ThrowsAsync<PostgresException>(() => mutateTenant.ExecuteNonQueryAsync(Ct));
+        }
+
+        // Migración Up/Down: con una fila guardada, Down se niega antes de cualquier DDL y conserva la RLS forzada.
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var adminDb = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrations = adminDb.Database.GetMigrations().ToArray();
+        var index = Array.FindIndex(migrations, name => name.EndsWith("_WhatsAppFlowBindings", StringComparison.Ordinal));
+        Assert.True(index > 0);
+        var previous = migrations[index - 1];
+        var current = migrations[index];
+        var migrator = adminDb.GetService<IMigrator>();
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.True(await IsRlsForcedAsync(isolated.AdminConnectionString));
+
+        // Sin filas, Down baja limpio y Up vuelve a crear la tabla con RLS forzada, permisos y sin cambios pendientes del modelo.
+        await using (var adminConn = new NpgsqlConnection(isolated.AdminConnectionString))
+        {
+            await adminConn.OpenAsync(Ct);
+            await using var enter = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, false)", adminConn);
+            enter.Parameters.AddWithValue("tenant", tenantA.ToString());
+            await enter.ExecuteNonQueryAsync(Ct);
+            await using var delete = new NpgsqlCommand("""DELETE FROM tenant."WhatsAppFlowBindings" WHERE "Id" = @id""", adminConn);
+            delete.Parameters.AddWithValue("id", bindingId);
+            Assert.Equal(1, await delete.ExecuteNonQueryAsync(Ct));
+        }
+
+        await migrator.MigrateAsync(previous, Ct);
+        Assert.DoesNotContain(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
+
+        await migrator.MigrateAsync(current, Ct);
+        Assert.Contains(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
+        Assert.True(await IsRlsForcedAsync(isolated.AdminConnectionString));
+        Assert.False(adminDb.Database.HasPendingModelChanges());
+    }
+
+    private WebApplicationFactory<Program> CreateHost(FakeGraph graph, FakeFlowClient flowClient) =>
+        WhatsAppAttentionJourney.Host(factory, graph).WithFakeCloud().WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppFlowClient>();
+                services.AddSingleton<IWhatsAppFlowClient>(flowClient);
+            }));
+
+    private static async Task<Guid> CreatePublishableFormAsync(HttpClient client, string name)
+    {
+        using var response = await PostIdempotentAsync(client, FormsRoot, new
+        {
+            name,
+            audience = "Both",
+            submitLabel = "Confirmar",
+            questions = new object[]
+            {
+                new { type = "ShortText", label = "Cliente", required = true, maxLength = 80 },
+                new { type = "Number", label = "Importe", required = false, decimals = 2 },
+            },
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await ReadJsonAsync(response)).GetProperty("id").GetGuid();
+    }
+
+    private static async Task<JsonElement> CheckAsync(HttpClient client, Guid formId)
+    {
+        using var response = await client.PostAsync($"{FormsRoot}/{formId}/publication-checks", content: null, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await ReadJsonAsync(response);
+    }
+
+    private static Task<HttpResponseMessage> PostPublicationAsync(HttpClient client, Guid formId, string contentHash) =>
+        PostIdempotentAsync(client, $"{FormsRoot}/{formId}/publications", new { contentHash });
+
+    private static Task<HttpResponseMessage> PostIdempotentAsync(HttpClient client, string url, object body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        return client.SendAsync(request, Ct);
+    }
+
+    private static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response)
+    {
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return document.RootElement.Clone();
+    }
+
+    private static async Task RunWorkerIterationAsync(IServiceProvider services)
+    {
+        var worker = services.GetServices<IHostedService>().OfType<FormPublicationWorker>().Single();
+        var method = typeof(FormPublicationWorker).GetMethod("RunIterationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await (Task)method.Invoke(worker, [Ct])!;
+    }
+
+    private static async Task<WhatsAppFlowBinding> ReadCommittedBindingAsync(IServiceProvider root, Guid tenantId, string wabaId)
+    {
+        await using var scope = root.CreateAsyncScope();
+        using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Set<WhatsAppFlowBinding>()
+            .AsNoTracking()
+            .OrderByDescending(row => row.CreatedAtUtc)
+            .FirstAsync(row => row.WabaId == wabaId, Ct);
+    }
+
+    private static async Task<string> FindWabaByMetaFlowIdAsync(IServiceProvider root, Guid tenantId, string metaFlowId)
+    {
+        await using var scope = root.CreateAsyncScope();
+        using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Set<WhatsAppFlowBinding>()
+            .AsNoTracking()
+            .Where(row => row.MetaFlowId == metaFlowId)
+            .Select(row => row.WabaId)
+            .SingleAsync(Ct);
+    }
+
+    private static async Task<IReadOnlyList<WhatsAppFlowBindingRow>> ReadBindingsByPublicationAsync(
+        IServiceProvider root,
+        Guid tenantId,
+        Guid publicationId)
+    {
+        await using var scope = root.CreateAsyncScope();
+        using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<IWhatsAppFlowBindingReader>().ListByPublicationAsync(publicationId, Ct);
+    }
+
+    private static async Task<bool> IsRlsForcedAsync(string adminConnectionString)
+    {
+        await using var connection = new NpgsqlConnection(adminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT c.relrowsecurity AND c.relforcerowsecurity
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'tenant' AND c.relname = 'WhatsAppFlowBindings'
+            """, connection);
+        return (bool)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    private sealed class FakeFlowClient : IWhatsAppFlowClient
+    {
+        public Func<string, string, Task<WhatsAppFlowAccountCheckResult>> OnCheckPhones { get; set; } =
+            (_, _) => Task.FromResult(new WhatsAppFlowAccountCheckResult(WhatsAppFlowHttpOutcome.Success));
+
+        public Func<string, string, string, Task<WhatsAppFlowCreateResult>> OnCreate { get; set; } =
+            (_, _, _) => Task.FromResult(new WhatsAppFlowCreateResult(WhatsAppFlowHttpOutcome.Success, "990001"));
+
+        public Func<string, string, byte[], Task<WhatsAppFlowUploadResult>> OnUpload { get; set; } =
+            (_, _, _) => Task.FromResult(new WhatsAppFlowUploadResult(WhatsAppFlowHttpOutcome.Success, []));
+
+        public Func<string, string, Task<WhatsAppFlowPublishResult>> OnPublish { get; set; } =
+            (_, _) => Task.FromResult(new WhatsAppFlowPublishResult(WhatsAppFlowHttpOutcome.Success, []));
+
+        public Func<string, string, string, Task<WhatsAppFlowVerifyResult>> OnVerify { get; set; } =
+            (_, _, _) => Task.FromResult(new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain));
+
+        public Task<WhatsAppFlowAccountCheckResult> CheckWabaPhonesAsync(string wabaId, string token, CancellationToken ct) =>
+            OnCheckPhones(wabaId, token);
+
+        public Task<WhatsAppFlowCreateResult> CreateAsync(string wabaId, string token, string flowName, CancellationToken ct) =>
+            OnCreate(wabaId, token, flowName);
+
+        public Task<WhatsAppFlowUploadResult> UploadFlowJsonAsync(string metaFlowId, string token, byte[] flowJsonUtf8, CancellationToken ct) =>
+            OnUpload(metaFlowId, token, flowJsonUtf8);
+
+        public Task<WhatsAppFlowPublishResult> PublishAsync(string metaFlowId, string token, CancellationToken ct) =>
+            OnPublish(metaFlowId, token);
+
+        public Task<WhatsAppFlowVerifyResult> VerifyAsync(string wabaId, string metaFlowId, string token, CancellationToken ct) =>
+            OnVerify(wabaId, metaFlowId, token);
+
+        public Task<WhatsAppFlowPreviewResult> GetPreviewAsync(string metaFlowId, string token, CancellationToken ct) =>
+            Task.FromResult(new WhatsAppFlowPreviewResult(WhatsAppFlowHttpOutcome.Uncertain));
+    }
+
+    private sealed class NoTenant : ITenantContext
+    {
+        public Guid? TenantId => null;
+        public TenantKind? TenantKind => null;
+        public Guid RequiredTenantId => throw new InvalidOperationException("No tenant.");
+    }
+}

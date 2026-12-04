@@ -24,6 +24,8 @@ public interface IWhatsAppConversationReader
     Task<IReadOnlyDictionary<Guid, int>> ListTakenCountsAsync(WhatsAppInbox? inbox, IReadOnlyCollection<Guid> userIds, CancellationToken ct);
     /// <summary>Por equipo, las conversaciones que esperan que alguien las tome y desde cuándo espera la más vieja.</summary>
     Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, CancellationToken ct);
+    /// <summary>Hay un mensaje saliente del chat en cola, en curso o esperando reintento en el outbox (un «Sin confirmar» no cuenta, 240).</summary>
+    Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct);
 }
 
 public sealed record WhatsAppWaitingRow(Guid TeamId, int Count, DateTime OldestWaitingSinceUtc);

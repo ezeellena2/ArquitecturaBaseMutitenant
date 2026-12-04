@@ -1,0 +1,846 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
+
+[Collection(ApiTestGroup.Name)]
+public sealed class FormPublicationsTests(ApiFactory factory)
+{
+    private const string Root = FormsTestData.Forms;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task<FakeTimeProvider> StartClockAsync(int plusMinutes)
+    {
+        // Siembra los legales con el reloj real antes de cualquier FakeTimeProvider adelantado para que factory y host coincidan.
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var now = TimeProvider.System.GetUtcNow().AddMinutes(plusMinutes);
+        return new FakeTimeProvider(new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task Publication_lifecycle_covers_published_uncertain_backoff_failed_needs_review_and_manual_resolution()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(2);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Ciclo publicación");
+        using var http = client;
+
+        var formId = await CreatePublishableFormAsync(http, "Visita a cliente");
+
+        // 1. Sin número conectado -> canPublish=false y POST /publications -> 503 Forms.Publication.ChannelUnavailable.
+        channel.ConnectedNumber = false;
+        var checkDisconnected = await CheckAsync(http, formId);
+        Assert.False(checkDisconnected.GetProperty("canPublish").GetBoolean());
+        Assert.False(checkDisconnected.GetProperty("hasConnectedNumber").GetBoolean());
+        var hash = checkDisconnected.GetProperty("contentHash").GetString()!;
+
+        using (var unavailable = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+            Assert.Equal(FormPublicationErrors.ChannelUnavailableCode, (await ReadJsonAsync(unavailable)).GetProperty("code").GetString());
+        }
+
+        // 2. Número conectado -> publica versión 1 con Published, fija el prefijo y activa la versión.
+        channel.ConnectedNumber = true;
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Published,
+            RequiresReview: false,
+            FlowName: "Visita a cliente · v1 · ab63a1f9",
+            ErrorCode: null,
+            Issues: []);
+
+        var checkReady = await CheckAsync(http, formId);
+        Assert.True(checkReady.GetProperty("canPublish").GetBoolean());
+        Assert.Equal(1, checkReady.GetProperty("nextVersionNumber").GetInt32());
+
+        var pubKey = Guid.NewGuid().ToString("D");
+        Guid pub1Id;
+        using (var accepted = await PostPublicationAsync(http, formId, hash, pubKey))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            Assert.NotNull(accepted.Headers.Location);
+            var body = await ReadJsonAsync(accepted);
+            pub1Id = body.GetProperty("publicationId").GetGuid();
+            Assert.Equal("Accepted", body.GetProperty("state").GetString());
+        }
+
+        // Misma Idempotency-Key repite la misma publicación («Repetir el mismo intento»).
+        using (var replayed = await PostPublicationAsync(http, formId, hash, pubKey))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, replayed.StatusCode);
+            Assert.Equal("true", replayed.Headers.GetValues("Idempotent-Replayed").Single());
+            Assert.Equal(pub1Id, (await ReadJsonAsync(replayed)).GetProperty("publicationId").GetGuid());
+        }
+
+        // Otra publicación mientras la primera sigue abierta -> 409 Forms.Publication.InProgress con el publicationId.
+        using (var inProgress = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, inProgress.StatusCode);
+            var problem = await ReadJsonAsync(inProgress);
+            Assert.Equal(FormPublicationErrors.InProgressCode, problem.GetProperty("code").GetString());
+            Assert.Equal(pub1Id, problem.GetProperty("publicationId").GetGuid());
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+
+        var detailAfterV1 = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.True(detailAfterV1.GetProperty("prefixLocked").GetBoolean());
+        Assert.Equal(1, detailAfterV1.GetProperty("activeVersion").GetProperty("number").GetInt32());
+        Assert.Equal("Published", detailAfterV1.GetProperty("publication").GetProperty("state").GetString());
+
+        // 3. Sin cambios y todas las cuentas con Flow -> NothingToPublish; con una cuenta sin Flow (103) -> permite publicar.
+        channel.AccountWithoutFlow = false;
+        var checkUnchanged = await CheckAsync(http, formId);
+        Assert.False(checkUnchanged.GetProperty("canPublish").GetBoolean());
+        Assert.False(checkUnchanged.GetProperty("hasAccountWithoutFlow").GetBoolean());
+        using (var nothing = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, nothing.StatusCode);
+            Assert.Equal(FormPublicationErrors.NothingToPublishCode, (await ReadJsonAsync(nothing)).GetProperty("code").GetString());
+        }
+
+        // Decisión 103: cuenta sin Flow habilita republicar sin editar; acá probamos Uncertain -> backoff -> NeedsReview -> «Salió».
+        channel.AccountWithoutFlow = true;
+        var checkMissingAccount = await CheckAsync(http, formId);
+        Assert.True(checkMissingAccount.GetProperty("canPublish").GetBoolean());
+        Assert.True(checkMissingAccount.GetProperty("hasAccountWithoutFlow").GetBoolean());
+        Assert.Equal(2, checkMissingAccount.GetProperty("nextVersionNumber").GetInt32());
+
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain,
+            RequiresReview: false,
+            FlowName: "Visita a cliente · v2 · 11223344",
+            ErrorCode: "WhatsApp.Flow.Uncertain",
+            Issues: []);
+
+        Guid pub2Id;
+        using (var accepted2 = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted2.StatusCode);
+            pub2Id = (await ReadJsonAsync(accepted2)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal(1, channel.PublishCalls.Count(id => id == pub2Id));
+        var pub2Unconfirmed = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{pub2Id}", Ct);
+        Assert.Equal("Unconfirmed", pub2Unconfirmed.GetProperty("state").GetString());
+
+        // Espera creciente: a los 10 s (< 15 s) no vuelve a consultar; a los 15 s sí consulta (sin repetir POST) y duplica a 30 s.
+        channel.NextGet = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain,
+            RequiresReview: false,
+            FlowName: "Visita a cliente · v2 · 11223344",
+            ErrorCode: "WhatsApp.Flow.Uncertain",
+            Issues: []);
+
+        clock.Advance(TimeSpan.FromSeconds(10));
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Empty(channel.GetCalls);
+
+        clock.Advance(TimeSpan.FromSeconds(5));
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Single(channel.GetCalls);
+        Assert.Equal(1, channel.PublishCalls.Count(id => id == pub2Id));
+
+        clock.Advance(TimeSpan.FromSeconds(29));
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Single(channel.GetCalls);
+
+        // A los 30 s la verificación devuelve RequiresReview -> NeedsReview.
+        channel.NextGet = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain,
+            RequiresReview: true,
+            FlowName: "Visita a cliente · v2 · 11223344",
+            ErrorCode: "WhatsApp.Flow.Uncertain",
+            Issues: []);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal(2, channel.GetCalls.Count);
+
+        var pub2Review = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{pub2Id}", Ct);
+        Assert.Equal("NeedsReview", pub2Review.GetProperty("state").GetString());
+
+        // En NeedsReview no se puede descartar -> 409 NotDiscardable; «Salió» la lleva a Published y activa v2.
+        using (var cannotDiscard = await http.PostAsync($"{Root}/{formId}/publications/{pub2Id}/discard", content: null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, cannotDiscard.StatusCode);
+            Assert.Equal(FormPublicationErrors.NotDiscardableCode, (await ReadJsonAsync(cannotDiscard)).GetProperty("code").GetString());
+        }
+
+        using (var resolvedYes = await http.PostAsJsonAsync($"{Root}/{formId}/publications/{pub2Id}/resolution", new { outcome = "Published" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, resolvedYes.StatusCode);
+            Assert.Equal("Published", (await ReadJsonAsync(resolvedYes)).GetProperty("state").GetString());
+        }
+
+        Assert.Contains((pub2Id, true), channel.ResolveCalls);
+        var detailAfterV2 = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(2, detailAfterV2.GetProperty("activeVersion").GetProperty("number").GetInt32());
+
+        // Repetir resolución fuera de NeedsReview -> 409 NotResolvable.
+        using (var secondResolve = await http.PostAsJsonAsync($"{Root}/{formId}/publications/{pub2Id}/resolution", new { outcome = "NotPublished" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, secondResolve.StatusCode);
+            Assert.Equal(FormPublicationErrors.NotResolvableCode, (await ReadJsonAsync(secondResolve)).GetProperty("code").GetString());
+        }
+
+        // 4. «No salió» sobre NeedsReview deja Failed y conserva v2 como versión activa; además probamos Failed directo del canal y campana.
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain,
+            RequiresReview: true,
+            FlowName: "Visita a cliente · v3 · 55667788",
+            ErrorCode: "WhatsApp.Flow.Uncertain",
+            Issues: []);
+        Guid pub3Id;
+        using (var accepted3 = await PostPublicationAsync(http, formId, hash))
+        {
+            pub3Id = (await ReadJsonAsync(accepted3)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        using (var resolvedNo = await http.PostAsJsonAsync($"{Root}/{formId}/publications/{pub3Id}/resolution", new { outcome = "NotPublished" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, resolvedNo.StatusCode);
+            Assert.Equal("Failed", (await ReadJsonAsync(resolvedNo)).GetProperty("state").GetString());
+        }
+
+        // Fallo directo de Meta con ErrorCode e Issues -> Failed y aviso en la campana solo para quien tiene forms.publish.
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Failed,
+            RequiresReview: false,
+            FlowName: "Visita a cliente · v4 · 99aabbcc",
+            ErrorCode: "WhatsApp.Flow.AccountUnavailable",
+            Issues: []);
+        Guid pub4Id;
+        using (var accepted4 = await PostPublicationAsync(http, formId, hash))
+        {
+            pub4Id = (await ReadJsonAsync(accepted4)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        var pub4Failed = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{pub4Id}", Ct);
+        Assert.Equal("Failed", pub4Failed.GetProperty("state").GetString());
+        Assert.Equal("WhatsApp.Flow.AccountUnavailable", pub4Failed.GetProperty("errorCode").GetString());
+
+        var ownerNotifications = await http.GetFromJsonAsync<JsonElement>("/api/notifications", Ct);
+        var failedNotice = ownerNotifications.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetString() == $"formPublicationFailed:{pub4Id:D}");
+        Assert.Equal("formPublicationFailed", failedNotice.GetProperty("kind").GetString());
+        Assert.Equal("Visita a cliente", failedNotice.GetProperty("params").GetProperty("formName").GetString());
+        Assert.Equal("4", failedNotice.GetProperty("params").GetProperty("versionNumber").GetString());
+        Assert.Equal($"/org/formularios/{formId:D}", failedNotice.GetProperty("link").GetString());
+
+        using var readerOnly = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.Read);
+        var readerNotifications = await readerOnly.GetFromJsonAsync<JsonElement>("/api/notifications", Ct);
+        Assert.DoesNotContain(readerNotifications.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("kind").GetString() == "formPublicationFailed");
+    }
+
+    [Fact]
+    public async Task Discard_unconfirmed_succeeds_even_after_worker_polls_and_preserves_discard_if_worker_completes_late()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(4);
+        using var host = CreateHost(channel, clock);
+        var (client, _, _) = await FormsTestData.BusinessAsync(factory, host, "Descarte sin 409");
+        using var http = client;
+
+        var formId = await CreatePublishableFormAsync(http, "Inspección de obra");
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain,
+            RequiresReview: false,
+            FlowName: "Inspección de obra · v1 · 12345678",
+            ErrorCode: "WhatsApp.Flow.Uncertain",
+            Issues: []);
+
+        Guid pubId;
+        using (var accepted = await PostPublicationAsync(http, formId, hash))
+        {
+            pubId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+
+        // El worker consulta en el medio (escribe la fila y sube su xmin).
+        channel.NextGet = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain,
+            RequiresReview: false,
+            FlowName: "Inspección de obra · v1 · 12345678",
+            ErrorCode: "WhatsApp.Flow.Uncertain",
+            Issues: []);
+        clock.Advance(TimeSpan.FromSeconds(15));
+        await RunWorkerIterationAsync(host.Services);
+
+        // Ahora el worker arranca otra consulta y queda esperando respuesta del canal mientras la persona descarta.
+        var getEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseGet = new TaskCompletionSource<StructuredPublicationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        channel.NextGetAsync = async _ =>
+        {
+            getEntered.TrySetResult();
+            return await releaseGet.Task;
+        };
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        var inFlightPoll = RunWorkerIterationAsync(host.Services);
+        await getEntered.Task.WaitAsync(Ct);
+
+        using (var discarded = await http.PostAsync($"{Root}/{formId}/publications/{pubId}/discard", content: null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, discarded.StatusCode);
+            Assert.Equal("Failed", (await ReadJsonAsync(discarded)).GetProperty("state").GetString());
+        }
+
+        // La consulta atrasada termina después del descarte: no revive la publicación ni da error.
+        releaseGet.SetResult(new StructuredPublicationResult(
+            StructuredPublicationState.Published,
+            RequiresReview: false,
+            FlowName: "Inspección de obra · v1 · 12345678",
+            ErrorCode: null,
+            Issues: []));
+        await inFlightPoll;
+
+        var finalPub = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{pubId}", Ct);
+        Assert.Equal("Failed", finalPub.GetProperty("state").GetString());
+        var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("activeVersion").ValueKind);
+
+        // Un segundo descarte devuelve 409 NotDiscardable.
+        using (var discardAgain = await http.PostAsync($"{Root}/{formId}/publications/{pubId}/discard", content: null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, discardAgain.StatusCode);
+            Assert.Equal(FormPublicationErrors.NotDiscardableCode, (await ReadJsonAsync(discardAgain)).GetProperty("code").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Draft_changed_lost_publish_permission_disabled_feature_and_mismatched_key_ring_behave_safely()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(6);
+        using var goodHost = CreateHost(channel, clock);
+        using var mismatchedRingHost = CreateHost(channel, clock, keyRingReady: false);
+
+        var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, goodHost, "Permisos y anillo");
+        using var owner = ownerClient;
+
+        var formId = await CreatePublishableFormAsync(owner, "Relevamiento");
+        var checkBefore = await CheckAsync(owner, formId);
+        var staleHash = checkBefore.GetProperty("contentHash").GetString()!;
+
+        // 1. Cambia el borrador después de comprobar -> 409 Forms.Publication.DraftChanged.
+        var currentDetail = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        var q0 = currentDetail.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
+        using (var updated = await owner.PutAsJsonAsync($"{Root}/{formId}/draft", new
+        {
+            name = "Relevamiento actualizado",
+            prefix = currentDetail.GetProperty("prefix").GetString(),
+            audience = "Both",
+            submitLabel = "Enviar",
+            questions = new object[] { new { fieldId = q0, type = "ShortText", label = "Cliente", required = true, maxLength = 80 } },
+            titles = Array.Empty<object>(),
+            version = currentDetail.GetProperty("version").GetUInt32(),
+        }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        }
+
+        using (var stalePublish = await PostPublicationAsync(owner, formId, staleHash))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, stalePublish.StatusCode);
+            Assert.Equal(FormPublicationErrors.DraftChangedCode, (await ReadJsonAsync(stalePublish)).GetProperty("code").GetString());
+        }
+
+        // 2. Miembro con forms.publish acepta una publicación, pero pierde forms.publish antes de que corra el worker -> Failed sin tocar Meta.
+        var roleId = Guid.Empty;
+        var memberClient = goodHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var publisher = memberClient;
+        var memberAccount = await AccountJourney.RegisterAsync(goodHost, publisher, Ct);
+        var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, memberAccount.UserId, Ct);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var enter = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var role = Role.Create("Publicador temporal", null, RoleScope.Organization, null, [Permissions.Forms.Publish]).Value;
+                roleId = role.Id;
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                db.Add(role);
+                db.Add(RoleAssignment.Assign(memberId, role.Id, role.Scope, null, null).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await AccountJourney.AuthorizeAsync(publisher, "business", Ct, tenantId);
+        var freshHash = (await CheckAsync(publisher, formId)).GetProperty("contentHash").GetString()!;
+        Guid lostPermPubId;
+        using (var accepted = await PostPublicationAsync(publisher, formId, freshHash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            lostPermPubId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        }
+
+        // Quitar forms.publish del rol antes de que el worker tome la publicación.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var enter = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var role = await db.Set<Role>().SingleAsync(item => item.TenantId == tenantId && item.Id == roleId, token);
+                Assert.True(role.Update(role.Name, role.Description, role.Scope, role.CompanyId, [Permissions.Forms.Read]).IsSuccess);
+                db.Entry(role).State = EntityState.Modified;
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await RunWorkerIterationAsync(goodHost.Services);
+        Assert.DoesNotContain(lostPermPubId, channel.PublishCalls);
+        var failedNoPerm = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{lostPermPubId}", Ct);
+        Assert.Equal("Failed", failedNoPerm.GetProperty("state").GetString());
+
+        // 2b. Si quien inició la publicación es dado de baja de la organización antes del worker, RecoverAsync cierra en Failed sin trabar la cola.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var enter = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var role = await db.Set<Role>().SingleAsync(item => item.TenantId == tenantId && item.Id == roleId, token);
+                Assert.True(role.Update(role.Name, role.Description, role.Scope, role.CompanyId, [Permissions.Forms.Publish]).IsSuccess);
+                db.Entry(role).State = EntityState.Modified;
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        Guid deactivatedMemberPubId;
+        using (var acceptedMember = await PostPublicationAsync(publisher, formId, freshHash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, acceptedMember.StatusCode);
+            deactivatedMemberPubId = (await ReadJsonAsync(acceptedMember)).GetProperty("publicationId").GetGuid();
+        }
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var enter = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+            {
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                var member = await db.Set<Member>().SingleAsync(item => item.TenantId == tenantId && item.Id == memberId, token);
+                Assert.True(member.Deactivate().IsSuccess);
+                db.Entry(member).State = EntityState.Modified;
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await RunWorkerIterationAsync(goodHost.Services);
+        Assert.DoesNotContain(deactivatedMemberPubId, channel.PublishCalls);
+        var failedDeactivated = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{deactivatedMemberPubId}", Ct);
+        Assert.Equal("Failed", failedDeactivated.GetProperty("state").GetString());
+
+        // 3. Copia con otro anillo (IKeyRingReadiness = false) y módulo apagado (0069 §5): ninguno toma ni falla la publicación.
+        Guid heldPubId;
+        using (var acceptedOwner = await PostPublicationAsync(owner, formId, freshHash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, acceptedOwner.StatusCode);
+            heldPubId = (await ReadJsonAsync(acceptedOwner)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(mismatchedRingHost.Services);
+        Assert.DoesNotContain(heldPubId, channel.PublishCalls);
+        Assert.Equal("Accepted", (await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{heldPubId}", Ct)).GetProperty("state").GetString());
+
+        // Apagar forms en Plataforma -> el worker del host sano tampoco la toma ni la pasa a Failed; al prenderla, la publica.
+        using var platform = FormsTestData.Client(factory);
+        var op = await AccountJourney.RegisterAsync(factory, platform, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, op.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
+
+        var featuresDoc = await platform.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{tenantId:D}/features", Ct);
+        var currentFeatureVersion = featuresDoc.EnumerateArray()
+            .Single(row => row.GetProperty("key").GetString() == "forms")
+            .GetProperty("version").GetUInt32();
+
+        using var disabledRes = await platform.PutAsJsonAsync($"/api/platform/tenants/{tenantId:D}/features/forms",
+            new { enabled = false, source = "Manual", version = currentFeatureVersion, reason = "Apagar temporalmente" }, Ct);
+        var disabledVersion = await SavedVersion.ReadAsync(disabledRes, Ct);
+
+        await RunWorkerIterationAsync(goodHost.Services);
+        Assert.DoesNotContain(heldPubId, channel.PublishCalls);
+
+        using var reenabledRes = await platform.PutAsJsonAsync($"/api/platform/tenants/{tenantId:D}/features/forms",
+            new { enabled = true, source = "Manual", version = disabledVersion, reason = "Reactivar Formularios" }, Ct);
+        _ = await SavedVersion.ReadAsync(reenabledRes, Ct);
+
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Published,
+            RequiresReview: false,
+            FlowName: "Relevamiento · v2 · abcd1234",
+            ErrorCode: null,
+            Issues: []);
+        await RunWorkerIterationAsync(goodHost.Services);
+        Assert.Contains(heldPubId, channel.PublishCalls);
+        Assert.Equal("Published", (await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{heldPubId}", Ct)).GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task Meta_call_counter_enforces_limit_per_organization_across_copies_without_blocking_another_organization()
+    {
+        var channel = new FakeFormChannel
+        {
+            NextPublish = _ => new StructuredPublicationResult(
+                StructuredPublicationState.Uncertain,
+                RequiresReview: false,
+                FlowName: "Formulario · v1 · 11112222",
+                ErrorCode: "WhatsApp.Flow.Uncertain",
+                Issues: []),
+            NextGet = _ => new StructuredPublicationResult(
+                StructuredPublicationState.Uncertain,
+                RequiresReview: false,
+                FlowName: "Formulario · v1 · 11112222",
+                ErrorCode: "WhatsApp.Flow.Uncertain",
+                Issues: []),
+        };
+        var clock = await StartClockAsync(8);
+        using var copyA = CreateHost(channel, clock, metaLimitPerMinute: 2);
+        using var copyB = CreateHost(channel, clock, metaLimitPerMinute: 2);
+
+        var (orgAClientOnCopyA, tenantA, _) = await FormsTestData.BusinessAsync(factory, copyA, "Cuota Org A");
+        using var clientA1 = orgAClientOnCopyA;
+        using var clientA2 = copyB.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var memberA2 = await AccountJourney.RegisterAsync(copyB, clientA2, Ct);
+        var memberA2Id = await OrganizationJourney.AddActiveMemberAsync(factory, tenantA, memberA2.UserId, Ct);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var enter = services.GetRequiredService<ITenantScope>().Enter(tenantA);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var role = Role.Create("Co-publicador", null, RoleScope.Organization, null, [Permissions.Forms.Publish]).Value;
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                db.Add(role);
+                db.Add(RoleAssignment.Assign(memberA2Id, role.Id, role.Scope, null, null).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        await AccountJourney.AuthorizeAsync(clientA2, "business", Ct, tenantA);
+
+        var (orgBClient, _, _) = await FormsTestData.BusinessAsync(factory, copyA, "Cuota Org B");
+        using var clientB = orgBClient;
+
+        var formA = await CreatePublishableFormAsync(clientA1, "Pedido A");
+        var hashA = (await CheckAsync(clientA1, formA)).GetProperty("contentHash").GetString()!;
+        Guid pubA;
+        using (var res = await PostPublicationAsync(clientA1, formA, hashA))
+            pubA = (await ReadJsonAsync(res)).GetProperty("publicationId").GetGuid();
+
+        var formB = await CreatePublishableFormAsync(clientB, "Pedido B");
+        var hashB = (await CheckAsync(clientB, formB)).GetProperty("contentHash").GetString()!;
+        Guid pubB;
+        using (var res = await PostPublicationAsync(clientB, formB, hashB))
+            pubB = (await ReadJsonAsync(res)).GetProperty("publicationId").GetGuid();
+
+        await RunWorkerIterationAsync(copyA.Services);
+
+        // 1ª llamada en copia A + 2ª llamada en copia B gastan el tope de 2/min de Org A.
+        Assert.Equal(HttpStatusCode.OK, (await clientA1.PostAsync($"{Root}/{formA}/publications/{pubA}/check", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await clientA2.PostAsync($"{Root}/{formA}/publications/{pubA}/check", null, Ct)).StatusCode);
+
+        // 3ª llamada de Org A -> 429 Forms.Meta.TooManyCalls con Retry-After.
+        using (var limited = await clientA1.PostAsync($"{Root}/{formA}/publications/{pubA}/check", null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+            Assert.NotNull(limited.Headers.RetryAfter?.Delta);
+            var problem = await ReadJsonAsync(limited);
+            Assert.Equal(FormPublicationErrors.MetaTooManyCallsCode, problem.GetProperty("code").GetString());
+            Assert.True(problem.GetProperty("retryAfter").GetInt32() > 0);
+        }
+
+        // Org B no se frena por el consumo de Org A.
+        Assert.Equal(HttpStatusCode.OK, (await clientB.PostAsync($"{Root}/{formB}/publications/{pubB}/check", null, Ct)).StatusCode);
+
+        // Al minuto siguiente Org A vuelve a tener cupo.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(HttpStatusCode.OK, (await clientA1.PostAsync($"{Root}/{formA}/publications/{pubA}/check", null, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Official_preview_enforces_no_store_formcatalogs_read_samples_quota_and_unavailable_states()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(10);
+        using var host = CreateHost(channel, clock, metaLimitPerMinute: 3);
+        var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Vista oficial");
+        using var owner = ownerClient;
+
+        // Catálogo manual con 25 opciones activas (la primera con '%').
+        var catalogItems = Enumerable.Range(1, 25)
+            .Select(i => ($"P{i:00}", i == 1 ? "2 4 D 100%" : $"Insumo {i:00}"))
+            .ToArray();
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Agroquímicos", catalogItems);
+
+        Guid formId;
+        using (var createReq = new HttpRequestMessage(HttpMethod.Post, Root)
+        {
+            Content = JsonContent.Create(new
+            {
+                name = "Aplicación",
+                audience = "Employees",
+                submitLabel = "Confirmar",
+                questions = new object[]
+                {
+                    new { type = "Choice", label = "Producto", required = true, catalogId = catalog.Id },
+                    new { type = "YesNo", label = "¿Terminado?", required = true },
+                },
+            }),
+        })
+        {
+            createReq.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            using var createRes = await owner.SendAsync(createReq, Ct);
+            Assert.Equal(HttpStatusCode.Created, createRes.StatusCode);
+            formId = (await ReadJsonAsync(createRes)).GetProperty("id").GetGuid();
+        }
+
+        // Antes de publicar: cualquier versionId responde 404 Forms.Preview.NotAvailable con Cache-Control: no-store.
+        using (var unpublished = await owner.GetAsync($"{Root}/{formId}/versions/{Guid.NewGuid()}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, unpublished.StatusCode);
+            Assert.Equal("no-store", unpublished.Headers.CacheControl?.ToString());
+            Assert.Equal(FormPublicationErrors.PreviewNotAvailableCode, (await ReadJsonAsync(unpublished)).GetProperty("code").GetString());
+        }
+
+        // Publica v1.
+        var hash = (await CheckAsync(owner, formId)).GetProperty("contentHash").GetString()!;
+        using (var accepted = await PostPublicationAsync(owner, formId, hash))
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        await RunWorkerIterationAsync(host.Services);
+
+        var detail = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        var versionId = detail.GetProperty("activeVersion").GetProperty("id").GetGuid();
+        var productFieldId = detail.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
+
+        // 1. Dueño (con formcatalogs.read) recibe 200 con no-store, las primeras 20 opciones y '%' escapado dos veces.
+        using (var okRes = await owner.GetAsync($"{Root}/{formId}/versions/{versionId}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, okRes.StatusCode);
+            Assert.Equal("no-store", okRes.Headers.CacheControl?.ToString());
+            var body = await ReadJsonAsync(okRes);
+            var url = body.GetProperty("url").GetString()!;
+            Assert.StartsWith("https://business.facebook.com/", url, StringComparison.Ordinal);
+            Assert.DoesNotContain("debug", url, StringComparison.OrdinalIgnoreCase);
+
+            Assert.True(channel.PreviewRequests.TryDequeue(out var recordedReq));
+            Assert.Equal(20, recordedReq.Samples[productFieldId].Count);
+            Assert.Equal("2 4 D 100%", recordedReq.Samples[productFieldId][0].Text);
+        }
+
+        // 2. Miembro con solo forms.read (sin formcatalogs.read) abre la vista oficial con 0 opciones de catálogo.
+        using var readerOnly = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var readerAccount = await AccountJourney.RegisterAsync(host, readerOnly, Ct);
+        var readerMemberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, readerAccount.UserId, Ct);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var enter = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                var role = Role.Create("Solo lector forms", null, RoleScope.Organization, null, [Permissions.Forms.Read]).Value;
+                var db = services.GetRequiredService<ApplicationDbContext>();
+                db.Add(role);
+                db.Add(RoleAssignment.Assign(readerMemberId, role.Id, role.Scope, null, null).Value);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+        await AccountJourney.AuthorizeAsync(readerOnly, "business", Ct, tenantId);
+
+        using (var noCatalogPermRes = await readerOnly.GetAsync($"{Root}/{formId}/versions/{versionId}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, noCatalogPermRes.StatusCode);
+            Assert.True(channel.PreviewRequests.TryDequeue(out var withoutSamplesReq));
+            Assert.Empty(withoutSamplesReq.Samples);
+        }
+
+        // 3. Meta no responde -> 503 WhatsApp.Flow.PreviewUnavailable (consume la 3ª llamada del minuto).
+        channel.NextPreview = _ => Result.Failure<StructuredPreview>(WhatsAppErrors.FlowPreviewUnavailable);
+        using (var unavailableRes = await owner.GetAsync($"{Root}/{formId}/versions/{versionId}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailableRes.StatusCode);
+            Assert.Equal(WhatsAppErrors.FlowPreviewUnavailableCode, (await ReadJsonAsync(unavailableRes)).GetProperty("code").GetString());
+        }
+
+        // 4. 4ª llamada en el mismo minuto -> 429 Forms.Meta.TooManyCalls con Retry-After.
+        channel.NextPreview = null;
+        using (var rateLimitedRes = await owner.GetAsync($"{Root}/{formId}/versions/{versionId}/preview", Ct))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, rateLimitedRes.StatusCode);
+            Assert.NotNull(rateLimitedRes.Headers.RetryAfter?.Delta);
+            Assert.Equal(FormPublicationErrors.MetaTooManyCallsCode, (await ReadJsonAsync(rateLimitedRes)).GetProperty("code").GetString());
+        }
+    }
+
+    private WebApplicationFactory<Program> CreateHost(
+        FakeFormChannel channel,
+        TimeProvider clock,
+        bool keyRingReady = true,
+        int metaLimitPerMinute = 20) =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Forms:MetaCalls:PerOrganizationPerMinute",
+                metaLimitPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IStructuredFormChannel>();
+                services.AddScoped<IStructuredFormChannel>(_ => channel);
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(clock);
+                if (!keyRingReady)
+                {
+                    services.AddSingleton<IKeyRingReadiness>(new FixedKeyRingReadiness(false));
+                }
+            });
+        });
+
+    internal static async Task RunWorkerIterationAsync(IServiceProvider services)
+    {
+        var worker = services.GetServices<IHostedService>().OfType<FormPublicationWorker>().Single();
+        var method = typeof(FormPublicationWorker).GetMethod("RunIterationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await (Task)method.Invoke(worker, [Ct])!;
+    }
+
+    private static async Task<Guid> CreatePublishableFormAsync(HttpClient client, string name)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, Root)
+        {
+            Content = JsonContent.Create(new
+            {
+                name,
+                audience = "Both",
+                submitLabel = "Enviar",
+                questions = new object[]
+                {
+                    new { type = "ShortText", label = "Cliente", required = true, maxLength = 80 },
+                },
+            }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var response = await client.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await ReadJsonAsync(response)).GetProperty("id").GetGuid();
+    }
+
+    private static async Task<JsonElement> CheckAsync(HttpClient client, Guid formId)
+    {
+        using var response = await client.PostAsync($"{Root}/{formId}/publication-checks", content: null, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await ReadJsonAsync(response);
+    }
+
+    private static async Task<HttpResponseMessage> PostPublicationAsync(HttpClient client, Guid formId, string contentHash,
+        string? idempotencyKey = null)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"{Root}/{formId}/publications")
+        {
+            Content = JsonContent.Create(new { contentHash }),
+        };
+        request.Headers.Add("Idempotency-Key", idempotencyKey ?? Guid.NewGuid().ToString("D"));
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response)
+    {
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return doc.RootElement.Clone();
+    }
+
+    private sealed class FixedKeyRingReadiness(bool matches) : IKeyRingReadiness
+    {
+        public Task<bool> MatchesAsync(CancellationToken ct) => Task.FromResult(matches);
+    }
+
+    internal sealed class FakeFormChannel : IStructuredFormChannel
+    {
+        public bool IsAvailable { get; set; } = true;
+        public bool ConnectedNumber { get; set; } = true;
+        public bool AccountWithoutFlow { get; set; }
+        public Func<StructuredFormVersion, StructuredFormCheck> NextCheck { get; set; } = _ => StructuredFormCheck.Valid;
+        public Func<StructuredPublicationRequest, StructuredPublicationResult> NextPublish { get; set; } =
+            _ => new(StructuredPublicationState.Published, false, "Flow · v1 · 00000000", null, []);
+        public Func<Guid, StructuredPublicationResult> NextGet { get; set; } =
+            _ => new(StructuredPublicationState.Published, false, "Flow · v1 · 00000000", null, []);
+        public Func<Guid, Task<StructuredPublicationResult>>? NextGetAsync { get; set; }
+        public Func<StructuredPreviewRequest, Result<StructuredPreview>>? NextPreview { get; set; }
+
+        public ConcurrentQueue<Guid> PublishCalls { get; } = new();
+        public ConcurrentQueue<Guid> GetCalls { get; } = new();
+        public ConcurrentQueue<(Guid PublicationId, bool Published)> ResolveCalls { get; } = new();
+        public ConcurrentQueue<StructuredPreviewRequest> PreviewRequests { get; } = new();
+
+        public Task<bool> HasConnectedNumberAsync(CancellationToken ct) => Task.FromResult(ConnectedNumber);
+
+        public Task<bool> HasAccountWithoutFlowAsync(Guid versionId, CancellationToken ct) => Task.FromResult(AccountWithoutFlow);
+
+        public StructuredFormCheck Check(StructuredFormVersion version) => NextCheck(version);
+
+        public Task<StructuredPublicationResult> PublishAsync(StructuredPublicationRequest request, CancellationToken ct)
+        {
+            PublishCalls.Enqueue(request.PublicationId);
+            return Task.FromResult(NextPublish(request));
+        }
+
+        public Task<StructuredPublicationResult> GetPublicationAsync(Guid publicationId, CancellationToken ct)
+        {
+            GetCalls.Enqueue(publicationId);
+            return NextGetAsync is not null ? NextGetAsync(publicationId) : Task.FromResult(NextGet(publicationId));
+        }
+
+        public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct)
+        {
+            ResolveCalls.Enqueue((publicationId, published));
+            return Task.FromResult(Result.Success());
+        }
+
+        public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)
+        {
+            PreviewRequests.Enqueue(request);
+            if (NextPreview is not null) return Task.FromResult(NextPreview(request));
+
+            var url = WhatsAppFlowPreviewLinkBuilder.Build(
+                "https://business.facebook.com/wa/manage/flows/99887766/preview/?token=preview-token",
+                request.Version,
+                fieldMapJson: null,
+                request.Culture,
+                request.Samples)!;
+            return Task.FromResult(Result.Success(new StructuredPreview(url, new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc))));
+        }
+    }
+}

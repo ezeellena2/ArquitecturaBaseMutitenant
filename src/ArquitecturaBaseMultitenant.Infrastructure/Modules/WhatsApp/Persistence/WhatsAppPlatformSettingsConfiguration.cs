@@ -28,6 +28,7 @@ internal sealed class WhatsAppPlatformSettingsConfiguration : IEntityTypeConfigu
         });
         builder.HasKey(value => value.Id);
         builder.Property(value => value.Id).ValueGeneratedNever();
+        builder.Property(value => value.MaxFlowSessionHours).HasDefaultValue(WhatsAppSettingsLimits.DefaultMaxFlowSessionHours);
         builder.Property(value => value.AllowedCountries).HasColumnType("jsonb").HasConversion(
             value => JsonSerializer.Serialize(value, JsonOptions),
             value => JsonSerializer.Deserialize<IReadOnlyList<string>>(value, JsonOptions)!,

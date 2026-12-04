@@ -26,6 +26,7 @@ public sealed class WhatsAppPlatformSettings : Entity, IGlobalSecurityAudited, I
     public IReadOnlyList<string> AllowedCountries { get; private set; } = [];
     public int ChatRetentionDays { get; private set; } = WhatsAppSettingsLimits.DefaultChatRetentionDays;
     public int MaxOrganizationChatRetentionDays { get; private set; } = WhatsAppSettingsLimits.DefaultMaxOrganizationChatRetentionDays;
+    public int MaxFlowSessionHours { get; private set; } = WhatsAppSettingsLimits.DefaultMaxFlowSessionHours;
     public uint Version { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public Guid? CreatedBy { get; private set; }
@@ -39,21 +40,27 @@ public sealed class WhatsAppPlatformSettings : Entity, IGlobalSecurityAudited, I
         return new WhatsAppPlatformSettings { AllowedCountries = Normalize(allowedCountries) };
     }
 
-    /// <summary>Aplica los tres valores juntos; nada cambia si uno está fuera de sus cotas.</summary>
-    public bool Update(IReadOnlyList<string> allowedCountries, int chatRetentionDays, int maxOrganizationChatRetentionDays)
+    /// <summary>Aplica los valores juntos (<c>null</c> en <paramref name="maxFlowSessionHours"/> conserva lo guardado, ADR 0060); nada cambia si uno está fuera de sus cotas.</summary>
+    public bool Update(IReadOnlyList<string> allowedCountries, int chatRetentionDays, int maxOrganizationChatRetentionDays,
+        int? maxFlowSessionHours = null)
     {
         ArgumentNullException.ThrowIfNull(allowedCountries);
         if (allowedCountries.Count is 0 or > MaxAllowedCountries || !allowedCountries.All(IsCountryCode)
-            || !IsRetention(chatRetentionDays) || !IsRetention(maxOrganizationChatRetentionDays))
+            || !IsRetention(chatRetentionDays) || !IsRetention(maxOrganizationChatRetentionDays)
+            || maxFlowSessionHours is { } hours && !IsFlowSessionHours(hours))
             return false;
         AllowedCountries = Normalize(allowedCountries);
         ChatRetentionDays = chatRetentionDays;
         MaxOrganizationChatRetentionDays = maxOrganizationChatRetentionDays;
+        if (maxFlowSessionHours is { } validHours) MaxFlowSessionHours = validHours;
         return true;
     }
 
     public static bool IsRetention(int days) =>
         days is >= WhatsAppSettingsLimits.MinChatRetentionDays and <= WhatsAppSettingsLimits.MaxChatRetentionDays;
+
+    public static bool IsFlowSessionHours(int hours) =>
+        hours is >= WhatsAppSettingsLimits.MinFlowSessionHours and <= WhatsAppSettingsLimits.MaxFlowSessionHours;
 
     /// <summary>Un código como lo guarda la configuración: dos letras ASCII en mayúsculas («AR»).</summary>
     public static bool IsCountryCode(string? country) =>

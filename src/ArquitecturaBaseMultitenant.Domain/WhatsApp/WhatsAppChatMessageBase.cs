@@ -59,7 +59,8 @@ public abstract class WhatsAppChatMessageBase : Entity
     protected void InitializeOutbound(Guid chatId, WhatsAppChatMessageKind kind, Guid? authorUserId, string? authorName, string text,
         Guid outboxMessageId, Guid? templateId, DateTime nowUtc)
     {
-        if (kind is not (WhatsAppChatMessageKind.Text or WhatsAppChatMessageKind.Template)) throw new ArgumentOutOfRangeException(nameof(kind));
+        if (kind is not (WhatsAppChatMessageKind.Text or WhatsAppChatMessageKind.Template or WhatsAppChatMessageKind.Form))
+            throw new ArgumentOutOfRangeException(nameof(kind));
         if (outboxMessageId == Guid.Empty) throw new ArgumentException("The outbox message is required.", nameof(outboxMessageId));
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         Initialize(chatId, kind, WhatsAppMessageDirection.Outbound, authorUserId, authorName, text, nowUtc);

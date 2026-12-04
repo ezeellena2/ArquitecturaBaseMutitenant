@@ -178,10 +178,12 @@ public sealed partial class TenantScopeUsageTests
         };
         ContributeWhatsAppTenantJobRunnerCallers(declared);
         ContributeAssistantTenantJobRunnerCallers(declared);
+        ContributeFormsTenantJobRunnerCallers(declared);
         return declared;
     }
     static partial void ContributeWhatsAppTenantJobRunnerCallers(HashSet<string> declared);
     static partial void ContributeAssistantTenantJobRunnerCallers(HashSet<string> declared);
+    static partial void ContributeFormsTenantJobRunnerCallers(HashSet<string> declared);
 
     [Fact]
     public void Only_declared_workers_use_TenantJobRunner()

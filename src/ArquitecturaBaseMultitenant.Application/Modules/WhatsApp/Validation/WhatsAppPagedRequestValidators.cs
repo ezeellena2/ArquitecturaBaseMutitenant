@@ -51,6 +51,8 @@ internal sealed class WhatsAppTransferOptionListRequestValidator() : PagedReques
 
 internal sealed class WhatsAppInboxTeamListRequestValidator() : PagedRequestValidator<WhatsAppInboxTeamListRequest>([]);
 
+internal sealed class WhatsAppSendableFormListRequestValidator() : PagedRequestValidator<WhatsAppSendableFormListRequest>([]);
+
 internal sealed class WhatsAppContactConversationListRequestValidator()
     : PagedRequestValidator<WhatsAppContactConversationListRequest>(WhatsAppContactConversationListRequest.SortableFields);
 

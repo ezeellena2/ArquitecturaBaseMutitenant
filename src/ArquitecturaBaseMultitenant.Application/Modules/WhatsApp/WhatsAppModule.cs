@@ -33,9 +33,12 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppInboundGuard>();
         services.AddScoped<ILoginCodeAdmission, WhatsAppCodeQuotaIssuer>();
         services.AddScoped<ILoginCodeChannel, WhatsAppLoginCodeChannel>();
-        // Reemplaza la versión apagada del núcleo, que se registra antes con TryAdd (C12 de la E12).
+        // Reemplaza la versión apagada del núcleo, que se registra antes con TryAdd (C12 de la E12 y B6 de la E14).
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredContactSource,
             WhatsAppStructuredContactSource>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormChannel,
+            WhatsAppStructuredFormChannel>();
+        services.AddScoped<IWhatsAppFlowPublicationService, WhatsAppFlowPublicationService>();
         services.AddScoped<IInvitationChannel, WhatsAppInvitationChannel>();
         services.AddScoped<IAccountNoticeChannel, WhatsAppAccountNoticeChannel>();
         services.AddScoped<IOutboxDeliveryObserver, WhatsAppDeliveryObserver>();
@@ -82,6 +85,11 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppTeamResponseBuilder>();
         services.AddScoped<WhatsAppConversationResponseBuilder>();
         services.AddScoped<WhatsAppReplyIssuer>();
+        services.AddScoped<WhatsAppRecipientCultureResolver>();
+        services.AddScoped<WhatsAppFormSendPolicy>();
+        services.AddScoped<WhatsAppFlowSessionBuilder>();
+        services.AddScoped<WhatsAppFormIssuer>();
+        services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
         services.AddScoped<PlatformWhatsAppOperatorResolver>();
         services.AddScoped<PlatformWhatsAppAuditWriter>();
         services.AddScoped<WhatsAppWaitingNotifier>();

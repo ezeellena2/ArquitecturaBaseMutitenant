@@ -1,0 +1,493 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using Microsoft.Extensions.Logging;
+using FormsUniqueKeys = ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence.UniqueKeys;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+/// <summary>
+/// Comprobar y publicar un formulario en el canal estructurado, consultar su estado, resolver «Salió»/«No salió» y descartar una
+/// publicación sin confirmar (E14, §6.3, §6.4 y B5). Ninguna llamada al canal corre dentro de una UoW.
+/// </summary>
+internal sealed partial class FormPublicationService(
+    IFormReader reader,
+    IFormPublicationRepository repository,
+    FormVersionCreator versionCreator,
+    FormDetailBuilder details,
+    IStructuredFormChannel channel,
+    IFormMetaCallQuotaService metaCallQuota,
+    IPermissionService permissions,
+    ICurrentUser currentUser,
+    IRequestValidator validator,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock,
+    ILogger<FormPublicationService> logger) : IFormPublicationService
+{
+    public Task<Result<PublicationCheckResponse>> CheckAsync(Guid formId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<PublicationCheckResponse>(logger, clock, "CheckFormPublication", async () =>
+        {
+            var context = await reader.FindPublicationCheckContextAsync(formId, cancellationToken);
+            if (context is null) return FormDefinitionErrors.NotFound;
+
+            var draft = FormDraft.FromJson(context.DraftJson);
+            var activeQuestions = context.ActiveVersion is null
+                ? null
+                : FormDraft.QuestionsFromJson(context.ActiveVersion.QuestionsJson);
+            var nextVersionNumber = context.LastVersionNumber + 1;
+
+            var draftCheck = await versionCreator.CheckDraftAsync(context.Id, context.Name, context.Prefix, draft,
+                nextVersionNumber, activeQuestions, cancellationToken);
+
+            var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(cancellationToken);
+            var hasAccountWithoutFlow = context.ActiveVersion is not null
+                && hasConnectedNumber
+                && await channel.HasAccountWithoutFlowAsync(context.ActiveVersion.Id, cancellationToken);
+
+            var hasContentToPublish = context.ActiveVersion is null
+                || !string.Equals(draftCheck.ContentHash, context.ActiveVersion.ContentHash, StringComparison.Ordinal)
+                || hasAccountWithoutFlow;
+
+            var canPublish = draftCheck.Issues.Count == 0
+                && hasConnectedNumber
+                && context.OpenPublicationId is null
+                && hasContentToPublish;
+
+            return new PublicationCheckResponse(
+                draftCheck.ContentHash,
+                canPublish,
+                nextVersionNumber,
+                hasConnectedNumber,
+                hasAccountWithoutFlow,
+                draftCheck.Issues,
+                draftCheck.Changes);
+        });
+
+    public Task<Result<FormPublicationAcceptedResponse>> CreateAsync(CreateFormPublicationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<FormPublicationAcceptedResponse>(logger, clock, "CreateFormPublication", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+
+            Result<FormPublicationAcceptedResponse> created;
+            try
+            {
+                created = await unitOfWork.ExecuteInTransactionAsync(
+                    ct => CreateCoreAsync(request, ct),
+                    CommitPolicy.OnSuccess,
+                    cancellationToken);
+            }
+            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == FormsUniqueKeys.FormPublicationOpen)
+            {
+                var openId = await reader.FindPublicationCheckContextAsync(request.FormId, cancellationToken) is { OpenPublicationId: { } existing }
+                    ? existing
+                    : Guid.Empty;
+                return FormPublicationErrors.InProgress(openId);
+            }
+
+            if (created.IsSuccess)
+            {
+                LogPublicationAccepted(logger, request.FormId, created.Value.PublicationId);
+            }
+
+            return created;
+        });
+    }
+
+    public Task<Result<FormPublicationResponse>> GetAsync(Guid formId, Guid publicationId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<FormPublicationResponse>(logger, clock, "GetFormPublication", async () =>
+        {
+            if (!await reader.ExistsAsync(formId, cancellationToken)) return FormDefinitionErrors.NotFound;
+            var stored = await reader.FindPublicationAsync(formId, publicationId, cancellationToken);
+            if (stored is null) return FormPublicationErrors.NotFound;
+            return await details.BuildPublicationAsync(stored, cancellationToken);
+        });
+
+    public Task<Result<FormPublicationResponse>> CheckPublicationAsync(Guid formId, Guid publicationId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<FormPublicationResponse>(logger, clock, "RefreshFormPublication", async () =>
+        {
+            if (!await reader.ExistsAsync(formId, cancellationToken)) return FormDefinitionErrors.NotFound;
+            var stored = await reader.FindPublicationAsync(formId, publicationId, cancellationToken);
+            if (stored is null) return FormPublicationErrors.NotFound;
+
+            if (stored.State is FormPublicationState.Published or FormPublicationState.Failed)
+            {
+                return await details.BuildPublicationAsync(stored, cancellationToken);
+            }
+
+            var admitted = await metaCallQuota.AdmitAsync(cancellationToken);
+            if (admitted.IsFailure) return admitted.Error;
+
+            if (stored.State == FormPublicationState.Accepted)
+            {
+                return await details.BuildPublicationAsync(stored, cancellationToken);
+            }
+
+            // Fuera de toda UoW: solo consulta, nunca repite un POST (§6.4).
+            var channelOutcome = await channel.GetPublicationAsync(publicationId, cancellationToken);
+            var applied = await unitOfWork.ExecuteInTransactionAsync(
+                ct => ApplyChannelOutcomeCoreAsync(publicationId, channelOutcome, ct),
+                CommitPolicy.OnSuccess,
+                cancellationToken);
+            if (applied.IsFailure) return applied.Error;
+
+            var refreshed = await reader.FindPublicationAsync(formId, publicationId, cancellationToken)
+                ?? throw new InvalidOperationException("The form publication disappeared after refreshing its state.");
+            return await details.BuildPublicationAsync(refreshed, cancellationToken);
+        });
+
+    public Task<Result<FormPublicationResponse>> ResolveAsync(ResolveFormPublicationRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<FormPublicationResponse>(logger, clock, "ResolveFormPublication", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (currentUser.UserId is not { } userId || userId == Guid.Empty) return AccessErrors.Wrong;
+
+            if (!await reader.ExistsAsync(request.FormId, cancellationToken)) return FormDefinitionErrors.NotFound;
+            var stored = await reader.FindPublicationAsync(request.FormId, request.PublicationId, cancellationToken);
+            if (stored is null) return FormPublicationErrors.NotFound;
+            if (stored.State != FormPublicationState.NeedsReview) return FormPublicationErrors.NotResolvable;
+
+            var published = request.Outcome == FormPublicationResolutionOutcome.Published;
+
+            // Paso 2 (§6.4): fuera de toda UoW, el canal aplica la decisión en sus propios bindings sin tocar Meta.
+            var channelResolved = await channel.ResolvePublicationAsync(request.PublicationId, published, cancellationToken);
+            if (channelResolved.IsFailure) return channelResolved.Error;
+
+            // Paso 3 (§6.4): en su única UoW bajo el bloqueo de la fila de estado, cierra la publicación y activa la versión si salió.
+            var resolved = await unitOfWork.ExecuteInTransactionAsync(
+                ct => ResolveCoreAsync(request.FormId, request.PublicationId, published, userId, ct),
+                CommitPolicy.OnSuccess,
+                cancellationToken);
+            if (resolved.IsFailure) return resolved.Error;
+
+            LogPublicationResolved(logger, request.FormId, request.PublicationId, published);
+            var refreshed = await reader.FindPublicationAsync(request.FormId, request.PublicationId, cancellationToken)
+                ?? throw new InvalidOperationException("The form publication disappeared after resolving it.");
+            return await details.BuildPublicationAsync(refreshed, cancellationToken);
+        });
+    }
+
+    public Task<Result<FormPublicationResponse>> DiscardAsync(Guid formId, Guid publicationId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<FormPublicationResponse>(logger, clock, "DiscardFormPublication", async () =>
+        {
+            if (currentUser.UserId is not { } userId || userId == Guid.Empty) return AccessErrors.Wrong;
+            if (!await reader.ExistsAsync(formId, cancellationToken)) return FormDefinitionErrors.NotFound;
+
+            var discarded = await unitOfWork.ExecuteInTransactionAsync(
+                ct => DiscardCoreAsync(formId, publicationId, userId, ct),
+                CommitPolicy.OnSuccess,
+                cancellationToken);
+            if (discarded.IsFailure) return discarded.Error;
+
+            LogPublicationDiscarded(logger, formId, publicationId);
+            var refreshed = await reader.FindPublicationAsync(formId, publicationId, cancellationToken)
+                ?? throw new InvalidOperationException("The form publication disappeared after discarding it.");
+            return await details.BuildPublicationAsync(refreshed, cancellationToken);
+        });
+
+    public Task<Result<FormPublicationExecution?>> ClaimAsync(Guid publicationId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<FormPublicationExecution?>(logger, clock, "ClaimFormPublication", () =>
+            unitOfWork.ExecuteInTransactionAsync(ct => ClaimCoreAsync(publicationId, ct), CommitPolicy.OnSuccess, cancellationToken));
+
+    public Task<Result> CompleteAsync(Guid publicationId, StructuredPublicationResult outcome, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return OperationLog.RunAsync(logger, clock, "CompleteFormPublication", () =>
+            unitOfWork.ExecuteInTransactionAsync(ct => ApplyChannelOutcomeCoreAsync(publicationId, outcome, ct), CommitPolicy.OnSuccess,
+                cancellationToken));
+    }
+
+    public Task<Result> RecoverAsync(Guid publicationId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "RecoverFormPublication", () =>
+            unitOfWork.ExecuteInTransactionAsync(ct => RecoverCoreAsync(publicationId, ct), CommitPolicy.OnSuccess, cancellationToken));
+
+    private async Task<Result<FormPublicationAcceptedResponse>> CreateCoreAsync(CreateFormPublicationRequest request, CancellationToken ct)
+    {
+        var state = await repository.LockStateAsync(request.FormId, ct);
+        if (state is null) return FormDefinitionErrors.NotFound;
+
+        var definition = await repository.GetDefinitionSnapshotAsync(request.FormId, ct);
+        if (definition is null) return FormDefinitionErrors.NotFound;
+
+        var draft = definition.ReadDraft();
+        await versionCreator.LockDraftCatalogsAsync(draft, ct);
+
+        var currentHash = definition.ComputeContentHash();
+        if (!string.Equals(currentHash, request.ContentHash!.Trim(), StringComparison.Ordinal))
+            return FormPublicationErrors.DraftChanged;
+
+        if (await repository.FindOpenIdAsync(request.FormId, ct) is { } openId)
+            return FormPublicationErrors.InProgress(openId);
+
+        var activeVersion = state.ActiveVersionId is { } activeId
+            ? await repository.GetVersionAsync(request.FormId, activeId, ct)
+            : null;
+        var lastVersionNumber = await repository.GetLastVersionNumberAsync(request.FormId, ct);
+        var nextVersionNumber = lastVersionNumber + 1;
+
+        var draftCheck = await versionCreator.CheckDraftAsync(definition.Id, definition.Name, definition.Prefix, draft,
+            nextVersionNumber, activeVersion?.ReadQuestions(), ct);
+        if (draftCheck.Failure is not null) return draftCheck.Failure;
+
+        if (!channel.IsAvailable || !await channel.HasConnectedNumberAsync(ct))
+            return FormPublicationErrors.ChannelUnavailable;
+
+        if (activeVersion is not null
+            && string.Equals(activeVersion.ContentHash, currentHash, StringComparison.Ordinal)
+            && !await channel.HasAccountWithoutFlowAsync(activeVersion.Id, ct))
+        {
+            return FormPublicationErrors.NothingToPublish;
+        }
+
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var created = await versionCreator.CreateAsync(definition, state, nextVersionNumber, nowUtc, ct);
+        if (created.IsFailure) return created.Error;
+
+        repository.AddVersion(created.Value.Version);
+        repository.Add(created.Value.Publication);
+        repository.AddWork(created.Value.Work);
+
+        return new FormPublicationAcceptedResponse(created.Value.Publication.Id, created.Value.Publication.State);
+    }
+
+    private async Task<Result<FormPublicationExecution?>> ClaimCoreAsync(Guid publicationId, CancellationToken ct)
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var claimed = await ClaimOpenPublicationAsync(publicationId, nowUtc, ct);
+        if (claimed is null) return Result.Success<FormPublicationExecution?>(null);
+
+        var (work, publication) = claimed.Value;
+        if (publication.State == FormPublicationState.NeedsReview)
+        {
+            work.Complete();
+            return Result.Success<FormPublicationExecution?>(null);
+        }
+
+        if (publication.State == FormPublicationState.Accepted)
+        {
+            // Si quien publicó perdió forms.publish antes de tocar Meta, la publicación termina Failed (§6.4).
+            if (currentUser.UserId is not { } actorId || !await permissions.HasPermissionAsync(actorId, Permissions.Forms.Publish, ct))
+            {
+                publication.Fail(null, null, nowUtc);
+                work.Fail();
+                LogPublicationFailedWithoutPermission(logger, publication.DefinitionId, publication.Id);
+                return Result.Success<FormPublicationExecution?>(null);
+            }
+
+            var begun = publication.BeginPreparing();
+            if (begun.IsFailure) return begun.Error;
+        }
+
+        if (publication.State == FormPublicationState.Preparing)
+        {
+            var definition = await repository.GetDefinitionSnapshotAsync(publication.DefinitionId, ct);
+            var version = await repository.GetVersionAsync(publication.DefinitionId, publication.VersionId, ct);
+            if (definition is null || version is null)
+            {
+                publication.Fail(null, null, nowUtc);
+                work.Fail();
+                return Result.Success<FormPublicationExecution?>(null);
+            }
+
+            return Result.Success<FormPublicationExecution?>(
+                new FormPublicationExecution(publication.Id, IsCheckOnly: false, FormVersionCreator.ToStructuredVersion(version, definition.Prefix)));
+        }
+
+        return Result.Success<FormPublicationExecution?>(
+            new FormPublicationExecution(publication.Id, IsCheckOnly: true, Version: null));
+    }
+
+    private async Task<Result> ApplyChannelOutcomeCoreAsync(Guid publicationId, StructuredPublicationResult outcome, CancellationToken ct)
+    {
+        var formId = await repository.FindFormIdByPublicationIdAsync(publicationId, ct);
+        if (formId is null) return FormPublicationErrors.NotFound;
+
+        var state = await repository.LockStateAsync(formId.Value, ct);
+        var publication = await repository.GetByIdAsync(formId.Value, publicationId, ct);
+        var work = await repository.GetWorkForUpdateAsync(publicationId, ct);
+        if (state is null || publication is null) return FormPublicationErrors.NotFound;
+
+        // Si mientras el worker consultaba una persona descartó o resolvió la publicación, se respeta su cierre terminal (§6.4).
+        if (!publication.IsOpen)
+        {
+            if (publication.State == FormPublicationState.Published) work?.Complete();
+            else work?.Fail();
+            return Result.Success();
+        }
+
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        publication.SetFlowName(outcome.FlowName);
+
+        switch (outcome.State)
+        {
+            case StructuredPublicationState.Published:
+                {
+                    var activated = publication.PublishAndActivate(state, nowUtc);
+                    if (activated.IsFailure) return activated;
+                    work?.Complete();
+                    LogPublicationPublished(logger, publication.DefinitionId, publication.Id);
+                    return Result.Success();
+                }
+
+            case StructuredPublicationState.Pending:
+                {
+                    if (publication.State == FormPublicationState.NeedsReview) return Result.Success();
+                    var pending = publication.MarkPublishing();
+                    if (pending.IsFailure) return pending;
+                    work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
+                    return Result.Success();
+                }
+
+            case StructuredPublicationState.Uncertain when outcome.RequiresReview:
+                {
+                    var review = publication.RequireReview(outcome.ErrorCode);
+                    if (review.IsFailure) return review;
+                    work?.Complete();
+                    return Result.Success();
+                }
+
+            case StructuredPublicationState.Uncertain:
+                {
+                    if (publication.State == FormPublicationState.NeedsReview) return Result.Success();
+                    var unconfirmed = publication.MarkUnconfirmed(outcome.ErrorCode);
+                    if (unconfirmed.IsFailure) return unconfirmed;
+                    work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
+                    return Result.Success();
+                }
+
+            default:
+                {
+                    var issuesJson = FormDetailBuilder.SerializeIssues(outcome.Issues);
+                    var failed = publication.Fail(outcome.ErrorCode, issuesJson, nowUtc);
+                    if (failed.IsFailure) return failed;
+                    work?.Fail();
+                    LogPublicationFailed(logger, publication.DefinitionId, publication.Id, outcome.ErrorCode ?? "none");
+                    return Result.Success();
+                }
+        }
+    }
+
+    private async Task<Result> ResolveCoreAsync(Guid formId, Guid publicationId, bool published, Guid userId, CancellationToken ct)
+    {
+        var state = await repository.LockStateAsync(formId, ct);
+        if (state is null) return FormDefinitionErrors.NotFound;
+
+        var publication = await repository.GetByIdAsync(formId, publicationId, ct);
+        if (publication is null) return FormPublicationErrors.NotFound;
+
+        var work = await repository.GetWorkForUpdateAsync(publicationId, ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var resolved = publication.Resolve(published, state, userId, nowUtc);
+        if (resolved.IsFailure) return resolved;
+
+        if (published) work?.Complete();
+        else work?.Fail();
+        return Result.Success();
+    }
+
+    private async Task<Result> DiscardCoreAsync(Guid formId, Guid publicationId, Guid userId, CancellationToken ct)
+    {
+        var state = await repository.LockStateAsync(formId, ct);
+        if (state is null) return FormDefinitionErrors.NotFound;
+
+        var publication = await repository.GetByIdAsync(formId, publicationId, ct);
+        if (publication is null) return FormPublicationErrors.NotFound;
+
+        var work = await repository.GetWorkForUpdateAsync(publicationId, ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var discarded = publication.Discard(userId, nowUtc);
+        if (discarded.IsFailure) return discarded;
+
+        work?.Fail();
+        return Result.Success();
+    }
+
+    private async Task<Result> RecoverCoreAsync(Guid publicationId, CancellationToken ct)
+    {
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var claimed = await ClaimOpenPublicationAsync(publicationId, nowUtc, ct);
+        if (claimed is null) return Result.Success();
+
+        var (work, publication) = claimed.Value;
+        if (publication.State == FormPublicationState.Accepted)
+        {
+            publication.Fail(null, null, nowUtc);
+            work.Fail();
+            LogPublicationFailedWithoutPermission(logger, publication.DefinitionId, publication.Id);
+            return Result.Success();
+        }
+
+        if (publication.State != FormPublicationState.NeedsReview)
+        {
+            var review = publication.RequireReview(publication.ErrorCode);
+            if (review.IsFailure) return review;
+        }
+
+        work.Complete();
+        return Result.Success();
+    }
+
+    private async Task<(FormPublicationWork Work, FormPublication Publication)?> ClaimOpenPublicationAsync(Guid publicationId,
+        DateTime nowUtc, CancellationToken ct)
+    {
+        var work = await repository.ClaimWorkAsync(publicationId, nowUtc, ct);
+        if (work is null) return null;
+
+        var formId = await repository.FindFormIdByPublicationIdAsync(publicationId, ct);
+        if (formId is null)
+        {
+            work.Fail();
+            return null;
+        }
+
+        var state = await repository.LockStateAsync(formId.Value, ct);
+        var publication = await repository.GetByIdAsync(formId.Value, publicationId, ct);
+        if (state is null || publication is null)
+        {
+            work.Fail();
+            return null;
+        }
+
+        if (!publication.IsOpen)
+        {
+            if (publication.State == FormPublicationState.Published) work.Complete();
+            else work.Fail();
+            return null;
+        }
+
+        return (work, publication);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Form {FormId} publication {PublicationId} accepted.")]
+    private static partial void LogPublicationAccepted(ILogger logger, Guid formId, Guid publicationId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Form {FormId} publication {PublicationId} published.")]
+    private static partial void LogPublicationPublished(ILogger logger, Guid formId, Guid publicationId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Form {FormId} publication {PublicationId} failed: {ErrorCode}.")]
+    private static partial void LogPublicationFailed(ILogger logger, Guid formId, Guid publicationId, string errorCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Form {FormId} publication {PublicationId} failed because publisher lost permission before touching channel.")]
+    private static partial void LogPublicationFailedWithoutPermission(ILogger logger, Guid formId, Guid publicationId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Form {FormId} publication {PublicationId} resolved manually (published: {Published}).")]
+    private static partial void LogPublicationResolved(ILogger logger, Guid formId, Guid publicationId, bool published);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Form {FormId} publication {PublicationId} discarded.")]
+    private static partial void LogPublicationDiscarded(ILogger logger, Guid formId, Guid publicationId);
+}

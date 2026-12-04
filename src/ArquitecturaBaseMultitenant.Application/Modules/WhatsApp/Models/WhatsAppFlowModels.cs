@@ -1,0 +1,117 @@
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+
+/// <summary>Qué elemento del formulario ocupa cada posición de <c>Form.children</c>, para mapear punteros de error de Meta (§14).</summary>
+public enum WhatsAppFlowChildKind
+{
+    Question,
+    Title,
+    Footer,
+}
+
+public sealed record WhatsAppFlowChildTarget(WhatsAppFlowChildKind Kind, int Index, Guid? FieldId, Guid? TitleId);
+
+/// <summary>Mapa sellado por pregunta en <c>WhatsAppFlowBindings.FieldMap</c> para decodificar respuestas en E14 B9 (§3 y §14).</summary>
+public sealed record WhatsAppFlowFieldEntry(
+    string Key,
+    Guid FieldId,
+    StructuredQuestionType Type,
+    bool Required,
+    int? MaxLength,
+    int? Decimals,
+    int? MinSelections,
+    int? MaxSelections,
+    Guid? CatalogId,
+    IReadOnlyDictionary<string, string>? Options,
+    bool HasCustomHelp = false);
+
+/// <summary>Mapa sellado completo de un Flow publicado.</summary>
+public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields);
+
+/// <summary>Flow JSON estático armado para una versión sellada junto con su hash SHA-256, su mapa de campos y sus punteros (§14).</summary>
+public sealed record WhatsAppBuiltFlow(
+    string Profile,
+    string FlowJson,
+    byte[] FlowJsonUtf8,
+    string FlowJsonHash,
+    string FieldMapJson,
+    IReadOnlyList<WhatsAppFlowChildTarget> ChildTargets)
+{
+    public override string ToString() => nameof(WhatsAppBuiltFlow);
+}
+
+/// <summary>Opción dinámica en tiempo de envío o vista previa (<c>{id, title, description?}</c>, §6b y §14).</summary>
+public sealed record WhatsAppFlowRuntimeOption(string Id, string Title, string? Description = null)
+{
+    public override string ToString() => nameof(WhatsAppFlowRuntimeOption);
+}
+
+/// <summary>Estado de una llamada HTTP hacia la Graph API de Flows (§14): definitivo, incierto o exitoso.</summary>
+public enum WhatsAppFlowHttpOutcome
+{
+    Success,
+    Uncertain,
+    ValidationFailed,
+    DefinitiveFailure,
+}
+
+public sealed record WhatsAppFlowAccountCheckResult(WhatsAppFlowHttpOutcome Outcome, string? ErrorCode = null);
+
+public sealed record WhatsAppFlowCreateResult(WhatsAppFlowHttpOutcome Outcome, string? MetaFlowId = null, string? ErrorCode = null);
+
+public sealed record WhatsAppFlowUploadResult(
+    WhatsAppFlowHttpOutcome Outcome,
+    IReadOnlyList<string> ValidationPointers,
+    string? ErrorCode = null);
+
+public sealed record WhatsAppFlowPublishResult(
+    WhatsAppFlowHttpOutcome Outcome,
+    IReadOnlyList<string> ValidationPointers,
+    string? ErrorCode = null);
+
+public enum WhatsAppFlowRemoteStatus
+{
+    Published,
+    Draft,
+    Pending,
+    Mismatch,
+}
+
+public sealed record WhatsAppFlowVerifyResult(
+    WhatsAppFlowHttpOutcome Outcome,
+    WhatsAppFlowRemoteStatus? RemoteStatus = null,
+    string? AssetSha256 = null,
+    IReadOnlyList<string>? ValidationPointers = null,
+    string? ErrorCode = null);
+
+public sealed record WhatsAppFlowPreviewResult(
+    WhatsAppFlowHttpOutcome Outcome,
+    string? PreviewUrl = null,
+    DateTime? ExpiresAtUtc = null,
+    string? ErrorCode = null)
+{
+    public override string ToString() => nameof(WhatsAppFlowPreviewResult);
+}
+
+public sealed record WhatsAppFlowBindingRow(
+    Guid Id,
+    Guid PublicationId,
+    Guid VersionId,
+    string WabaId,
+    string? MetaFlowId,
+    string FlowName,
+    WhatsAppFlowPublicationStep Step,
+    WhatsAppFlowBindingState State,
+    string Profile,
+    string FlowJsonHash,
+    string FieldMap,
+    string? ErrorCode);
+
+public sealed record WhatsAppFlowStepCompletion(
+    WhatsAppFlowPublicationStep Step,
+    WhatsAppFlowBindingState NextState,
+    WhatsAppFlowPublicationStep? NextStep = null,
+    string? MetaFlowId = null,
+    string? ErrorCode = null);

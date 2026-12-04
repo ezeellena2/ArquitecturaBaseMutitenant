@@ -58,7 +58,8 @@ public sealed record StructuredSampleOption(string Text, string? Detail = null)
 public sealed record StructuredPreviewRequest(
     Guid VersionId,
     string Culture,
-    IReadOnlyDictionary<Guid, IReadOnlyList<StructuredSampleOption>> Samples)
+    IReadOnlyDictionary<Guid, IReadOnlyList<StructuredSampleOption>> Samples,
+    StructuredFormVersion? Version = null)
 {
     public override string ToString() => nameof(StructuredPreviewRequest);
 }

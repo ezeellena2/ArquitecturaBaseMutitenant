@@ -13,19 +13,24 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppModuleLimitContributor(IWhatsAppSettingsReader settings) : IModuleLimitContributor
 {
     internal const string ChatRetentionDaysKey = "whatsapp.chatRetentionDays";
+    internal const string FlowSessionHoursKey = "whatsapp.flowSessionHours";
 
     public IReadOnlyList<ModuleLimitDefinition> Limits { get; } =
     [
         new(ChatRetentionDaysKey, ModuleLimitKind.Count, WhatsAppSettingsLimits.DefaultChatRetentionDays,
             WhatsAppSettingsLimits.MinChatRetentionDays),
+        new(FlowSessionHoursKey, ModuleLimitKind.Count, WhatsAppSettingsLimits.DefaultFlowSessionHours,
+            WhatsAppSettingsLimits.MinFlowSessionHours),
     ];
 
     public async Task<ModuleLimitValue> ReadPlatformMaximumAsync(string key, CancellationToken cancellationToken)
     {
-        if (key != ChatRetentionDaysKey)
+        if (key != ChatRetentionDaysKey && key != FlowSessionHoursKey)
             throw new ArgumentException($"Module limit key '{key}' is not declared by WhatsApp.", nameof(key));
         var platform = await settings.FindPlatformAsync(cancellationToken);
-        return new ModuleLimitValue(
-            platform?.MaxOrganizationChatRetentionDays ?? WhatsAppSettingsLimits.DefaultMaxOrganizationChatRetentionDays, null);
+        return key == FlowSessionHoursKey
+            ? new ModuleLimitValue(platform?.MaxFlowSessionHours ?? WhatsAppSettingsLimits.DefaultMaxFlowSessionHours, null)
+            : new ModuleLimitValue(
+                platform?.MaxOrganizationChatRetentionDays ?? WhatsAppSettingsLimits.DefaultMaxOrganizationChatRetentionDays, null);
     }
 }

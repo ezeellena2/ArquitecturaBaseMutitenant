@@ -156,6 +156,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("WhatsApp:ProcessInboundInBackground", "false");
         // Los hosts auxiliares de preparación no ejecutan turnos de otro host con configuración/proveedor propios.
         builder.UseSetting("Assistant:TurnWorkerEnabled", "false");
+        builder.UseSetting("Forms:PublicationWorkerEnabled", "false");
         builder.UseSetting("Authentication:Google:ClientId", string.Empty);
         builder.UseSetting("Authentication:Google:ClientSecret", string.Empty);
         // Como Development: cada registro se construye al arrancar, así una dependencia sin registrar rompe la suite

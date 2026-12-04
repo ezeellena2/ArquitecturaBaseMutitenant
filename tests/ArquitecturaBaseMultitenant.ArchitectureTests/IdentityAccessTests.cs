@@ -63,6 +63,7 @@ public sealed partial class IdentityAccessTests
     [InlineData("ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/Platform/Fake.cs", false)]
     [InlineData("ArquitecturaBaseMultitenant.Infrastructure/Persistence/Seed/DatabaseSeeder.cs", false)]
     [InlineData("ArquitecturaBaseMultitenant.Infrastructure/Persistence/Seed/PlatformSeeder.cs", true)]
+    [InlineData("ArquitecturaBaseMultitenant.Infrastructure/Identity/AccountCultureReader.cs", true)]
     public void Identity_boundary_detector_rejects_unlisted_paths(string path, bool allowed) =>
         Assert.Equal(allowed, IsAllowed(path));
 

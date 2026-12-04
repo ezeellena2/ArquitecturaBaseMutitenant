@@ -21,41 +21,7 @@ public sealed class FormsContractExamplesCoverageTests
     /// Lo que ninguna corrida puede dar todavía, con su motivo: un código en todas sus rutas, o una sola respuesta con la forma
     /// «MÉTODO ruta status código». La tarea que lo produce graba su ejemplo y lo saca de acá.
     /// </summary>
-    private static readonly Dictionary<string, string> NotReachableYet = new(StringComparer.Ordinal)
-    {
-        ["POST /api/organization/forms/{id}/publication-checks 404 Forms.Definition.NotFound"] = "E14 B5: comprobar publicación responde 501 en K1",
-        ["POST /api/organization/forms/{id}/publications 404 Forms.Definition.NotFound"] = "E14 B5: iniciar publicación responde 501 en K1",
-        ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.QuestionInvalid"] = "E14 B5: iniciar publicación responde 501 en K1",
-        ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.CatalogUnavailable"] = "E14 B5: iniciar publicación responde 501 en K1",
-        ["GET /api/organization/forms/{id}/publications/{publicationId} 404 Forms.Definition.NotFound"] = "E14 B5: leer publicación responde 501 en K1",
-        ["POST /api/organization/forms/{id}/publications/{publicationId}/check 404 Forms.Definition.NotFound"] = "E14 B5: consultar publicación responde 501 en K1",
-        ["POST /api/organization/forms/{id}/publications/{publicationId}/resolution 404 Forms.Definition.NotFound"] = "E14 B5: resolver publicación responde 501 en K1",
-        ["POST /api/organization/forms/{id}/publications/{publicationId}/discard 404 Forms.Definition.NotFound"] = "E14 B5: descartar publicación responde 501 en K1",
-        ["GET /api/organization/forms/{id}/versions/{versionId}/preview 404 Forms.Definition.NotFound"] = "E14 B7: vista oficial responde 501 en K1",
-        ["Forms.Draft.CatalogTooLarge"] = "E14 B4/B5: catálogo que pasa el tope de WhatsApp",
-        ["Forms.Draft.CatalogPresentationInvalid"] = "E14 B4/B5: opción de catálogo que no entra",
-        ["POST /api/organization/forms/{id}/publication-checks 200"] = "E14 B5: comprobar publicación (501 en K1)",
-        ["POST /api/organization/forms/{id}/publications 202"] = "E14 B5: iniciar publicación (501 en K1)",
-        ["POST /api/organization/forms/{id}/publications 400 Validation.Failed"] = "E14 B5: validación al iniciar publicación (501 en K1)",
-        ["GET /api/organization/forms/{id}/publications/{publicationId} 200"] = "E14 B5: leer publicación (501 en K1)",
-        ["POST /api/organization/forms/{id}/publications/{publicationId}/check 200"] = "E14 B5: consultar publicación (501 en K1)",
-        ["POST /api/organization/forms/{id}/publications/{publicationId}/resolution 200"] = "E14 B5: resolver publicación (501 en K1)",
-        ["POST /api/organization/forms/{id}/publications/{publicationId}/resolution 400 Validation.Failed"] = "E14 B5: validación al resolver publicación (501 en K1)",
-        ["POST /api/organization/forms/{id}/publications/{publicationId}/discard 200"] = "E14 B5: descartar publicación (501 en K1)",
-        ["Forms.Publication.DraftChanged"] = "E14 B5: borrador cambiado después de comprobar",
-        ["Forms.Publication.InProgress"] = "E14 B5: publicación en curso",
-        ["Forms.Publication.NothingToPublish"] = "E14 B5: sin cambios para publicar",
-        ["Forms.Publication.Incomplete"] = "E14 B5: datos obligatorios faltantes al publicar",
-        ["Forms.Publication.ChannelIssues"] = "E14 B5/B6: problemas del canal al publicar",
-        ["Forms.Publication.ChannelUnavailable"] = "E14 B5: sin número conectado",
-        ["Forms.Publication.NotFound"] = "E14 B5: publicación inexistente",
-        ["Forms.Publication.NotResolvable"] = "E14 B5: resolver fuera de NeedsReview",
-        ["Forms.Publication.NotDiscardable"] = "E14 B5: descartar fuera de Unconfirmed",
-        ["Forms.Meta.TooManyCalls"] = "E14 B5/B7: tope de consultas a Meta por organización",
-        ["GET /api/organization/forms/{id}/versions/{versionId}/preview 200"] = "E14 B7: vista oficial (501 en K1)",
-        ["Forms.Preview.NotAvailable"] = "E14 B7: versión sin vista oficial",
-        ["WhatsApp.Flow.PreviewUnavailable"] = "E14 B7: Meta no contestó la vista oficial",
-    };
+    private static readonly Dictionary<string, string> NotReachableYet = new(StringComparer.Ordinal);
 
     [Fact]
     public void Every_forms_response_and_business_error_has_an_example_of_a_real_run()
@@ -189,7 +155,8 @@ public sealed class FormsContractExamplesCoverageTests
     }
 
     private static bool IsBusiness(string code) =>
-        code.StartsWith("Forms.", StringComparison.Ordinal) || code is "General.ConcurrencyConflict" or "Validation.Failed";
+        code.StartsWith("Forms.", StringComparison.Ordinal)
+        || code is "General.ConcurrencyConflict" or "Validation.Failed" or "WhatsApp.Flow.PreviewUnavailable";
 
     private static string Key(string method, string path, int status, string? code) =>
         $"{method} {path} {status}" + (code is null ? "" : " " + code);

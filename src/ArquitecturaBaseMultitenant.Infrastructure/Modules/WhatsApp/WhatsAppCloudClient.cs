@@ -249,11 +249,13 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
                 return new { messaging_product = "whatsapp", recipient_type = "individual", to, type = "text", text = new { body = message.Body } };
             var interactive = new System.Text.Json.Nodes.JsonObject
             {
-                ["type"] = message.LinkUrl is not null ? "cta_url" : message.ListRows is not null ? "list" : "button",
+                ["type"] = message.Flow is not null ? "flow" : message.LinkUrl is not null ? "cta_url" : message.ListRows is not null ? "list" : "button",
                 ["body"] = new System.Text.Json.Nodes.JsonObject { ["text"] = message.Body },
             };
             if (message.Footer is not null) interactive["footer"] = new System.Text.Json.Nodes.JsonObject { ["text"] = message.Footer };
-            interactive["action"] = message.LinkUrl is not null
+            interactive["action"] = message.Flow is { } flow
+                ? BuildFlowAction(flow)
+                : message.LinkUrl is not null
                 ? new System.Text.Json.Nodes.JsonObject
                 {
                     ["name"] = "cta_url",
@@ -283,7 +285,7 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         if (message.BodyParameters.Count > 0)
             components.Add(new { type = "body", parameters = message.BodyParameters.Select(value => new { type = "text", text = value }).ToArray() });
         if (message.ButtonParameter is not null)
-            components.Add(new { type = "button", sub_type = "url", index = "0", parameters = new[] { new { type = "text", text = message.ButtonParameter } } });
+            components.Add(new { type = "button", sub_type = "url", index = "0", parameters = new[] { new { type = "text", text = value(message.ButtonParameter) } } });
         // «No recibir más» de una Marketing: la respuesta trae este identificador y no el texto del botón.
         if (message.QuickReplyPayload is not null)
             components.Add(new { type = "button", sub_type = "quick_reply", index = "0", parameters = new[] { new { type = "payload", payload = message.QuickReplyPayload } } });
@@ -294,6 +296,46 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
             to,
             type = "template",
             template = new { name = message.TemplateName, language = new { code = message.Language }, components }
+        };
+
+        static string value(string v) => v;
+    }
+
+    private static System.Text.Json.Nodes.JsonObject BuildFlowAction(WhatsAppOutboundFlow flow)
+    {
+        var parameters = new System.Text.Json.Nodes.JsonObject
+        {
+            ["flow_message_version"] = "3",
+        };
+        if (!string.IsNullOrWhiteSpace(flow.FlowId))
+        {
+            parameters["flow_id"] = flow.FlowId;
+        }
+        else
+        {
+            parameters["flow_name"] = flow.FlowName;
+        }
+
+        parameters["flow_token"] = flow.FlowToken;
+        parameters["flow_cta"] = flow.FlowCta;
+        parameters["flow_action"] = "navigate";
+
+        var actionPayload = new System.Text.Json.Nodes.JsonObject
+        {
+            ["screen"] = flow.Screen,
+        };
+        // T14: un mensaje sin datos no lleva data (prefill_FORM:{} rompe la apertura en Android).
+        if (!string.IsNullOrWhiteSpace(flow.DataJson)
+            && System.Text.Json.Nodes.JsonNode.Parse(flow.DataJson) is System.Text.Json.Nodes.JsonObject { Count: > 0 } dataNode)
+        {
+            actionPayload["data"] = dataNode;
+        }
+
+        parameters["flow_action_payload"] = actionPayload;
+        return new System.Text.Json.Nodes.JsonObject
+        {
+            ["name"] = "flow",
+            ["parameters"] = parameters,
         };
     }
 }

@@ -23,6 +23,8 @@ internal sealed partial class FormDefinitionService(
     FormPrefixResolver prefixResolver,
     FormDraftEditor draftEditor,
     FormDetailBuilder details,
+    FormPreviewBuilder previewBuilder,
+    IFormMetaCallQuotaService metaCallQuota,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -107,6 +109,18 @@ internal sealed partial class FormDefinitionService(
                 FormDraftEditor.ToTitleResponses(draft.Titles));
         });
     }
+
+    public Task<Result<FormPreviewLinkResponse>> GetPreviewAsync(Guid formId, Guid versionId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<FormPreviewLinkResponse>(logger, clock, "GetFormPreview", async () =>
+        {
+            var version = await previewBuilder.LoadPublishedVersionAsync(formId, versionId, cancellationToken);
+            if (version.IsFailure) return version.Error;
+
+            var admitted = await metaCallQuota.AdmitAsync(cancellationToken);
+            if (admitted.IsFailure) return admitted.Error;
+
+            return await previewBuilder.RequestPreviewAsync(version.Value, cancellationToken);
+        });
 
     private async Task<Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)>> CreateCoreAsync(
         CreateFormRequest request, CancellationToken ct)

@@ -197,8 +197,30 @@ public sealed record WhatsAppFormOfferProblemResponse(Guid? FieldId, string? Lab
 /// <summary>La sesión y el mensaje creados al encolar el envío de un formulario por WhatsApp (E14, §5).</summary>
 public sealed record SendWhatsAppFormResponse(Guid SessionId, Guid MessageId);
 
+/// <summary>Los formularios publicados disponibles para mandar desde la conversación (E14, §5 y B8).</summary>
+public sealed record WhatsAppSendableFormListRequest : PagedRequest;
+
 /// <summary>Mandar un formulario desde una conversación; <see cref="Text"/> en <c>null</c> usa el mensaje por defecto en el idioma del destinatario (T10).</summary>
 public sealed record SendWhatsAppFormRequest(Guid? DefinitionId, Guid? VersionId, string? Text)
 {
     public override string ToString() => nameof(SendWhatsAppFormRequest);
+}
+
+/// <summary>Oferta sellada de una pregunta «De un catálogo» guardada cifrada en <c>WhatsAppFlowSession.ProtectedOffer</c> (E14, §3 y T19).</summary>
+internal sealed record WhatsAppStoredFieldOffer(Guid FieldId, IReadOnlyList<WhatsAppStoredOfferedOption> Options)
+{
+    public override string ToString() => nameof(WhatsAppStoredFieldOffer);
+}
+
+/// <summary>Una opción dinámica numerada <c>o1..oN</c> dentro de la oferta sellada de la sesión (E14, §3, T18 y T19).</summary>
+internal sealed record WhatsAppStoredOfferedOption(
+    string LocalId,
+    Guid CatalogId,
+    Guid ItemId,
+    string Text,
+    string? Detail = null,
+    string? Code = null,
+    string? Value = null)
+{
+    public override string ToString() => nameof(WhatsAppStoredOfferedOption);
 }
