@@ -60,7 +60,7 @@ internal sealed partial class FormDefinitionService(
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (FormDraftEditor.CheckBeforeCreate(request) is { } invalidDraft) return invalidDraft;
 
-            Result<FormDefinition> saved;
+            Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)> saved;
             try
             {
                 saved = await unitOfWork.ExecuteInTransactionAsync(ct => CreateCoreAsync(request, ct), CommitPolicy.OnSuccess,
@@ -72,13 +72,11 @@ internal sealed partial class FormDefinitionService(
             }
 
             if (saved.IsFailure) return saved.Error;
-            var definition = saved.Value;
+            var (definition, context) = saved.Value;
             LogFormCreated(logger, definition.Id);
 
-            // La versión es la que trajo el INSERT, nunca la de una relectura (concurrencia.md).
-            var stored = await reader.FindAsync(definition.Id, cancellationToken)
-                ?? throw new InvalidOperationException("The form definition that was just created can't be read.");
-            return await details.BuildAsync(stored with { Version = definition.Version }, cancellationToken);
+            // La versión y el detalle salen de la entidad insertada y del contexto leído adentro de la transacción (concurrencia.md, idempotencia.md).
+            return FormDetailBuilder.BuildCreated(definition, context, clock.GetUtcNow().UtcDateTime);
         });
     }
 
@@ -124,7 +122,8 @@ internal sealed partial class FormDefinitionService(
             return await previewBuilder.RequestPreviewAsync(version.Value, cancellationToken);
         });
 
-    private async Task<Result<FormDefinition>> CreateCoreAsync(CreateFormRequest request, CancellationToken ct)
+    private async Task<Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)>> CreateCoreAsync(
+        CreateFormRequest request, CancellationToken ct)
     {
         await draftEditor.LockCatalogsAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
@@ -132,7 +131,10 @@ internal sealed partial class FormDefinitionService(
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
         var prefix = await prefixResolver.ResolveForCreateAsync(request.Name, request.Prefix, ct);
         if (prefix.IsFailure) return prefix.Error;
-        return draftEditor.Create(request, prefix.Value);
+        var created = draftEditor.Create(request, prefix.Value);
+        if (created.IsFailure) return created.Error;
+        var context = await details.PrepareCreatedContextAsync(ct);
+        return (created.Value, context);
     }
 
     private async Task<Result<(FormDefinition Definition, FormDraft Draft)>> UpdateDraftCoreAsync(
