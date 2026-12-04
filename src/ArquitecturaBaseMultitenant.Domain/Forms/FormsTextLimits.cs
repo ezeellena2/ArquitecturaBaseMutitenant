@@ -46,4 +46,6 @@ public static class FormsTextLimits
     public const int RecordTextValue = 10_000;
     /// <summary>El valor canónico sellado de una opción de catálogo tipado en una respuesta (E14, §3).</summary>
     public const int ChoiceValue = 60;
+    /// <summary>La búsqueda en textos largos o adentro de una faceta de respuestas (E15, §Contrato).</summary>
+    public const int RecordSearch = 100;
 }

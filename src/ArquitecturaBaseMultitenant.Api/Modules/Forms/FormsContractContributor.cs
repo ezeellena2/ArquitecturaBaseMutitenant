@@ -50,6 +50,29 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("FormQuestionHttpInput", "options", FormLimits.MaxQuestionOptions),
         ("PublicationCheckResponse", "issues", FormLimits.MaxPublicationIssues), ("PublicationCheckResponse", "changes", FormLimits.MaxPublicationChanges),
         ("FormPublicationResponse", "issues", FormLimits.MaxPublicationIssues),
+        ("FormRecordFiltersHttpRequest", "companies", FormLimits.MaxRecordFilterValues),
+        ("FormRecordFiltersHttpRequest", "respondents", FormLimits.MaxRecordFilterValues),
+        ("FormRecordFiltersHttpRequest", "versions", FormLimits.MaxRecordFilterValues),
+        ("FormRecordFiltersHttpRequest", "conditions", FormLimits.MaxRecordFilterConditions),
+        ("FormRecordConditionHttpInput", "values", FormLimits.MaxRecordFilterValues),
+        ("FormRecordFacetsHttpRequest", "dimensions", FormLimits.MaxFacetDimensions),
+        ("ExportFormRecordsHttpRequest", "visibleKeys", FormLimits.MaxVisibleColumnKeys),
+        ("UpdateFormDashboardSettingsHttpRequest", "hiddenCards", FormLimits.MaxDashboardSettingKeys),
+        ("FormRecordValueResponseFormRecordChoicesValueResponse", "choices", FormLimits.MaxMultiChoiceOptions),
+        ("FormRecordChoicesValueResponse", "choices", FormLimits.MaxMultiChoiceOptions),
+        ("FormRecordChoiceResponse", "fields", FormCatalogLimits.MaxFields),
+        ("FormRecordFacetsResponse", "dimensions", FormLimits.MaxFacetDimensions),
+        ("FormRecordFacetDimensionResponse", "options", FormLimits.MaxFacetPreviewOptions),
+        ("FormRecordDetailResponse", "questions", FormLimits.MaxQuestions),
+        ("FormRecordDetailResponse", "titles", FormLimits.MaxSectionTitles),
+        ("FormRecordVersionQuestionResponse", "catalogFields", FormCatalogLimits.MaxStoredFields),
+        ("FormDashboardResponse", "buckets", FormLimits.MaxDashboardBuckets),
+        ("FormDashboardResponse", "numbers", FormLimits.MaxQuestions),
+        ("FormDashboardNumberCardResponse", "buckets", FormLimits.MaxDashboardBuckets),
+        ("FormDashboardResponse", "choices", FormLimits.MaxQuestions),
+        ("FormDashboardChoiceCardResponse", "options", FormLimits.MaxDashboardBreakdownRows),
+        ("FormDashboardResponse", "respondents", FormLimits.MaxDashboardBreakdownRows),
+        ("FormDashboardSettingsResponse", "hiddenCards", FormLimits.MaxDashboardSettingKeys),
     ];
 
     // Los topes de una opción y del borrador de un formulario (269): la pantalla los lee del contrato.
@@ -61,6 +84,8 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("CreateFormHttpRequest", "name", FormsTextLimits.FormName), ("CreateFormHttpRequest", "prefix", FormsTextLimits.FormPrefix),
         ("UpdateFormDraftHttpRequest", "name", FormsTextLimits.FormName), ("UpdateFormDraftHttpRequest", "prefix", FormsTextLimits.FormPrefix),
         ("FormSectionTitleHttpInput", "text", FormsTextLimits.SectionTitle),
+        ("FormRecordFiltersHttpRequest", "search", FormsTextLimits.RecordSearch),
+        ("FormRecordFacetOptionsHttpRequest", "search", FormsTextLimits.RecordSearch),
     ];
 
     /// <summary>La clave de un campo: nace del nombre, en minúsculas y sin acentos (E13).</summary>
@@ -123,7 +148,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
                 };
                 DescribeFormsProblemProperties(document, problem.Properties);
             }
-            DescribeFormSchemas(schemas);
+            DescribeFormSchemas(document, schemas);
         }
 
         DescribeFormsOperations(document);

@@ -29,3 +29,26 @@ public enum FormPublicationResolutionOutcome
     Published,
     NotPublished,
 }
+
+/// <summary>Rango relativo de fecha de recepción de respuestas, resuelto en la zona horaria de quien consulta (E15, precisión 8).</summary>
+public enum FormRecordReceivedPreset
+{
+    Today,
+    Last7Days,
+    ThisMonth,
+}
+
+/// <summary>Qué columnas incluye la exportación de respuestas a Excel (E15).</summary>
+public enum FormRecordExportColumns
+{
+    All,
+    Visible,
+}
+
+/// <summary>Agrupación temporal de las tarjetas del tablero de respuestas (E15).</summary>
+public enum FormDashboardPeriod
+{
+    Day,
+    Week,
+    Month,
+}

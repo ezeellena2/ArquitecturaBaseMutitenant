@@ -96,6 +96,8 @@
   <data name="PermissionDescription.formrecords.create" xml:space="preserve"><value>Fill in forms on WhatsApp.</value></data>
   <data name="Permission.formrecords.read" xml:space="preserve"><value>View responses</value></data>
   <data name="PermissionDescription.formrecords.read" xml:space="preserve"><value>View responses and their values.</value></data>
+  <data name="Permission.formrecords.export" xml:space="preserve"><value>Export responses</value></data>
+  <data name="PermissionDescription.formrecords.export" xml:space="preserve"><value>Download the responses to Excel, with the filters applied.</value></data>
   <data name="Area.formcatalogs" xml:space="preserve"><value>Catalogs</value></data>
   <data name="Permission.formcatalogs.read" xml:space="preserve"><value>View catalogs</value></data>
   <data name="PermissionDescription.formcatalogs.read" xml:space="preserve"><value>View catalogs and their options.</value></data>

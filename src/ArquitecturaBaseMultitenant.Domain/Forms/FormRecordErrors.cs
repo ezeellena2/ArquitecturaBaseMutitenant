@@ -2,9 +2,12 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
-/// <summary>Errores al capturar una respuesta de un formulario (E14, §4); los textos están en FormsTexts.</summary>
+/// <summary>Errores al capturar o consultar una respuesta de un formulario (E14 y E15); los textos están en FormsTexts.</summary>
 public static class FormRecordErrors
 {
+    public const string NotFoundCode = "Forms.Record.NotFound";
+    public static readonly Error NotFound = Error.NotFound(NotFoundCode, "We couldn't find that response.");
+
     public const string InvalidResponseCode = "Forms.Record.InvalidResponse";
     public static readonly Error InvalidResponse = Error.Validation(InvalidResponseCode, "The response doesn't match.");
 

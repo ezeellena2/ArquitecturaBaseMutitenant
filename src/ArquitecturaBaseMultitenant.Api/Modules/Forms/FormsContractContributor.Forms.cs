@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -21,10 +22,39 @@ internal sealed partial class FormsContractContributor
         "/api/organization/whatsapp/internal/conversations/{id}/forms",
     ];
 
-    private static void DescribeFormSchemas(IDictionary<string, IOpenApiSchema> schemas)
+    private static void DescribeFormSchemas(OpenApiDocument document, IDictionary<string, IOpenApiSchema> schemas)
     {
         if (Property(schemas, "CreateFormHttpRequest", "prefix") is { } createPrefix) createPrefix.Pattern = PrefixPattern;
         if (Property(schemas, "UpdateFormDraftHttpRequest", "prefix") is { } updatePrefix) updatePrefix.Pattern = PrefixPattern;
+        if (schemas.TryGetValue("FormRecordChoiceFieldResponse", out var choiceField) && choiceField is OpenApiSchema choiceFieldSchema
+            && choiceFieldSchema.Properties is not null)
+        {
+            choiceFieldSchema.Properties["value"] = new OpenApiSchema { Type = JsonSchemaType.String | JsonSchemaType.Boolean };
+        }
+        foreach (var holder in new[] { "FormRecordRowResponse", "FormRecordDetailResponse" })
+        {
+            if (Property(schemas, holder, "values") is { } values)
+            {
+                values.AdditionalProperties = new OpenApiSchema
+                {
+                    OneOf =
+                    [
+                        new OpenApiSchema { Type = JsonSchemaType.Null },
+                        new OpenApiSchemaReference("FormRecordValueResponse", document),
+                    ],
+                };
+            }
+        }
+        if (Property(schemas, "FormRecordDetailResponse", "conversationInbox") is { } conversationInbox)
+            conversationInbox.Enum = [JsonValue.Create("customers")!, JsonValue.Create("internal")!, null!];
+        if (Property(schemas, "UpdateFormDashboardSettingsHttpRequest", "countBy") is { } requestCountBy)
+            requestCountBy.MaxProperties = FormLimits.MaxDashboardSettingKeys;
+        if (Property(schemas, "FormDashboardSettingsResponse", "countBy") is { } responseCountBy)
+            responseCountBy.MaxProperties = FormLimits.MaxDashboardSettingKeys;
+        if (Property(schemas, "SearchFormRecordsHttpRequest", "pageSize") is { } searchPageSize)
+            searchPageSize.Enum = [.. PagedRequest.AllowedPageSizes.Select(size => (JsonNode)JsonValue.Create(size)!), null!];
+        if (Property(schemas, "FormRecordFacetOptionsHttpRequest", "pageSize") is { } facetPageSize)
+            facetPageSize.Enum = [.. PagedRequest.AllowedPageSizes.Select(size => (JsonNode)JsonValue.Create(size)!), null!];
     }
 
     private static void DescribeFormsProblemProperties(OpenApiDocument document, IDictionary<string, IOpenApiSchema> properties)
@@ -55,7 +85,7 @@ internal sealed partial class FormsContractContributor
             {
                 var idempotent = IsFormsIdempotent(path, method);
                 HttpContractDocumentation.Describe(document, path, method,
-                    "Formularios de la organización (E14). La organización sale del token; un formulario ajeno o con forms apagada es 404. "
+                    "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. "
                     + "Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. "
                     + FormDescription(path, method),
                     FormErrors(path, method), idempotent: idempotent, authenticated: true);
@@ -97,20 +127,26 @@ internal sealed partial class FormsContractContributor
         path == FormsPrefix || path.StartsWith(FormsPrefix + "/", StringComparison.Ordinal)
             && !path.StartsWith(Prefix, StringComparison.Ordinal);
 
-    /// <summary>Solo los POST con 201 o 202 llevan Idempotency-Key; publication-checks, check, resolution y discard responden 200 y no la llevan.</summary>
+    /// <summary>Solo los POST con 201 o 202 llevan Idempotency-Key; las búsquedas y lecturas de respuestas (E15) y publication-checks/check/resolution/discard responden 200 y no la llevan.</summary>
     private static bool IsFormsIdempotent(string path, HttpMethod method) =>
         method == HttpMethod.Post && (path == FormsPrefix || path.EndsWith("/publications", StringComparison.Ordinal));
 
     private static string FormPermission(string path, HttpMethod method) =>
-        path == FormsPrefix && method == HttpMethod.Post || path.EndsWith("/draft", StringComparison.Ordinal)
-            ? FormsPermissions.Manage
-            : path.EndsWith("/publication-checks", StringComparison.Ordinal)
-                || path.EndsWith("/publications", StringComparison.Ordinal) && method == HttpMethod.Post
-                || path.EndsWith("/check", StringComparison.Ordinal)
-                || path.EndsWith("/resolution", StringComparison.Ordinal)
-                || path.EndsWith("/discard", StringComparison.Ordinal)
-                ? FormsPermissions.Publish
-                : FormsPermissions.Read;
+        path.EndsWith("/records/export", StringComparison.Ordinal)
+            ? FormsPermissions.RecordsExport
+            : path == FormsPrefix + "/overview"
+                || path.Contains("/records/", StringComparison.Ordinal)
+                || path.EndsWith("/dashboard-settings", StringComparison.Ordinal)
+                ? FormsPermissions.RecordsRead
+                : path == FormsPrefix && method == HttpMethod.Post || path.EndsWith("/draft", StringComparison.Ordinal)
+                    ? FormsPermissions.Manage
+                    : path.EndsWith("/publication-checks", StringComparison.Ordinal)
+                        || path.EndsWith("/publications", StringComparison.Ordinal) && method == HttpMethod.Post
+                        || path.EndsWith("/check", StringComparison.Ordinal)
+                        || path.EndsWith("/resolution", StringComparison.Ordinal)
+                        || path.EndsWith("/discard", StringComparison.Ordinal)
+                        ? FormsPermissions.Publish
+                        : FormsPermissions.Read;
 
     private static List<HttpContractError> FormErrors(string path, HttpMethod method)
     {
@@ -126,18 +162,27 @@ internal sealed partial class FormsContractContributor
         void Add(int status, string code, string? field = null) => errors.Add(FormTextError(status, code, field));
 
         var list = path == FormsPrefix && method == HttpMethod.Get;
+        var overview = path == FormsPrefix + "/overview" && method == HttpMethod.Get;
         var create = path == FormsPrefix && method == HttpMethod.Post;
         var updateDraft = path.EndsWith("/draft", StringComparison.Ordinal) && method == HttpMethod.Put;
-        var checkPublication = path.EndsWith("/publication-checks", StringComparison.Ordinal);
         var createPublication = path.EndsWith("/publications", StringComparison.Ordinal) && method == HttpMethod.Post;
         var getPublication = path.EndsWith("/publications/{publicationId}", StringComparison.Ordinal) && method == HttpMethod.Get;
         var refreshPublication = path.EndsWith("/check", StringComparison.Ordinal);
         var resolvePublication = path.EndsWith("/resolution", StringComparison.Ordinal);
         var discardPublication = path.EndsWith("/discard", StringComparison.Ordinal);
         var preview = path.EndsWith("/preview", StringComparison.Ordinal);
+        var recordSearch = path.EndsWith("/records/search", StringComparison.Ordinal);
+        var recordFacets = path.EndsWith("/records/facets", StringComparison.Ordinal);
+        var recordFacetOptions = path.EndsWith("/records/facet-options", StringComparison.Ordinal);
+        var recordDetail = path.EndsWith("/records/{recordId}", StringComparison.Ordinal) && method == HttpMethod.Get;
+        var recordNavigation = path.EndsWith("/records/{recordId}/navigation", StringComparison.Ordinal);
+        var recordExport = path.EndsWith("/records/export", StringComparison.Ordinal);
+        var recordDashboard = path.EndsWith("/records/dashboard", StringComparison.Ordinal);
+        var updateDashboardSettings = path.EndsWith("/dashboard-settings", StringComparison.Ordinal) && method == HttpMethod.Put;
+        var filteredRecords = recordSearch || recordFacets || recordFacetOptions || recordNavigation || recordExport || recordDashboard;
         var withId = path.Contains("{id}", StringComparison.Ordinal);
 
-        if (list || create || updateDraft || createPublication || resolvePublication)
+        if (list || overview || create || updateDraft || createPublication || resolvePublication || filteredRecords || updateDashboardSettings)
             errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
         if (IsFormsIdempotent(path, method))
             errors.AddRange([HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"),
@@ -175,6 +220,16 @@ internal sealed partial class FormsContractContributor
         if (resolvePublication) Add(409, FormPublicationErrors.NotResolvableCode);
         if (discardPublication) Add(409, FormPublicationErrors.NotDiscardableCode);
         if (preview) Add(404, FormPublicationErrors.PreviewNotAvailableCode);
+        if (filteredRecords) Add(400, FormRecordFilterErrors.InvalidCode, "conditions.{i}");
+        if (recordDetail || recordNavigation) Add(404, FormRecordErrors.NotFoundCode);
+        if (recordExport)
+        {
+            Add(409, FormRecordExportErrors.TooManyCode);
+            Add(409, FormRecordExportErrors.BusyCode);
+            Add(429, FormRecordExportErrors.TooManyAtOnceCode);
+            Add(503, FormRecordExportErrors.TimedOutCode);
+        }
+        if (updateDashboardSettings) Add(400, FormDashboardErrors.SettingsInvalidCode, "hiddenCards");
         return errors;
     }
 
@@ -186,8 +241,10 @@ internal sealed partial class FormsContractContributor
     private static string FormDescription(string path, HttpMethod method)
     {
         if (path == FormsPrefix) return method == HttpMethod.Get
-            ? "Listado paginado (10 por defecto; 20, 50 o 100) con search, status (all, published o drafts) y sort por name, questionCount, status o updatedAtUtc, con - delante el otro sentido (264)."
+            ? "Listado paginado (10 por defecto; 20, 50 o 100) con search, status (All, Published o Drafts) y sort por name, questionCount, status, updatedAtUtc, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido (264); recordCount y lastRecord son null sin formrecords.read."
             : "Alta con el primer borrador y Location; sin prefix, el servidor propone uno libre a partir del nombre.";
+        if (path == FormsPrefix + "/overview")
+            return "Listado paginado de formularios publicados para quien tiene formrecords.read sin forms.read (E15, 79): devuelve el nombre de la versión activa y sort por name, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido.";
         if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "Solo {all}: el total que dice el resumen del listado (262).";
         if (path.EndsWith("/draft", StringComparison.Ordinal)) return "Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden.";
         if (path.EndsWith("/publication-checks", StringComparison.Ordinal)) return "Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues y changes.";
@@ -197,6 +254,17 @@ internal sealed partial class FormsContractContributor
         if (path.EndsWith("/resolution", StringComparison.Ordinal)) return "«Salió» o «No salió» sobre una publicación en NeedsReview (175); lo protege el estado, sin version ni Idempotency-Key.";
         if (path.EndsWith("/discard", StringComparison.Ordinal)) return "«Descartar esta publicación» sobre una en Unconfirmed (225); lo protege el estado, sin version ni Idempotency-Key.";
         if (path.EndsWith("/preview", StringComparison.Ordinal)) return "Enlace interactivo temporal de la vista oficial de Meta (176), con Cache-Control: no-store.";
+        if (path.EndsWith("/records/columns", StringComparison.Ordinal)) return "Columnas y subcolumnas selladas de la planilla de respuestas en orden activo y retiradas, versiones publicadas y etiquetas de textos largos (E15, precisión 1).";
+        if (path.EndsWith("/records/search", StringComparison.Ordinal)) return "Planilla paginada de respuestas con filtros privados y orden en el cuerpo JSON, sin escribir nada (E15, precisiones 2, 5, 6 y 8).";
+        if (path.EndsWith("/records/facets", StringComparison.Ordinal)) return "Conteos y primeras 20 opciones de cada dimensión visible de filtro, ignorando en cada una su propio filtro (E15, precisión 7).";
+        if (path.EndsWith("/records/facet-options", StringComparison.Ordinal)) return "Página buscable de opciones de una dimensión de faceta de respuestas (E15, precisión 7).";
+        if (path.EndsWith("/records/{recordId}/navigation", StringComparison.Ordinal)) return "Respuesta anterior, siguiente y posición bajo los filtros y el orden activos, en una consulta (E15, precisión 4).";
+        if (path.EndsWith("/records/{recordId}", StringComparison.Ordinal)) return "Detalle de la respuesta con la forma de la versión en que se cargó, quién la mandó y, con permiso de su bandeja, conversationId y conversationInbox (E15, 266 y precisión 10).";
+        if (path.EndsWith("/records/export", StringComparison.Ordinal)) return "XLSX de hasta 10.000 respuestas con los filtros y el orden activos, en el carril de barrera Records (E15, precisión 9).";
+        if (path.EndsWith("/records/dashboard", StringComparison.Ordinal)) return "Tablero de respuestas agrupado en SQL en la zona horaria de quien consulta, hasta 366 períodos (E15, precisión 9).";
+        if (path.EndsWith("/dashboard-settings", StringComparison.Ordinal)) return method == HttpMethod.Get
+            ? "Ajustes personales del tablero (tarjetas ocultas y qué cuenta cada una) para quien consulta."
+            : "Reemplaza los ajustes personales del tablero por formulario sin versión (hasta 100 claves entre hiddenCards y countBy).";
         return "Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta.";
     }
 }
