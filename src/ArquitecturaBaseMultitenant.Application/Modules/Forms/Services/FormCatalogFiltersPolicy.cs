@@ -177,9 +177,9 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
         return column.Type switch
         {
             FormCatalogColumnType.Text => values.Length == 1,
-            FormCatalogColumnType.Boolean => values.Length == 1 && values[0] is "true" or "false",
+            FormCatalogColumnType.Boolean => values.Length == 1 && FormConditionOperators.TryParseBoolean(values[0], out _),
             // Las listas de miembros llevan ids; las etiquetas de un contacto, textos.
-            _ => column.Key == ContactsCatalogSource.Tags || values.All(value => Guid.TryParse(value, CultureInfo.InvariantCulture, out var id) && id != Guid.Empty),
+            _ => column.Key == ContactsCatalogSource.Tags || values.All(value => FormConditionOperators.TryParseId(value, out _)),
         };
     }
 

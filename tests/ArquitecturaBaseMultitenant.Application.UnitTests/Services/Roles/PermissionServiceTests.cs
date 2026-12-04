@@ -49,4 +49,20 @@ public sealed class PermissionServiceTests
         Assert.Equal([Permissions.Company.Members.Manage, Permissions.Company.Members.Read, Permissions.Users.Manage,
             Permissions.Users.Read], (await service.GetPermissionsByCompanyAsync(user, Ct))[company]);
     }
+
+    [Fact]
+    public async Task Role_with_only_formrecords_export_allows_viewing_responses_without_granting_forms_read()
+    {
+        var tenant = new FakeTenantContext { TenantId = Guid.NewGuid(), TenantKind = TenantKind.Business };
+        var service = new PermissionService(new CountingPermissionCache([Permissions.Forms.RecordsExport],
+                new Dictionary<Guid, IReadOnlyList<string>>()),
+            tenant, new CompanyActivityReader(), new FakeTimeProvider(), NullLogger<PermissionService>.Instance);
+        var user = Guid.NewGuid();
+
+        Assert.True(await service.HasPermissionAsync(user, Permissions.Forms.RecordsExport, Ct));
+        Assert.True(await service.HasPermissionAsync(user, Permissions.Forms.RecordsRead, Ct));
+        Assert.False(await service.HasPermissionAsync(user, Permissions.Forms.Read, Ct));
+        Assert.Equal([Permissions.Forms.RecordsExport, Permissions.Forms.RecordsRead],
+            await service.GetOrganizationPermissionsAsync(user, Ct));
+    }
 }
