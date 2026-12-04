@@ -666,9 +666,9 @@ public sealed class WhatsAppFormCardsTests(ApiFactory factory)
         SelectCounterInterceptor? sqlCounter = null,
         TimeProvider? clock = null) =>
         WhatsAppAttentionJourney.Host(targetFactory, graph, null, new Dictionary<string, string>
-            {
-                ["Forms:PublicationWorkerEnabled"] = "false",
-            })
+        {
+            ["Forms:PublicationWorkerEnabled"] = "false",
+        })
             .WithFakeCloud()
             .WithWebHostBuilder(builder =>
             {

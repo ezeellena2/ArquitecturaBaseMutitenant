@@ -102,53 +102,53 @@ internal sealed class FormRecordCardBuilder(IFormReader formReader, FormCatalogF
                 return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, first.TextValue);
 
             case FormQuestionType.Number:
-            {
-                var canonical = first.NumberValue is { } num ? FormCatalogValueText.Number(num) : null;
-                var formatted = canonical is null
-                    ? null
-                    : valuesPolicy.NumberOrDateText(canonical, FormCatalogValueType.DecimalNumber, culture) ?? canonical;
-                return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, formatted);
-            }
+                {
+                    var canonical = first.NumberValue is { } num ? FormCatalogValueText.Number(num) : null;
+                    var formatted = canonical is null
+                        ? null
+                        : valuesPolicy.NumberOrDateText(canonical, FormCatalogValueType.DecimalNumber, culture) ?? canonical;
+                    return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, formatted);
+                }
 
             case FormQuestionType.Date:
-            {
-                var iso = first.DateValue is { } date ? FormCatalogValueText.Date(date) : null;
-                return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, iso);
-            }
+                {
+                    var iso = first.DateValue is { } date ? FormCatalogValueText.Date(date) : null;
+                    return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, iso);
+                }
 
             case FormQuestionType.YesNo:
-            {
-                var text = first.BoolValue is { } yes ? valuesPolicy.YesOrNoText(yes, culture) : null;
-                return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, text);
-            }
+                {
+                    var text = first.BoolValue is { } yes ? valuesPolicy.YesOrNoText(yes, culture) : null;
+                    return new StructuredRecordCardValue(question.FieldId, question.Label, structuredType, text);
+                }
 
             case FormQuestionType.Choice:
-            {
-                var catalogId = first.CatalogId ?? question.CatalogId;
-                var catalogName = catalogId is { } id ? catalogNames.GetValueOrDefault(id) : null;
-                return new StructuredRecordCardValue(
-                    question.FieldId,
-                    question.Label,
-                    structuredType,
-                    first.ChoiceLabel,
-                    CatalogName: catalogName,
-                    Code: first.ChoiceCode,
-                    Detail: first.ChoiceDetail);
-            }
+                {
+                    var catalogId = first.CatalogId ?? question.CatalogId;
+                    var catalogName = catalogId is { } id ? catalogNames.GetValueOrDefault(id) : null;
+                    return new StructuredRecordCardValue(
+                        question.FieldId,
+                        question.Label,
+                        structuredType,
+                        first.ChoiceLabel,
+                        CatalogName: catalogName,
+                        Code: first.ChoiceCode,
+                        Detail: first.ChoiceDetail);
+                }
 
             default:
-            {
-                string[] labels = [.. rows.OrderBy(r => r.Position).Select(r => r.ChoiceLabel).OfType<string>()];
-                var catalogId = first.CatalogId ?? question.CatalogId;
-                var catalogName = catalogId is { } id ? catalogNames.GetValueOrDefault(id) : null;
-                return new StructuredRecordCardValue(
-                    question.FieldId,
-                    question.Label,
-                    structuredType,
-                    Value: null,
-                    Values: labels,
-                    CatalogName: catalogName);
-            }
+                {
+                    string[] labels = [.. rows.OrderBy(r => r.Position).Select(r => r.ChoiceLabel).OfType<string>()];
+                    var catalogId = first.CatalogId ?? question.CatalogId;
+                    var catalogName = catalogId is { } id ? catalogNames.GetValueOrDefault(id) : null;
+                    return new StructuredRecordCardValue(
+                        question.FieldId,
+                        question.Label,
+                        structuredType,
+                        Value: null,
+                        Values: labels,
+                        CatalogName: catalogName);
+                }
         }
     }
 
