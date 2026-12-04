@@ -19,7 +19,7 @@ public sealed class FormsPersonalDataPurgeTests
     private static readonly string[] PersonalColumns =
     [
         "Email", "Phone", "Destination", "Identifier", "IpAddress", "Address", "UserAgent", "UserName", "DisplayName",
-        "FullName", "Contact", "Recipient", "ProviderKey", "Subject", "Protected", "UserId",
+        "FullName", "Contact", "Recipient", "ProviderKey", "Subject", "Protected", "UserId", "TextValue",
     ];
 
     /// <summary>Quién purga cada tabla, o por qué se conserva.</summary>
@@ -29,6 +29,7 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormVersions"] = Kept("la versión sellada del formulario (E14): conserva el id de quien la publicó, como la auditoría"),
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
         ["tenant.FormRecords"] = Kept("la respuesta del formulario se conserva (decisión 23); FormsAccountDeletionParticipant deja RespondentUserId en null en la baja de cuenta (B11, junto con la captura en B9)"),
+        ["tenant.FormRecordValues"] = Kept("los valores de la respuesta del formulario se conservan con la respuesta (decisión 23), incluido ChoiceLabel cuando proviene de un catálogo de miembros (§6.9)"),
         ["platform.FormPublicationWorks"] = Kept("el descubrimiento técnico de una publicación (E14): sin contenido de negocio, conserva el id del actor como la auditoría"),
     };
 
@@ -39,6 +40,7 @@ public sealed class FormsPersonalDataPurgeTests
 
         // El detector ve las tablas del módulo y sus columnas: si dejara de verlas, el control pasaría en silencio.
         Assert.Contains("UserId", personal["tenant.FormWorkLeases"]);
+        Assert.Contains("TextValue", personal["tenant.FormRecordValues"]);
 
         string[] unnamed = [.. personal.Keys.Except(Retention.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal)
             .Select(table => $"{table}: {string.Join(", ", personal[table])}")];

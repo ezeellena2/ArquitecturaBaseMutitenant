@@ -32,6 +32,58 @@ internal sealed class FormCatalogRepository(ApplicationDbContext context, ITenan
         await LockAsync([catalogId, .. stored, .. requestedSourceIds], ct);
     }
 
+    public async Task LockAllWithSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(catalogIds);
+        var tenantId = RequireTenant();
+        if (catalogIds.Count == 0) return;
+
+        Guid[] targets = [.. catalogIds.Distinct()];
+        var fieldsJsonList = await context.Set<FormCatalog>().AsNoTracking()
+            .Where(catalog => catalog.TenantId == tenantId && targets.Contains(catalog.Id))
+            .Select(catalog => catalog.FieldsJson)
+            .ToListAsync(ct);
+
+        var allIds = targets.ToHashSet();
+        foreach (var json in fieldsJsonList)
+        {
+            foreach (var field in FormCatalogField.ListFromJson(json))
+            {
+                if (field.IsActive && field.SourceCatalogId is { } sourceId)
+                {
+                    allIds.Add(sourceId);
+                }
+            }
+        }
+
+        await LockAsync([.. allIds], ct);
+    }
+
+    public async Task<IReadOnlyList<FormCatalog>> ListByIdsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(catalogIds);
+        var tenantId = RequireTenant();
+        if (catalogIds.Count == 0) return [];
+        Guid[] ids = [.. catalogIds.Distinct()];
+        return await context.Set<FormCatalog>().AsNoTracking()
+            .Where(catalog => catalog.TenantId == tenantId && ids.Contains(catalog.Id))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<FormCatalogItem>> ListItemsAcrossCatalogsAsync(IReadOnlyCollection<Guid> catalogIds,
+        IReadOnlyCollection<Guid> itemIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(catalogIds);
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var tenantId = RequireTenant();
+        if (catalogIds.Count == 0 || itemIds.Count == 0) return [];
+        Guid[] cats = [.. catalogIds.Distinct()];
+        Guid[] items = [.. itemIds.Distinct()];
+        return await context.Set<FormCatalogItem>().AsNoTracking()
+            .Where(item => item.TenantId == tenantId && cats.Contains(item.CatalogId) && items.Contains(item.Id))
+            .ToListAsync(ct);
+    }
+
     public async Task<FormCatalog?> GetByIdAsync(Guid catalogId, uint expectedVersion, CancellationToken ct)
     {
         var tenantId = RequireTenant();

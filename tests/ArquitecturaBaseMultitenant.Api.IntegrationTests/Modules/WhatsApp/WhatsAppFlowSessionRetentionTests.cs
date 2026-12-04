@@ -1,0 +1,538 @@
+using System.Security.Cryptography;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Npgsql;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
+
+/// <summary>
+/// E14 (B11, §3, §6.9 y §10): limpieza por lotes (<c>FOR UPDATE SKIP LOCKED</c>) y ciclo exclusivo de ofertas vencidas o procesadas en
+/// <c>WhatsAppFlowSessions</c>, también con dos corridas a la vez; retención de 90 días que vacía <c>ProtectedFlowResponse</c> en un
+/// <c>nfm_reply</c> procesado sin texto conservando uno sin procesar; y baja de cuenta en la organización que olvida <c>SentByUserId</c>
+/// y <c>RecipientUserId</c>.
+/// </summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Expired_and_processed_flow_session_offers_are_cleared_in_batches_with_two_concurrent_runs()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2044, 6, 15, 14, 0, 0, TimeSpan.Zero));
+        await using var host = WhatsAppPrivacyFixture.Host(factory, clock);
+
+        Guid ownerId = Guid.Empty;
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, async (services, ct) =>
+        {
+            ownerId = (await services.GetRequiredService<IUserRepository>()
+                .CreateAsync("Dueña ofertas", "es-AR", "America/Argentina/Buenos_Aires", ct)).Id;
+        }, Ct);
+
+        var owner = new AccountJourney(ownerId, Email.Create("wa-offer-" + Guid.NewGuid().ToString("N")[..6] + "@example.test").Value);
+        var organizationId = await OrganizationJourney.StageAsync(factory, owner, "WA Ofertas Vencidas", Ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var sentAtUtc = nowUtc.AddHours(-26);
+        var expiredAtUtc = nowUtc.AddHours(-2);
+
+        var channelPhoneId = WhatsAppAttentionJourney.NewNumberId();
+        var channel = WhatsAppChannel.Connect(
+            organizationId,
+            null,
+            channelPhoneId,
+            "waba-" + channelPhoneId,
+            PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value,
+            "Org Ofertas",
+            false,
+            true,
+            WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires",
+            sentAtUtc);
+
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ISecurityEventRepository>().Add(
+                SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, organizationId, "Test channel", sentAtUtc));
+            services.GetRequiredService<ApplicationDbContext>().Add(channel);
+            return Task.CompletedTask;
+        }, Ct);
+
+        Guid lockedExpiredId = Guid.Empty;
+        Guid processedSessionId = Guid.Empty;
+        Guid activeSessionId = Guid.Empty;
+        Guid inFlightSessionId = Guid.Empty;
+        var expiredIds = new List<Guid>(105);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var phone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
+                var customer = WhatsAppCustomer.Create(phone, sentAtUtc);
+                var chat = WhatsAppChat.ForCustomer(channel.Id, phone, customer.Id, sentAtUtc);
+                var binding = WhatsAppFlowBinding.Create(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    channel.WabaId,
+                    "Visita a cliente · v1 · ab63a1f9",
+                    WhatsAppFlowLimits.Profile,
+                    NewHex64(),
+                    "[]",
+                    sentAtUtc);
+
+                var offerHash = NewHex64();
+                var expiredSessions = Enumerable.Range(0, 105)
+                    .Select(index => WhatsAppFlowSession.CreateForCustomer(
+                        chat.Id,
+                        customer.Id,
+                        ownerId,
+                        binding.VersionId,
+                        1,
+                        binding.Id,
+                        "Visita a cliente",
+                        "es-AR",
+                        NewHex64(),
+                        sentAtUtc,
+                        expiredAtUtc.AddSeconds(index),
+                        "enc:expired-offer-" + index,
+                        offerHash))
+                    .ToArray();
+                lockedExpiredId = expiredSessions[0].Id;
+                expiredIds.AddRange(expiredSessions.Select(row => row.Id));
+
+                var processed = WhatsAppFlowSession.CreateForCustomer(
+                    chat.Id,
+                    customer.Id,
+                    ownerId,
+                    binding.VersionId,
+                    1,
+                    binding.Id,
+                    "Visita a cliente",
+                    "es-AR",
+                    NewHex64(),
+                    nowUtc.AddMinutes(-10),
+                    nowUtc.AddHours(20),
+                    "enc:processed-offer",
+                    offerHash);
+                processed.Complete(Guid.NewGuid(), Guid.NewGuid(), "VIS-000001");
+                processedSessionId = processed.Id;
+
+                var active = WhatsAppFlowSession.CreateForCustomer(
+                    chat.Id,
+                    customer.Id,
+                    ownerId,
+                    binding.VersionId,
+                    1,
+                    binding.Id,
+                    "Visita a cliente",
+                    "es-AR",
+                    NewHex64(),
+                    nowUtc.AddMinutes(-10),
+                    nowUtc.AddHours(20),
+                    "enc:active-offer",
+                    offerHash);
+                activeSessionId = active.Id;
+
+                var inFlight = WhatsAppFlowSession.CreateForCustomer(
+                    chat.Id,
+                    customer.Id,
+                    ownerId,
+                    binding.VersionId,
+                    1,
+                    binding.Id,
+                    "Visita a cliente",
+                    "es-AR",
+                    NewHex64(),
+                    nowUtc.AddHours(-3),
+                    nowUtc.AddHours(-1),
+                    "enc:inflight-offer",
+                    offerHash);
+                inFlight.AttachResponse(Guid.NewGuid());
+                inFlightSessionId = inFlight.Id;
+
+                db.AddRange(customer, chat, binding, processed, active, inFlight);
+                db.AddRange(expiredSessions);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        // Simulamos una sesión procesada que hubiese conservado ProtectedOffer en la base para comprobar también esa rama.
+        await using (var prepConn = new NpgsqlConnection(factory.AdminConnectionString))
+        {
+            await prepConn.OpenAsync(Ct);
+            await using var prepTx = await prepConn.BeginTransactionAsync(Ct);
+            await SetTenantRlsAsync(prepConn, prepTx, organizationId);
+            await using var prepCmd = new NpgsqlCommand(
+                """UPDATE tenant."WhatsAppFlowSessions" SET "ProtectedOffer" = 'enc:leftover-processed' WHERE "Id" = @id""",
+                prepConn,
+                prepTx);
+            prepCmd.Parameters.AddWithValue("id", processedSessionId);
+            Assert.Equal(1, await prepCmd.ExecuteNonQueryAsync(Ct));
+            await prepTx.CommitAsync(Ct);
+        }
+
+        using var first = CreateCleanupWorker(host.Services, clock);
+        using var second = CreateCleanupWorker(host.Services, clock);
+        try
+        {
+            // Dos corridas simultáneas mientras otra transacción retiene el lock de una fila vencida (SKIP LOCKED).
+            await using (var lockConnection = new NpgsqlConnection(factory.AdminConnectionString))
+            {
+                await lockConnection.OpenAsync(Ct);
+                await using var lockTransaction = await lockConnection.BeginTransactionAsync(Ct);
+                await SetTenantRlsAsync(lockConnection, lockTransaction, organizationId);
+                await using (var lockCmd = new NpgsqlCommand(
+                    """SELECT "Id" FROM tenant."WhatsAppFlowSessions" WHERE "Id" = @id FOR UPDATE""",
+                    lockConnection,
+                    lockTransaction))
+                {
+                    lockCmd.Parameters.AddWithValue("id", lockedExpiredId);
+                    Assert.Equal(lockedExpiredId, await lockCmd.ExecuteScalarAsync(Ct));
+                }
+
+                var counts = await Task.WhenAll(first.RunOnceAsync(Ct), second.RunOnceAsync(Ct))
+                    .WaitAsync(TimeSpan.FromSeconds(30), Ct);
+                Assert.True(counts[0] + counts[1] >= 105);
+
+                var duringLock = await ReadOffersAsync(host.Services, organizationId,
+                    [.. expiredIds, processedSessionId, activeSessionId, inFlightSessionId]);
+                Assert.NotNull(duringLock[lockedExpiredId]);
+                Assert.All(expiredIds.Skip(1), id => Assert.Null(duringLock[id]));
+                Assert.Null(duringLock[processedSessionId]);
+                Assert.Equal("enc:active-offer", duringLock[activeSessionId]);
+                Assert.Equal("enc:inflight-offer", duringLock[inFlightSessionId]);
+
+                await lockTransaction.RollbackAsync(Ct);
+            }
+
+            // Liberado el lock, dos copias compiten por el ciclo horario: solo una lo corre y limpia la fila que faltaba.
+            var cycles = await Task.WhenAll(first.RunCycleAsync(Ct), second.RunCycleAsync(Ct));
+            Assert.Single(cycles, ran => ran);
+
+            var afterUnlock = await ReadOffersAsync(host.Services, organizationId,
+                [.. expiredIds, processedSessionId, activeSessionId, inFlightSessionId]);
+            Assert.All(expiredIds, id => Assert.Null(afterUnlock[id]));
+            Assert.Null(afterUnlock[processedSessionId]);
+            Assert.Equal("enc:active-offer", afterUnlock[activeSessionId]);
+            Assert.Equal("enc:inflight-offer", afterUnlock[inFlightSessionId]);
+        }
+        finally
+        {
+            await first.StopAsync(Ct);
+            await second.StopAsync(Ct);
+        }
+    }
+
+    [Fact]
+    public async Task Ninety_day_retention_clears_protected_flow_response_of_a_processed_nfm_reply_without_text_and_keeps_unprocessed()
+    {
+        await using var host = WhatsAppPrivacyFixture.Host(factory);
+        var nowUtc = WhatsAppPrivacyFixture.NowUtc;
+
+        var processedNfm = WhatsAppMessage.Create(
+            "retention-nfm",
+            "wamid.nfm.done." + Guid.NewGuid().ToString("N"),
+            WhatsAppMessage.InboundEventType,
+            WhatsAppMessageDirection.Inbound,
+            WhatsAppMessageKind.Interactive,
+            WhatsAppMessageStatus.Pending,
+            nowUtc.AddDays(-91),
+            nowUtc.AddDays(-91),
+            protectedFlowResponse: "protected-nfm-done");
+        var lease = Guid.NewGuid();
+        Assert.True(processedNfm.TryLease(lease, processedNfm.ReceivedAtUtc, TimeSpan.FromMinutes(1)));
+        Assert.True(processedNfm.Complete(lease, processedNfm.ReceivedAtUtc));
+        Assert.Null(processedNfm.EncryptedText);
+        Assert.Null(processedNfm.EncryptedProfileName);
+
+        var unprocessedNfm = WhatsAppMessage.Create(
+            "retention-nfm",
+            "wamid.nfm.pending." + Guid.NewGuid().ToString("N"),
+            WhatsAppMessage.InboundEventType,
+            WhatsAppMessageDirection.Inbound,
+            WhatsAppMessageKind.Interactive,
+            WhatsAppMessageStatus.Pending,
+            nowUtc.AddDays(-91),
+            nowUtc.AddDays(-91),
+            encryptedProfileName: "enc-profile-name",
+            protectedFlowResponse: "protected-nfm-pending");
+
+        var recentProcessedNfm = WhatsAppMessage.Create(
+            "retention-nfm",
+            "wamid.nfm.recent." + Guid.NewGuid().ToString("N"),
+            WhatsAppMessage.InboundEventType,
+            WhatsAppMessageDirection.Inbound,
+            WhatsAppMessageKind.Interactive,
+            WhatsAppMessageStatus.Pending,
+            nowUtc.AddDays(-89),
+            nowUtc.AddDays(-89),
+            protectedFlowResponse: "protected-nfm-recent");
+        var recentLease = Guid.NewGuid();
+        Assert.True(recentProcessedNfm.TryLease(recentLease, recentProcessedNfm.ReceivedAtUtc, TimeSpan.FromMinutes(1)));
+        Assert.True(recentProcessedNfm.Complete(recentLease, recentProcessedNfm.ReceivedAtUtc));
+
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ApplicationDbContext>().AddRange(processedNfm, unprocessedNfm, recentProcessedNfm);
+            return Task.CompletedTask;
+        }, Ct);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var cleared = await scope.ServiceProvider.GetRequiredService<IWhatsAppMessageRetentionService>()
+                .ClearExpiredTextsAsync(Ct);
+            Assert.True(cleared.IsSuccess);
+            Assert.True(cleared.Value >= 1);
+        }
+
+        await using var verify = host.Services.CreateAsyncScope();
+        var ids = new[] { processedNfm.Id, unprocessedNfm.Id, recentProcessedNfm.Id };
+        var stored = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppMessage>()
+            .AsNoTracking()
+            .Where(row => ids.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, Ct);
+
+        Assert.Null(stored[processedNfm.Id].ProtectedFlowResponse);
+        Assert.NotNull(stored[processedNfm.Id].ProcessedAtUtc);
+        Assert.Equal("protected-nfm-pending", stored[unprocessedNfm.Id].ProtectedFlowResponse);
+        Assert.Equal("protected-nfm-recent", stored[recentProcessedNfm.Id].ProtectedFlowResponse);
+    }
+
+    [Fact]
+    public async Task Account_deletion_in_organization_forgets_sent_by_and_recipient_user_ids_in_flow_sessions()
+    {
+        await using var host = WhatsAppPrivacyFixture.Host(factory);
+        var nowUtc = WhatsAppPrivacyFixture.NowUtc;
+
+        Guid ownerId = Guid.Empty, senderId = Guid.Empty, recipientId = Guid.Empty, colleagueId = Guid.Empty;
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, async (services, ct) =>
+        {
+            var users = services.GetRequiredService<IUserRepository>();
+            ownerId = (await users.CreateAsync("Dueña Baja WA", "es-AR", "America/Argentina/Buenos_Aires", ct)).Id;
+            senderId = (await users.CreateAsync("Operador Saliente", "es-AR", "America/Argentina/Buenos_Aires", ct)).Id;
+            recipientId = (await users.CreateAsync("Empleado Saliente", "es-AR", "America/Argentina/Buenos_Aires", ct)).Id;
+            colleagueId = (await users.CreateAsync("Colega Activa", "es-AR", "America/Argentina/Buenos_Aires", ct)).Id;
+        }, Ct);
+
+        var owner = new AccountJourney(ownerId, Email.Create("wa-del-" + Guid.NewGuid().ToString("N")[..6] + "@example.test").Value);
+        var organizationId = await OrganizationJourney.StageAsync(factory, owner, "WA Baja Sesiones", Ct);
+
+        var channelPhoneId = WhatsAppAttentionJourney.NewNumberId();
+        var channel = WhatsAppChannel.Connect(
+            organizationId,
+            null,
+            channelPhoneId,
+            "waba-" + channelPhoneId,
+            PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value,
+            "Org Baja",
+            false,
+            true,
+            WhatsAppChannelSource.Signup,
+            "America/Argentina/Buenos_Aires",
+            nowUtc);
+
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
+        {
+            services.GetRequiredService<ISecurityEventRepository>().Add(
+                SecurityEvent.ForTenantFeatures(AuditActorKind.System, Guid.Empty, organizationId, "Test channel", nowUtc));
+            services.GetRequiredService<ApplicationDbContext>().Add(channel);
+            return Task.CompletedTask;
+        }, Ct);
+
+        Guid senderToRecipientId = Guid.Empty;
+        Guid colleagueToRecipientId = Guid.Empty;
+        Guid senderToCustomerId = Guid.Empty;
+        Guid customerId = Guid.Empty;
+
+        await using (var setup = host.Services.CreateAsyncScope())
+        {
+            using var tenantScope = setup.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+            await setup.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
+            {
+                var db = setup.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                var memberPhone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
+                var customerPhone = PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value;
+                var customer = WhatsAppCustomer.Create(customerPhone, nowUtc);
+                customerId = customer.Id;
+                var internalChat = WhatsAppChat.ForMember(channel.Id, memberPhone, recipientId, nowUtc);
+                var customerChat = WhatsAppChat.ForCustomer(channel.Id, customerPhone, customer.Id, nowUtc);
+                var binding = WhatsAppFlowBinding.Create(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    channel.WabaId,
+                    "Relevamiento · v1 · ab63a1f9",
+                    WhatsAppFlowLimits.Profile,
+                    NewHex64(),
+                    "[]",
+                    nowUtc);
+
+                var s1 = WhatsAppFlowSession.CreateForMember(
+                    internalChat.Id,
+                    recipientId,
+                    senderId,
+                    binding.VersionId,
+                    1,
+                    binding.Id,
+                    "Relevamiento",
+                    "es-AR",
+                    NewHex64(),
+                    nowUtc,
+                    nowUtc.AddHours(24),
+                    protectedOffer: null,
+                    offerHash: null);
+                s1.Complete(Guid.NewGuid(), Guid.NewGuid(), "REL-000001");
+                senderToRecipientId = s1.Id;
+
+                var s2 = WhatsAppFlowSession.CreateForMember(
+                    internalChat.Id,
+                    recipientId,
+                    colleagueId,
+                    binding.VersionId,
+                    1,
+                    binding.Id,
+                    "Relevamiento",
+                    "es-AR",
+                    NewHex64(),
+                    nowUtc,
+                    nowUtc.AddHours(24),
+                    protectedOffer: null,
+                    offerHash: null);
+                colleagueToRecipientId = s2.Id;
+
+                var s3 = WhatsAppFlowSession.CreateForCustomer(
+                    customerChat.Id,
+                    customer.Id,
+                    senderId,
+                    binding.VersionId,
+                    1,
+                    binding.Id,
+                    "Relevamiento",
+                    "es-AR",
+                    NewHex64(),
+                    nowUtc,
+                    nowUtc.AddHours(24),
+                    protectedOffer: null,
+                    offerHash: null);
+                senderToCustomerId = s3.Id;
+
+                db.AddRange(customer, internalChat, customerChat, binding, s1, s2, s3);
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        // Baja del operador que envió (idempotente en dos pasadas).
+        for (var pass = 0; pass < 2; pass++)
+        {
+            await RunWhatsAppAccountDeletionAsync(host.Services, organizationId, senderId, nowUtc);
+        }
+
+        var afterSenderDeleted = await ReadSessionUsersAsync(host.Services, organizationId,
+            [senderToRecipientId, colleagueToRecipientId, senderToCustomerId]);
+        Assert.Equal(((Guid?)null, (Guid?)recipientId, (Guid?)null), afterSenderDeleted[senderToRecipientId]);
+        Assert.Equal(((Guid?)colleagueId, (Guid?)recipientId, (Guid?)null), afterSenderDeleted[colleagueToRecipientId]);
+        Assert.Equal(((Guid?)null, (Guid?)null, (Guid?)customerId), afterSenderDeleted[senderToCustomerId]);
+
+        // Baja del empleado destinatario: olvida RecipientUserId conservando la sesión y su comprobante.
+        await RunWhatsAppAccountDeletionAsync(host.Services, organizationId, recipientId, nowUtc);
+
+        await using var verify = host.Services.CreateAsyncScope();
+        using var enterVerify = verify.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+        var sessions = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppFlowSession>()
+            .AsNoTracking()
+            .Where(row => row.Id == senderToRecipientId || row.Id == colleagueToRecipientId)
+            .ToDictionaryAsync(row => row.Id, Ct);
+
+        Assert.Null(sessions[senderToRecipientId].SentByUserId);
+        Assert.Null(sessions[senderToRecipientId].RecipientUserId);
+        Assert.Equal("REL-000001", sessions[senderToRecipientId].RecordNumber);
+        Assert.Equal(colleagueId, sessions[colleagueToRecipientId].SentByUserId);
+        Assert.Null(sessions[colleagueToRecipientId].RecipientUserId);
+    }
+
+    private static WhatsAppFlowSessionCleanupWorker CreateCleanupWorker(IServiceProvider services, TimeProvider clock) =>
+        new(
+            services.GetRequiredService<TenantJobRunner>(),
+            services.GetRequiredService<IExclusiveSlots>(),
+            clock,
+            NullLogger<WhatsAppFlowSessionCleanupWorker>.Instance);
+
+    private static async Task<Dictionary<Guid, string?>> ReadOffersAsync(
+        IServiceProvider services,
+        Guid organizationId,
+        IReadOnlyCollection<Guid> sessionIds)
+    {
+        await using var scope = services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+        var ids = sessionIds.ToArray();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppFlowSession>()
+            .AsNoTracking()
+            .Where(row => ids.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, row => row.ProtectedOffer, Ct);
+    }
+
+    private static async Task<Dictionary<Guid, (Guid? SentBy, Guid? RecipientUser, Guid? RecipientContact)>> ReadSessionUsersAsync(
+        IServiceProvider services,
+        Guid organizationId,
+        IReadOnlyCollection<Guid> sessionIds)
+    {
+        await using var scope = services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+        var ids = sessionIds.ToArray();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppFlowSession>()
+            .AsNoTracking()
+            .Where(row => ids.Contains(row.Id))
+            .ToDictionaryAsync(
+                row => row.Id,
+                row => (row.SentByUserId, row.RecipientUserId, row.RecipientContactId),
+                Ct);
+    }
+
+    private static async Task RunWhatsAppAccountDeletionAsync(
+        IServiceProvider services,
+        Guid organizationId,
+        Guid userId,
+        DateTime nowUtc)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var provider = scope.ServiceProvider;
+        using var enter = provider.GetRequiredService<ITenantScope>().Enter(organizationId);
+        var participant = Assert.Single(provider.GetServices<IAccountDeletionParticipant>(),
+            candidate => candidate.GetType().Name == "WhatsAppAccountDeletionParticipant");
+        await provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            await participant.ExecuteAsync(new AccountDeletionContext(userId, nowUtc, organizationId, TenantKind.Business), ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    private static async Task SetTenantRlsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid tenantId)
+    {
+        await using var cmd = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, true)", connection, transaction);
+        cmd.Parameters.AddWithValue("tenant", tenantId.ToString("D"));
+        await cmd.ExecuteScalarAsync(Ct);
+    }
+
+    private static string NewHex64() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+}

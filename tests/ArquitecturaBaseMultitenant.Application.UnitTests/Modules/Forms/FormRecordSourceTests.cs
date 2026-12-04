@@ -1,0 +1,240 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Phones;
+using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
+using ArquitecturaBaseMultitenant.Infrastructure.Time;
+using Microsoft.Extensions.Time.Testing;
+
+namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
+
+/// <summary>
+/// E14 (B10, §6.8 y §7): lectura en lote de <see cref="FormRecordSource"/> con y sin <c>formrecords.read</c>, sin N+1 y formateando
+/// valores según la cultura de quien consulta.
+/// </summary>
+public sealed class FormRecordSourceTests
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Empty_ids_return_empty_without_hitting_persistence()
+    {
+        var reader = new CountingFormReader([]);
+        var source = CreateSource(reader, canReadRecords: true);
+
+        var cards = await source.ReadAsync([], "es-AR", Ct);
+
+        Assert.Empty(cards);
+        Assert.Equal(0, reader.RecordBatchCalls);
+        Assert.Equal(0, reader.CatalogNameCalls);
+    }
+
+    [Fact]
+    public async Task Without_records_read_permission_returns_only_display_number_and_null_values()
+    {
+        var recordId = Guid.NewGuid();
+        var reader = new CountingFormReader([BuildRichSnapshot(recordId, number: 7, catalogId: Guid.NewGuid())]);
+        var source = CreateSource(reader, canReadRecords: false);
+
+        var card = Assert.Single(await source.ReadAsync([recordId], "es-AR", Ct));
+
+        Assert.Equal(recordId, card.RecordId);
+        Assert.Equal("VIS-000007", card.DisplayNumber);
+        Assert.Equal("Visita a cliente", card.FormName);
+        Assert.Equal(2, card.VersionNumber);
+        Assert.False(card.CanReadValues);
+        Assert.Null(card.Values);
+        Assert.Equal(1, reader.RecordBatchCalls);
+        Assert.Equal(0, reader.CatalogNameCalls);
+    }
+
+    [Fact]
+    public async Task With_records_read_permission_formats_batch_in_viewer_culture_without_n_plus_one()
+    {
+        var catalogId = Guid.NewGuid();
+        var record1 = Guid.NewGuid();
+        var record2 = Guid.NewGuid();
+        var reader = new CountingFormReader(
+            [
+                BuildRichSnapshot(record1, number: 12, catalogId),
+                BuildRichSnapshot(record2, number: 13, catalogId),
+            ],
+            new Dictionary<Guid, string> { [catalogId] = "Motivos vigentes" });
+        var source = CreateSource(reader, canReadRecords: true);
+
+        var spanishCards = await source.ReadAsync([record1, record2], "es-AR", Ct);
+        Assert.Equal(2, spanishCards.Count);
+        Assert.Equal(1, reader.RecordBatchCalls);
+        Assert.Equal(1, reader.CatalogNameCalls);
+
+        var firstEs = spanishCards[0];
+        Assert.True(firstEs.CanReadValues);
+        Assert.Equal("VIS-000012", firstEs.DisplayNumber);
+        Assert.NotNull(firstEs.Values);
+        Assert.Equal(7, firstEs.Values!.Count);
+        Assert.Equal("Ferretería Sur", firstEs.Values[0].Value);
+        Assert.Null(firstEs.Values[1].Value);
+        Assert.Equal("1.250,25", firstEs.Values[2].Value);
+        Assert.Equal("2026-09-26", firstEs.Values[3].Value);
+        Assert.Equal("Sí", firstEs.Values[4].Value);
+        Assert.Equal("Seguimiento", firstEs.Values[5].Value);
+        Assert.Equal("Motivos vigentes", firstEs.Values[5].CatalogName);
+        Assert.Equal("SEG", firstEs.Values[5].Code);
+        Assert.Equal("Con prioridad", firstEs.Values[5].Detail);
+        Assert.Equal(["Ruido", "Frío"], firstEs.Values[6].Values);
+        Assert.Equal(StructuredQuestionType.MultiChoice, firstEs.Values[6].Type);
+
+        var englishCards = await source.ReadAsync([record1], "en-US", Ct);
+        var firstEn = Assert.Single(englishCards);
+        Assert.Equal("1,250.25", firstEn.Values![2].Value);
+        Assert.Equal("2026-09-26", firstEn.Values[3].Value);
+        Assert.Equal("Yes", firstEn.Values[4].Value);
+    }
+
+    private static FormRecordSource CreateSource(CountingFormReader reader, bool canReadRecords)
+    {
+        var catalog = new JsonReferenceDataCatalog();
+        var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-03T15:00:00Z", CultureInfo.InvariantCulture));
+        var formatter = new DisplayFormatter(
+            catalog,
+            catalog,
+            catalog,
+            catalog,
+            catalog,
+            new LibPhoneNumberDisplayFormatter(),
+            new TimeZoneService(clock),
+            clock);
+        var valuesPolicy = new FormCatalogFieldValuePolicy(formatter);
+        var cardBuilder = new FormRecordCardBuilder(reader, valuesPolicy);
+        var userId = Guid.NewGuid();
+        return new FormRecordSource(reader, cardBuilder, new StubUser(userId), new StubPermissions(userId, canReadRecords));
+    }
+
+    private static FormStoredRecordSnapshotRow BuildRichSnapshot(Guid recordId, int number, Guid catalogId)
+    {
+        var qText = Guid.NewGuid();
+        var qLong = Guid.NewGuid();
+        var qNum = Guid.NewGuid();
+        var qDate = Guid.NewGuid();
+        var qYesNo = Guid.NewGuid();
+        var qChoice = Guid.NewGuid();
+        var qMulti = Guid.NewGuid();
+        var c1 = Guid.NewGuid();
+        var c2 = Guid.NewGuid();
+
+        FormDraftQuestion[] questions =
+        [
+            new(qText, FormQuestionType.ShortText, "Cliente", Help: null, Required: true, MaxLength: 80, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: null, Presentation: null, Options: []),
+            new(qLong, FormQuestionType.LongText, "Observaciones", Help: null, Required: false, MaxLength: 500, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: null, Presentation: null, Options: []),
+            new(qNum, FormQuestionType.Number, "Importe", Help: null, Required: true, MaxLength: null, Decimals: 2, MinSelections: null, MaxSelections: null, CatalogId: null, Presentation: null, Options: []),
+            new(qDate, FormQuestionType.Date, "Fecha", Help: null, Required: true, MaxLength: null, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: null, Presentation: null, Options: []),
+            new(qYesNo, FormQuestionType.YesNo, "¿Conforme?", Help: null, Required: true, MaxLength: null, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: null, Presentation: null, Options: []),
+            new(qChoice, FormQuestionType.Choice, "Motivo", Help: null, Required: true, MaxLength: null, Decimals: null, MinSelections: null, MaxSelections: null, CatalogId: catalogId, Presentation: null, Options: []),
+            new(qMulti, FormQuestionType.MultiChoice, "Fallas", Help: null, Required: true, MaxLength: null, Decimals: null, MinSelections: 1, MaxSelections: 3, CatalogId: null, Presentation: null, Options: [new(c1, "Frío"), new(c2, "Ruido")]),
+        ];
+
+        FormStoredRecordValueRow[] values =
+        [
+            new(recordId, qText, 0, FormQuestionType.ShortText, "Ferretería Sur", null, null, null, null, null, null, null, null, null),
+            new(recordId, qNum, 0, FormQuestionType.Number, null, 1250.25m, null, null, null, null, null, null, null, null),
+            new(recordId, qDate, 0, FormQuestionType.Date, null, null, new DateOnly(2026, 9, 26), null, null, null, null, null, null, null),
+            new(recordId, qYesNo, 0, FormQuestionType.YesNo, null, null, null, true, null, null, null, null, null, null),
+            new(recordId, qChoice, 0, FormQuestionType.Choice, null, null, null, null, Guid.NewGuid(), "Seguimiento", catalogId, "SEG", "Con prioridad", null),
+            new(recordId, qMulti, 0, FormQuestionType.MultiChoice, null, null, null, null, c2, "Ruido", null, null, null, null),
+            new(recordId, qMulti, 1, FormQuestionType.MultiChoice, null, null, null, null, c1, "Frío", null, null, null, null),
+        ];
+
+        return new FormStoredRecordSnapshotRow(
+            recordId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            VersionNumber: 2,
+            Prefix: "VIS",
+            FormName: "Visita a cliente",
+            Number: number,
+            SourceKey: $"whatsapp:{Guid.NewGuid():D}",
+            RespondentKind: FormRespondentKind.Contact,
+            RespondentUserId: null,
+            RespondentContactId: Guid.NewGuid(),
+            QuestionsJson: JsonSerializer.Serialize(questions, JsonOptions),
+            Values: values);
+    }
+
+    private sealed class StubUser(Guid userId) : ICurrentUser
+    {
+        public Guid? UserId => userId;
+        public Access? Access => Domain.Users.Access.Business;
+    }
+
+    private sealed class StubPermissions(Guid allowedUserId, bool canReadRecords) : IPermissionService
+    {
+        public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>
+            Task.FromResult(canReadRecords && userId == allowedUserId && permission == Permissions.Forms.RecordsRead);
+
+        public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetPermissionsByCompanyAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasCompanyPermissionAsync(BusinessPermissions granted, Guid companyId, string permission, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasCompanyRequirementAsync(Guid userId, Guid companyId, string permission, string? organizationPermission, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class CountingFormReader(
+        IReadOnlyList<FormStoredRecordSnapshotRow> snapshots,
+        IReadOnlyDictionary<Guid, string>? catalogNames = null) : IFormReader
+    {
+        public int RecordBatchCalls { get; private set; }
+        public int CatalogNameCalls { get; private set; }
+
+        public Task<IReadOnlyList<FormStoredRecordSnapshotRow>> ListRecordsByIdsAsync(IReadOnlyCollection<Guid> recordIds, CancellationToken ct)
+        {
+            RecordBatchCalls++;
+            var requested = recordIds.ToHashSet();
+            return Task.FromResult<IReadOnlyList<FormStoredRecordSnapshotRow>>([.. snapshots.Where(s => requested.Contains(s.RecordId))]);
+        }
+
+        public Task<IReadOnlyDictionary<Guid, string>> ListCatalogNamesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
+        {
+            CatalogNameCalls++;
+            return Task.FromResult(catalogNames ?? new Dictionary<Guid, string>());
+        }
+
+        public Task<PagedResult<FormSummaryResponse>> ListAsync(ListFormsRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormFilterCountsResponse> CountFiltersAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormStoredDetailRow?> FindAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> PrefixExistsAsync(string prefix, Guid? excludedFormId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlySet<string>> ListPrefixesAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogFieldUsageRow>> ListCatalogFieldUsagesAsync(Guid catalogId, IReadOnlyCollection<Guid>? fieldIds = null, int maxPerField = FormCatalogLimits.MaxFieldUsages, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<bool> ExistsAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormPublicationCheckContextRow?> FindPublicationCheckContextAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormStoredPublicationRow?> FindPublicationAsync(Guid formId, Guid publicationId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormFailedPublicationRow>> ListFailedPublicationsAsync(int limit, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(IReadOnlyCollection<FormAudience> audiences, PagedRequest page, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(Guid formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormStoredRecordSnapshotRow?> FindRecordBySourceKeyAsync(string sourceKey, CancellationToken ct) => throw new NotSupportedException();
+    }
+}

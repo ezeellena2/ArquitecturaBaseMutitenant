@@ -340,6 +340,9 @@ public sealed class FormPublicationChecksAndValidationTests
     {
         public Task LockAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => Task.CompletedTask;
         public Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct) => Task.CompletedTask;
+        public Task LockAllWithSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => Task.CompletedTask;
+        public Task<IReadOnlyList<FormCatalog>> ListByIdsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormCatalogItem>> ListItemsAcrossCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => throw new NotSupportedException();
         public Task<FormCatalog?> GetByIdAsync(Guid catalogId, uint expectedVersion, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<FormCatalogItem>> ListItemsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<FormCatalogItem>> ListItemsByPositionsAsync(Guid catalogId, IReadOnlyCollection<int> positions, CancellationToken ct) => throw new NotSupportedException();
@@ -444,5 +447,8 @@ public sealed class FormPublicationChecksAndValidationTests
         public Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct) => throw new NotSupportedException();
         public Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(IReadOnlyCollection<FormAudience> audiences, PagedRequest page, CancellationToken ct) => throw new NotSupportedException();
         public Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(Guid formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct) => throw new NotSupportedException();
+        public Task<FormStoredRecordSnapshotRow?> FindRecordBySourceKeyAsync(string sourceKey, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<FormStoredRecordSnapshotRow>> ListRecordsByIdsAsync(IReadOnlyCollection<Guid> recordIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, string>> ListCatalogNamesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();
     }
 }

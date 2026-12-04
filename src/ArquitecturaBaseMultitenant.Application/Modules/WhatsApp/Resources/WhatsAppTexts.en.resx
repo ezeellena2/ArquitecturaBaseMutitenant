@@ -624,6 +624,9 @@
   <data name="WhatsApp.Message.NotUncertain" xml:space="preserve">
     <value>That message isn't unconfirmed: there's nothing to review.</value>
   </data>
+  <data name="WhatsApp.Message.Unavailable" xml:space="preserve">
+    <value>The WhatsApp message is no longer available. The response is still saved.</value>
+  </data>
   <data name="Send.Failure.NotAllowed" xml:space="preserve">
     <value>That number can't receive messages from this account.</value>
   </data>

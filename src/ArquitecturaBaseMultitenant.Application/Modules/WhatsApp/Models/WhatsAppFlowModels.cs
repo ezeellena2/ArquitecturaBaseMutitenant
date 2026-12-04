@@ -25,7 +25,8 @@ public sealed record WhatsAppFlowFieldEntry(
     int? MaxSelections,
     Guid? CatalogId,
     IReadOnlyDictionary<string, string>? Options,
-    bool HasCustomHelp = false);
+    bool HasCustomHelp = false,
+    string? Label = null);
 
 /// <summary>Mapa sellado completo de un Flow publicado.</summary>
 public sealed record WhatsAppFlowFieldMap(string Profile, IReadOnlyList<WhatsAppFlowFieldEntry> Fields);

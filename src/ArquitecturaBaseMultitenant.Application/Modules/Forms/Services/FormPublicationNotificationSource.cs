@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
@@ -32,7 +33,7 @@ internal sealed class FormPublicationNotificationSource(IFormReader reader, IFea
                     ["versionNumber"] = VersionWireFormatter.Format(row.VersionNumber),
                 },
                 row.FailedAtUtc,
-                $"/org/formularios/{row.FormId:D}",
+                $"{ReturnUrls.OrganizationFormsPath}/{row.FormId:D}",
                 Read: false)),
         ];
     }

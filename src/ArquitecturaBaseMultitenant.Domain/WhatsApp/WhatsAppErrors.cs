@@ -191,6 +191,9 @@ public static class WhatsAppErrors
     public const string ChatSendPendingCode = "WhatsApp.Chat.SendPending";
     public static readonly Error ChatSendPending = Error.Conflict(ChatSendPendingCode, "A message is being sent.");
 
+    /// <summary>E14 (WA-Chats-Respuesta s7): el mensaje del chat ya venció por retención, pero la respuesta sigue guardada.</summary>
+    public const string MessageUnavailableCode = "WhatsApp.Message.Unavailable";
+
     private static ValidationError Field(string code, string description, string field, ErrorType type) =>
         new(code, description, new Dictionary<string, string[]> { [field] = [code] }, type);
 }

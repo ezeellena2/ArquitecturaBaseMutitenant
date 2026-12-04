@@ -19,8 +19,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// quien puede ver cuentas.
 /// </summary>
 internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationReader reader, IUserDisplayNameReader names, ICurrentUser user,
-    IPermissionService permissions, IPlatformPermissionService platformPermissions, IUserLookup accounts, IWhatsAppTemplateReader templates,
-    WhatsAppCostResolver costs, TimeProvider clock)
+    IPermissionService permissions, IPlatformPermissionService platformPermissions, IUserLookup accounts, WhatsAppTemplateResponseBuilder templates,
+    WhatsAppFormCardBuilder formCards, TimeProvider clock)
 {
     internal async Task<WhatsAppConversationListResponse> ListAsync(WhatsAppInbox? inbox, WhatsAppConversationListRequest request, CancellationToken ct)
     {
@@ -37,14 +37,18 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
 
     /// <summary>La conversación y sus mensajes: la página 1 trae los más recientes (CC15).</summary>
     internal async Task<WhatsAppConversationResponse?> ConversationAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct) =>
-        await RowAsync(inbox, id, ct) is { } row ? new(row, WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct))) : null;
+        await RowAsync(inbox, id, ct) is { } row
+            ? new(row, await formCards.EnrichPageAsync(WithFailureTexts(await reader.ListMessagesAsync(inbox, id, request, ct)), ct))
+            : null;
 
     internal async Task<Result<WhatsAppConversationResponse>> ConversationOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, PagedRequest request, CancellationToken ct) =>
         await ConversationAsync(inbox, id, request, ct) is { } conversation ? conversation : WhatsAppErrors.ConversationNotFound;
 
     /// <summary>Un mensaje de la conversación como lo muestra la bandeja, con el texto de su motivo; null si es de otra.</summary>
     internal async Task<WhatsAppChatMessageResponse?> MessageAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
-        await reader.FindMessageAsync(inbox, id, messageId, ct) is { } message ? message with { FailureReason = FailureText(message.FailureReason) } : null;
+        await reader.FindMessageAsync(inbox, id, messageId, ct) is { } message
+            ? await formCards.EnrichMessageAsync(message with { FailureReason = FailureText(message.FailureReason) }, ct)
+            : null;
 
     internal async Task<Result<WhatsAppChatMessageResponse>> MessageOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
         await MessageAsync(inbox, id, messageId, ct) is { } message ? message : WhatsAppErrors.ConversationNotFound;
@@ -99,19 +103,8 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     /// que acepta promociones (en Internos y en Plataforma, solo Utility). Con el costo de un mensaje al país del número.
     /// </summary>
     internal async Task<PagedResult<WhatsAppTemplateOptionResponse>?> TemplateOptionsAsync(WhatsAppInbox? inbox, Guid id,
-        WhatsAppTemplateOptionListRequest request, CancellationToken ct)
-    {
-        if (await reader.FindAsync(inbox, id, ct) is not { } row) return null;
-        WhatsAppTemplateCategory[] categories = row.ContactConsent == WhatsAppConsent.Accepted
-            ? [WhatsAppTemplateCategory.Utility, WhatsAppTemplateCategory.Marketing] : [WhatsAppTemplateCategory.Utility];
-        // En una conversación sirve también la Utility que Meta pasó a Marketing, sin el botón que no tiene (KAN-45).
-        var page = await templates.ListApprovedAsync(inbox is null, row.ChannelWabaId ?? string.Empty, categories, unsubscribeButtonRequired: false,
-            request, ct);
-        var units = new Dictionary<WhatsAppTemplateCategory, WhatsAppUnitCost>();
-        foreach (var category in page.Items.Select(template => template.Category).Distinct())
-            units[category] = await costs.UnitAsync(row.WaId, category, ct);
-        return page.Map(template => WhatsAppTemplateResponseBuilder.Option(template, units[template.Category]));
-    }
+        WhatsAppTemplateOptionListRequest request, CancellationToken ct) =>
+        await reader.FindAsync(inbox, id, ct) is { } row ? await templates.ConversationOptionsAsync(row, request, ct) : null;
 
     internal async Task<Result<PagedResult<WhatsAppTemplateOptionResponse>>> TemplateOptionsOrNotFoundAsync(WhatsAppInbox? inbox, Guid id,
         WhatsAppTemplateOptionListRequest request, CancellationToken ct) =>
@@ -150,7 +143,10 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
                 row.LastMessagePreview, row.LastMessageAtUtc, row.AwaitingReply, row.TeamId is { } team ? new(team, row.TeamName ?? string.Empty) : null,
                 assignee, row.LinkedToAccount, window > nowUtc ? window : null, channelStatus == WhatsAppNumberStatus.Disconnected, accountId,
                 row.Version, new WhatsAppConversationChannelResponse(row.ChannelId, row.ChannelNumber ?? string.Empty, channelStatus),
-                row.AssigneeUserId == Me));
+                row.AssigneeUserId == Me)
+            {
+                LastForm = row.LastForm,
+            });
         }
         return result;
     }

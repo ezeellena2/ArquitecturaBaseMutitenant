@@ -44,7 +44,7 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
         var tenantId = tenant.RequiredTenantId;
         return Written(await context.Set<WhatsAppConversationLink>().FromSqlInterpolated($"""
             SELECT * FROM engagement."WhatsAppConversationLinks"
-            WHERE "BusinessTenantId" = {tenantId} AND "LastMessagePreview" IS NOT NULL AND "LastMessageAtUtc" <= {beforeUtc}
+            WHERE "BusinessTenantId" = {tenantId} AND ("LastMessagePreview" IS NOT NULL OR "LastFormName" IS NOT NULL) AND "LastMessageAtUtc" <= {beforeUtc}
             ORDER BY "LastMessageAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct), link => link.LastMessagePreview);
     }
@@ -53,11 +53,17 @@ internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext conte
     {
         context.RequireTransaction();
         var tenantId = tenant.RequiredTenantId;
-        return Written(await context.Set<WhatsAppLinkedMessage>().FromSqlInterpolated($"""
+        var rows = await context.Set<WhatsAppLinkedMessage>().FromSqlInterpolated($"""
             SELECT * FROM engagement."WhatsAppLinkedMessages"
-            WHERE "BusinessTenantId" = {tenantId} AND "Text" IS NOT NULL AND "CreatedAtUtc" <= {beforeUtc}
+            WHERE "BusinessTenantId" = {tenantId} AND ("Text" IS NOT NULL OR "FormCard" IS NOT NULL) AND "CreatedAtUtc" <= {beforeUtc}
             ORDER BY "CreatedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
-            """).ToArrayAsync(ct), message => message.Text);
+            """).ToArrayAsync(ct);
+        foreach (var row in rows)
+        {
+            context.Entry(row).Property(message => message.Text).IsModified = true;
+            context.Entry(row).Property(message => message.FormCard).IsModified = true;
+        }
+        return rows;
     }
 
     public async Task<IReadOnlyList<PlatformWhatsAppChatMessage>> ListExpiredPlatformMessagesAsync(DateTime beforeUtc, int limit, CancellationToken ct)

@@ -351,7 +351,9 @@ public sealed class WhatsAppAttentionParityUnitTests
             throw new NotSupportedException();
         public Task<WhatsAppChat?> GetForUpdateAsync(Guid id, WhatsAppInbox inbox, uint? expectedVersion, CancellationToken ct) =>
             throw new NotSupportedException();
+        public Task<WhatsAppChat?> GetByIdForUpdateAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasInboundAsync(string wamid, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppChatMessage?> GetByWamidAsync(string wamid, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<bool> HasPhoneEchoSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct) =>
@@ -472,5 +474,7 @@ public sealed class WhatsAppAttentionParityUnitTests
         public Task<IReadOnlyList<WhatsAppWaitingRow>> ListWaitingAsync(bool platform, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct) => Task.FromResult(false);
+        public Task<IReadOnlyDictionary<Guid, Guid>> ListSessionRecordIdsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, Guid>>(new Dictionary<Guid, Guid>());
     }
 }

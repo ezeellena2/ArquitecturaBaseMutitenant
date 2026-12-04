@@ -44,6 +44,14 @@ public abstract class WhatsAppChatMessageBase : Entity
         Wamid = wamid; MediaKind = mediaKind; Status = WhatsAppChatMessageStatus.Received;
     }
 
+    protected void InitializeInboundForm(Guid chatId, string wamid, DateTime occurredAtUtc)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wamid);
+        Initialize(chatId, WhatsAppChatMessageKind.Form, WhatsAppMessageDirection.Inbound, null, null, null, occurredAtUtc);
+        Wamid = wamid;
+        Status = WhatsAppChatMessageStatus.Received;
+    }
+
     /// <summary>
     /// Una respuesta enviada desde la app del celular en coexistencia (B10): saliente, sin autor, sin pasar por el outbox,
     /// ya enviada y deduplicada por su identificador de Meta.

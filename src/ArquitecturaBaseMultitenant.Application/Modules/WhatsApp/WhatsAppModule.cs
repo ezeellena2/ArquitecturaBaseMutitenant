@@ -83,6 +83,7 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppSettingsService, WhatsAppSettingsService>();
         services.AddScoped<IPlatformWhatsAppSettingsService, PlatformWhatsAppSettingsService>();
         services.AddScoped<WhatsAppTeamResponseBuilder>();
+        services.AddScoped<WhatsAppFormCardBuilder>();
         services.AddScoped<WhatsAppConversationResponseBuilder>();
         services.AddScoped<WhatsAppReplyIssuer>();
         services.AddScoped<WhatsAppRecipientCultureResolver>();
@@ -90,6 +91,8 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppFlowSessionBuilder>();
         services.AddScoped<WhatsAppFormIssuer>();
         services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
+        services.AddScoped<WhatsAppFlowReplyClaimWriter>();
+        services.AddScoped<IWhatsAppFlowReplyService, WhatsAppFlowReplyService>();
         services.AddScoped<PlatformWhatsAppOperatorResolver>();
         services.AddScoped<PlatformWhatsAppAuditWriter>();
         services.AddScoped<WhatsAppWaitingNotifier>();

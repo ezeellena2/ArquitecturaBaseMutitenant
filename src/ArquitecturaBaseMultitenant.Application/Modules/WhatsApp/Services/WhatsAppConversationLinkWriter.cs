@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -38,15 +39,62 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
     internal async Task CopyAsync(Guid chatId, WhatsAppMessageDirection direction, string? text, WhatsAppMediaKind? mediaKind, DateTime atUtc,
         Guid? senderAccountId, CancellationToken ct)
     {
-        if (await links.GetByChatAsync(chatId, ct) is not { } link) return;
-        if (direction == WhatsAppMessageDirection.Inbound && senderAccountId != link.AccountId) return;
-        if (direction == WhatsAppMessageDirection.Outbound
-            && (await links.FindChatWaIdAsync(chatId, ct) is not { } waId
-                || await accounts.FindVerifiedUserIdAsync(LoginMethodType.Phone, waId, ct) != link.AccountId))
-            return;
+        var link = direction == WhatsAppMessageDirection.Outbound
+            ? await FindVerifiedOutboundLinkAsync(chatId, ct)
+            : await FindVerifiedInboundLinkAsync(chatId, senderAccountId, ct);
+        if (link is null) return;
         links.Add(WhatsAppLinkedMessage.Copy(link, direction, text, mediaKind, atUtc));
         link.RecordMessage(atUtc, text);
     }
+
+    /// <summary>Copia el envío de un formulario a la conversación vinculada (E14, B10 y ADR 0065).</summary>
+    internal async Task CopyFormSentAsync(Guid chatId, Guid sessionId, string formName, int versionNumber, string bodyText, DateTime atUtc,
+        CancellationToken ct)
+    {
+        if (await FindVerifiedOutboundLinkAsync(chatId, ct) is not { } link) return;
+        var card = new WhatsAppChatMessageFormResponse(
+            SessionId: sessionId,
+            FormName: formName,
+            VersionNumber: versionNumber,
+            State: WhatsAppMessageFormState.Waiting,
+            ErrorCode: null,
+            ErrorFieldLabel: null,
+            DisplayNumber: null,
+            Values: null,
+            CanReadValues: true);
+        links.Add(WhatsAppLinkedMessage.CopyForm(
+            link,
+            WhatsAppMessageDirection.Outbound,
+            bodyText,
+            id => WhatsAppLinkedFormCard.Serialize(id, card),
+            atUtc));
+        link.RecordMessage(atUtc, bodyText);
+    }
+
+    /// <summary>Copia la tarjeta con las respuestas propias de la persona en «Mensajes» al completarse la captura (E14, T16, B10 y ADR 0065).</summary>
+    internal async Task CopyFormReplyAsync(Guid chatId, Guid sessionId, StructuredRecordCard card, DateTime atUtc, Guid? senderAccountId,
+        CancellationToken ct)
+    {
+        if (await FindVerifiedInboundLinkAsync(chatId, senderAccountId, ct) is not { } link) return;
+        var savedCard = WhatsAppFormCardBuilder.ToSavedCard(sessionId, card);
+        links.Add(WhatsAppLinkedMessage.CopyForm(
+            link,
+            WhatsAppMessageDirection.Inbound,
+            text: null,
+            id => WhatsAppLinkedFormCard.Serialize(id, savedCard),
+            atUtc));
+        link.RecordFormReply(atUtc, card.FormName);
+    }
+
+    private async Task<WhatsAppConversationLink?> FindVerifiedInboundLinkAsync(Guid chatId, Guid? senderAccountId, CancellationToken ct) =>
+        await links.GetByChatAsync(chatId, ct) is { } link && senderAccountId == link.AccountId ? link : null;
+
+    private async Task<WhatsAppConversationLink?> FindVerifiedOutboundLinkAsync(Guid chatId, CancellationToken ct) =>
+        await links.GetByChatAsync(chatId, ct) is { } link
+            && await links.FindChatWaIdAsync(chatId, ct) is { } waId
+            && await accounts.FindVerifiedUserIdAsync(LoginMethodType.Phone, waId, ct) == link.AccountId
+            ? link
+            : null;
 
     /// <summary>Al quitar un teléfono, borra los vínculos de esa cuenta para ese número en su espacio personal.</summary>
     internal async Task RemoveForPhoneAsync(Guid accountId, PhoneNumber phone, CancellationToken ct)

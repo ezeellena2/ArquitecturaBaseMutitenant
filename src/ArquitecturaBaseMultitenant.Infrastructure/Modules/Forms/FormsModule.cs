@@ -26,6 +26,8 @@ public static class FormsModule
         services.AddScoped<IFormCatalogReader, FormCatalogReader>();
         services.AddScoped<IFormDefinitionRepository, FormDefinitionRepository>();
         services.AddScoped<IFormPublicationRepository, FormPublicationRepository>();
+        services.AddScoped<IFormRecordRepository, FormRecordRepository>();
+        services.AddScoped<IFormsAccountDeletionCleanupRepository, FormsAccountDeletionCleanupRepository>();
         services.AddScoped<IFormReader, FormReader>();
         services.AddHostedService<FormPublicationWorker>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();

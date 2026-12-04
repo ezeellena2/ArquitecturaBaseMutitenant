@@ -47,6 +47,16 @@ public static class FormsModule
         services.AddScoped<INotificationSource, FormPublicationNotificationSource>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormSource,
             FormStructuredSource>();
+        services.AddScoped<FormRecordNumberIssuer>();
+        services.AddScoped<FormRecordCardBuilder>();
+        services.AddScoped<FormRecordWriter>();
+        services.AddScoped<IFormRecordService, FormRecordService>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink,
+            FormRecordSink>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource,
+            FormRecordSource>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant,
+            FormsAccountDeletionParticipant>();
         return services;
     }
 }

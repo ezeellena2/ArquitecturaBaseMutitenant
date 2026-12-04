@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -46,6 +47,8 @@ public sealed partial class WhatsAppBrowserControl
         {
             "orgInbound" => new { status = await OrganizationInboundAsync(request, number, scenario, client, nowUtc, ct) },
             "orgProcess" => await OrganizationProcessAsync(number, scenario, ct),
+            "orgDeliver" => await OrganizationDeliverAsync(number, scenario, ct),
+            "orgFormReply" => new { status = await OrganizationFormReplyAsync(request, number, scenario, client, nowUtc, ct) },
             _ => await OrganizationOutboundAsync(number, scenario, ct),
         };
     }
@@ -117,6 +120,12 @@ public sealed partial class WhatsAppBrowserControl
                     : new Dictionary<string, object> { ["type"] = "button_reply", ["button_reply"] = new { id = reply.Id, title } };
             }
         }
+        return await PostOrganizationWebhookAsync(number, message, client, ct);
+    }
+
+    private static async Task<int> PostOrganizationWebhookAsync(OrganizationNumber number, Dictionary<string, object> message,
+        HttpClient client, CancellationToken ct)
+    {
         var payload = JsonSerializer.Serialize(new
         {
             @object = "whatsapp_business_account",
@@ -131,6 +140,149 @@ public sealed partial class WhatsAppBrowserControl
         webhook.Headers.Add("X-Hub-Signature-256", "sha256=" + Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(AppSecret), Encoding.UTF8.GetBytes(payload))));
         using var response = await client.SendAsync(webhook, ct);
         return (int)response.StatusCode;
+    }
+
+    /// <summary>
+    /// Despacha exclusivamente los envíos pendientes del chat de este escenario por <see cref="FlowTokenRecordingSender"/>,
+    /// registrando los <c>flow_token</c> emitidos sin tocar los <c>OutboxMessages</c> de otros escenarios ni exponer secretos.
+    /// </summary>
+    private async Task<object> OrganizationDeliverAsync(OrganizationNumber number, ScenarioCursor scenario, CancellationToken ct)
+    {
+        var (delivered, flows) = await DeliverScenarioOutboxAsync(number, scenario, ct);
+        object? lastFlow = null;
+        if (flows.Count > 0)
+        {
+            var index = flows.Count - 1;
+            var latest = flows[index];
+            JsonElement? data = null;
+            if (!string.IsNullOrEmpty(latest.DataJson))
+            {
+                using var document = JsonDocument.Parse(latest.DataJson);
+                data = document.RootElement.Clone();
+            }
+
+            lastFlow = new
+            {
+                index,
+                body = latest.Body,
+                flowCta = latest.FlowCta,
+                screen = latest.Screen,
+                flowId = latest.FlowId,
+                flowName = latest.FlowName,
+                data,
+            };
+        }
+
+        return new { delivered, flowsCount = flows.Count, lastFlow };
+    }
+
+    /// <summary>
+    /// Envía un <c>interactive.nfm_reply</c> firmado como Meta al webhook real usando el <c>flow_token</c> que registró
+    /// <see cref="FlowTokenRecordingSender"/> para este escenario (entregando antes cualquier envío pendiente del propio chat).
+    /// </summary>
+    private async Task<int> OrganizationFormReplyAsync(WhatsAppBrowserRequest request, OrganizationNumber number, ScenarioCursor scenario,
+        HttpClient client, DateTime nowUtc, CancellationToken ct)
+    {
+        var (_, flows) = await DeliverScenarioOutboxAsync(number, scenario, ct);
+        if (flows.Count == 0)
+            throw new InvalidOperationException("Fixture scenario has no sent Flow to answer.");
+
+        var index = request.FlowIndex ?? (flows.Count - 1);
+        if (index < 0 || index >= flows.Count)
+            throw new InvalidOperationException("Fixture Flow index is out of range for this scenario.");
+
+        var target = flows[index];
+        var responsePayload = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["flow_token"] = target.FlowToken,
+        };
+        foreach (var (rawKey, value) in request.Answers!)
+        {
+            var normalizedKey = Guid.TryParse(rawKey, out var fieldId)
+                ? "field_" + fieldId.ToString("N")
+                : rawKey.ToLowerInvariant();
+            responsePayload[normalizedKey] = value;
+        }
+
+        var message = new Dictionary<string, object>
+        {
+            ["from"] = scenario.Phone[1..],
+            ["id"] = "wamid.fixture.flow." + Guid.NewGuid().ToString("N"),
+            ["timestamp"] = new DateTimeOffset(nowUtc).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["type"] = "interactive",
+            ["interactive"] = new Dictionary<string, object>
+            {
+                ["type"] = "nfm_reply",
+                ["nfm_reply"] = new
+                {
+                    name = "flow",
+                    body = "Sent",
+                    response_json = JsonSerializer.Serialize(responsePayload),
+                },
+            },
+        };
+        return await PostOrganizationWebhookAsync(number, message, client, ct);
+    }
+
+    private async Task<(int Delivered, IReadOnlyList<FlowTokenRecordingSender.RecordedFlow> Flows)> DeliverScenarioOutboxAsync(
+        OrganizationNumber number,
+        ScenarioCursor scenario,
+        CancellationToken ct)
+    {
+        var sender = _services.GetService<FlowTokenRecordingSender>()
+            ?? throw new InvalidOperationException("Fixture flow sender is not registered.");
+
+        Guid[] pendingIds;
+        await using (var readScope = _services.CreateAsyncScope())
+        {
+            var readServices = readScope.ServiceProvider;
+            using var entered = readServices.GetRequiredService<ITenantScope>().Enter(number.TenantId);
+            var db = readServices.GetRequiredService<ApplicationDbContext>();
+            pendingIds = await (
+                from message in Messages(db, number, scenario)
+                where message.OutboxMessageId != null
+                join outbox in db.OutboxMessages.AsNoTracking() on message.OutboxMessageId equals outbox.Id
+                where outbox.Status == OutboxStatus.Pending
+                orderby message.CreatedAtUtc, message.Id
+                select outbox.Id).Distinct().ToArrayAsync(ct);
+        }
+
+        var delivered = 0;
+        var protector = _services.GetRequiredService<IPayloadProtector>();
+        var clock = _services.GetRequiredService<TimeProvider>();
+        foreach (var outboxId in pendingIds)
+        {
+            var leaseId = Guid.NewGuid();
+            string? encryptedPayload = null;
+            await using (var claimScope = _services.CreateAsyncScope())
+            {
+                var claimServices = claimScope.ServiceProvider;
+                var db = claimServices.GetRequiredService<ApplicationDbContext>();
+                var stepNowUtc = clock.GetUtcNow().UtcDateTime;
+                var claimed = await claimServices.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+                {
+                    var row = await db.OutboxMessages.SingleOrDefaultAsync(value => value.Id == outboxId, token);
+                    if (row is null || row.TryClaim(leaseId, stepNowUtc, TimeSpan.FromMinutes(1), maxAttempts: 3) != OutboxClaimResult.Claimed)
+                        return Result.Success(false);
+                    encryptedPayload = row.EncryptedPayload;
+                    return Result.Success(true);
+                }, CommitPolicy.OnSuccess, ct);
+                if (claimed.IsFailure || !claimed.Value || string.IsNullOrEmpty(encryptedPayload)) continue;
+            }
+
+            var receipt = await sender.SendWithReceiptAsync(protector.Unprotect(encryptedPayload), ct);
+            await using (var completeScope = _services.CreateAsyncScope())
+            {
+                var completed = await completeScope.ServiceProvider.GetRequiredService<IOutboxDispatchService>()
+                    .CompleteAsync(outboxId, leaseId, receipt, ct);
+                if (completed.IsFailure)
+                    throw new InvalidOperationException("Fixture outbox completion failed.");
+            }
+
+            delivered++;
+        }
+
+        return (delivered, sender.ListFlows(number.PhoneNumberId, scenario.Phone, scenario.SinceUtc));
     }
 
     /// <summary>
@@ -185,6 +337,7 @@ public sealed partial class WhatsAppBrowserControl
         var sent = await (from message in Messages(db, number, scenario)
                           where message.AuthorUserId == null && message.OutboxMessageId != null
                           join outbox in db.OutboxMessages.AsNoTracking() on message.OutboxMessageId equals outbox.Id
+                          where outbox.EncryptedPayload != ""
                           select new { message.CreatedAtUtc, outbox.EncryptedPayload }).ToArrayAsync(ct);
         var protector = services.GetRequiredService<IPayloadProtector>();
         return [.. sent.GroupBy(row => row.CreatedAtUtc).OrderBy(turn => turn.Key).Select(turn => (IReadOnlyList<WhatsAppOutboundMessage>)[.. turn
