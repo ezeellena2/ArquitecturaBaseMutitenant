@@ -31,8 +31,11 @@ internal sealed class WhatsAppSettingsService(IWhatsAppSettingsReader reader, IW
         {
             var row = await reader.FindOrganizationAsync(cancellationToken);
             var (days, max) = await resolver.OrganizationChatRetentionAsync(cancellationToken);
-            return new WhatsAppOrganizationSettingsResponse(days, max, row?.Version ?? 0,
-                WhatsAppSettingsLimits.DefaultFlowSessionHours, WhatsAppSettingsLimits.DefaultMaxFlowSessionHours);
+            var flowCeiling = await resolver.OrganizationFlowSessionCeilingAsync(cancellationToken);
+            var maxFlowHours = flowCeiling.Count!.Value;
+            // Decisión 285: si Plataforma baja su máximo, la pantalla muestra lo guardado y avisa al editar; sin fila, vale Effective(null).
+            var flowHours = row?.FlowSessionHours ?? flowCeiling.Effective(null);
+            return new WhatsAppOrganizationSettingsResponse(days, max, row?.Version ?? 0, flowHours, maxFlowHours);
         });
 
     public Task<Result<VersionResponse>> UpdateAsync(UpdateWhatsAppOrganizationSettingsRequest request, CancellationToken cancellationToken)
@@ -45,17 +48,24 @@ internal sealed class WhatsAppSettingsService(IWhatsAppSettingsReader reader, IW
             {
                 var row = await repository.GetOrganizationForUpdateAsync(request.Version!.Value, ct);
                 // El tope se lee adentro, bajo el lock de la organización: un cambio de la plataforma posterior lo recorta al leer.
-                // El validador del pedido mira solo de 1 a 3650; pasarse del tope es el 400 de siempre, en su campo.
+                // El validador del pedido mira el rango estático; pasarse del tope es el 400 de siempre, en su campo.
                 var max = (await resolver.OrganizationChatRetentionCeilingAsync(ct)).Count!.Value;
+                var maxFlowHours = (await resolver.OrganizationFlowSessionCeilingAsync(ct)).Count!.Value;
                 var created = row is null;
                 row ??= WhatsAppOrganizationSettings.Create();
-                var updated = row.Update(request.ChatRetentionDays!.Value, max);
+                var updated = row.Update(request.ChatRetentionDays!.Value, max, request.FlowSessionHours, maxFlowHours);
                 if (updated.IsFailure) return updated.Error;
                 if (created) repository.Add(row); else repository.MarkUpdated(row);
                 return row;
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (result.IsFailure && result.Error.Code == WhatsAppErrors.ChatRetentionOutOfRangeCode)
-                return FieldErrors.On(result.Error, nameof(request.ChatRetentionDays), await OutOfRangeTextAsync(result.Error, cancellationToken));
+                return FieldErrors.On(result.Error, nameof(request.ChatRetentionDays),
+                    await OutOfRangeTextAsync("WhatsApp.Settings.ChatRetentionRange", WhatsAppSettingsLimits.MinChatRetentionDays,
+                        result.Error.Metadata![WhatsAppErrors.MaxChatRetentionDaysKey]!, cancellationToken));
+            if (result.IsFailure && result.Error.Code == WhatsAppErrors.FlowSessionHoursOutOfRangeCode)
+                return FieldErrors.On(result.Error, nameof(request.FlowSessionHours),
+                    await OutOfRangeTextAsync("WhatsApp.Settings.FlowSessionHoursRange", WhatsAppSettingsLimits.MinFlowSessionHours,
+                        result.Error.Metadata![WhatsAppErrors.MaxFlowSessionHoursKey]!, cancellationToken));
             return VersionResponse.Of(result);
         });
     }
@@ -64,12 +74,11 @@ internal sealed class WhatsAppSettingsService(IWhatsAppSettingsReader reader, IW
     /// El validador no conoce el máximo de la plataforma: el texto del campo lo dice, con los números de la cultura de la petición
     /// (sin una, la predeterminada del catálogo). El del código, sin números, queda para el detalle del problema y el contrato.
     /// </summary>
-    private async Task<string> OutOfRangeTextAsync(Error error, CancellationToken ct)
+    private async Task<string> OutOfRangeTextAsync(string resourceKey, int min, object max, CancellationToken ct)
     {
         var culture = CultureInfo.CurrentUICulture.Name;
         var profile = await new CultureProfiles(cultures).LoadAsync(culture.Length == 0 ? null : culture, ct);
-        return WhatsAppTexts.Format("WhatsApp.Settings.ChatRetentionRange", profile, WhatsAppSettingsLimits.MinChatRetentionDays,
-            error.Metadata![WhatsAppErrors.MaxChatRetentionDaysKey]!);
+        return WhatsAppTexts.Format(resourceKey, profile, min, max);
     }
 }
 
@@ -96,7 +105,7 @@ internal sealed class PlatformWhatsAppSettingsService(IWhatsAppSettingsRepositor
         {
             var settings = await resolver.PlatformAsync(cancellationToken);
             return new PlatformWhatsAppSettingsResponse(settings.AllowedCountries, settings.ChatRetentionDays,
-                settings.MaxOrganizationChatRetentionDays, settings.Version, WhatsAppSettingsLimits.DefaultMaxFlowSessionHours);
+                settings.MaxOrganizationChatRetentionDays, settings.Version, settings.MaxFlowSessionHours);
         });
 
     public Task<Result<VersionResponse>> UpdateAsync(UpdatePlatformWhatsAppSettingsRequest request, CancellationToken cancellationToken)
@@ -112,12 +121,15 @@ internal sealed class PlatformWhatsAppSettingsService(IWhatsAppSettingsRepositor
                     return WhatsAppErrors.CountriesWithoutRates;
                 var created = row is null;
                 row ??= WhatsAppPlatformSettings.Create(resolver.ConfiguredCountries);
+                var nextMaxFlowHours = request.MaxFlowSessionHours ?? row.MaxFlowSessionHours;
                 var changes = new SecurityEventChanges();
                 changes.AddCount("whatsappAllowedCountries", row.AllowedCountries.Count, request.AllowedCountries!.Count);
                 changes.AddCount("whatsappChatRetentionDays", row.ChatRetentionDays, request.ChatRetentionDays);
                 changes.AddCount("whatsappMaxOrganizationChatRetentionDays", row.MaxOrganizationChatRetentionDays,
                     request.MaxOrganizationChatRetentionDays);
-                if (!row.Update(request.AllowedCountries!, request.ChatRetentionDays!.Value, request.MaxOrganizationChatRetentionDays!.Value))
+                changes.AddCount("whatsappMaxFlowSessionHours", row.MaxFlowSessionHours, nextMaxFlowHours);
+                if (!row.Update(request.AllowedCountries!, request.ChatRetentionDays!.Value, request.MaxOrganizationChatRetentionDays!.Value,
+                        nextMaxFlowHours))
                     return FieldErrors.Validation(nameof(request.AllowedCountries), ValidationTexts.CountryInvalid);
                 if (created) repository.Add(row); else repository.MarkUpdated(row);
                 audit.Record(Reason, changes);

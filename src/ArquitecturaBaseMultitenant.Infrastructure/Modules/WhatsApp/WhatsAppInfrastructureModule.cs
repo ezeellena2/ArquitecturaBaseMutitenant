@@ -70,6 +70,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppConversationLinkReader, WhatsAppConversationLinkReader>();
         services.AddScoped<IWhatsAppFlowBindingRepository, WhatsAppFlowBindingRepository>();
         services.AddScoped<IWhatsAppFlowBindingReader, WhatsAppFlowBindingReader>();
+        services.AddScoped<IWhatsAppFlowSessionRepository, WhatsAppFlowSessionRepository>();
         services.AddSingleton<Application.Modules.WhatsApp.Interfaces.Integrations.IWhatsAppContactSpreadsheet, WhatsAppContactSpreadsheet>();
         services.AddScoped<Application.Modules.WhatsApp.Interfaces.Integrations.IWhatsAppWaitingEmailRenderer, Email.WhatsAppWaitingEmailRenderer>();
         services.AddSingleton<IWhatsAppTokenProtector, WhatsAppTokenProtector>();

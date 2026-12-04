@@ -15,7 +15,8 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     bool IsAuthentication = false, string? Body = null, string? Footer = null,
     string? LinkLabel = null, string? LinkUrl = null, IReadOnlyList<WhatsAppReplyButton>? ReplyButtons = null,
     DateTime? ReplyExpiresAtUtc = null, Guid? ChannelId = null, string? ListButton = null, IReadOnlyList<WhatsAppReplyButton>? ListRows = null,
-    string? QuickReplyPayload = null, Guid? BroadcastOrganizationId = null, Guid? BroadcastId = null)
+    string? QuickReplyPayload = null, Guid? BroadcastOrganizationId = null, Guid? BroadcastId = null,
+    WhatsAppOutboundFlow? Flow = null)
 {
     /// <summary>Topes de Meta para la lista interactiva: el botón que la abre y cada fila.</summary>
     public const int MaxListButton = 20;
@@ -23,7 +24,9 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     private const int MaxMenuRows = ArquitecturaBaseMultitenant.Domain.WhatsApp.WhatsAppFeature.MaxMenuOptions;
 
     public WhatsAppMessageKind Kind => Body is not null
-        ? LinkUrl is not null || ReplyButtons?.Count > 0 || ListRows?.Count > 0 ? WhatsAppMessageKind.Interactive : WhatsAppMessageKind.Text
+        ? Flow is not null || LinkUrl is not null || ReplyButtons?.Count > 0 || ListRows?.Count > 0
+            ? WhatsAppMessageKind.Interactive
+            : WhatsAppMessageKind.Text
         : IsAuthentication ? WhatsAppMessageKind.Authentication : WhatsAppMessageKind.Template;
     public void Validate()
     {
@@ -34,6 +37,15 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(Body);
             if (ReplyExpiresAtUtc is not { Kind: DateTimeKind.Utc }) throw new ArgumentException("UTC reply expiry required.");
+            if (Flow is { } flow)
+            {
+                if (IsAuthentication || LinkUrl is not null || ReplyButtons is not null || ListRows is not null)
+                    throw new ArgumentException("Invalid flow shape.");
+                if (Body.Length > WhatsAppTextLimits.FlowMessageBody)
+                    throw new ArgumentException("Flow message body exceeds limit.");
+                flow.Validate();
+                return;
+            }
             if (IsAuthentication || LinkUrl is not null && ReplyButtons?.Count > 0) throw new ArgumentException("Invalid reply shape.");
             if (LinkUrl is not null && (!Uri.TryCreate(LinkUrl, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps
                 || string.IsNullOrWhiteSpace(LinkLabel))) throw new ArgumentException("HTTPS CTA required.");
@@ -43,6 +55,7 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
                     || !BotButtons.IsKnown(row.Id)))) throw new ArgumentException("Invalid list shape.");
             return;
         }
+        if (Flow is not null) throw new ArgumentException("Flow message requires body text.");
         ArgumentException.ThrowIfNullOrWhiteSpace(TemplateName);
         // Las del sistema van en es o en; las de una organización, en el código de Meta de su cultura (es_AR).
         if (Language is not { Length: >= 2 and <= 8 } || !Language.All(character => char.IsAsciiLetter(character) || character == '_'))
@@ -61,4 +74,34 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
 
     public override string ToString() => nameof(WhatsAppOutboundMessage);
 }
+
 public sealed record WhatsAppReplyButton(string Id, string Title);
+
+/// <summary>
+/// Variante interactiva de tipo Flow dentro de <see cref="WhatsAppOutboundMessage"/> (E14, §14 y B8): usa <see cref="FlowId"/> o,
+/// cuando el vínculo se resolvió con «Salió» sin identificador de Meta (§6.4), <see cref="FlowName"/>; nunca imprime <see cref="FlowToken"/>.
+/// </summary>
+public sealed record WhatsAppOutboundFlow(
+    string? FlowId,
+    string? FlowName,
+    string FlowToken,
+    string FlowCta,
+    string Screen,
+    string? DataJson = null)
+{
+    public void Validate()
+    {
+        var hasId = !string.IsNullOrWhiteSpace(FlowId);
+        var hasName = !string.IsNullOrWhiteSpace(FlowName);
+        if (!hasId && !hasName) throw new ArgumentException("A flow id or flow name is required.");
+        if (hasId && FlowId!.Length > WhatsAppTextLimits.MetaIdentifier) throw new ArgumentException("Invalid flow id.");
+        if (hasName && FlowName!.Length > WhatsAppFlowLimits.FlowName) throw new ArgumentException("Invalid flow name.");
+        if (string.IsNullOrWhiteSpace(FlowToken) || FlowToken.Length > WhatsAppFlowLimits.FlowTokenMaxLength)
+            throw new ArgumentException("Invalid flow token.");
+        if (string.IsNullOrWhiteSpace(FlowCta) || FlowCta.Length > WhatsAppFlowLimits.FlowCtaMaxLength)
+            throw new ArgumentException("Invalid flow CTA.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(Screen);
+    }
+
+    public override string ToString() => nameof(WhatsAppOutboundFlow);
+}

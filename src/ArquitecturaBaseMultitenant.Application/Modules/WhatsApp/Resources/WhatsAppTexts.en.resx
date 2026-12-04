@@ -673,6 +673,6 @@
     <value>Open form</value>
   </data>
   <data name="Flow.DefaultMessage" xml:space="preserve">
-    <value>Fill in the form &quot;{0}&quot;.</value>
+    <value>Complete the form “{0}”.</value>
   </data>
 </root>

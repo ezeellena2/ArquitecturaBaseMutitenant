@@ -344,7 +344,7 @@ public sealed class FormOfferBuilderTests
         StructuredOptionPresentation? presentation = null) =>
         new(fieldId, StructuredQuestionType.MultiChoice, label, null, min > 0, null, null, min, max, catalogId, presentation, []);
 
-    private sealed class OfferTestHarness
+    internal sealed class OfferTestHarness
     {
         public FakeCatalogReader CatalogReader { get; } = new();
         public Dictionary<Guid, Guid> MemberByUser { get; } = [];
@@ -399,7 +399,7 @@ public sealed class FormOfferBuilderTests
                 filters, isActive, 0, 0, NowUtc, null, 1);
     }
 
-    private sealed class FakeCatalogReader : IFormCatalogReader
+    internal sealed class FakeCatalogReader : IFormCatalogReader
     {
         public Dictionary<Guid, FormCatalogStoredRow> Catalogs { get; } = [];
         public Dictionary<Guid, List<FormCatalogStoredItemRow>> Items { get; } = [];

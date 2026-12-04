@@ -236,5 +236,13 @@ public sealed class FormDefinitionValidationAndPrefixTests
 
         public Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct) =>
             throw new NotSupportedException();
+
+        public Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
+            IReadOnlyCollection<FormAudience> audiences, PagedRequest page, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
+            Guid formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct) =>
+            throw new NotSupportedException();
     }
 }

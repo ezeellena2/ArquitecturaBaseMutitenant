@@ -60,14 +60,14 @@ internal sealed class WhatsAppSettingsReader(ApplicationDbContext context, ITena
     public Task<WhatsAppPlatformSettingsRow?> FindPlatformAsync(CancellationToken ct) =>
         context.Set<WhatsAppPlatformSettings>().AsNoTracking().Where(value => value.Id == WhatsAppPlatformSettings.SingletonId)
             .Select(value => new WhatsAppPlatformSettingsRow(value.AllowedCountries, value.ChatRetentionDays,
-                value.MaxOrganizationChatRetentionDays, value.Version))
+                value.MaxOrganizationChatRetentionDays, value.Version, value.MaxFlowSessionHours))
             .SingleOrDefaultAsync(ct);
 
     public Task<WhatsAppOrganizationSettingsRow?> FindOrganizationAsync(CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppOrganizationSettings>().AsNoTracking().Where(value => value.TenantId == tenantId)
-            .Select(value => new WhatsAppOrganizationSettingsRow(value.ChatRetentionDays, value.Version))
+            .Select(value => new WhatsAppOrganizationSettingsRow(value.ChatRetentionDays, value.Version, value.FlowSessionHours))
             .SingleOrDefaultAsync(ct);
     }
 }

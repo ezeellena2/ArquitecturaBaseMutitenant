@@ -44,4 +44,12 @@ public interface IFormReader
 
     /// <summary>La versión sellada <paramref name="versionId"/> de <paramref name="formId"/> si quedó publicada (E14, B7).</summary>
     Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct);
+
+    /// <summary>Las versiones activas de la organización dirigidas a <paramref name="audiences"/>, paginadas y filtradas por nombre (E14, B8).</summary>
+    Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
+        IReadOnlyCollection<Domain.Forms.FormAudience> audiences, PagedRequest page, CancellationToken ct);
+
+    /// <summary>La versión <paramref name="versionId"/> de <paramref name="formId"/> si sigue siendo la activa y admite <paramref name="audiences"/> (E14, B8).</summary>
+    Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
+        Guid formId, Guid versionId, IReadOnlyCollection<Domain.Forms.FormAudience> audiences, CancellationToken ct);
 }

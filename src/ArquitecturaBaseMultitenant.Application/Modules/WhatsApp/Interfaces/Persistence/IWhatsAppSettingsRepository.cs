@@ -26,6 +26,8 @@ public interface IWhatsAppSettingsReader
 }
 
 public sealed record WhatsAppPlatformSettingsRow(IReadOnlyList<string> AllowedCountries, int ChatRetentionDays,
-    int MaxOrganizationChatRetentionDays, uint Version);
+    int MaxOrganizationChatRetentionDays, uint Version,
+    int MaxFlowSessionHours = WhatsAppSettingsLimits.DefaultMaxFlowSessionHours);
 
-public sealed record WhatsAppOrganizationSettingsRow(int ChatRetentionDays, uint Version);
+public sealed record WhatsAppOrganizationSettingsRow(int ChatRetentionDays, uint Version,
+    int FlowSessionHours = WhatsAppSettingsLimits.DefaultFlowSessionHours);

@@ -20,4 +20,7 @@ public static class UniqueKeys
     /// <summary>Un vínculo de Flow por versión sellada y cuenta WABA dentro de la organización, y un identificador de Meta único.</summary>
     public const string FlowBindingVersionWaba = "IX_WhatsAppFlowBindings_TenantId_VersionId_WabaId";
     public const string FlowBindingMetaFlowId = "IX_WhatsAppFlowBindings_MetaFlowId";
+    /// <summary>Cada sesión de Flow emitida tiene un hash de token único y a lo sumo un mensaje entrante de respuesta (E14, §3).</summary>
+    public const string FlowSessionTokenHash = "IX_WhatsAppFlowSessions_TokenHash";
+    public const string FlowSessionResponseMessage = "IX_WhatsAppFlowSessions_TenantId_ResponseMessageId";
 }

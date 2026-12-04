@@ -1,0 +1,347 @@
+{
+  "examples": [
+    {
+      "name": "Sin el módulo de formularios habilitado",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 200,
+      "body": {
+        "available": false,
+        "reason": null,
+        "culture": "en-US",
+        "forms": {
+          "items": [],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 0,
+          "totalPages": 0,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Conversación inexistente al listar formularios",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa conversación.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Conversation.NotFound"
+      }
+    },
+    {
+      "name": "Sin formularios publicados para mandar",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 200,
+      "body": {
+        "available": false,
+        "reason": "Ya no se puede mandar.",
+        "culture": "en-US",
+        "forms": {
+          "items": [],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 0,
+          "totalPages": 0,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Formularios disponibles en Clientes",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 200,
+      "body": {
+        "available": true,
+        "reason": null,
+        "culture": "en-US",
+        "forms": {
+          "items": [
+            {
+              "definitionId": "00000000-0000-4000-8000-000000000001",
+              "versionId": "00000000-0000-4000-8000-000000000002",
+              "versionNumber": 1,
+              "name": "Visita a cliente",
+              "prefix": "VIS",
+              "questionCount": 2,
+              "optionCounts": [
+                {
+                  "fieldId": "00000000-0000-4000-8000-000000000003",
+                  "label": "Insumo",
+                  "count": 2
+                }
+              ],
+              "offerProblems": []
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 1,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Formularios disponibles en Internos",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/forms",
+      "status": 200,
+      "body": {
+        "available": true,
+        "reason": null,
+        "culture": "es-AR",
+        "forms": {
+          "items": [
+            {
+              "definitionId": "00000000-0000-4000-8000-000000000004",
+              "versionId": "00000000-0000-4000-8000-000000000005",
+              "versionNumber": 1,
+              "name": "Parte diario",
+              "prefix": "PAR",
+              "questionCount": 1,
+              "optionCounts": [],
+              "offerProblems": []
+            },
+            {
+              "definitionId": "00000000-0000-4000-8000-000000000001",
+              "versionId": "00000000-0000-4000-8000-000000000002",
+              "versionNumber": 1,
+              "name": "Visita a cliente",
+              "prefix": "VIS",
+              "questionCount": 2,
+              "optionCounts": [
+                {
+                  "fieldId": "00000000-0000-4000-8000-000000000003",
+                  "label": "Insumo",
+                  "count": 2
+                }
+              ],
+              "offerProblems": []
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 2,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Texto demasiado largo al mandar formulario",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "text": [
+            "El texto es demasiado largo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Formulario sin Flow en la WABA del número",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 200,
+      "body": {
+        "available": true,
+        "reason": null,
+        "culture": "es-AR",
+        "forms": {
+          "items": [
+            {
+              "definitionId": "00000000-0000-4000-8000-000000000001",
+              "versionId": "00000000-0000-4000-8000-000000000002",
+              "versionNumber": 1,
+              "name": "Visita a cliente",
+              "prefix": "VIS",
+              "questionCount": 2,
+              "optionCounts": [
+                {
+                  "fieldId": "00000000-0000-4000-8000-000000000003",
+                  "label": "Insumo",
+                  "count": 2
+                }
+              ],
+              "offerProblems": [
+                {
+                  "fieldId": null,
+                  "label": null,
+                  "code": "WhatsApp.Flow.NotPublishedForNumber",
+                  "minSelections": null
+                }
+              ]
+            }
+          ],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 1,
+          "totalPages": 1,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Mandar en un número cuya WABA no tiene el Flow",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "No está publicado para este número.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Flow.NotPublishedForNumber"
+      }
+    },
+    {
+      "name": "Otro envío en curso en la conversación",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Hay un envío en curso.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.SendPending"
+      }
+    },
+    {
+      "name": "Mandar formulario en Clientes con mensaje por defecto",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 202,
+      "body": {
+        "sessionId": "00000000-0000-4000-8000-000000000006",
+        "messageId": "00000000-0000-4000-8000-000000000007"
+      }
+    },
+    {
+      "name": "Mandar formulario en Internos",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/forms",
+      "status": 202,
+      "body": {
+        "sessionId": "00000000-0000-4000-8000-000000000008",
+        "messageId": "00000000-0000-4000-8000-000000000009"
+      }
+    },
+    {
+      "name": "Persona que dejó de ser miembro en Internos",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/forms",
+      "status": 200,
+      "body": {
+        "available": false,
+        "reason": "Ya no es miembro.",
+        "culture": "es-AR",
+        "forms": {
+          "items": [],
+          "page": 1,
+          "pageSize": 10,
+          "totalCount": 0,
+          "totalPages": 0,
+          "hasPrevious": false,
+          "hasNext": false
+        }
+      }
+    },
+    {
+      "name": "Mandar en Internos a quien dejó de ser miembro",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/internal/conversations/{id}/forms",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya no es miembro.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Chat.NotEmployee"
+      }
+    },
+    {
+      "name": "Ventana de 24 horas vencida al mandar formulario",
+      "method": "POST",
+      "path": "/api/organization/whatsapp/customers/conversations/{id}/forms",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Pasaron 24 horas: solo podés mandar una plantilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "WhatsApp.Conversation.WindowClosed"
+      }
+    },
+    {
+      "name": "Configuración de WhatsApp de la organización con tiempo para contestar",
+      "method": "GET",
+      "path": "/api/organization/whatsapp/settings",
+      "status": 200,
+      "body": {
+        "chatRetentionDays": 90,
+        "maxOrganizationChatRetentionDays": 3650,
+        "version": 1,
+        "flowSessionHours": 24,
+        "maxFlowSessionHours": 168
+      }
+    },
+    {
+      "name": "Guardar tiempo para contestar en la organización",
+      "method": "PUT",
+      "path": "/api/organization/whatsapp/settings",
+      "status": 200,
+      "body": {
+        "version": 2
+      }
+    },
+    {
+      "name": "Configuración de WhatsApp de Plataforma con máximo para contestar",
+      "method": "GET",
+      "path": "/api/platform/whatsapp/settings",
+      "status": 200,
+      "body": {
+        "allowedCountries": [
+          "AR"
+        ],
+        "chatRetentionDays": 90,
+        "maxOrganizationChatRetentionDays": 3650,
+        "version": 1,
+        "maxFlowSessionHours": 168
+      }
+    },
+    {
+      "name": "Guardar máximo de horas para contestar en Plataforma",
+      "method": "PUT",
+      "path": "/api/platform/whatsapp/settings",
+      "status": 200,
+      "body": {
+        "version": 3
+      }
+    }
+  ]
+}

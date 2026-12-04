@@ -7,6 +7,8 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
 {
     private WhatsAppChatMessage() { }
     public Guid TenantId { get; private set; }
+    /// <summary>La sesión del formulario enviado o respondido en la conversación (E14, §3); <c>null</c> en los demás mensajes.</summary>
+    public Guid? FlowSessionId { get; private set; }
 
     public static WhatsAppChatMessage Inbound(Guid chatId, string wamid, string? text, WhatsAppMediaKind? mediaKind, DateTime occurredAtUtc)
     {
@@ -27,6 +29,16 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
     {
         var message = new WhatsAppChatMessage();
         message.InitializeOutbound(chatId, kind, authorUserId, authorName, text, outboxMessageId, templateId, nowUtc);
+        return message;
+    }
+
+    public static WhatsAppChatMessage OutboundForm(Guid chatId, Guid authorUserId, string? authorName, string text,
+        Guid outboxMessageId, Guid flowSessionId, DateTime nowUtc)
+    {
+        if (authorUserId == Guid.Empty) throw new ArgumentException("An author is required.", nameof(authorUserId));
+        if (flowSessionId == Guid.Empty) throw new ArgumentException("A flow session is required.", nameof(flowSessionId));
+        var message = new WhatsAppChatMessage { FlowSessionId = flowSessionId };
+        message.InitializeOutbound(chatId, WhatsAppChatMessageKind.Form, authorUserId, authorName, text, outboxMessageId, null, nowUtc);
         return message;
     }
 

@@ -28,6 +28,10 @@ internal sealed class UpdatePlatformWhatsAppSettingsRequestValidator : AbstractV
             .NotNull().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"))
             .InclusiveBetween(WhatsAppSettingsLimits.MinChatRetentionDays, WhatsAppSettingsLimits.MaxChatRetentionDays)
             .WithMessage(_ => ValidationTexts.NumberRange);
+        When(request => request.MaxFlowSessionHours is not null, () =>
+            RuleFor(request => request.MaxFlowSessionHours)
+                .InclusiveBetween(WhatsAppSettingsLimits.MinFlowSessionHours, WhatsAppSettingsLimits.MaxFlowSessionHours)
+                .WithMessage(_ => ValidationTexts.NumberRange));
         RuleFor(request => request.Version).NotNull().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.VersionRequired"));
     }
 
@@ -40,8 +44,8 @@ internal sealed class UpdatePlatformWhatsAppSettingsRequestValidator : AbstractV
 }
 
 /// <summary>
-/// El plazo de los chats de la organización (272): de 1 a 3650 días acá; el servicio lo compara además con el máximo que fija
-/// la plataforma, que se lee en el momento.
+/// El plazo de los chats y el tiempo para contestar un formulario en la organización (270 y 272): acá se valida el rango estático;
+/// el servicio los compara además con el máximo que fija la plataforma, que se lee en el momento.
 /// </summary>
 internal sealed class UpdateWhatsAppOrganizationSettingsRequestValidator : AbstractValidator<UpdateWhatsAppOrganizationSettingsRequest>
 {
@@ -50,6 +54,10 @@ internal sealed class UpdateWhatsAppOrganizationSettingsRequestValidator : Abstr
         RuleFor(request => request.ChatRetentionDays).NotNull().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.Required"))
             .InclusiveBetween(WhatsAppSettingsLimits.MinChatRetentionDays, WhatsAppSettingsLimits.MaxChatRetentionDays)
             .WithMessage(_ => ValidationTexts.NumberRange);
+        When(request => request.FlowSessionHours is not null, () =>
+            RuleFor(request => request.FlowSessionHours)
+                .InclusiveBetween(WhatsAppSettingsLimits.MinFlowSessionHours, WhatsAppSettingsLimits.MaxFlowSessionHours)
+                .WithMessage(_ => ValidationTexts.NumberRange));
         RuleFor(request => request.Version).NotNull().WithMessage(_ => WhatsAppTexts.Get("WhatsApp.Validation.VersionRequired"));
     }
 }

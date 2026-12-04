@@ -43,6 +43,12 @@ public sealed class ModuleLimitArchitectureTests
                 [WhatsApp + ".Services.PlatformWhatsAppSettingsService"] =
                     "su GET devuelve el máximo guardado para que Plataforma lo vea y lo edite; no lo usa como tope",
             }),
+        new("whatsapp.flowSessionHours", WhatsAppPlatformSettings, "get_MaxFlowSessionHours",
+            WhatsApp + ".Services.WhatsAppModuleLimitContributor", new Dictionary<string, string>
+            {
+                [WhatsApp + ".Services.PlatformWhatsAppSettingsService"] =
+                    "su GET devuelve el máximo guardado para que Plataforma lo vea y lo edite; no lo usa como tope",
+            }),
     ];
 
     private static readonly Regex ModuleNamespace = new(

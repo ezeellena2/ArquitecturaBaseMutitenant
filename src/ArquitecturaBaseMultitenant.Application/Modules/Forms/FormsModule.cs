@@ -45,6 +45,8 @@ public static class FormsModule
         services.AddScoped<IFormMetaCallQuotaService, FormMetaCallQuotaService>();
         services.AddScoped<IFormPublicationService, FormPublicationService>();
         services.AddScoped<INotificationSource, FormPublicationNotificationSource>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormSource,
+            FormStructuredSource>();
         return services;
     }
 }

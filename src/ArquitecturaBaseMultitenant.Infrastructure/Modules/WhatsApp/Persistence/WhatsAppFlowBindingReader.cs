@@ -39,6 +39,41 @@ internal sealed class WhatsAppFlowBindingReader(
         return wabas.ToHashSet(StringComparer.Ordinal);
     }
 
+    public async Task<IReadOnlySet<Guid>> ListPublishedVersionIdsAsync(IReadOnlyCollection<Guid> versionIds, string wabaId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(versionIds);
+        if (versionIds.Count == 0 || string.IsNullOrWhiteSpace(wabaId))
+        {
+            return new HashSet<Guid>();
+        }
+
+        var tenantId = tenantContext.RequiredTenantId;
+        var ids = await context.Set<WhatsAppFlowBinding>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId
+                && row.WabaId == wabaId
+                && row.State == WhatsAppFlowBindingState.Published
+                && versionIds.Contains(row.VersionId))
+            .Select(row => row.VersionId)
+            .ToListAsync(ct);
+        return ids.ToHashSet();
+    }
+
+    public Task<WhatsAppFlowBindingRow?> FindPublishedAsync(Guid versionId, string wabaId, CancellationToken ct)
+    {
+        if (versionId == Guid.Empty || string.IsNullOrWhiteSpace(wabaId))
+        {
+            return Task.FromResult<WhatsAppFlowBindingRow?>(null);
+        }
+
+        var tenantId = tenantContext.RequiredTenantId;
+        return Project(context.Set<WhatsAppFlowBinding>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId
+                && row.VersionId == versionId
+                && row.WabaId == wabaId
+                && row.State == WhatsAppFlowBindingState.Published))
+            .SingleOrDefaultAsync(ct);
+    }
+
     private static IQueryable<WhatsAppFlowBindingRow> Project(IQueryable<WhatsAppFlowBinding> query) =>
         query.OrderBy(row => row.WabaId)
             .ThenBy(row => row.Id)
