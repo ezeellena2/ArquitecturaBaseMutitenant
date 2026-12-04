@@ -40,3 +40,107 @@ public sealed record FormStoredRecordSnapshotRow(
 {
     public override string ToString() => nameof(FormStoredRecordSnapshotRow);
 }
+
+/// <summary>Instantánea sellada de una versión publicada de un formulario para armar columnas y filtros una vez por pedido (E15, B3).</summary>
+public sealed record FormRecordVersionSnapshotRow(
+    Guid Id,
+    int Number,
+    string Name,
+    string QuestionsJson)
+{
+    public override string ToString() => nameof(FormRecordVersionSnapshotRow);
+}
+
+/// <summary>Un campo de catálogo registrado en <c>FormRecordCatalogFields</c> para una pregunta del formulario (E15, B3 y F15).</summary>
+public sealed record FormRecordSealedCatalogFieldRow(
+    Guid FieldId,
+    Guid CatalogFieldId,
+    string Key,
+    string Name,
+    FormCatalogFieldType Type,
+    int Position)
+{
+    public override string ToString() => nameof(FormRecordSealedCatalogFieldRow);
+}
+
+/// <summary>Resumen de un catálogo referenciado por las versiones publicadas de un formulario, con sus campos activos y quitados (E15, B3).</summary>
+public sealed record FormRecordCatalogSummaryRow(
+    Guid CatalogId,
+    string Name,
+    FormCatalogSource Source,
+    FormCatalogValueType ValueType,
+    IReadOnlyList<FormCatalogField> Fields)
+{
+    public override string ToString() => nameof(FormRecordCatalogSummaryRow);
+}
+
+/// <summary>Insumo leído una vez por pedido para construir el esquema unificado de respuestas de un formulario (E15, B3 y B4).</summary>
+public sealed record FormRecordSchemaSourceRow(
+    Guid DefinitionId,
+    string DraftName,
+    string Prefix,
+    Guid? ActiveVersionId,
+    IReadOnlyList<FormRecordVersionSnapshotRow> PublishedVersions,
+    IReadOnlyList<FormRecordSealedCatalogFieldRow> SealedCatalogFields,
+    IReadOnlyDictionary<Guid, FormRecordCatalogSummaryRow> CatalogsById)
+{
+    public override string ToString() => nameof(FormRecordSchemaSourceRow);
+}
+
+/// <summary>Una versión publicada ya deserializada una sola vez dentro del esquema del pedido (E15, B3).</summary>
+public sealed record FormRecordParsedVersion(
+    Guid Id,
+    int Number,
+    string Name,
+    IReadOnlyList<FormDraftQuestion> Questions,
+    IReadOnlySet<Guid> QuestionFieldIds)
+{
+    public override string ToString() => nameof(FormRecordParsedVersion);
+}
+
+/// <summary>Subcolumna de campo de catálogo resuelta para una pregunta «De un catálogo» (E15, precisión 1 y 264).</summary>
+public sealed record FormRecordSchemaSubcolumn(
+    string ColumnKey,
+    Guid FieldId,
+    Guid CatalogFieldId,
+    string Key,
+    string Name,
+    string Label,
+    FormCatalogFieldType Type,
+    bool Retired,
+    bool Sortable)
+{
+    public override string ToString() => nameof(FormRecordSchemaSubcolumn);
+}
+
+/// <summary>Pregunta unificada entre versiones publicadas, con las versiones donde existió y sus subcolumnas de catálogo (E15, B3 y B4).</summary>
+public sealed record FormRecordSchemaQuestion(
+    string ColumnKey,
+    Guid FieldId,
+    string Label,
+    FormQuestionType Type,
+    bool Retired,
+    bool Sortable,
+    int? Decimals,
+    Guid? CatalogId,
+    IReadOnlySet<Guid> AskedInVersionIds,
+    IReadOnlyList<FormRecordSchemaSubcolumn> Subcolumns)
+{
+    public override string ToString() => nameof(FormRecordSchemaQuestion);
+}
+
+/// <summary>Esquema inmutable de un pedido sobre las respuestas de un formulario, con versiones fijas y columnas listas (E15, B3 y B4).</summary>
+public sealed record FormRecordSchema(
+    Guid DefinitionId,
+    FormRecordColumnsResponse Response,
+    IReadOnlyList<FormRecordParsedVersion> Versions,
+    IReadOnlySet<Guid> VersionIds,
+    IReadOnlyDictionary<int, Guid> VersionIdsByNumber,
+    IReadOnlyDictionary<Guid, FormRecordParsedVersion> VersionsById,
+    IReadOnlyList<FormRecordSchemaQuestion> Questions,
+    IReadOnlyDictionary<Guid, FormRecordSchemaQuestion> QuestionsById,
+    IReadOnlyDictionary<(Guid FieldId, Guid CatalogFieldId), FormRecordSchemaSubcolumn> SubcolumnsById,
+    IReadOnlyDictionary<Guid, FormRecordCatalogSummaryRow> CatalogsById)
+{
+    public override string ToString() => nameof(FormRecordSchema);
+}
