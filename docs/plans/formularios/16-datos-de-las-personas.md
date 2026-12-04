@@ -26,7 +26,7 @@ Antes de empezar, en este orden:
    | [tests](../../rules/tests.md) | qué lleva test y dónde va |
 
 4. **Código para copiar:** la columna «Copia de» de los [pasos](#pasos).
-5. **Referencia de producto,** solo para leer: en `../ArquitecturaBase/docs/plans/2026-10-23-traspaso-multitenant/`, el anexo C §11 (C2-05, C2-06 y C2-09), el anexo D (`CE4-A`) y el anexo E §2.7 (review R1023, puntos 8 y 18 a 20).
+5. **Referencia de producto,** solo para leer: en `git show 022f3686:docs/plans/2026-10-23-traspaso-multitenant/`, el anexo C §11 (C2-05, C2-06 y C2-09), el anexo D (`CE4-A`) y el anexo E §2.7 (review R1023, puntos 8 y 18 a 20).
 
 ## Qué se construye
 

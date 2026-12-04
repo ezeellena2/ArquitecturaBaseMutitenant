@@ -23,7 +23,7 @@ Antes de empezar, en este orden:
    | [tests](../../rules/tests.md) | qué lleva test y dónde va |
 
 4. **Código para copiar:** la columna «Copia de» de los [pasos](#pasos).
-5. **Referencia de producto,** solo para leer: en `../ArquitecturaBase/docs/plans/2026-10-23-traspaso-multitenant/`, el anexo C §11 (C2-01 a C2-04, C2-06 y C2-08), el anexo D (CE1, CE2 y CE3-B, con el «Ajuste del review de E2») y el anexo E §2.7 (review R1023).
+5. **Referencia de producto,** solo para leer: en `git show 022f3686:docs/plans/2026-10-23-traspaso-multitenant/`, el anexo C §11 (C2-01 a C2-04, C2-06 y C2-08), el anexo D (CE1, CE2 y CE3-B, con el «Ajuste del review de E2») y el anexo E §2.7 (review R1023).
 
 ## Qué se construye
 
