@@ -567,6 +567,57 @@
   <data name="WhatsApp.Settings.ChatRetentionRange" xml:space="preserve">
     <value>It has to be from {0} to {1}: that is the platform maximum.</value>
   </data>
+  <data name="WhatsApp.Settings.FlowSessionHoursOutOfRange" xml:space="preserve">
+    <value>It&#x27;s more than the maximum number of hours the platform allows.</value>
+  </data>
+  <data name="WhatsApp.Settings.FlowSessionHoursRange" xml:space="preserve">
+    <value>It has to be from {0} to {1}: that is the platform maximum.</value>
+  </data>
+  <data name="WhatsApp.Flow.OptionNotOffered" xml:space="preserve">
+    <value>The option wasn&#x27;t offered.</value>
+  </data>
+  <data name="WhatsApp.Flow.TextTooLong" xml:space="preserve">
+    <value>The text exceeds the character limit.</value>
+  </data>
+  <data name="WhatsApp.Flow.TooManyComponents" xml:space="preserve">
+    <value>Up to 50 items.</value>
+  </data>
+  <data name="WhatsApp.Flow.ResponseTooLarge" xml:space="preserve">
+    <value>The response may exceed the limit.</value>
+  </data>
+  <data name="WhatsApp.Flow.UnsupportedConfiguration" xml:space="preserve">
+    <value>It can&#x27;t be shown this way.</value>
+  </data>
+  <data name="WhatsApp.Flow.ProviderRejected" xml:space="preserve">
+    <value>WhatsApp rejected the publication.</value>
+  </data>
+  <data name="WhatsApp.Flow.ValidationFailed" xml:space="preserve">
+    <value>WhatsApp didn&#x27;t accept the form.</value>
+  </data>
+  <data name="WhatsApp.Flow.AccountUnavailable" xml:space="preserve">
+    <value>The WhatsApp account isn&#x27;t available.</value>
+  </data>
+  <data name="WhatsApp.Flow.PreviewUnavailable" xml:space="preserve">
+    <value>WhatsApp didn&#x27;t respond. Try again.</value>
+  </data>
+  <data name="WhatsApp.Flow.NotPublishedForNumber" xml:space="preserve">
+    <value>It isn&#x27;t published for this number.</value>
+  </data>
+  <data name="WhatsApp.Flow.NumberAmbiguous" xml:space="preserve">
+    <value>The number can be read two ways.</value>
+  </data>
+  <data name="WhatsApp.Flow.SessionExpired" xml:space="preserve">
+    <value>The response arrived too late.</value>
+  </data>
+  <data name="WhatsApp.Chat.NotEmployee" xml:space="preserve">
+    <value>They&#x27;re no longer a member.</value>
+  </data>
+  <data name="WhatsApp.Chat.FormUnavailable" xml:space="preserve">
+    <value>It can no longer be sent.</value>
+  </data>
+  <data name="WhatsApp.Chat.SendPending" xml:space="preserve">
+    <value>A message is being sent.</value>
+  </data>
   <data name="WhatsApp.Settings.CountriesWithoutRates" xml:space="preserve">
     <value>Include at least one country with Meta rates.</value>
   </data>

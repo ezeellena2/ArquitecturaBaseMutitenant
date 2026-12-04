@@ -11,8 +11,8 @@ using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp;
 
-/// <summary>Documenta las rutas de atención (E11): acceso, permiso, módulo, errores y topes de las listas anidadas.</summary>
-internal sealed class WhatsAppAttentionContractContributor : IHttpContractContributor
+/// <summary>Documenta las rutas de atención (E11, y los formularios por WhatsApp de la E14): acceso, permiso, módulo, errores y topes de las listas anidadas.</summary>
+internal sealed partial class WhatsAppAttentionContractContributor : IHttpContractContributor
 {
     private static readonly ResourceManager Resources = new("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources.WhatsAppTexts", typeof(WhatsAppWebhookRequest).Assembly);
 
@@ -32,6 +32,9 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
         ("WhatsAppTeamDetailResponse", "members", WhatsAppFeature.MaxTeamMembers), ("WhatsAppTeamResponse", "memberPreview", WhatsAppFeature.MaxMemberPreview),
         ("WhatsAppTemplateResponse", "languages", WhatsAppFeature.MaxTemplateLanguages),
         ("WhatsAppNumberSelectionResponse", "candidates", 100),
+        ("WhatsAppSendableFormResponse", "optionCounts", WhatsAppFeature.MaxFlowQuestions),
+        ("WhatsAppSendableFormResponse", "offerProblems", WhatsAppFeature.MaxFlowQuestions + 1),
+        ("WhatsAppChatMessageFormResponse", "values", WhatsAppFeature.MaxFlowQuestions),
     ];
 
     private static readonly (string Schema, string Property, int MaxLength)[] Lengths =
@@ -40,6 +43,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
         ("WhatsAppTemplateVariableInput", "label", TextLimits.ShortName), ("WhatsAppTemplateVariableInput", "example", WhatsAppTextLimits.TemplateVariable),
         ("WhatsAppTemplateVariableResponse", "label", TextLimits.ShortName), ("WhatsAppTemplateVariableResponse", "example", WhatsAppTextLimits.TemplateVariable),
         ("WhatsAppAudienceInput", "tag", WhatsAppTextLimits.Tag),
+        ("SendWhatsAppFormHttpRequest", "text", WhatsAppTextLimits.FlowMessageBody),
     ];
 
     public void Describe(OpenApiDocument document)
@@ -60,6 +64,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
             DescribeMoney(schemas);
             DescribeUncertain(schemas);
             DescribeSettings(schemas);
+            DescribeFormSchemas(schemas);
         }
 
         foreach (var (path, item) in document.Paths.Where(pair => IsOwnPath(pair.Key)))
@@ -77,6 +82,8 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
                     ? "installed-management" : "feature:" + WhatsAppFeature.Key)!);
                 LimitTags(operation);
             }
+
+        DescribeCrossModuleFormErrors(document);
     }
 
     private static bool IsOwnPath(string path) => path.StartsWith("/api/organization/whatsapp/", StringComparison.Ordinal)
@@ -123,6 +130,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
             if (method == HttpMethod.Post || method == HttpMethod.Put) Add(409, WhatsAppErrors.TeamNameTakenCode, "name");
         }
         AddConversationErrors(path, Add);
+        AddConversationFormErrors(path, method, errors, Add);
         AddSettingsAndContactErrors(path, method, errors, Add);
         if (path.Contains("/templates", StringComparison.Ordinal) && !path.Contains("/conversations/", StringComparison.Ordinal))
         {
@@ -194,7 +202,10 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
             errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict"));
             // El validador no conoce el máximo que fija la plataforma: el servicio lo compara al guardar.
             if (path.StartsWith("/api/organization/", StringComparison.Ordinal))
+            {
                 add(400, WhatsAppErrors.ChatRetentionOutOfRangeCode, "chatRetentionDays");
+                add(400, WhatsAppErrors.FlowSessionHoursOutOfRangeCode, "flowSessionHours");
+            }
             if (path.StartsWith("/api/platform/", StringComparison.Ordinal))
                 add(400, WhatsAppErrors.CountriesWithoutRatesCode, "allowedCountries");
         }
@@ -261,14 +272,16 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
 
     private static string? Description(string path) => path switch
     {
+        _ when path.EndsWith("/forms", StringComparison.Ordinal) =>
+            "Formularios publicados para mandar desde una bandeja de la organización (E14, §5; 501 hasta la B8). En el GET, available: false sin reason esconde el botón y con reason lo deja apagado; en el POST (202, Idempotency-Key), text en null usa el mensaje por defecto en el idioma del destinatario.",
         _ when path.EndsWith("/review", StringComparison.Ordinal) =>
             "Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin Idempotency-Key: no crea ni envía. 200 con el mensaje, que suma reviewedByName y reviewedAtUtc; revisar dos veces devuelve la primera revisión. Otro chat, otra organización o un mensaje que no es de ese chat: 404. Si no está «Sin confirmar»: 409 WhatsApp.Message.NotUncertain.",
         "/api/platform/whatsapp/settings" =>
-            "Configuración de WhatsApp de la plataforma (270 y 272): allowedCountries (al menos uno, de los países habilitados, sin repetir), chatRetentionDays y maxOrganizationChatRetentionDays, con version en el PUT y el 409 de siempre. Un valor fuera de su mínimo o su máximo es el 400 de validación en su campo.",
+            "Configuración de WhatsApp de la plataforma (270 y 272): allowedCountries (al menos uno, de los países habilitados, sin repetir), chatRetentionDays, maxOrganizationChatRetentionDays y maxFlowSessionHours (opcional en el PUT, 0060), con version en el PUT y el 409 de siempre. Un valor fuera de su mínimo o su máximo es el 400 de validación en su campo.",
         "/api/organization/whatsapp/settings" =>
-            "Configuración de WhatsApp de la organización (272): chatRetentionDays, de 1 al máximo de la plataforma, con version en el PUT y el 409 de siempre. Un valor fuera de 1 y 3650 es el 400 de validación en su campo; uno por encima del máximo que fija la plataforma al guardar, el 400 WhatsApp.Settings.ChatRetentionOutOfRange en chatRetentionDays, con ese máximo en el texto.",
+            "Configuración de WhatsApp de la organización (270 y 272): chatRetentionDays y flowSessionHours (opcional en el PUT, 0060), de 1 al máximo de la plataforma, con version en el PUT y el 409 de siempre. Un valor por encima del máximo que fija la plataforma al guardar da 400 WhatsApp.Settings.ChatRetentionOutOfRange o WhatsApp.Settings.FlowSessionHoursOutOfRange en su campo.",
         _ when path.EndsWith("/conversations/{id}", StringComparison.Ordinal) && !path.StartsWith("/api/me/", StringComparison.Ordinal) =>
-            "Cada mensaje: status suma Uncertain («Sin confirmar», ADR 0066), derivado de la cola mientras Meta no avise otra cosa; failureReason es el texto del motivo guardado (uno de los códigos WhatsApp.Send.*); reviewedByName y reviewedAtUtc dicen quién lo revisó y cuándo; sentFromPhone marca lo que la organización mandó desde la app del celular, en coexistencia.",
+            "Cada mensaje: status suma Uncertain («Sin confirmar», ADR 0066), derivado de la cola mientras Meta no avise otra cosa; failureReason es el texto del motivo guardado (uno de los códigos WhatsApp.Send.*); reviewedByName y reviewedAtUtc dicen quién lo revisó y cuándo; sentFromPhone marca lo que la organización mandó desde la app del celular, en coexistencia; form trae la tarjeta de un formulario enviado o recibido (E14).",
         _ when path.Contains("/broadcasts/{id}", StringComparison.Ordinal) =>
             "Un destinatario suma Uncertain («Sin confirmar», decisión 255): no cuenta como enviado ni como «No llegó», sin revisión.",
         _ => null,
@@ -295,7 +308,7 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
                 + "false en los demás. Un saliente sin author y sin sentFromPhone es la respuesta del bot. Puede faltar en una versión anterior: se lee como false.";
     }
 
-    /// <summary>Las cotas de la configuración de WhatsApp (B18), como valores del contrato.</summary>
+    /// <summary>Las cotas de la configuración de WhatsApp (B18 y E14, 270), como valores del contrato.</summary>
     private static void DescribeSettings(IDictionary<string, IOpenApiSchema> schemas)
     {
         static string Number(int value) => Convert.ToString(value, CultureInfo.InvariantCulture);
@@ -309,6 +322,16 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
                 range.Minimum = Number(WhatsAppSettingsLimits.MinChatRetentionDays);
                 range.Maximum = Number(WhatsAppSettingsLimits.MaxChatRetentionDays);
             }
+        foreach (var (schema, property) in new[]
+        {
+            ("UpdatePlatformWhatsAppSettingsHttpRequest", "maxFlowSessionHours"),
+            ("UpdateWhatsAppOrganizationSettingsHttpRequest", "flowSessionHours"),
+        })
+            if (Property(schemas, schema, property) is { } flowRange)
+            {
+                flowRange.Minimum = Number(WhatsAppSettingsLimits.MinFlowSessionHours);
+                flowRange.Maximum = Number(WhatsAppSettingsLimits.MaxFlowSessionHours);
+            }
         if (Property(schemas, "UpdatePlatformWhatsAppSettingsHttpRequest", "allowedCountries") is { } countries)
         {
             countries.MinItems = 1;
@@ -319,6 +342,10 @@ internal sealed class WhatsAppAttentionContractContributor : IHttpContractContri
             organization.Description = "De 1 al máximo que deja la plataforma (maxOrganizationChatRetentionDays).";
         if (Property(schemas, "WhatsAppOrganizationSettingsResponse", "maxOrganizationChatRetentionDays") is { } maximum)
             maximum.Description = "El máximo que fija la plataforma para el plazo de los chats de una organización; solo lectura.";
+        if (Property(schemas, "UpdateWhatsAppOrganizationSettingsHttpRequest", "flowSessionHours") is { } flowOrganization)
+            flowOrganization.Description = "De 1 al máximo que deja la plataforma (maxFlowSessionHours); opcional al guardar (0060).";
+        if (Property(schemas, "WhatsAppOrganizationSettingsResponse", "maxFlowSessionHours") is { } flowMaximum)
+            flowMaximum.Description = "El máximo que fija la plataforma para contestar un formulario por WhatsApp; solo lectura.";
     }
 
     /// <summary>Una etiqueta como consulta o campo del archivo a importar tiene el mismo largo que las de un contacto.</summary>

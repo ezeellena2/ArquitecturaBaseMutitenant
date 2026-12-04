@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -43,7 +44,11 @@ public sealed record DeleteWhatsAppTeamRequest(uint? Version);
 public sealed record WhatsAppConversationRowResponse(Guid Id, WhatsAppInbox? Inbox, Guid? ContactId, string? ContactName, string DisplayNumber,
     IReadOnlyList<string> Tags, string? LastMessagePreview, DateTime LastMessageAtUtc, bool Unread, WhatsAppReferenceResponse? Team,
     WhatsAppReferenceResponse? Assignee, bool LinkedToAccount, DateTime? WindowOpenUntilUtc, bool ReadOnly, Guid? AccountId, uint Version,
-    WhatsAppConversationChannelResponse Channel, bool AssignedToMe);
+    WhatsAppConversationChannelResponse Channel, bool AssignedToMe)
+{
+    /// <summary>El resumen del último mensaje de formulario en la fila de la bandeja (E14, K1), con <see cref="LastMessagePreview"/> en <c>null</c>.</summary>
+    public WhatsAppConversationLastFormResponse? LastForm { get; init; }
+}
 
 /// <summary>El número que recibió la conversación y su estado (Connected, PaymentMissing o Disconnected); displayNumber en E.164.</summary>
 public sealed record WhatsAppConversationChannelResponse(Guid Id, string DisplayNumber, WhatsAppNumberStatus Status);
@@ -82,6 +87,9 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     /// (decisión 2 de los arreglos de la revisión); false en todos los demás.
     /// </summary>
     public bool SentFromPhone { get; init; }
+
+    /// <summary>La tarjeta de un formulario enviado o recibido en la conversación (E14, K1); <c>null</c> en los demás mensajes.</summary>
+    public WhatsAppChatMessageFormResponse? Form { get; init; }
 }
 
 /// <summary>La conversación y sus mensajes: la página 1 trae los más recientes, en orden descendente.</summary>
@@ -126,4 +134,71 @@ public sealed record WhatsAppInboxTeamListRequest : PagedRequest;
 public sealed record SendWhatsAppTemplateRequest(Guid? TemplateId, IReadOnlyList<string>? Variables)
 {
     public override string ToString() => nameof(SendWhatsAppTemplateRequest);
+}
+
+/// <summary>El último formulario enviado o recibido en la fila de la bandeja (E14, K1 y decisión 240).</summary>
+public sealed record WhatsAppConversationLastFormResponse(string? FormName, WhatsAppConversationLastFormState State)
+{
+    public override string ToString() => nameof(WhatsAppConversationLastFormResponse);
+}
+
+/// <summary>
+/// La tarjeta de un formulario en el hilo del chat (E14, K1): al salir (<c>Waiting</c>, <c>Answered</c> o <c>Unanswered</c>) y al
+/// llegar (<c>Saving</c>, <c>Saved</c>, <c>Rejected</c>, <c>Late</c> o <c>Unrecognized</c>). Sin <c>formrecords.read</c>,
+/// <see cref="CanReadValues"/> es <c>false</c> y <see cref="Values"/> va en <c>null</c>.
+/// </summary>
+public sealed record WhatsAppChatMessageFormResponse(Guid? SessionId, string? FormName, int? VersionNumber,
+    WhatsAppMessageFormState State, string? ErrorCode, string? ErrorFieldLabel, string? DisplayNumber,
+    IReadOnlyList<WhatsAppFormValueResponse>? Values, bool CanReadValues)
+{
+    public override string ToString() => nameof(WhatsAppChatMessageFormResponse);
+}
+
+/// <summary>
+/// Un valor respondido en la tarjeta del chat (E14, §5 y decisión 263): en «Elegir varias», <see cref="Value"/> es la lista de textos
+/// en el orden recibido; en una pregunta de catálogo, el código, el detalle sellados y el nombre actual del catálogo van separados.
+/// </summary>
+public sealed record WhatsAppFormValueResponse(Guid FieldId, string Label, WhatsAppFormValueType Type, JsonElement? Value,
+    string? CatalogName, string? Code, string? Detail)
+{
+    public override string ToString() => nameof(WhatsAppFormValueResponse);
+}
+
+/// <summary>
+/// Los formularios que se pueden mandar desde la conversación (E14, §5): <see cref="Available"/> en <c>false</c> sin <see cref="Reason"/>
+/// esconde el botón (Forms no está disponible), y con <see cref="Reason"/> lo deja apagado con su motivo.
+/// </summary>
+public sealed record WhatsAppSendableFormsResponse(bool Available, string? Reason, string Culture,
+    PagedResult<WhatsAppSendableFormResponse> Forms)
+{
+    public override string ToString() => nameof(WhatsAppSendableFormsResponse);
+}
+
+/// <summary>Un formulario publicado disponible para el diálogo «Enviar formulario» (E14, §5).</summary>
+public sealed record WhatsAppSendableFormResponse(Guid DefinitionId, Guid VersionId, int VersionNumber, string Name, string Prefix,
+    int QuestionCount, IReadOnlyList<WhatsAppFormOptionCountResponse> OptionCounts,
+    IReadOnlyList<WhatsAppFormOfferProblemResponse> OfferProblems)
+{
+    public override string ToString() => nameof(WhatsAppSendableFormResponse);
+}
+
+/// <summary>La cantidad de opciones ofrecidas en una pregunta «De un catálogo», sin exponer los nombres de las opciones (E14, §5 y §16).</summary>
+public sealed record WhatsAppFormOptionCountResponse(Guid FieldId, string Label, int Count)
+{
+    public override string ToString() => nameof(WhatsAppFormOptionCountResponse);
+}
+
+/// <summary>Un problema de la oferta de opciones o del canal que impide mandar el formulario en esta conversación (E14, §5).</summary>
+public sealed record WhatsAppFormOfferProblemResponse(Guid? FieldId, string? Label, string Code, int? MinSelections)
+{
+    public override string ToString() => nameof(WhatsAppFormOfferProblemResponse);
+}
+
+/// <summary>La sesión y el mensaje creados al encolar el envío de un formulario por WhatsApp (E14, §5).</summary>
+public sealed record SendWhatsAppFormResponse(Guid SessionId, Guid MessageId);
+
+/// <summary>Mandar un formulario desde una conversación; <see cref="Text"/> en <c>null</c> usa el mensaje por defecto en el idioma del destinatario (T10).</summary>
+public sealed record SendWhatsAppFormRequest(Guid? DefinitionId, Guid? VersionId, string? Text)
+{
+    public override string ToString() => nameof(SendWhatsAppFormRequest);
 }

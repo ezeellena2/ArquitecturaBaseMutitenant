@@ -25,7 +25,9 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
     {
         ArgumentNullException.ThrowIfNull(catalogs);
         var states = await filters.DecideStatesAsync(catalogs, contactsChannelAvailable, ct);
-        return [.. catalogs.Select(catalog => ToRow(catalog, states[catalog.Id].Reason))];
+        var canReadForms = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct);
+        int? usedByCount = canReadForms ? 0 : null;
+        return [.. catalogs.Select(catalog => ToRow(catalog, states[catalog.Id].Reason, usedByCount))];
     }
 
     /// <summary>El detalle completo de un catálogo leído, con filtros, muestra, permisos, campos, presentación y avisos.</summary>
@@ -38,12 +40,14 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
         var sample = catalog.Filters?.SampleId is { } sampleId ? await filters.FindVisibleSampleAsync(catalog.Source, sampleId, ct) : null;
         string? modifiedBy = null;
         if (catalog.ModifiedBy is { } modifierId) modifiedBy = (await names.FindAsync([modifierId], ct)).GetValueOrDefault(modifierId);
-        var canManage = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.CatalogsManage, ct);
-        var (fields, presentation, issues) = await FieldsOfAsync(catalog, ct);
+        var granted = user.UserId is { } me ? await permissions.GetOrganizationPermissionsAsync(me, ct) : [];
+        var canManage = granted.Contains(Permissions.Forms.CatalogsManage, StringComparer.Ordinal);
+        var canReadForms = granted.Contains(Permissions.Forms.Read, StringComparer.Ordinal);
+        var (fields, presentation, issues) = await FieldsOfAsync(catalog, canReadForms, ct);
         return new FormCatalogResponse(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             ToResponse(catalog.Filters), state.Roles, state.Companies, sample, catalog.IsActive, catalog.IsActive && reason is null,
             reason, canManage, new FormCatalogItemCounts(catalog.TotalItems, catalog.ActiveItems), catalog.ModifiedAtUtc, modifiedBy,
-            catalog.Version, fields, presentation, issues);
+            catalog.Version, fields, presentation, issues, canReadForms ? 0 : null);
     }
 
     /// <summary>La página de opciones con el aviso de lo que no entra en WhatsApp en cada una (<c>presentationIssue</c>).</summary>
@@ -51,17 +55,17 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
         CancellationToken ct) =>
         presentations.WithIssuesAsync(catalog, page, ct);
 
-    private static FormCatalogRow ToRow(FormCatalogStoredRow catalog, FormCatalogUnusableReason? reason) =>
+    private static FormCatalogRow ToRow(FormCatalogStoredRow catalog, FormCatalogUnusableReason? reason, int? usedByCount) =>
         new(catalog.Id, catalog.Name, catalog.Description, catalog.Source, catalog.ValueType,
             catalog.Source == FormCatalogSource.Manual ? catalog.TotalItems : null, catalog.IsActive, catalog.IsActive && reason is null,
-            reason);
+            reason, usedByCount);
 
     /// <summary>
     /// Los campos del detalle en su orden, primero los activos y después los quitados, con el nombre de su fuente y cuántas opciones
     /// tienen un valor; lo que arma el título y la descripción en WhatsApp, y cuántas opciones activas no entran.
     /// </summary>
     private async Task<(IReadOnlyList<FormCatalogFieldDetail> Fields, FormCatalogPresentationDetail Presentation,
-        FormCatalogPresentationIssues Issues)> FieldsOfAsync(FormCatalogStoredRow catalog, CancellationToken ct)
+        FormCatalogPresentationIssues Issues)> FieldsOfAsync(FormCatalogStoredRow catalog, bool canReadForms, CancellationToken ct)
     {
         var stored = await reader.FindFieldsAsync(catalog.Id, ct);
         if (stored is null) return ([], FormCatalogPresentationDetail.Default, FormCatalogPresentationIssues.None);
@@ -69,9 +73,11 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, Form
         var presentation = FormCatalogPresentation.FromJson(stored.Presentation);
         Guid[] sourceIds = [.. fields.Select(field => field.SourceCatalogId).OfType<Guid>().Distinct()];
         var sources = (await reader.ListFieldSourcesAsync(sourceIds, ct)).ToDictionary(source => source.Id, source => source.Name);
+        IReadOnlyList<FormCatalogFieldUsage>? emptyUsages = canReadForms ? [] : null;
         return ([.. fields.Select(field => new FormCatalogFieldDetail(field.Id, field.Key, field.Name, field.Type, field.SourceCatalogId,
                 field.SourceCatalogId is { } sourceId ? sources.GetValueOrDefault(sourceId) : null, field.Required, field.Unique,
-                field.MaxLength, field.Min, field.Max, field.IsActive, stored.ValuesCount.GetValueOrDefault(field.Key)))],
+                field.MaxLength, field.Min, field.Max, field.IsActive, stored.ValuesCount.GetValueOrDefault(field.Key),
+                false, emptyUsages))],
             new FormCatalogPresentationDetail(presentation.Title, presentation.Description),
             await presentations.IssuesAsync(catalog, presentation, fields, ct));
     }

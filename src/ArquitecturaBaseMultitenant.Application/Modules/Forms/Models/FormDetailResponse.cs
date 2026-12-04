@@ -1,0 +1,51 @@
+using ArquitecturaBaseMultitenant.Domain.Forms;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+
+/// <summary>
+/// El detalle de un formulario (E14, §5): su borrador actual, si el prefijo ya quedó fijo, la versión activa, la última publicación,
+/// permisos de quien consulta, si hay un número de WhatsApp conectado y quién guardó el borrador por última vez.
+/// </summary>
+public sealed record FormDetailResponse(Guid Id, string Name, string Prefix, bool PrefixLocked, FormAudience Audience,
+    string SubmitLabel, IReadOnlyList<FormQuestionResponse> Questions, IReadOnlyList<FormSectionTitleResponse> Titles,
+    FormActiveVersionResponse? ActiveVersion, FormPublicationResponse? Publication, bool CanManage, bool CanPublish,
+    bool HasConnectedNumber, DateTime ModifiedAtUtc, string? ModifiedBy, uint Version)
+{
+    public override string ToString() => nameof(FormDetailResponse);
+}
+
+/// <summary>
+/// Una pregunta del borrador (E14, §3 y §5). En «Elegir una» y «Elegir varias» con <see cref="CatalogId"/>, <see cref="Options"/>
+/// va vacía y <see cref="Presentation"/> es <c>null</c> (usa la del catálogo) o la propia de la pregunta (T22).
+/// </summary>
+public sealed record FormQuestionResponse(Guid FieldId, FormQuestionType Type, string Label, string? Help, bool Required,
+    int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
+    FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceResponse> Options)
+{
+    public override string ToString() => nameof(FormQuestionResponse);
+}
+
+/// <summary>Una opción propia de una pregunta de selección, con la identidad emitida por el servidor.</summary>
+public sealed record FormChoiceResponse(Guid ChoiceId, string Label)
+{
+    public override string ToString() => nameof(FormChoiceResponse);
+}
+
+/// <summary>
+/// Un título de sección del formulario (E14, T24): <see cref="Start"/> es cuántas preguntas van antes. Dos con el mismo
+/// <see cref="Start"/>, o uno al final, no tienen preguntas debajo y se marcan al comprobar la publicación.
+/// </summary>
+public sealed record FormSectionTitleResponse(Guid TitleId, string Text, int Start)
+{
+    public override string ToString() => nameof(FormSectionTitleResponse);
+}
+
+/// <summary>La versión activa del formulario, si ya se publicó al menos una vez.</summary>
+public sealed record FormActiveVersionResponse(Guid Id, int Number, DateTime PublishedAtUtc);
+
+/// <summary>Guardar el borrador: la versión nueva y las preguntas y los títulos con las identidades emitidas en el mismo orden.</summary>
+public sealed record FormDraftUpdatedResponse(uint Version, IReadOnlyList<FormQuestionResponse> Questions,
+    IReadOnlyList<FormSectionTitleResponse> Titles)
+{
+    public override string ToString() => nameof(FormDraftUpdatedResponse);
+}

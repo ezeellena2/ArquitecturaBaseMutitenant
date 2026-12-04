@@ -91,6 +91,12 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"GET {root}/conversations/{{id:guid}}/transfer-options/teams"] = Foreign(w => new Probe(caller, Chat(w) + "/transfer-options/teams"));
         cases[$"POST {root}/conversations/{{id:guid}}/messages/{{messageid:guid}}/review"] = Foreign(
             w => new Probe(caller, Chat(w) + $"/messages/{w.B(message)}/review"));
+        if (caller == Caller.Business)
+        {
+            const string formsPending = "Las rutas de formularios del chat responden 501 hasta la B8: todavía no hay sesiones de nadie";
+            cases[$"GET {root}/conversations/{{id:guid}}/forms"] = Shared(formsPending);
+            cases[$"POST {root}/conversations/{{id:guid}}/forms"] = Shared(formsPending);
+        }
     }
 
     static partial void AddWhatsAppSeed(List<Func<World, Task>> seeds) => seeds.Add(SeedWhatsAppAsync);
