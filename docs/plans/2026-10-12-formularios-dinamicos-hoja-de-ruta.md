@@ -572,7 +572,7 @@ Elegidas por el usuario el 2026-10-25, al revisar el orden del bloque con la Gu�
 81. **Un contacto sin nombre toma el nombre de su perfil de WhatsApp** cuando escribe, y se puede cambiar. Va en la E12, con la fuente «Contactos». El teléfono nunca se muestra.
 82. **El PDF toma el logo y los datos de la página pública** de la organización. El color se elige en el diseño del PDF de cada formulario, y arranca con el del sistema de entrada (E21).
 
-Elegidas por el usuario el 2026-10-29 y el 2026-10-30 en ArquitecturaBase, viendo cada tablero, y adoptadas con el [traspaso 3](../../../ArquitecturaBase/docs/plans/2026-10-30-traspaso-multitenant-carga-desde-la-app.md), porque no chocan con este modelo:
+Elegidas por el usuario el 2026-10-29 y el 2026-10-30 en ArquitecturaBase, viendo cada tablero, y adoptadas con el traspaso 3 (`git show 022f3686:docs/plans/2026-10-30-traspaso-multitenant-carga-desde-la-app.md` en ArquitecturaBase), porque no chocan con este modelo:
 
 83. **Las entradas para cargar desde la web** (E20): «Cargar» en cada fila de «Formularios» y «Agregar respuesta» en la planilla, sin una entrada nueva en el menú. Quien solo tiene `formrecords.create` abre «Formularios» con sus formularios activos y «Cargar», sin conteos. La 153 le suma «Mis cargas» y «Mi última carga». **«Cargar» pasa a ser la primera opción del ⋮ de la fila (261).**
 84. **Página y panel** (E20): «Nueva respuesta» es una página propia, para la compu y el teléfono. Desde la planilla, en la compu, se abre un panel al costado, con «Mantener las respuestas para la siguiente». La 147 la suma también a la página.
@@ -652,7 +652,7 @@ Elegidas por el usuario el 2026-11-02, al comparar el lienzo con el front real d
 134. **La carga desde la web sigue el armado de ArquitecturaBase, y lo que allá no existe usa lo que ya está aprobado acá.** Publicar solo para la app va en la zona «Avisos» de la 16 y no necesita un diálogo propio; los filtros de una pregunta de catálogo se agregan con «Agregar filtro ▾», que suma «Según otra respuesta»; «Canal» entra en los filtros rápidos de la planilla.
 135. **Las reglas, el PDF y la decisión siguen el armado de ArquitecturaBase (E21), y lo que allá no existe usa lo que ya está aprobado acá.** Las reglas llevan «Agregar regla» y «Guardar reglas» en la cabecera de su caja y el historial al costado; una regla se edita en el lugar y se cierra con «Listo», y cada acción muestra ↑ ↓ 🗑, en lugar del ⋮. El diseño del PDF lleva «Guardar diseño» en «El comprobante» y la vista previa al costado, con tres estilos: Clásico, Moderno y Compacto. La decisión va en la vista rápida, con los momentos arriba de las pestañas. Corregir abre la carga de la 20, con lo de antes a la vista. La lista «Formularios» de la 21 parte de la de la 20, con «Cargar».
 
-Elegidas por el usuario el 2026-11-02 y el 2026-11-03 en ArquitecturaBase, probando la app de punta a punta, y adoptadas con el [traspaso 5](../../../ArquitecturaBase/docs/plans/2026-11-03-traspaso-multitenant-lecturas-y-filtros.md) de allá, del 2026-11-03, porque no chocan con este modelo:
+Elegidas por el usuario el 2026-11-02 y el 2026-11-03 en ArquitecturaBase, probando la app de punta a punta, y adoptadas con el traspaso 5 (`git show 022f3686:docs/plans/2026-11-03-traspaso-multitenant-lecturas-y-filtros.md` en ArquitecturaBase) de allá, del 2026-11-03, porque no chocan con este modelo:
 
 136. **Un cambio de diseño vale para toda la app.** Se busca en todas las pantallas que usan la misma pieza o el mismo patrón, se dibuja con casos de varias áreas y se escribe como regla en las fichas del front y en su tablero «Criterio», para que lo cumplan las pantallas nuevas.
 137. **Las tablas, en todo el sistema:** una línea fina entre columnas, del tono de la que separa las filas, en el encabezado y en el cuerpo; los números a la derecha, encabezado incluido, y la tabla cierra abajo con la línea de su última fila, salvo que el borde de su caja ya la cierre. En una celda que baja de renglón, como en una comparación, un código con guiones («30-71458236-9») no se parte, y una zona horaria se corta solo en sus barras.
@@ -678,17 +678,17 @@ Elegidas por el usuario el 2026-11-03, al evaluar el traspaso 5 contra este mode
 
 150 a 152 son de ARCA y están en su [hoja de ruta](2026-11-06-arca-hoja-de-ruta.md).
 
-Elegida por el usuario el 2026-11-06, al evaluar el [traspaso 7](../../../ArquitecturaBase/docs/plans/2026-11-06-traspaso-multitenant-carga-etapas-2-a-5.md) contra este modelo, la recomendada:
+Elegida por el usuario el 2026-11-06, al evaluar el traspaso 7 (`git show 022f3686:docs/plans/2026-11-06-traspaso-multitenant-carga-etapas-2-a-5.md` en ArquitecturaBase) contra este modelo, la recomendada:
 
 153. **«Mis cargas» y «Mi última carga»** (E20; cambia la 83): quien solo carga ve en «Formularios», al lado de «Cargar», cuántas respuestas cargó de cada formulario y la última, con su número y su fecha; sin cargas, «Todavía no cargaste». Nunca ve los totales de la organización. Son columnas de la lista, no la página «Mis cargas» aparte que descarta la 85.
 
-Elegidas por el usuario el 2026-11-06, al evaluar el [traspaso 8](../../../ArquitecturaBase/docs/plans/2026-11-06-traspaso-multitenant-ia-arma-formularios.md) contra este modelo, todas las recomendadas:
+Elegidas por el usuario el 2026-11-06, al evaluar el traspaso 8 (`git show 022f3686:docs/plans/2026-11-06-traspaso-multitenant-ia-arma-formularios.md` en ArquitecturaBase) contra este modelo, todas las recomendadas:
 
 154. **La IA propone y una persona crea** (IA1-A, E25; cambia la 75): en el chat del Inicio, la propuesta es una tarjeta en el hilo, con el nombre, el prefijo y las preguntas, «Ver cómo queda» y «Crear borrador» o «Crear catálogo». Nada se crea hasta que la persona toca el botón, y cada ajuste trae otra tarjeta, que reemplaza a la anterior. Las herramientas del chat no escriben: proponen.
 155. **También por WhatsApp** (IA3-A, E25): una cuenta vinculada le pide al número de la organización, con un texto o un audio, que arme un formulario o un catálogo. El asistente contesta con un resumen y los botones «Crear borrador» o «Crear catálogo» y «Cambiar algo»; crear contesta con el enlace para revisarlo y publicarlo en la web.
 156. **El micrófono en el chat del Inicio** (E25): para cualquier consulta, con «Detener», «Descartar» y escuchar antes de mandar; el servidor transcribe y el costo entra en el tope mensual de IA de la organización.
 
-Elegidas por el usuario el 2026-11-06, al evaluar el [traspaso 9](../../../ArquitecturaBase/docs/plans/2026-11-06-traspaso-multitenant-ajustes-de-toda-la-app.md) contra este modelo, todas las recomendadas:
+Elegidas por el usuario el 2026-11-06, al evaluar el traspaso 9 (`git show 022f3686:docs/plans/2026-11-06-traspaso-multitenant-ajustes-de-toda-la-app.md` en ArquitecturaBase) contra este modelo, todas las recomendadas:
 
 157. **El aviso de opciones por persona, solo cuando no entra o da cero** (NI3-B, E16; cambia la 37): al publicar, el máximo por persona se avisa solo cuando pasa el límite de WhatsApp, 200 en una elección o 20 en varias, y, nuevo, cuando nadie ve ninguna opción: «Con estos filtros nadie ve ninguna opción.». Si entra, publicar no dice nada.
 158. **Reintentar un aviso por persona** (RT1-A, E21): «Reintentar» va en el renglón de la persona, en la actividad, solo con la falla confirmada, y le manda el aviso solo a ella. No se repite a quienes lo recibieron.
