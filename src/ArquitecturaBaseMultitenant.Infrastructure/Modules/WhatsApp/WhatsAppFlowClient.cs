@@ -174,19 +174,19 @@ internal sealed class WhatsAppFlowClient(
         switch (status)
         {
             case "PUBLISHED":
-            {
-                var phoneHealth = await CheckWabaPhonesAsync(wabaId, token, ct);
-                if (phoneHealth.Outcome == WhatsAppFlowHttpOutcome.DefinitiveFailure)
                 {
-                    return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, ErrorCode: phoneHealth.ErrorCode);
-                }
-                if (phoneHealth.Outcome == WhatsAppFlowHttpOutcome.Uncertain)
-                {
-                    return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain, ErrorCode: phoneHealth.ErrorCode);
-                }
+                    var phoneHealth = await CheckWabaPhonesAsync(wabaId, token, ct);
+                    if (phoneHealth.Outcome == WhatsAppFlowHttpOutcome.DefinitiveFailure)
+                    {
+                        return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, ErrorCode: phoneHealth.ErrorCode);
+                    }
+                    if (phoneHealth.Outcome == WhatsAppFlowHttpOutcome.Uncertain)
+                    {
+                        return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain, ErrorCode: phoneHealth.ErrorCode);
+                    }
 
-                return await DownloadAndHashFlowAssetAsync(metaFlowId, token, ct);
-            }
+                    return await DownloadAndHashFlowAssetAsync(metaFlowId, token, ct);
+                }
 
             case "DRAFT":
                 return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Draft);

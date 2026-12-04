@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -125,7 +124,7 @@ internal sealed class WhatsAppFlowSessionBuilder(
                 offerHash);
 
         var bodyText = string.IsNullOrWhiteSpace(customText)
-            ? string.Format(CultureInfo.InvariantCulture, WhatsAppTexts.Get("Flow.DefaultMessage", culture), sendable.Version.Name)
+            ? WhatsAppTexts.Get("Flow.DefaultMessage", culture).Replace("{0}", sendable.Version.Name, StringComparison.Ordinal)
             : customText.Trim();
         var flowCta = WhatsAppTexts.Get("Flow.OpenButton", culture);
 
