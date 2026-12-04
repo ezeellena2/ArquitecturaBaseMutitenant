@@ -194,7 +194,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         return ids.ToHashSet();
     }
 
-    public async Task<IReadOnlyDictionary<Guid, int>> CountUsingCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalogIds);
         if (catalogIds.Count == 0) return new Dictionary<Guid, int>();

@@ -19,7 +19,7 @@ public interface IFormReader
     Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct);
 
     /// <summary>Cuántos formularios distintos usan cada catálogo (en su borrador o en su versión activa, E14, §5).</summary>
-    Task<IReadOnlyDictionary<Guid, int>> CountUsingCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
 
     /// <summary>Los formularios que usan <paramref name="catalogId"/> en su borrador o en su versión activa, paginados (E14, §5).</summary>
     Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct);
