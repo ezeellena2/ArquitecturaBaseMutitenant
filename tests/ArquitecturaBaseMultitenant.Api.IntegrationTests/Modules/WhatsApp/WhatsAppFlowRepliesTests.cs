@@ -471,9 +471,9 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         AdvancingTimeProvider? clock = null,
         ControllableSinkGate? sinkGate = null) =>
         WhatsAppAttentionJourney.Host(targetFactory, graph, logs, new Dictionary<string, string>
-            {
-                ["Forms:PublicationWorkerEnabled"] = "false",
-            })
+        {
+            ["Forms:PublicationWorkerEnabled"] = "false",
+        })
             .WithFakeCloud()
             .WithWebHostBuilder(builder =>
             {
