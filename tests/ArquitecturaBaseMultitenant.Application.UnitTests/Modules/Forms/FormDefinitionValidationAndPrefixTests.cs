@@ -58,6 +58,9 @@ public sealed class FormDefinitionValidationAndPrefixTests
 
         Assert.NotNull(createFailure);
         Assert.Equal(["audience", "name", "submitLabel"], createFailure.Errors.Keys.Order(StringComparer.Ordinal));
+        var submitMessage = Assert.Single(createFailure.Errors["submitLabel"]);
+        Assert.Contains("80", submitMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("{MaxLength}", submitMessage, StringComparison.Ordinal);
 
         var updateFailure = await RequestValidator.ValidateAsync(
             new UpdateFormDraftRequest(Guid.CreateVersion7(), new string('n', FormsTextLimits.FormName + 1), null,
@@ -210,13 +213,15 @@ public sealed class FormDefinitionValidationAndPrefixTests
         public Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct) =>
             Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
 
-        public Task<IReadOnlyDictionary<Guid, int>> CountUsingCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
+        public Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<FormCatalogFieldUsageRow>> ListCatalogFieldUsagesAsync(Guid catalogId, CancellationToken ct) =>
+        public Task<IReadOnlyList<FormCatalogFieldUsageRow>> ListCatalogFieldUsagesAsync(Guid catalogId,
+            IReadOnlyCollection<Guid>? fieldIds = null, int maxPerField = FormCatalogLimits.MaxFieldUsages,
+            CancellationToken ct = default) =>
             throw new NotSupportedException();
 
         public Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>

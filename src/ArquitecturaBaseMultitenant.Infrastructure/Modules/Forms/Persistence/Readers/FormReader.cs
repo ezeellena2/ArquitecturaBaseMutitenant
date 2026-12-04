@@ -242,37 +242,46 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             .ToPagedResultAsync(request, ct);
     }
 
-    public async Task<IReadOnlyList<FormCatalogFieldUsageRow>> ListCatalogFieldUsagesAsync(Guid catalogId, CancellationToken ct)
+    public async Task<IReadOnlyList<FormCatalogFieldUsageRow>> ListCatalogFieldUsagesAsync(Guid catalogId,
+        IReadOnlyCollection<Guid>? fieldIds = null, int maxPerField = FormCatalogLimits.MaxFieldUsages, CancellationToken ct = default)
     {
+        if (maxPerField <= 0 || fieldIds is { Count: 0 }) return [];
+        HashSet<Guid>? targetFields = fieldIds is null ? null : [.. fieldIds];
         var tenantId = tenantContext.RequiredTenantId;
         var usedFormIds = FormsUsingCatalog(tenantId, catalogId);
-        var forms = await (from form in context.Set<FormDefinition>().AsNoTracking()
-                           where form.TenantId == tenantId && usedFormIds.Contains(form.Id)
-                           join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                               on form.Id equals state.DefinitionId into stateGroup
-                           from state in stateGroup.DefaultIfEmpty()
-                           join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                               on state.ActiveVersionId equals version.Id into versionGroup
-                           from version in versionGroup.DefaultIfEmpty()
-                           orderby form.Name, form.Id
-                           select new
-                           {
-                               form.Id,
-                               form.Name,
-                               form.Draft,
-                               ActiveQuestionsJson = version != null ? version.QuestionsJson : null,
-                           }).ToListAsync(ct);
+        var formsQuery = from form in context.Set<FormDefinition>().AsNoTracking()
+                         where form.TenantId == tenantId && usedFormIds.Contains(form.Id)
+                         join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                             on form.Id equals state.DefinitionId into stateGroup
+                         from state in stateGroup.DefaultIfEmpty()
+                         join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                             on state.ActiveVersionId equals version.Id into versionGroup
+                         from version in versionGroup.DefaultIfEmpty()
+                         orderby form.Name, form.Id
+                         select new
+                         {
+                             form.Id,
+                             form.Name,
+                             form.Draft,
+                             ActiveQuestionsJson = version != null ? version.QuestionsJson : null,
+                         };
 
         var usages = new List<FormCatalogFieldUsageRow>();
         var seen = new HashSet<(Guid CatalogFieldId, Guid FormId, Guid QuestionFieldId)>();
-        foreach (var form in forms)
+        var counts = new Dictionary<Guid, int>();
+        await foreach (var form in formsQuery.AsAsyncEnumerable().WithCancellation(ct))
         {
             AppendFieldUsages(catalogId, form.Id, form.Name, FormDraft.FromJson(form.Draft).Questions,
-                FormCatalogFieldUsageVersion.Draft, seen, usages);
+                FormCatalogFieldUsageVersion.Draft, targetFields, maxPerField, counts, seen, usages);
             if (form.ActiveQuestionsJson is not null)
             {
                 AppendFieldUsages(catalogId, form.Id, form.Name, FormDraft.QuestionsFromJson(form.ActiveQuestionsJson),
-                    FormCatalogFieldUsageVersion.Active, seen, usages);
+                    FormCatalogFieldUsageVersion.Active, targetFields, maxPerField, counts, seen, usages);
+            }
+
+            if (targetFields is not null && targetFields.All(id => counts.GetValueOrDefault(id) >= maxPerField))
+            {
+                break;
             }
         }
 
@@ -332,6 +341,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
 
     private static void AppendFieldUsages(Guid catalogId, Guid formId, string formName,
         IReadOnlyList<FormDraftQuestion> questions, FormCatalogFieldUsageVersion version,
+        HashSet<Guid>? targetFields, int maxPerField, Dictionary<Guid, int> counts,
         HashSet<(Guid CatalogFieldId, Guid FormId, Guid QuestionFieldId)> seen, List<FormCatalogFieldUsageRow> usages)
     {
         foreach (var question in questions)
@@ -343,8 +353,12 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 .Distinct();
             foreach (var catalogFieldId in fieldIds)
             {
+                if (targetFields is not null && !targetFields.Contains(catalogFieldId)) continue;
+                var currentCount = counts.GetValueOrDefault(catalogFieldId);
+                if (currentCount >= maxPerField) continue;
                 if (seen.Add((catalogFieldId, formId, question.FieldId)))
                 {
+                    counts[catalogFieldId] = currentCount + 1;
                     usages.Add(new FormCatalogFieldUsageRow(catalogFieldId,
                         new FormCatalogFieldUsage(formId, formName, question.FieldId, question.Label, version)));
                 }

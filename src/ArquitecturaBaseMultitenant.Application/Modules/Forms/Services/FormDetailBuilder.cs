@@ -70,6 +70,50 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.Version);
     }
 
+    internal sealed record CreatedDetailContext(bool CanManage, bool CanPublish, bool HasConnectedNumber, string? CreatorDisplayName);
+
+    internal async Task<CreatedDetailContext> PrepareCreatedContextAsync(CancellationToken ct)
+    {
+        var granted = user.UserId is { } me ? await permissions.GetOrganizationPermissionsAsync(me, ct) : [];
+        var canManage = granted.Contains(Permissions.Forms.Manage, StringComparer.Ordinal);
+        var canPublish = granted.Contains(Permissions.Forms.Publish, StringComparer.Ordinal);
+        var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(ct);
+        string? creatorName = null;
+        if (user.UserId is { } actorId)
+        {
+            var resolved = await names.FindAsync([actorId], ct);
+            creatorName = resolved.GetValueOrDefault(actorId);
+        }
+
+        return new CreatedDetailContext(canManage, canPublish, hasConnectedNumber, creatorName);
+    }
+
+    internal static FormDetailResponse BuildCreated(FormDefinition definition, CreatedDetailContext context, DateTime fallbackUtc)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(context);
+        var draft = FormDraft.FromJson(definition.Draft);
+        var updatedAt = definition.ModifiedAtUtc ?? (definition.CreatedAtUtc == default ? fallbackUtc : definition.CreatedAtUtc);
+        var modifiedBy = (definition.ModifiedBy ?? definition.CreatedBy) is not null ? context.CreatorDisplayName : null;
+
+        return new FormDetailResponse(
+            definition.Id,
+            definition.Name,
+            definition.Prefix,
+            PrefixLocked: false,
+            definition.Audience,
+            draft.SubmitLabel,
+            FormDraftEditor.ToQuestionResponses(draft.Questions),
+            FormDraftEditor.ToTitleResponses(draft.Titles),
+            ActiveVersion: null,
+            Publication: null,
+            context.CanManage,
+            context.CanPublish,
+            context.HasConnectedNumber,
+            DateTime.SpecifyKind(updatedAt, DateTimeKind.Utc),
+            modifiedBy,
+            definition.Version);
+    }
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },

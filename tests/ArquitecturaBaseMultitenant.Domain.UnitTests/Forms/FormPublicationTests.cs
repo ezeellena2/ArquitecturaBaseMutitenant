@@ -169,6 +169,8 @@ public sealed class FormPublicationTests
 
         Assert.Equal("Hola", textVal.TextValue);
         Assert.Equal(1234.56789m, numberVal.NumberValue);
+        Assert.Throws<ArgumentOutOfRangeException>(() => FormRecordValue.ForNumber(memberRecord.Id, fieldId, 1_000_000_000_000_000_000m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FormRecordValue.ForNumber(memberRecord.Id, fieldId, 0.12345678901m));
         Assert.Equal(new DateOnly(2026, 12, 3), dateVal.DateValue);
         Assert.Equal(false, boolVal.BoolValue);
         Assert.Equal((short)2, choiceVal.Position);

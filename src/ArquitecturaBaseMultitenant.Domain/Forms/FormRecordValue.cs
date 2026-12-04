@@ -42,6 +42,17 @@ public sealed class FormRecordValue : ITenantOwned
     public static FormRecordValue ForNumber(Guid recordId, Guid fieldId, decimal value)
     {
         RequireIds(recordId, fieldId);
+        var canonical = FormCatalogValueText.Number(value);
+        var unsigned = canonical.StartsWith('-') ? canonical[1..] : canonical;
+        var dot = unsigned.IndexOf('.', StringComparison.Ordinal);
+        var integerPart = dot < 0 ? unsigned : unsigned[..dot];
+        var decimalPart = dot < 0 ? string.Empty : unsigned[(dot + 1)..];
+        if (integerPart.TrimStart('0').Length > FormCatalogItem.MaxIntegerDigits
+            || decimalPart.TrimEnd('0').Length > FormCatalogItem.MaxDecimalDigits)
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), "NumberValue exceeds numeric(28, 10) bounds.");
+        }
+
         return new FormRecordValue
         {
             RecordId = recordId,
