@@ -36,6 +36,16 @@ public sealed partial class RouteIsolationMatrixTests
             $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/resolution",
             $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/discard",
             $"GET {DefinitionsRoot}/{{id:guid}}/versions/{{versionid:guid}}/preview",
+            $"GET {DefinitionsRoot}/{{id:guid}}/records/columns",
+            $"POST {DefinitionsRoot}/{{id:guid}}/records/search",
+            $"POST {DefinitionsRoot}/{{id:guid}}/records/facets",
+            $"POST {DefinitionsRoot}/{{id:guid}}/records/facet-options",
+            $"GET {DefinitionsRoot}/{{id:guid}}/records/{{recordid:guid}}",
+            $"POST {DefinitionsRoot}/{{id:guid}}/records/{{recordid:guid}}/navigation",
+            $"POST {DefinitionsRoot}/{{id:guid}}/records/export",
+            $"POST {DefinitionsRoot}/{{id:guid}}/records/dashboard",
+            $"GET {DefinitionsRoot}/{{id:guid}}/dashboard-settings",
+            $"PUT {DefinitionsRoot}/{{id:guid}}/dashboard-settings",
         })
             cases[pending] = Shared(FormsPending);
     }

@@ -22,4 +22,22 @@ public static class FormLimits
     public const int MaxPublicationIssues = 200;
     /// <summary>Cambios respecto de la versión activa al comprobar la publicación (hasta 40 quitadas + 40 agregadas o cambiadas).</summary>
     public const int MaxPublicationChanges = 80;
+    /// <summary>Condiciones combinadas al filtrar respuestas de un formulario (E15, §Contrato).</summary>
+    public const int MaxRecordFilterConditions = 20;
+    /// <summary>Valores admitidos por lista en los filtros de respuestas (<c>companies</c>, <c>respondents</c>, <c>versions</c> y <c>values</c>, E15).</summary>
+    public const int MaxRecordFilterValues = 100;
+    /// <summary>Dimensiones pedidas en una lectura de facetas de respuestas (E15).</summary>
+    public const int MaxFacetDimensions = 100;
+    /// <summary>Opciones devueltas por dimensión en la vista inicial de facetas de respuestas (E15).</summary>
+    public const int MaxFacetPreviewOptions = 20;
+    /// <summary>Claves de columnas visibles enviadas al exportar respuestas a Excel (E15).</summary>
+    public const int MaxVisibleColumnKeys = 500;
+    /// <summary>Respuestas máximas que se pueden exportar en un archivo Excel (E15).</summary>
+    public const int MaxExportRecords = 10_000;
+    /// <summary>Períodos máximos del eje temporal del tablero de respuestas (E15).</summary>
+    public const int MaxDashboardBuckets = 366;
+    /// <summary>Filas máximas por tarjeta de opciones o personas en el tablero de respuestas (E15).</summary>
+    public const int MaxDashboardBreakdownRows = 6;
+    /// <summary>Claves máximas combinadas entre <c>hiddenCards</c> y <c>countBy</c> en los ajustes del tablero (E15).</summary>
+    public const int MaxDashboardSettingKeys = 100;
 }

@@ -80,6 +80,13 @@
   <data name="Forms.Record.ReplayConflict" xml:space="preserve"><value>The response arrived again, different.</value></data>
   <data name="Forms.Record.NotAllowed" xml:space="preserve"><value>They can no longer answer forms.</value></data>
   <data name="Forms.Record.OptionWithdrawn" xml:space="preserve"><value>They chose a deactivated option.</value></data>
+  <data name="Forms.Record.NotFound" xml:space="preserve"><value>We couldn't find that response.</value></data>
+  <data name="Forms.RecordFilter.Invalid" xml:space="preserve"><value>This filter isn't valid.</value></data>
+  <data name="Forms.RecordExport.TooMany" xml:space="preserve"><value>The limit is 10,000 responses. Narrow the table filters.</value></data>
+  <data name="Forms.RecordExport.Busy" xml:space="preserve"><value>You already have an export in progress. Wait for it to finish.</value></data>
+  <data name="Forms.RecordExport.TimedOut" xml:space="preserve"><value>We couldn't build the file. Try again.</value></data>
+  <data name="Forms.RecordExport.TooManyAtOnce" xml:space="preserve"><value>There are too many exports in progress. Try again in a moment.</value></data>
+  <data name="Forms.Dashboard.SettingsInvalid" xml:space="preserve"><value>The dashboard settings aren't valid.</value></data>
   <data name="Forms.Offer.TooManyOptions" xml:space="preserve"><value>It exceeds WhatsApp&#x27;s limit.</value></data>
   <data name="Forms.Offer.TooFewOptions" xml:space="preserve"><value>It&#x27;s below the minimum.</value></data>
   <data name="Forms.Offer.NoOptions" xml:space="preserve"><value>There are no options.</value></data>
