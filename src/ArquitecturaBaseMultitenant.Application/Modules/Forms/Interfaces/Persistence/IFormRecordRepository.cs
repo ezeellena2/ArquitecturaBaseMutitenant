@@ -1,0 +1,21 @@
+using ArquitecturaBaseMultitenant.Domain.Forms;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+
+/// <summary>Escritura y bloqueo de numeración de respuestas de formularios dentro de la UoW de captura (E14, §6.7 y B9).</summary>
+public interface IFormRecordRepository
+{
+    Task<FormDefinitionState?> LockStateAsync(Guid definitionId, CancellationToken ct);
+
+    Task<FormRecord?> GetBySourceKeyAsync(string sourceKey, CancellationToken ct);
+
+    Task<IReadOnlyList<FormRecordValue>> ListValuesByRecordIdAsync(Guid recordId, CancellationToken ct);
+
+    Task<FormVersion?> GetVersionAsync(Guid versionId, CancellationToken ct);
+
+    Task<FormDefinition?> GetDefinitionAsync(Guid definitionId, CancellationToken ct);
+
+    void Add(FormRecord record);
+
+    void AddValues(IReadOnlyCollection<FormRecordValue> values);
+}

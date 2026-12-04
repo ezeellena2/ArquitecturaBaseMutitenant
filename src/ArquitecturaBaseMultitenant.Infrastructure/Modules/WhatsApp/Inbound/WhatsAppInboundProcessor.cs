@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,20 +49,17 @@ internal sealed class WhatsAppInboundProcessor(WhatsAppInboundSignal signal, ISe
             claimed++;
             try
             {
-                var result = await ProcessAsync(claim, ct);
+                var result = claim.IsFlowReply
+                    ? await ProcessFlowReplyAsync(claim, ct)
+                    : await ProcessAsync(claim, ct);
                 if (result.IsSuccess) processed++;
-                else
-                {
-                    await using var failed = scopes.CreateAsyncScope();
-                    await failed.ServiceProvider.GetRequiredService<IWhatsAppInboundService>().FailAsync(claim, ct);
-                }
+                else await FailClaimAsync(claim, ct);
             }
             catch (Exception exception) when (!ct.IsCancellationRequested)
             {
                 using var logScope = Logger.BeginScope(new Dictionary<string, object> { ["MessageId"] = claim.MessageId });
                 ExceptionLog.Write(Logger, nameof(WhatsAppInboundProcessor), exception);
-                await using var scope = scopes.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<IWhatsAppInboundService>().FailAsync(claim, ct);
+                await FailClaimAsync(claim, ct);
             }
         }
         return (claimed, processed);
@@ -76,6 +74,57 @@ internal sealed class WhatsAppInboundProcessor(WhatsAppInboundSignal signal, ISe
         if (claim.OrganizationId is { } organizationId)
             scope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(organizationId, TenantKind.Business);
         return await scope.ServiceProvider.GetRequiredService<IWhatsAppInboundService>().ProcessAsync(claim, ct);
+    }
+    /// <summary>
+    /// Respuesta <c>interactive.nfm_reply</c> (E14, §6.7 y T5): tres fases con alcance propio (<c>SetFromAccess</c>, sin <c>ExecutionActor</c>)
+    /// y sin pasar nunca por <c>IWhatsAppInboundService.ProcessAsync</c> ni por el bot.
+    /// </summary>
+    private async Task<Result> ProcessFlowReplyAsync(WhatsAppInboundClaim claim, CancellationToken ct)
+    {
+        WhatsAppFlowReplyClaimResult claimedResult;
+        await using (var claimScope = scopes.CreateAsyncScope())
+        {
+            if (claim.OrganizationId is { } orgId)
+                claimScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(orgId, TenantKind.Business);
+            var claimed = await claimScope.ServiceProvider.GetRequiredService<IWhatsAppFlowReplyService>().ClaimAsync(claim, ct);
+            if (claimed.IsFailure) return claimed.Error;
+            claimedResult = claimed.Value;
+        }
+
+        if (claimedResult.PendingCapture is not { } pending)
+        {
+            return Result.Success();
+        }
+
+        Result<ArquitecturaBaseMultitenant.Application.Models.StructuredData.StructuredRecordReceipt> captured;
+        await using (var captureScope = scopes.CreateAsyncScope())
+        {
+            captureScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(pending.OrganizationId, TenantKind.Business);
+            captured = await captureScope.ServiceProvider.GetRequiredService<IStructuredRecordSink>().CaptureAsync(pending.Capture, ct);
+        }
+
+        if (captured.IsFailure && captured.Error.Type is ErrorType.Failure or ErrorType.ServiceUnavailable)
+        {
+            return captured.Error;
+        }
+
+        await using var completeScope = scopes.CreateAsyncScope();
+        completeScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(pending.OrganizationId, TenantKind.Business);
+        return await completeScope.ServiceProvider.GetRequiredService<IWhatsAppFlowReplyService>().CompleteAsync(pending, captured, ct);
+    }
+
+    private async Task FailClaimAsync(WhatsAppInboundClaim claim, CancellationToken ct)
+    {
+        await using var failed = scopes.CreateAsyncScope();
+        if (claim.IsFlowReply)
+        {
+            if (claim.OrganizationId is { } orgId)
+                failed.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(orgId, TenantKind.Business);
+            await failed.ServiceProvider.GetRequiredService<IWhatsAppFlowReplyService>().FailAsync(claim, ct);
+            return;
+        }
+
+        await failed.ServiceProvider.GetRequiredService<IWhatsAppInboundService>().FailAsync(claim, ct);
     }
     protected override async Task RunIterationAsync(CancellationToken ct)
     {

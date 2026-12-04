@@ -94,7 +94,73 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     /// <summary>Limpia la oferta cifrada cuando la sesión ya se procesó o venció (§6.9).</summary>
     public void ClearOffer() => ProtectedOffer = null;
 
+    /// <summary>Asocia el mensaje entrante mientras la respuesta se valida y captura en Forms (<c>Saving</c>, §6.7).</summary>
+    public void AttachResponse(Guid responseMessageId)
+    {
+        if (responseMessageId == Guid.Empty) throw new ArgumentException("A response message id is required.", nameof(responseMessageId));
+        if (ResponseMessageId is { } current && current != responseMessageId)
+            throw new InvalidOperationException("The session is already bound to another response message.");
+        ResponseMessageId = responseMessageId;
+    }
+
+    /// <summary>Marca la sesión como completada con el comprobante emitido por Forms y purga la oferta (E14, §6.7 y T19).</summary>
+    public void Complete(Guid responseMessageId, Guid recordId, string recordNumber)
+    {
+        AttachResponse(responseMessageId);
+        if (recordId == Guid.Empty) throw new ArgumentException("A record id is required.", nameof(recordId));
+        ArgumentException.ThrowIfNullOrWhiteSpace(recordNumber);
+        var trimmed = recordNumber.Trim();
+        if (trimmed.Length > TextLimits.ShortName)
+            throw new ArgumentException("RecordNumber exceeds maximum length.", nameof(recordNumber));
+
+        State = WhatsAppFlowSessionState.Completed;
+        RecordId = recordId;
+        RecordNumber = trimmed;
+        ErrorCode = null;
+        ErrorFieldLabel = null;
+        ClearOffer();
+    }
+
+    /// <summary>Marca la sesión como rechazada con su código y la etiqueta de la pregunta si aplica, y purga la oferta (§6.7 y O30).</summary>
+    public void Reject(Guid responseMessageId, string errorCode, string? errorFieldLabel = null)
+    {
+        AttachResponse(responseMessageId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
+        State = WhatsAppFlowSessionState.Rejected;
+        RecordId = null;
+        RecordNumber = null;
+        ErrorCode = NormalizeErrorCode(errorCode);
+        ErrorFieldLabel = NormalizeFieldLabel(errorFieldLabel);
+        ClearOffer();
+    }
+
+    /// <summary>Marca la sesión como vencida cuando la hora firmada de Meta supera <see cref="ExpiresAtUtc"/> (§6.7 y §14).</summary>
+    public void MarkExpired(Guid responseMessageId, string errorCode)
+    {
+        AttachResponse(responseMessageId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
+        State = WhatsAppFlowSessionState.Expired;
+        RecordId = null;
+        RecordNumber = null;
+        ErrorCode = NormalizeErrorCode(errorCode);
+        ErrorFieldLabel = null;
+        ClearOffer();
+    }
+
     public override string ToString() => nameof(WhatsAppFlowSession);
+
+    private static string NormalizeErrorCode(string errorCode)
+    {
+        var trimmed = errorCode.Trim();
+        return trimmed.Length <= WhatsAppFlowLimits.ErrorCode ? trimmed : trimmed[..WhatsAppFlowLimits.ErrorCode];
+    }
+
+    private static string? NormalizeFieldLabel(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label)) return null;
+        var trimmed = label.Trim();
+        return trimmed.Length <= TextLimits.PersonName ? trimmed : trimmed[..TextLimits.PersonName];
+    }
 
     private static WhatsAppFlowSession CreateCore(
         WhatsAppInbox inbox,

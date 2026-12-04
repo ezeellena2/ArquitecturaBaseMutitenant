@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Phones;
@@ -81,22 +82,30 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             var type = Text(message, "type");
             if (type == "reaction") continue;
             var kind = type switch { "text" => WhatsAppMessageKind.Text, "interactive" or "button" => WhatsAppMessageKind.Interactive, _ => WhatsAppMessageKind.Unsupported };
-            string? text = null; string? reply = null;
+            string? text = null; string? reply = null; string? flowResponse = null;
             if (type == "text" && Property(message, "text", out var content)) text = Truncate(Text(content, "body"));
             if (type == "button" && Property(message, "button", out var button)) { reply = Text(button, "payload"); text = Truncate(Text(button, "text")); }
-            if (type == "interactive" && Property(message, "interactive", out var interactive)
-                && (Property(interactive, "button_reply", out var choice) || Property(interactive, "list_reply", out choice)))
+            if (type == "interactive" && Property(message, "interactive", out var interactive))
             {
-                reply = Text(choice, "id");
-                // Lo que eligió queda en la conversación con el texto que vio.
-                text = Truncate(Text(choice, "title"));
+                if (Property(interactive, "nfm_reply", out var nfmReply)
+                    && Text(interactive, "type") is null or "nfm_reply"
+                    && Text(nfmReply, "name") is null or "flow")
+                {
+                    flowResponse = NormalizeFlowResponse(Text(nfmReply, "response_json"));
+                }
+                else if (Property(interactive, "button_reply", out var choice) || Property(interactive, "list_reply", out choice))
+                {
+                    reply = Text(choice, "id");
+                    // Lo que eligió queda en la conversación con el texto que vio.
+                    text = Truncate(Text(choice, "title"));
+                }
             }
-            text ??= Caption(message, type);
+            if (flowResponse is null) text ??= Caption(message, type);
             // Solo identificadores de respuestas que ofrece el bot; nunca un token recibido.
             reply = BotButtons.IsKnown(reply) ? reply : null;
             // Lo que no es texto ni respuesta se informa por su tipo, sin el archivo (D7 de la E11).
             var contentType = kind == WhatsAppMessageKind.Unsupported ? Short(type) : null;
-            messages.Add(new(number, id, sender.Value.Value, kind, text, reply, time, contentType, profiles.GetValueOrDefault(from)));
+            messages.Add(new(number, id, sender.Value.Value, kind, text, reply, time, contentType, profiles.GetValueOrDefault(from), flowResponse));
         }
     }
 
@@ -321,6 +330,41 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
     private static string? Text(JsonElement element, string name) => WhatsAppMetaJson.Text(element, name);
     private static bool Property(JsonElement element, string name, out JsonElement value) =>
         WhatsAppMetaJson.TryProperty(element, name, out value);
+
+    /// <summary>
+    /// Acota el <c>response_json</c> de un Flow a 24 KiB antes de cifrarlo (E14, §3 y B9). Si supera 24 KiB, conserva solo el
+    /// <c>flow_token</c> con una marca de exceso para que el procesador rechace la sesión de forma visible con <c>ResponseTooLarge</c>.
+    /// </summary>
+    private static string NormalizeFlowResponse(string? rawResponse)
+    {
+        var raw = string.IsNullOrEmpty(rawResponse) ? "{}" : rawResponse;
+        if (Encoding.UTF8.GetByteCount(raw) <= WhatsAppMessage.MaxProtectedFlowResponseBytes)
+        {
+            return raw;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(raw, new JsonDocumentOptions { MaxDepth = 8 });
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("flow_token", out var tokProp)
+                && tokProp.ValueKind == JsonValueKind.String
+                && tokProp.GetString()?.Trim() is { Length: > 0 and <= WhatsAppFlowLimits.FlowTokenMaxLength } token)
+            {
+                return JsonSerializer.Serialize(new OversizeFlowEnvelope(true, token));
+            }
+        }
+        catch (JsonException)
+        {
+            // Se conserva solo la marca de exceso para registrarla sin descartar el mensaje en silencio.
+        }
+
+        return "{\"__oversize\":true}";
+    }
+
+    private sealed record OversizeFlowEnvelope(
+        [property: System.Text.Json.Serialization.JsonPropertyName("__oversize")] bool Oversize,
+        [property: System.Text.Json.Serialization.JsonPropertyName("flow_token")] string FlowToken);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped a WhatsApp webhook item from {Field} because {Reason}.")]
     private static partial void LogItemSkipped(ILogger logger, string field, string reason);

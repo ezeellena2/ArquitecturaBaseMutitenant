@@ -14,4 +14,6 @@ public interface IWhatsAppFlowBindingReader
     Task<IReadOnlySet<Guid>> ListPublishedVersionIdsAsync(IReadOnlyCollection<Guid> versionIds, string wabaId, CancellationToken ct);
 
     Task<WhatsAppFlowBindingRow?> FindPublishedAsync(Guid versionId, string wabaId, CancellationToken ct);
+
+    Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct);
 }

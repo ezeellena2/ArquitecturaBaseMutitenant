@@ -585,6 +585,109 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
 
     private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
+    public async Task<FormStoredRecordSnapshotRow?> FindRecordBySourceKeyAsync(string sourceKey, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceKey);
+        var tenantId = tenantContext.RequiredTenantId;
+        var trimmed = sourceKey.Trim();
+        var recordId = await context.Set<FormRecord>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.SourceKey == trimmed)
+            .Select(row => (Guid?)row.Id)
+            .SingleOrDefaultAsync(ct);
+        if (recordId is null) return null;
+
+        var list = await ListRecordsByIdsAsync([recordId.Value], ct);
+        return list.SingleOrDefault();
+    }
+
+    public async Task<IReadOnlyList<FormStoredRecordSnapshotRow>> ListRecordsByIdsAsync(IReadOnlyCollection<Guid> recordIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(recordIds);
+        if (recordIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        Guid[] ids = [.. recordIds.Distinct()];
+
+        var headers = await (
+            from record in context.Set<FormRecord>().AsNoTracking()
+            where record.TenantId == tenantId && ids.Contains(record.Id)
+            join definition in context.Set<FormDefinition>().AsNoTracking().Where(d => d.TenantId == tenantId)
+                on record.DefinitionId equals definition.Id
+            join version in context.Set<FormVersion>().AsNoTracking().Where(v => v.TenantId == tenantId)
+                on record.VersionId equals version.Id
+            select new
+            {
+                record.Id,
+                record.DefinitionId,
+                record.VersionId,
+                VersionNumber = version.Number,
+                definition.Prefix,
+                FormName = version.Name,
+                record.Number,
+                record.SourceKey,
+                record.RespondentKind,
+                record.RespondentUserId,
+                record.RespondentContactId,
+                version.QuestionsJson,
+            }).ToListAsync(ct);
+
+        if (headers.Count == 0) return [];
+
+        Guid[] foundIds = [.. headers.Select(h => h.Id)];
+        var values = await context.Set<FormRecordValue>().AsNoTracking()
+            .Where(val => val.TenantId == tenantId && foundIds.Contains(val.RecordId))
+            .OrderBy(val => val.RecordId)
+            .ThenBy(val => val.FieldId)
+            .ThenBy(val => val.Position)
+            .Select(val => new FormStoredRecordValueRow(
+                val.RecordId,
+                val.FieldId,
+                val.Position,
+                val.Type,
+                val.TextValue,
+                val.NumberValue,
+                val.DateValue,
+                val.BoolValue,
+                val.ChoiceId,
+                val.ChoiceLabel,
+                val.CatalogId,
+                val.ChoiceCode,
+                val.ChoiceDetail,
+                val.ChoiceValue))
+            .ToListAsync(ct);
+
+        var valuesByRecord = values.GroupBy(v => v.RecordId).ToDictionary(g => g.Key, g => (IReadOnlyList<FormStoredRecordValueRow>)[.. g]);
+        return
+        [
+            .. headers.Select(h => new FormStoredRecordSnapshotRow(
+                h.Id,
+                h.DefinitionId,
+                h.VersionId,
+                h.VersionNumber,
+                h.Prefix,
+                h.FormName,
+                h.Number,
+                h.SourceKey,
+                h.RespondentKind,
+                h.RespondentUserId,
+                h.RespondentContactId,
+                h.QuestionsJson,
+                valuesByRecord.GetValueOrDefault(h.Id) ?? [])),
+        ];
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> ListCatalogNamesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(catalogIds);
+        if (catalogIds.Count == 0) return new Dictionary<Guid, string>();
+        var tenantId = tenantContext.RequiredTenantId;
+        Guid[] ids = [.. catalogIds.Distinct()];
+        var rows = await context.Set<FormCatalog>().AsNoTracking()
+            .Where(c => c.TenantId == tenantId && ids.Contains(c.Id))
+            .Select(c => new { c.Id, c.Name })
+            .ToListAsync(ct);
+        return rows.ToDictionary(r => r.Id, r => r.Name);
+    }
+
     private sealed record FormHeaderAndStateProjection(Guid Id, string Name, string Prefix, FormAudience Audience, string Draft,
         DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId);
 

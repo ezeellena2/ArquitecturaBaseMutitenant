@@ -90,6 +90,8 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppFlowSessionBuilder>();
         services.AddScoped<WhatsAppFormIssuer>();
         services.AddScoped<IWhatsAppFormSendService, WhatsAppFormSendService>();
+        services.AddScoped<WhatsAppFlowReplyClaimWriter>();
+        services.AddScoped<IWhatsAppFlowReplyService, WhatsAppFlowReplyService>();
         services.AddScoped<PlatformWhatsAppOperatorResolver>();
         services.AddScoped<PlatformWhatsAppAuditWriter>();
         services.AddScoped<WhatsAppWaitingNotifier>();

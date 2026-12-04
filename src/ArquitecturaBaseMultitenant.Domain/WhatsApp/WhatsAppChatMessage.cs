@@ -17,6 +17,14 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
         return message;
     }
 
+    public static WhatsAppChatMessage InboundForm(Guid chatId, string wamid, Guid? flowSessionId, DateTime occurredAtUtc)
+    {
+        if (flowSessionId == Guid.Empty) throw new ArgumentException("FlowSessionId cannot be empty.", nameof(flowSessionId));
+        var message = new WhatsAppChatMessage { FlowSessionId = flowSessionId };
+        message.InitializeInboundForm(chatId, wamid, occurredAtUtc);
+        return message;
+    }
+
     public static WhatsAppChatMessage FromPhone(Guid chatId, string wamid, string? text, WhatsAppMediaKind? mediaKind, DateTime occurredAtUtc)
     {
         var message = new WhatsAppChatMessage();

@@ -15,7 +15,9 @@ public interface IWhatsAppChatRepository
     Task<WhatsAppChat?> GetAsync(Guid channelId, string waId, WhatsAppInbox inbox, CancellationToken ct);
     /// <summary>Una conversación de la bandeja, bajo su lock de fila; con versión, la exige.</summary>
     Task<WhatsAppChat?> GetForUpdateAsync(Guid id, WhatsAppInbox inbox, uint? expectedVersion, CancellationToken ct);
+    Task<WhatsAppChat?> GetByIdForUpdateAsync(Guid id, CancellationToken ct);
     Task<bool> HasInboundAsync(string wamid, CancellationToken ct);
+    Task<WhatsAppChatMessage?> GetByWamidAsync(string wamid, CancellationToken ct);
     /// <summary>Si en el chat salió una plantilla de un operador después de esa hora (B11): la respuesta sigue con él.</summary>
     Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct);
     /// <summary>

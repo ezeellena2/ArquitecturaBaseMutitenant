@@ -74,6 +74,19 @@ internal sealed class WhatsAppFlowBindingReader(
             .SingleOrDefaultAsync(ct);
     }
 
+    public Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct)
+    {
+        if (bindingId == Guid.Empty)
+        {
+            return Task.FromResult<WhatsAppFlowBindingRow?>(null);
+        }
+
+        var tenantId = tenantContext.RequiredTenantId;
+        return Project(context.Set<WhatsAppFlowBinding>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.Id == bindingId))
+            .SingleOrDefaultAsync(ct);
+    }
+
     private static IQueryable<WhatsAppFlowBindingRow> Project(IQueryable<WhatsAppFlowBinding> query) =>
         query.OrderBy(row => row.WabaId)
             .ThenBy(row => row.Id)

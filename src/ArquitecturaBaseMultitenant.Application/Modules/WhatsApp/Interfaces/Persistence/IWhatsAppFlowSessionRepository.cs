@@ -6,4 +6,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 public interface IWhatsAppFlowSessionRepository
 {
     void Add(WhatsAppFlowSession session);
+
+    Task<WhatsAppFlowSession?> GetByTokenHashForUpdateAsync(string tokenHash, CancellationToken ct);
+
+    Task<WhatsAppFlowSession?> GetForUpdateAsync(Guid sessionId, CancellationToken ct);
+
+    Task<WhatsAppFlowSession?> GetByResponseMessageForUpdateAsync(Guid responseMessageId, CancellationToken ct);
 }

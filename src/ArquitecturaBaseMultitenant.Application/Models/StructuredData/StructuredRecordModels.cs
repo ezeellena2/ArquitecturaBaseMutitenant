@@ -34,7 +34,8 @@ public sealed record StructuredRecordCapture(
     Guid VersionId,
     StructuredRecipient Respondent,
     DateTime SubmittedAtUtc,
-    IReadOnlyList<StructuredCapturedValue> Values)
+    IReadOnlyList<StructuredCapturedValue> Values,
+    string? Culture = null)
 {
     public override string ToString() => nameof(StructuredRecordCapture);
 }

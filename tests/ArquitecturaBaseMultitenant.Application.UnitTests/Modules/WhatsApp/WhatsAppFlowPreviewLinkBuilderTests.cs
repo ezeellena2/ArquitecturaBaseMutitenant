@@ -340,6 +340,8 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             Task.FromResult<IReadOnlySet<Guid>>(rows.Where(r => r.WabaId == wabaId && versionIds.Contains(r.VersionId)).Select(r => r.VersionId).ToHashSet());
         public Task<WhatsAppFlowBindingRow?> FindPublishedAsync(Guid versionId, string wabaId, CancellationToken ct) =>
             Task.FromResult(rows.FirstOrDefault(r => r.VersionId == versionId && r.WabaId == wabaId));
+        public Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct) =>
+            Task.FromResult(rows.FirstOrDefault(r => r.Id == bindingId));
     }
 
     private sealed class NoOpFlowPublicationService : IWhatsAppFlowPublicationService
