@@ -82,13 +82,18 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
             var text = route.OrganizationId is null ? WhatsAppSafeTextPolicy.Retain(inbound.Text) : inbound.Text;
             // El nombre del perfil solo completa un contacto de la organización (C14 de la E12): el de Plataforma no lo guarda.
             var profileName = route.OrganizationId is null ? null : inbound.ProfileName;
+            // La respuesta de un Flow existe solo en números de organización y se cifra atada a su alcance (E14, §3 y B9).
+            var protectedFlowResponse = route.OrganizationId is { } orgId && inbound.FlowResponse is not null
+                ? protector.Protect(inbound.FlowResponse, orgId)
+                : null;
             var original = owners[inbound.Sender];
             var kind = inbound.Text is not null && text is null ? WhatsAppMessageKind.Authentication : inbound.Kind;
             messages.Add(WhatsAppMessage.Create(inbound.PhoneNumberId, inbound.Wamid, WhatsAppMessage.InboundEventType, WhatsAppMessageDirection.Inbound,
                 kind, WhatsAppMessageStatus.Pending, inbound.OccurredAtUtc, nowUtc, contact.Id,
                 text is null ? null : protector.Protect(text), originalUserId: original?.UserId,
                 originalMethodId: original?.MethodId, replyId: inbound.ReplyId, channelId: route.Id, contentType: inbound.ContentType,
-                encryptedProfileName: profileName is null ? null : protector.Protect(profileName)));
+                encryptedProfileName: profileName is null ? null : protector.Protect(profileName),
+                protectedFlowResponse: protectedFlowResponse));
         }
     }
 

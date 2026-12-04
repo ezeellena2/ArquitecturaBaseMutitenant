@@ -33,10 +33,26 @@ internal sealed class WhatsAppChatRepository(ApplicationDbContext context, ITena
             """), expectedVersion, ct);
     }
 
+    public async Task<WhatsAppChat?> GetByIdForUpdateAsync(Guid id, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        return await WhatsAppChatForUpdate.SingleAsync(context, context.Set<WhatsAppChat>().FromSqlInterpolated($"""
+            SELECT *, xmin FROM tenant."WhatsAppChats" WHERE "TenantId" = {tenantId} AND "Id" = {id} FOR UPDATE
+            """), expectedVersion: null, ct);
+    }
+
     public Task<bool> HasInboundAsync(string wamid, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppChatMessage>().AnyAsync(value => value.TenantId == tenantId && value.Wamid == wamid, ct);
+    }
+
+    public Task<WhatsAppChatMessage?> GetByWamidAsync(string wamid, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        return context.Set<WhatsAppChatMessage>().SingleOrDefaultAsync(value => value.TenantId == tenantId && value.Wamid == wamid, ct);
     }
 
     public Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct)

@@ -413,6 +413,9 @@ public sealed class WhatsAppFormSendServiceTests
 
         public Task<WhatsAppFlowBindingRow?> FindPublishedAsync(Guid versionId, string wabaId, CancellationToken ct) =>
             Task.FromResult(Rows.FirstOrDefault(row => row.VersionId == versionId && row.WabaId == wabaId && row.State == WhatsAppFlowBindingState.Published));
+
+        public Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct) =>
+            Task.FromResult(Rows.FirstOrDefault(row => row.Id == bindingId));
     }
 
     private sealed class FakeAccountCultureReader : IAccountCultureReader
@@ -548,7 +551,9 @@ public sealed class WhatsAppFormSendServiceTests
 
         public Task LockAsync(Guid channelId, string waId, CancellationToken ct) => Task.CompletedTask;
         public Task<WhatsAppChat?> GetAsync(Guid channelId, string waId, WhatsAppInbox inbox, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppChat?> GetByIdForUpdateAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasInboundAsync(string wamid, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppChatMessage?> GetByWamidAsync(string wamid, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasOperatorTemplateSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> HasPhoneEchoSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppChatMessage?> GetOutboundAsync(Guid outboxMessageId, CancellationToken ct) => throw new NotSupportedException();
@@ -565,6 +570,9 @@ public sealed class WhatsAppFormSendServiceTests
         public List<WhatsAppFlowSession> Added { get; } = [];
 
         public void Add(WhatsAppFlowSession session) => Added.Add(session);
+        public Task<WhatsAppFlowSession?> GetByTokenHashForUpdateAsync(string tokenHash, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppFlowSession?> GetForUpdateAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppFlowSession?> GetByResponseMessageForUpdateAsync(Guid responseMessageId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeSettingsReader : IWhatsAppSettingsReader

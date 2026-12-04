@@ -163,7 +163,7 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
                 var organizationId = message.ChannelId is { } channelId
                     ? await context.Set<WhatsAppChannel>().AsNoTracking().Where(value => value.Id == channelId).Select(value => value.OrganizationId).SingleOrDefaultAsync(ct)
                     : null;
-                return new(message.Id, message.LeaseId!.Value, organizationId);
+                return new(message.Id, message.LeaseId!.Value, organizationId, message.IsFlowReply);
             }
             exhausted.Add(message.Id);
         }
@@ -182,9 +182,10 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
               AND m."ProcessedAtUtc" IS NULL
               AND m."NextAttemptAtUtc" <= {nowUtc} AND (m."LeaseUntilUtc" IS NULL OR m."LeaseUntilUtc" <= {nowUtc})
               AND NOT (m."Id" = ANY({skip}))
-              AND (m."ContactId" IS NULL OR NOT EXISTS (
+              AND (m."ContactId" IS NULL OR m."ProtectedFlowResponse" IS NOT NULL OR NOT EXISTS (
                 SELECT 1 FROM identity."WhatsAppMessages" e
                 WHERE e."PhoneNumberId" = m."PhoneNumberId" AND e."ContactId" = m."ContactId"
+                  AND e."ProtectedFlowResponse" IS NULL
                   AND ((e."Direction" = 'Inbound' AND e."EventType" = 'inbound') OR (e."Direction" = 'Outbound' AND e."EventType" = 'echo'))
                   AND e."ProcessedAtUtc" IS NULL AND e."NextAttemptAtUtc" IS NOT NULL
                   AND NOT (e."Id" = ANY({skip}))

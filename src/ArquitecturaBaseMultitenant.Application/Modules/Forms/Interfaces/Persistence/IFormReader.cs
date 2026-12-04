@@ -52,4 +52,13 @@ public interface IFormReader
     /// <summary>La versión <paramref name="versionId"/> de <paramref name="formId"/> si sigue siendo la activa y admite <paramref name="audiences"/> (E14, B8).</summary>
     Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
         Guid formId, Guid versionId, IReadOnlyCollection<Domain.Forms.FormAudience> audiences, CancellationToken ct);
+
+    /// <summary>La respuesta ya capturada con <paramref name="sourceKey"/> en la organización activa, sin seguimiento (E14, B9).</summary>
+    Task<FormStoredRecordSnapshotRow?> FindRecordBySourceKeyAsync(string sourceKey, CancellationToken ct);
+
+    /// <summary>Las respuestas pedidas en la organización activa, con sus valores y la versión sellada, en lote sin N+1 (E14, B10).</summary>
+    Task<IReadOnlyList<FormStoredRecordSnapshotRow>> ListRecordsByIdsAsync(IReadOnlyCollection<Guid> recordIds, CancellationToken ct);
+
+    /// <summary>Los nombres actuales de los catálogos pedidos en la organización activa, en una sola consulta (E14, §5 y B9/B10).</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListCatalogNamesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
 }

@@ -23,6 +23,19 @@ public interface IFormCatalogRepository
     Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct);
 
     /// <summary>
+    /// Toma en una sola llamada ordenada el bloqueo de cada catálogo de <paramref name="catalogIds"/> y el de las fuentes de sus campos
+    /// activos guardados (E14, T20 y T22).
+    /// </summary>
+    Task LockAllWithSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
+
+    /// <summary>Los catálogos pedidos de la organización activa, sin seguimiento, después de tomar sus bloqueos (E14, B9).</summary>
+    Task<IReadOnlyList<FormCatalog>> ListByIdsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
+
+    /// <summary>Las opciones pedidas pertenecientes a cualquiera de <paramref name="catalogIds"/>, en una sola consulta (E14, B9).</summary>
+    Task<IReadOnlyList<FormCatalogItem>> ListItemsAcrossCatalogsAsync(IReadOnlyCollection<Guid> catalogIds,
+        IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
+
+    /// <summary>
     /// El catálogo, seguido para escribir; compara la versión al confirmar (409). Se lee después de <see cref="LockAsync"/>, y el
     /// servicio compara la versión antes de sus reglas, así una versión vieja da siempre el 409 común.
     /// </summary>

@@ -4,6 +4,7 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 /// <summary>Entrada durable y metadatos Meta; Authentication nunca conserva contenido, OTP o enlaces.</summary>
 public sealed class WhatsAppMessage : Entity, IVersioned
 {
+    public const int MaxProtectedFlowResponseBytes = 24_576;
     public const string InboundEventType = "inbound";
     public const string EchoEventType = "echo";
     /// <summary>El motivo de un <c>status: failed</c> de un número de organización, que la cola lleva a sus tablas (B5).</summary>
@@ -35,6 +36,8 @@ public sealed class WhatsAppMessage : Entity, IVersioned
     public string? FailureReason { get; private set; }
     /// <summary>El nombre del perfil de WhatsApp del remitente, cifrado como el texto (C14 de la E12): lo toma la entrada y se vacía con él.</summary>
     public string? EncryptedProfileName { get; private set; }
+    /// <summary>El <c>response_json</c> cifrado de un <c>interactive.nfm_reply</c> (hasta 24 KiB, E14 §3 y B9); lo borra la retención tras procesarse.</summary>
+    public string? ProtectedFlowResponse { get; private set; }
     public int Attempts { get; private set; }
     public Guid? LeaseId { get; private set; }
     public DateTime? LeaseUntilUtc { get; private set; }
@@ -51,6 +54,9 @@ public sealed class WhatsAppMessage : Entity, IVersioned
     public bool IsDeliveryStatus => Direction == WhatsAppMessageDirection.Outbound
         && EventType is DeliveryFailureEventType or DeliveryDeliveredEventType or DeliveryReadEventType;
 
+    /// <summary>Respuesta interactiva de un Flow de WhatsApp (<c>interactive.nfm_reply</c>, E14 §6.7); nunca pasa por el bot.</summary>
+    public bool IsFlowReply => Direction == WhatsAppMessageDirection.Inbound && ProtectedFlowResponse is not null;
+
     /// <summary>
     /// Si esta fila pasa por la cola durable de entrada: un mensaje entrante, un eco desde el celular o el estado de entrega
     /// de un mensaje de una organización.
@@ -63,14 +69,14 @@ public sealed class WhatsAppMessage : Entity, IVersioned
         DateTime occurredAtUtc, DateTime receivedAtUtc, Guid? contactId = null,
         string? encryptedText = null, Guid? outboxMessageId = null, Guid? originalUserId = null,
         Guid? originalMethodId = null, string? replyId = null, Guid? channelId = null, string? contentType = null,
-        string? encryptedProfileName = null)
+        string? encryptedProfileName = null, string? protectedFlowResponse = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(phoneNumberId);
         ArgumentException.ThrowIfNullOrWhiteSpace(wamid);
         ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
         if (occurredAtUtc.Kind != DateTimeKind.Utc || receivedAtUtc.Kind != DateTimeKind.Utc)
             throw new ArgumentException("UTC required.");
-        if (kind == WhatsAppMessageKind.Authentication && (encryptedText is not null || encryptedProfileName is not null))
+        if (kind == WhatsAppMessageKind.Authentication && (encryptedText is not null || encryptedProfileName is not null || protectedFlowResponse is not null))
             throw new ArgumentException("Authentication messages contain metadata only.", nameof(encryptedText));
         var queued = (direction == WhatsAppMessageDirection.Inbound && eventType == InboundEventType)
             || (direction == WhatsAppMessageDirection.Outbound
@@ -88,6 +94,7 @@ public sealed class WhatsAppMessage : Entity, IVersioned
             ContactId = contactId,
             EncryptedText = encryptedText,
             EncryptedProfileName = encryptedProfileName,
+            ProtectedFlowResponse = protectedFlowResponse,
             OutboxMessageId = outboxMessageId,
             OriginalUserId = originalUserId,
             OriginalMethodId = originalMethodId,
@@ -133,7 +140,7 @@ public sealed class WhatsAppMessage : Entity, IVersioned
         if (leaseId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc || lifetime <= TimeSpan.Zero) throw new ArgumentException("Invalid lease.");
         if (!IsQueuedInbound
             || ProcessedAtUtc is not null || NextAttemptAtUtc is null || NextAttemptAtUtc > nowUtc || LeaseUntilUtc > nowUtc) return false;
-        if (Attempts >= maxAttempts) { Status = WhatsAppMessageStatus.Failed; NextAttemptAtUtc = null; LeaseId = null; LeaseUntilUtc = null; return false; }
+        if (!IsFlowReply && Attempts >= maxAttempts) { Status = WhatsAppMessageStatus.Failed; NextAttemptAtUtc = null; LeaseId = null; LeaseUntilUtc = null; return false; }
         LeaseId = leaseId; LeaseUntilUtc = nowUtc + lifetime; Attempts++; Status = WhatsAppMessageStatus.Processing;
         return true;
     }
@@ -161,6 +168,22 @@ public sealed class WhatsAppMessage : Entity, IVersioned
         NextAttemptAtUtc = Attempts < maxAttempts ? nowUtc + retryDelay * Math.Min(Attempts, maxAttempts) : null;
         return true;
     }
+    /// <summary>
+    /// Falla técnica o devolución a la cola para otra copia de una respuesta de Flow (E14, §6.7 y §16): conserva el contador de
+    /// intentos y programa el próximo intento según los intervalos del flujo, o cierra la fila cuando se agotó la ventana.
+    /// </summary>
+    public bool RescheduleFlowReply(Guid leaseId, DateTime nowUtc, TimeSpan? nextDelay, WhatsAppMessageStatus status)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.", nameof(nowUtc));
+        if (nextDelay is { } delay && delay <= TimeSpan.Zero) throw new ArgumentException("Invalid delay.", nameof(nextDelay));
+        if (LeaseId != leaseId || ProcessedAtUtc is not null) return false;
+        Status = status;
+        LeaseId = null;
+        LeaseUntilUtc = null;
+        NextAttemptAtUtc = nextDelay is { } wait ? nowUtc + wait : null;
+        return true;
+    }
+    public void ClearProfileName() => EncryptedProfileName = null;
     public bool ApplyDeliveryStatus(WhatsAppMessageStatus status, DateTime occurredAtUtc)
     {
         if (occurredAtUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC required.");
