@@ -1,6 +1,6 @@
 # E14 · Formularios: guía por tarea (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E14](14-formularios.md), que dice qué leer y cómo se cierra. Es la §18: lo común y las tareas del contrato y del back del [plan](../2026-11-08-etapa-14-formularios.md), con sus archivos, su molde, su test y lo que no se hace. Las del front están en la [§19](14-parte-guia-front.md). Cada tarea es una subtarea de KAN-192 en Jira, con el mismo texto.
+**Estado:** cerrado · se cerró el 2026-12-04, con el código listo, con la [spec de la E14](14-formularios.md), de la que es parte; ella dice cómo se cerró y qué falta verificar. Es la §18: lo común y las tareas del contrato y del back del plan, que se retiró al cerrar y queda en la historia de git, con sus archivos, su molde, su test y lo que no se hace. Las del front están en la [§19](14-parte-guia-front.md). Cada tarea es una subtarea de KAN-192 en Jira, con el mismo texto.
 
 ## 18. Guía por tarea
 

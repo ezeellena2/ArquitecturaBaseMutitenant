@@ -1,6 +1,6 @@
 # E14 · Formularios: archivos, tests y Meta (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E14](14-formularios.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · se cerró el 2026-12-04, con el código listo, con la [spec de la E14](14-formularios.md), de la que es parte; ella dice cómo se cerró y qué falta verificar.
 
 ## 8. Archivos
 

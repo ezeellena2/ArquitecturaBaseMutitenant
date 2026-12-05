@@ -117,9 +117,10 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   ├── Messaging/
 │   │   │   │   ├── Organization/  avisos de cambios de acceso de un miembro a otra área
 │   │   │   │   ├── Phones/
+│   │   │   │   ├── Platform/  avisos de la suspensión de una cuenta y de los cambios de acceso de un operador a otra área
 │   │   │   │   ├── Request/
 │   │   │   │   ├── Security/
-│   │   │   │   ├── StructuredData/  contactos de un canal para otra área, sin conocer el canal (E12)
+│   │   │   │   ├── StructuredData/  contactos (E12) y formularios publicados, enviados y respondidos (E14) entre Formularios y un canal, sin conocerse
 │   │   │   │   └── Time/
 │   │   │   ├── Persistence/  implementados en Infrastructure/Persistence
 │   │   │   ├── ReferenceData/  puertos de Application; Domain no los referencia
@@ -346,6 +347,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── PublicSite/
 │   │   ├── ReferenceData/
 │   │   ├── Security/
+│   │   ├── Spreadsheets/  lectura de planillas tabulares
 │   │   ├── Support/
 │   │   ├── Tenancy/  los tests de multitenancy.md §13
 │   │   ├── TestFeatures/  solo para tests, nunca en src/

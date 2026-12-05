@@ -1,6 +1,6 @@
 # E14 · Formularios: crear, publicar, mandar y recibir (spec)
 
-**Estado:** pendiente · spec de la etapa 14 del bloque (decisiones 34 y 78), con las de la §13. Nace con la pregunta «Elegir de un catálogo», sobre los catálogos de la E12 y sus campos de la E13. Su plan es [`2026-11-08-etapa-14-formularios.md`](../2026-11-08-etapa-14-formularios.md).
+**Estado:** cerrado · se cerró el 2026-12-04 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-14-formularios). Era la etapa 14 del bloque (decisiones 34 y 78, con las de la §13): nació con la pregunta «Elegir de un catálogo», sobre los catálogos de la E12 y sus campos de la E13. Lo que vale hoy está en [Formularios](../../features/formularios.md#formularios-e14) y [WhatsApp](../../features/whatsapp.md); su plan se retiró al cerrar y queda en la historia de git.
 
 **Fuentes:**
 - alcance y decisiones de producto: [hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md), §E14 y §5;
@@ -162,7 +162,7 @@ Están en la §5 de la hoja de ruta y no se vuelven a preguntar: 86 (la unidad v
 
 ## 15. Cómo se cierra
 
-La revisión tiene las suites, la documentación en 0 y la lista de control; el E2E real, la galería, el recorrido y quitar el módulo van en la prueba integral. Además, hay una **prueba real con Meta** con el número de una organización de prueba, abriendo cada variante en un celular. Lo que allá ya se probó con Meta, acá se prueba igual:
+Código listo el 2026-12-04, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Falta la verificación: el E2E real, el recorrido, la galería y quitar Forms, con lo que dice la [sección del backlog](../../backlog.md#verificación-de-la-etapa-14-formularios). La **prueba real con Meta** queda para la I1 de la 10: con el número de una organización de prueba, abriendo cada variante en un celular. Lo que en ArquitecturaBase ya se probó con Meta, acá se prueba igual:
 1. **Formulario de prueba:** con los siete tipos de pregunta, entre ellos «elegir varias» con mínimo 1 y máximo 3, y con un título de sección, que se ve como subtítulo (`TextSubheading`, que allá Meta aceptó el 2026-11-06). Meta confirma `PUBLISHED`, con un solo Flow, que en el administrador de WhatsApp se llama «Visita a cliente · v1 · ab63a1f9» (165).
 2. **Mandar a una cuenta en inglés:** el formulario llega como está escrito, y el mensaje sin texto del operador («Complete the form “Visita a cliente”.»), el botón, la ayuda de los números y «Elegí hasta N» llegan en inglés. Se abre en Android y en iPhone.
 3. **Completar:** dejar vacía una opcional, poner `12.50` en el número y marcar dos opciones. En el chat aparece el número de la respuesta tras recargar, y las dos opciones quedan en su orden.
@@ -179,3 +179,27 @@ La revisión tiene las suites, la documentación en 0 y la lista de control; el 
 14. **«Mensajes»:** un cliente que vinculó su cuenta ve la tarjeta de su respuesta en su perfil personal.
 15. **La vista oficial** (176): «Ver vista oficial» abre la versión publicada en su diálogo, en su pantalla, y cada lista de catálogo trae sus primeras 20 opciones. Una opción con `%` («2 4 D 100%») se ve bien, y el marco carga con la política de seguridad de la Api: allá, sin `frame-src`, solo se veía con el servidor de desarrollo.
 
+| Qué | Resultado |
+| --- | --- |
+| Build del back | 0 errores y 0 advertencias |
+| Tests del back | 5573 de 5574; uno del asistente se pasó del plazo del turno por la carga y pasó solo. La falla real, `HarnessTests.Closed_stage_verification_tests_and_tools_exist` (dos tests del front sin su etapa en `textos-y-traducciones.md`), la arregló el cierre |
+| Front | build sin errores (Vite avisa que el chunk `RegisteredAssistant` pasa los 500 kB) y lint sin errores (11 advertencias de antes, en archivos que la etapa no tocó); 4701 de 4703: dos por tiempo (`SendFormDialog` y `RecordFiltersMenu`) que pasaron solas, y las 2 fallas, de la E15 en curso |
+| Contrato | `contracts:check` con 211 ejemplos |
+| Detectores | `conformidad` con 15 commits de la etapa sin nombrar en la spec (14 del back y 1 del front, de 46 y 27); `realinear-docs` y `estado-docs`, con lo propio en 0 con el cierre |
+| Revisión | 11 revisores y los tests enteros, 69 hallazgos (6 repetidos juntados): en el back, 24 arreglados y 16 descartados, en 15 commits; en el front, 8 arreglados y 4 descartados, en 2 commits y uno de documentación en el back |
+| Última revisión | 1 arreglado y 1 al [backlog](../../backlog.md#para-después-de-la-etapa-14-formularios): el `FormPublicationWorker` de un host de prueba ve las publicaciones de otras clases que corren a la vez |
+
+### Lo que deja
+
+- **Dominio y tablas:** las definiciones, versiones y publicaciones de formularios (migración `FormDefinitions`), `WhatsAppFlowBinding` (`WhatsAppFlowBindings`), `WhatsAppFlowSession` con `SourceKey` (`whatsapp:<sessionId>`) y `SentAtUtc` (`WhatsAppFlowSessions`), `ProtectedFlowResponse` y `ChoiceFields` (`WhatsAppFlowReplies`) y `FormCard` (`WhatsAppFormCards`); los cinco permisos, con `SystemRoleFormsPermissions`.
+- **Back:** los cuatro puertos neutrales con sus `Disabled*`; `FormDefinitionService`, `FormPublicationService` (`CompleteAsync` y `ResolveAsync` activan la versión en una UoW), `FormPublicationWorker`, `FormOfferBuilder`, `FormRecordSink`, `FormRecordService` y `FormRecordSource`; en WhatsApp, `WhatsAppFlowBuilder`, `WhatsAppFlowClient`, `WhatsAppFlowPreviewLinkBuilder`, `WhatsAppFormSendService`, `WhatsAppFlowReplyService` y `WhatsAppFlowSessionCleanupWorker`; `OrganizationWhatsAppConversationsControllerBase`, `IAccountCultureReader` y `FlowSessionHours`.
+- **Contrato:** las rutas de `/api/organization/forms`, `used-by` de los catálogos y `…/conversations/{id}/forms`; `FieldInUse` con `uses`, al que suman la E16 y la E19; `publication-checks` sin `warnings` (los suma la E16); `form` y `lastForm`; `formPublicationFailed`; los cinco permisos, cuyos textos completan la E17 y la E20.
+- **Front:** `FormsPage`, `FormPage` (con `formTabs.ts`) y `FormEditorPage`, con `QuestionEditor`, `CatalogQuestionFields`, `FormPreviewPhone`, `PublishDialog`, `PublicationBand` y `OfficialPreviewDialog`; `SendFormDialog` («Enviar formulario») y la tarjeta de la respuesta en los chats y en «Mensajes»; el panel en dos grupos y el menú que se contrae (P3).
+- **Pruebas y guías:** el Meta simulado de B12 (`FakeWhatsAppFlowClient` y `FlowTokenRecordingSender`, en `RecorridoWhatsAppModule.cs`), la galería `scripts/capturas/etapa-14.json` y [quitar-formularios](../../guides/quitar-formularios.md).
+- **Para la I1 de la 10:** la prueba con Meta de arriba, con el número de una organización, en Android y en iPhone.
+
+### Cambios al contrato
+
+- **K0 (2026-12-03, 514a3f7e):** sin diferencias.
+- **K1 (2026-12-03):** `FormDetailResponse` explicita `hasConnectedNumber`, `modifiedAtUtc` y `modifiedBy`; `PublicationCheckResponse` explicita `hasConnectedNumber` y `hasAccountWithoutFlow` (103); `FormPublicationIssueResponse` suma `titleId?` («Ir al título», T24) y `FormPublicationResponse`, `requestedBy?`; `WhatsAppFormValueResponse.value` se publica como `string | string[] (≤20) | null` para «Elegir varias» y «Sin respuesta»; `CoreTextsNeutralTests` suma `"formrecord"` a `ModuleWords`; el texto base de `WhatsApp.Flow.TextTooLong` va sin marcadores, porque `limit` y `length` viajan en `FormPublicationIssueResponse` (283).
+- **El cierre:** ninguno.
