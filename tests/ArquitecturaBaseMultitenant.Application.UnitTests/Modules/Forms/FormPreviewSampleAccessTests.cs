@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
-using ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -51,19 +51,19 @@ public sealed class FormPreviewSampleAccessTests
         var granted = new HashSet<string>(StringComparer.Ordinal) { Permissions.Forms.Read, Permissions.Forms.CatalogsRead };
         var customersRestricted = true;
         var requests = new List<StructuredPreviewRequest>();
-        var currentUser = AssistantAccessPolicyTests.Stub.Of<ICurrentUser>(new() { ["get_UserId"] = _ => (Guid?)viewerId });
+        var currentUser = InterfaceStub.Of<ICurrentUser>(new() { ["get_UserId"] = _ => (Guid?)viewerId });
         var policy = new FormCatalogFiltersPolicy(
-            AssistantAccessPolicyTests.Stub.Of<IMemberDirectoryReader>([]),
-            AssistantAccessPolicyTests.Stub.Of<IStructuredContactSource>(new()
+            InterfaceStub.Of<IMemberDirectoryReader>([]),
+            InterfaceStub.Of<IStructuredContactSource>(new()
             {
                 ["IsRestrictedForCurrentUserAsync"] = _ => Task.FromResult(customersRestricted),
             }),
-            AssistantAccessPolicyTests.Stub.Of<IPermissionService>(new()
+            InterfaceStub.Of<IPermissionService>(new()
             {
                 ["HasPermissionAsync"] = args => Task.FromResult((Guid)args[0]! == viewerId && granted.Contains((string)args[1]!)),
             }),
             currentUser);
-        var channel = AssistantAccessPolicyTests.Stub.Of<IStructuredFormChannel>(new()
+        var channel = InterfaceStub.Of<IStructuredFormChannel>(new()
         {
             ["GetPreviewAsync"] = args =>
             {
@@ -72,7 +72,7 @@ public sealed class FormPreviewSampleAccessTests
                     new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc))));
             },
         });
-        var builder = new FormPreviewBuilder(AssistantAccessPolicyTests.Stub.Of<IFormReader>([]), harness.Builder, channel, policy, currentUser);
+        var builder = new FormPreviewBuilder(InterfaceStub.Of<IFormReader>([]), harness.Builder, channel, policy, currentUser);
 
         // 1. Con formcatalogs.read, sin ver clientes ni users.read ni formcatalogs.manage: el catálogo manual sí, las personas no.
         Assert.True((await builder.RequestPreviewAsync(version, Ct)).IsSuccess);
