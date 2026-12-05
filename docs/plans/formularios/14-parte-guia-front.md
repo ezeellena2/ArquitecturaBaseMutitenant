@@ -13,7 +13,8 @@
 **Dónde está.**
 - `F/src/app/RequirePermission.tsx`, `F/src/auth/AccessRoute.tsx` y `F/src/app/routes.tsx`;
 - `F/src/shared/ui/ForbiddenPage.tsx` y `F/src/shared/api/queryClient.ts`;
-- `/sin-permiso` en `docs/contracts/frontend-routes.json` (back) y su test.
+- `/sin-permiso` en `docs/contracts/frontend-routes.json` (back) y su test;
+- `F/src/shared/ui/app/PhoneHomeSheet.tsx`, la pieza que suma: la cabecera de color y la hoja de M-Inicio, que comparten Inicio y «Sin permiso en Inicio» en el teléfono (`M-Error-Org`).
 
 Tableros: `Error-Org` y `M-Error-Org` (v191).
 
