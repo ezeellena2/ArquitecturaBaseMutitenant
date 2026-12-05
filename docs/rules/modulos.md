@@ -33,7 +33,7 @@
 ## Lo verifica
 - `ModuleIsolationTests` (E8), `ModuleControllersTests` (E8), `SecurityHeadersTests` (E9), `RouteIsolationMatrixTests` (E9)
 - `CoreTextsNeutralTests` (E12, KAN-58): las excepciones del catálogo de permisos ([textos](textos-y-traducciones.md)) salen de la clase de cada módulo instalado en `Permissions` y `PlatformPermissions`, así que un retiro que saca a la vez esa clase y sus entradas de los dos `Permissions*.resx` lo deja en verde sin tocarlo, y un resto olvidado lo hace fallar; las palabras de los módulos son fijas, para encontrar esos restos, y un módulo instalado que ninguna reconoce también falla
-- `ModuleRemovalGuideTests` (E13, KAN-58): cada módulo instalado tiene su guía de retiro, y un archivo de `tests` o `tools` que queda afuera de sus carpetas y usa uno de sus namespaces o su grupo de `Permissions` o `PlatformPermissions`, o un `.csproj` con la ruta literal de uno de sus archivos, está nombrado en ella
+- `ModuleRemovalGuideTests` (E13, KAN-58): cada módulo instalado tiene su guía de retiro, y en ella está nombrado lo que queda afuera de sus carpetas y deja de compilar o de pasar sin él: un archivo de `src`, `tests` o `tools` que usa uno de sus namespaces o su grupo de `Permissions` o `PlatformPermissions` (y el que usa un tipo de un archivo que la guía borra), el miembro del catálogo que lista ese grupo, un `.csproj` con la ruta literal de uno de sus archivos y la ficha que nombra uno de sus tests o archivos donde los busca `HarnessTests`
 
 ## Detalle
 [backend.md §15](../architecture/backend.md#15-whatsapp-un-módulo-quitable) · ADR 0007

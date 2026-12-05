@@ -3,16 +3,19 @@ using System.Xml.Linq;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
 /// <summary>
-/// KAN-58: la guía de retiro de un módulo nombra lo que queda y deja de compilar cuando se lo quita. Con el módulo se van sus
-/// carpetas (<c>Modules/&lt;M&gt;</c> de cada proyecto, <c>Domain/&lt;M&gt;</c>, <c>Domain.UnitTests/&lt;M&gt;</c> y las de
-/// <c>TestFeatures</c> que empiezan con su nombre), y con ellas los namespaces que solo declaran ellas. Un archivo de
-/// <c>tests</c> o de <c>tools</c> que queda afuera y usa uno de esos namespaces o el grupo de permisos del módulo
-/// (<c>Permissions.&lt;M&gt;</c> o <c>PlatformPermissions.&lt;M&gt;</c>, que la receta saca del catálogo), o un ítem de un
-/// <c>.csproj</c> con la ruta literal de un archivo de esas carpetas, rompe el build: la guía lo tiene que nombrar. Los módulos salen de
+/// KAN-58: la guía de retiro de un módulo nombra lo que queda y deja de compilar o de pasar cuando se lo quita. Con el módulo se van
+/// sus carpetas (<c>Modules/&lt;M&gt;</c> de cada proyecto, <c>Domain/&lt;M&gt;</c>, <c>Domain.UnitTests/&lt;M&gt;</c> y las de
+/// <c>TestFeatures</c> que empiezan con su nombre), y con ellas los namespaces que solo declaran ellas. Un archivo de <c>src</c>,
+/// <c>tests</c> o <c>tools</c> que queda afuera y usa uno de esos namespaces o el grupo de permisos del módulo
+/// (<c>Permissions.&lt;M&gt;</c> o <c>PlatformPermissions.&lt;M&gt;</c>, que la receta saca del catálogo), o un tipo que declara un
+/// archivo de <c>tests</c> o de <c>tools</c> de esos (que la guía suele borrar), rompe el build: la guía lo tiene que nombrar. También
+/// nombra cada miembro del catálogo que lista el grupo, cada ítem de un <c>.csproj</c> con la ruta literal de un archivo de esas
+/// carpetas y cada ficha que nombra uno de sus tests o archivos, que controla <c>HarnessTests</c>. Los módulos salen de
 /// <see cref="InstalledModules"/>, y los usos, de los tokens de Roslyn: un comentario o un texto no cuentan.
 /// </summary>
 public sealed class ModuleRemovalGuideTests
@@ -29,6 +32,8 @@ public sealed class ModuleRemovalGuideTests
     private static readonly HashSet<string> PendingGuides = new(StringComparer.Ordinal);
 
     private static readonly Lazy<SourceFile[]> Sources = new(() => ReadSources(SolutionRoot.FullPath));
+
+    private static readonly string FrontRoot = Path.GetFullPath(Path.Combine(SolutionRoot.FullPath, "..", "ArquitecturaBaseMutitenantFront"));
 
     [Fact]
     public void Every_installed_module_has_its_removal_guide()
@@ -58,7 +63,7 @@ public sealed class ModuleRemovalGuideTests
     }
 
     [Fact]
-    public void Test_and_tool_files_that_use_a_module_from_outside_its_folders_are_named_in_its_removal_guide()
+    public void Files_that_use_a_module_from_outside_its_folders_are_named_in_its_removal_guide()
     {
         var modules = InstalledModules.Names;
         var issues = GuidedModules(modules)
@@ -66,7 +71,7 @@ public sealed class ModuleRemovalGuideTests
                 .Select(path => $"{entry.Guide}: {path}"))
             .ToList();
 
-        Assert.True(issues.Count == 0, "Usan un namespace del módulo desde afuera de sus carpetas y su guía de retiro no los nombra:"
+        Assert.True(issues.Count == 0, "Usan el módulo desde afuera de sus carpetas y su guía de retiro no los nombra:"
             + Environment.NewLine + string.Join(Environment.NewLine, issues));
     }
 
@@ -87,6 +92,39 @@ public sealed class ModuleRemovalGuideTests
     }
 
     [Fact]
+    public void Permission_catalog_members_that_list_a_module_group_are_named_in_its_removal_guide()
+    {
+        var catalogs = Directory.EnumerateFiles(
+                Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Domain", "Authorization"), "*.cs")
+            .Select(File.ReadAllText)
+            .ToList();
+        var issues = GuidedModules(InstalledModules.Names)
+            .SelectMany(entry => UnnamedCatalogMembers(catalogs, entry.Module, entry.Text).Select(member => $"{entry.Guide}: {member}"))
+            .ToList();
+
+        Assert.True(issues.Count == 0, "Un miembro del catálogo de permisos lista el grupo del módulo y su guía de retiro no lo nombra:"
+            + Environment.NewLine + string.Join(Environment.NewLine, issues));
+    }
+
+    [Fact]
+    public void Documents_that_name_a_module_test_or_file_are_named_in_its_removal_guide()
+    {
+        var modules = InstalledModules.Names;
+        var documents = Directory.EnumerateFiles(Path.Combine(SolutionRoot.FullPath, "docs", "rules"), "*.md")
+            .Where(path => Path.GetFileName(path) != "README.md")
+            .Append(Path.Combine(SolutionRoot.FullPath, "docs", "operations", "configuracion.md"))
+            .Select(path => (Path: Relative(SolutionRoot.FullPath, path), Text: File.ReadAllText(path)))
+            .ToList();
+        var issues = GuidedModules(modules)
+            .SelectMany(entry => UnnamedDocuments(documents, Sources.Value, FrontTests(entry.Module), entry.Module, modules, entry.Text)
+                .Select(path => $"{entry.Guide}: {path}"))
+            .ToList();
+
+        Assert.True(issues.Count == 0, "Una ficha nombra un test o un archivo del módulo y su guía de retiro no la nombra:"
+            + Environment.NewLine + string.Join(Environment.NewLine, issues));
+    }
+
+    [Fact]
     public void Detector_flags_a_file_that_uses_a_module_from_outside_its_folders_unless_its_guide_names_it()
     {
         string[] modules = ["Billing", "Other"];
@@ -98,6 +136,8 @@ public sealed class ModuleRemovalGuideTests
                 "namespace ArquitecturaBaseMultitenant.Domain.Billing; public sealed class Invoice;"),
             SourceFile.Parse("src/ArquitecturaBaseMultitenant.Api/Program.cs",
                 "using ArquitecturaBaseMultitenant.Application.Modules.Billing.Services;"),
+            SourceFile.Parse("src/ArquitecturaBaseMultitenant.Application/Modules/Other/Services/OtherPolicy.cs",
+                "namespace ArquitecturaBaseMultitenant.Application.Modules.Other.Services; class OtherPolicy { string Needed => Permissions.Billing.Read; }"),
             SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/BillingBrowser/Control.cs",
                 "namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.BillingBrowser; public static class Control;"),
             SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Billing/Shared.Billing.cs",
@@ -114,8 +154,7 @@ public sealed class ModuleRemovalGuideTests
                 "namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Other; class CrossTests { object Value => Domain.Billing.Invoice.Empty; }"),
             SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Core/MentionsTests.cs",
                 "// using ArquitecturaBaseMultitenant.Domain.Billing;\nnamespace ArquitecturaBaseMultitenant.Api.IntegrationTests; class MentionsTests"
-                + " { const string Name = \"ArquitecturaBaseMultitenant.Domain.Billing.Invoice\"; string Raw = $\"{Name} ArquitecturaBaseMultitenant.Domain.Billing\";"
-                + " object Member => this.Domain.Billing; }"),
+                + " { /* Invoice, Modules/Billing */ object Member => this.Domain.Billing; string Word => \"Billing and invoices\"; }"),
             SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Core/PartialTests.cs",
                 "using ArquitecturaBaseMultitenant.Api.IntegrationTests; namespace Tests; class PartialTests;"),
             SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/PermissionTests.cs",
@@ -131,6 +170,7 @@ public sealed class ModuleRemovalGuideTests
 
         Assert.Equal(
             [
+                "src/ArquitecturaBaseMultitenant.Application/Modules/Other/Services/OtherPolicy.cs",
                 "tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Other/CrossTests.cs",
                 "tests/ArquitecturaBaseMultitenant.Application.UnitTests/Core/UsingTests.cs",
                 "tests/ArquitecturaBaseMultitenant.Application.UnitTests/Services/PermissionTests.cs",
@@ -140,6 +180,53 @@ public sealed class ModuleRemovalGuideTests
             UnnamedCrossReferences(files, "Billing", modules, guide));
         Assert.DoesNotContain("tools/ArquitecturaBaseMultitenant.RealE2ESetup/Program.cs",
             UnnamedCrossReferences(files, "Billing", modules, guide + " De `RealE2ESetup/Program.cs`, su rama."));
+    }
+
+    [Fact]
+    public void Detector_flags_who_uses_a_type_declared_by_a_file_that_the_guide_deletes()
+    {
+        string[] modules = ["Billing", "Other"];
+        SourceFile[] files =
+        [
+            SourceFile.Parse("src/ArquitecturaBaseMultitenant.Application/Modules/Billing/Services/Invoices.cs",
+                "namespace ArquitecturaBaseMultitenant.Application.Modules.Billing.Services; public sealed class Invoices;"),
+            SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/OtherActions/BillingScenarios.cs",
+                "using ArquitecturaBaseMultitenant.Application.Modules.Billing.Services; namespace Tests.OtherActions;"
+                + " internal sealed class BillingScenarios : IScenarioSource { private sealed record Row(string Name); }"),
+            SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Other/BatteryTests.cs",
+                "namespace Tests.Other; class BatteryTests { IScenarioSource[] All => [new BillingScenarios()]; }"),
+            SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Other/RowTests.cs",
+                "namespace Tests.Other; class RowTests { object Value => new Row(); }"),
+            SourceFile.Parse("tools/ArquitecturaBaseMultitenant.RealE2ESetup/BillingCommand.cs",
+                "using ArquitecturaBaseMultitenant.Application.Modules.Billing.Services; namespace Tools; static class BillingCommand;"),
+            SourceFile.Parse("tools/ArquitecturaBaseMultitenant.RealE2ESetup/Host.cs",
+                "namespace Tools; static class Host { Task Run() => BillingCommand.RunAsync(); }"),
+            SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Other/ChannelTests.cs",
+                "using ArquitecturaBaseMultitenant.Application.Modules.Billing.Services; namespace Tests.Other; class ChannelTests"
+                + " { internal sealed class FakeChannel; }"),
+            SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Other/HelperTests.cs",
+                "namespace Tests.Other; class HelperTests { object Channel => new ChannelTests.FakeChannel(); }"),
+            SourceFile.Parse("src/ArquitecturaBaseMultitenant.Application/Modules/Other/Services/OtherPolicy.cs",
+                "namespace ArquitecturaBaseMultitenant.Application.Modules.Other.Services; class OtherPolicy { string Needed => Permissions.Billing.Read; }"),
+            SourceFile.Parse("src/ArquitecturaBaseMultitenant.Application/Modules/Other/Services/OtherService.cs",
+                "namespace ArquitecturaBaseMultitenant.Application.Modules.Other.Services; class OtherService(OtherPolicy policy);"),
+        ];
+        const string guide = """
+            | Qué queda afuera | Qué hacés |
+            |---|---|
+            | `Api.IntegrationTests/TestFeatures/OtherActions/BillingScenarios.cs` | Lo borrás: es el escenario del módulo. |
+            | `Api.IntegrationTests/Modules/Other/ChannelTests.cs` | Sacás el `using` del módulo. |
+            | `src/ArquitecturaBaseMultitenant.Application/Modules/Other/Services/OtherPolicy.cs` | Sacás el brazo del grupo. |
+
+            En `RealE2ESetup` borrá `tools/ArquitecturaBaseMultitenant.RealE2ESetup/BillingCommand.cs`.
+            """;
+
+        Assert.Equal(
+            [
+                "tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Other/BatteryTests.cs",
+                "tools/ArquitecturaBaseMultitenant.RealE2ESetup/Host.cs",
+            ],
+            UnnamedCrossReferences(files, "Billing", modules, guide));
     }
 
     [Fact]
@@ -163,6 +250,63 @@ public sealed class ModuleRemovalGuideTests
 
         Assert.Equal(["src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Billing/Fonts/Invoice.ttf"],
             UnnamedLiteralItems(projects, "Billing", ["Billing", "Other"], "Sacá la línea de `Help/index.json`."));
+    }
+
+    [Fact]
+    public void Detector_flags_each_catalog_member_that_lists_the_module_group_unless_its_guide_names_it()
+    {
+        const string catalog = """
+            namespace ArquitecturaBaseMultitenant.Domain.Authorization;
+            public static class Permissions
+            {
+                public static class Users { public const string Read = "users.read"; }
+                public static class Billing { public const string Read = "invoices.read"; public const string Manage = "invoices.manage"; }
+                public static IReadOnlyCollection<string> OrganizationScoped { get; } = [Users.Read, Billing.Read, Billing.Manage];
+                public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> Includes { get; } =
+                    new Dictionary<string, IReadOnlyCollection<string>> { [Billing.Manage] = [Billing.Read] };
+                private static readonly string[] Seeded = [Permissions.Billing.Read];
+                public static IReadOnlyCollection<string> All { get; } = [.. OrganizationScoped];
+            }
+            public static class PlatformPermissions
+            {
+                public static class Billing { public const string Read = "platform.invoices.read"; }
+                public static IReadOnlyCollection<string> Codes { get; } = [Billing.Read];
+            }
+            """;
+
+        Assert.Equal(["Permissions.Includes", "Permissions.Seeded", "PlatformPermissions.Codes"],
+            UnnamedCatalogMembers([catalog], "Billing", "Sacá la clase `Billing` y sus entradas de `OrganizationScoped`."));
+    }
+
+    [Fact]
+    public void Detector_flags_a_document_that_names_a_module_test_or_file_unless_its_guide_names_it()
+    {
+        string[] modules = ["Billing", "Other"];
+        SourceFile[] files =
+        [
+            SourceFile.Parse("src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Billing/InvoiceLeaseStore.cs",
+                "namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Billing; internal sealed class InvoiceLeaseStore;"),
+            SourceFile.Parse("tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Billing/InvoicesTests.cs",
+                "namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Billing; public sealed class InvoicesTests;"),
+            SourceFile.Parse("tests/ArquitecturaBaseMultitenant.ArchitectureTests/Modules/Billing/ModuleControllersTests.cs",
+                "namespace ArquitecturaBaseMultitenant.ArchitectureTests; public sealed partial class ModuleControllersTests;"),
+            SourceFile.Parse("tests/ArquitecturaBaseMultitenant.ArchitectureTests/ModuleControllersTests.cs",
+                "namespace ArquitecturaBaseMultitenant.ArchitectureTests; public sealed partial class ModuleControllersTests;"),
+        ];
+        (string Path, string Text)[] documents =
+        [
+            ("docs/rules/paginado.md", "## Lo verifica\n- `InvoicesTests.Pages` (E15): cada página."),
+            ("docs/rules/concurrencia.md", "## Copiá de\n- [`InvoiceLeaseStore.cs`](../../src/X/Modules/Billing/InvoiceLeaseStore.cs)"),
+            ("docs/rules/modulos.md", "## Lo verifica\n- `ModuleControllersTests` (E8)"),
+            ("docs/rules/front.md", "## Lo verifica\n- `InvoicesPage.test.tsx` (E15)"),
+            ("docs/rules/enlace.md", "## Detalle\n[lector](../../src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Billing/Readers)"),
+            ("docs/rules/prosa.md", "## Cómo se hace\n- `InvoicesTests` y `Modules/Billing/InvoiceLeaseStore.cs` lo cuentan.\n## Lo verifica\n- `OtherTests` (E1)"),
+            ("docs/operations/configuracion.md", "Las facturas de Billing se configuran en `Billing:Invoices`."),
+        ];
+
+        Assert.Equal(["docs/rules/enlace.md", "docs/rules/front.md", "docs/rules/paginado.md"],
+            UnnamedDocuments(documents, files, ["InvoicesPage.test.tsx"], "Billing", modules,
+                "Ajustá `docs/rules/concurrencia.md` y `docs/operations/configuracion.md`."));
     }
 
     private static List<string> GuideIssues(IEnumerable<string> modules, Dictionary<string, string> guides,
@@ -191,27 +335,126 @@ public sealed class ModuleRemovalGuideTests
         }
     }
 
-    // Los namespaces que solo declaran las carpetas del módulo desaparecen con él; un archivo de tests o de tools que queda
-    // afuera y usa uno lo tiene que nombrar la guía, por su ruta dentro del proyecto o, si es único, por su nombre.
+    // Los namespaces que solo declaran las carpetas del módulo desaparecen con él; un archivo que queda afuera y usa uno, o el grupo
+    // de permisos del módulo, lo tiene que nombrar la guía, por su ruta dentro del proyecto o, si es único, por su nombre. Si la guía
+    // lo borra, quien usa un tipo que declara también se nombra.
     private static List<string> UnnamedCrossReferences(IReadOnlyCollection<SourceFile> files, string module,
         IReadOnlyCollection<string> modules, string guide)
     {
-        var owned = files.Where(file => OwnerOf(file.RelativePath, modules) == module).SelectMany(file => file.Declared)
-            .ToHashSet(StringComparer.Ordinal);
-        owned.ExceptWith(files.Where(file => OwnerOf(file.RelativePath, modules) != module).SelectMany(file => file.Declared));
+        var inside = files.Where(file => OwnerOf(file.RelativePath, modules) == module).ToArray();
+        var outside = files.Except(inside).ToArray();
+        var owned = inside.SelectMany(file => file.Declared).ToHashSet(StringComparer.Ordinal);
+        owned.ExceptWith(outside.SelectMany(file => file.Declared));
         var segments = owned.SelectMany(name => name.Split('.')).ToHashSet(StringComparer.Ordinal);
+        var users = outside.Where(file => file.Uses(owned, segments) || file.UsesPermissionGroup(module)).ToArray();
         var repeatedStems = files.GroupBy(file => Path.GetFileNameWithoutExtension(file.RelativePath), StringComparer.Ordinal)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+        var deleted = users.Where(file => IsDeletedBy(guide, file.RelativePath, repeatedStems)).ToArray();
+        var carried = OwnedTypes(deleted, files.Except(deleted));
+        var dependents = outside.Except(users).Where(file => file.Identifiers.Overlaps(carried));
 
-        return files
-            .Where(file => file.RelativePath.StartsWith("tests/", StringComparison.Ordinal)
-                || file.RelativePath.StartsWith("tools/", StringComparison.Ordinal))
-            .Where(file => OwnerOf(file.RelativePath, modules) != module
-                && (file.Uses(owned, segments) || file.UsesPermissionGroup(module)))
+        return users.Concat(dependents)
             .Where(file => !IsNamedIn(guide, file.RelativePath, repeatedStems))
             .Select(file => file.RelativePath)
             .Order(StringComparer.Ordinal)
             .ToList();
+    }
+
+    // Los tipos de primer nivel que declaran unos archivos y ningún otro (una clase parcial repartida no es de nadie).
+    private static HashSet<string> OwnedTypes(IEnumerable<SourceFile> owners, IEnumerable<SourceFile> others)
+    {
+        var types = owners.SelectMany(file => file.TopLevelTypes).ToHashSet(StringComparer.Ordinal);
+        types.ExceptWith(others.SelectMany(file => file.Types));
+        return types;
+    }
+
+    // La receta saca del catálogo la clase del grupo (Permissions.Forms): cada miembro del catálogo que la nombra deja de compilar,
+    // y la guía dice cuál es.
+    private static List<string> UnnamedCatalogMembers(IEnumerable<string> catalogs, string module, string guide) =>
+        catalogs
+            .SelectMany(text => CSharpSyntaxTree.ParseText(text).GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>())
+            .Where(catalog => catalog.Members.OfType<ClassDeclarationSyntax>().Any(group => group.Identifier.ValueText == module))
+            .SelectMany(catalog => catalog.Members
+                .Where(member => member is not ClassDeclarationSyntax group || group.Identifier.ValueText != module)
+                .Where(member => member.DescendantNodes().OfType<MemberAccessExpressionSyntax>()
+                    .Any(access => NamesGroup(access.Expression, catalog.Identifier.ValueText, module)))
+                .Select(member => (Catalog: catalog.Identifier.ValueText, Member: MemberName(member))))
+            .Where(entry => !NamesWord(guide, entry.Member))
+            .Select(entry => $"{entry.Catalog}.{entry.Member}")
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+    private static bool NamesGroup(ExpressionSyntax expression, string catalog, string module) => expression switch
+    {
+        IdentifierNameSyntax name => name.Identifier.ValueText == module,
+        MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax outer, Name: IdentifierNameSyntax inner } =>
+            outer.Identifier.ValueText == catalog && inner.Identifier.ValueText == module,
+        _ => false,
+    };
+
+    private static string MemberName(MemberDeclarationSyntax member) => member switch
+    {
+        PropertyDeclarationSyntax property => property.Identifier.ValueText,
+        FieldDeclarationSyntax field => field.Declaration.Variables[0].Identifier.ValueText,
+        MethodDeclarationSyntax method => method.Identifier.ValueText,
+        BaseTypeDeclarationSyntax type => type.Identifier.ValueText,
+        _ => member.Kind().ToString(),
+    };
+
+    // Las fichas nombran tests y archivos que se van con el módulo (los suyos, los del front en src/modules/<m> y los enlaces a sus
+    // carpetas) donde HarnessTests los busca: la guía nombra cada ficha, por su ruta, para ajustarla en la copia.
+    private static List<string> UnnamedDocuments(IEnumerable<(string Path, string Text)> documents, IReadOnlyCollection<SourceFile> files,
+        IEnumerable<string> frontTests, string module, IReadOnlyCollection<string> modules, string guide)
+    {
+        var inside = files.Where(file => OwnerOf(file.RelativePath, modules) == module).ToArray();
+        var outside = files.Except(inside).ToArray();
+        var names = inside.Select(file => Path.GetFileName(file.RelativePath)).ToHashSet(StringComparer.Ordinal);
+        names.ExceptWith(outside.Select(file => Path.GetFileName(file.RelativePath)));
+        names.UnionWith(OwnedTypes(inside.Where(file => file.RelativePath.StartsWith("tests/", StringComparison.Ordinal)), outside)
+            .Where(name => name.EndsWith("Tests", StringComparison.Ordinal)));
+        names.UnionWith(frontTests);
+        var folder = new Regex($@"/(?:Modules/{Regex.Escape(module)}|modules/{Regex.Escape(module.ToLowerInvariant())})/",
+            RegexOptions.CultureInvariant);
+
+        return documents
+            .Select(document => (document.Path, Text: ControlledText(document.Path, document.Text)))
+            .Where(document => DocumentWords(document.Text).Overlaps(names) || folder.IsMatch(document.Text))
+            .Where(document => !guide.Contains(document.Path, StringComparison.Ordinal))
+            .Select(document => document.Path)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    // Lo que controla HarnessTests: de una ficha, sus secciones «Copiá de» y «Lo verifica» y sus enlaces; de configuracion.md, todo.
+    private static string ControlledText(string path, string text)
+    {
+        if (!path.StartsWith("docs/rules/", StringComparison.Ordinal)) return text;
+        var (section, kept) = (string.Empty, new List<string>());
+        foreach (var line in text.Split('\n'))
+        {
+            if (line.StartsWith("## ", StringComparison.Ordinal)) section = line[3..].Trim();
+            else if (section is "Copiá de" or "Lo verifica") kept.Add(line);
+        }
+
+        kept.AddRange(Regex.Matches(text, @"\]\((?<target>[^)\s]+)\)", RegexOptions.CultureInvariant)
+            .Select(match => match.Groups["target"].Value));
+        return string.Join('\n', kept);
+    }
+
+    // Cada palabra con puntos de un documento (InvoiceLeaseStore.cs, InvoicesPage.test.tsx), y también sus partes (InvoicesTests.Pages).
+    private static HashSet<string> DocumentWords(string text) =>
+        Regex.Matches(text, @"[A-Za-z0-9_][A-Za-z0-9_.-]*", RegexOptions.CultureInvariant)
+            .Select(match => match.Value.TrimEnd('.', '-'))
+            .SelectMany(word => word.Split('.').Prepend(word))
+            .ToHashSet(StringComparer.Ordinal);
+
+    private static IEnumerable<string> FrontTests(string module)
+    {
+        var folder = Path.Combine(FrontRoot, "src", "modules", module.ToLowerInvariant());
+        return Directory.Exists(folder)
+            ? Directory.EnumerateFiles(folder, "*.test.*", SearchOption.AllDirectories).Select(Path.GetFileName).OfType<string>()
+            : [];
     }
 
     // Un ítem con ruta literal (sin comodines) entra al build aunque el archivo ya no exista: el compilador falla al leerlo.
@@ -250,6 +493,17 @@ public sealed class ModuleRemovalGuideTests
 
         return null;
     }
+
+    // La guía borra un archivo de afuera en la fila de su tabla que dice «lo borrás» o «los borrás», o con «borrá `ruta`».
+    private static bool IsDeletedBy(string guide, string relativePath, HashSet<string> repeatedStems) =>
+        guide.Split('\n').Any(line =>
+        {
+            var cells = line.Split('|');
+            return (line.StartsWith('|') && cells.Length > 3 && IsNamedIn(cells[1], relativePath, repeatedStems)
+                    && Regex.IsMatch(cells[2], @"\b[Ll]os? borrás\b", RegexOptions.CultureInvariant))
+                || Regex.Matches(line, @"\b[Bb]orrá `(?<path>[^`]+)`", RegexOptions.CultureInvariant)
+                    .Any(match => IsNamedIn(match.Groups["path"].Value, relativePath, repeatedStems));
+        });
 
     private static bool IsNamedIn(string guide, string relativePath, HashSet<string> repeatedStems)
     {
@@ -295,16 +549,21 @@ public sealed class ModuleRemovalGuideTests
             .Select(file => SourceFile.Parse(file.Relative, File.ReadAllText(file.Full)))
             .ToArray();
 
-    /// <summary>Los namespaces que declara un archivo y los nombres con puntos que usa, leídos de sus tokens.</summary>
-    private sealed record SourceFile(string RelativePath, IReadOnlySet<string> Declared, IReadOnlySet<string> Names)
+    /// <summary>
+    /// Lo que declara un archivo (namespaces y tipos, y cuáles de primer nivel) y lo que usa (nombres con puntos e identificadores),
+    /// leído de sus tokens.
+    /// </summary>
+    private sealed record SourceFile(string RelativePath, IReadOnlySet<string> Declared, IReadOnlySet<string> Names,
+        IReadOnlySet<string> Identifiers, IReadOnlySet<string> Types, IReadOnlySet<string> TopLevelTypes)
     {
         public static SourceFile Parse(string relativePath, string text)
         {
+            var tokens = SyntaxFactory.ParseTokens(text).ToArray();
             var declared = new HashSet<string>(StringComparer.Ordinal);
             var names = new HashSet<string>(StringComparer.Ordinal);
             var parts = new List<string>();
             var (declaring, afterDot, memberAccess) = (false, false, false);
-            foreach (var token in SyntaxFactory.ParseTokens(text))
+            foreach (var token in tokens)
             {
                 var identifier = token.IsKind(SyntaxKind.IdentifierToken);
                 var dot = token.IsKind(SyntaxKind.DotToken);
@@ -330,7 +589,10 @@ public sealed class ModuleRemovalGuideTests
             }
 
             Flush();
-            return new SourceFile(relativePath, declared, names);
+            var (types, topLevel) = DeclaredTypes(tokens);
+            var identifiers = tokens.Where(token => token.IsKind(SyntaxKind.IdentifierToken)).Select(token => token.ValueText)
+                .ToHashSet(StringComparer.Ordinal);
+            return new SourceFile(relativePath, declared, names, identifiers, types, topLevel);
 
             void Flush()
             {
@@ -352,6 +614,49 @@ public sealed class ModuleRemovalGuideTests
         /// <summary>Si usa alguno de los namespaces, con su nombre completo o relativo a un namespace que lo encierra.</summary>
         public bool Uses(IReadOnlySet<string> namespaces, IReadOnlySet<string> segments) =>
             Names.Any(name => Candidates(name, segments).Any(candidate => Prefixes(candidate).Any(namespaces.Contains)));
+
+        // Los tipos que declara (class, struct, interface, enum o record) y los de primer nivel: dentro del namespace, fuera de otro tipo.
+        private static (HashSet<string> All, HashSet<string> TopLevel) DeclaredTypes(SyntaxToken[] tokens)
+        {
+            var all = new HashSet<string>(StringComparer.Ordinal);
+            var topLevel = new HashSet<string>(StringComparer.Ordinal);
+            var namespaces = new Stack<int>();
+            var (depth, namespacePending) = (0, false);
+            for (var index = 0; index < tokens.Length; index++)
+            {
+                var token = tokens[index];
+                switch (token.Kind())
+                {
+                    case SyntaxKind.NamespaceKeyword:
+                        namespacePending = true;
+                        break;
+                    case SyntaxKind.SemicolonToken:
+                        namespacePending = false;
+                        break;
+                    case SyntaxKind.OpenBraceToken:
+                        depth++;
+                        if (namespacePending) namespaces.Push(depth);
+                        namespacePending = false;
+                        break;
+                    case SyntaxKind.CloseBraceToken:
+                        if (namespaces.TryPeek(out var open) && open == depth) namespaces.Pop();
+                        depth--;
+                        break;
+                    case SyntaxKind.ClassKeyword or SyntaxKind.StructKeyword or SyntaxKind.InterfaceKeyword or SyntaxKind.EnumKeyword:
+                    case SyntaxKind.IdentifierToken when token.ValueText == "record":
+                        if (index + 1 < tokens.Length && tokens[index + 1] is var name && name.IsKind(SyntaxKind.IdentifierToken)
+                            && SyntaxFacts.GetContextualKeywordKind(name.ValueText) == SyntaxKind.None)
+                        {
+                            all.Add(name.ValueText);
+                            if (depth == (namespaces.TryPeek(out var level) ? level : 0)) topLevel.Add(name.ValueText);
+                        }
+
+                        break;
+                }
+            }
+
+            return (all, topLevel);
+        }
 
         private IEnumerable<string> Candidates(string name, IReadOnlySet<string> segments)
         {
