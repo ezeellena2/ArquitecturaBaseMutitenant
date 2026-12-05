@@ -26,7 +26,7 @@ internal sealed partial class FormPublicationService(
     FormVersionCreator versionCreator,
     FormDetailBuilder details,
     IStructuredFormChannel channel,
-    IFormMetaCallQuotaService metaCallQuota,
+    FormPublicationChannelGuard channelGuard,
     FormPublicationPolicy publicationPolicy,
     ICurrentUser currentUser,
     IRequestValidator validator,
@@ -126,7 +126,7 @@ internal sealed partial class FormPublicationService(
                 return await details.BuildPublicationAsync(stored, cancellationToken);
             }
 
-            var admitted = await metaCallQuota.AdmitAsync(cancellationToken);
+            var admitted = await channelGuard.AdmitMetaCallAsync(cancellationToken);
             if (admitted.IsFailure) return admitted.Error;
 
             if (stored.State == FormPublicationState.Accepted)
@@ -156,6 +156,12 @@ internal sealed partial class FormPublicationService(
             if (currentUser.UserId is not { } userId || userId == Guid.Empty) return AccessErrors.Wrong;
 
             if (!await reader.ExistsAsync(request.FormId, cancellationToken)) return FormDefinitionErrors.NotFound;
+
+            // Una sola resolución por publicación, tomada antes de leer el estado: el canal guarda su decisión antes que Formularios,
+            // y la que pierde no llega a tocarlo. La otra responde como si ya estuviera resuelta.
+            await using var resolving = await channelGuard.TryHoldResolutionAsync(request.PublicationId, cancellationToken);
+            if (resolving is null) return FormPublicationErrors.NotResolvable;
+
             var stored = await reader.FindPublicationAsync(request.FormId, request.PublicationId, cancellationToken);
             if (stored is null) return FormPublicationErrors.NotFound;
             if (stored.State != FormPublicationState.NeedsReview) return FormPublicationErrors.NotResolvable;
