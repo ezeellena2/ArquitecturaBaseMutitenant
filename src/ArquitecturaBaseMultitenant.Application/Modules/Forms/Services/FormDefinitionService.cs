@@ -24,6 +24,7 @@ internal sealed partial class FormDefinitionService(
     FormDraftEditor draftEditor,
     FormDetailBuilder details,
     FormPreviewBuilder previewBuilder,
+    FormListBuilder lists,
     IFormMetaCallQuotaService metaCallQuota,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
@@ -36,7 +37,18 @@ internal sealed partial class FormDefinitionService(
         return OperationLog.RunAsync<PagedResult<FormSummaryResponse>>(logger, clock, "ListForms", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            return await reader.ListAsync(request, cancellationToken);
+            return await lists.BuildAsync(request, cancellationToken);
+        });
+    }
+
+    public Task<Result<PagedResult<FormOverviewResponse>>> ListOverviewAsync(ListFormOverviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<PagedResult<FormOverviewResponse>>(logger, clock, "ListFormOverview", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            return await reader.ListOverviewAsync(request, cancellationToken);
         });
     }
 

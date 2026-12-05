@@ -1,5 +1,8 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Api.Contracts.Common;
+using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
@@ -28,6 +31,43 @@ public sealed class SensitiveToStringLoggingTests
     {
         Assert.False(HasSafeToString(new UnsafePhoneHttpRequest(Sentinel), Sentinel));
         Assert.True(HasSafeToString(new PhoneInputHttpRequest("AR", Sentinel), Sentinel));
+    }
+
+    /// <summary>
+    /// Los filtros privados de las respuestas (E15, B11) viajan en el cuerpo y nunca salen en un log: ni la búsqueda, ni los valores de
+    /// una condición, ni las empresas o las claves de las columnas, en ningún pedido de la planilla, los conteos, el detalle, el Excel
+    /// o el tablero, del contrato HTTP ni de la capa de aplicación.
+    /// </summary>
+    [Fact]
+    public void Private_record_filters_hide_their_values_from_ToString()
+    {
+        var conditionHttp = new FormRecordConditionHttpInput(Guid.NewGuid(), FormConditionOperators.Contains, [Sentinel]);
+        var filtersHttp = new FormRecordFiltersHttpRequest(Sentinel, [Sentinel],
+            [new FormRecordRespondentFilterHttpInput(FormRespondentKind.Member, Guid.NewGuid())], [1],
+            new FormRecordReceivedFilterHttpInput(FormRecordReceivedPreset.Today, null, null), [conditionHttp]);
+        var condition = new FormRecordConditionInput(Guid.NewGuid(), FormConditionOperators.Contains, [Sentinel]);
+        var filters = new FormRecordFiltersInput(Sentinel, [Sentinel], [new FormRecordRespondentInput(FormRespondentKind.Member, Guid.NewGuid())],
+            [1], new FormRecordReceivedInput(FormRecordReceivedPreset.Today, null, null), [condition]);
+        object[] requests =
+        [
+            conditionHttp,
+            filtersHttp,
+            new SearchFormRecordsHttpRequest(filtersHttp, 1, 10, Sentinel, null, null),
+            new FormRecordFacetsHttpRequest(filtersHttp, [Sentinel]),
+            new FormRecordFacetOptionsHttpRequest(filtersHttp, Sentinel, Sentinel, 1, 10),
+            new FormRecordNavigationHttpRequest(filtersHttp, Sentinel, null, null),
+            new ExportFormRecordsHttpRequest(filtersHttp, Sentinel, null, null, FormRecordExportColumns.Visible, [Sentinel]),
+            new FormDashboardHttpRequest(filtersHttp, FormDashboardPeriod.Day),
+            condition,
+            filters,
+            new SearchFormRecordsRequest { Search = Sentinel, Sort = Sentinel, Filters = filters },
+            new FormRecordFacetsRequest(filters, [Sentinel]),
+            new FormRecordFacetOptionsRequest { Search = Sentinel, Dimension = Sentinel, Filters = filters },
+            new ExportFormRecordsRequest(filters, Sentinel, null, null, FormRecordExportColumns.Visible, [Sentinel]),
+            new FormDashboardRequest(filters, FormDashboardPeriod.Day),
+        ];
+
+        Assert.All(requests, request => Assert.True(HasSafeToString(request, Sentinel), request.GetType().Name));
     }
 
     // Los pedidos y las partes que llevan adentro (*HttpInput), del núcleo y de los módulos (api-http.md). Un sí o no, un id o un

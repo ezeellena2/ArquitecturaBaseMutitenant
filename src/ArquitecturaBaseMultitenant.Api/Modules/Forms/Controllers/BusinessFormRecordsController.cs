@@ -8,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -17,9 +16,9 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 
 /// <summary>
 /// Respuestas de un formulario de la organización (E15): columnas, planilla, facetas, detalle con su navegación, exportación a Excel y
-/// tablero con ajustes personales. Contrato publicado en la K1: cada ruta responde 501 hasta que B3 a B11 la conecte con su servicio
-/// (las columnas y la planilla, en la B4; las facetas y sus opciones, en la B6; el detalle y su navegación, en la B7; el Excel, en la
-/// B8).
+/// tablero con ajustes personales. Contrato publicado en la K1, y cada ruta conectada con su servicio: las columnas y la planilla, en la
+/// B4; las facetas y sus opciones, en la B6; el detalle y su navegación, en la B7; el Excel, en la B8, y el tablero y sus ajustes, en la
+/// B9.
 /// Los <c>POST</c> solo leen y no llevan <c>[Idempotent]</c>; un formulario o respuesta ajenos o con <c>forms</c> apagada responden 404.
 /// </summary>
 [ApiController]
@@ -27,7 +26,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Tags("Forms")]
 [Access(Access.Business)]
 [FeatureGate("forms")]
-public sealed class BusinessFormRecordsController(IFormRecordQueryService records, IFormRecordExportService exports) : ControllerBase
+public sealed class BusinessFormRecordsController(IFormRecordQueryService records, IFormRecordExportService exports,
+    IFormDashboardService dashboards) : ControllerBase
 {
     private const string Spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -38,7 +38,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetColumns([FromRoute] Guid id, CancellationToken cancellationToken) =>
         (await records.GetColumnsAsync(id, cancellationToken)).ToActionResult(this);
 
@@ -50,7 +49,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> Search([FromRoute] Guid id, [FromBody] SearchFormRecordsHttpRequest request,
         CancellationToken cancellationToken) =>
         (await records.SearchAsync(id, new SearchFormRecordsRequest
@@ -71,7 +69,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetFacets([FromRoute] Guid id, [FromBody] FormRecordFacetsHttpRequest request,
         CancellationToken cancellationToken) =>
         (await records.GetFacetsAsync(id, new FormRecordFacetsRequest(ToFilters(request.Filters), request.Dimensions),
@@ -85,7 +82,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> ListFacetOptions([FromRoute] Guid id, [FromBody] FormRecordFacetOptionsHttpRequest request,
         CancellationToken cancellationToken) =>
         (await records.ListFacetOptionsAsync(id, new FormRecordFacetOptionsRequest
@@ -104,7 +100,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetRecord([FromRoute] Guid id, [FromRoute] Guid recordId, CancellationToken cancellationToken) =>
         (await records.GetRecordAsync(id, recordId, cancellationToken)).ToActionResult(this);
 
@@ -116,7 +111,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetNavigation([FromRoute] Guid id, [FromRoute] Guid recordId,
         [FromBody] FormRecordNavigationHttpRequest request, CancellationToken cancellationToken) =>
         (await records.GetNavigationAsync(id, recordId, new SearchFormRecordsRequest
@@ -137,7 +131,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(409)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     [ProducesProblem(503)]
     public async Task<IActionResult> Export([FromRoute] Guid id, [FromBody] ExportFormRecordsHttpRequest request,
         CancellationToken cancellationToken) =>
@@ -152,8 +145,10 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetDashboard([FromRoute] Guid id, [FromBody] FormDashboardHttpRequest request) => Pending();
+    public async Task<IActionResult> GetDashboard([FromRoute] Guid id, [FromBody] FormDashboardHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await dashboards.GetAsync(id, new FormDashboardRequest(ToFilters(request.Filters), request.Period), cancellationToken))
+            .ToActionResult(this);
 
     [HttpGet("{id:guid}/dashboard-settings")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -162,8 +157,8 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetDashboardSettings([FromRoute] Guid id) => Pending();
+    public async Task<IActionResult> GetDashboardSettings([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        (await dashboards.GetSettingsAsync(id, cancellationToken)).ToActionResult(this);
 
     [HttpPut("{id:guid}/dashboard-settings")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -173,11 +168,10 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult UpdateDashboardSettings([FromRoute] Guid id,
-        [FromBody] UpdateFormDashboardSettingsHttpRequest request) => Pending();
-
-    private IActionResult Pending() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> UpdateDashboardSettings([FromRoute] Guid id,
+        [FromBody] UpdateFormDashboardSettingsHttpRequest request, CancellationToken cancellationToken) =>
+        (await dashboards.UpdateSettingsAsync(id, new UpdateFormDashboardSettingsRequest(request.HiddenCards, request.CountBy),
+            cancellationToken)).ToActionResult(this);
 
     // Los filtros del cuerpo, sin validar: los valida el servicio, que los comparte la planilla, los conteos, el Excel y el tablero.
     private static FormRecordFiltersInput? ToFilters(FormRecordFiltersHttpRequest? filters) => filters is null

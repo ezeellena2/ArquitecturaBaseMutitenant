@@ -9,7 +9,6 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -55,8 +54,14 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult ListOverview([FromQuery] FormOverviewHttpQuery query) => Pending();
+    public async Task<IActionResult> ListOverview([FromQuery] FormOverviewHttpQuery query, CancellationToken cancellationToken) =>
+        (await forms.ListOverviewAsync(new ListFormOverviewRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+            Sort = query.Sort,
+            Search = query.Search,
+        }, cancellationToken)).ToActionResult(this);
 
     [HttpGet("filter-counts")]
     [HasPermission(Permissions.Forms.Read)]
@@ -236,6 +241,4 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
 
     private static IReadOnlyList<FormSectionTitleInput>? ToTitles(IReadOnlyList<FormSectionTitleHttpInput>? titles) =>
         titles is null ? null : [.. titles.Select(title => title is null ? null! : new FormSectionTitleInput(title.TitleId, title.Text, title.Start))];
-
-    private IActionResult Pending() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
 }

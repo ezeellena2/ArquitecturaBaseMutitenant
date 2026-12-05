@@ -2808,7 +2808,7 @@
             "activeVersionNumber": null,
             "publishedAtUtc": null,
             "publication": null,
-            "recordCount": null,
+            "recordCount": 0,
             "lastRecord": null
           },
           {
@@ -2822,7 +2822,7 @@
             "activeVersionNumber": null,
             "publishedAtUtc": null,
             "publication": null,
-            "recordCount": null,
+            "recordCount": 0,
             "lastRecord": null
           }
         ],
@@ -4094,6 +4094,1485 @@
             "El prefijo queda fijo al publicar."
           ]
         }
+      }
+    },
+    {
+      "name": "Formularios con sus respuestas",
+      "method": "GET",
+      "path": "/api/organization/forms/overview",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000021",
+            "name": "Visita a cliente",
+            "prefix": "VIS",
+            "recordCount": 3,
+            "lastRecord": {
+              "id": "00000000-0000-4000-8000-000000000035",
+              "displayNumber": "VIS-000003",
+              "submittedAtUtc": "2026-11-27T12:00:00Z"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Formularios con sus respuestas sin coincidencias",
+      "method": "GET",
+      "path": "/api/organization/forms/overview",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Formularios con sus respuestas con un tamaño de página inválido",
+      "method": "GET",
+      "path": "/api/organization/forms/overview",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Columnas de las respuestas",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/columns",
+      "status": 200,
+      "body": {
+        "formName": "Visita a cliente",
+        "prefix": "VIS",
+        "activeVersionNumber": 3,
+        "columns": [
+          {
+            "key": "field:00000000-0000-4000-8000-000000000022",
+            "fieldId": "00000000-0000-4000-8000-000000000022",
+            "label": "Cliente",
+            "type": "ShortText",
+            "retired": false,
+            "sortable": true,
+            "decimals": null,
+            "catalogField": null
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000029",
+            "fieldId": "00000000-0000-4000-8000-000000000029",
+            "label": "Fecha de la visita",
+            "type": "Date",
+            "retired": false,
+            "sortable": true,
+            "decimals": null,
+            "catalogField": null
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000023",
+            "fieldId": "00000000-0000-4000-8000-000000000023",
+            "label": "Fallas",
+            "type": "MultiChoice",
+            "retired": false,
+            "sortable": false,
+            "decimals": null,
+            "catalogField": null
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000031",
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "label": "Proveedor",
+            "type": "Choice",
+            "retired": false,
+            "sortable": true,
+            "decimals": null,
+            "catalogField": null
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000031:cuit",
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "label": "Proveedor · CUIT",
+            "type": "Choice",
+            "retired": false,
+            "sortable": true,
+            "decimals": null,
+            "catalogField": {
+              "id": "00000000-0000-4000-8000-000000000016",
+              "key": "cuit",
+              "name": "CUIT"
+            }
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000031:plazo_de_pago",
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "label": "Proveedor · Plazo de pago",
+            "type": "Choice",
+            "retired": false,
+            "sortable": true,
+            "decimals": null,
+            "catalogField": {
+              "id": "00000000-0000-4000-8000-000000000017",
+              "key": "plazo_de_pago",
+              "name": "Plazo de pago"
+            }
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000031:zona",
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "label": "Proveedor · Zona",
+            "type": "Choice",
+            "retired": false,
+            "sortable": true,
+            "decimals": null,
+            "catalogField": {
+              "id": "00000000-0000-4000-8000-000000000020",
+              "key": "zona",
+              "name": "Zona"
+            }
+          }
+        ],
+        "versions": [
+          3,
+          1
+        ],
+        "searchLabels": []
+      }
+    },
+    {
+      "name": "Columnas de un formulario que nunca se publicó",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/columns",
+      "status": 200,
+      "body": {
+        "formName": "Control de flota",
+        "prefix": "CON",
+        "activeVersionNumber": null,
+        "columns": [],
+        "versions": [],
+        "searchLabels": []
+      }
+    },
+    {
+      "name": "Columnas de un formulario que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/columns",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Planilla de respuestas",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/search",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000035",
+            "displayNumber": "VIS-000003",
+            "versionNumber": 3,
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "channel": "whatsapp",
+            "respondent": {
+              "kind": "Member",
+              "id": "00000000-0000-4000-8000-000000000036",
+              "name": "Laura Ríos"
+            },
+            "companies": [
+              {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "name": "Sucursal Norte"
+              }
+            ],
+            "values": {
+              "00000000-0000-4000-8000-000000000022": {
+                "kind": "text",
+                "text": "Panadería Sol"
+              },
+              "00000000-0000-4000-8000-000000000029": null,
+              "00000000-0000-4000-8000-000000000023": null,
+              "00000000-0000-4000-8000-000000000031": null
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000037",
+            "displayNumber": "VIS-000002",
+            "versionNumber": 3,
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "channel": "whatsapp",
+            "respondent": {
+              "kind": "Contact",
+              "id": "00000000-0000-4000-8000-000000000038",
+              "name": "Marta Díaz"
+            },
+            "companies": [],
+            "values": {
+              "00000000-0000-4000-8000-000000000022": {
+                "kind": "text",
+                "text": "Kiosco La Esquina"
+              },
+              "00000000-0000-4000-8000-000000000029": null,
+              "00000000-0000-4000-8000-000000000023": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000024",
+                    "label": "Frío",
+                    "code": null,
+                    "detail": null,
+                    "value": null,
+                    "catalogName": null,
+                    "fields": []
+                  }
+                ]
+              },
+              "00000000-0000-4000-8000-000000000031": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000019",
+                    "label": "Delta",
+                    "code": "P2",
+                    "detail": null,
+                    "value": null,
+                    "catalogName": "Proveedores",
+                    "fields": [
+                      {
+                        "key": "cuit",
+                        "name": "CUIT",
+                        "type": "Text",
+                        "value": "30-71234567-1",
+                        "text": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000039",
+            "displayNumber": "VIS-000001",
+            "versionNumber": 3,
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "channel": "whatsapp",
+            "respondent": {
+              "kind": "Member",
+              "id": "00000000-0000-4000-8000-000000000036",
+              "name": "Laura Ríos"
+            },
+            "companies": [
+              {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "name": "Sucursal Norte"
+              }
+            ],
+            "values": {
+              "00000000-0000-4000-8000-000000000022": {
+                "kind": "text",
+                "text": "Almacén Don Pepe"
+              },
+              "00000000-0000-4000-8000-000000000029": {
+                "kind": "date",
+                "date": "2026-11-02"
+              },
+              "00000000-0000-4000-8000-000000000023": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000024",
+                    "label": "Frío",
+                    "code": null,
+                    "detail": null,
+                    "value": null,
+                    "catalogName": null,
+                    "fields": []
+                  },
+                  {
+                    "id": "00000000-0000-4000-8000-000000000030",
+                    "label": "Luz",
+                    "code": null,
+                    "detail": null,
+                    "value": null,
+                    "catalogName": null,
+                    "fields": []
+                  }
+                ]
+              },
+              "00000000-0000-4000-8000-000000000031": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000018",
+                    "label": "Acme",
+                    "code": "P1",
+                    "detail": null,
+                    "value": null,
+                    "catalogName": "Proveedores",
+                    "fields": [
+                      {
+                        "key": "cuit",
+                        "name": "CUIT",
+                        "type": "Text",
+                        "value": "20-12345678-6",
+                        "text": null
+                      },
+                      {
+                        "key": "plazo_de_pago",
+                        "name": "Plazo de pago",
+                        "type": "WholeNumber",
+                        "value": "30",
+                        "text": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 3,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Planilla filtrada por una opción y ordenada por un dato del catálogo",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/search",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000039",
+            "displayNumber": "VIS-000001",
+            "versionNumber": 3,
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "channel": "whatsapp",
+            "respondent": {
+              "kind": "Member",
+              "id": "00000000-0000-4000-8000-000000000036",
+              "name": "Laura Ríos"
+            },
+            "companies": [
+              {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "name": "Sucursal Norte"
+              }
+            ],
+            "values": {
+              "00000000-0000-4000-8000-000000000022": {
+                "kind": "text",
+                "text": "Almacén Don Pepe"
+              },
+              "00000000-0000-4000-8000-000000000029": {
+                "kind": "date",
+                "date": "2026-11-02"
+              },
+              "00000000-0000-4000-8000-000000000023": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000024",
+                    "label": "Frío",
+                    "code": null,
+                    "detail": null,
+                    "value": null,
+                    "catalogName": null,
+                    "fields": []
+                  },
+                  {
+                    "id": "00000000-0000-4000-8000-000000000030",
+                    "label": "Luz",
+                    "code": null,
+                    "detail": null,
+                    "value": null,
+                    "catalogName": null,
+                    "fields": []
+                  }
+                ]
+              },
+              "00000000-0000-4000-8000-000000000031": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000018",
+                    "label": "Acme",
+                    "code": "P1",
+                    "detail": null,
+                    "value": null,
+                    "catalogName": "Proveedores",
+                    "fields": [
+                      {
+                        "key": "cuit",
+                        "name": "CUIT",
+                        "type": "Text",
+                        "value": "20-12345678-6",
+                        "text": null
+                      },
+                      {
+                        "key": "plazo_de_pago",
+                        "name": "Plazo de pago",
+                        "type": "WholeNumber",
+                        "value": "30",
+                        "text": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000037",
+            "displayNumber": "VIS-000002",
+            "versionNumber": 3,
+            "submittedAtUtc": "2026-11-27T12:00:00Z",
+            "channel": "whatsapp",
+            "respondent": {
+              "kind": "Contact",
+              "id": "00000000-0000-4000-8000-000000000038",
+              "name": "Marta Díaz"
+            },
+            "companies": [],
+            "values": {
+              "00000000-0000-4000-8000-000000000022": {
+                "kind": "text",
+                "text": "Kiosco La Esquina"
+              },
+              "00000000-0000-4000-8000-000000000029": null,
+              "00000000-0000-4000-8000-000000000023": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000024",
+                    "label": "Frío",
+                    "code": null,
+                    "detail": null,
+                    "value": null,
+                    "catalogName": null,
+                    "fields": []
+                  }
+                ]
+              },
+              "00000000-0000-4000-8000-000000000031": {
+                "kind": "choices",
+                "choices": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000019",
+                    "label": "Delta",
+                    "code": "P2",
+                    "detail": null,
+                    "value": null,
+                    "catalogName": "Proveedores",
+                    "fields": [
+                      {
+                        "key": "cuit",
+                        "name": "CUIT",
+                        "type": "Text",
+                        "value": "30-71234567-1",
+                        "text": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Planilla sin respuestas en el rango",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/search",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Planilla con un tamaño de página inválido",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/search",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Planilla con una condición sobre una pregunta que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/search",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este filtro no es válido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordFilter.Invalid",
+        "errors": {
+          "conditions.0": [
+            "Este filtro no es válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Planilla de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/search",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Conteos de los filtros",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/facets",
+      "status": 200,
+      "body": {
+        "total": 3,
+        "dimensions": [
+          {
+            "key": "company",
+            "options": [
+              {
+                "value": "none",
+                "label": "",
+                "count": 1,
+                "retired": false
+              },
+              {
+                "value": "00000000-0000-4000-8000-000000000003",
+                "label": "Sucursal Norte",
+                "count": 2,
+                "retired": false
+              }
+            ],
+            "hasMore": false,
+            "answered": null,
+            "unanswered": null,
+            "notAsked": null
+          },
+          {
+            "key": "respondent",
+            "options": [
+              {
+                "value": "Member:00000000-0000-4000-8000-000000000036",
+                "label": "Laura Ríos",
+                "count": 2,
+                "retired": false
+              },
+              {
+                "value": "Contact:00000000-0000-4000-8000-000000000038",
+                "label": "Marta Díaz",
+                "count": 1,
+                "retired": false
+              }
+            ],
+            "hasMore": false,
+            "answered": null,
+            "unanswered": null,
+            "notAsked": null
+          },
+          {
+            "key": "version",
+            "options": [
+              {
+                "value": "3",
+                "label": "3",
+                "count": 3,
+                "retired": false
+              },
+              {
+                "value": "1",
+                "label": "1",
+                "count": 0,
+                "retired": false
+              }
+            ],
+            "hasMore": false,
+            "answered": null,
+            "unanswered": null,
+            "notAsked": null
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000023",
+            "options": [
+              {
+                "value": "00000000-0000-4000-8000-000000000024",
+                "label": "Frío",
+                "count": 2,
+                "retired": false
+              },
+              {
+                "value": "00000000-0000-4000-8000-000000000030",
+                "label": "Luz",
+                "count": 1,
+                "retired": false
+              }
+            ],
+            "hasMore": false,
+            "answered": 2,
+            "unanswered": 1,
+            "notAsked": 0
+          },
+          {
+            "key": "field:00000000-0000-4000-8000-000000000031",
+            "options": [
+              {
+                "value": "00000000-0000-4000-8000-000000000019",
+                "label": "Delta",
+                "count": 1,
+                "retired": false
+              },
+              {
+                "value": "00000000-0000-4000-8000-000000000018",
+                "label": "Acme",
+                "count": 1,
+                "retired": false
+              }
+            ],
+            "hasMore": false,
+            "answered": 2,
+            "unanswered": 1,
+            "notAsked": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Conteos de los filtros con una búsqueda demasiado larga",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/facets",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "filters.search": [
+            "Ingresá como máximo 100 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Conteos de los filtros con una condición sobre una pregunta que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/facets",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este filtro no es válido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordFilter.Invalid",
+        "errors": {
+          "conditions.0": [
+            "Este filtro no es válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Conteos de los filtros de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/facets",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Opciones de un filtro",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/facet-options",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "value": "Member:00000000-0000-4000-8000-000000000036",
+            "label": "Laura Ríos",
+            "count": 2,
+            "retired": false
+          },
+          {
+            "value": "Contact:00000000-0000-4000-8000-000000000038",
+            "label": "Marta Díaz",
+            "count": 1,
+            "retired": false
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Opciones de un filtro con un tamaño de página inválido",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/facet-options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Opciones de un filtro con una condición sobre una pregunta que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/facet-options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este filtro no es válido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordFilter.Invalid",
+        "errors": {
+          "conditions.0": [
+            "Este filtro no es válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Opciones de un filtro de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/facet-options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Detalle de una respuesta",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000039",
+        "displayNumber": "VIS-000001",
+        "versionNumber": 3,
+        "submittedAtUtc": "2026-11-27T12:00:00Z",
+        "channel": "whatsapp",
+        "respondent": {
+          "kind": "Member",
+          "id": "00000000-0000-4000-8000-000000000036",
+          "name": "Laura Ríos"
+        },
+        "companies": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Sucursal Norte"
+          }
+        ],
+        "formName": "Visita a cliente",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000022",
+            "type": "ShortText",
+            "label": "Cliente",
+            "maxLength": 80,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000029",
+            "type": "Date",
+            "label": "Fecha de la visita",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000023",
+            "type": "MultiChoice",
+            "label": "Fallas",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "type": "Choice",
+            "label": "Proveedor",
+            "maxLength": null,
+            "decimals": null,
+            "catalogFields": [
+              {
+                "id": "00000000-0000-4000-8000-000000000016",
+                "key": "cuit",
+                "name": "CUIT"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000017",
+                "key": "plazo_de_pago",
+                "name": "Plazo de pago"
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000020",
+                "key": "zona",
+                "name": "Zona"
+              }
+            ]
+          }
+        ],
+        "titles": [
+          {
+            "titleId": "00000000-0000-4000-8000-000000000027",
+            "text": "Resultado de la visita",
+            "start": 2
+          }
+        ],
+        "values": {
+          "00000000-0000-4000-8000-000000000022": {
+            "kind": "text",
+            "text": "Almacén Don Pepe"
+          },
+          "00000000-0000-4000-8000-000000000029": {
+            "kind": "date",
+            "date": "2026-11-02"
+          },
+          "00000000-0000-4000-8000-000000000023": {
+            "kind": "choices",
+            "choices": [
+              {
+                "id": "00000000-0000-4000-8000-000000000024",
+                "label": "Frío",
+                "code": null,
+                "detail": null,
+                "value": null,
+                "catalogName": null,
+                "fields": []
+              },
+              {
+                "id": "00000000-0000-4000-8000-000000000030",
+                "label": "Luz",
+                "code": null,
+                "detail": null,
+                "value": null,
+                "catalogName": null,
+                "fields": []
+              }
+            ]
+          },
+          "00000000-0000-4000-8000-000000000031": {
+            "kind": "choices",
+            "choices": [
+              {
+                "id": "00000000-0000-4000-8000-000000000018",
+                "label": "Acme",
+                "code": "P1",
+                "detail": null,
+                "value": null,
+                "catalogName": "Proveedores",
+                "fields": [
+                  {
+                    "key": "cuit",
+                    "name": "CUIT",
+                    "type": "Text",
+                    "value": "20-12345678-6",
+                    "text": null
+                  },
+                  {
+                    "key": "plazo_de_pago",
+                    "name": "Plazo de pago",
+                    "type": "WholeNumber",
+                    "value": "30",
+                    "text": null
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "sentBy": null,
+        "conversationId": null,
+        "conversationInbox": null
+      }
+    },
+    {
+      "name": "Detalle de una respuesta de un formulario que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Detalle de una respuesta que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/records/{recordId}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Anterior y siguiente de una respuesta",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/navigation",
+      "status": 200,
+      "body": {
+        "previousId": "00000000-0000-4000-8000-000000000035",
+        "nextId": "00000000-0000-4000-8000-000000000039",
+        "position": 2,
+        "total": 3
+      }
+    },
+    {
+      "name": "Anterior y siguiente con una búsqueda demasiado larga",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/navigation",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "filters.search": [
+            "Ingresá como máximo 100 caracteres."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Anterior y siguiente con una condición sobre una pregunta que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/navigation",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este filtro no es válido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordFilter.Invalid",
+        "errors": {
+          "conditions.0": [
+            "Este filtro no es válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Anterior y siguiente de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/navigation",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Anterior y siguiente de una respuesta que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/{recordId}/navigation",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos esa respuesta.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Record.NotFound"
+      }
+    },
+    {
+      "name": "Tablero de respuestas por día",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/dashboard",
+      "status": 200,
+      "body": {
+        "period": "Day",
+        "total": 3,
+        "buckets": [
+          {
+            "start": "2026-11-02",
+            "count": 1
+          },
+          {
+            "start": "2026-11-03",
+            "count": 1
+          },
+          {
+            "start": "2026-11-04",
+            "count": 1
+          }
+        ],
+        "numbers": [],
+        "choices": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000023",
+            "label": "Fallas",
+            "type": "MultiChoice",
+            "catalogName": null,
+            "answered": 2,
+            "options": [
+              {
+                "label": "Frío",
+                "count": 2,
+                "share": 1,
+                "sums": {},
+                "sumShares": {},
+                "kind": null
+              },
+              {
+                "label": "Luz",
+                "count": 1,
+                "share": 0.5,
+                "sums": {},
+                "sumShares": {},
+                "kind": null
+              }
+            ],
+            "others": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "label": "Proveedor",
+            "type": "Choice",
+            "catalogName": "Proveedores",
+            "answered": 2,
+            "options": [
+              {
+                "label": "Delta",
+                "count": 1,
+                "share": 0.5,
+                "sums": {},
+                "sumShares": {},
+                "kind": null
+              },
+              {
+                "label": "Acme",
+                "count": 1,
+                "share": 0.5,
+                "sums": {},
+                "sumShares": {},
+                "kind": null
+              }
+            ],
+            "others": null
+          }
+        ],
+        "respondents": [
+          {
+            "label": "Laura Ríos",
+            "count": 2,
+            "share": 0.67,
+            "sums": {},
+            "sumShares": {},
+            "kind": "Member"
+          },
+          {
+            "label": "Marta Díaz",
+            "count": 1,
+            "share": 0.33,
+            "sums": {},
+            "sumShares": {},
+            "kind": "Contact"
+          }
+        ],
+        "respondentsOthers": null
+      }
+    },
+    {
+      "name": "Tablero sin respuestas en el rango",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/dashboard",
+      "status": 200,
+      "body": {
+        "period": "Week",
+        "total": 0,
+        "buckets": [],
+        "numbers": [],
+        "choices": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000023",
+            "label": "Fallas",
+            "type": "MultiChoice",
+            "catalogName": null,
+            "answered": 0,
+            "options": [],
+            "others": null
+          },
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000031",
+            "label": "Proveedor",
+            "type": "Choice",
+            "catalogName": "Proveedores",
+            "answered": 0,
+            "options": [],
+            "others": null
+          }
+        ],
+        "respondents": [],
+        "respondentsOthers": null
+      }
+    },
+    {
+      "name": "Tablero con una versión inválida",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/dashboard",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "filters.versions": [
+            "Elegí un filtro de la lista."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Tablero con una condición sobre una pregunta que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/dashboard",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este filtro no es válido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordFilter.Invalid",
+        "errors": {
+          "conditions.0": [
+            "Este filtro no es válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Tablero de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/dashboard",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Ajustes del tablero sin guardar",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/dashboard-settings",
+      "status": 200,
+      "body": {
+        "hiddenCards": [],
+        "countBy": {}
+      }
+    },
+    {
+      "name": "Guardar los ajustes del tablero",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/dashboard-settings",
+      "status": 204
+    },
+    {
+      "name": "Ajustes del tablero guardados",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/dashboard-settings",
+      "status": 200,
+      "body": {
+        "hiddenCards": [
+          "received"
+        ],
+        "countBy": {
+          "choice:00000000-0000-4000-8000-000000000023": "count"
+        }
+      }
+    },
+    {
+      "name": "Guardar los ajustes del tablero sin sus listas",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/dashboard-settings",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "hiddenCards": [
+            "Este campo es obligatorio."
+          ],
+          "countBy": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar más de 100 tarjetas ocultas",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/dashboard-settings",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Los ajustes del tablero no son válidos.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Dashboard.SettingsInvalid",
+        "errors": {
+          "hiddenCards": [
+            "Los ajustes del tablero no son válidos."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Ajustes del tablero de un formulario que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/dashboard-settings",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Guardar los ajustes del tablero de un formulario que no existe",
+      "method": "PUT",
+      "path": "/api/organization/forms/{id}/dashboard-settings",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Exportar las columnas visibles sin nombrarlas",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/export",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "visibleKeys": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Exportar con una condición sobre una pregunta que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/export",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este filtro no es válido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordFilter.Invalid",
+        "errors": {
+          "conditions.0": [
+            "Este filtro no es válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Exportar las respuestas de un formulario que no existe",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/export",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Exportar con otra exportación propia en curso",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/export",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya tenés una exportación en curso. Esperá a que termine.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordExport.Busy"
+      }
+    },
+    {
+      "name": "Exportar respuestas con la organización sin lugar",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/export",
+      "status": 429,
+      "body": {
+        "title": "Demasiadas solicitudes",
+        "status": 429,
+        "detail": "Hay muchas exportaciones en curso. Probá en un momento.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordExport.TooManyAtOnce",
+        "retryAfter": 5
+      }
+    },
+    {
+      "name": "Exportar pasado el plazo",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/export",
+      "status": 503,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+        "title": "Servicio no disponible",
+        "status": 503,
+        "detail": "No pudimos armar el archivo. Probá de nuevo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordExport.TimedOut"
+      }
+    },
+    {
+      "name": "Exportar más de 10.000 respuestas",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/records/export",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "El máximo es 10.000 respuestas. Acotá los filtros de la planilla.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.RecordExport.TooMany"
       }
     }
   ]

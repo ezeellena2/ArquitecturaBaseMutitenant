@@ -6,7 +6,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 /// <summary>Consultas proyectadas de formularios de la organización activa (E14, B3).</summary>
 public interface IFormReader
 {
+    /// <summary>
+    /// El listado «Formularios», con la cantidad de respuestas y la última de cada uno (E15, B10) en la misma consulta paginada: quien
+    /// lo pide sin <c>formrecords.read</c> los descarta.
+    /// </summary>
     Task<PagedResult<FormSummaryResponse>> ListAsync(ListFormsRequest request, CancellationToken ct);
+
+    /// <summary>Los formularios publicados, con el nombre de su versión activa y sus respuestas, paginados (E15, B10, <c>overview</c>).</summary>
+    Task<PagedResult<FormOverviewResponse>> ListOverviewAsync(ListFormOverviewRequest request, CancellationToken ct);
 
     Task<FormFilterCountsResponse> CountFiltersAsync(CancellationToken ct);
 

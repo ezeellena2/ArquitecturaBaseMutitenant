@@ -39,6 +39,7 @@ public static class FormsModule
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();
         services.AddScoped<FormDetailBuilder>();
+        services.AddScoped<FormListBuilder>();
         services.AddScoped<FormOfferBuilder>();
         services.AddScoped<FormPreviewBuilder>();
         services.AddScoped<FormPublicationPolicy>();
@@ -62,6 +63,8 @@ public static class FormsModule
         services.AddScoped<FormRecordRowBuilder>();
         services.AddScoped<FormRecordFacetsBuilder>();
         services.AddScoped<FormRecordDetailBuilder>();
+        services.AddScoped<IFormDashboardService, FormDashboardService>();
+        services.AddScoped<FormDashboardBuilder>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink,
             FormRecordSink>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource,

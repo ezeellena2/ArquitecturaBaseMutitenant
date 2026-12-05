@@ -30,6 +30,7 @@ public sealed class FormRecordFiltersPolicyTests
     private readonly Guid _v2 = Guid.NewGuid();
     private readonly Guid _text = Guid.NewGuid();
     private readonly Guid _retired = Guid.NewGuid();
+    private readonly Guid _notes = Guid.NewGuid();
     private readonly Guid _number = Guid.NewGuid();
     private readonly Guid _yesNo = Guid.NewGuid();
     private readonly Guid _multi = Guid.NewGuid();
@@ -204,7 +205,16 @@ public sealed class FormRecordFiltersPolicyTests
         Assert.Equal(_v1, Assert.Single(Decide(Filters(versions: [1, 99])).Value.FilterVersionIds!));
         Assert.Empty(Decide(Filters(versions: [99])).Value.FilterVersionIds!);
         Assert.Null(Decide(Filters()).Value.FilterVersionIds);
-        Assert.Equal("frío", Decide(Filters(search: "  frío ")).Value.Search);
+    }
+
+    [Fact]
+    public void Search_looks_only_at_the_long_texts_of_the_fixed_versions_also_a_removed_one()
+    {
+        var search = Decide(Filters(search: "  frío ")).Value.Search!;
+
+        Assert.Equal("frío", search.Text);
+        // B12: solo las preguntas «Texto largo», para que la lectura entre por (TenantId, FieldId) y no recorra toda la organización.
+        Assert.Equal(_notes, Assert.Single(search.FieldIds));
         Assert.Null(Decide(Filters(search: "   ")).Value.Search);
     }
 
@@ -243,12 +253,14 @@ public sealed class FormRecordFiltersPolicyTests
         FormRecordReceivedInput? received = null, IReadOnlyList<FormRecordConditionInput?>? conditions = null) =>
         new(search, companies, respondents, versions, received, conditions);
 
-    // v1 preguntó un texto, uno que después se quitó y el cliente; v2 (la activa) suma un número, un sí o no y «elegir varias».
+    // v1 preguntó un texto, uno que después se quitó, unas notas que también se quitaron y el cliente; v2 (la activa) suma un número,
+    // un sí o no y «elegir varias».
     private FormRecordSchema Schema()
     {
         var v1 = Serialize(
             Question(_text, FormQuestionType.ShortText, "Nombre"),
             Question(_retired, FormQuestionType.ShortText, "Viejo"),
+            Question(_notes, FormQuestionType.LongText, "Notas"),
             Question(_client, FormQuestionType.Choice, "Cliente", _catalog));
         var v2 = Serialize(
             Question(_text, FormQuestionType.ShortText, "Nombre"),
