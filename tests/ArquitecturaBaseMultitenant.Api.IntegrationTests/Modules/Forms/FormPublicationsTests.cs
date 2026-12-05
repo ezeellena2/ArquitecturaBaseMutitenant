@@ -302,11 +302,13 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         clock.Advance(TimeSpan.FromSeconds(15));
         await RunWorkerIterationAsync(host.Services);
 
-        // Ahora el worker arranca otra consulta y queda esperando respuesta del canal mientras la persona descarta.
+        // Ahora el worker arranca otra consulta y queda esperando respuesta del canal mientras la persona descarta. Se traba solo la de
+        // esta publicación: el worker también toma las de otras clases que corren a la vez sobre la misma base, y esas siguen solas.
         var getEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseGet = new TaskCompletionSource<StructuredPublicationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        channel.NextGetAsync = async _ =>
+        channel.NextGetAsync = async id =>
         {
+            if (id != pubId) return channel.NextGet(id);
             getEntered.TrySetResult();
             return await releaseGet.Task;
         };
@@ -740,11 +742,13 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             foreach (var response in created) response.Dispose();
         }
 
-        // 2. Dos copias del worker la toman a la vez: una sola la reclama y llama una vez al canal, que tarda (Meta lento).
+        // 2. Dos copias del worker la toman a la vez: una sola la reclama y llama una vez al canal, que tarda (Meta lento). Se traba
+        // solo esta publicación: si otra clase deja una lista, la copia que la toma sigue y no espera a release hasta vencer.
         var inChannel = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource<StructuredPublicationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        channel.NextPublishAsync = _ =>
+        channel.NextPublishAsync = request =>
         {
+            if (request.PublicationId != publicationId) return Task.FromResult(channel.NextPublish(request));
             inChannel.TrySetResult();
             return release.Task;
         };
