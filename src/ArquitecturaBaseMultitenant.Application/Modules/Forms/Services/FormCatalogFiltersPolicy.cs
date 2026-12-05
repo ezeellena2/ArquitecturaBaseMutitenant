@@ -120,8 +120,32 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
     /// Si quien pide ve las empresas y los roles de los miembros (<c>users.read</c>, KAN-159): sin ese permiso, los ejemplos llegan
     /// solo con el nombre.
     /// </summary>
-    public Task<bool> CanReadMemberDetailsAsync(CancellationToken ct) => user.UserId is { } userId
-        ? permissions.HasPermissionAsync(userId, Permissions.Users.Read, ct)
+    public Task<bool> CanReadMemberDetailsAsync(CancellationToken ct) => HasPermissionAsync(Permissions.Users.Read, ct);
+
+    /// <summary>
+    /// Si quien pide ve la lista de ejemplo de un catálogo de miembros: con <c>users.read</c> o, para armar catálogos sin ver la
+    /// ficha de las personas, con <c>formcatalogs.manage</c> (12-parte-datos-y-contrato).
+    /// </summary>
+    public async Task<bool> CanPreviewMembersAsync(CancellationToken ct) =>
+        await CanReadMemberDetailsAsync(ct) || await HasPermissionAsync(Permissions.Forms.CatalogsManage, ct);
+
+    /// <summary>
+    /// Qué opciones de ejemplo ve quien abre la vista oficial de un formulario (E14, §6.5), con las mismas reglas que la vista
+    /// previa de un catálogo: <c>formcatalogs.read</c> para cualquiera, ver a los clientes para los de contactos y
+    /// <see cref="CanPreviewMembersAsync"/> para los de miembros, que sin <c>users.read</c> llegan solo con el nombre.
+    /// </summary>
+    public async Task<FormPreviewSampleAccess> DecidePreviewSampleAccessAsync(CancellationToken ct)
+    {
+        if (!await HasPermissionAsync(Permissions.Forms.CatalogsRead, ct)) return FormPreviewSampleAccess.None;
+
+        var memberDetails = await CanReadMemberDetailsAsync(ct);
+        var members = memberDetails || await HasPermissionAsync(Permissions.Forms.CatalogsManage, ct);
+        var contactsVisible = !await contacts.IsRestrictedForCurrentUserAsync(ct);
+        return new FormPreviewSampleAccess(Catalogs: true, contactsVisible, members, memberDetails);
+    }
+
+    private Task<bool> HasPermissionAsync(string permission, CancellationToken ct) => user.UserId is { } userId
+        ? permissions.HasPermissionAsync(userId, permission, ct)
         : Task.FromResult(false);
 
     /// <summary>Si el canal de los contactos está disponible para la organización activa.</summary>

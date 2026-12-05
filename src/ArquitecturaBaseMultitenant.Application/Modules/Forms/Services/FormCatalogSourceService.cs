@@ -1,14 +1,11 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -24,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// el canal por el mismo puerto, y el de los miembros, el núcleo.
 /// </summary>
 internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, IStructuredContactSource contacts,
-    FormCatalogFiltersPolicy filters, FormCatalogPreviewBuilder preview, IPermissionService permissions, ICurrentUser user,
+    FormCatalogFiltersPolicy filters, FormCatalogPreviewBuilder preview,
     IRequestValidator validator, TimeProvider clock, ILogger<FormCatalogSourceService> logger) : IFormCatalogSourceService
 {
     public Task<Result<FormCatalogSourceResponse>> GetMembersSourceAsync(CancellationToken cancellationToken) =>
@@ -105,9 +102,7 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
             var source = request.Source!.Value;
             if (source == FormCatalogSource.Contacts && await contacts.IsRestrictedForCurrentUserAsync(cancellationToken))
                 return new FormCatalogPreviewResponse([], 0, false, FormCatalogSourceRestrictions.CustomersPermissionRequired);
-            if (source == FormCatalogSource.Members
-                && !await filters.CanReadMemberDetailsAsync(cancellationToken)
-                && !await HasPermissionAsync(Permissions.Forms.CatalogsManage, cancellationToken))
+            if (source == FormCatalogSource.Members && !await filters.CanPreviewMembersAsync(cancellationToken))
             {
                 return new FormCatalogPreviewResponse([], 0, false, FormCatalogSourceRestrictions.MembersPreviewPermissionRequired);
             }
@@ -117,9 +112,4 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
             return await preview.BuildAsync(source, decided.Value, cancellationToken);
         });
     }
-
-    private Task<bool> HasPermissionAsync(string permission, CancellationToken cancellationToken) =>
-        user.UserId is { } userId
-            ? permissions.HasPermissionAsync(userId, permission, cancellationToken)
-            : Task.FromResult(false);
 }

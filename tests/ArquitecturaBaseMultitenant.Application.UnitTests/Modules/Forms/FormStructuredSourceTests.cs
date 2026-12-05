@@ -5,6 +5,8 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -83,6 +85,60 @@ public sealed class FormStructuredSourceTests
         Assert.NotNull(sendable);
         Assert.Equal(3, sendable!.Offers[fieldId].Count);
         Assert.Null(await source.FindSendableAsync(StructuredRecipient.Contact(contactId), employeesRow.DefinitionId, employeesRow.VersionId, Ct));
+    }
+
+    [Fact]
+    public async Task A_page_of_forms_reads_each_shared_catalog_once_per_limit_and_keeps_each_form_own_counts()
+    {
+        var offerHarness = new FormOfferBuilderTests.OfferTestHarness();
+        var productsId = Guid.NewGuid();
+        var techniciansId = Guid.NewGuid();
+        offerHarness.AddManualCatalog(productsId, "Productos", totalActive: 3);
+        offerHarness.AddMembersCatalog(techniciansId, "Técnicos", new Domain.Forms.FormCatalogFilters(
+            MembersCatalogSource.Version, [], ExcludeRecipient: true, MembersCatalogSource.Company, null, null));
+        offerHarness.Members.Add(new MemberDirectoryRow(Guid.NewGuid(), "Laura Ríos", ["Norte"]));
+        offerHarness.Members.Add(new MemberDirectoryRow(Guid.NewGuid(), "Pablo Díaz", ["Sur"]));
+
+        // Tres formularios eligen uno de «Productos» y uno de «Técnicos»; el último pide además entre 4 y 5 productos.
+        var rows = new List<FormStoredPublishedVersionRow>();
+        for (var i = 1; i <= 3; i++)
+        {
+            List<FormDraftQuestion> questions =
+            [
+                new(Guid.NewGuid(), FormQuestionType.Choice, "Producto", null, true, null, null, null, null, productsId, null, []),
+                new(Guid.NewGuid(), FormQuestionType.Choice, "Técnico", null, true, null, null, null, null, techniciansId, null, []),
+            ];
+            if (i == 3)
+            {
+                questions.Add(new(Guid.NewGuid(), FormQuestionType.MultiChoice, "Repuestos", null, true, null, null, 4, 5, productsId, null, []));
+            }
+
+            rows.Add(new FormStoredPublishedVersionRow(Guid.NewGuid(), Guid.NewGuid(), 1, $"F{i}", $"Formulario {i}", FormAudience.Both,
+                "Enviar", JsonSerializer.Serialize<IReadOnlyList<FormDraftQuestion>>(questions, JsonOptions), null, new string('a', 64)));
+        }
+
+        var memberId = Guid.NewGuid();
+        var users = new FakeUsers();
+        users.ActiveUserIds.Add(memberId);
+        var permissions = new FakePermissions();
+        permissions.AllowedUsers.Add(memberId);
+        var source = new FormStructuredSource(new FakeFeatureService { Enabled = true }, new FakeFormReader([.. rows]),
+            offerHarness.Builder, permissions, users, new FakeCultures());
+
+        var list = await source.ListSendableAsync(StructuredRecipient.Member(memberId), new ListFormsRequest(), Ct);
+
+        // Una sola lectura de «Productos» por tope (201 al elegir una, 21 al elegir varias), no una por formulario y pregunta.
+        Assert.Equal([(productsId, 201), (productsId, 21)], offerHarness.CatalogReader.BatchTakes);
+        Assert.Equal(["Formulario 1", "Formulario 2", "Formulario 3"], list.Items.Select(item => item.Name));
+        foreach (var item in list.Items)
+        {
+            Assert.Equal([3, 2], item.OptionCounts.Take(2).Select(count => count.Count));
+        }
+
+        Assert.Empty(list.Items[0].OfferProblems);
+        var tooFew = Assert.Single(list.Items[2].OfferProblems);
+        Assert.Equal(FormOfferErrors.TooFewOptionsCode, tooFew.Code);
+        Assert.Equal(4, tooFew.MinSelections);
     }
 
     private sealed class FakeFeatureService : IFeatureService
