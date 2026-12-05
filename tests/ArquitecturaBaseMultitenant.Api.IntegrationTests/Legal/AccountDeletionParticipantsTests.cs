@@ -102,9 +102,8 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
             "OutboxDeletionParticipant", "RecoveryDeletionParticipant", "NotificationReadDeletionParticipant",
             "EngagementDeletionParticipant"];
         var expected = new List<string>(core);
-        var application = typeof(TenantSpaceProvisioner).Assembly;
         foreach (var module in new[] { "WhatsApp", "Assistant", "Forms" })
-            if (application.GetType($"ArquitecturaBaseMultitenant.Application.Modules.{module}.{module}Module") is not null)
+            if (InstalledModules.IsInstalled(module))
                 expected.Add(module + "AccountDeletionParticipant");
         Assert.Equal(expected.Order(StringComparer.Ordinal), participants.Select(p => p.GetType().Name).Order(StringComparer.Ordinal));
         var membershipParticipant = Assert.Single(participants,

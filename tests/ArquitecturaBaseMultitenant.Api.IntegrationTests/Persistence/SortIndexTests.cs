@@ -71,71 +71,82 @@ public sealed class SortIndexTests(ApiFactory factory)
         new("PlatformReader.Sort", "companyCount", null),
         new("PlatformReader.Sort", "memberCount", null),
         new("PlatformReader.Sort", "status", new("platform", "Tenants", "Status")),
-        // WhatsApp: un equipo cuenta sus integrantes; una plantilla resume su categoría, su estado y su fecha con lo que dijo Meta;
-        // una difusión cuenta entregados y leídos de sus destinatarios, y su fecha elige entre tres. Los destinatarios son los de
-        // una difusión, con su estado y su fecha calculados y el nombre del contacto.
-        new("WhatsAppTeamReader.Sort", "name", new("tenant", "WhatsAppTeams", "Name")),
-        new("WhatsAppTeamReader.Sort", "inbox", new("tenant", "WhatsAppTeams", "Inbox")),
-        new("WhatsAppTeamReader.Sort", "memberCount", null),
-        new("WhatsAppTeamReader.Sort", "notice", new("tenant", "WhatsAppTeams", "NotifyAfterMinutes")),
-        new("WhatsAppTemplateReader.Sort", "name", new("tenant", "WhatsAppTemplates", "Name")),
-        new("WhatsAppTemplateReader.Sort", "category", null),
-        new("WhatsAppTemplateReader.Sort", "status", null),
-        new("WhatsAppTemplateReader.Sort", "updatedAtUtc", null),
-        new("WhatsAppBroadcastReader.Sort", "name", new("tenant", "WhatsAppBroadcasts", "Name")),
-        new("WhatsAppBroadcastReader.Sort", "template", new("tenant", "WhatsAppBroadcasts", "TemplateName")),
-        new("WhatsAppBroadcastReader.Sort", "recipients", new("tenant", "WhatsAppBroadcasts", "Recipients")),
-        new("WhatsAppBroadcastReader.Sort", "status", new("tenant", "WhatsAppBroadcasts", "Status")),
-        new("WhatsAppBroadcastReader.Sort", "delivered", null),
-        new("WhatsAppBroadcastReader.Sort", "read", null),
-        new("WhatsAppBroadcastReader.Sort", "date", null),
-        new("WhatsAppBroadcastReader.RecipientSort", "contact", null),
-        new("WhatsAppBroadcastReader.RecipientSort", "number", null),
-        new("WhatsAppBroadcastReader.RecipientSort", "status", null),
-        new("WhatsAppBroadcastReader.RecipientSort", "changedAtUtc", null),
-        // Las tablas de la ficha de un contacto ordenan solo sus filas, que ya filtra el índice por contacto: (TenantId, CustomerId)
-        // en las conversaciones y (TenantId, CustomerId, SentAtUtc) en los destinatarios.
-        new("WhatsAppContactReader.ConversationSort", "startedAtUtc", null),
-        new("WhatsAppContactReader.ConversationSort", "team", null),
-        new("WhatsAppContactReader.ConversationSort", "messageCount", null),
-        new("WhatsAppBroadcastReader.ContactBroadcastSort", "name", null),
-        new("WhatsAppBroadcastReader.ContactBroadcastSort", "sentAtUtc", null),
-        new("WhatsAppBroadcastReader.ContactBroadcastSort", "status", null),
-        // Formularios (E12, §3): un catálogo cuenta sus opciones y resume su estado con ellas; el nombre, el origen y el tipo
-        // son columnas de la tabla.
-        new("FormCatalogReader.Sort", "name", new("tenant", "FormCatalogs", "Name")),
-        new("FormCatalogReader.Sort", "source", new("tenant", "FormCatalogs", "Source")),
-        new("FormCatalogReader.Sort", "valueType", new("tenant", "FormCatalogs", "ValueType")),
-        new("FormCatalogReader.Sort", "optionsCount", null),
-        new("FormCatalogReader.Sort", "usedByCount", null),
-        new("FormCatalogReader.Sort", "status", null),
-        // Formularios (E14, §3): un formulario proyecta la cantidad de preguntas del borrador, su estado y su último cambio.
-        new("FormReader.Sort", "name", new("tenant", "FormDefinitions", "Name")),
-        new("FormReader.Sort", "questionCount", null),
-        new("FormReader.Sort", "status", null),
-        new("FormReader.Sort", "updatedAtUtc", new("tenant", "FormDefinitions", "ModifiedAtUtc")),
-        // Respuestas en la lista (E15, B10, precisión 3): la cantidad y la última respuesta salen del estado y de FormRecords, y el
-        // nombre de overview, de la versión activa; una organización tiene pocos formularios, y se ordenan sin índice.
-        new("FormReader.Sort", "recordCount", null),
-        new("FormReader.Sort", "lastRecordNumber", null),
-        new("FormReader.Sort", "lastRecordAtUtc", null),
-        new("FormReader.OverviewSort", "name", null),
-        new("FormReader.OverviewSort", "recordCount", null),
-        new("FormReader.OverviewSort", "lastRecordNumber", null),
-        new("FormReader.OverviewSort", "lastRecordAtUtc", null),
-        // Respuestas (E15, B4, precisión 2): la planilla ordena las respuestas de un formulario, y sus índices empiezan por
-        // (TenantId, DefinitionId, …): el número y la fecha de envío son columnas de la respuesta, con su índice en ese alcance.
-        // El tipo y el canal ordenan las del formulario, que ya acota ese prefijo, y el valor de una pregunta o de un dato
-        // sellado sale de una unión con FormRecordValues. La B12 mide sus planes con EXPLAIN.
-        new("FormRecordQueryFilters.Sort", "number", new("tenant", "FormRecords", "Number", Scope: "DefinitionId")),
-        new("FormRecordQueryFilters.Sort", "submittedAtUtc", new("tenant", "FormRecords", "SubmittedAtUtc", Scope: "DefinitionId")),
-        new("FormRecordQueryFilters.Sort", "respondentKind", null),
-        new("FormRecordQueryFilters.Sort", "channel", null),
-        new("FormRecordQueryFilters.Sort", "answerText", null),
-        new("FormRecordQueryFilters.Sort", "answerNumber", null),
-        new("FormRecordQueryFilters.Sort", "answerDate", null),
-        new("FormRecordQueryFilters.Sort", "answerBool", null),
     ];
+
+    // Los SortMap de proyección de cada módulo quitable: se esperan solo con el módulo instalado, así su retiro no toca esta lista.
+    private static readonly Dictionary<string, ProjectedSortField[]> ModuleProjected = new(StringComparer.Ordinal)
+    {
+        ["WhatsApp"] =
+        [
+            // WhatsApp: un equipo cuenta sus integrantes; una plantilla resume su categoría, su estado y su fecha con lo que dijo Meta;
+            // una difusión cuenta entregados y leídos de sus destinatarios, y su fecha elige entre tres. Los destinatarios son los de
+            // una difusión, con su estado y su fecha calculados y el nombre del contacto.
+            new("WhatsAppTeamReader.Sort", "name", new("tenant", "WhatsAppTeams", "Name")),
+            new("WhatsAppTeamReader.Sort", "inbox", new("tenant", "WhatsAppTeams", "Inbox")),
+            new("WhatsAppTeamReader.Sort", "memberCount", null),
+            new("WhatsAppTeamReader.Sort", "notice", new("tenant", "WhatsAppTeams", "NotifyAfterMinutes")),
+            new("WhatsAppTemplateReader.Sort", "name", new("tenant", "WhatsAppTemplates", "Name")),
+            new("WhatsAppTemplateReader.Sort", "category", null),
+            new("WhatsAppTemplateReader.Sort", "status", null),
+            new("WhatsAppTemplateReader.Sort", "updatedAtUtc", null),
+            new("WhatsAppBroadcastReader.Sort", "name", new("tenant", "WhatsAppBroadcasts", "Name")),
+            new("WhatsAppBroadcastReader.Sort", "template", new("tenant", "WhatsAppBroadcasts", "TemplateName")),
+            new("WhatsAppBroadcastReader.Sort", "recipients", new("tenant", "WhatsAppBroadcasts", "Recipients")),
+            new("WhatsAppBroadcastReader.Sort", "status", new("tenant", "WhatsAppBroadcasts", "Status")),
+            new("WhatsAppBroadcastReader.Sort", "delivered", null),
+            new("WhatsAppBroadcastReader.Sort", "read", null),
+            new("WhatsAppBroadcastReader.Sort", "date", null),
+            new("WhatsAppBroadcastReader.RecipientSort", "contact", null),
+            new("WhatsAppBroadcastReader.RecipientSort", "number", null),
+            new("WhatsAppBroadcastReader.RecipientSort", "status", null),
+            new("WhatsAppBroadcastReader.RecipientSort", "changedAtUtc", null),
+            // Las tablas de la ficha de un contacto ordenan solo sus filas, que ya filtra el índice por contacto: (TenantId, CustomerId)
+            // en las conversaciones y (TenantId, CustomerId, SentAtUtc) en los destinatarios.
+            new("WhatsAppContactReader.ConversationSort", "startedAtUtc", null),
+            new("WhatsAppContactReader.ConversationSort", "team", null),
+            new("WhatsAppContactReader.ConversationSort", "messageCount", null),
+            new("WhatsAppBroadcastReader.ContactBroadcastSort", "name", null),
+            new("WhatsAppBroadcastReader.ContactBroadcastSort", "sentAtUtc", null),
+            new("WhatsAppBroadcastReader.ContactBroadcastSort", "status", null),
+        ],
+        ["Forms"] =
+        [
+            // Formularios (E12, §3): un catálogo cuenta sus opciones y resume su estado con ellas; el nombre, el origen y el tipo
+            // son columnas de la tabla.
+            new("FormCatalogReader.Sort", "name", new("tenant", "FormCatalogs", "Name")),
+            new("FormCatalogReader.Sort", "source", new("tenant", "FormCatalogs", "Source")),
+            new("FormCatalogReader.Sort", "valueType", new("tenant", "FormCatalogs", "ValueType")),
+            new("FormCatalogReader.Sort", "optionsCount", null),
+            new("FormCatalogReader.Sort", "usedByCount", null),
+            new("FormCatalogReader.Sort", "status", null),
+            // Formularios (E14, §3): un formulario proyecta la cantidad de preguntas del borrador, su estado y su último cambio.
+            new("FormReader.Sort", "name", new("tenant", "FormDefinitions", "Name")),
+            new("FormReader.Sort", "questionCount", null),
+            new("FormReader.Sort", "status", null),
+            new("FormReader.Sort", "updatedAtUtc", new("tenant", "FormDefinitions", "ModifiedAtUtc")),
+            // Respuestas en la lista (E15, B10, precisión 3): la cantidad y la última respuesta salen del estado y de FormRecords, y el
+            // nombre de overview, de la versión activa; una organización tiene pocos formularios, y se ordenan sin índice.
+            new("FormReader.Sort", "recordCount", null),
+            new("FormReader.Sort", "lastRecordNumber", null),
+            new("FormReader.Sort", "lastRecordAtUtc", null),
+            new("FormReader.OverviewSort", "name", null),
+            new("FormReader.OverviewSort", "recordCount", null),
+            new("FormReader.OverviewSort", "lastRecordNumber", null),
+            new("FormReader.OverviewSort", "lastRecordAtUtc", null),
+            // Respuestas (E15, B4, precisión 2): la planilla ordena las respuestas de un formulario, y sus índices empiezan por
+            // (TenantId, DefinitionId, …): el número y la fecha de envío son columnas de la respuesta, con su índice en ese alcance.
+            // El tipo y el canal ordenan las del formulario, que ya acota ese prefijo, y el valor de una pregunta o de un dato
+            // sellado sale de una unión con FormRecordValues. La B12 mide sus planes con EXPLAIN.
+            new("FormRecordQueryFilters.Sort", "number", new("tenant", "FormRecords", "Number", Scope: "DefinitionId")),
+            new("FormRecordQueryFilters.Sort", "submittedAtUtc", new("tenant", "FormRecords", "SubmittedAtUtc", Scope: "DefinitionId")),
+            new("FormRecordQueryFilters.Sort", "respondentKind", null),
+            new("FormRecordQueryFilters.Sort", "channel", null),
+            new("FormRecordQueryFilters.Sort", "answerText", null),
+            new("FormRecordQueryFilters.Sort", "answerNumber", null),
+            new("FormRecordQueryFilters.Sort", "answerDate", null),
+            new("FormRecordQueryFilters.Sort", "answerBool", null),
+        ],
+    };
 
     private static readonly Regex BtreeColumns = new(@"USING btree \((?<columns>[^)]*)\)", RegexOptions.CultureInvariant);
 
@@ -190,17 +201,30 @@ public sealed class SortIndexTests(ApiFactory factory)
             .Select(path => Path.GetFileName(path)));
 
         var fields = maps.SelectMany(map => map.Fields.Select(field => (Map: map, Field: field.Key, Member: field.Value))).ToArray();
-        Assert.Equal(Projected.Select(field => $"{field.Map}.{field.Field}").Order(StringComparer.Ordinal),
+        var projected = ExpectedProjected(InstalledModules.IsInstalled).ToArray();
+        Assert.Equal(projected.Select(field => $"{field.Map}.{field.Field}").Order(StringComparer.Ordinal),
             fields.Where(field => model.FindEntityType(field.Map.RowType) is null)
                 .Select(field => $"{field.Map.Name}.{field.Field}").Order(StringComparer.Ordinal));
 
         var columns = fields.Where(field => model.FindEntityType(field.Map.RowType) is not null)
             .Select(field => Column(model, field.Map, field.Member))
-            .Concat(Projected.Select(field => field.Column).OfType<SortedColumn>())
+            .Concat(projected.Select(field => field.Column).OfType<SortedColumn>())
             .Distinct().ToArray();
         var indexes = await BtreeIndexesAsync(cancellationToken);
         Assert.Empty(columns.Where(column => !indexes.Any(index => Supports(index, column)))
             .Select(column => $"{column.Schema}.{column.Table}.{column.Column}"));
+    }
+
+    // Sin un módulo no están sus lectores: la lista no espera sus proyecciones y sigue esperando las del núcleo y las de los otros.
+    [Fact]
+    public void Without_a_module_its_projections_are_not_expected_and_the_rest_are()
+    {
+        foreach (var (module, fields) in ModuleProjected)
+        {
+            var expected = ExpectedProjected(installed => installed != module).ToArray();
+            Assert.Empty(expected.Intersect(fields));
+            Assert.Equal(Projected.Concat(ModuleProjected.Where(other => other.Key != module).SelectMany(other => other.Value)), expected);
+        }
     }
 
     // El orden de cada campo de una tabla llega a PostgreSQL en los dos sentidos: el «es nulo» de lo vacío y el CASE del
@@ -268,6 +292,10 @@ public sealed class SortIndexTests(ApiFactory factory)
         var body = expression.Body is UnaryExpression unary ? unary.Operand : expression.Body;
         return Assert.IsAssignableFrom<MemberExpression>(body).Member.Name;
     }
+
+    // Las proyecciones del núcleo y las de los módulos instalados.
+    private static IEnumerable<ProjectedSortField> ExpectedProjected(Func<string, bool> installed) =>
+        Projected.Concat(ModuleProjected.Where(module => installed(module.Key)).SelectMany(module => module.Value));
 
     // Los campos estáticos SortMap<T> de Infrastructure, con su lector y el tipo que ordenan.
     private static IEnumerable<SortMapField> ReaderSortMaps() =>

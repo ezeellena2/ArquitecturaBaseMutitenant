@@ -46,16 +46,17 @@ public sealed class SearchIndexTests(ApiFactory factory)
         new("OrganizationAuditReader.cs", new("identity", "AspNetUsers", "DisplayName"),
             "public.f_unaccent(lower(actor.\"DisplayName\")) LIKE public.f_unaccent(lower({pattern}))"),
         new("FormCatalogReader.cs", new("tenant", "FormCatalogItems", "Text"),
-            "public.f_unaccent(lower(item.\"Text\")) LIKE public.f_unaccent(lower(wanted.\"Pattern\"))"),
+            "public.f_unaccent(lower(item.\"Text\")) LIKE public.f_unaccent(lower(wanted.\"Pattern\"))", Module: "Forms"),
         new("FormCatalogReader.cs", new("tenant", "FormCatalogItems", "Code"),
-            "public.f_unaccent(lower(item.\"Code\")) LIKE public.f_unaccent(lower(wanted.\"Pattern\"))"),
+            "public.f_unaccent(lower(item.\"Code\")) LIKE public.f_unaccent(lower(wanted.\"Pattern\"))", Module: "Forms"),
     ];
 
     // Los readers de un módulo leen con context.Set<T>(), que el detector de arriba no resuelve: cada módulo que entra declara
-    // la carpeta de sus readers y las columnas que buscan, y el control pide que coincidan con sus ApplySearch y su índice.
+    // la carpeta de sus readers y las columnas que buscan, y el control pide que coincidan con sus ApplySearch y su índice. Las
+    // búsquedas de un módulo (y las de SqlSearches que dicen su módulo) se esperan solo con el módulo instalado.
     private static readonly ModuleSearch[] ModuleSearches =
     [
-        new(Path.Combine("Modules", "Forms", "Persistence", "Readers"),
+        new("Forms", Path.Combine("Persistence", "Readers"),
         [
             new("tenant", "FormCatalogs", "Name"),
             new("tenant", "FormCatalogItems", "Text"),
@@ -106,25 +107,27 @@ public sealed class SearchIndexTests(ApiFactory factory)
     public async Task A_search_written_in_sql_uses_the_search_expression_and_has_its_trigram_index()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        // Los readers del núcleo y los de cada módulo declarado en ModuleSearches.
-        var sources = ModuleSearches.Select(module => Path.Combine(InfrastructureDirectory(), module.Directory)).Prepend(ReadersDirectory())
+        // Los readers del núcleo y los de cada módulo instalado declarado en ModuleSearches.
+        var sqlSearches = ExpectedSqlSearches(InstalledModules.IsInstalled);
+        var sources = ExpectedModuleSearches(InstalledModules.IsInstalled)
+            .Select(module => Path.Combine(InfrastructureDirectory(), module.Directory)).Prepend(ReadersDirectory())
             .SelectMany(directory => Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
             .ToDictionary(path => Path.GetFileName(path), File.ReadAllText, StringComparer.Ordinal);
 
         // Un reader que busca con LIKE en SQL (FromSql o Database.SqlQuery) está en la lista, con la expresión de ApplySearch y
         // no con ILIKE.
-        Assert.Equal(SqlSearches.Select(search => search.File).Distinct().Order(StringComparer.Ordinal),
+        Assert.Equal(sqlSearches.Select(search => search.File).Distinct().Order(StringComparer.Ordinal),
             sources.Where(source => (source.Value.Contains("FromSql", StringComparison.Ordinal)
                         || source.Value.Contains("SqlQuery", StringComparison.Ordinal))
                     && SqlLike.IsMatch(source.Value))
                 .Select(source => source.Key).Order(StringComparer.Ordinal));
-        Assert.Empty(SqlSearches.Where(search => !sources[search.File].Contains(search.Expression, StringComparison.Ordinal))
+        Assert.Empty(sqlSearches.Where(search => !sources[search.File].Contains(search.Expression, StringComparison.Ordinal))
             .Select(search => $"{search.File}: {search.Expression}"));
-        Assert.DoesNotContain(SqlSearches.Select(search => search.File).Distinct(),
+        Assert.DoesNotContain(sqlSearches.Select(search => search.File).Distinct(),
             file => sources[file].Contains("ILIKE", StringComparison.OrdinalIgnoreCase));
 
         var indexes = await TrigramIndexesAsync(cancellationToken);
-        Assert.Empty(SqlSearches.Select(search => search.Column)
+        Assert.Empty(sqlSearches.Select(search => search.Column)
             .Where(column => !indexes.Any(index => index.Schema == column.Schema && index.Table == column.Table
                 && index.Definition.Contains("f_unaccent(lower(", StringComparison.Ordinal)
                 && index.Definition.Contains($"\"{column.Column}\"", StringComparison.Ordinal)))
@@ -135,7 +138,7 @@ public sealed class SearchIndexTests(ApiFactory factory)
     public async Task Every_column_a_module_reader_searches_is_declared_and_has_its_trigram_index()
     {
         var indexes = await TrigramIndexesAsync(TestContext.Current.CancellationToken);
-        foreach (var module in ModuleSearches)
+        foreach (var module in ExpectedModuleSearches(InstalledModules.IsInstalled))
         {
             var fields = ReaderSearchFields(Path.Combine(InfrastructureDirectory(), module.Directory)).ToArray();
             Assert.NotEmpty(fields);
@@ -155,6 +158,26 @@ public sealed class SearchIndexTests(ApiFactory factory)
                 .Select(column => $"{column.Schema}.{column.Table}.{column.Column}"));
         }
     }
+
+    // Sin un módulo no están sus readers: no se esperan sus búsquedas en SQL ni su carpeta, y sí las del núcleo.
+    [Fact]
+    public void Without_a_module_its_searches_are_not_expected_and_the_core_ones_are()
+    {
+        foreach (var module in ModuleSearches.Select(search => search.Module).Concat(SqlSearches.Select(search => search.Module))
+            .OfType<string>().Distinct(StringComparer.Ordinal))
+        {
+            Assert.DoesNotContain(ExpectedSqlSearches(installed => installed != module), search => search.Module == module);
+            Assert.DoesNotContain(ExpectedModuleSearches(installed => installed != module), search => search.Module == module);
+            Assert.Equal(SqlSearches.Where(search => search.Module is null),
+                ExpectedSqlSearches(installed => installed != module).Where(search => search.Module is null));
+        }
+    }
+
+    private static SqlSearch[] ExpectedSqlSearches(Func<string, bool> installed) =>
+        [.. SqlSearches.Where(search => search.Module is null || installed(search.Module))];
+
+    private static ModuleSearch[] ExpectedModuleSearches(Func<string, bool> installed) =>
+        [.. ModuleSearches.Where(search => installed(search.Module))];
 
     private static string InfrastructureDirectory() => Path.Combine(FindRepositoryRoot(), "src", "ArquitecturaBaseMultitenant.Infrastructure");
 
@@ -252,11 +275,15 @@ public sealed class SearchIndexTests(ApiFactory factory)
 
     private sealed record SearchedColumn(string Schema, string Table, string Column);
 
-    private sealed record SqlSearch(string File, SearchedColumn Column, string Expression);
+    // Module: el módulo quitable del reader, o null si es del núcleo.
+    private sealed record SqlSearch(string File, SearchedColumn Column, string Expression, string? Module = null);
 
     // Projections: los campos de una proyección (reader y campo) que se buscan sin índice, porque la consulta ya está acotada a un padre con sus
     // pocas filas (como los órdenes sin índice de SortIndexTests). Cada uno lleva su motivo y su excepción en paginado-y-busqueda.md.
-    private sealed record ModuleSearch(string Directory, SearchedColumn[] Columns, ProjectionSearch[]? Projections = null);
+    private sealed record ModuleSearch(string Module, string Readers, SearchedColumn[] Columns, ProjectionSearch[]? Projections = null)
+    {
+        public string Directory => Path.Combine("Modules", Module, Readers);
+    }
 
     private sealed record ProjectionSearch(string File, string Property);
 }
