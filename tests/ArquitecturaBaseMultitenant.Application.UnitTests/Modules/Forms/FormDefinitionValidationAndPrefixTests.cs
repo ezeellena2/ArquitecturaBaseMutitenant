@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Validation;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using FluentValidation.Validators;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
@@ -71,6 +72,50 @@ public sealed class FormDefinitionValidationAndPrefixTests
         Assert.NotNull(updateFailure);
         Assert.Equal(["audience", "name", "prefix", "questions", "version"],
             updateFailure.Errors.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Draft_text_limits_are_length_rules_the_contract_publishes_and_keep_their_messages()
+    {
+        // El contrato publica el tope de una regla de largo (269): el botón final lo toma del validador del alta y del borrador.
+        foreach (var descriptor in new[] { new CreateFormRequestValidator().CreateDescriptor(), new UpdateFormDraftRequestValidator().CreateDescriptor() })
+        {
+            var submit = Assert.Single(descriptor.GetValidatorsForMember(nameof(CreateFormRequest.SubmitLabel))
+                .Select(rule => rule.Validator).OfType<ILengthValidator>());
+            Assert.Equal(FormsTextLimits.SubmitLabel, submit.Max);
+        }
+
+        var atLimit = new FormQuestionInput(null, FormQuestionType.Choice, new string('l', FormsTextLimits.QuestionLabel),
+            new string('h', FormsTextLimits.QuestionHelp), true, null, null, null, null, null, null,
+            [new FormChoiceInput(null, new string('o', FormsTextLimits.ChoiceLabel))]);
+        var overLimit = atLimit with
+        {
+            Label = new string('l', FormsTextLimits.QuestionLabel + 1),
+            Help = new string('h', FormsTextLimits.QuestionHelp + 1),
+            Options = [new FormChoiceInput(null, new string('o', FormsTextLimits.ChoiceLabel + 1))],
+        };
+
+        Assert.Null(await RequestValidator.ValidateAsync(
+            new CreateFormRequest("Control", null, FormAudience.Both, new string('b', FormsTextLimits.SubmitLabel), [atLimit], []),
+            [new CreateFormRequestValidator()],
+            Ct));
+
+        var failure = await RequestValidator.ValidateAsync(
+            new UpdateFormDraftRequest(Guid.CreateVersion7(), "Control", "CTL", FormAudience.Both,
+                new string('b', FormsTextLimits.SubmitLabel + 1), [overLimit], [], 1),
+            [new UpdateFormDraftRequestValidator()],
+            Ct);
+
+        Assert.NotNull(failure);
+        var questionInvalid = FormsTexts.Get(FormDraftErrors.QuestionInvalidCode);
+        Assert.Equal(["questions.0.help", "questions.0.label", "questions.0.options.0.label", "submitLabel"],
+            failure.Errors.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal([questionInvalid], failure.Errors["questions.0.label"]);
+        Assert.Equal([questionInvalid], failure.Errors["questions.0.help"]);
+        Assert.Equal([questionInvalid], failure.Errors["questions.0.options.0.label"]);
+        var submitMessage = Assert.Single(failure.Errors["submitLabel"]);
+        Assert.Contains("80", submitMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("{MaxLength}", submitMessage, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -84,6 +84,9 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("CreateFormHttpRequest", "name", FormsTextLimits.FormName), ("CreateFormHttpRequest", "prefix", FormsTextLimits.FormPrefix),
         ("UpdateFormDraftHttpRequest", "name", FormsTextLimits.FormName), ("UpdateFormDraftHttpRequest", "prefix", FormsTextLimits.FormPrefix),
         ("FormSectionTitleHttpInput", "text", FormsTextLimits.SectionTitle),
+        // La pregunta y sus opciones: ValidationContractContributor no recorre las reglas de ChildRules.
+        ("FormQuestionHttpInput", "label", FormsTextLimits.QuestionLabel), ("FormQuestionHttpInput", "help", FormsTextLimits.QuestionHelp),
+        ("FormChoiceHttpInput", "label", FormsTextLimits.ChoiceLabel),
         ("FormRecordFiltersHttpRequest", "search", FormsTextLimits.RecordSearch),
         ("FormRecordFacetOptionsHttpRequest", "search", FormsTextLimits.RecordSearch),
     ];

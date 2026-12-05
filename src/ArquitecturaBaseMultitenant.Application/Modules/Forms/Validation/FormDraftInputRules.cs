@@ -29,13 +29,9 @@ internal static class FormDraftInputRules
         validator.RuleFor(audience).Cascade(CascadeMode.Stop)
             .NotNull().WithMessage(_ => ValidationTexts.Required)
             .IsInEnum().WithMessage(_ => ValidationTexts.Required);
+        // Una regla de largo y no un Must: el contrato publica su tope y la pantalla lo lee de ahí (269).
         validator.RuleFor(submitLabel)
-            .Must((_, label, context) =>
-            {
-                context.MessageFormatter.AppendArgument("MaxLength", FormsTextLimits.SubmitLabel);
-                return label is null || label.Length <= FormsTextLimits.SubmitLabel;
-            })
-            .WithMessage(_ => ValidationTexts.MaxLength);
+            .MaximumLength(FormsTextLimits.SubmitLabel).WithMessage(_ => ValidationTexts.MaxLength);
     }
 
     internal static void QuestionsAndTitles<T>(this AbstractValidator<T> validator,
@@ -86,12 +82,12 @@ internal static class FormDraftInputRules
             .NotNull().WithMessage(_ => ValidationTexts.Required)
             .IsInEnum().WithMessage(_ => ValidationTexts.Required);
         question.RuleFor(input => input.Required).NotNull().WithMessage(_ => ValidationTexts.Required);
+        // Los topes de texto de la pregunta y de sus opciones los publica FormsContractContributor, porque el contrato no llega
+        // a las reglas de ChildRules (269).
         question.RuleFor(input => input.Label)
-            .Must(label => label is null || label.Length <= FormsTextLimits.QuestionLabel)
-            .WithMessage(_ => QuestionInvalid);
+            .MaximumLength(FormsTextLimits.QuestionLabel).WithMessage(_ => QuestionInvalid);
         question.RuleFor(input => input.Help)
-            .Must(help => help is null || help.Length <= FormsTextLimits.QuestionHelp)
-            .WithMessage(_ => QuestionInvalid);
+            .MaximumLength(FormsTextLimits.QuestionHelp).WithMessage(_ => QuestionInvalid);
         question.RuleFor(input => input.Options)
             .Must(options => options is null || options.Count <= TechnicalCollectionCap)
             .WithMessage(_ => FormCatalogInputRules.TooMany);
@@ -107,8 +103,7 @@ internal static class FormDraftInputRules
     private static void Option(InlineValidator<FormChoiceInput> option)
     {
         option.RuleFor(input => input.Label)
-            .Must(label => label is null || label.Length <= FormsTextLimits.ChoiceLabel)
-            .WithMessage(_ => QuestionInvalid);
+            .MaximumLength(FormsTextLimits.ChoiceLabel).WithMessage(_ => QuestionInvalid);
     }
 
     private static void Presentation(InlineValidator<FormCatalogPresentationDetail> presentation)

@@ -114487,6 +114487,7 @@
             ]
           },
           "submitLabel": {
+            "maxLength": 80,
             "type": [
               "null",
               "string"
@@ -116735,6 +116736,7 @@
             "format": "uuid"
           },
           "label": {
+            "maxLength": 200,
             "type": [
               "null",
               "string"
@@ -117465,12 +117467,14 @@
             ]
           },
           "label": {
+            "maxLength": 200,
             "type": [
               "null",
               "string"
             ]
           },
           "help": {
+            "maxLength": 500,
             "type": [
               "null",
               "string"
@@ -126278,6 +126282,7 @@
             ]
           },
           "submitLabel": {
+            "maxLength": 80,
             "type": [
               "null",
               "string"
