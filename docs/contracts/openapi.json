@@ -114712,7 +114712,7 @@
             ]
           },
           "visibleKeys": {
-            "maxItems": 500,
+            "maxItems": 16384,
             "type": [
               "null",
               "array"

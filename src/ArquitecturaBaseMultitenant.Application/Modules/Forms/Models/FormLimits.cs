@@ -32,8 +32,12 @@ public static class FormLimits
     public const int MaxFacetDimensions = 100;
     /// <summary>Opciones devueltas por dimensión en la vista inicial de facetas de respuestas (E15).</summary>
     public const int MaxFacetPreviewOptions = 20;
-    /// <summary>Claves de columnas visibles enviadas al exportar respuestas a Excel (E15).</summary>
-    public const int MaxVisibleColumnKeys = 500;
+    /// <summary>
+    /// Claves de columnas visibles enviadas al exportar respuestas a Excel (E15): las columnas de una hoja de Excel (XFD). La planilla
+    /// no tiene tope de columnas (cada pregunta de catálogo suma una por campo sellado, y las retiradas quedan), así que el tope es el
+    /// del archivo y no uno de la pantalla.
+    /// </summary>
+    public const int MaxVisibleColumnKeys = 16_384;
     /// <summary>Respuestas máximas que se pueden exportar en un archivo Excel (E15).</summary>
     public const int MaxExportRecords = 10_000;
     /// <summary>Períodos máximos del eje temporal del tablero de respuestas (E15).</summary>

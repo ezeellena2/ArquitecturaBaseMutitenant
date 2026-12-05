@@ -5,7 +5,8 @@ using FluentValidation;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Validation;
 
 /// <summary>
-/// Qué columnas lleva el Excel de las respuestas (E15, B8): un valor conocido y, con <c>Visible</c>, hasta 500 claves de «Columnas».
+/// Qué columnas lleva el Excel de las respuestas (E15, B8): un valor conocido y, con <c>Visible</c>, hasta
+/// <see cref="FormLimits.MaxVisibleColumnKeys"/> claves de «Columnas», las que entran en una hoja.
 /// Los filtros y el orden se validan aparte, con el validador de la planilla, así sus errores tienen las mismas claves.
 /// </summary>
 internal sealed class ExportFormRecordsRequestValidator : AbstractValidator<ExportFormRecordsRequest>
