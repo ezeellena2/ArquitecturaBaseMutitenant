@@ -70,7 +70,11 @@ public sealed class RecorridoWhatsAppFormsTests(ApiFactory factory)
             var unrelatedOutboxId = await EnqueueUnrelatedWhatsAppAsync(app.Services, unrelatedPhone);
 
             var bridge = new WhatsAppFileBridge(app.Services, readyFile, isolated: true);
-            var scenario = new WhatsAppBrowserRequest("begin", "e14-walkthrough", customerPhone);
+            // El escenario más largo que acepta un número de organización (40): su cuenta de Meta entra igual en el tope (32) y la
+            // publicación sale; con «walkthrough-e14-1440» la cuenta pasaba el tope y la publicación quedaba en «Preparing».
+            const string walkthrough = "e14-walkthrough-";
+            var scenario = new WhatsAppBrowserRequest("begin",
+                walkthrough + new string('w', WhatsAppBrowserRequest.MaxOrganizationScenario - walkthrough.Length), customerPhone);
             Assert.True((await CommandAsync(bridge, readyFile, anonymous, scenario)).GetProperty("ok").GetBoolean());
 
             var otherScenario = new WhatsAppBrowserRequest("begin", "e14-other", unrelatedPhone);

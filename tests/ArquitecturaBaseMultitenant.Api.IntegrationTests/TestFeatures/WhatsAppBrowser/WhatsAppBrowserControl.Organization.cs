@@ -28,14 +28,19 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsApp
 public sealed partial class WhatsAppBrowserControl
 {
     public const string OrganizationNumberPrefix = "browser-fixture-org-";
-    /// <summary>
-    /// La cuenta de Meta de cada escenario, como su número: una cuenta tiene una sola dueña, así que dos escenarios con
-    /// organizaciones distintas no pueden compartirla. Con el escenario más largo (40) no pasa del tope de la columna (60).
-    /// </summary>
-    public const string OrganizationWabaPrefix = "browser-waba-";
+    private const string OrganizationWabaPrefix = "browser-waba-";
     public const string OrganizationDisplayNumber = "+5491134567700";
     private const string OrganizationToken = "browser-fixture-org-token";
     private readonly Dictionary<string, OrganizationNumber> _organizationNumbers = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// La cuenta de Meta de un escenario, como su número: una cuenta tiene una sola dueña, así que dos escenarios con
+    /// organizaciones distintas no pueden compartirla. Entra en el tope de Meta (<see cref="WhatsAppTextLimits.MetaIdentifier"/>,
+    /// el que exige el alta) con cualquier escenario, porque los formularios publicados y las plantillas guardan la cuenta con ese
+    /// tope: con el prefijo y «walkthrough-e14-1440» (33) la publicación de un formulario quedaba en «Preparing».
+    /// </summary>
+    public static string OrganizationWabaId(string scenario) => OrganizationWabaPrefix
+        + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(scenario)))[..(WhatsAppTextLimits.MetaIdentifier - OrganizationWabaPrefix.Length)];
 
     private async Task<object> OrganizationAsync(WhatsAppBrowserRequest request, ScenarioCursor scenario, HttpClient client,
         DateTime nowUtc, CancellationToken ct)
@@ -63,7 +68,7 @@ public sealed partial class WhatsAppBrowserControl
         if (_organizationNumbers.TryGetValue(request.Scenario, out var known))
             return known.TenantId == tenantId ? known.ChannelId : throw new InvalidOperationException("Fixture scenario owns another organization.");
         var phoneNumberId = OrganizationNumberPrefix + request.Scenario;
-        var wabaId = OrganizationWabaPrefix + request.Scenario;
+        var wabaId = OrganizationWabaId(request.Scenario);
         await using var scope = _services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var tenant = await services.GetRequiredService<ApplicationDbContext>().Tenants.AsNoTracking()

@@ -73,7 +73,7 @@ internal sealed partial class FormsCommand(FormsItemCapture capture, HttpClient 
         var payload = JsonSerializer.Serialize(new
         {
             @object = "whatsapp_business_account",
-            entry = new[] { new { id = WhatsAppBrowserControl.OrganizationWabaPrefix + scenario, changes = new[] { new { field = "messages", value } } } },
+            entry = new[] { new { id = WhatsAppBrowserControl.OrganizationWabaId(scenario), changes = new[] { new { field = "messages", value } } } },
         });
         using var webhook = new HttpRequestMessage(HttpMethod.Post, new Uri("/webhooks/whatsapp", UriKind.Relative))
         {
