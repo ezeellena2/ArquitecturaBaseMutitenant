@@ -89,13 +89,14 @@ internal sealed partial class FormPublicationWorker(
         using var leaseLost = new CancellationTokenSource();
         using var channelCall = CancellationTokenSource.CreateLinkedTokenSource(ct, leaseLost.Token);
         using var stopHeartbeat = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        Task heartbeat;
+        Task<DateTime> heartbeat;
         using (ExecutionContext.SuppressFlow())
         {
-            heartbeat = Task.Run(() => KeepLeaseAsync(revalidated.Value, execution, leaseLost, stopHeartbeat.Token), CancellationToken.None);
+            heartbeat = Task.Run(() => KeepLeaseAsync(revalidated.Value, execution, leaseLost, stopHeartbeat.Token, ct), CancellationToken.None);
         }
 
         StructuredPublicationResult outcome;
+        DateTime leaseExpiresAtUtc;
         try
         {
             outcome = execution.IsCheckOnly
@@ -110,7 +111,7 @@ internal sealed partial class FormPublicationWorker(
         finally
         {
             await stopHeartbeat.CancelAsync();
-            await heartbeat;
+            leaseExpiresAtUtc = await heartbeat;
         }
 
         // Sin el lease, la publicación ya es de otra copia: la cierra ella, que solo verifica y nunca repite un POST.
@@ -120,20 +121,26 @@ internal sealed partial class FormPublicationWorker(
             return;
         }
 
+        // El cierre lleva el último vencimiento renovado: si el lease venció igual y otra copia la retomó, no pisa lo de ella.
         using var finalization = new CancellationTokenSource(FinalizationTimeout, Clock);
-        var completed = await service.CompleteAsync(execution.PublicationId, outcome, finalization.Token);
+        var completed = await service.CompleteAsync(execution.PublicationId, leaseExpiresAtUtc, outcome, finalization.Token);
         if (completed.IsFailure)
         {
             LogCompleteFailed(Logger, execution.PublicationId, completed.Error.Code);
+        }
+        else if (!completed.Value)
+        {
+            LogLeaseLost(Logger, execution.PublicationId);
         }
     }
 
     /// <summary>
     /// Renueva el lease cada tercio de su plazo mientras el canal trabaja. Si otra copia la retomó, o el plazo venció sin poder
-    /// renovarlo, corta la llamada al canal con <paramref name="leaseLost"/>.
+    /// renovarlo, corta la llamada al canal con <paramref name="leaseLost"/>. Devuelve el último vencimiento renovado, el testigo del
+    /// cierre: <paramref name="stop"/> corta solo la espera, así una renovación en curso termina y su vencimiento no se pierde.
     /// </summary>
-    private async Task KeepLeaseAsync(ExecutionActor actor, FormPublicationExecution execution, CancellationTokenSource leaseLost,
-        CancellationToken ct)
+    private async Task<DateTime> KeepLeaseAsync(ExecutionActor actor, FormPublicationExecution execution, CancellationTokenSource leaseLost,
+        CancellationToken stop, CancellationToken ct)
     {
         var leaseExpiresAtUtc = execution.LeaseExpiresAtUtc;
         var interval = options.Value.PublicationLeaseDuration / 3;
@@ -141,7 +148,7 @@ internal sealed partial class FormPublicationWorker(
         {
             while (true)
             {
-                await Task.Delay(interval, Clock, ct);
+                await Task.Delay(interval, Clock, stop);
                 DateTime? renewed = null;
                 var answered = false;
                 try
@@ -167,12 +174,13 @@ internal sealed partial class FormPublicationWorker(
                 if (answered || Clock.GetUtcNow().UtcDateTime >= leaseExpiresAtUtc)
                 {
                     await leaseLost.CancelAsync();
-                    return;
+                    return leaseExpiresAtUtc;
                 }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
+            return leaseExpiresAtUtc;
         }
     }
 

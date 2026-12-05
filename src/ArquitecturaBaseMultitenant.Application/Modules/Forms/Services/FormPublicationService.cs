@@ -137,7 +137,7 @@ internal sealed partial class FormPublicationService(
             // Fuera de toda UoW: solo consulta, nunca repite un POST (§6.4).
             var channelOutcome = await channel.GetPublicationAsync(publicationId, cancellationToken);
             var applied = await unitOfWork.ExecuteInTransactionAsync(
-                ct => ApplyChannelOutcomeCoreAsync(publicationId, channelOutcome, ct),
+                ct => ApplyChannelOutcomeCoreAsync(publicationId, claimLeaseExpiresAtUtc: null, channelOutcome, ct),
                 CommitPolicy.OnSuccess,
                 cancellationToken);
             if (applied.IsFailure) return applied.Error;
@@ -209,12 +209,13 @@ internal sealed partial class FormPublicationService(
                 CommitPolicy.OnSuccess,
                 cancellationToken));
 
-    public Task<Result> CompleteAsync(Guid publicationId, StructuredPublicationResult outcome, CancellationToken cancellationToken)
+    public Task<Result<bool>> CompleteAsync(Guid publicationId, DateTime leaseExpiresAtUtc, StructuredPublicationResult outcome,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(outcome);
-        return OperationLog.RunAsync(logger, clock, "CompleteFormPublication", () =>
-            unitOfWork.ExecuteInTransactionAsync(ct => ApplyChannelOutcomeCoreAsync(publicationId, outcome, ct), CommitPolicy.OnSuccess,
-                cancellationToken));
+        return OperationLog.RunAsync<bool>(logger, clock, "CompleteFormPublication", () =>
+            unitOfWork.ExecuteInTransactionAsync(ct => ApplyChannelOutcomeCoreAsync(publicationId, leaseExpiresAtUtc, outcome, ct),
+                CommitPolicy.OnSuccess, cancellationToken));
     }
 
     public Task<Result> RecoverAsync(Guid publicationId, CancellationToken cancellationToken) =>
@@ -317,7 +318,12 @@ internal sealed partial class FormPublicationService(
             new FormPublicationExecution(publication.Id, IsCheckOnly: true, Version: null, work.LeaseExpiresAtUtc!.Value));
     }
 
-    private async Task<Result> ApplyChannelOutcomeCoreAsync(Guid publicationId, StructuredPublicationResult outcome, CancellationToken ct)
+    /// <summary>
+    /// Aplica lo que respondió el canal. Desde el worker trae su reclamo (<paramref name="claimLeaseExpiresAtUtc"/>) y, si otra copia
+    /// la retomó mientras tanto, devuelve <c>false</c> sin tocar nada; «Consultar» de una persona no reclama y pasa <c>null</c>.
+    /// </summary>
+    private async Task<Result<bool>> ApplyChannelOutcomeCoreAsync(Guid publicationId, DateTime? claimLeaseExpiresAtUtc,
+        StructuredPublicationResult outcome, CancellationToken ct)
     {
         var formId = await repository.FindFormIdByPublicationIdAsync(publicationId, ct);
         if (formId is null) return FormPublicationErrors.NotFound;
@@ -332,8 +338,12 @@ internal sealed partial class FormPublicationService(
         {
             if (publication.State == FormPublicationState.Published) work?.Complete();
             else work?.Fail();
-            return Result.Success();
+            return true;
         }
+
+        // Con la fila del trabajo bloqueada: si el lease venció y otra copia la retomó, el resultado atrasado de esta no pisa el de
+        // aquella (por ejemplo, dejar Failed un Flow que la otra publicó). La que la tiene ahora la cierra.
+        if (claimLeaseExpiresAtUtc is { } claimed && work?.IsHeldBy(claimed) != true) return false;
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         publication.SetFlowName(outcome.FlowName);
@@ -343,46 +353,46 @@ internal sealed partial class FormPublicationService(
             case StructuredPublicationState.Published:
                 {
                     var activated = publication.PublishAndActivate(state, nowUtc);
-                    if (activated.IsFailure) return activated;
+                    if (activated.IsFailure) return activated.Error;
                     work?.Complete();
                     LogPublicationPublished(logger, publication.DefinitionId, publication.Id);
-                    return Result.Success();
+                    return true;
                 }
 
             case StructuredPublicationState.Pending:
                 {
-                    if (publication.State == FormPublicationState.NeedsReview) return Result.Success();
+                    if (publication.State == FormPublicationState.NeedsReview) return true;
                     var pending = publication.MarkPublishing();
-                    if (pending.IsFailure) return pending;
+                    if (pending.IsFailure) return pending.Error;
                     work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
-                    return Result.Success();
+                    return true;
                 }
 
             case StructuredPublicationState.Uncertain when outcome.RequiresReview:
                 {
                     var review = publication.RequireReview(outcome.ErrorCode);
-                    if (review.IsFailure) return review;
+                    if (review.IsFailure) return review.Error;
                     work?.Complete();
-                    return Result.Success();
+                    return true;
                 }
 
             case StructuredPublicationState.Uncertain:
                 {
-                    if (publication.State == FormPublicationState.NeedsReview) return Result.Success();
+                    if (publication.State == FormPublicationState.NeedsReview) return true;
                     var unconfirmed = publication.MarkUnconfirmed(outcome.ErrorCode);
-                    if (unconfirmed.IsFailure) return unconfirmed;
+                    if (unconfirmed.IsFailure) return unconfirmed.Error;
                     work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
-                    return Result.Success();
+                    return true;
                 }
 
             default:
                 {
                     var issuesJson = FormDetailBuilder.SerializeIssues(outcome.Issues);
                     var failed = publication.Fail(outcome.ErrorCode, issuesJson, nowUtc);
-                    if (failed.IsFailure) return failed;
+                    if (failed.IsFailure) return failed.Error;
                     work?.Fail();
                     LogPublicationFailed(logger, publication.DefinitionId, publication.Id, outcome.ErrorCode ?? "none");
-                    return Result.Success();
+                    return true;
                 }
         }
     }

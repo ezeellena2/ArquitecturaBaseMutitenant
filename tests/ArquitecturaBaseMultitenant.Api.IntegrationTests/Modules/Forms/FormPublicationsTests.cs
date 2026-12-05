@@ -4,15 +4,19 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -810,6 +814,78 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         {
             foreach (var response in resolutions) response.Dispose();
         }
+    }
+
+    [Fact]
+    public async Task A_copy_that_lost_the_lease_cannot_overwrite_the_outcome_of_the_copy_that_reclaimed_it()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(8);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Lease perdido");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Recepción de mercadería");
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        Guid publicationId;
+        using (var accepted = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        }
+
+        // 1. La primera copia la reclama y, mientras Meta responde, su lease vence sin que lo note: la segunda copia la retoma.
+        var actor = await PublicationActorAsync(tenantId, publicationId);
+        var first = await AsWorkerCopyAsync(host.Services, actor, service => service.ClaimAsync(publicationId, Ct));
+        Assert.NotNull(first);
+        clock.Advance(first.LeaseExpiresAtUtc - clock.GetUtcNow().UtcDateTime + TimeSpan.FromSeconds(1));
+        var second = await AsWorkerCopyAsync(host.Services, actor, service => service.ClaimAsync(publicationId, Ct));
+        Assert.NotNull(second);
+        Assert.True(second.LeaseExpiresAtUtc > first.LeaseExpiresAtUtc);
+
+        // 2. El resultado atrasado de la primera no pisa nada: la publicación sigue abierta y el trabajo, de la segunda.
+        var stale = await AsWorkerCopyAsync(host.Services, actor, service => service.CompleteAsync(publicationId, first.LeaseExpiresAtUtc,
+            new StructuredPublicationResult(StructuredPublicationState.Failed, false, "Recepción de mercadería · v1 · 00000000",
+                "WhatsApp.Flow.Rejected", []), Ct));
+        Assert.False(stale);
+        var open = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Preparing", open.GetProperty("state").GetString());
+        Assert.Equal(second.LeaseExpiresAtUtc, await LeaseExpiresAtAsync(tenantId, publicationId));
+
+        // 3. El de la segunda, que tiene el reclamo, se aplica: queda publicada con la versión activa.
+        var current = await AsWorkerCopyAsync(host.Services, actor, service => service.CompleteAsync(publicationId, second.LeaseExpiresAtUtc,
+            new StructuredPublicationResult(StructuredPublicationState.Published, false, "Recepción de mercadería · v1 · 00000000", null, []),
+            Ct));
+        Assert.True(current);
+        var published = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Published", published.GetProperty("state").GetString());
+        var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+    }
+
+    /// <summary>El actor con el que el worker entra a la publicación, armado desde su fila de trabajo como lo hace el descubrimiento.</summary>
+    private async Task<ExecutionActor> PublicationActorAsync(Guid tenantId, Guid publicationId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var work = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<FormPublicationWork>().AsNoTracking()
+            .SingleAsync(row => row.Id == publicationId, Ct);
+        return new ExecutionActor(work.ActorUserId, Access.Business, work.TenantId, work.Culture, work.TimeZoneId)
+        {
+            TenantKind = TenantKind.Business,
+        };
+    }
+
+    /// <summary>Una copia del worker: su propio scope, con el actor revalidado y adentro, como en cada vuelta.</summary>
+    private static async Task<T> AsWorkerCopyAsync<T>(IServiceProvider services, ExecutionActor actor,
+        Func<IFormPublicationService, Task<Result<T>>> call)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var revalidated = await scope.ServiceProvider.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
+        Assert.True(revalidated.IsSuccess);
+        using var entered = scope.ServiceProvider.GetRequiredService<IExecutionActorScope>().Enter(revalidated.Value);
+        var result = await call(scope.ServiceProvider.GetRequiredService<IFormPublicationService>());
+        Assert.True(result.IsSuccess);
+        return result.Value;
     }
 
     private async Task<DateTime> LeaseExpiresAtAsync(Guid tenantId, Guid publicationId)
