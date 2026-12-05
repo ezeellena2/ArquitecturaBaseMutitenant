@@ -169,9 +169,14 @@ internal sealed class RoleService(IRoleReader roles, IRoleRepository repository,
     {
         var role = await repository.GetByIdAsync(request.RoleId, request.Version!.Value, cancellationToken);
         if (role is null) return RoleErrors.NotFound;
-        if (!role.IsSystemRole && role.ChangesScope(request.Scope!.Value, request.CompanyId)
-            && await roles.CountUsersAsync(role.Id, cancellationToken) is var userCount and > 0)
-            return RoleErrors.ScopeChangeHasUsers(userCount);
+        if (!role.IsSystemRole && role.ChangesScope(request.Scope!.Value, request.CompanyId))
+        {
+            // KAN-300: con la fila del rol tomada, una asignación en curso se cuenta y una nueva espera y lee el alcance
+            // nuevo. Solo al cambiar el alcance: sin personas, el aviso de abajo no toma locks de nadie después de este.
+            await repository.LockForScopeChangeAsync(role.Id, cancellationToken);
+            if (await roles.CountUsersAsync(role.Id, cancellationToken) is var userCount and > 0)
+                return RoleErrors.ScopeChangeHasUsers(userCount);
+        }
         var permissions = WithIncluded(request.Permissions!);
         // Un rol de sistema no cambia: lo responde Update, sin pedir sus permisos.
         if (!role.IsSystemRole

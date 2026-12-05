@@ -178,6 +178,8 @@ public sealed class RoleServiceWriteTests
         public Task<Role?> GetByIdAsync(Guid roleId, uint expectedVersion, CancellationToken cancellationToken) =>
             Task.FromResult<Role?>(roleId == role.Id ? role : null);
         public Task<Role?> GetByNameAsync(string name, CancellationToken cancellationToken) => Task.FromResult<Role?>(null);
+        public Task LockForScopeChangeAsync(Guid roleId, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task LockForAssignmentAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken) => Task.CompletedTask;
         public void Add(Role item) => Added = item;
         public void MarkUpdated(Role item) { }
         public void Remove(Role item) => WasRemoved = true;

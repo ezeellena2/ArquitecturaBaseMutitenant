@@ -369,6 +369,8 @@ public sealed class CompanyServiceTests
         public Role? Role { get; init; } = SystemRoles.CreateCompanyAdmin();
         public Task<Role?> GetByIdAsync(Guid roleId, uint expectedVersion, CancellationToken cancellationToken) => Task.FromResult<Role?>(null);
         public Task<Role?> GetByNameAsync(string name, CancellationToken cancellationToken) => Task.FromResult(Role);
+        public Task LockForScopeChangeAsync(Guid roleId, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task LockForAssignmentAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken) => Task.CompletedTask;
         public void Add(Role role) { }
         public void MarkUpdated(Role role) { }
         public void Remove(Role role) { }

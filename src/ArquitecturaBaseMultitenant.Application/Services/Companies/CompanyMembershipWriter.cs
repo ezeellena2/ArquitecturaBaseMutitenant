@@ -27,7 +27,7 @@ internal sealed class CompanyMembershipWriter(
         await memberGuard.LockByMemberIdAsync(request.MemberId!.Value, ct);
         var active = await LockActiveCompanyAsync(request.CompanyId, ct);
         if (active.IsFailure) return active;
-        var checkedRoles = await roleGuard.CheckAsync(request.RoleIds!, request.CompanyId, ct);
+        var checkedRoles = await roleGuard.LockAndCheckAsync(request.RoleIds!, request.CompanyId, ct);
         if (checkedRoles.IsFailure) return checkedRoles.Error;
         var member = await memberGuard.GetByIdAsync(request.MemberId!.Value, ct);
         if (member is null) return CompanyMembershipErrors.NotFound;
@@ -51,7 +51,7 @@ internal sealed class CompanyMembershipWriter(
         await memberGuard.LockByMemberIdAsync(request.MemberId, ct);
         var active = await LockActiveCompanyAsync(request.CompanyId, ct);
         if (active.IsFailure) return active.Error;
-        var checkedRoles = await roleGuard.CheckAsync(request.RoleIds!, request.CompanyId, ct);
+        var checkedRoles = await roleGuard.LockAndCheckAsync(request.RoleIds!, request.CompanyId, ct);
         if (checkedRoles.IsFailure) return checkedRoles.Error;
         var desiredIds = checkedRoles.Value.Select(role => role.Id).ToHashSet();
         var membership = await memberships.GetByIdAsync(request.CompanyId, request.MemberId,
