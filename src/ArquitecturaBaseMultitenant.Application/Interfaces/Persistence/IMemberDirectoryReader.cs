@@ -31,4 +31,10 @@ public interface IMemberDirectoryReader
 
     /// <summary>Las de esos ids que existen en la organización; un id que ya no existe no viene.</summary>
     Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>
+    /// Las cuentas de quienes son o fueron miembros de la organización (también los que se fueron) cuyo nombre contiene el texto,
+    /// por nombre y hasta el tope, con el id de la cuenta (E15, B5). Una cuenta cuya baja empezó no entra. Lee con el timeout corto.
+    /// </summary>
+    Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, int limit, CancellationToken ct);
 }

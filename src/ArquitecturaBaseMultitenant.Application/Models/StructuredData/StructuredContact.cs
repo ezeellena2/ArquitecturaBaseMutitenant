@@ -12,5 +12,11 @@ public sealed record StructuredContact(Guid Id, string Name, IReadOnlyList<strin
 /// </summary>
 public sealed record StructuredContactPage(IReadOnlyList<StructuredContact> Contacts, int Total, bool ExceedsLimit);
 
+/// <summary>Un contacto con nombre de la organización, solo su id y su nombre, para nombrar o buscar a quien cargó algo (E15, B5).</summary>
+public sealed record StructuredContactName(Guid Id, string Name)
+{
+    public override string ToString() => nameof(StructuredContactName);
+}
+
 /// <summary>Una etiqueta que usan los contactos de la organización, con cuántos la tienen.</summary>
 public sealed record StructuredContactTag(string Name, int Contacts);

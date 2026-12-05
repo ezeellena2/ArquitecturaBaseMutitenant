@@ -471,6 +471,7 @@ public sealed class FormOfferBuilderTests
         public Task<PagedResult<MemberDirectorySampleRow>> ListSamplesAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<PagedResult<MemberDirectoryNameRow>> ListRolesAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<PagedResult<MemberDirectoryNameRow>> ListCompaniesAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, int limit, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class FakeContactSource(OfferTestHarness harness) : IStructuredContactSource
@@ -490,6 +491,8 @@ public sealed class FormOfferBuilderTests
         public Task<StructuredContact?> FindAsync(Guid contactId, CancellationToken ct) => throw new NotSupportedException();
         public Task<PagedResult<StructuredContact>> ListPageAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, string>> ListNamesByIdAsync(IReadOnlyCollection<Guid> contactIds, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, int limit, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class NoPermissions : IPermissionService
