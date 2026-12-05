@@ -58,7 +58,7 @@ internal sealed partial class FormRecordReader
             [.. all.Where(row => IdentifierNormalizer.FoldDiacritics(row.Label).Contains(wanted, StringComparison.Ordinal))], page);
     }
 
-    public async Task<IReadOnlyList<FormRecordFacetCountRow>> CountByValueAsync(FormRecordQuery query,
+    public async Task<IReadOnlyList<FormRecordFacetCountRow>> ListValueCountsAsync(FormRecordQuery query,
         FormRecordFacetDimension dimension, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
