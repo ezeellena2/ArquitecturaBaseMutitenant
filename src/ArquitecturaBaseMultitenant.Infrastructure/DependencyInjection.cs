@@ -123,7 +123,7 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Registra con <c>TryAdd</c> las versiones apagadas de los puertos neutrales de datos estructurados (E12 y E14, §7); cada módulo
+    /// Registra con <c>TryAdd</c> las versiones apagadas de los puertos neutrales de datos estructurados (E12, E14 y E15, §7); cada módulo
     /// opcional reemplaza después los suyos.
     /// </summary>
     public static IServiceCollection AddStructuredData(this IServiceCollection services)
@@ -140,6 +140,8 @@ public static class DependencyInjection
             StructuredData.DisabledStructuredRecordSink>();
         services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource,
             StructuredData.DisabledStructuredRecordSource>();
+        services.TryAddScoped<Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,
+            StructuredData.DisabledStructuredRecordOriginSource>();
 
         return services;
     }

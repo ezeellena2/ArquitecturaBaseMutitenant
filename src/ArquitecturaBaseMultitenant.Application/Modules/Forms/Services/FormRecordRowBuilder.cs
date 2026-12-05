@@ -22,23 +22,47 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
         var rows = page.Page.Items;
         if (rows.Count == 0) return page.Page.WithItems<FormRecordRowResponse>([]);
 
+        var people = await PeopleAsync(rows, null, ct);
+        var valuesByRecord = page.Values.ToLookup(value => value.RecordId);
+        return page.Page.Map(row => Row(schema, row, people, valuesByRecord[row.Id]));
+    }
+
+    /// <summary>
+    /// La fila de una sola respuesta (su detalle, B7) y los nombres leídos para armarla: con <paramref name="account"/>, el de esa
+    /// cuenta también (quien la mandó por WhatsApp), en el mismo pedido que el de quien cargó.
+    /// </summary>
+    public async Task<(FormRecordRowResponse Row, FormRecordRespondentNames Names)> BuildOneAsync(FormRecordSchema schema,
+        FormRecordPageRow row, IEnumerable<FormRecordValueRow> values, Guid? account, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(values);
+        var people = await PeopleAsync([row], account, ct);
+        return (Row(schema, row, people, values), people.Names);
+    }
+
+    // Los nombres de quienes cargaron (y de una cuenta más) y los de sus empresas: un pedido de cada uno, y ninguno sin ids.
+    private async Task<FormRecordPeople> PeopleAsync(IReadOnlyCollection<FormRecordPageRow> rows, Guid? account, CancellationToken ct)
+    {
         var companyIds = rows.SelectMany(row => row.CompanyIds).Distinct().ToArray();
-        var names = await respondents.FindNamesAsync(rows.Select(row => (row.RespondentKind, row.RespondentId)), ct);
+        var named = rows.Select(row => (row.RespondentKind, row.RespondentId));
+        var names = await respondents.FindNamesAsync(account is null ? named : named.Append((FormRespondentKind.Member, account)), ct);
         var companies = companyIds.Length == 0
             ? new Dictionary<Guid, string>()
             : (await members.ListCompaniesByIdAsync(companyIds, ct)).ToDictionary(company => company.Id, company => company.Name);
-        var valuesByRecord = page.Values.ToLookup(value => value.RecordId);
-
-        return page.Page.Map(row => new FormRecordRowResponse(
-            row.Id,
-            FormRecord.FormatDisplayNumber(schema.Response.Prefix, row.Number),
-            schema.VersionsById[row.VersionId].Number,
-            row.SubmittedAtUtc,
-            row.Channel,
-            names.Respondent(row.RespondentKind, row.RespondentId),
-            [.. row.CompanyIds.Where(companies.ContainsKey).Select(id => new FormRecordCompanyResponse(id, companies[id]))],
-            BuildValues(schema, row.VersionId, valuesByRecord[row.Id])));
+        return new FormRecordPeople(names, companies);
     }
+
+    private static FormRecordRowResponse Row(FormRecordSchema schema, FormRecordPageRow row, FormRecordPeople people,
+        IEnumerable<FormRecordValueRow> values) => new(
+        row.Id,
+        FormRecord.FormatDisplayNumber(schema.Response.Prefix, row.Number),
+        schema.VersionsById[row.VersionId].Number,
+        row.SubmittedAtUtc,
+        row.Channel,
+        people.Names.Respondent(row.RespondentKind, row.RespondentId),
+        [.. row.CompanyIds.Where(people.Companies.ContainsKey).Select(id => new FormRecordCompanyResponse(id, people.Companies[id]))],
+        BuildValues(schema, row.VersionId, values));
 
     /// <summary>
     /// Los valores de una respuesta en la forma de su versión: cada pregunta de esa versión con su valor, o <c>null</c> si quedó sin
@@ -88,4 +112,6 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
             field.Type,
             field.Value,
             field.Type == FormCatalogFieldType.Catalog && field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString() : null))]);
+
+    private sealed record FormRecordPeople(FormRecordRespondentNames Names, IReadOnlyDictionary<Guid, string> Companies);
 }

@@ -4,8 +4,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 
 /// <summary>
-/// Lecturas de las respuestas de un formulario de la organización activa (E15): el esquema del pedido y la planilla (B4), y los conteos
-/// de «Filtros» (B6), donde cada dimensión ignora solo su propio filtro.
+/// Lecturas de las respuestas de un formulario de la organización activa (E15): el esquema del pedido y la planilla (B4), los conteos
+/// de «Filtros» (B6), donde cada dimensión ignora solo su propio filtro, y el detalle y la navegación (B7).
 /// </summary>
 public interface IFormRecordReader
 {
@@ -17,6 +17,18 @@ public interface IFormRecordReader
 
     /// <summary>Una página de la planilla con los filtros y el orden de <paramref name="query"/>, y los valores de sus filas.</summary>
     Task<FormRecordPageResponse> SearchAsync(FormRecordQuery query, PagedRequest page, CancellationToken ct);
+
+    /// <summary>
+    /// Una respuesta del formulario en las versiones fijas de <paramref name="query"/>, con los títulos de su versión y sus valores;
+    /// <c>null</c> si no existe en la organización activa, es de otro formulario o de una versión fuera del pedido.
+    /// </summary>
+    Task<FormRecordDetailRow?> FindAsync(FormRecordQuery query, Guid recordId, CancellationToken ct);
+
+    /// <summary>
+    /// La anterior, la siguiente, la posición y el total de una respuesta con los filtros y el orden de <paramref name="query"/>, los
+    /// de la planilla; <c>null</c> si los filtros la dejan afuera o no existe.
+    /// </summary>
+    Task<FormRecordNavigationResponse?> FindNavigationAsync(FormRecordQuery query, Guid recordId, CancellationToken ct);
 
     /// <summary>Cuántas respuestas cumplen todos los filtros de <paramref name="query"/>.</summary>
     Task<int> CountAsync(FormRecordQuery query, CancellationToken ct);

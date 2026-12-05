@@ -1,0 +1,63 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+/// <summary>
+/// Arma el detalle de una respuesta (E15, B7, 266 y 267): la fila de la planilla y la forma de la versión con que se cargó, no la de
+/// la activa (su nombre, sus preguntas en orden, cada una de catálogo con los datos de sus subcolumnas, y sus títulos). Si llegó por un
+/// formulario mandado desde una conversación, suma quién lo mandó, con su nombre leído en el mismo pedido que el de quien cargó, y
+/// cuándo; la conversación y su bandeja, solo si el módulo dice que quien mira puede atenderla (<see cref="IStructuredRecordOriginSource"/>).
+/// Forms no sabe de WhatsApp: sin el módulo no hay origen.
+/// </summary>
+internal sealed class FormRecordDetailBuilder(FormRecordRowBuilder rows, IStructuredRecordOriginSource origins)
+{
+    // Los nombres de conversationInbox, los mismos de ?inbox= en la bandeja de WhatsApp.
+    private const string Customers = "customers";
+    private const string Internal = "internal";
+
+    public async Task<FormRecordDetailResponse> BuildAsync(FormRecordSchema schema, FormRecordDetailRow detail, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(detail);
+        var origin = await origins.FindAsync(detail.SourceKey, ct);
+        var (row, names) = await rows.BuildOneAsync(schema, detail.Record, detail.Values, origin?.SentByUserId, ct);
+        var version = schema.VersionsById[detail.Record.VersionId];
+        return new FormRecordDetailResponse(
+            row.Id,
+            row.DisplayNumber,
+            row.VersionNumber,
+            row.SubmittedAtUtc,
+            row.Channel,
+            row.Respondent,
+            row.Companies,
+            version.Name,
+            [.. version.Questions.Select(question => ToQuestion(schema, question))],
+            FormDraftEditor.ToTitleResponses(FormDraft.TitlesFromJson(detail.TitlesJson)),
+            row.Values,
+            origin is null ? null : new FormRecordSentByResponse(Name(names, origin.SentByUserId), origin.SentAtUtc),
+            origin?.ConversationId,
+            origin?.ConversationInbox switch
+            {
+                StructuredConversationInbox.Customers => Customers,
+                StructuredConversationInbox.Internal => Internal,
+                _ => null,
+            });
+    }
+
+    private static string? Name(FormRecordRespondentNames names, Guid? userId) =>
+        userId is { } id ? names.Accounts.GetValueOrDefault(id) : null;
+
+    // Una pregunta de catálogo lleva los datos de sus subcolumnas de la planilla, en su orden; las demás, ninguno.
+    private static FormRecordVersionQuestionResponse ToQuestion(FormRecordSchema schema, FormDraftQuestion question) => new(
+        question.FieldId,
+        question.Type,
+        question.Label,
+        question.MaxLength,
+        FormRecordColumnsBuilder.DecimalsOf(question),
+        question.CatalogId is null || !schema.QuestionsById.TryGetValue(question.FieldId, out var unified)
+            ? null
+            : [.. unified.Subcolumns.Select(field => new FormRecordCatalogFieldResponse(field.CatalogFieldId, field.Key, field.Name))]);
+}

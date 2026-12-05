@@ -21,6 +21,8 @@ public static class QueryableExtensions
             [typeof(DbFunctions), typeof(ITuple), typeof(ITuple)])!;
     private static readonly ConstructorInfo CursorRowConstructor = typeof(ValueTuple<DateTime, Guid>)
         .GetConstructor([typeof(DateTime), typeof(Guid)])!;
+    private static readonly MethodInfo StringCompareMethod = typeof(string).GetMethod(nameof(string.Compare),
+        [typeof(string), typeof(string)])!;
     private static readonly ConcurrentDictionary<MemberKey, Delegate> MemberAccessors = new();
 
     /// <summary>
@@ -46,22 +48,114 @@ public static class QueryableExtensions
         ArgumentNullException.ThrowIfNull(defaultSort);
         ArgumentNullException.ThrowIfNull(tieBreaker);
 
-        var usual = new SortKey<T>(Field(sortableFields, defaultSort.Field), defaultSort.Descending);
-        // Pedir el campo del orden de siempre no lo repite: manda el sentido pedido.
-        SortKey<T>[] keys = sort is null || string.Equals(sort.Field, defaultSort.Field, StringComparison.OrdinalIgnoreCase)
-            ? [sort is null ? usual : usual with { Descending = sort.Descending }]
-            : [new SortKey<T>(Field(sortableFields, sort.Field), sort.Descending), usual];
         // PostgreSQL ya deja NULL al final en un ASC: ahí el «es nulo» solo hace falta en un DESC o en un campo con varias
         // claves, y repetiría la clave, que puede ser una subconsulta. En memoria (los tests) siempre va.
         var nullsLastWhenAscending = query.Provider is IAsyncQueryProvider;
         IOrderedQueryable<T>? ordered = null;
-        foreach (var key in keys)
+        foreach (var key in SortKeys(sort, sortableFields, defaultSort))
         {
             ordered = OrderBy(query, ordered, key, nullsLastWhenAscending);
         }
 
         return ordered!.ThenBy(tieBreaker);
     }
+
+    /// <summary>
+    /// «<c>a</c> va antes que <c>b</c>» en el orden de <see cref="ApplySort{T}"/> con los mismos argumentos (decisión 264), como una
+    /// expresión que EF traduce: ubica una fila en su lista (la anterior, la siguiente y cuántas van antes) con subconsultas, sin
+    /// funciones de ventana ni traer los ids. Compara clave por clave como el ORDER BY de PostgreSQL: lo vacío al final en los dos
+    /// sentidos, un enum por el orden en que se declaró, NULL al final en un ASC y al principio en un DESC, y con todo igual, el orden
+    /// de siempre y después <paramref name="tieBreaker"/>, ascendente.
+    /// </summary>
+    public static Expression<Func<T, T, bool>> SortPrecedes<T>(
+        SortDescriptor? sort,
+        IReadOnlyDictionary<string, Expression<Func<T, object?>>> sortableFields,
+        SortDescriptor defaultSort,
+        Expression<Func<T, object?>> tieBreaker)
+    {
+        ArgumentNullException.ThrowIfNull(sortableFields);
+        ArgumentNullException.ThrowIfNull(defaultSort);
+        ArgumentNullException.ThrowIfNull(tieBreaker);
+
+        var first = Expression.Parameter(typeof(T), "a");
+        var second = Expression.Parameter(typeof(T), "b");
+        var steps = new List<(LambdaExpression Value, bool Descending)>();
+        foreach (var key in SortKeys(sort, sortableFields, defaultSort))
+        {
+            var parameter = key.Key.Parameters[0];
+            var parts = Parts(key.Key.Body);
+            if (Empty(parts) is { } empty) steps.Add((Expression.Lambda(empty, parameter), false));
+            steps.AddRange(parts.Select(part => ((LambdaExpression)Expression.Lambda(Ordinal(part), parameter), key.Descending)));
+        }
+
+        steps.AddRange(Parts(tieBreaker.Body).Select(part => ((LambdaExpression)Expression.Lambda(part, tieBreaker.Parameters[0]), false)));
+
+        // a antes que b: antes en el primer paso, o igual en él y antes en lo que sigue.
+        Expression? precedes = null;
+        for (var index = steps.Count - 1; index >= 0; index--)
+        {
+            var (value, descending) = steps[index];
+            var left = Bind(value, first);
+            var right = Bind(value, second);
+            var before = Before(left, right, descending);
+            precedes = precedes is null ? before : Expression.OrElse(before, Expression.AndAlso(Expression.Equal(left, right), precedes));
+        }
+
+        return Expression.Lambda<Func<T, T, bool>>(precedes!, first, second);
+    }
+
+    // Las claves del orden: la pedida y la de siempre; pedir el campo del orden de siempre no lo repite: manda el sentido pedido.
+    private static SortKey<T>[] SortKeys<T>(SortDescriptor? sort,
+        IReadOnlyDictionary<string, Expression<Func<T, object?>>> sortableFields, SortDescriptor defaultSort)
+    {
+        var usual = new SortKey<T>(Field(sortableFields, defaultSort.Field), defaultSort.Descending);
+        return sort is null || string.Equals(sort.Field, defaultSort.Field, StringComparison.OrdinalIgnoreCase)
+            ? [sort is null ? usual : usual with { Descending = sort.Descending }]
+            : [new SortKey<T>(Field(sortableFields, sort.Field), sort.Descending), usual];
+    }
+
+    private static Expression Bind(LambdaExpression value, ParameterExpression row) =>
+        new ReplaceParameterVisitor(value.Parameters[0], row).Visit(value.Body)!;
+
+    // left va antes que right en ese paso. Un valor que puede faltar sigue al ORDER BY de PostgreSQL: NULL al final en un ASC y al
+    // principio en un DESC; el «es nulo» de la clave, que va antes, ya lo deja al final en los dos sentidos.
+    private static BinaryExpression Before(Expression left, Expression right, bool descending)
+    {
+        var (low, high) = descending ? (right, left) : (left, right);
+        if (!CanBeEmpty(left)) return Less(low, high);
+
+        var leftEmpty = Expression.Equal(left, Expression.Constant(null, left.Type));
+        var rightEmpty = Expression.Equal(right, Expression.Constant(null, right.Type));
+        var bothPresent = Expression.AndAlso(Expression.Not(leftEmpty), Expression.Not(rightEmpty));
+        var emptyFirst = descending
+            ? Expression.AndAlso(leftEmpty, Expression.Not(rightEmpty))
+            : Expression.AndAlso(Expression.Not(leftEmpty), rightEmpty);
+        return Expression.OrElse(emptyFirst, Expression.AndAlso(bothPresent, Less(Present(low), Present(high))));
+    }
+
+    private static Expression Present(Expression value) =>
+        Nullable.GetUnderlyingType(value.Type) is null ? value : Expression.Property(value, nameof(Nullable<int>.Value));
+
+    // low < high entre dos valores presentes: false va antes que true; un texto o un tipo sin el operador (un Guid), con su
+    // comparación, que EF traduce a «<».
+    private static BinaryExpression Less(Expression low, Expression high)
+    {
+        var type = low.Type;
+        if (type == typeof(bool)) return Expression.AndAlso(Expression.Not(low), high);
+        if (type.IsPrimitive || type.GetMethod("op_LessThan", BindingFlags.Public | BindingFlags.Static, [type, type]) is not null)
+            return Expression.LessThan(low, high);
+
+        var comparison = type == typeof(string)
+            ? Expression.Call(StringCompareMethod, low, high)
+            : Expression.Call(low, type.GetMethod(nameof(IComparable<int>.CompareTo), [type])
+                ?? throw new InvalidOperationException($"'{type}' cannot be compared to sort."), high);
+        return Expression.LessThan(comparison, Expression.Constant(0));
+    }
+
+    // Una clave está vacía si le falta alguna de sus partes; null si ninguna puede faltar.
+    private static Expression? Empty(Expression[] parts) => parts.Where(CanBeEmpty)
+        .Select(part => (Expression)Expression.Equal(part, Expression.Constant(null, part.Type)))
+        .Aggregate((Expression?)null, (all, next) => all is null ? next : Expression.OrElse(all, next));
 
     public static IQueryable<T> ApplySearch<T>(
         this IQueryable<T> query,
@@ -207,9 +301,7 @@ public static class QueryableExtensions
     {
         var parameter = key.Key.Parameters[0];
         var parts = Parts(key.Key.Body);
-        var empty = parts.Where(CanBeEmpty)
-            .Select(part => (Expression)Expression.Equal(part, Expression.Constant(null, part.Type)))
-            .Aggregate((Expression?)null, (all, next) => all is null ? next : Expression.OrElse(all, next));
+        var empty = Empty(parts);
         if (empty is not null && (key.Descending || parts.Length > 1 || !nullsLastWhenAscending))
         {
             ordered = Then(query, ordered, Lambda<T>(empty, parameter), descending: false);
