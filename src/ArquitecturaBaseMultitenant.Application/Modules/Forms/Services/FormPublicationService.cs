@@ -4,12 +4,10 @@ using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -29,7 +27,7 @@ internal sealed partial class FormPublicationService(
     FormDetailBuilder details,
     IStructuredFormChannel channel,
     IFormMetaCallQuotaService metaCallQuota,
-    IPermissionService permissions,
+    FormPublicationPolicy publicationPolicy,
     ICurrentUser currentUser,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
@@ -48,7 +46,7 @@ internal sealed partial class FormPublicationService(
                 : FormDraft.QuestionsFromJson(context.ActiveVersion.QuestionsJson);
             var nextVersionNumber = context.LastVersionNumber + 1;
 
-            var draftCheck = await versionCreator.CheckDraftAsync(context.Id, context.Name, context.Prefix, draft,
+            var draftCheck = await publicationPolicy.CheckDraftAsync(context.Id, context.Name, context.Prefix, draft,
                 nextVersionNumber, activeQuestions, cancellationToken);
 
             var hasConnectedNumber = channel.IsAvailable && await channel.HasConnectedNumberAsync(cancellationToken);
@@ -247,7 +245,7 @@ internal sealed partial class FormPublicationService(
         var lastVersionNumber = await repository.GetLastVersionNumberAsync(request.FormId, ct);
         var nextVersionNumber = lastVersionNumber + 1;
 
-        var draftCheck = await versionCreator.CheckDraftAsync(definition.Id, definition.Name, definition.Prefix, draft,
+        var draftCheck = await publicationPolicy.CheckDraftAsync(definition.Id, definition.Name, definition.Prefix, draft,
             nextVersionNumber, activeVersion?.ReadQuestions(), ct);
         if (draftCheck.Failure is not null) return draftCheck.Failure;
 
@@ -288,7 +286,7 @@ internal sealed partial class FormPublicationService(
         if (publication.State == FormPublicationState.Accepted)
         {
             // Si quien publicó perdió forms.publish antes de tocar Meta, la publicación termina Failed (§6.4).
-            if (currentUser.UserId is not { } actorId || !await permissions.HasPermissionAsync(actorId, Permissions.Forms.Publish, ct))
+            if (!await publicationPolicy.CanStillPublishAsync(ct))
             {
                 publication.Fail(null, null, nowUtc);
                 work.Fail();
@@ -312,7 +310,7 @@ internal sealed partial class FormPublicationService(
             }
 
             return Result.Success<FormPublicationExecution?>(new FormPublicationExecution(publication.Id, IsCheckOnly: false,
-                FormVersionCreator.ToStructuredVersion(version, definition.Prefix), work.LeaseExpiresAtUtc!.Value));
+                FormStructuredVersionBuilder.ToStructuredVersion(version, definition.Prefix), work.LeaseExpiresAtUtc!.Value));
         }
 
         return Result.Success<FormPublicationExecution?>(

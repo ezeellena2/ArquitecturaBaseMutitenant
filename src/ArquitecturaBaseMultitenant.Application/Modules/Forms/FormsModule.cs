@@ -41,6 +41,7 @@ public static class FormsModule
         services.AddScoped<FormDetailBuilder>();
         services.AddScoped<FormOfferBuilder>();
         services.AddScoped<FormPreviewBuilder>();
+        services.AddScoped<FormPublicationPolicy>();
         services.AddScoped<FormVersionCreator>();
         services.AddScoped<IFormMetaCallQuotaService, FormMetaCallQuotaService>();
         services.AddScoped<IFormPublicationService, FormPublicationService>();

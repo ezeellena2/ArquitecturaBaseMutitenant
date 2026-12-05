@@ -5,7 +5,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Structured
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
-using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
@@ -57,8 +56,8 @@ public sealed class FormPublicationChecksAndValidationTests
             [new FormDraftQuestion(qId, FormQuestionType.ShortText, "Cliente", null, true, 80, null, null, null, null, null, [])],
             []);
 
-        var hashA = FormVersionCreator.ComputeContentHash(definitionA.Name, definitionA.ReadDraft());
-        var hashB = FormVersionCreator.ComputeContentHash("Visita a cliente", draftWithSameField);
+        var hashA = FormPublicationPolicy.ComputeContentHash(definitionA.Name, definitionA.ReadDraft());
+        var hashB = FormPublicationPolicy.ComputeContentHash("Visita a cliente", draftWithSameField);
 
         Assert.Equal(64, hashA.Length);
         Assert.Equal(hashA, hashB);
@@ -92,9 +91,9 @@ public sealed class FormPublicationChecksAndValidationTests
             ],
             []);
 
-        Assert.Empty(FormVersionCreator.BuildChanges(nextDraft, activeQuestions: null));
+        Assert.Empty(FormPublicationPolicy.BuildChanges(nextDraft, activeQuestions: null));
 
-        var changes = FormVersionCreator.BuildChanges(nextDraft, activeQuestions);
+        var changes = FormPublicationPolicy.BuildChanges(nextDraft, activeQuestions);
         Assert.Equal(
             [
                 (FormPublicationChangeKind.Changed, changedId, "Cantidad total"),
@@ -130,7 +129,7 @@ public sealed class FormPublicationChecksAndValidationTests
                 new FormDraftTitle(t2, "Al final sin preguntas", 2),
             ]);
 
-        var check = await harness.Creator.CheckDraftAsync(Guid.CreateVersion7(), "", "VIS", draft, 1, null, Ct);
+        var check = await harness.Policy.CheckDraftAsync(Guid.CreateVersion7(), "", "VIS", draft, 1, null, Ct);
 
         Assert.NotNull(check.Failure);
         Assert.Equal(FormPublicationErrors.IncompleteCode, check.Failure!.Code);
@@ -186,7 +185,7 @@ public sealed class FormPublicationChecksAndValidationTests
             ],
             []);
 
-        var check = await harness.Creator.CheckDraftAsync(Guid.CreateVersion7(), "Visita", "VIS", draft, 1, null, Ct);
+        var check = await harness.Policy.CheckDraftAsync(Guid.CreateVersion7(), "Visita", "VIS", draft, 1, null, Ct);
 
         Assert.NotNull(check.Failure);
         Assert.Contains(check.Issues, i => i.FieldId == qInactive && i.Code == FormDraftErrors.CatalogUnavailableCode);
@@ -210,7 +209,7 @@ public sealed class FormPublicationChecksAndValidationTests
             [new FormDraftQuestion(q0, FormQuestionType.Number, "Hectáreas aplicadas (ha)", null, true, null, 2, null, null, null, null, [])],
             []);
 
-        var check = await harness.Creator.CheckDraftAsync(Guid.CreateVersion7(), "Aplicación", "APL", draft, 1, null, Ct);
+        var check = await harness.Policy.CheckDraftAsync(Guid.CreateVersion7(), "Aplicación", "APL", draft, 1, null, Ct);
 
         Assert.NotNull(check.Failure);
         Assert.Equal(FormPublicationErrors.ChannelIssuesCode, check.Failure!.Code);
@@ -266,7 +265,7 @@ public sealed class FormPublicationChecksAndValidationTests
         public FakeCatalogReader CatalogReader { get; } = new();
         public List<StructuredFormIssue> ChannelIssues { get; } = [];
 
-        public FormVersionCreator Creator
+        public FormPublicationPolicy Policy
         {
             get
             {
@@ -277,8 +276,8 @@ public sealed class FormPublicationChecksAndValidationTests
                 var values = new FormCatalogFieldValuePolicy(formatter);
                 var presentations = new FormCatalogPresentationBuilder(CatalogReader, values);
                 var filtersPolicy = new FormCatalogFiltersPolicy(new EmptyMembers(), new EmptyContacts(), new NoPermissions(), new NoCurrentUser());
-                return new FormVersionCreator(new NoopCatalogRepository(), CatalogReader, filtersPolicy, presentations, values,
-                    new StubChannel(ChannelIssues), new StubActorFactory());
+                return new FormPublicationPolicy(CatalogReader, filtersPolicy, presentations, values, new StubChannel(ChannelIssues),
+                    new NoPermissions(), new NoCurrentUser());
             }
         }
 
@@ -336,29 +335,6 @@ public sealed class FormPublicationChecksAndValidationTests
         public Task<IReadOnlyList<FormCatalogItemCandidateRow>> ListItemCandidatesAsync(Guid catalogId, IReadOnlyCollection<string> searches, int perSearch, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    private sealed class NoopCatalogRepository : IFormCatalogRepository
-    {
-        public Task LockAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => Task.CompletedTask;
-        public Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct) => Task.CompletedTask;
-        public Task LockAllWithSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => Task.CompletedTask;
-        public Task<IReadOnlyList<FormCatalog>> ListByIdsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItem>> ListItemsAcrossCatalogsAsync(IReadOnlyCollection<Guid> catalogIds, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task<FormCatalog?> GetByIdAsync(Guid catalogId, uint expectedVersion, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItem>> ListItemsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItem>> ListItemsByPositionsAsync(Guid catalogId, IReadOnlyCollection<int> positions, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItem>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItem>> ListActiveItemsByFieldValuesAsync(Guid catalogId, string key, IReadOnlyCollection<string> upperValues, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> IsFieldSourceAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<Guid>> ListItemsUsedByOptionsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItem>> ListAllItemsAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int> CountItemsAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<int?> FindLastPositionAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public void Add(FormCatalog catalog) => throw new NotSupportedException();
-        public void Add(FormCatalogItem item) => throw new NotSupportedException();
-        public void MarkUpdated(FormCatalog catalog) => throw new NotSupportedException();
-        public void Remove(FormCatalogItem item) => throw new NotSupportedException();
-    }
-
     private sealed class StubChannel(IReadOnlyList<StructuredFormIssue> issues) : IStructuredFormChannel
     {
         public bool IsAvailable => true;
@@ -369,15 +345,6 @@ public sealed class FormPublicationChecksAndValidationTests
         public Task<StructuredPublicationResult> GetPublicationAsync(Guid publicationId, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct) => throw new NotSupportedException();
-    }
-
-    private sealed class StubActorFactory : IExecutionActorFactory
-    {
-        public Task<Result<ExecutionActor>> CaptureAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success(new ExecutionActor(Guid.CreateVersion7(), Access.Business, Guid.CreateVersion7(), "es-AR", "America/Argentina/Buenos_Aires")));
-
-        public Task<Result<ExecutionActor>> RevalidateAsync(ExecutionActor actor, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success(actor));
     }
 
     private sealed class EmptyMembers : IMemberDirectoryReader
