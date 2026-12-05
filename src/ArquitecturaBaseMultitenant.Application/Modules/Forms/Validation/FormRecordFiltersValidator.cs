@@ -74,3 +74,14 @@ internal sealed class FormRecordFacetOptionsRequestValidator : PagedRequestValid
         RuleFor(request => request.Filters!).SetValidator(new FormRecordFiltersValidator()).When(request => request.Filters is not null);
     }
 }
+
+/// <summary>Un período conocido del tablero, con sus filtros (E15, B9): los mismos de la planilla, con las mismas claves de error.</summary>
+internal sealed class FormDashboardRequestValidator : AbstractValidator<FormDashboardRequest>
+{
+    public FormDashboardRequestValidator()
+    {
+        RuleFor(request => request.Period)
+            .IsInEnum().WithMessage(_ => ValidationTexts.FilterInvalid);
+        RuleFor(request => request.Filters!).SetValidator(new FormRecordFiltersValidator()).When(request => request.Filters is not null);
+    }
+}

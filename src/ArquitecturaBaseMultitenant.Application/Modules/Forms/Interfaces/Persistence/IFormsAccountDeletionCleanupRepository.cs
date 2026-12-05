@@ -12,4 +12,9 @@ public interface IFormsAccountDeletionCleanupRepository
     Task<IReadOnlyList<FormWorkLease>> ListWorkLeasesAsync(Guid userId, CancellationToken ct);
 
     void RemoveWorkLeases(IEnumerable<FormWorkLease> leases);
+
+    /// <summary>Los ajustes del tablero de la cuenta en todos los formularios de la organización activa (E15, B9).</summary>
+    Task<IReadOnlyList<FormDashboardSettings>> ListDashboardSettingsAsync(Guid userId, CancellationToken ct);
+
+    void RemoveDashboardSettings(IEnumerable<FormDashboardSettings> settings);
 }

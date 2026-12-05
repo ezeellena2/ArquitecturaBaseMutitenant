@@ -44,4 +44,16 @@ internal sealed class FormsAccountDeletionCleanupRepository(ApplicationDbContext
     }
 
     public void RemoveWorkLeases(IEnumerable<FormWorkLease> leases) => db.RemoveRange(leases);
+
+    public async Task<IReadOnlyList<FormDashboardSettings>> ListDashboardSettingsAsync(Guid userId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        if (userId == Guid.Empty) return [];
+        var tenantId = tenant.RequiredTenantId;
+        return await db.Set<FormDashboardSettings>()
+            .Where(settings => settings.TenantId == tenantId && settings.UserId == userId)
+            .ToArrayAsync(ct);
+    }
+
+    public void RemoveDashboardSettings(IEnumerable<FormDashboardSettings> settings) => db.RemoveRange(settings);
 }

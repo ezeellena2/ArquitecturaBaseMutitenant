@@ -30,6 +30,7 @@ public static class FormsModule
         services.AddScoped<IFormsAccountDeletionCleanupRepository, FormsAccountDeletionCleanupRepository>();
         services.AddScoped<IFormReader, FormReader>();
         services.AddScoped<IFormRecordReader, FormRecordReader>();
+        services.AddScoped<IFormDashboardSettingsRepository, FormDashboardSettingsRepository>();
         services.AddHostedService<FormPublicationWorker>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
