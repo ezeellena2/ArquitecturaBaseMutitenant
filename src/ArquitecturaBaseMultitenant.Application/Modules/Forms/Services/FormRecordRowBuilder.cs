@@ -1,6 +1,5 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -9,11 +8,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// Arma las filas de la planilla con el esquema fijo del pedido (E15, B4 y precisiones 5 y 6): el número visible, la versión, quién
-/// cargó y sus empresas con nombre (un pedido de cada uno por página) y los valores de las preguntas de la versión de cada respuesta.
-/// En <c>values</c>, una pregunta ausente no existía en esa versión y <c>null</c> es «Sin respuesta». El nombre de un cliente llega
-/// por <c>IStructuredContactSource</c> (B5).
+/// cargó y sus empresas con nombre (un pedido de cada uno por página: los nombres, con <see cref="FormRecordRespondentResolver"/>, B5)
+/// y los valores de las preguntas de la versión de cada respuesta. En <c>values</c>, una pregunta ausente no existía en esa versión y
+/// <c>null</c> es «Sin respuesta».
 /// </summary>
-internal sealed class FormRecordRowBuilder(IUserDisplayNameReader userNames, IMemberDirectoryReader members)
+internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver respondents, IMemberDirectoryReader members)
 {
     public async Task<PagedResult<FormRecordRowResponse>> BuildAsync(FormRecordSchema schema, FormRecordPageResponse page,
         CancellationToken ct)
@@ -23,9 +22,8 @@ internal sealed class FormRecordRowBuilder(IUserDisplayNameReader userNames, IMe
         var rows = page.Page.Items;
         if (rows.Count == 0) return page.Page.WithItems<FormRecordRowResponse>([]);
 
-        var userIds = rows.Select(row => row.RespondentUserId).OfType<Guid>().Distinct().ToArray();
         var companyIds = rows.SelectMany(row => row.CompanyIds).Distinct().ToArray();
-        var names = userIds.Length == 0 ? new Dictionary<Guid, string>() : await userNames.FindAsync(userIds, ct);
+        var names = await respondents.FindNamesAsync(rows.Select(row => (row.RespondentKind, row.RespondentId)), ct);
         var companies = companyIds.Length == 0
             ? new Dictionary<Guid, string>()
             : (await members.ListCompaniesByIdAsync(companyIds, ct)).ToDictionary(company => company.Id, company => company.Name);
@@ -37,7 +35,7 @@ internal sealed class FormRecordRowBuilder(IUserDisplayNameReader userNames, IMe
             schema.VersionsById[row.VersionId].Number,
             row.SubmittedAtUtc,
             row.Channel,
-            Respondent(row, names),
+            names.Respondent(row.RespondentKind, row.RespondentId),
             [.. row.CompanyIds.Where(companies.ContainsKey).Select(id => new FormRecordCompanyResponse(id, companies[id]))],
             BuildValues(schema, row.VersionId, valuesByRecord[row.Id])));
     }
@@ -61,12 +59,6 @@ internal sealed class FormRecordRowBuilder(IUserDisplayNameReader userNames, IMe
 
         return result;
     }
-
-    private static FormRecordRespondentResponse Respondent(FormRecordPageRow row, IReadOnlyDictionary<Guid, string> names) =>
-        row.RespondentKind == FormRespondentKind.Member
-            ? new FormRecordRespondentResponse(row.RespondentKind, row.RespondentUserId,
-                row.RespondentUserId is { } userId ? names.GetValueOrDefault(userId) : null)
-            : new FormRecordRespondentResponse(row.RespondentKind, row.RespondentContactId, Name: null);
 
     private static FormRecordValueResponse? ToValue(FormRecordSchema schema, FormRecordValueRow[] rows)
     {

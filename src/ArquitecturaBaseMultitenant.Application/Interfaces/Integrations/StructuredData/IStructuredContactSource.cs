@@ -29,6 +29,15 @@ public interface IStructuredContactSource
     /// <summary>Los contactos con nombre, por nombre; la búsqueda mira el nombre.</summary>
     Task<PagedResult<StructuredContact>> ListPageAsync(PagedRequest request, CancellationToken ct);
 
+    /// <summary>
+    /// Los nombres de esos contactos, por id y en un solo pedido (E15, B5): un contacto sin nombre o de otra organización no viene,
+    /// y sin el canal no viene ninguno.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListNamesByIdAsync(IReadOnlyCollection<Guid> contactIds, CancellationToken ct);
+
+    /// <summary>Los contactos con nombre cuyo nombre contiene el texto, por nombre y hasta el tope (E15, B5); sin el canal, ninguno.</summary>
+    Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, int limit, CancellationToken ct);
+
     /// <summary>Las etiquetas que usan los contactos, en orden alfabético, con cuántos la tienen.</summary>
     Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct);
 }

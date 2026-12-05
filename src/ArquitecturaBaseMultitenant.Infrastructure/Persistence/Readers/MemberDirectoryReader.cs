@@ -107,14 +107,32 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
             .Select(company => new MemberDirectoryNameRow(company.Id, company.Name)).ToArrayAsync(ct);
     }
 
+    public async Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, int limit, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(search);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        var tenantId = tenantContext.RequiredTenantId;
+        using var timeout = ShortQueryTimeout.Apply(context);
+        // Todos los miembros, también los que se fueron: quien respondió conserva su nombre aunque ya no esté (E15, B5).
+        var accounts = WithAccount(context.Members.AsNoTracking().Where(member => member.TenantId == tenantId));
+        return await accounts.ApplySearch(search, member => member.DisplayName)
+            .OrderBy(member => member.DisplayName).ThenBy(member => member.UserId).Take(limit)
+            .Select(member => new MemberDirectoryAccountRow(member.UserId, member.DisplayName)).ToArrayAsync(ct);
+    }
+
     /// <summary>
-    /// Los miembros con nombre visible: activos, o también inactivos para la lista (la columna <c>active</c> los separa). Una
-    /// cuenta cuya baja empezó no entra, como en <c>UserDisplayNameReader</c>.
+    /// Los miembros con nombre visible: activos, o también inactivos para la lista (la columna <c>active</c> los separa).
     /// </summary>
-    private IQueryable<NamedMember> Named(Guid tenantId, bool activeOnly) =>
-        from member in context.Members.AsNoTracking()
-        where member.TenantId == tenantId
-            && (member.Status == MemberStatus.Active || (!activeOnly && member.Status == MemberStatus.Inactive))
+    private IQueryable<NamedMember> Named(Guid tenantId, bool activeOnly) => WithAccount(context.Members.AsNoTracking()
+        .Where(member => member.TenantId == tenantId
+            && (member.Status == MemberStatus.Active || (!activeOnly && member.Status == MemberStatus.Inactive))));
+
+    /// <summary>
+    /// Cada miembro con su cuenta, si tiene nombre visible. Una cuenta cuya baja empezó no entra, como en
+    /// <c>UserDisplayNameReader</c>.
+    /// </summary>
+    private IQueryable<NamedMember> WithAccount(IQueryable<Member> members) =>
+        from member in members
         join user in context.Users.AsNoTracking() on member.UserId equals user.Id
         where user.DeletedAtUtc == null && user.DeletionLeaseId == null && user.DisplayName != null && user.DisplayName != string.Empty
         select new NamedMember

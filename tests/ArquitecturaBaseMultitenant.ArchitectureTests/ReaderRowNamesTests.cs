@@ -38,6 +38,7 @@ public sealed class ReaderRowNamesTests
         "IWhatsAppContactReader.ListStructuredAsync: StructuredContactPage",
         "IWhatsAppContactReader.ListStructuredPageAsync: StructuredContact",
         "IWhatsAppContactReader.ListTagCountsAsync: StructuredContactTag",
+        "IWhatsAppContactReader.ListStructuredNamesMatchingAsync: StructuredContactName",
     };
 
     [Fact]
