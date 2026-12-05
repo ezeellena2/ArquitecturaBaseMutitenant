@@ -345,7 +345,12 @@ internal sealed partial class FormPublicationService(
         // aquella (por ejemplo, dejar Failed un Flow que la otra publicó). La que la tiene ahora la cierra.
         if (claimLeaseExpiresAtUtc is { } claimed && work?.IsHeldBy(claimed) != true) return false;
 
+        // «Consultar» de una persona mientras una copia la tiene con el lease vigente no toca nada: reprogramar el trabajo le quitaría
+        // el reclamo, su heartbeat cortaría la llamada al canal y la próxima copia solo verificaría, sin subir ni publicar lo que
+        // faltaba. La cierra esa copia.
         var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (claimLeaseExpiresAtUtc is null && work?.IsLeasedAt(nowUtc) == true) return true;
+
         publication.SetFlowName(outcome.FlowName);
 
         switch (outcome.State)

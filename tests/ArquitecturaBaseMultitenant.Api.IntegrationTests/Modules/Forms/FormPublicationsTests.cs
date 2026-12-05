@@ -866,6 +866,50 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal(1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
     }
 
+    [Fact]
+    public async Task Consulting_while_a_worker_copy_holds_the_lease_leaves_the_publication_and_its_claim_to_that_copy()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(12);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Consulta con lease");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Pedidos de muestras");
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        Guid publicationId;
+        using (var accepted = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        }
+
+        // 1. Una copia del worker la reclama y está armando el Flow: Meta todavía no sabe si salió.
+        var actor = await PublicationActorAsync(tenantId, publicationId);
+        var claimed = await AsWorkerCopyAsync(host.Services, actor, service => service.ClaimAsync(publicationId, Ct));
+        Assert.NotNull(claimed);
+        var normal = channel.NextGet;
+        channel.NextGet = id => id == publicationId
+            ? new StructuredPublicationResult(StructuredPublicationState.Uncertain, RequiresReview: false,
+                FlowName: "Pedidos de muestras · v1 · 00000000", ErrorCode: "WhatsApp.Flow.Uncertain", Issues: [])
+            : normal(id);
+
+        // 2. «Consultar» de una persona no la pasa a «Sin confirmar» ni le saca el reclamo a esa copia.
+        using (var consulted = await http.PostAsync($"{Root}/{formId}/publications/{publicationId}/check", null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, consulted.StatusCode);
+            Assert.Equal("Preparing", (await ReadJsonAsync(consulted)).GetProperty("state").GetString());
+        }
+        Assert.Equal(claimed.LeaseExpiresAtUtc, await LeaseExpiresAtAsync(tenantId, publicationId));
+
+        // 3. El cierre de la copia que la tiene se aplica: queda publicada.
+        var completed = await AsWorkerCopyAsync(host.Services, actor, service => service.CompleteAsync(publicationId,
+            claimed.LeaseExpiresAtUtc, new StructuredPublicationResult(StructuredPublicationState.Published, false,
+                "Pedidos de muestras · v1 · 00000000", null, []), Ct));
+        Assert.True(completed);
+        var published = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Published", published.GetProperty("state").GetString());
+    }
+
     /// <summary>El actor con el que el worker entra a la publicación, armado desde su fila de trabajo como lo hace el descubrimiento.</summary>
     private async Task<ExecutionActor> PublicationActorAsync(Guid tenantId, Guid publicationId)
     {

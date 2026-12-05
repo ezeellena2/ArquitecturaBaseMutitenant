@@ -54,7 +54,7 @@ public sealed class FormPublicationWork : Entity
         if (nowUtc.Kind != DateTimeKind.Utc || leaseDuration <= TimeSpan.Zero)
             throw new ArgumentException("A positive UTC lease is required.");
         if (IsTerminal) return false;
-        if (Status == FormPublicationWorkStatus.Running && LeaseExpiresAtUtc > nowUtc) return false;
+        if (IsLeasedAt(nowUtc)) return false;
         if (Status == FormPublicationWorkStatus.Pending && NextCheckAtUtc > nowUtc) return false;
 
         Status = FormPublicationWorkStatus.Running;
@@ -82,6 +82,13 @@ public sealed class FormPublicationWork : Entity
     /// </summary>
     public bool IsHeldBy(DateTime leaseExpiresAtUtc) =>
         Status == FormPublicationWorkStatus.Running && LeaseExpiresAtUtc == leaseExpiresAtUtc;
+
+    /// <summary>
+    /// Si una copia del worker la tiene reclamada con el lease vigente: nadie más la reclama, y «Consultar» de una persona no la
+    /// reprograma, porque eso le quitaría el reclamo a la copia que está subiendo o publicando el Flow.
+    /// </summary>
+    public bool IsLeasedAt(DateTime nowUtc) =>
+        Status == FormPublicationWorkStatus.Running && LeaseExpiresAtUtc > nowUtc;
 
     // En milisegundos: el vencimiento vuelve igual de la base (microsegundos) y sirve de testigo al renovar.
     private static DateTime LeaseEnd(DateTime nowUtc, TimeSpan leaseDuration)
