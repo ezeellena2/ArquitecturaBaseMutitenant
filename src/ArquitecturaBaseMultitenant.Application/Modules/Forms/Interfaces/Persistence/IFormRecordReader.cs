@@ -45,7 +45,7 @@ public interface IFormRecordReader
     /// Cuántas respuestas tienen cada versión, opción propia o valor de sí o no de la dimensión, ignorando su propio filtro, en una
     /// consulta agrupada; «elegir varias» cuenta la respuesta en cada opción elegida.
     /// </summary>
-    Task<IReadOnlyList<FormRecordFacetCountRow>> CountByValueAsync(FormRecordQuery query, FormRecordFacetDimension dimension,
+    Task<IReadOnlyList<FormRecordFacetCountRow>> ListValueCountsAsync(FormRecordQuery query, FormRecordFacetDimension dimension,
         CancellationToken ct);
 
     /// <summary>Respondidas, no preguntadas y el total de una pregunta, ignorando sus propias condiciones, en una consulta.</summary>

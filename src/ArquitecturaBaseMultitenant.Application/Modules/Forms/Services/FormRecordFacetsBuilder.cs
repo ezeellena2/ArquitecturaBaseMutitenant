@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -121,7 +122,7 @@ internal sealed class FormRecordFacetsBuilder(IFormRecordReader reader, FormReco
         var counts = await CountsAsync(scope, dimension, ct);
         return Slice(scope.Schema.Versions.OrderByDescending(version => version.Number).Select(version =>
         {
-            var number = version.Number.ToString(CultureInfo.InvariantCulture);
+            var number = VersionWireFormatter.Format(version.Number);
             return new FormRecordFacetOptionResponse(number, number, counts.GetValueOrDefault(version.Id), Retired: false);
         }), search, page);
     }
@@ -143,7 +144,7 @@ internal sealed class FormRecordFacetsBuilder(IFormRecordReader reader, FormReco
     private async Task<PagedResult<FormRecordFacetOptionResponse>> YesNoAsync(FormRecordFacetScope scope,
         FormRecordFacetDimension dimension, string? search, PagedRequest page, CancellationToken ct)
     {
-        var rows = await reader.CountByValueAsync(scope.Query, dimension, ct);
+        var rows = await reader.ListValueCountsAsync(scope.Query, dimension, ct);
         int Count(bool value) => rows.Where(row => row.Bool == value).Sum(row => row.Count);
         return Slice([Constant(YesValue, Count(true)), Constant(NoValue, Count(false))], search, page);
     }
@@ -183,7 +184,7 @@ internal sealed class FormRecordFacetsBuilder(IFormRecordReader reader, FormReco
 
     private async Task<Dictionary<Guid, int>> CountsAsync(FormRecordFacetScope scope, FormRecordFacetDimension dimension,
         CancellationToken ct) =>
-        (await reader.CountByValueAsync(scope.Query, dimension, ct))
+        (await reader.ListValueCountsAsync(scope.Query, dimension, ct))
             .Where(row => row.Id is not null)
             .GroupBy(row => row.Id!.Value)
             .ToDictionary(group => group.Key, group => group.Sum(row => row.Count));
