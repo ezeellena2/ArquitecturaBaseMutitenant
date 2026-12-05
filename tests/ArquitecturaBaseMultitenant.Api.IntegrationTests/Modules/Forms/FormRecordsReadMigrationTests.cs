@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
@@ -15,22 +16,28 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using SchemaMigrations = ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 /// <summary>
 /// E15 (B2, §Datos): aislamiento RLS y trigger <c>prevent_tenant_change</c> en <c>FormDashboardSettings</c> y
 /// <c>FormRecordCatalogFields</c>, relleno idempotente de campos sellados de catálogo, preservación de barreras <c>Catalogs</c>,
-/// guarda en <c>Down</c> ante ajustes guardados o barreras <c>Records</c> y creación concurrente de todos los índices de lectura.
+/// guarda en <c>Down</c> ante ajustes guardados o barreras <c>Records</c>, creación concurrente de todos los índices de lectura y
+/// una clave única válida en la barrera en cada reintento y en cada paso de la vuelta atrás.
 /// </summary>
 public sealed class FormRecordsReadMigrationTests
 {
     private const string BeforeRead = "20261204043800_WhatsAppFormCards";
     private const string ReadMigration = "20261204142606_FormRecordsRead";
     private const string IndexesMigration = "20261204142852_FormRecordsReadIndexes";
+    private const string DropUserKeyMigration = "20261204143000_FormWorkLeasesDropUserKey";
     private const string RolesMigration = "20261204143110_SystemRoleFormRecordsExport";
+    private const string LaneKey = "IX_FormWorkLeases_TenantId_UserId_Lane";
+    private const string UserKey = "IX_FormWorkLeases_TenantId_UserId";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -230,6 +237,148 @@ public sealed class FormRecordsReadMigrationTests
         Assert.Contains("gin_trgm_ops", existingIndexes["IX_FormRecordValues_Search_TextValue"], StringComparison.Ordinal);
         Assert.Contains("LongText", existingIndexes["IX_FormRecordValues_Search_TextValue"], StringComparison.Ordinal);
         Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    /// <summary>
+    /// La barrera nunca se queda sin la clave única de la imagen que atiende (CodeRabbit, PR #48). Un reintento de
+    /// <c>FormRecordsReadIndexes</c> (un corte antes de anotarla, también con la clave del carril inválida) corre con la vieja en su
+    /// lugar en cada sentencia y la arma de nuevo; el de <c>FormWorkLeasesDropUserKey</c> no toca la del carril. En la vuelta atrás,
+    /// una persona que toma una barrera de cada carril después de la primera negativa encuentra la clave del carril en cada paso:
+    /// armar la vieja falla, y la segunda negativa se niega con la del carril en su lugar.
+    /// </summary>
+    [Fact]
+    public async Task Lease_barrier_keeps_a_valid_unique_key_through_index_retries_and_a_lease_taken_during_rollback()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(isolated, "Barrera E15");
+        using var clientGuard = client;
+
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrator = db.GetService<IMigrator>();
+
+        // 1. Un corte de FormRecordsReadIndexes antes de anotarla, con la clave del carril a medio armar: el reintento corre con la
+        //    clave vieja válida en cada sentencia y deja la del carril válida.
+        await migrator.MigrateAsync(ReadMigration, Ct);
+        Assert.True(await UniqueKeyValidAsync(isolated, UserKey));
+        await MarkInvalidAsync(isolated, LaneKey);
+        Assert.False(await UniqueKeyValidAsync(isolated, LaneKey));
+        foreach (var operation in new SchemaMigrations.FormRecordsReadIndexes().UpOperations.OfType<SqlOperation>())
+        {
+            await ExecuteAsOwnerAsync(isolated, operation.Sql);
+            Assert.True(await UniqueKeyValidAsync(isolated, UserKey), $"Sin la clave vieja después de {operation.Sql}");
+        }
+
+        Assert.True(await UniqueKeyValidAsync(isolated, LaneKey));
+        await migrator.MigrateAsync(IndexesMigration, Ct);
+
+        // 2. Un corte de FormWorkLeasesDropUserKey antes de anotarla, también después de soltar la vieja: su reintento no toca la
+        //    del carril.
+        for (var run = 0; run < 2; run++)
+        {
+            foreach (var operation in new SchemaMigrations.FormWorkLeasesDropUserKey().UpOperations.OfType<SqlOperation>())
+            {
+                await ExecuteAsOwnerAsync(isolated, operation.Sql);
+                Assert.True(await UniqueKeyValidAsync(isolated, LaneKey), $"Sin la clave del carril después de {operation.Sql}");
+            }
+        }
+
+        await migrator.MigrateAsync(cancellationToken: Ct);
+        Assert.True(await UniqueKeyValidAsync(isolated, LaneKey));
+        Assert.Null(await UniqueKeyValidAsync(isolated, UserKey));
+
+        // 3. Vuelta atrás: la primera negativa pasa sin barreras, y después una persona toma una de cada carril.
+        await migrator.MigrateAsync(DropUserKeyMigration, Ct);
+        var person = Guid.NewGuid();
+        await using var catalogs = Taken(await TakeAsync(isolated, tenantId, person, FormWorkLeaseKind.Export));
+        await using var records = Taken(await TakeAsync(isolated, tenantId, person, FormWorkLeaseKind.RecordExport));
+
+        // 4. Armar la clave vieja falla con las dos barreras de la persona; la del carril sigue y la Api la usa de árbitro.
+        var duplicate = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(BeforeRead, Ct));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, duplicate.SqlState);
+        Assert.Contains(DropUserKeyMigration, await db.Database.GetAppliedMigrationsAsync(Ct));
+        Assert.True(await UniqueKeyValidAsync(isolated, LaneKey));
+        await AssertBusyAsync(isolated, tenantId, person);
+
+        // 5. Sin la de catálogos, la vieja se arma y los índices de lectura se van, y la segunda negativa se niega por la barrera
+        //    Records con la clave del carril en su lugar.
+        await catalogs.DisposeAsync();
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(BeforeRead, Ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        var applied = (await db.Database.GetAppliedMigrationsAsync(Ct)).ToHashSet(StringComparer.Ordinal);
+        Assert.Contains(ReadMigration, applied);
+        Assert.DoesNotContain(IndexesMigration, applied);
+        Assert.DoesNotContain(DropUserKeyMigration, applied);
+        Assert.True(await UniqueKeyValidAsync(isolated, UserKey));
+        Assert.True(await UniqueKeyValidAsync(isolated, LaneKey));
+        await AssertBusyAsync(isolated, tenantId, person);
+
+        // 6. Sin la barrera Records, la vuelta atrás termina y la clave del carril se va con la columna Lane.
+        await records.DisposeAsync();
+        await migrator.MigrateAsync(BeforeRead, Ct);
+        Assert.Null(await UniqueKeyValidAsync(isolated, LaneKey));
+        Assert.True(await UniqueKeyValidAsync(isolated, UserKey));
+
+        await migrator.MigrateAsync(cancellationToken: Ct);
+        Assert.True(await UniqueKeyValidAsync(isolated, LaneKey));
+        Assert.Null(await UniqueKeyValidAsync(isolated, UserKey));
+    }
+
+    private static async Task<Result<IAsyncDisposable>> TakeAsync(ApiFactory factory, Guid tenantId, Guid userId, FormWorkLeaseKind kind)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<IFormWorkLease>().TryTakeAsync(userId, kind, Ct);
+    }
+
+    private static IAsyncDisposable Taken(Result<IAsyncDisposable> result)
+    {
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        return result.Value;
+    }
+
+    // El INSERT … ON CONFLICT ("TenantId", "UserId", "Lane") de la Api encuentra su árbitro: responde ocupado, sin 42P10.
+    private static async Task AssertBusyAsync(ApiFactory factory, Guid tenantId, Guid userId)
+    {
+        var again = await TakeAsync(factory, tenantId, userId, FormWorkLeaseKind.RecordExport);
+        Assert.True(again.IsFailure);
+        Assert.Equal(FormRecordExportErrors.BusyCode, again.Error.Code);
+    }
+
+    private static async Task ExecuteAsOwnerAsync(ApiFactory factory, string sql)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    // Como un CREATE INDEX CONCURRENTLY cortado: pg_index lo marca inválido, que solo puede tocar el superusuario.
+    private static async Task MarkInvalidAsync(ApiFactory factory, string index)
+    {
+        await using var superuser = new NpgsqlConnection(
+            new NpgsqlConnectionStringBuilder(factory.BootstrapConnectionString) { Database = factory.DatabaseName }.ConnectionString);
+        await superuser.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(
+            $"""UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'tenant."{index}"'::regclass""",
+            superuser);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+    }
+
+    /// <returns>Si el índice de la barrera es único y válido, o null si no está.</returns>
+    private static async Task<bool?> UniqueKeyValidAsync(ApiFactory factory, string index)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT entry.indisunique AND entry.indisvalid FROM pg_index entry JOIN pg_class named ON named.oid = entry.indexrelid
+            WHERE entry.indrelid = 'tenant."FormWorkLeases"'::regclass AND named.relname = @index
+            """, connection);
+        command.Parameters.AddWithValue("index", index);
+        return (bool?)await command.ExecuteScalarAsync(Ct);
     }
 
     private static async Task<Guid> CreateFormDefinitionAsync(HttpClient client, string name, string prefix)
@@ -520,13 +669,15 @@ public sealed class FormRecordsReadMigrationTests
         await command.ExecuteNonQueryAsync(Ct);
     }
 
-    // La negativa corre antes que cualquier Down de la E15: las tres migraciones siguen anotadas y la barrera conserva el índice del
-    // carril, el árbitro del ON CONFLICT de FormWorkLeaseStore, sin la clave vieja que frenaría un segundo carril de la misma persona.
+    // La negativa corre antes que cualquier Down de la E15: las cuatro migraciones siguen anotadas y la barrera conserva el índice
+    // del carril, el árbitro del ON CONFLICT de FormWorkLeaseStore, sin la clave vieja que frenaría un segundo carril de la misma
+    // persona.
     private static async Task AssertRefusedBeforeAnyDownAsync(ApiFactory factory, ApplicationDbContext db)
     {
         var applied = (await db.Database.GetAppliedMigrationsAsync(Ct)).ToHashSet(StringComparer.Ordinal);
         Assert.Contains(ReadMigration, applied);
         Assert.Contains(IndexesMigration, applied);
+        Assert.Contains(DropUserKeyMigration, applied);
         Assert.Contains(RolesMigration, applied);
         var indexes = await ExistingTenantIndexesAsync(factory);
         Assert.True(indexes.ContainsKey("IX_FormWorkLeases_TenantId_UserId_Lane"), "Una negativa no suelta el índice del carril.");
