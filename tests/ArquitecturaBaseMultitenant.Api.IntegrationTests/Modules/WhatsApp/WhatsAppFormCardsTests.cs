@@ -49,7 +49,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// lectura vacía al copiar cifrado entre filas, aislamiento RLS, migración <c>WhatsAppFormCards</c> y ejemplos de contrato.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppFormCardsTests(ApiFactory factory)
+public sealed class WhatsAppFormCardsTests
 {
     private const string FormsRoot = FormsTestData.Forms;
     private const string CustomersInbox = "/api/organization/whatsapp/customers";
@@ -70,6 +70,10 @@ public sealed class WhatsAppFormCardsTests(ApiFactory factory)
     [Fact]
     public async Task Chat_thread_cards_list_lastForm_states_permission_gating_batch_reads_message_unavailable_and_contract_examples()
     {
+        // Base propia: el reloj arranca dos minutos atrás, y en la base de la colección los legales pueden estar sembrados con el
+        // reloj real hace menos (FormPublicationsTests los siembra así), con lo que el registro no encontraría términos vigentes.
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
         var recorder = new ContractExampleRecorder("whatsapp-form-cards.json");
         var sqlCounter = new SelectCounterInterceptor();
         var clock = new MonotonicTimeProvider(DateTimeOffset.FromUnixTimeSeconds(TimeProvider.System.GetUtcNow().ToUnixTimeSeconds() - 120));
