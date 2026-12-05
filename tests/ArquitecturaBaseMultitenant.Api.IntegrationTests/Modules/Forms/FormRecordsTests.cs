@@ -16,10 +16,11 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// E15 · B4 (decisión 264, precisiones 2, 5 y 8): las columnas y la planilla de respuestas por HTTP, con la función única de filtros y
 /// orden en PostgreSQL. Un formulario con tres versiones (la 2 falló al publicarse) y cinco respuestas: cada condición trae en SQL las
 /// mismas respuestas que <see cref="FormRecordCondition.Matches"/> en memoria; el orden por una opción y por un dato sellado numérico
-/// deja lo vacío al final en los dos sentidos; la búsqueda mira solo los textos largos.
+/// deja lo vacío al final en los dos sentidos; la búsqueda mira solo los textos largos. Los conteos de «Filtros» (B6) están en
+/// <c>FormRecordsTests.Facets.cs</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormRecordsTests(ApiFactory factory)
+public sealed partial class FormRecordsTests(ApiFactory factory)
 {
     private static readonly DateTime StartUtc = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
 
@@ -188,10 +189,15 @@ public sealed class FormRecordsTests(ApiFactory factory)
         return world.Numbers(page);
     }
 
-    private static async Task<(HttpStatusCode Status, JsonElement Body)> SearchAsync(World world, object body)
+    private static Task<(HttpStatusCode Status, JsonElement Body)> SearchAsync(World world, object body) =>
+        PostAsync(world, "search", body);
+
+    private static async Task<(HttpStatusCode Status, JsonElement Body)> PostAsync(World world, string route, object body)
     {
-        using var response = await world.Client.PostAsJsonAsync($"{FormsTestData.Forms}/{world.FormId}/records/search", body, Ct);
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        using var response = await world.Client.PostAsJsonAsync($"{FormsTestData.Forms}/{world.FormId}/records/{route}", body, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        if (text.Length == 0) return (response.StatusCode, default);
+        using var document = JsonDocument.Parse(text);
         return (response.StatusCode, document.RootElement.Clone());
     }
 

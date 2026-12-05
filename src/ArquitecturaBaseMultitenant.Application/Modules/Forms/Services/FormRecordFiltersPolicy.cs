@@ -54,6 +54,55 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
             order.Value);
     }
 
+    /// <summary>
+    /// Las dimensiones pedidas a las facetas, sin repetir y en su orden (E15, B6): <c>company</c>, <c>respondent</c>,
+    /// <c>version</c>, <c>received</c> o <c>field:&lt;id&gt;</c> de una pregunta del esquema; lo demás, también una pregunta de otro
+    /// formulario, es <see cref="FormRecordFilterErrors"/> en <paramref name="field"/>.
+    /// </summary>
+    public static Result<IReadOnlyList<FormRecordFacetDimension>> DecideDimensions(FormRecordSchema schema,
+        IReadOnlyList<string?>? keys, string field)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        var decided = new List<FormRecordFacetDimension>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var key in keys ?? [])
+        {
+            if (DecideDimension(schema, key) is not { } dimension) return FormRecordFilterErrors.FieldInvalid(field);
+            if (seen.Add(dimension.Key)) decided.Add(dimension);
+        }
+
+        return decided;
+    }
+
+    /// <summary>Los rangos de «Recibida» (hoy, los últimos siete días y este mes) en la zona de quien mira, con fin exclusivo.</summary>
+    public FormRecordReceivedRanges ReceivedRanges(string timeZoneId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
+        return new FormRecordReceivedRanges(PresetRange(FormRecordReceivedPreset.Today, timeZoneId),
+            PresetRange(FormRecordReceivedPreset.Last7Days, timeZoneId), PresetRange(FormRecordReceivedPreset.ThisMonth, timeZoneId));
+    }
+
+    private static FormRecordFacetDimension? DecideDimension(FormRecordSchema schema, string? key)
+    {
+        var name = key?.Trim();
+        if (string.Equals(name, FormRecordFacetKeys.Company, StringComparison.OrdinalIgnoreCase))
+            return new FormRecordFacetDimension(FormRecordFacetKeys.Company, FormRecordFacetKind.Company);
+        if (string.Equals(name, FormRecordFacetKeys.Respondent, StringComparison.OrdinalIgnoreCase))
+            return new FormRecordFacetDimension(FormRecordFacetKeys.Respondent, FormRecordFacetKind.Respondent);
+        if (string.Equals(name, FormRecordFacetKeys.Version, StringComparison.OrdinalIgnoreCase))
+            return new FormRecordFacetDimension(FormRecordFacetKeys.Version, FormRecordFacetKind.Version);
+        if (string.Equals(name, FormRecordFacetKeys.Received, StringComparison.OrdinalIgnoreCase))
+            return new FormRecordFacetDimension(FormRecordFacetKeys.Received, FormRecordFacetKind.Received);
+        if (name is null || !name.StartsWith(FormRecordFacetKeys.FieldPrefix, StringComparison.OrdinalIgnoreCase)
+            || !FormConditionOperators.TryParseId(name[FormRecordFacetKeys.FieldPrefix.Length..], out var fieldId)
+            || !schema.QuestionsById.TryGetValue(fieldId, out var question))
+        {
+            return null;
+        }
+
+        return new FormRecordFacetDimension(FormRecordColumnsBuilder.QuestionColumnKey(fieldId), FormRecordFacetKind.Field, question);
+    }
+
     /// <summary>Las versiones elegidas en «Versión», entre las fijas del pedido; un número que no existe no trae respuestas.</summary>
     private static HashSet<Guid>? DecideVersions(FormRecordSchema schema, IReadOnlyList<int>? versions)
     {
@@ -136,20 +185,25 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
         return (fromUtc, toUtc);
     }
 
-    /// <summary>Hoy, los últimos siete días (hoy incluido) o este mes en la zona de quien mira, con fin exclusivo.</summary>
     private Result<(DateTime? FromUtc, DateTime? ToUtc)> ResolvePreset(FormRecordReceivedPreset preset, string timeZoneId)
+    {
+        if (!Enum.IsDefined(preset)) return FormRecordFilterErrors.FieldInvalid(ReceivedField);
+        var range = PresetRange(preset, timeZoneId);
+        return (range.FromUtc, range.ToUtc);
+    }
+
+    /// <summary>Hoy, los últimos siete días (hoy incluido) o este mes en la zona de quien mira, con fin exclusivo.</summary>
+    private FormRecordReceivedRange PresetRange(FormRecordReceivedPreset preset, string timeZoneId)
     {
         var today = DateOnly.FromDateTime(zones.ConvertToLocal(clock.GetUtcNow().UtcDateTime, timeZoneId));
         var (first, next) = preset switch
         {
             FormRecordReceivedPreset.Today => (today, today.AddDays(1)),
             FormRecordReceivedPreset.Last7Days => (today.AddDays(-6), today.AddDays(1)),
-            FormRecordReceivedPreset.ThisMonth => (new DateOnly(today.Year, today.Month, 1), new DateOnly(today.Year, today.Month, 1).AddMonths(1)),
-            _ => (default(DateOnly), default(DateOnly)),
+            _ => (new DateOnly(today.Year, today.Month, 1), new DateOnly(today.Year, today.Month, 1).AddMonths(1)),
         };
-        if (first == default) return FormRecordFilterErrors.FieldInvalid(ReceivedField);
 
-        return (zones.GetDayRangeUtc(first, timeZoneId).StartUtc, zones.GetDayRangeUtc(next, timeZoneId).StartUtc);
+        return new FormRecordReceivedRange(zones.GetDayRangeUtc(first, timeZoneId).StartUtc, zones.GetDayRangeUtc(next, timeZoneId).StartUtc);
     }
 
     private static Result<FormRecordSort> DecideSort(FormRecordSchema schema, string? sort, Guid? sortFieldId, Guid? sortCatalogFieldId)

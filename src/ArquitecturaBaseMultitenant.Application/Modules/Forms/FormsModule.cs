@@ -55,6 +55,7 @@ public static class FormsModule
         services.AddScoped<FormRecordFiltersPolicy>();
         services.AddScoped<FormRecordRespondentResolver>();
         services.AddScoped<FormRecordRowBuilder>();
+        services.AddScoped<FormRecordFacetsBuilder>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink,
             FormRecordSink>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource,

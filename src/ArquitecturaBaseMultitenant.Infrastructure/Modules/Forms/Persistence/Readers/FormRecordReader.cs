@@ -11,9 +11,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 
 /// <summary>
 /// Lee las respuestas de un formulario de la organización activa (E15, B4): lo que arma el esquema de columnas y una página de la
-/// planilla con <see cref="FormRecordQueryFilters"/>, la función de filtros y orden que comparten las vistas de la etapa.
+/// planilla con <see cref="FormRecordQueryFilters"/>, la función de filtros y orden que comparten las vistas de la etapa. Los conteos
+/// de «Filtros» (B6) están en <c>FormRecordReader.Facets.cs</c>.
 /// </summary>
-internal sealed class FormRecordReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormRecordReader
+internal sealed partial class FormRecordReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormRecordReader
 {
     public async Task<FormRecordSchemaSourceRow?> FindSchemaSourceAsync(Guid formId, CancellationToken ct)
     {
