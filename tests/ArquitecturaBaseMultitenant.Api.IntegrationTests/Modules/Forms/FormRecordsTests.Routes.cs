@@ -144,6 +144,53 @@ public sealed partial class FormRecordsTests
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
     }
 
+    /// <summary>
+    /// Quien ve respuestas sin «ver formularios» ve solo los publicados, nunca el nombre de un borrador (79): un formulario que nunca
+    /// se publicó no existe para él en ninguna ruta de las respuestas, ni en las columnas ni en el nombre del Excel. Quien diseña lo
+    /// sigue viendo, con su planilla vacía.
+    /// </summary>
+    [Fact]
+    public async Task A_form_never_published_does_not_exist_for_who_sees_records_without_forms_read()
+    {
+        var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Borrador");
+        using var client = owner;
+        using var create = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Forms)
+        {
+            Content = JsonContent.Create(new { name = "Aumentos secretos", audience = "Employees" }),
+        };
+        create.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var created = await client.SendAsync(create, Ct);
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        var formId = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        var form = $"{FormsTestData.Forms}/{formId:D}";
+
+        using var reader = await FormsTestData.MemberAsync(factory, tenantId, RecordsRead);
+        using var exporter = await FormsTestData.MemberAsync(factory, tenantId, RecordsExport);
+        using var designer = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.Read, RecordsRead);
+        foreach (var (who, method, path, body) in new (HttpClient, string, string, object?)[]
+                 {
+                     (reader, "GET", $"{form}/records/columns", null),
+                     (reader, "POST", $"{form}/records/search", new { }),
+                     (reader, "POST", $"{form}/records/facets", new { dimensions = new[] { "company" } }),
+                     (reader, "POST", $"{form}/records/dashboard", new { }),
+                     (reader, "GET", $"{form}/dashboard-settings", null),
+                     (exporter, "GET", $"{form}/records/columns", null),
+                     (exporter, "POST", $"{form}/records/export", new { }),
+                 })
+        {
+            using var response = await SendAsync(who, method, path, body);
+            var text = await response.Content.ReadAsStringAsync(Ct);
+            Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"{method} {path}: {(int)response.StatusCode} {text}");
+            Assert.DoesNotContain("Aumentos secretos", text, StringComparison.Ordinal);
+        }
+
+        foreach (var who in new[] { client, designer })
+        {
+            var columns = await who.GetFromJsonAsync<JsonElement>($"{form}/records/columns", Ct);
+            Assert.Equal("Aumentos secretos", columns.GetProperty("formName").GetString());
+        }
+    }
+
     private static HttpStatusCode Success(string method) => method == "PUT" ? HttpStatusCode.NoContent : HttpStatusCode.OK;
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string method, string path, object? body)
