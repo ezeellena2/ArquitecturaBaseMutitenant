@@ -301,3 +301,18 @@ Lo que el usuario decidió el 2026-11-29 (decisiones 290 a 292 de la [hoja de ru
 ## De los traspasos 19 y 20 (tanda 5)
 
 - **Evaluar el alta embebida v5** (Meta la sacó el 2026-10-20; [versiones](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/versions)): el front usa la v4, que es la que atiende Meta cuando un pedido no dice la versión. En la v5 la versión va en `extras` (`version: "v5"`) y el alta de un número de la app WhatsApp Business viene prendida, y se apaga con `features`. Decidir si se pasa antes de la E10, con su tablero si cambia algo en pantalla. Dónde: `F/src/modules/whatsapp/numbers/signup/embeddedSignup.ts`.
+
+## Verificación de la etapa 14-formularios
+
+Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). Viene de la sección «Verificación de la etapa» del plan, que se retiró con el código listo del 2026-12-04; lo que trajo la etapa y cómo se cerró su código están en la [spec](plans/formularios/14-formularios.md#15-cómo-se-cierra).
+
+- **E2E real** (`test-e2e-real-forms.mjs`): con el Meta de B12, los casos de la fila «E2E real y recorrido» de la §10 ([archivos, tests y Meta](plans/formularios/14-parte-archivos-tests-y-meta.md)).
+- **Recorrido** (`recorrido-usuario-forms.mjs`): `publicar-un-formulario`, `mandar-un-formulario` y `usar-un-catalogo`.
+- **Galería** (`scripts/capturas/etapa-14.json`, de la F9), a 1440, 390 y 320: lo nuevo o cambiado.
+- **Quitar Forms,** una vez y con la base vacía, con [quitar-formularios](guides/quitar-formularios.md): el núcleo, el build, los tests y el ingreso en verde.
+
+La prueba con Meta de la §15 de la spec, con el número de una organización, en Android y en iPhone, no es de esta verificación: va en la I1 de la 10.
+
+## Para después de la etapa 14-formularios
+
+- **En las pruebas de integración, el `FormPublicationWorker` de un host de prueba procesa las publicaciones de otras clases que corren a la vez (misma base, otra organización), y lo hace con su propio canal falso. Si una publicación ajena en estado `Accepted` entra en la iteración del paso 2 de la prueba de dos actores, puede gastar `NextPublishAsync` o `NextPublish` y marcar `inChannel`.** El filtro de f251a992 evita el falso rojo de las aserciones, pero no aísla del todo al worker: es una fuente de pruebas inestables en CI, donde las clases corren en paralelo. Arreglarlo bien pide que el canal falso responda solo por las publicaciones de su organización, o que el worker de prueba filtre por organización; ese cambio en la infraestructura de pruebas afecta a todas las clases del worker y no es chico. Dónde: `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Forms/FormPublicationsTests.cs` (`FakeFormChannel`, `RunWorkerIterationAsync`, `CreateHost`) (ultima-revision).
