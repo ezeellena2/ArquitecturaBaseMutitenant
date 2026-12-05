@@ -5,18 +5,17 @@
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 {
     /// <summary>
-    /// Índices de lectura de respuestas y del segundo carril de <c>FormWorkLeases</c> (E15, §Datos), construidos con
-    /// <c>CONCURRENTLY</c> (<c>suppressTransaction: true</c>) y una sentencia por llamada para no bloquear lecturas ni escrituras
-    /// de las tablas existentes (<c>docs/guides/migracion.md</c>, punto 3). El índice único de <c>FormWorkLeases</c> se reemplaza
-    /// creando el nuevo antes de soltar el anterior, y al revés en <c>Down</c>, y va último en los dos sentidos: si un índice de
-    /// lectura se corta, el reintento no suelta un índice único ya válido de la barrera.
+    /// Índices de lectura de respuestas y la clave del carril de <c>FormWorkLeases</c>, <c>(TenantId, UserId, Lane)</c> (E15,
+    /// §Datos), construidos con <c>CONCURRENTLY</c> (<c>suppressTransaction: true</c>) y una sentencia por llamada para no bloquear
+    /// lecturas ni escrituras de las tablas existentes (<c>docs/guides/migracion.md</c>, punto 3). La clave del carril entra con su
+    /// propio nombre y la vieja, <c>(TenantId, UserId)</c>, sigue puesta: la suelta <c>FormWorkLeasesDropUserKey</c>, la migración
+    /// siguiente, recién con esta anotada. Así un reintento de este <c>Up</c> (un corte antes de anotarlo) suelta y vuelve a armar
+    /// la del carril, también si quedó inválida, con la vieja en su lugar, y ningún reintento posterior la toca.
     /// <para>
-    /// Excepción de la ADR 0060 (spec E15, §Datos): la clave nueva <c>(TenantId, UserId, Lane)</c> reemplaza a
-    /// <c>(TenantId, UserId)</c> en el mismo despliegue, sin conservar la vieja uno más, porque todavía no hay despliegue (la E10 va
-    /// después del bloque, decisión 123). Una imagen anterior que atendiera con este esquema no encontraría el árbitro de su
-    /// <c>ON CONFLICT ("TenantId", "UserId")</c> y no podría tomar la barrera de los catálogos: volver a ella pide antes este
-    /// <c>Down</c>. La negativa a volver atrás corre en <c>SystemRoleFormRecordsExport.Down</c>, antes que este, porque lo de acá
-    /// confirma sentencia por sentencia y la de <c>FormRecordsRead.Down</c> llegaría con el índice del carril ya suelto.
+    /// <c>Down</c> suelta solo los índices de lectura. La clave del carril se va con la columna <c>Lane</c> en
+    /// <c>FormRecordsRead.Down</c>, en la misma transacción que su <c>LOCK … ACCESS EXCLUSIVE</c> y su negativa: si durante la
+    /// vuelta atrás entra una barrera <c>Records</c>, esa negativa la encuentra con la clave del carril en su lugar, y la Api
+    /// conserva el árbitro de su <c>ON CONFLICT ("TenantId", "UserId", "Lane")</c>.
     /// </para>
     /// </summary>
     public partial class FormRecordsReadIndexes : Migration
@@ -48,10 +47,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_FormRecordValues_Search_TextValue";""", suppressTransaction: true);
             migrationBuilder.Sql("""CREATE INDEX CONCURRENTLY "IX_FormRecordValues_Search_TextValue" ON tenant."FormRecordValues" USING gin (public.f_unaccent(lower("TextValue")) public.gin_trgm_ops) WHERE "Type" = 'LongText';""", suppressTransaction: true);
 
-            // La barrera, al final: la vieja se suelta recién con la nueva válida y con todos los índices de lectura hechos.
+            // La clave del carril, con su nombre y con la vieja todavía puesta: soltarla en un reintento no deja a la barrera sin
+            // índice único.
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_FormWorkLeases_TenantId_UserId_Lane";""", suppressTransaction: true);
             migrationBuilder.Sql("""CREATE UNIQUE INDEX CONCURRENTLY "IX_FormWorkLeases_TenantId_UserId_Lane" ON tenant."FormWorkLeases" ("TenantId", "UserId", "Lane");""", suppressTransaction: true);
-            migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_FormWorkLeases_TenantId_UserId";""", suppressTransaction: true);
         }
 
         /// <inheritdoc />
@@ -67,11 +66,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_FormRecords_TenantId_DefinitionId_RespondentUserId";""", suppressTransaction: true);
             migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_FormRecords_TenantId_DefinitionId_SubmittedAtUtc_Id";""", suppressTransaction: true);
 
-            // La barrera, al final y con la negativa de SystemRoleFormRecordsExport.Down ya pasada: la clave vieja vuelve antes de
-            // soltar la del carril.
-            migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_FormWorkLeases_TenantId_UserId";""", suppressTransaction: true);
-            migrationBuilder.Sql("""CREATE UNIQUE INDEX CONCURRENTLY "IX_FormWorkLeases_TenantId_UserId" ON tenant."FormWorkLeases" ("TenantId", "UserId");""", suppressTransaction: true);
-            migrationBuilder.Sql("""DROP INDEX CONCURRENTLY IF EXISTS tenant."IX_FormWorkLeases_TenantId_UserId_Lane";""", suppressTransaction: true);
+            // La clave del carril queda: se va con la columna Lane en FormRecordsRead.Down, después de su negativa.
         }
     }
 }

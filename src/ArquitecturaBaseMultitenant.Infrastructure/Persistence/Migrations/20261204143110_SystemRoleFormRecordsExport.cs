@@ -24,10 +24,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
             // Upgrade aditivo: no hay procedencia por permiso para distinguir los ya existentes.
             // Down conserva los datos; retirar el módulo requiere su propia migración de normalización.
 
-            // Volver atrás de la E15 se niega acá, antes que cualquier otro Down de respuestas: FormRecordsReadIndexes.Down confirma
-            // sentencia por sentencia, así que si la negativa llegara recién en FormRecordsRead.Down, la Api que sigue atendiendo se
-            // quedaría sin el índice del carril, el árbitro de su ON CONFLICT. FormRecordsRead.Down repite la misma negativa con las
-            // tablas tomadas, justo antes de borrarlas.
+            // Volver atrás de la E15 se niega acá primero, antes que cualquier otro Down de respuestas, para no rehacer índices que
+            // después no sirven. FormRecordsRead.Down repite la misma negativa al final, con las tablas tomadas y en la transacción que
+            // suelta la columna Lane, que se lleva la clave del carril: FormWorkLeasesDropUserKey.Down y FormRecordsReadIndexes.Down no
+            // la tocan, así que si entre las dos negativas entra una barrera Records, la segunda se niega con esa clave en su lugar y la
+            // Api que sigue atendiendo conserva el árbitro de su ON CONFLICT.
             migrationBuilder.Sql("""SET LOCAL lock_timeout = '5s';""");
             migrationBuilder.Sql("""LOCK TABLE tenant."FormDashboardSettings", tenant."FormWorkLeases" IN ACCESS EXCLUSIVE MODE; ALTER TABLE tenant."FormDashboardSettings" NO FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormWorkLeases" NO FORCE ROW LEVEL SECURITY; DO $$ BEGIN IF EXISTS (SELECT 1 FROM tenant."FormDashboardSettings") THEN RAISE EXCEPTION 'Form dashboard settings cannot be represented by the previous schema.'; END IF; IF EXISTS (SELECT 1 FROM tenant."FormWorkLeases" WHERE "Lane" <> 'Catalogs' OR "Kind" = 'RecordExport') THEN RAISE EXCEPTION 'A record export work lease cannot be represented by the previous schema.'; END IF; END $$; ALTER TABLE tenant."FormWorkLeases" FORCE ROW LEVEL SECURITY; ALTER TABLE tenant."FormDashboardSettings" FORCE ROW LEVEL SECURITY;""");
         }
