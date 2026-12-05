@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -531,6 +532,45 @@ public sealed class FormRecordIsolationTests(ApiFactory factory)
             Assert.Equal(1L, await CountRowsAsTenantAsync(runtime, tenantB, table, Ct));
             Assert.Equal(0L, await CountRowsAsTenantAsync(runtime, null, table, Ct));
         }
+    }
+
+    [Fact]
+    public async Task Capture_takes_the_form_state_before_its_catalogs_like_a_new_publication_so_they_never_deadlock()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Orden de locks captura");
+        using var _ = client;
+        var lots = await FormsTestData.CreateManualAsync(factory, tenantId, "Lotes", ("L-1", "Lote norte"));
+        var lot = (await ListCatalogItemsAsync(tenantId, lots.Id)).Single();
+        var (formId, versionId, questions) = await CreateAndActivateFormAsync(client, tenantId, ownerId, "Recorrida", "REC",
+            FormAudience.Both, [new { type = "Choice", label = "Lote", required = true, catalogId = lots.Id }]);
+        var fieldId = questions[0].GetProperty("fieldId").GetGuid();
+
+        // Una publicación nueva tiene la fila del estado y todavía no tomó el catálogo de su borrador.
+        var (connection, publication) = await FormsTestData.HoldFormStateAsync(factory, tenantId, formId);
+        await using var __ = connection;
+        await using var ___ = publication;
+
+        var capture = CaptureInScopeAsync(tenantId, new StructuredRecordCapture(
+            $"whatsapp:{Guid.CreateVersion7():D}",
+            formId,
+            versionId,
+            StructuredRecipient.Member(ownerId),
+            new DateTime(2026, 12, 3, 19, 0, 0, DateTimeKind.Utc),
+            [new StructuredCapturedValue(fieldId, Choices: [new StructuredChosenOption(lot.Id, lot.Text, lots.Id, lot.Code)])],
+            "es-AR"));
+        await FormsTestData.WaitForFormStateWaiterAsync(factory);
+
+        // La respuesta espera el estado sin haber tomado el catálogo: la publicación lo toma y las dos terminan.
+        await using (var takeCatalog = new NpgsqlCommand("SELECT pg_try_advisory_xact_lock(hashtextextended(@key, 0))", connection, publication))
+        {
+            takeCatalog.Parameters.AddWithValue("key", AdvisoryLockKeys.For(tenantId, "forms-catalog", lots.Id));
+            Assert.True((bool)(await takeCatalog.ExecuteScalarAsync(Ct))!);
+        }
+
+        await publication.CommitAsync(Ct);
+        var captured = await capture;
+        Assert.True(captured.IsSuccess, captured.IsFailure ? captured.Error.Code : null);
+        Assert.Equal(1, captured.Value.Number);
     }
 
     private async Task<IReadOnlyList<FormCatalogItemRow>> ListCatalogItemsAsync(Guid tenantId, Guid catalogId)

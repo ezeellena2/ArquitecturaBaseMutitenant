@@ -88,6 +88,13 @@ internal sealed class FormRecordWriter(
             return FormRecordErrors.InvalidResponse;
         }
 
+        // El estado del formulario antes que los catálogos, en el mismo orden que publicar y guardar el borrador: si no, una
+        // respuesta y una publicación nueva que usan el mismo catálogo se traban entre sí.
+        if (await records.LockStateAsync(definition.Id, ct) is null)
+        {
+            return FormRecordErrors.InvalidResponse;
+        }
+
         var catalogContext = await LockAndLoadCatalogContextAsync(questions, byFieldId, ct);
         var prepared = PrepareValues(questions, byFieldId, catalogContext);
         if (prepared.IsFailure)

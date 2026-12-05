@@ -850,6 +850,55 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         await (Task)method.Invoke(worker, [Ct])!;
     }
 
+    [Fact]
+    public async Task Saving_the_draft_waits_for_a_first_publication_that_fixes_the_prefix_and_then_rejects_the_change()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(2);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Prefijo en carrera");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Relevamiento");
+        var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+
+        // La activación de la primera versión tiene la fila del estado y fijó el prefijo, todavía sin confirmar.
+        var (connection, activation) = await FormsTestData.HoldFormStateAsync(factory, tenantId, formId, fixPrefix: true);
+        await using var _ = connection;
+        await using var __ = activation;
+
+        var save = http.PutAsJsonAsync($"{Root}/{formId}/draft", new
+        {
+            name = "Relevamiento",
+            prefix = "OTRO",
+            audience = "Both",
+            submitLabel = "Enviar",
+            questions = new object[]
+            {
+                new
+                {
+                    fieldId = detail.GetProperty("questions")[0].GetProperty("fieldId").GetGuid(),
+                    type = "ShortText", label = "Cliente", required = true, maxLength = 80,
+                },
+            },
+            titles = Array.Empty<object>(),
+            version = detail.GetProperty("version").GetUInt32(),
+        }, Ct);
+
+        // El guardado espera esa fila en lugar de leer el prefijo libre y cambiarlo mientras la publicación lo fija.
+        var waiting = FormsTestData.WaitForFormStateWaiterAsync(factory);
+        Assert.Same(waiting, await Task.WhenAny(save, waiting));
+        await waiting;
+        await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+        Assert.False(save.IsCompleted);
+        await activation.CommitAsync(Ct);
+
+        using var saved = await save;
+        Assert.Equal(HttpStatusCode.Conflict, saved.StatusCode);
+        Assert.Equal(FormDefinitionErrors.PrefixLockedCode, (await ReadJsonAsync(saved)).GetProperty("code").GetString());
+        var after = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(detail.GetProperty("prefix").GetString(), after.GetProperty("prefix").GetString());
+    }
+
     private static async Task<Guid> CreatePublishableFormAsync(HttpClient client, string name)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Root)
