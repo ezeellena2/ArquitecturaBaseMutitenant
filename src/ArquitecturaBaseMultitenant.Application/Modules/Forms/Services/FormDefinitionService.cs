@@ -140,6 +140,9 @@ internal sealed partial class FormDefinitionService(
     private async Task<Result<(FormDefinition Definition, FormDraft Draft)>> UpdateDraftCoreAsync(
         UpdateFormDraftRequest request, CancellationToken ct)
     {
+        // Primero el estado (como al publicar y al capturar), después catálogos y prefijo: una primera publicación que fija el
+        // prefijo espera a este guardado o este guardado la ve fijada.
+        var state = await repository.LockStateAsync(request.FormId, ct);
         await draftEditor.LockCatalogsAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
         var definition = await repository.GetByIdAsync(request.FormId, request.Version!.Value, ct);
@@ -147,7 +150,6 @@ internal sealed partial class FormDefinitionService(
         if (definition.Version != request.Version.Value)
             throw new ConcurrencyConflictException("The form draft changed since it was read.");
 
-        var state = await repository.GetStateAsync(request.FormId, ct);
         var isPrefixLocked = state?.IsPrefixLocked == true;
         var publishedFieldIds = await reader.ListPublishedFieldIdsAsync(request.FormId, ct);
 

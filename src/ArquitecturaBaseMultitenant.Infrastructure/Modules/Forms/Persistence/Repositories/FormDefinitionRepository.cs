@@ -29,11 +29,14 @@ internal sealed class FormDefinitionRepository(ApplicationDbContext context, ITe
         return definition;
     }
 
-    public Task<FormDefinitionState?> GetStateAsync(Guid formId, CancellationToken ct)
+    public Task<FormDefinitionState?> LockStateAsync(Guid formId, CancellationToken ct)
     {
         var tenantId = RequireTenant();
-        return context.Set<FormDefinitionState>().AsNoTracking()
-            .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.DefinitionId == formId, ct);
+        return context.Set<FormDefinitionState>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."FormDefinitionStates"
+            WHERE "TenantId" = {tenantId} AND "DefinitionId" = {formId}
+            FOR UPDATE
+            """).AsNoTracking().SingleOrDefaultAsync(ct);
     }
 
     public void Add(FormDefinition definition)
