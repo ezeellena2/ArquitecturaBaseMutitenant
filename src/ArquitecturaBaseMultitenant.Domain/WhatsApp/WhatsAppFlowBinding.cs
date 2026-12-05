@@ -44,8 +44,6 @@ public static class WhatsAppFlowLimits
 
     public const int OptionTitle = 30;
     public const int OptionDetail = 300;
-    public const int DefaultShortTextChars = 80;
-    public const int DefaultLongTextChars = 600;
     public const int MaxNumberChars = 60;
 
     public const int MaxQuestions = 40;

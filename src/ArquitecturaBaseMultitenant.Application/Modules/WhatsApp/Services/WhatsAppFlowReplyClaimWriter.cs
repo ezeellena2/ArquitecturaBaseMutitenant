@@ -45,8 +45,6 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
     ISecureTokenGenerator tokens,
     TimeProvider clock)
 {
-    private const string InvalidResponseCode = "Forms.Record.InvalidResponse";
-
     public async Task<Result<WhatsAppFlowReplyClaimResult>> WriteClaimAsync(
         WhatsAppInboundClaim claim,
         Guid organizationId,
@@ -145,7 +143,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         var binding = await bindings.FindByIdAsync(session.BindingId, ct);
         if (binding is null)
         {
-            session.Reject(chatMessage.Id, InvalidResponseCode);
+            session.Reject(chatMessage.Id, StructuredAnswerRules.InvalidResponseCode);
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 

@@ -46,10 +46,8 @@ internal static partial class WhatsAppFlowReplyVerifier
 {
     internal const string OversizeSentinelProperty = "__oversize";
     private const string FlowTokenProperty = "flow_token";
-    private const string InvalidResponseCode = "Forms.Record.InvalidResponse";
     private const int MaxJsonDepth = 4;
     private const int MaxJsonProperties = 50;
-    private const int MaxNumberIntegerDigits = 15;
 
     private static readonly JsonSerializerOptions FieldMapJsonOptions = new()
     {
@@ -123,7 +121,7 @@ internal static partial class WhatsAppFlowReplyVerifier
 
         if (string.IsNullOrWhiteSpace(rawJson))
         {
-            return WhatsAppFlowReplyVerification.Rejected(InvalidResponseCode);
+            return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
         }
 
         if (Encoding.UTF8.GetByteCount(rawJson) > WhatsAppFlowLimits.MaxResponseBytes)
@@ -138,7 +136,7 @@ internal static partial class WhatsAppFlowReplyVerifier
         }
         catch (JsonException)
         {
-            return WhatsAppFlowReplyVerification.Rejected(InvalidResponseCode);
+            return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
         }
 
         using (doc)
@@ -146,7 +144,7 @@ internal static partial class WhatsAppFlowReplyVerifier
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return WhatsAppFlowReplyVerification.Rejected(InvalidResponseCode);
+                return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
             }
 
             if (root.TryGetProperty(OversizeSentinelProperty, out var oversizeFlag) && oversizeFlag.ValueKind == JsonValueKind.True)
@@ -156,12 +154,12 @@ internal static partial class WhatsAppFlowReplyVerifier
 
             if (!InspectObjectLimits(root, currentDepth: 1, out var propCount) || propCount > MaxJsonProperties)
             {
-                return WhatsAppFlowReplyVerification.Rejected(InvalidResponseCode);
+                return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
             }
 
             if (!TryLoadOfferMap(offerJson, out var offerMap))
             {
-                return WhatsAppFlowReplyVerification.Rejected(InvalidResponseCode);
+                return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
             }
 
             var knownKeys = fieldMap.Fields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
@@ -170,7 +168,7 @@ internal static partial class WhatsAppFlowReplyVerifier
                 if (property.Name is FlowTokenProperty or "version" or "screen") continue;
                 if (!knownKeys.Contains(property.Name))
                 {
-                    return WhatsAppFlowReplyVerification.Rejected(InvalidResponseCode);
+                    return WhatsAppFlowReplyVerification.Rejected(StructuredAnswerRules.InvalidResponseCode);
                 }
             }
 
@@ -220,22 +218,22 @@ internal static partial class WhatsAppFlowReplyVerifier
 
         if (raw!.Contains('\0', StringComparison.Ordinal))
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         var cleaned = TextNormalizer.Clean(raw);
         if (cleaned is null)
         {
-            return entry.Required ? FailField(InvalidResponseCode, entry) : null;
+            return entry.Required ? FailField(StructuredAnswerRules.InvalidResponseCode, entry) : null;
         }
 
         var defaultMax = entry.Type == StructuredQuestionType.ShortText
-            ? WhatsAppFlowLimits.DefaultShortTextChars
-            : WhatsAppFlowLimits.DefaultLongTextChars;
+            ? StructuredAnswerRules.DefaultShortTextChars
+            : StructuredAnswerRules.DefaultLongTextChars;
         var maxChars = entry.MaxLength ?? defaultMax;
         if (cleaned.Length > maxChars)
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         captured.Add(new StructuredCapturedValue(entry.FieldId, Text: cleaned));
@@ -255,13 +253,13 @@ internal static partial class WhatsAppFlowReplyVerifier
 
         if (text!.Length > WhatsAppFlowLimits.MaxNumberChars)
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         var match = FlowNumberRegex().Match(text);
         if (!match.Success)
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         var negative = match.Groups["sign"].Success;
@@ -282,22 +280,22 @@ internal static partial class WhatsAppFlowReplyVerifier
         }
 
         var significantIntDigits = intDigits.TrimStart('0');
-        if (significantIntDigits.Length > MaxNumberIntegerDigits)
+        if (significantIntDigits.Length > StructuredAnswerRules.MaxNumberIntegerDigits)
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         var allowedDecimals = Math.Clamp(entry.Decimals ?? 0, 0, 6);
         var trimmedFrac = fracDigits.TrimEnd('0');
         if (trimmedFrac.Length > allowedDecimals)
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         var canonical = (negative ? "-" : string.Empty) + intDigits + (trimmedFrac.Length > 0 ? "." + trimmedFrac : string.Empty);
         if (!decimal.TryParse(canonical, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var parsed))
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         if (parsed == 0m) parsed = 0m;
@@ -317,7 +315,7 @@ internal static partial class WhatsAppFlowReplyVerifier
 
         if (!DateOnly.TryParseExact(text!, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         captured.Add(new StructuredCapturedValue(entry.FieldId, Date: date));
@@ -331,7 +329,7 @@ internal static partial class WhatsAppFlowReplyVerifier
     {
         if (rawValue is null || rawValue.Value.ValueKind == JsonValueKind.Null)
         {
-            return entry.Required ? FailField(InvalidResponseCode, entry) : null;
+            return entry.Required ? FailField(StructuredAnswerRules.InvalidResponseCode, entry) : null;
         }
 
         bool parsed;
@@ -348,16 +346,16 @@ internal static partial class WhatsAppFlowReplyVerifier
             var text = rawValue.Value.GetString()!.Trim();
             if (text.Length == 0)
             {
-                return entry.Required ? FailField(InvalidResponseCode, entry) : null;
+                return entry.Required ? FailField(StructuredAnswerRules.InvalidResponseCode, entry) : null;
             }
 
             if (string.Equals(text, "true", StringComparison.Ordinal)) parsed = true;
             else if (string.Equals(text, "false", StringComparison.Ordinal)) parsed = false;
-            else return FailField(InvalidResponseCode, entry);
+            else return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
         else
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         captured.Add(new StructuredCapturedValue(entry.FieldId, Bool: parsed));
@@ -393,13 +391,13 @@ internal static partial class WhatsAppFlowReplyVerifier
         failure = null;
         if (rawValue is null || rawValue.Value.ValueKind == JsonValueKind.Null)
         {
-            failure = entry.Required ? FailField(InvalidResponseCode, entry) : null;
+            failure = entry.Required ? FailField(StructuredAnswerRules.InvalidResponseCode, entry) : null;
             return false;
         }
 
         if (rawValue.Value.ValueKind != JsonValueKind.String)
         {
-            failure = FailField(InvalidResponseCode, entry);
+            failure = FailField(StructuredAnswerRules.InvalidResponseCode, entry);
             return false;
         }
 
@@ -407,7 +405,7 @@ internal static partial class WhatsAppFlowReplyVerifier
         var normalized = trim ? raw.Trim() : raw;
         if (normalized.Length == 0)
         {
-            failure = entry.Required ? FailField(InvalidResponseCode, entry) : null;
+            failure = entry.Required ? FailField(StructuredAnswerRules.InvalidResponseCode, entry) : null;
             return false;
         }
 
@@ -426,23 +424,23 @@ internal static partial class WhatsAppFlowReplyVerifier
 
         if (rawValue is null || rawValue.Value.ValueKind == JsonValueKind.Null)
         {
-            return min > 0 ? FailField(InvalidResponseCode, entry) : null;
+            return min > 0 ? FailField(StructuredAnswerRules.InvalidResponseCode, entry) : null;
         }
 
         if (rawValue.Value.ValueKind != JsonValueKind.Array)
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         var count = rawValue.Value.GetArrayLength();
         if (count == 0)
         {
-            return min > 0 ? FailField(InvalidResponseCode, entry) : null;
+            return min > 0 ? FailField(StructuredAnswerRules.InvalidResponseCode, entry) : null;
         }
 
         if (count < min || count > max || count > WhatsAppFlowLimits.MaxMultiChoiceOptions)
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -451,13 +449,13 @@ internal static partial class WhatsAppFlowReplyVerifier
         {
             if (item.ValueKind != JsonValueKind.String)
             {
-                return FailField(InvalidResponseCode, entry);
+                return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
             }
 
             var selected = item.GetString()!.Trim();
             if (selected.Length == 0 || !seen.Add(selected))
             {
-                return FailField(InvalidResponseCode, entry);
+                return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
             }
 
             var resolved = ResolveOption(entry, selected, offerMap, out var chosen);
@@ -499,7 +497,7 @@ internal static partial class WhatsAppFlowReplyVerifier
             || !Guid.TryParse(selected, out var choiceId)
             || choiceId == Guid.Empty)
         {
-            return FailField(InvalidResponseCode, entry);
+            return FailField(StructuredAnswerRules.InvalidResponseCode, entry);
         }
 
         chosen = new StructuredChosenOption(choiceId, label);
