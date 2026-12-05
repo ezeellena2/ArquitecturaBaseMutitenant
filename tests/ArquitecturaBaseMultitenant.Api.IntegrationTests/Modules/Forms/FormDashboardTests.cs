@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
@@ -264,6 +265,38 @@ public sealed class FormDashboardTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         using var forbiddenSettings = await reader.GetAsync(url, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenSettings.StatusCode);
+    }
+
+    /// <summary>
+    /// La misma persona guarda sus ajustes por primera vez desde dos pestañas a la vez: los dos pedidos esperan el candado de su
+    /// cuenta y formulario, así el segundo ve la fila del primero y la reemplaza, en vez de insertar otra y chocar con la clave.
+    /// </summary>
+    [Fact]
+    public async Task Two_first_saves_at_once_wait_for_the_settings_lock_and_both_save_one_row()
+    {
+        var world = await SeedAsync("Tablero a la vez");
+        var url = $"{FormsTestData.Forms}/{world.FormId}/dashboard-settings";
+        var key = AdvisoryLockKeys.For(world.TenantId, "forms-dashboard-settings",
+            FormattableString.Invariant($"{world.OwnerId:N}:{world.FormId:N}"));
+
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, key);
+        Task<HttpResponseMessage> first, second;
+        await using (connection)
+        await using (transaction)
+        {
+            first = world.Client.PutAsJsonAsync(url, new { hiddenCards = new[] { "received" }, countBy = new { } }, Ct);
+            second = world.Client.PutAsJsonAsync(url, new { hiddenCards = new[] { "respondents" }, countBy = new { } }, Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, key, 2);
+            Assert.False(first.IsCompleted || second.IsCompleted, "Ninguno guarda mientras otro tiene los ajustes.");
+            await transaction.CommitAsync(Ct);
+        }
+
+        using var firstResponse = await first;
+        using var secondResponse = await second;
+        Assert.True(firstResponse.StatusCode == HttpStatusCode.NoContent, await firstResponse.Content.ReadAsStringAsync(Ct));
+        Assert.True(secondResponse.StatusCode == HttpStatusCode.NoContent, await secondResponse.Content.ReadAsStringAsync(Ct));
+        var saved = await world.Client.GetFromJsonAsync<JsonElement>(url, Ct);
+        Assert.Contains(Assert.Single(saved.GetProperty("hiddenCards").EnumerateArray()).GetString(), new[] { "received", "respondents" });
     }
 
     private static Task<JsonElement> DashboardAsync(World world, string period) =>
