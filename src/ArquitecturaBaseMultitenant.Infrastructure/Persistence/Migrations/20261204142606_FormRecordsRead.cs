@@ -12,7 +12,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
     /// columna <c>Lane</c> (<c>DEFAULT 'Catalogs'</c>) en <c>FormWorkLeases</c>. Los índices sobre tablas existentes van en la migración
     /// concurrente siguiente (<c>FormRecordsReadIndexes</c>). Excepción de ADR 0060: <c>Lane = 'Records'</c> y <c>Kind = 'RecordExport'</c>,
     /// y la clave nueva de la barrera (<c>FormRecordsReadIndexes</c> y <c>FormWorkLeasesDropUserKey</c>), se agregan y se escriben en el
-    /// mismo despliegue porque todavía no hay despliegue activo (la E10 va después del bloque, decisión 123). Una imagen anterior no lee
+    /// mismo despliegue porque todavía no hay despliegue activo (la E10 va después del bloque, decisión 123). Por lo mismo, el relleno de
+    /// <c>FormRecordCatalogFields</c> corre una sola vez: una imagen de la E14 que conviviera con esta no escribiría los campos sellados
+    /// de lo que capture, y sin despliegue activo no hay ninguna que conviva. Una imagen anterior no lee
     /// un <c>Kind</c> que no conoce ni encuentra el árbitro de su <c>ON CONFLICT</c>: volver a ella pide antes este <c>Down</c>, que se
     /// niega si queda algo de la E15. Su negativa y la columna <c>Lane</c>, que al soltarse se lleva la clave del carril, van en la
     /// misma transacción: hasta ahí, ningún <c>Down</c> de la E15 toca esa clave.

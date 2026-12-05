@@ -100,7 +100,7 @@ Lo ajeno sigue siendo `Forms.Definition.NotFound`. Un 403 o un permiso revocado 
 
 ## Datos
 
-Una migración, `<fecha>_FormRecordsRead.cs`, y otra de roles, `<fecha>_SystemRoleFormRecordsExport.cs`. Las respuestas de antes aparecen tal cual, sin migrar. La clave nueva de `FormWorkLeases`, `Records` y `RecordExport` se agregan y se escriben en el mismo despliegue: es la excepción de la [0060](../../decisions/0060-dos-versiones-conviven.md), anotada en la migración, porque todavía no hay despliegue (la E10 va después del bloque, 123) y volver a la imagen anterior no aplica.
+Una migración, `<fecha>_FormRecordsRead.cs`, y otra de roles, `<fecha>_SystemRoleFormRecordsExport.cs`. Las respuestas de antes aparecen tal cual, sin migrar. La clave nueva de `FormWorkLeases`, `Records` y `RecordExport` se agregan y se escriben en el mismo despliegue: es la excepción de la [0060](../../decisions/0060-dos-versiones-conviven.md), anotada en la migración, porque todavía no hay despliegue (la E10 va después del bloque, 123) y volver a la imagen anterior no aplica. Por lo mismo, `FormRecordCatalogFields` se llena una sola vez, en la migración: lo que capturara una imagen de la E14 que conviviera con la nueva no sumaría sus campos sellados, y eso no pasa sin un despliegue activo.
 
 **FormDashboardSettings** (`ITenantOwned`, esquema `tenant`, con RLS, sin auditoría ni versión):
 
@@ -116,7 +116,7 @@ Una migración, `<fecha>_FormRecordsRead.cs`, y otra de roles, `<fecha>_SystemRo
 
 `FormWorkLeases` suma `Lane` a su clave, que pasa a ser `(TenantId, UserId, Lane)`: `Catalogs` para la vista previa, aplicar y exportar de la E12, que siguen de a uno por persona, y `Records` para exportar respuestas, con `Kind` `RecordExport`. Lo que ya existe queda en `Catalogs`. Exportar respuestas cuenta también en los topes por organización y de la instalación de la E12 (C11): una planilla pesada no frena a las demás organizaciones.
 
-**FormRecordCatalogFields** (`ITenantOwned`, esquema `tenant`, con RLS; F15 de ArquitecturaBase): `(DefinitionId, FieldId, CatalogFieldId)`, única, con los campos de catálogo que selló alguna respuesta de cada pregunta. Las subcolumnas «pregunta · campo» salen de acá y no de recorrer las respuestas, porque los campos sellados dependen de la captura (E14) y no solo de la versión. La escribe la captura, en su UoW y sin repetir, nunca una lectura; la planilla la lee por su índice. La misma migración la llena con las respuestas que ya existen.
+**FormRecordCatalogFields** (`ITenantOwned`, esquema `tenant`, con RLS; F15 de ArquitecturaBase): `(DefinitionId, FieldId, CatalogFieldId)`, única, con los campos de catálogo que selló alguna respuesta de cada pregunta y, de cada uno, su `Key`, su `Name` y su `Type` sellados y su `Position` en el catálogo (la captura actualiza el nombre y la posición si cambian). Con ellos la subcolumna de un campo que ya se quitó del catálogo conserva su nombre, su clave y su orden sin leer las respuestas. Las subcolumnas «pregunta · campo» salen de acá y no de recorrer las respuestas, porque los campos sellados dependen de la captura (E14) y no solo de la versión. La escribe la captura, en su UoW y sin repetir, nunca una lectura; la planilla la lee por su índice. La misma migración la llena con las respuestas que ya existen.
 
 ## Lo que ya se pagó allá (no repetir)
 
