@@ -16,8 +16,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// La barrera de las operaciones de archivo de los catálogos (C11) con la base real: una por persona, que se toma sin esperar y se
 /// suelta al terminar; una vencida se retoma; otra persona no espera; la tercera de una organización da <c>TooManyAtOnce</c> y otra
 /// organización no espera; el tope de la instalación cuenta todas las organizaciones; una barrera en uso se renueva y no vence
-/// mientras dura su operación. Cada prueba corre en su propio momento, lejos del reloj de las demás, así las barreras de otras
-/// pruebas no cuentan.
+/// mientras dura su operación, y una renovación que llega tarde no revive la que ya venció. Cada prueba corre en su propio momento,
+/// lejos del reloj de las demás, así las barreras de otras pruebas no cuentan.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormWorkLeaseTests(ApiFactory factory)
@@ -114,6 +114,34 @@ public sealed class FormWorkLeaseTests(ApiFactory factory)
         // Al cumplir MaxDuration desde la toma, la barrera venció sola aunque la operación siga viva.
         clock.Advance(TimeSpan.FromSeconds(1));
         await using var next = Taken(await store.TryTakeAsync(person, FormWorkLeaseKind.Export, Ct));
+    }
+
+    [Fact]
+    public async Task A_renewal_that_arrives_after_its_barrier_expired_does_not_revive_it_and_another_takes_the_place()
+    {
+        var clock = Clock();
+        var tenantId = await OrganizationAsync();
+        var store = Store(tenantId, clock, new FormCatalogFileOptions { MaxPerOrganization = 1, MaxPerInstallation = 1_000 });
+        var person = Guid.NewGuid();
+        var expiredAtUtc = clock.GetUtcNow().UtcDateTime + FormWorkLease.Lifetime;
+        await using var late = Taken(await store.TryTakeAsync(person, FormWorkLeaseKind.Apply, Ct));
+
+        // La renovación no llega a tiempo: espera su turno detrás de otra toma mientras la barrera vence, y después corre igual.
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, FormWorkLeaseStore.TakersLock);
+        await using (connection)
+        await using (transaction)
+        {
+            clock.Advance(FormWorkLease.Lifetime + TimeSpan.FromSeconds(1));
+            await FormsTestData.WaitForLockWaitersAsync(factory, FormWorkLeaseStore.TakersLock, 1);
+            await transaction.CommitAsync(Ct);
+        }
+
+        // La toma siguiente espera detrás de esa renovación. La vencida no revivió: otra persona, en el otro carril, toma el único
+        // lugar de la organización, y queda una sola barrera viva, sin pasar el tope.
+        await using var next = Taken(await store.TryTakeAsync(
+            Guid.NewGuid(), FormWorkLeaseLane.Records, FormWorkLeaseKind.RecordExport, Ct));
+        Assert.Equal(expiredAtUtc, await ExpiresAtAsync(tenantId, person));
+        Assert.Equal(1L, await LiveAsync(tenantId, clock.GetUtcNow().UtcDateTime));
     }
 
     [Fact]
@@ -289,6 +317,18 @@ public sealed class FormWorkLeaseTests(ApiFactory factory)
         command.Parameters.AddWithValue("tenant", tenantId);
         command.Parameters.AddWithValue("user", person);
         return await command.ExecuteScalarAsync(Ct) as DateTime?;
+    }
+
+    /// <summary>Las barreras vivas de la organización en ese momento, como las cuenta la toma.</summary>
+    private async Task<long> LiveAsync(Guid tenantId, DateTime nowUtc)
+    {
+        await using var connection = await OpenAdminAsync(tenantId);
+        await using var command = new NpgsqlCommand("""
+            SELECT count(*) FROM tenant."FormWorkLeases" WHERE "TenantId" = @tenant AND "ExpiresAtUtc" > @now
+            """, connection);
+        command.Parameters.AddWithValue("tenant", tenantId);
+        command.Parameters.AddWithValue("now", nowUtc);
+        return (long)(await command.ExecuteScalarAsync(Ct))!;
     }
 
     private async Task AdminAsync(Guid tenantId, string sql, params (string Name, object Value)[] parameters)
