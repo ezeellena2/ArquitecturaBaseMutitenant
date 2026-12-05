@@ -114,6 +114,15 @@ public sealed class SortIndexTests(ApiFactory factory)
         new("FormReader.Sort", "questionCount", null),
         new("FormReader.Sort", "status", null),
         new("FormReader.Sort", "updatedAtUtc", new("tenant", "FormDefinitions", "ModifiedAtUtc")),
+        // Respuestas en la lista (E15, B10, precisión 3): la cantidad y la última respuesta salen del estado y de FormRecords, y el
+        // nombre de overview, de la versión activa; una organización tiene pocos formularios, y se ordenan sin índice.
+        new("FormReader.Sort", "recordCount", null),
+        new("FormReader.Sort", "lastRecordNumber", null),
+        new("FormReader.Sort", "lastRecordAtUtc", null),
+        new("FormReader.OverviewSort", "name", null),
+        new("FormReader.OverviewSort", "recordCount", null),
+        new("FormReader.OverviewSort", "lastRecordNumber", null),
+        new("FormReader.OverviewSort", "lastRecordAtUtc", null),
         // Respuestas (E15, B4, precisión 2): la planilla ordena las respuestas de un formulario, y sus índices empiezan por
         // (TenantId, DefinitionId, …): el número y la fecha de envío son columnas de la respuesta, con su índice en ese alcance.
         // El tipo y el canal ordenan las del formulario, que ya acota ese prefijo, y el valor de una pregunta o de un dato

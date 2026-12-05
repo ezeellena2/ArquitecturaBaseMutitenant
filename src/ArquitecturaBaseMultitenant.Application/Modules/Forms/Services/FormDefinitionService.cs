@@ -2,10 +2,13 @@ using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -27,6 +30,8 @@ internal sealed partial class FormDefinitionService(
     IFormMetaCallQuotaService metaCallQuota,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
+    IPermissionService permissions,
+    ICurrentUser user,
     TimeProvider clock,
     ILogger<FormDefinitionService> logger) : IFormDefinitionService
 {
@@ -36,7 +41,24 @@ internal sealed partial class FormDefinitionService(
         return OperationLog.RunAsync<PagedResult<FormSummaryResponse>>(logger, clock, "ListForms", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            return await reader.ListAsync(request, cancellationToken);
+            if (await CanReadRecordsAsync(cancellationToken)) return await reader.ListAsync(request, cancellationToken);
+
+            // Sin formrecords.read la lista sigue como en la E14 (79): sin la cantidad ni la última respuesta, y un orden por respuestas
+            // vuelve al de siempre, como «Lo usan» en los catálogos, para que el orden tampoco deje ver los conteos.
+            var effective = FormListSortFields.IsRecordSort(SortDescriptor.Parse(request.Sort)) ? request with { Sort = null } : request;
+            var page = await reader.ListAsync(effective, cancellationToken);
+            return page.Map(form => form with { RecordCount = null, LastRecord = null });
+        });
+    }
+
+    public Task<Result<PagedResult<FormOverviewResponse>>> ListOverviewAsync(ListFormOverviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<PagedResult<FormOverviewResponse>>(logger, clock, "ListFormOverview", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            return await reader.ListOverviewAsync(request, cancellationToken);
         });
     }
 
@@ -164,6 +186,10 @@ internal sealed partial class FormDefinitionService(
 
         return (definition, saved.Value);
     }
+
+    private Task<bool> CanReadRecordsAsync(CancellationToken ct) => user.UserId is { } me
+        ? permissions.HasPermissionAsync(me, Permissions.Forms.RecordsRead, ct)
+        : Task.FromResult(false);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Form definition {FormId} created.")]
     private static partial void LogFormCreated(ILogger logger, Guid formId);
