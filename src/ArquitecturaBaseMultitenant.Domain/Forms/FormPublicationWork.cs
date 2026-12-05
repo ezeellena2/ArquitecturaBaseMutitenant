@@ -58,8 +58,29 @@ public sealed class FormPublicationWork : Entity
         if (Status == FormPublicationWorkStatus.Pending && NextCheckAtUtc > nowUtc) return false;
 
         Status = FormPublicationWorkStatus.Running;
-        LeaseExpiresAtUtc = nowUtc.Add(leaseDuration);
+        LeaseExpiresAtUtc = LeaseEnd(nowUtc, leaseDuration);
         return true;
+    }
+
+    /// <summary>
+    /// Renueva el lease mientras la copia que lo tomó sigue llamando al canal (§6.4): solo si sigue <c>Running</c> con el mismo
+    /// vencimiento que recibió esa copia, que hace de testigo. Si otra copia la retomó, el vencimiento cambió y no renueva.
+    /// </summary>
+    public bool Renew(DateTime expectedLeaseExpiresAtUtc, DateTime nowUtc, TimeSpan leaseDuration)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc || expectedLeaseExpiresAtUtc.Kind != DateTimeKind.Utc || leaseDuration <= TimeSpan.Zero)
+            throw new ArgumentException("A positive UTC lease is required.");
+        if (Status != FormPublicationWorkStatus.Running || LeaseExpiresAtUtc != expectedLeaseExpiresAtUtc) return false;
+
+        LeaseExpiresAtUtc = LeaseEnd(nowUtc, leaseDuration);
+        return true;
+    }
+
+    // En milisegundos: el vencimiento vuelve igual de la base (microsegundos) y sirve de testigo al renovar.
+    private static DateTime LeaseEnd(DateTime nowUtc, TimeSpan leaseDuration)
+    {
+        var ticks = nowUtc.Add(leaseDuration).Ticks;
+        return new DateTime(ticks - (ticks % TimeSpan.TicksPerMillisecond), DateTimeKind.Utc);
     }
 
     /// <summary>Programa la próxima consulta con espera creciente (15 s, el doble cada vez, hasta 15 min, §6.4).</summary>

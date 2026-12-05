@@ -708,6 +708,119 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Two_actors_at_once_create_one_publication_claim_it_once_keep_the_lease_and_resolve_it_once()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(6);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Dos actores a la vez");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Control de stock");
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+
+        // 1. Dos personas tocan «Publicar» a la vez: sale una sola publicación y la otra recibe 409 InProgress con su id.
+        var created = await Task.WhenAll(PostPublicationAsync(http, formId, hash), PostPublicationAsync(http, formId, hash));
+        Guid publicationId;
+        try
+        {
+            var accepted = Assert.Single(created, response => response.StatusCode == HttpStatusCode.Accepted);
+            var rejected = Assert.Single(created, response => response.StatusCode == HttpStatusCode.Conflict);
+            publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+            var problem = await ReadJsonAsync(rejected);
+            Assert.Equal(FormPublicationErrors.InProgressCode, problem.GetProperty("code").GetString());
+            Assert.Equal(publicationId, problem.GetProperty("publicationId").GetGuid());
+        }
+        finally
+        {
+            foreach (var response in created) response.Dispose();
+        }
+
+        // 2. Dos copias del worker la toman a la vez: una sola la reclama y llama una vez al canal, que tarda (Meta lento).
+        var inChannel = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<StructuredPublicationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        channel.NextPublishAsync = _ =>
+        {
+            inChannel.TrySetResult();
+            return release.Task;
+        };
+        var copies = new[] { RunWorkerIterationAsync(host.Services), RunWorkerIterationAsync(host.Services) };
+        await inChannel.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var idle = await Task.WhenAny(copies).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        await idle;
+        var busy = copies.Single(copy => copy != idle);
+        Assert.Equal(new[] { publicationId }, channel.PublishCalls);
+
+        // 3. Mientras el canal sigue trabajando, el lease se renueva: pasado el plazo original, otra copia no la retoma.
+        var firstLease = await LeaseExpiresAtAsync(tenantId, publicationId);
+        var lease = firstLease;
+        var step = TimeSpan.FromSeconds(5);
+        while (clock.GetUtcNow().UtcDateTime <= firstLease.AddSeconds(30))
+        {
+            lease = await LeaseExpiresAtAsync(tenantId, publicationId);
+            for (var wait = 0; lease <= clock.GetUtcNow().UtcDateTime.Add(step) && wait < 100; wait++)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, Ct);
+                lease = await LeaseExpiresAtAsync(tenantId, publicationId);
+            }
+
+            Assert.True(lease > clock.GetUtcNow().UtcDateTime.Add(step), "The lease lapsed while the channel was still working.");
+            clock.Advance(step);
+        }
+
+        Assert.True(lease > firstLease);
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal(new[] { publicationId }, channel.PublishCalls);
+        Assert.Empty(channel.GetCalls);
+
+        release.SetResult(new StructuredPublicationResult(StructuredPublicationState.Published, false, "Control de stock · v1 · 00000000", null, []));
+        await busy.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var published = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Published", published.GetProperty("state").GetString());
+
+        // 4. Dos personas resuelven a la vez «Salió» y «No salió»: una sola decisión gana y la versión activa la acompaña.
+        channel.NextPublishAsync = null;
+        channel.AccountWithoutFlow = true;
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain, RequiresReview: true, "Control de stock · v2 · 00000000", "WhatsApp.Flow.Uncertain", []);
+        Guid reviewId;
+        using (var accepted = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            reviewId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        var resolutions = await Task.WhenAll(
+            http.PostAsJsonAsync($"{Root}/{formId}/publications/{reviewId}/resolution", new { outcome = "Published" }, Ct),
+            http.PostAsJsonAsync($"{Root}/{formId}/publications/{reviewId}/resolution", new { outcome = "NotPublished" }, Ct));
+        try
+        {
+            var winner = Assert.Single(resolutions, response => response.StatusCode == HttpStatusCode.OK);
+            var loser = Assert.Single(resolutions, response => response.StatusCode == HttpStatusCode.Conflict);
+            Assert.Equal(FormPublicationErrors.NotResolvableCode, (await ReadJsonAsync(loser)).GetProperty("code").GetString());
+            var finalState = (await ReadJsonAsync(winner)).GetProperty("state").GetString();
+            var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+            Assert.Equal(finalState == "Published" ? 2 : 1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+            var stored = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{reviewId}", Ct);
+            Assert.Equal(finalState, stored.GetProperty("state").GetString());
+        }
+        finally
+        {
+            foreach (var response in resolutions) response.Dispose();
+        }
+    }
+
+    private async Task<DateTime> LeaseExpiresAtAsync(Guid tenantId, Guid publicationId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var work = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<FormPublicationWork>().AsNoTracking()
+            .SingleAsync(row => row.Id == publicationId, Ct);
+        Assert.Equal(FormPublicationWorkStatus.Running, work.Status);
+        return work.LeaseExpiresAtUtc!.Value;
+    }
+
     private WebApplicationFactory<Program> CreateHost(
         FakeFormChannel channel,
         TimeProvider clock,
@@ -798,6 +911,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         public Func<Guid, StructuredPublicationResult> NextGet { get; set; } =
             _ => new(StructuredPublicationState.Published, false, "Flow · v1 · 00000000", null, []);
         public Func<Guid, Task<StructuredPublicationResult>>? NextGetAsync { get; set; }
+        public Func<StructuredPublicationRequest, Task<StructuredPublicationResult>>? NextPublishAsync { get; set; }
         public Func<StructuredPreviewRequest, Result<StructuredPreview>>? NextPreview { get; set; }
 
         public ConcurrentQueue<Guid> PublishCalls { get; } = new();
@@ -814,7 +928,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         public Task<StructuredPublicationResult> PublishAsync(StructuredPublicationRequest request, CancellationToken ct)
         {
             PublishCalls.Enqueue(request.PublicationId);
-            return Task.FromResult(NextPublish(request));
+            return NextPublishAsync is not null ? NextPublishAsync(request) : Task.FromResult(NextPublish(request));
         }
 
         public Task<StructuredPublicationResult> GetPublicationAsync(Guid publicationId, CancellationToken ct)
