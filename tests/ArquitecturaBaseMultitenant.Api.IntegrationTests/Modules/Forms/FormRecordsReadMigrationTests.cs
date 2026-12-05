@@ -30,6 +30,7 @@ public sealed class FormRecordsReadMigrationTests
     private const string BeforeRead = "20261204043800_WhatsAppFormCards";
     private const string ReadMigration = "20261204142606_FormRecordsRead";
     private const string IndexesMigration = "20261204142852_FormRecordsReadIndexes";
+    private const string RolesMigration = "20261204143110_SystemRoleFormRecordsExport";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -132,7 +133,7 @@ public sealed class FormRecordsReadMigrationTests
             ("user", recordLeaseUser));
         var refusedBySettings = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(BeforeRead, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refusedBySettings.SqlState);
-        Assert.Contains(ReadMigration, await db.Database.GetAppliedMigrationsAsync(Ct));
+        await AssertRefusedBeforeAnyDownAsync(isolated, db);
         Assert.True(await RlsForcedAsync(isolated, "FormDashboardSettings"));
         Assert.True(await RlsForcedAsync(isolated, "FormWorkLeases"));
 
@@ -154,7 +155,7 @@ public sealed class FormRecordsReadMigrationTests
             ("user", recordLeaseUser));
         var refusedByLease = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(BeforeRead, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refusedByLease.SqlState);
-        Assert.Contains(ReadMigration, await db.Database.GetAppliedMigrationsAsync(Ct));
+        await AssertRefusedBeforeAnyDownAsync(isolated, db);
         Assert.True(await RlsForcedAsync(isolated, "FormWorkLeases"));
 
         // 3. Sin ajustes ni barreras Records, vuelve atrás conservando la barrera Catalogs y las respuestas existentes.
@@ -168,6 +169,9 @@ public sealed class FormRecordsReadMigrationTests
         var appliedAfterDown = (await db.Database.GetAppliedMigrationsAsync(Ct)).ToHashSet(StringComparer.Ordinal);
         Assert.DoesNotContain(ReadMigration, appliedAfterDown);
         Assert.DoesNotContain(IndexesMigration, appliedAfterDown);
+        var indexesAfterDown = await ExistingTenantIndexesAsync(isolated);
+        Assert.True(indexesAfterDown.ContainsKey("IX_FormWorkLeases_TenantId_UserId"), "El Down devuelve la clave vieja de la barrera.");
+        Assert.False(indexesAfterDown.ContainsKey("IX_FormWorkLeases_TenantId_UserId_Lane"));
 
         // 4. Al volver a migrar hacia arriba, la barrera preexistente queda en Catalogs, FormRecordCatalogFields se llena desde
         //    FormRecordValues.ChoiceFields con las posiciones del catálogo y se crean todos los índices de lectura.
@@ -514,6 +518,19 @@ public sealed class FormRecordsReadMigrationTests
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
         await command.ExecuteNonQueryAsync(Ct);
+    }
+
+    // La negativa corre antes que cualquier Down de la E15: las tres migraciones siguen anotadas y la barrera conserva el índice del
+    // carril, el árbitro del ON CONFLICT de FormWorkLeaseStore, sin la clave vieja que frenaría un segundo carril de la misma persona.
+    private static async Task AssertRefusedBeforeAnyDownAsync(ApiFactory factory, ApplicationDbContext db)
+    {
+        var applied = (await db.Database.GetAppliedMigrationsAsync(Ct)).ToHashSet(StringComparer.Ordinal);
+        Assert.Contains(ReadMigration, applied);
+        Assert.Contains(IndexesMigration, applied);
+        Assert.Contains(RolesMigration, applied);
+        var indexes = await ExistingTenantIndexesAsync(factory);
+        Assert.True(indexes.ContainsKey("IX_FormWorkLeases_TenantId_UserId_Lane"), "Una negativa no suelta el índice del carril.");
+        Assert.False(indexes.ContainsKey("IX_FormWorkLeases_TenantId_UserId"), "Una negativa no devuelve la clave vieja.");
     }
 
     private static async Task<bool> RlsForcedAsync(ApiFactory factory, string table)

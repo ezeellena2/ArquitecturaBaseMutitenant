@@ -10,8 +10,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
     /// Respuestas de formularios, E15 (§Datos de la spec): <c>FormDashboardSettings</c> y <c>FormRecordCatalogFields</c> en <c>tenant</c>
     /// con RLS y <c>GRANT</c> a <c>mt_app</c>, relleno idempotente de <c>FormRecordCatalogFields</c> desde las respuestas ya selladas y
     /// columna <c>Lane</c> (<c>DEFAULT 'Catalogs'</c>) en <c>FormWorkLeases</c>. Los índices sobre tablas existentes van en la migración
-    /// concurrente siguiente (<c>FormRecordsReadIndexes</c>). Excepción de ADR 0060: <c>Lane = 'Records'</c> y <c>Kind = 'RecordExport'</c>
-    /// se agregan y se escriben en el mismo despliegue porque todavía no hay despliegue activo (la E10 va después del bloque, decisión 123).
+    /// concurrente siguiente (<c>FormRecordsReadIndexes</c>). Excepción de ADR 0060: <c>Lane = 'Records'</c> y <c>Kind = 'RecordExport'</c>,
+    /// y la clave nueva de la barrera (<c>FormRecordsReadIndexes</c>), se agregan y se escriben en el mismo despliegue porque todavía no
+    /// hay despliegue activo (la E10 va después del bloque, decisión 123). Una imagen anterior no lee un <c>Kind</c> que no conoce ni
+    /// encuentra el árbitro de su <c>ON CONFLICT</c>: volver a ella pide antes este <c>Down</c>, que se niega si queda algo de la E15.
     /// </summary>
     public partial class FormRecordsRead : Migration
     {
