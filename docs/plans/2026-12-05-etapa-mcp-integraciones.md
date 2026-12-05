@@ -31,8 +31,12 @@ Un sistema externo (un ERP, un tablero de BI u otro agente) se conecta a una org
    - `identity."IntegrationCredentialSecrets"`: global, para ubicar la credencial antes de conocer la organización, como el registro de números de WhatsApp de la E11. Guarda el prefijo único, `TenantId`, `CredentialId`, el hash SHA-256 del secreto, el vencimiento y la baja. Va con `[NotAudited]` en el hash y se escribe en la misma unidad de trabajo que la fila de la organización. El secreto tiene 256 bits de entropía, así que SHA-256 alcanza y no hace falta un hash lento. La comparación es en tiempo constante.
 4. **Quién llama:** `ICurrentUser` suma `IntegrationCredentialId` y el principal de la credencial lleva `access=business`, `tenant_id` y `integration_credential_id`, sin `sub`. `AuditActorKind` suma `Integration` (ADR 0060: el valor se agrega y se lee en un despliegue y se escribe en el siguiente; la columna es texto). La idempotencia y la cuota de identidad parten por la credencial cuando no hay persona.
 5. **Permisos de la credencial:** `IPermissionService` suma `GetIntegrationPermissionsAsync(credentialId)`, que proyecta los roles de la credencial con las mismas inclusiones (`PermissionInclusions`) y en la misma forma que `GetBusinessPermissionsAsync`. Ninguna credencial tiene `integrations.manage` efectivo, aunque su rol lo tenga, y nunca se le asigna el rol de sistema Dueño (`Integrations.Credential.OwnerRoleNotAllowed`).
-6. **Autorización de cada capacidad:** pasa por el puerto de quien llama que deja KAN-335 (K0). La implementación del MCP pregunta por la credencial, el módulo `integrations` y el módulo de la capacidad. La del Asistente no cambia.
-7. **Escrituras:** cada `IAssistantActionSource` que se expone por MCP implementa además `IAssistantActionExecutor.ExecuteAsync(resolution, idempotencyKey, version, ct)`. Arma el mismo pedido que su `ValidateAsync` y llama al mismo `I<X>Service` que la ruta de `SaveRoute`. No reescribe validaciones, permisos, `IUnitOfWork` ni auditoría. Una acción sin ejecutor no se lista por MCP. Las de `Kind = Create` o con efecto (`Effect != None`) exigen `idempotencyKey`; las de editar y quitar exigen `version`. La idempotencia usa el mismo almacén que `IdempotencyFilter`, con la ruta `mcp:<tool>`.
+6. **Autorización de cada capacidad:** pasa por `ICapabilityCaller.CanInvokeAsync(access, permissions, module, companyId, ct)`, que deja KAN-335 en `Application/Interfaces/Integrations/Capabilities/` junto con el `CapabilityInvoker` del núcleo. El invocador revalida antes y después de ejecutar, con los arreglos de KAN-101. Esta etapa suma `IntegrationCapabilityCaller`, que pregunta por la credencial, el módulo `integrations` y el módulo de la capacidad. `AssistantCapabilityCaller` no cambia.
+7. **Escrituras (enmienda la ADR 0068 para el canal MCP):**
+   - **Dónde se guarda:** una `ActionSource` sigue sin escribir ([capas-y-flujo](../rules/capas-y-flujo.md)). La escritura la hace un adaptador del borde, en `Api/Modules/Integrations/Mcp/Writers/`, uno por área con sufijo `McpWriter`, que implementa `IMcpActionWriter`.
+   - **Qué hace el adaptador:** como un controller, resuelve con la `ActionSource` (`ResolveAsync`), arma el pedido de la ruta de `SaveRoute` y llama al mismo `I<X>Service` del controller, con su `IUnitOfWork`. No reescribe validaciones, permisos ni auditoría.
+   - **Sin adaptador:** una acción que no tiene uno no se lista por MCP.
+   - **Confirmación:** la escritura sin confirmación humana vale solo con una credencial de integración. En el chat, la persona sigue confirmando en la pantalla. Las de `Kind = Create` o con efecto (`Effect != None`) exigen `idempotencyKey`; las de editar y quitar exigen `version`. La idempotencia usa el mismo almacén que `IdempotencyFilter`, con la ruta `mcp:<tool>`.
 8. **Cuota:** se agrega el perfil `integrationCall`, partido por credencial, y se enmienda [cuotas](../rules/cuotas.md): pasan a ser trece perfiles cerrados. El perfil `tenant` sigue contando también. Un rechazo es un 429 HTTP con `Retry-After` antes de entrar al MCP.
 9. **Último uso:** se escribe solo si el anterior tiene más de una hora, fuera de la unidad de trabajo del negocio y sin frenar el pedido si falla.
 10. **Aviso de vencimiento:** un trabajo diario que corre una vez entre copias (ADR de concurrencia), recorre las organizaciones con `TenantJobRunner` y avisa una sola vez por credencial y vencimiento.
@@ -98,7 +102,7 @@ El operador puede dar cualquier rol de la organización menos el Dueño: no tien
 
 Tres familias de herramientas:
 
-- **Lecturas:** cada lectura de Empresa del catálogo neutral. Hoy son las nueve de `Tools/Business`: `organization_users`, `organization_roles`, `role_members`, `organization_companies`, `company_members`, `organization_invitations`, `organization_audit`, `organization_pending` y `find_organization_person`. Las de Personal y Plataforma no se exponen.
+- **Lecturas:** cada `ReadCapability` de Empresa de las `IReadCapabilitySource`, que se llaman `<clave>_v<versión>`, por ejemplo `users_list_v1`. Salen las que KAN-335 haya mudado al catálogo cuando arranque esta etapa: en su primer corte, miembros, auditoría, WhatsApp y catálogos. Una `*Tool` que no se mudó no se expone por MCP. Las de Personal y Plataforma no se exponen.
 - **Reportes:** una herramienta por dataset de `IReportDatasetSource` (KAN-335), con su esquema de dimensiones y métricas. Devuelve las filas agregadas con el mismo tope del turno. La exportación a `.xlsx` y `.csv` no se expone en esta etapa.
 - **Acciones:** las siete de D1. Argumentos: los campos de la definición, más `target` en las de editar y quitar, `version` donde corresponde e `idempotencyKey` en las de crear o con efecto.
 
@@ -126,12 +130,13 @@ Tres familias de herramientas:
 
 Lista cerrada. Lo que difiera se anota en «Cambios al contrato» antes de programar.
 
-1. **KAN-335 mergeado** con el catálogo neutral en el núcleo, acordado con su sesión el 2026-12-05:
-   - las lecturas como puerto neutral, sin `AssistantAccessPolicy` adentro;
-   - `IReportDatasetSource` con su ejecutor `READ ONLY`;
-   - un puerto de quien llama con la implementación de la persona del chat.
+1. **KAN-335 mergeado,** con el catálogo neutral en `Application/Interfaces/Integrations/Capabilities/`. Los nombres los acordaron las dos sesiones el 2026-12-05 y los aprueba el usuario en el plan de KAN-335 (`2026-12-05-etapa-catalogo-y-reportes.md`):
+   - `IReadCapabilitySource` (sufijo `ReadSource`), con `ReadCapability` y `CapabilityParameter`;
+   - `IReportDatasetSource` (sufijo `DatasetSource`), con `SemanticReportExecutor`;
+   - `ICapabilityCaller` con `AssistantCapabilityCaller`;
+   - el `CapabilityInvoker`.
 
-   Se anotan el nombre real del puerto y su carpeta.
+   Se anota qué lecturas ya se mudaron.
 2. Las siete acciones de D1 y sus fuentes: `OrganizationUserActionSource`, `RoleActionSource` y `FormCatalogActionSource`.
 3. `IExecutionActorScope`, `RoleAssignment.Check`, `IdempotencyFilter` y su almacén, `RateLimitMiddleware`, `TenantJobRunner` y la campana.
 4. La lista de cada uso de `currentUser.UserId` en los servicios de las siete acciones y de las nueve lecturas, para B3. Cada uso queda con su destino: permiso, auditoría, «invitado por» o idempotencia.
@@ -146,12 +151,12 @@ Marcadas con **(R)**: llevan revisión adversarial.
 | **B1 · Credenciales (R: datos, aislamiento)** | `Domain/Integrations/IntegrationCredential*.cs` y sus errores; las configuraciones EF de las tres tablas, la migración con `FORCE RLS` y el trigger | `Domain/Authorization/RoleAssignment.cs`, el registro de números de la E11 | dominio: estados, vencimiento, rotación; integración: RLS cruzado, trigger, snapshot del modelo |
 | **B2 · Administrar (R: permisos, datos)** | `Application/Services/Integrations/IntegrationCredentialService.cs`, su guard y su writer; `IntegrationCredentialReader`; `BusinessIntegrationsController`; `PlatformIntegrationsController` con `ITenantScope.Enter` y `SecurityEvent` | `RoleService`, `RoleAssignmentGuard`, `PlatformTenantsController` | ADR 0061 (rol con un permiso que no tiene → 403), Dueño → 422, secreto una sola vez y nunca en logs, rotar invalida el viejo, baja definitiva, Plataforma sin motivo → 400, módulo apagado → 404/409, carrera rotar contra dar de baja |
 | **B3 · La credencial como quien llama (R: permisos, aislamiento)** | `IntegrationCredentialAuthenticationHandler`, `CurrentUser` (credencial), `AuditActorKind.Integration` y `AuditActorResolver`, `GetIntegrationPermissionsAsync`, los usos de K0.4, partición de idempotencia y cuota | `CurrentUser.cs`, `PermissionService` | secreto vencido, dado de baja o de otra copia → 401 igual; `tenant_id` imposible de elegir (encabezado, query o argumento de herramienta ignorados); auditoría «Integración»; `integrations.manage` nunca efectivo |
-| **B4 · Servidor MCP (R: aislamiento, efectos)** | `Api/Modules/Integrations/Mcp/` (registro del paquete, sin estado), `McpCapabilityCatalog` en Application, que arma `tools/list` desde el catálogo neutral, los datasets y las acciones con ejecutor; perfil `integrationCall` | el catálogo de acciones `AssistantActionCatalog` | lista filtrada por permiso, módulo y empresa; recurso de otra organización → `NotFound`; módulo apagado → 404; 429 con `Retry-After`; dos copias sin estado |
-| **B5 · Escrituras (R: datos, efectos)** | `IAssistantActionExecutor` y su implementación en las tres fuentes de D1 | el `ValidateAsync` de cada fuente | por acción: crea igual que la ruta, `idempotencyKey` repetida devuelve lo mismo sin repetir el efecto (invitación: un solo correo), `version` vieja → 409, `PermissionsNotHeld` de la credencial, auditoría con la credencial |
+| **B4 · Servidor MCP (R: aislamiento, efectos)** | `Api/Modules/Integrations/Mcp/` (registro del paquete, sin estado), `IntegrationCapabilityCaller`, y la lista de herramientas desde las `IReadCapabilitySource`, las `IReportDatasetSource` y las acciones con `IMcpActionWriter`, siempre por el `CapabilityInvoker`; perfil `integrationCall` | el catálogo de acciones `AssistantActionCatalog` | lista filtrada por permiso, módulo y empresa; recurso de otra organización → `NotFound`; módulo apagado → 404; 429 con `Retry-After`; dos copias sin estado |
+| **B5 · Escrituras (R: datos, efectos)** | `IMcpActionWriter` y `OrganizationUserMcpWriter`, `RoleMcpWriter` y `FormCatalogMcpWriter` en `Api/Modules/Integrations/Mcp/Writers/`; la enmienda de la ADR 0068 y de [capas-y-flujo](../rules/capas-y-flujo.md) | `RolesController` y el `ValidateAsync` de cada fuente | por acción: crea igual que la ruta, `idempotencyKey` repetida devuelve lo mismo sin repetir el efecto (invitación: un solo correo), `version` vieja → 409, `PermissionsNotHeld` de la credencial, auditoría con la credencial |
 | **B6 · Vencimientos** | `IntegrationCredentialExpiryWorker`, que corre una vez entre copias; el aviso de la campana | el worker de recordatorios de invitaciones | una sola vez por credencial, solo a quien tiene `integrations.manage`, zona de la organización |
-| **B7 · Cobertura y ficha** | `tests/…ArchitectureTests/CapabilityCoverageTests.cs`, con la lista cerrada de exclusiones y su motivo; `McpDocumentationTests`; `docs/features/mcp.md` completa | `AccessDeclarationTests` | todo controller `[Access(Access.Business)]` con un `POST`, `PUT`, `PATCH` o `DELETE` está cubierto por una acción con ejecutor o figura en la lista de exclusiones o de pendientes de KAN-334; toda herramienta de `tools/list` tiene su sección en la ficha |
+| **B7 · Cobertura y ficha** | `tests/…ArchitectureTests/CapabilityCoverageTests.cs`, con la lista cerrada de exclusiones y su motivo; `McpDocumentationTests`; `docs/features/mcp.md` completa | `AccessDeclarationTests` | todo controller `[Access(Access.Business)]` con un `POST`, `PUT`, `PATCH` o `DELETE` está cubierto por una acción con `McpWriter` o figura en la lista de exclusiones o de pendientes de KAN-334; toda herramienta de `tools/list` tiene su sección en la ficha |
 
-`CapabilityCoverageTests` lleva una lista de pendientes que **solo baja**, como la línea base de copias de [duplicacion](../rules/duplicacion.md). Arranca con las rutas de las áreas de KAN-334 y las de la E15 (B14 del backlog), y cada etapa que sume un ejecutor saca la suya.
+`CapabilityCoverageTests` lleva una lista de pendientes que **solo baja**, como la línea base de copias de [duplicacion](../rules/duplicacion.md). Arranca con las rutas de las áreas de KAN-334 y las de la E15 (B14 del backlog), y cada etapa que sume un `McpWriter` saca la suya.
 
 ### Texto para el chat del Back
 
@@ -233,7 +238,7 @@ No hay acciones nuevas. Crear, rotar o dar de baja una credencial muestra un sec
   - roles y `RoleAssignment.Check` (E5), la idempotencia y las cuotas (E9);
   - la campana, `ITenantScope` y `SecurityEvent`.
 - **Deja para las siguientes:**
-  - `IAssistantActionExecutor`: cada fuente de KAN-334 lo implementa para salir por MCP y saca su ruta de los pendientes de `CapabilityCoverageTests`;
+  - `IMcpActionWriter`: cada área de KAN-334 suma su `McpWriter` para salir por MCP y saca su ruta de los pendientes de `CapabilityCoverageTests`;
   - B14 de la E15 (respuestas por MCP) se reescribe sin `FormRecordMcpCapabilitySource`: alcanza con que sus lecturas y su dataset estén en el catálogo, y con sus exclusiones;
   - desde la E16, cada etapa declara sus capacidades una vez y el MCP las toma solo;
   - la exportación `.xlsx`/`.csv` por MCP y el ingreso de personas por OAuth, que el usuario dejó para después.

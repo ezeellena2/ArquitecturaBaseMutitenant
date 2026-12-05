@@ -78,7 +78,7 @@ Para garantizar que esta decisión se aplique etapa tras etapa sin depender de r
 - **Plataforma también las crea,** rota y da de baja cuando una organización lo pide, con motivo, `ITenantScope.Enter` y `SecurityEvent`. Ve el secreto una sola vez.
 - **Vencen siempre:** 30, 90, 180 o 365 días (90 por defecto), con aviso en la campana siete días antes. La baja es definitiva.
 - **Módulo aparte** `integrations`, apagado por defecto y habilitado por Plataforma. No depende del Asistente.
-- **Sin `IMcpCapabilitySource` por área:** el MCP es un adaptador genérico del catálogo neutral de capacidades del núcleo (lecturas, datasets y acciones con `IAssistantActionExecutor`), acordado con el plan de KAN-335.
+- **Sin `IMcpCapabilitySource` por área:** el MCP es un adaptador genérico del catálogo neutral de capacidades del núcleo (`IReadCapabilitySource`, `IReportDatasetSource` y las acciones), acordado con el plan de KAN-335. Las escrituras por MCP las guarda un adaptador del borde (`IMcpActionWriter`, sufijo `McpWriter`) que llama al mismo `I<X>Service` del controller. Una `ActionSource` sigue sin escribir, y guardar sin confirmación humana vale solo con una credencial de integración: es una enmienda de la [0068](0068-acciones-del-asistente.md) para el canal MCP.
 - El plan es [Etapa MCP: integraciones por organización](../plans/2026-12-05-etapa-mcp-integraciones.md).
 
 ## Alternativas descartadas
