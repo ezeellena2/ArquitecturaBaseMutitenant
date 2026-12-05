@@ -48,3 +48,29 @@ internal sealed class SearchFormRecordsRequestValidator : PagedRequestValidator<
         RuleFor(request => request.Filters!).SetValidator(new FormRecordFiltersValidator()).When(request => request.Filters is not null);
     }
 }
+
+/// <summary>
+/// Hasta 100 dimensiones de las facetas, con sus filtros (E15, B6). Qué dimensión existe lo decide <c>FormRecordFiltersPolicy</c> con
+/// las columnas del formulario.
+/// </summary>
+internal sealed class FormRecordFacetsRequestValidator : AbstractValidator<FormRecordFacetsRequest>
+{
+    public FormRecordFacetsRequestValidator()
+    {
+        RuleFor(request => request.Dimensions)
+            .Must(dimensions => dimensions is null || dimensions.Count <= FormLimits.MaxFacetDimensions)
+            .WithMessage(_ => ValidationTexts.FilterInvalid);
+        RuleFor(request => request.Filters!).SetValidator(new FormRecordFiltersValidator()).When(request => request.Filters is not null);
+    }
+}
+
+/// <summary>Página y tamaño de las opciones de una dimensión, que no se ordenan por columnas, con sus filtros (E15, B6).</summary>
+internal sealed class FormRecordFacetOptionsRequestValidator : PagedRequestValidator<FormRecordFacetOptionsRequest>
+{
+    public FormRecordFacetOptionsRequestValidator() : base([])
+    {
+        RuleFor(request => request.Dimension)
+            .Must(dimension => !string.IsNullOrWhiteSpace(dimension)).WithMessage(_ => ValidationTexts.Required);
+        RuleFor(request => request.Filters!).SetValidator(new FormRecordFiltersValidator()).When(request => request.Filters is not null);
+    }
+}

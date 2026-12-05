@@ -1,0 +1,40 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+
+/// <summary>
+/// El origen de una respuesta que llegó por un formulario mandado desde una conversación (E15, B7, 267 y precisión 10): la clave
+/// <c>whatsapp:&lt;sesión&gt;</c> que deja la captura da quién lo mandó y cuándo. La conversación y su bandeja van solo si quien mira
+/// puede atender esa bandeja («whatsapp.customers» o «whatsapp.internal», la misma regla que para tomar un chat). Sin WhatsApp prendido
+/// para la organización no hay origen: lo dice <see cref="IFeatureService"/>, como en los contactos.
+/// </summary>
+internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService features, IWhatsAppFlowSessionReader sessions,
+    IPermissionService permissions, ICurrentUser user) : IStructuredRecordOriginSource
+{
+    // La clave con que la captura guarda una respuesta de un formulario mandado por WhatsApp (E14, B9).
+    private const string SourceKeyPrefix = "whatsapp:";
+
+    public async Task<StructuredRecordOrigin?> FindAsync(string sourceKey, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(sourceKey);
+        if (!sourceKey.StartsWith(SourceKeyPrefix, StringComparison.Ordinal)
+            || !Guid.TryParseExact(sourceKey.AsSpan(SourceKeyPrefix.Length), "D", out var sessionId)
+            || !await features.IsEnabledAsync(WhatsAppFeature.Key, ct)
+            || await sessions.FindOriginAsync(sessionId, ct) is not { } session)
+            return null;
+
+        var inbox = await CanSeeAsync(session.Inbox, ct)
+            ? session.Inbox == WhatsAppInbox.Internal ? StructuredConversationInbox.Internal : StructuredConversationInbox.Customers
+            : (StructuredConversationInbox?)null;
+        return new StructuredRecordOrigin(session.SentByUserId, session.SentAtUtc, inbox is null ? null : session.ConversationId, inbox);
+    }
+
+    private async Task<bool> CanSeeAsync(WhatsAppInbox inbox, CancellationToken ct) =>
+        user.UserId is { } userId
+        && await permissions.HasPermissionAsync(userId, WhatsAppMemberAccessObserver.AttendPermission(inbox), ct);
+}

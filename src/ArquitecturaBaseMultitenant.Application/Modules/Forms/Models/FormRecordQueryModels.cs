@@ -140,7 +140,29 @@ public sealed record FormRecordPageRow(
     Guid? RespondentContactId,
     IReadOnlyList<Guid> CompanyIds)
 {
+    /// <summary>La cuenta del empleado o el contacto del cliente, según <see cref="RespondentKind"/> (precisión 6).</summary>
+    public Guid? RespondentId => RespondentKind == FormRespondentKind.Member ? RespondentUserId : RespondentContactId;
+
     public override string ToString() => nameof(FormRecordPageRow);
+}
+
+/// <summary>
+/// Los nombres de quienes cargaron las respuestas de una página, leídos de una vez (E15, B5): <see cref="Accounts"/> por cuenta y
+/// <see cref="Contacts"/> por contacto. Quien no está no tiene dato.
+/// </summary>
+public sealed record FormRecordRespondentNames(IReadOnlyDictionary<Guid, string> Accounts, IReadOnlyDictionary<Guid, string> Contacts)
+{
+    /// <summary>Quién cargó, con su nombre o <c>null</c> sin dato: el front dice «Persona sin información», o «Cliente» si es un cliente.</summary>
+    public FormRecordRespondentResponse Respondent(FormRespondentKind kind, Guid? id) => new(kind, id,
+        id is { } known ? (kind == FormRespondentKind.Member ? Accounts : Contacts).GetValueOrDefault(known) : null);
+
+    public override string ToString() => nameof(FormRecordRespondentNames);
+}
+
+/// <summary>Una persona cuyo nombre contiene lo buscado en «Cargó»: la cuenta de un empleado o el contacto de un cliente (precisión 7).</summary>
+public sealed record FormRecordRespondentMatch(FormRespondentKind Kind, Guid Id, string Name)
+{
+    public override string ToString() => nameof(FormRecordRespondentMatch);
 }
 
 /// <summary>Un valor guardado de una respuesta de la página, con los datos sellados de su opción (E15, precisión 5).</summary>
@@ -168,4 +190,17 @@ public sealed record FormRecordValueRow(
 public sealed record FormRecordPageResponse(PagedResult<FormRecordPageRow> Page, IReadOnlyList<FormRecordValueRow> Values)
 {
     public override string ToString() => nameof(FormRecordPageResponse);
+}
+
+/// <summary>
+/// Una respuesta para su detalle (E15, B7): la fila de la planilla, la clave con que la guardó la captura (de ella sale su origen),
+/// los títulos de la versión con que se cargó y sus valores.
+/// </summary>
+public sealed record FormRecordDetailRow(
+    FormRecordPageRow Record,
+    string SourceKey,
+    string? TitlesJson,
+    IReadOnlyList<FormRecordValueRow> Values)
+{
+    public override string ToString() => nameof(FormRecordDetailRow);
 }

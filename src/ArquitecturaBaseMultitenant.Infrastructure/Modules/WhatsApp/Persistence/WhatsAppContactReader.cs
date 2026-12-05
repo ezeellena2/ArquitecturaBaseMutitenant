@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -145,6 +146,26 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
             .Select(customer => new StructuredRow { Id = customer.Id, Name = customer.Name!, Tags = customer.Tags })
             .ToPagedResultAsync(request, ct);
         return page.Map(Structured);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> ListStructuredNamesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0) return ReadOnlyDictionary<Guid, string>.Empty;
+        var wanted = ids.ToArray();
+        return await Named().Where(customer => wanted.Contains(customer.Id))
+            .Select(customer => new StructuredContactName(customer.Id, customer.Name!))
+            .ToDictionaryAsync(contact => contact.Id, contact => contact.Name, ct);
+    }
+
+    public async Task<IReadOnlyList<StructuredContactName>> ListStructuredNamesMatchingAsync(string search, int limit, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(search);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        using var timeout = ShortQueryTimeout.Apply(context);
+        return await Named().ApplySearch(search, customer => customer.Name)
+            .OrderBy(customer => customer.Name).ThenBy(customer => customer.Id).Take(limit)
+            .Select(customer => new StructuredContactName(customer.Id, customer.Name!)).ToArrayAsync(ct);
     }
 
     public Task<PagedResult<StructuredContactTag>> ListTagCountsAsync(PagedRequest request, CancellationToken ct)

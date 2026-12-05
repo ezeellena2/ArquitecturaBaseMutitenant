@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
@@ -36,6 +37,18 @@ internal sealed class WhatsAppStructuredContactSource(IFeatureService features, 
         return await IsAvailableAsync(ct) ? await contacts.ListStructuredPageAsync(request, ct)
             : PagedResult.Empty<StructuredContact>(request);
     }
+
+    // Nombrar a quien cargó una respuesta no pide «Clientes»: es parte de la respuesta, como en la planilla (E15, B5); la
+    // conversación sí pide el permiso de su bandeja (B7).
+    public async Task<IReadOnlyDictionary<Guid, string>> ListNamesByIdAsync(IReadOnlyCollection<Guid> contactIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(contactIds);
+        return contactIds.Count > 0 && await IsAvailableAsync(ct) ? await contacts.ListStructuredNamesByIdAsync(contactIds, ct)
+            : ReadOnlyDictionary<Guid, string>.Empty;
+    }
+
+    public async Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, int limit, CancellationToken ct) =>
+        await IsAvailableAsync(ct) ? await contacts.ListStructuredNamesMatchingAsync(search, limit, ct) : [];
 
     public async Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct)
     {

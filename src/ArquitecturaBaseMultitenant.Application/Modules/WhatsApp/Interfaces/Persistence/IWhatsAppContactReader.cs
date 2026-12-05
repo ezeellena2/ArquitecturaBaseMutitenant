@@ -32,6 +32,13 @@ public interface IWhatsAppContactReader
     Task<StructuredContact?> FindStructuredAsync(Guid id, CancellationToken ct);
     /// <summary>Los contactos con nombre, por nombre, sin teléfono; search busca solo en el nombre.</summary>
     Task<PagedResult<StructuredContact>> ListStructuredPageAsync(PagedRequest request, CancellationToken ct);
+    /// <summary>Los nombres de esos contactos con nombre, por id, en una consulta y sin teléfono (E15, B5).</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ListStructuredNamesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
+    /// <summary>
+    /// Los contactos con nombre cuyo nombre contiene el texto, por nombre y hasta el tope, sin teléfono y con un timeout corto
+    /// (E15, B5).
+    /// </summary>
+    Task<IReadOnlyList<StructuredContactName>> ListStructuredNamesMatchingAsync(string search, int limit, CancellationToken ct);
     /// <summary>Las etiquetas de los contactos con nombre, en orden alfabético, con cuántos la tienen.</summary>
     Task<PagedResult<StructuredContactTag>> ListTagCountsAsync(PagedRequest request, CancellationToken ct);
 }

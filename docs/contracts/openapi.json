@@ -118097,6 +118097,8 @@
             ]
           },
           "page": {
+            "maximum": 1000000,
+            "minimum": 1,
             "type": [
               "null",
               "integer"

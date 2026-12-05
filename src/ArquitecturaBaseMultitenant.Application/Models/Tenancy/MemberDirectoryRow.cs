@@ -17,3 +17,12 @@ public sealed record MemberDirectorySampleRow(Guid MemberId, string Name, IReadO
 
 /// <summary>Un rol o una empresa de la organización, por su id y su nombre.</summary>
 public sealed record MemberDirectoryNameRow(Guid Id, string Name);
+
+/// <summary>
+/// La cuenta de quien es o fue miembro de la organización, por el id de la cuenta (no el del miembro) y su nombre visible (E15, B5).
+/// Nunca un correo, un teléfono ni un método de ingreso.
+/// </summary>
+public sealed record MemberDirectoryAccountRow(Guid UserId, string Name)
+{
+    public override string ToString() => nameof(MemberDirectoryAccountRow);
+}

@@ -117,6 +117,17 @@
   <data name="CatalogImport.Example.Code" xml:space="preserve"><value>CAP</value></data>
   <data name="CatalogImport.Example.Text" xml:space="preserve"><value>Capital</value></data>
   <data name="CatalogImport.Example.Detail" xml:space="preserve"><value>Within the city</value></data>
+  <data name="RecordExport.SheetName" xml:space="preserve"><value>Responses</value></data>
+  <data name="RecordExport.Header.Number" xml:space="preserve"><value>No.</value></data>
+  <data name="RecordExport.Header.Received" xml:space="preserve"><value>Received</value></data>
+  <data name="RecordExport.Header.Respondent" xml:space="preserve"><value>Submitted by</value></data>
+  <data name="RecordExport.Header.Customer" xml:space="preserve"><value>Customer</value></data>
+  <data name="RecordExport.Header.Channel" xml:space="preserve"><value>Channel</value></data>
+  <data name="RecordExport.Header.Companies" xml:space="preserve"><value>Companies</value></data>
+  <data name="RecordExport.Respondent.Unknown" xml:space="preserve"><value>Person without information</value></data>
+  <data name="RecordExport.Respondent.Customer" xml:space="preserve"><value>Customer</value></data>
+  <data name="RecordExport.Channel.whatsapp" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="RecordExport.NotAsked" xml:space="preserve"><value>—</value></data>
   <data name="Action.catalogoptions.edit@1.Name" xml:space="preserve"><value>Change a catalog&#x27;s options</value></data>
   <data name="Action.catalogoptions.edit@1.Description" xml:space="preserve"><value>Adds, changes or removes options of a manual catalog. Each saved option is named by its code or its text, and anything not named stays as it is. It doesn&#x27;t change the order or import a file.</value></data>
   <data name="Action.catalogoptions.edit@1.Field.options" xml:space="preserve"><value>Options</value></data>
