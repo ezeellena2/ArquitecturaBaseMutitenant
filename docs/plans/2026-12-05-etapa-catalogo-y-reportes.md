@@ -236,7 +236,7 @@ Sobre una copia del corte, con `verificar-etapa.js`:
   - la E15: `TabularSpreadsheet`, el Excel y la agrupación por fecha del tablero;
   - E11 y E12: las lecturas de WhatsApp y de catálogos.
 - **Deja para las siguientes:**
-  - **etapa MCP (KAN-341, su K0):** `ICapabilityCaller`, `CapabilityInvoker`, `IReadCapabilitySource` con las 19 lecturas, `IReportDatasetSource` con los cuatro datasets, `IReportExecutor` y `ICapabilityReadOnlyScope`. El MCP suma su `ICapabilityCaller` de la credencial y su `IAssistantActionExecutor`, y verifica antes de escribir;
+  - **etapa MCP (KAN-341, su K0):** `ICapabilityCaller`, `CapabilityInvoker`, `IReadCapabilitySource` con las 19 lecturas, `IReportDatasetSource` con los cuatro datasets, `IReportExecutor` y `ICapabilityReadOnlyScope`. El MCP suma su `ICapabilityCaller` de la credencial y su `IMcpActionWriter` en Api, que verifica con `ResolveAsync` y `ValidateAsync` de la fuente antes de escribir;
   - **bloque ia de la E15 (B13):** `form_submissions@1` como un `DatasetSource` más, con la receta de `docs/features/reportes.md`;
   - **KAN-334 y cada etapa desde la E16:** sus lecturas y datasets en el mismo catálogo, sin código de Asistente ni de MCP.
 
