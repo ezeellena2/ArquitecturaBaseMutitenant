@@ -204,6 +204,13 @@ internal sealed partial class FormPublicationService(
         OperationLog.RunAsync<FormPublicationExecution?>(logger, clock, "ClaimFormPublication", () =>
             unitOfWork.ExecuteInTransactionAsync(ct => ClaimCoreAsync(publicationId, ct), CommitPolicy.OnSuccess, cancellationToken));
 
+    public Task<Result<DateTime?>> RenewLeaseAsync(Guid publicationId, DateTime leaseExpiresAtUtc, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<DateTime?>(logger, clock, "RenewFormPublicationLease", () =>
+            unitOfWork.ExecuteInTransactionAsync(
+                async ct => Result.Success(await repository.RenewWorkAsync(publicationId, leaseExpiresAtUtc, clock.GetUtcNow().UtcDateTime, ct)),
+                CommitPolicy.OnSuccess,
+                cancellationToken));
+
     public Task<Result> CompleteAsync(Guid publicationId, StructuredPublicationResult outcome, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(outcome);
@@ -304,12 +311,12 @@ internal sealed partial class FormPublicationService(
                 return Result.Success<FormPublicationExecution?>(null);
             }
 
-            return Result.Success<FormPublicationExecution?>(
-                new FormPublicationExecution(publication.Id, IsCheckOnly: false, FormVersionCreator.ToStructuredVersion(version, definition.Prefix)));
+            return Result.Success<FormPublicationExecution?>(new FormPublicationExecution(publication.Id, IsCheckOnly: false,
+                FormVersionCreator.ToStructuredVersion(version, definition.Prefix), work.LeaseExpiresAtUtc!.Value));
         }
 
         return Result.Success<FormPublicationExecution?>(
-            new FormPublicationExecution(publication.Id, IsCheckOnly: true, Version: null));
+            new FormPublicationExecution(publication.Id, IsCheckOnly: true, Version: null, work.LeaseExpiresAtUtc!.Value));
     }
 
     private async Task<Result> ApplyChannelOutcomeCoreAsync(Guid publicationId, StructuredPublicationResult outcome, CancellationToken ct)
@@ -442,20 +449,24 @@ internal sealed partial class FormPublicationService(
         return Result.Success();
     }
 
+    /// <summary>
+    /// Toma los bloqueos en el mismo orden que las personas (concurrencia.md): primero la fila de estado del formulario y después la
+    /// del trabajo. Al revés, «Consultar», «Descartar» o «Salió/No salió» se trababan con el worker y PostgreSQL cortaba una de las dos.
+    /// </summary>
     private async Task<(FormPublicationWork Work, FormPublication Publication)?> ClaimOpenPublicationAsync(Guid publicationId,
         DateTime nowUtc, CancellationToken ct)
     {
+        var formId = await repository.FindFormIdByPublicationIdAsync(publicationId, ct);
+        var state = formId is { } id ? await repository.LockStateAsync(id, ct) : null;
+
         var work = await repository.ClaimWorkAsync(publicationId, nowUtc, ct);
         if (work is null) return null;
-
-        var formId = await repository.FindFormIdByPublicationIdAsync(publicationId, ct);
         if (formId is null)
         {
             work.Fail();
             return null;
         }
 
-        var state = await repository.LockStateAsync(formId.Value, ct);
         var publication = await repository.GetByIdAsync(formId.Value, publicationId, ct);
         if (state is null || publication is null)
         {

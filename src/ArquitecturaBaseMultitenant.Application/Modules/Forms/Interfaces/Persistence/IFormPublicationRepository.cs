@@ -15,6 +15,9 @@ public interface IFormPublicationRepository
 
     Task<FormPublicationWork?> GetWorkForUpdateAsync(Guid publicationId, CancellationToken ct);
 
+    /// <summary>Renueva el lease que vence en <paramref name="leaseExpiresAtUtc"/>; devuelve el nuevo vencimiento o <c>null</c> si ya no es de quien llama.</summary>
+    Task<DateTime?> RenewWorkAsync(Guid publicationId, DateTime leaseExpiresAtUtc, DateTime nowUtc, CancellationToken ct);
+
     Task<FormDefinitionState?> LockStateAsync(Guid formId, CancellationToken ct);
 
     Task<FormDefinition?> GetDefinitionSnapshotAsync(Guid formId, CancellationToken ct);

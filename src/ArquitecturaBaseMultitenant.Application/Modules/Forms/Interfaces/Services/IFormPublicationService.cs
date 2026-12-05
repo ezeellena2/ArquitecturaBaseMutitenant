@@ -24,6 +24,9 @@ public interface IFormPublicationService
 
     Task<Result<FormPublicationExecution?>> ClaimAsync(Guid publicationId, CancellationToken cancellationToken);
 
+    /// <summary>Renueva el lease tomado por <see cref="ClaimAsync"/>; <c>null</c> si otra copia la retomó.</summary>
+    Task<Result<DateTime?>> RenewLeaseAsync(Guid publicationId, DateTime leaseExpiresAtUtc, CancellationToken cancellationToken);
+
     Task<Result> CompleteAsync(Guid publicationId, StructuredPublicationResult outcome, CancellationToken cancellationToken);
 
     Task<Result> RecoverAsync(Guid publicationId, CancellationToken cancellationToken);
