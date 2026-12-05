@@ -43,6 +43,13 @@ public interface IFormRecordReader
         PagedRequest page, CancellationToken ct);
 
     /// <summary>
+    /// Las empresas o las personas que aparecen en alguna respuesta de las versiones fijas del formulario, sin repetir y sin «Sin
+    /// empresa»: entre ellas se busca por nombre, así una que cargó aparece aunque haya muchas con ese nombre en la organización.
+    /// </summary>
+    Task<IReadOnlyList<FormRecordFacetIdRow>> ListFacetIdsAsync(FormRecordQuery query, FormRecordFacetDimension dimension,
+        CancellationToken ct);
+
+    /// <summary>
     /// Cuántas respuestas tienen cada versión, opción propia o valor de sí o no de la dimensión, ignorando su propio filtro, en una
     /// consulta agrupada; «elegir varias» cuenta la respuesta en cada opción elegida.
     /// </summary>

@@ -158,13 +158,16 @@ internal sealed class WhatsAppContactReader(ApplicationDbContext context, ITenan
             .ToDictionaryAsync(contact => contact.Id, contact => contact.Name, ct);
     }
 
-    public async Task<IReadOnlyList<StructuredContactName>> ListStructuredNamesMatchingAsync(string search, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<StructuredContactName>> ListStructuredNamesMatchingAsync(string search, IReadOnlyCollection<Guid> ids,
+        CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(search);
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0) return [];
+        var wanted = ids.ToArray();
         using var timeout = ShortQueryTimeout.Apply(context);
-        return await Named().ApplySearch(search, customer => customer.Name)
-            .OrderBy(customer => customer.Name).ThenBy(customer => customer.Id).Take(limit)
+        return await Named().Where(customer => wanted.Contains(customer.Id)).ApplySearch(search, customer => customer.Name)
+            .OrderBy(customer => customer.Name).ThenBy(customer => customer.Id)
             .Select(customer => new StructuredContactName(customer.Id, customer.Name!)).ToArrayAsync(ct);
     }
 

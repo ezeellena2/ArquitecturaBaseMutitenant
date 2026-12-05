@@ -33,8 +33,17 @@ public interface IMemberDirectoryReader
     Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct);
 
     /// <summary>
-    /// Las cuentas de quienes son o fueron miembros de la organización (también los que se fueron) cuyo nombre contiene el texto,
-    /// por nombre y hasta el tope, con el id de la cuenta (E15, B5). Una cuenta cuya baja empezó no entra. Lee con el timeout corto.
+    /// De esas empresas, las de la organización cuyo nombre contiene el texto, por nombre (E15, B6): se busca entre las que aparecen
+    /// en las respuestas, no entre las primeras de la organización.
     /// </summary>
-    Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, int limit, CancellationToken ct);
+    Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesMatchingAsync(string search, IReadOnlyCollection<Guid> ids,
+        CancellationToken ct);
+
+    /// <summary>
+    /// De esas cuentas, las de quienes son o fueron miembros de la organización (también los que se fueron) cuyo nombre contiene el
+    /// texto, por nombre y con el id de la cuenta (E15, B5): se busca entre quienes cargaron, no entre los primeros de la
+    /// organización. Una cuenta cuya baja empezó no entra. Lee con el timeout corto.
+    /// </summary>
+    Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, IReadOnlyCollection<Guid> userIds,
+        CancellationToken ct);
 }

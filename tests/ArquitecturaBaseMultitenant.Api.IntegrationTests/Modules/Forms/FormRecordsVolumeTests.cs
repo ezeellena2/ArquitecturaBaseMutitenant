@@ -168,6 +168,9 @@ public sealed class FormRecordsVolumeTests(ApiFactory factory)
             Assert.Equal("Cliente 0042", Assert.Single(searched.GetProperty("items").EnumerateArray()).GetProperty("label").GetString());
             await PostAsync(client, $"{records}/facet-options", new { dimension = "company", pageSize = 20 });
             await PostAsync(client, $"{records}/facet-options", new { dimension = "respondent", pageSize = 20 });
+            // Buscar por nombre lee las empresas y las personas que aparecen en las respuestas, por el índice del formulario.
+            await PostAsync(client, $"{records}/facet-options", new { dimension = "company", search = "a", pageSize = 20 });
+            await PostAsync(client, $"{records}/facet-options", new { dimension = "respondent", search = "a", pageSize = 20 });
         });
 
         // La del medio: la 5.001 de la más vieja a la más nueva, que menciona un ruido.

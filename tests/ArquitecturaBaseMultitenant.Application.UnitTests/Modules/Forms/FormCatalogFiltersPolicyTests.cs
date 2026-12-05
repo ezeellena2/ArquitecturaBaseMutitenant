@@ -239,8 +239,11 @@ public sealed class FormCatalogFiltersPolicyTests
         public Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<MemberDirectoryNameRow>>([.. ids.Where(id => id == North).Select(id => new MemberDirectoryNameRow(id, "Norte"))]);
 
-        public Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, int limit, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesMatchingAsync(string search, IReadOnlyCollection<Guid> ids,
+            CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, IReadOnlyCollection<Guid> userIds,
+            CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class Contacts(bool channel, bool restricted) : IStructuredContactSource
@@ -261,8 +264,8 @@ public sealed class FormCatalogFiltersPolicyTests
         public Task<IReadOnlyDictionary<Guid, string>> ListNamesByIdAsync(IReadOnlyCollection<Guid> contactIds, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, int limit, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, IReadOnlyCollection<Guid> contactIds,
+            CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class Granted(string? allowed) : IPermissionService

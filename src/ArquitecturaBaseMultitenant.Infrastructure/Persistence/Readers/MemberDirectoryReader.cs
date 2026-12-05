@@ -96,28 +96,45 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
             .Select(role => new MemberDirectoryNameRow(role.Id, role.Name)).ToArrayAsync(ct);
     }
 
-    public async Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    public Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesByIdAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        CompaniesByIdAsync(ids, search: null, ct);
+
+    public Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesMatchingAsync(string search, IReadOnlyCollection<Guid> ids,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(search);
+        return CompaniesByIdAsync(ids, search, ct);
+    }
+
+    public async Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, IReadOnlyCollection<Guid> userIds,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(search);
+        ArgumentNullException.ThrowIfNull(userIds);
+        if (userIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        Guid?[] wanted = [.. userIds.Select(id => (Guid?)id)];
+        using var timeout = ShortQueryTimeout.Apply(context);
+        // Todos los miembros, también los que se fueron: quien respondió conserva su nombre aunque ya no esté (E15, B5).
+        var accounts = WithAccount(context.Members.AsNoTracking()
+            .Where(member => member.TenantId == tenantId && wanted.Contains(member.UserId)));
+        return await accounts.ApplySearch(search, member => member.DisplayName)
+            .OrderBy(member => member.DisplayName).ThenBy(member => member.UserId)
+            .Select(member => new MemberDirectoryAccountRow(member.UserId, member.DisplayName)).ToArrayAsync(ct);
+    }
+
+    // Las empresas de esos ids en la organización, por nombre; con un texto, solo las que lo contienen.
+    private async Task<IReadOnlyList<MemberDirectoryNameRow>> CompaniesByIdAsync(IReadOnlyCollection<Guid> ids, string? search,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(ids);
         if (ids.Count == 0) return [];
         var tenantId = tenantContext.RequiredTenantId;
         var wanted = ids.ToArray();
         return await context.Companies.AsNoTracking().Where(company => company.TenantId == tenantId && wanted.Contains(company.Id))
+            .ApplySearch(search, company => company.Name)
             .OrderBy(company => company.Name).ThenBy(company => company.Id)
             .Select(company => new MemberDirectoryNameRow(company.Id, company.Name)).ToArrayAsync(ct);
-    }
-
-    public async Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, int limit, CancellationToken ct)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(search);
-        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-        var tenantId = tenantContext.RequiredTenantId;
-        using var timeout = ShortQueryTimeout.Apply(context);
-        // Todos los miembros, también los que se fueron: quien respondió conserva su nombre aunque ya no esté (E15, B5).
-        var accounts = WithAccount(context.Members.AsNoTracking().Where(member => member.TenantId == tenantId));
-        return await accounts.ApplySearch(search, member => member.DisplayName)
-            .OrderBy(member => member.DisplayName).ThenBy(member => member.UserId).Take(limit)
-            .Select(member => new MemberDirectoryAccountRow(member.UserId, member.DisplayName)).ToArrayAsync(ct);
     }
 
     /// <summary>

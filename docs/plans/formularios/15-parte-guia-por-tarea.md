@@ -276,7 +276,7 @@ Copia esos mismos.
 
 **Qué hacer.**
 - Un pedido de cada uno por página.
-- Buscar en `respondent` pide hasta 100 ids por nombre (precisión 7).
+- Buscar en `respondent` o en `company` busca por nombre entre los que aparecen en las respuestas, sin tope (precisión 7).
 - Sin dato, «Persona sin información»; un cliente sin WhatsApp dice «Cliente».
 
 **Qué no hacer.** No leas tablas de WhatsApp ni de identidad desde Forms, y no devuelvas teléfonos.

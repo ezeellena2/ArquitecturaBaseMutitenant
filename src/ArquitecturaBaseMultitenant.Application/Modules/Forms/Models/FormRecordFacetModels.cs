@@ -84,6 +84,15 @@ public sealed record FormRecordFacetOptionRow(Guid? Id, bool IsContact, string? 
     public override string ToString() => nameof(FormRecordFacetOptionRow);
 }
 
+/// <summary>
+/// Una empresa o una persona que aparece en alguna respuesta del formulario (E15, B6): buscarla por nombre busca entre estas. Una
+/// persona es su cuenta o, con <see cref="IsContact"/>, el contacto del cliente; «Sin empresa» no viene.
+/// </summary>
+public sealed record FormRecordFacetIdRow(Guid Id, bool IsContact)
+{
+    public override string ToString() => nameof(FormRecordFacetIdRow);
+}
+
 /// <summary>Cuántas respuestas tiene cada versión, opción propia o valor de sí o no, sin el filtro de su dimensión (E15, B6).</summary>
 public sealed record FormRecordFacetCountRow(Guid? Id, bool? Bool, int Count)
 {

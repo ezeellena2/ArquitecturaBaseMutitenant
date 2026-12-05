@@ -45,7 +45,7 @@ public sealed class FormRecordRespondentNamesTests(ApiFactory factory)
         var left = await AddMemberAsync(tenantId, "Lía " + mark, removed: true);
         var deleted = await AddMemberAsync(tenantId, "Darío " + mark, removed: false);
         await BeginDeletionAsync(deleted);
-        await AddMemberAsync(foreignTenant, "Lía ajena " + mark, removed: false);
+        var foreignMember = await AddMemberAsync(foreignTenant, "Lía ajena " + mark, removed: false);
         var contacts = await AddContactsAsync(tenantId, ["Carla " + mark, null]);
         var (carla, unnamed) = (contacts[0], contacts[1]);
         var foreignContact = (await AddContactsAsync(foreignTenant, ["Carla ajena " + mark]))[0];
@@ -75,8 +75,14 @@ public sealed class FormRecordRespondentNamesTests(ApiFactory factory)
         foreach (var phone in new[] { carla.Phone, unnamed.Phone, foreignContact.Phone })
             Assert.DoesNotContain(phone[^8..], body, StringComparison.Ordinal);
 
-        // La búsqueda trae al que se fue y al cliente, y no a la cuenta dada de baja, al contacto sin nombre ni a nadie de la otra.
-        var found = await SearchAsync(ownerId, tenantId, mark);
+        // La búsqueda trae al que se fue y al cliente, y no a la cuenta dada de baja, al contacto sin nombre ni a nadie de la otra,
+        // aunque sus ids lleguen entre los que cargaron.
+        var found = await SearchAsync(ownerId, tenantId, mark,
+        [
+            (FormRespondentKind.Member, left.UserId), (FormRespondentKind.Member, deleted.UserId),
+            (FormRespondentKind.Member, foreignMember.UserId), (FormRespondentKind.Contact, carla.Id),
+            (FormRespondentKind.Contact, unnamed.Id), (FormRespondentKind.Contact, foreignContact.Id),
+        ]);
         Assert.Equal([(FormRespondentKind.Contact, carla.Id, "Carla " + mark), (FormRespondentKind.Member, left.UserId, "Lía " + mark)],
             found.Select(match => (match.Kind, match.Id, match.Name)).OrderBy(match => match.Name, StringComparer.Ordinal));
     }
@@ -99,19 +105,73 @@ public sealed class FormRecordRespondentNamesTests(ApiFactory factory)
         Assert.Equal(customer.Id, contact.GetProperty("id").GetGuid());
         Assert.True(!contact.TryGetProperty("name", out var name) || name.ValueKind == JsonValueKind.Null);
 
-        var found = Assert.Single(await SearchAsync(ownerId, tenantId, mark));
+        var found = Assert.Single(await SearchAsync(ownerId, tenantId, mark,
+            [(FormRespondentKind.Member, member.UserId), (FormRespondentKind.Contact, customer.Id)]));
         Assert.Equal((FormRespondentKind.Member, member.UserId, "Mora " + mark), (found.Kind, found.Id, found.Name));
     }
 
+    /// <summary>
+    /// «Filtros» busca en «Cargó» y en «Empresa» entre quienes cargaron: con más de cien clientes y empresas de la organización que
+    /// tienen ese texto en el nombre y van antes por orden alfabético, el cliente y la empresa que cargaron aparecen igual.
+    /// </summary>
+    [Fact]
+    public async Task Searching_who_loaded_or_their_company_finds_them_among_more_than_a_hundred_with_that_name()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Muchos González");
+        using var client = owner;
+        await WhatsAppAttentionJourney.EnableAsync(factory, tenantId, Ct);
+        var mark = Guid.NewGuid().ToString("N")[..8];
+        var customers = await AddContactsAsync(tenantId,
+            [.. Enumerable.Range(0, 120).Select(index => $"Ana González {mark} {index:D3}"), $"Pedro González {mark}"]);
+        var pedro = customers[^1].Id;
+        var companies = await AddCompaniesAsync(tenantId,
+            [.. Enumerable.Range(0, 120).Select(index => $"Agro {mark} {index:D3}"), $"Zeta {mark}"]);
+        var zeta = companies[^1];
+        var formId = await SeedRecordsAsync(tenantId, ownerId,
+            [(FormRespondentKind.Contact, pedro), (FormRespondentKind.Member, ownerId)], companyId: zeta);
+
+        Assert.Equal([$"Contact:{pedro:D}=Pedro González {mark}"], await SearchOptionsAsync(client, formId, "respondent", $"gonzalez {mark}"));
+        Assert.Equal([$"{zeta:D}=Zeta {mark}"], await SearchOptionsAsync(client, formId, "company", mark));
+    }
+
+    private static async Task<string[]> SearchOptionsAsync(HttpClient client, Guid formId, string dimension, string search)
+    {
+        using var response = await client.PostAsJsonAsync($"{FormsTestData.Forms}/{formId}/records/facet-options",
+            new { dimension, search, pageSize = 20 }, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, text);
+        using var page = JsonDocument.Parse(text);
+        return [.. page.RootElement.GetProperty("items").EnumerateArray()
+            .Select(option => $"{option.GetProperty("value").GetString()}={option.GetProperty("label").GetString()}")];
+    }
+
+    /// <summary>Las empresas de la organización con esos nombres, en ese orden.</summary>
+    private async Task<IReadOnlyList<Guid>> AddCompaniesAsync(Guid tenantId, IReadOnlyList<string> names)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var created = names.Select(name => Company.Create(name, null, "America/Argentina/Buenos_Aires").Value).ToArray();
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var repository = services.GetRequiredService<ICompanyRepository>();
+            foreach (var company in created) repository.Add(company);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        return [.. created.Select(company => company.Id)];
+    }
+
     /// <summary>Como una persona que entra como empresa: WhatsApp se decide con el acceso y la clase de la organización.</summary>
-    private async Task<IReadOnlyList<FormRecordRespondentMatch>> SearchAsync(Guid ownerId, Guid tenantId, string search)
+    private async Task<IReadOnlyList<FormRecordRespondentMatch>> SearchAsync(Guid ownerId, Guid tenantId, string search,
+        IReadOnlyList<(FormRespondentKind Kind, Guid? Id)> respondents)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var actor = services.GetRequiredService<IExecutionActorScope>().Enter(new ExecutionActor(ownerId, Access.Business, tenantId,
             "es-AR", "America/Argentina/Buenos_Aires")
         { TenantKind = TenantKind.Business });
-        return await services.GetRequiredService<FormRecordRespondentResolver>().SearchAsync(search, Ct);
+        return await services.GetRequiredService<FormRecordRespondentResolver>().SearchAsync(search, respondents, Ct);
     }
 
     /// <summary>Una cuenta con ese nombre como miembro activo, o que ya se fue de la organización.</summary>
@@ -178,8 +238,9 @@ public sealed class FormRecordRespondentNamesTests(ApiFactory factory)
         return [.. created.Select(customer => (customer.Id, customer.WaId))];
     }
 
-    /// <summary>Un formulario publicado con una pregunta y una respuesta de cada persona, en ese orden.</summary>
-    private async Task<Guid> SeedRecordsAsync(Guid tenantId, Guid ownerId, IReadOnlyList<(FormRespondentKind Kind, Guid Id)> respondents)
+    /// <summary>Un formulario publicado con una pregunta y una respuesta de cada persona, en ese orden; un miembro, con esa empresa.</summary>
+    private async Task<Guid> SeedRecordsAsync(Guid tenantId, Guid ownerId, IReadOnlyList<(FormRespondentKind Kind, Guid Id)> respondents,
+        Guid? companyId = null)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -198,7 +259,8 @@ public sealed class FormRecordRespondentNamesTests(ApiFactory factory)
             var submittedAtUtc = StartUtc.AddMinutes(index + 1);
             var sourceKey = $"whatsapp:{Guid.CreateVersion7():D}";
             return respondent.Kind == FormRespondentKind.Member
-                ? FormRecord.CreateMember(definition.Id, version.Id, index + 1, sourceKey, "whatsapp", respondent.Id, [], submittedAtUtc, submittedAtUtc)
+                ? FormRecord.CreateMember(definition.Id, version.Id, index + 1, sourceKey, "whatsapp", respondent.Id,
+                    companyId is { } company ? [company] : [], submittedAtUtc, submittedAtUtc)
                 : FormRecord.CreateContact(definition.Id, version.Id, index + 1, sourceKey, "whatsapp", respondent.Id, submittedAtUtc, submittedAtUtc);
         }).ToArray();
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>

@@ -26,7 +26,8 @@ internal sealed class DisabledStructuredContactSource : IStructuredContactSource
     public Task<IReadOnlyDictionary<Guid, string>> ListNamesByIdAsync(IReadOnlyCollection<Guid> contactIds, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(ReadOnlyDictionary<Guid, string>.Empty);
 
-    public Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, int limit, CancellationToken ct) =>
+    public Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, IReadOnlyCollection<Guid> contactIds,
+        CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<StructuredContactName>>([]);
 
     public Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct) =>

@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 /// <summary>
 /// E15 · B5 (precisiones 6 y 7): los nombres de quienes cargaron una página salen con un pedido por lector, sin repetir ids y sin
 /// pedir nada si no hay a quién nombrar; sin dato, el nombre va en <c>null</c> (el front dice «Persona sin información» o
-/// «Cliente»). Buscar en «Cargó» pide a cada lector hasta 100 por nombre.
+/// «Cliente»). Buscar en «Cargó» pide a cada lector, una vez, los de quienes cargaron cuyo nombre contiene el texto.
 /// </summary>
 public sealed class FormRecordRespondentResolverTests
 {
@@ -66,17 +66,37 @@ public sealed class FormRecordRespondentResolverTests
     }
 
     [Fact]
-    public async Task A_search_asks_each_reader_once_for_up_to_one_hundred_by_name()
+    public async Task A_search_asks_each_reader_once_among_who_loaded_without_a_limit_by_name()
     {
         var (resolver, _, directory, contacts) = Resolver();
 
-        var found = await resolver.SearchAsync("  ana ", Ct);
+        var found = await resolver.SearchAsync("  ana ",
+        [
+            (FormRespondentKind.Member, Ana), (FormRespondentKind.Member, Gone), (FormRespondentKind.Member, Ana),
+            (FormRespondentKind.Member, null), (FormRespondentKind.Contact, Carla), (FormRespondentKind.Contact, Unnamed),
+        ], Ct);
 
-        Assert.Equal([("  ana ", FormRecordRespondentResolver.SearchLimit)], directory.Searches);
-        Assert.Equal([("  ana ", FormRecordRespondentResolver.SearchLimit)], contacts.Searches);
-        Assert.Equal(100, FormRecordRespondentResolver.SearchLimit);
+        // Cada lector busca solo entre quienes cargaron, cada uno una vez: no entre los primeros de la organización con ese nombre.
+        var account = Assert.Single(directory.Searches);
+        Assert.Equal("  ana ", account.Search);
+        Assert.Equal(new[] { Ana, Gone }.Order(), account.Among.Order());
+        var customer = Assert.Single(contacts.Searches);
+        Assert.Equal("  ana ", customer.Search);
+        Assert.Equal(new[] { Carla, Unnamed }.Order(), customer.Among.Order());
         Assert.Equal([(FormRespondentKind.Member, Ana, "Ana Ríos"), (FormRespondentKind.Contact, Carla, "Carla")],
             found.Select(match => (match.Kind, match.Id, match.Name)));
+    }
+
+    [Fact]
+    public async Task A_search_without_anyone_of_a_kind_asks_only_the_other_reader()
+    {
+        var (resolver, _, directory, contacts) = Resolver();
+
+        var found = await resolver.SearchAsync("carla", [(FormRespondentKind.Contact, Carla), (FormRespondentKind.Member, null)], Ct);
+
+        Assert.Empty(directory.Searches);
+        Assert.Single(contacts.Searches);
+        Assert.Equal([(FormRespondentKind.Contact, Carla, "Carla")], found.Select(match => (match.Kind, match.Id, match.Name)));
     }
 
     [Theory]
@@ -87,7 +107,7 @@ public sealed class FormRecordRespondentResolverTests
     {
         var (resolver, _, directory, contacts) = Resolver();
 
-        Assert.Empty(await resolver.SearchAsync(search, Ct));
+        Assert.Empty(await resolver.SearchAsync(search, [(FormRespondentKind.Member, Ana), (FormRespondentKind.Contact, Carla)], Ct));
         Assert.Empty(directory.Searches);
         Assert.Empty(contacts.Searches);
     }
@@ -114,13 +134,17 @@ public sealed class FormRecordRespondentResolverTests
 
     private sealed class Directory : IMemberDirectoryReader
     {
-        public List<(string Search, int Limit)> Searches { get; } = [];
+        public List<(string Search, IReadOnlyCollection<Guid> Among)> Searches { get; } = [];
 
-        public Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, int limit, CancellationToken ct)
+        public Task<IReadOnlyList<MemberDirectoryAccountRow>> ListAccountsMatchingAsync(string search, IReadOnlyCollection<Guid> userIds,
+            CancellationToken ct)
         {
-            Searches.Add((search, limit));
+            Searches.Add((search, userIds));
             return Task.FromResult<IReadOnlyList<MemberDirectoryAccountRow>>([new MemberDirectoryAccountRow(Ana, "Ana Ríos")]);
         }
+
+        public Task<IReadOnlyList<MemberDirectoryNameRow>> ListCompaniesMatchingAsync(string search, IReadOnlyCollection<Guid> ids,
+            CancellationToken ct) => throw new NotSupportedException();
 
         public Task<MemberDirectoryResponse> ListAsync(MemberDirectoryQuery query, CancellationToken ct) => throw new NotSupportedException();
 
@@ -146,7 +170,7 @@ public sealed class FormRecordRespondentResolverTests
     {
         public List<IReadOnlyCollection<Guid>> Requests { get; } = [];
 
-        public List<(string Search, int Limit)> Searches { get; } = [];
+        public List<(string Search, IReadOnlyCollection<Guid> Among)> Searches { get; } = [];
 
         public Task<IReadOnlyDictionary<Guid, string>> ListNamesByIdAsync(IReadOnlyCollection<Guid> contactIds, CancellationToken ct)
         {
@@ -155,9 +179,10 @@ public sealed class FormRecordRespondentResolverTests
                 contactIds.Where(id => id == Carla).ToDictionary(id => id, _ => "Carla"));
         }
 
-        public Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, int limit, CancellationToken ct)
+        public Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, IReadOnlyCollection<Guid> contactIds,
+            CancellationToken ct)
         {
-            Searches.Add((search, limit));
+            Searches.Add((search, contactIds));
             return Task.FromResult<IReadOnlyList<StructuredContactName>>([new StructuredContactName(Carla, "Carla")]);
         }
 

@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// trae hasta 20 opciones con <c>hasMore</c>, y «Mostrar N más» pide las páginas siguientes, con su búsqueda. Una pregunta con opciones
 /// propias ofrece las de todas sus versiones (las de la activa primero, en su orden; <c>retired</c>, las que ya no están); una de
 /// catálogo, las que eligió alguna respuesta, con la última etiqueta sellada; las empresas y las personas, las que aparecen en alguna
-/// respuesta, con sus nombres por lote y buscadas por nombre hasta 100 de cada lector. «Sin empresa» es <c>none</c> y una persona,
+/// respuesta, con sus nombres por lote y buscadas por nombre entre las que aparecen. «Sin empresa» es <c>none</c> y una persona,
 /// <c>Member:&lt;id&gt;</c> o <c>Contact:&lt;id&gt;</c>, con la etiqueta vacía si no hay nombre: el front dice cuál es. Sin escribir.
 /// </summary>
 internal sealed class FormRecordFacetsBuilder(IFormRecordReader reader, FormRecordRespondentResolver respondents,
@@ -73,9 +73,10 @@ internal sealed class FormRecordFacetsBuilder(IFormRecordReader reader, FormReco
         HashSet<Guid>? found = null;
         if (search is not null)
         {
-            var matches = await members.ListCompaniesAsync(
-                new FormRecordFacetOptionsRequest { Search = search, PageSize = PagedRequest.MaxPageSize }, ct);
-            found = [.. matches.Items.Select(company => company.Id)];
+            // Entre las empresas de las respuestas, no entre las primeras de la organización con ese nombre.
+            Guid[] appear = [.. (await reader.ListFacetIdsAsync(scope.Query, dimension, ct)).Select(row => row.Id)];
+            var matches = await members.ListCompaniesMatchingAsync(search, appear, ct);
+            found = [.. matches.Select(company => company.Id)];
             if (found.Count == 0) return PagedResult.Empty<FormRecordFacetOptionResponse>(page);
         }
 
@@ -95,7 +96,10 @@ internal sealed class FormRecordFacetsBuilder(IFormRecordReader reader, FormReco
         var options = new FormRecordFacetOptionsQuery(dimension);
         if (search is not null)
         {
-            var matches = await respondents.SearchAsync(search, ct);
+            // Entre quienes cargaron, no entre los primeros de la organización con ese nombre.
+            var appear = await reader.ListFacetIdsAsync(scope.Query, dimension, ct);
+            var matches = await respondents.SearchAsync(search,
+                appear.Select(row => (row.IsContact ? FormRespondentKind.Contact : FormRespondentKind.Member, (Guid?)row.Id)), ct);
             if (matches.Count == 0) return PagedResult.Empty<FormRecordFacetOptionResponse>(page);
             options = options with
             {

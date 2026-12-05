@@ -47,8 +47,14 @@ internal sealed class WhatsAppStructuredContactSource(IFeatureService features, 
             : ReadOnlyDictionary<Guid, string>.Empty;
     }
 
-    public async Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, int limit, CancellationToken ct) =>
-        await IsAvailableAsync(ct) ? await contacts.ListStructuredNamesMatchingAsync(search, limit, ct) : [];
+    public async Task<IReadOnlyList<StructuredContactName>> ListNamesMatchingAsync(string search, IReadOnlyCollection<Guid> contactIds,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(contactIds);
+        return contactIds.Count > 0 && await IsAvailableAsync(ct)
+            ? await contacts.ListStructuredNamesMatchingAsync(search, contactIds, ct)
+            : [];
+    }
 
     public async Task<PagedResult<StructuredContactTag>> ListTagsAsync(PagedRequest request, CancellationToken ct)
     {

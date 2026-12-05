@@ -53,6 +53,25 @@ internal sealed partial class FormRecordReader
             .ToPagedResultAsync(page, ct);
     }
 
+    public async Task<IReadOnlyList<FormRecordFacetIdRow>> ListFacetIdsAsync(FormRecordQuery query, FormRecordFacetDimension dimension,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(dimension);
+        if (query.VersionIds.Count == 0) return [];
+
+        var universe = FormRecordQueryFilters.Records(context, tenantContext.RequiredTenantId, query);
+        var keys = dimension.Kind switch
+        {
+            FormRecordFacetKind.Company => CompanyKeys(universe),
+            FormRecordFacetKind.Respondent => RespondentKeys(universe),
+            _ => throw new InvalidOperationException($"The {dimension.Kind} facet is not searched by name."),
+        };
+        return await keys.Where(key => key.Id != Guid.Empty)
+            .Select(key => new { key.Id, key.IsContact }).Distinct()
+            .Select(key => new FormRecordFacetIdRow(key.Id, key.IsContact)).ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<FormRecordFacetCountRow>> ListValueCountsAsync(FormRecordQuery query,
         FormRecordFacetDimension dimension, CancellationToken ct)
     {
