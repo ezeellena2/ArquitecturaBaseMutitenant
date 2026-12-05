@@ -4,7 +4,6 @@
 - **Lo que toma:** el diseño técnico de la decisión 268 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md#5-decisiones-de-producto), que es la v2 de la D8 de la [0048](0048-asistente.md). Toma la ADR 0034 de ArquitecturaBase («la IA prepara y la pantalla de siempre confirma») y la adapta a organizaciones, empresas y Plataforma. El «Nuevo usuario» de la 268 es, acá, «Invitar usuario».
 - **Lo que deja igual:** la [0057](0057-la-ia-propone-y-una-persona-crea.md).
 - **La enmienda del mismo día** (la revisión de alineación de la E12 a la E25): la E23 y la E24 dejaban afuera editar el agente y dar de baja, reactivar, editar o asignar un asistente. Las suma con dos cosas: el tipo `Items` (§4) y el puerto lector entre módulos (§5).
-- **La enmienda del 2026-12-05 para el canal MCP** ([0074](0074-ia-integral-reportes-y-mcp.md), [plan de KAN-341](../plans/2026-12-05-etapa-mcp-integraciones.md)): con una credencial de integración, una acción se guarda sin que una persona la confirme. La guarda un adaptador del borde (`IMcpActionWriter`), que resuelve con la `ActionSource` y llama al mismo `I<X>Service` del controller. La `ActionSource` sigue sin escribir, y en el chat confirma siempre la persona.
 - **Las revisiones:** pasó por dos revisiones adversariales, cada una con un revisor nuevo. La primera fue sobre el diseño, antes de aprobarlo; la segunda, el mismo día, sobre este texto. Los arreglos de las dos ya están acá.
 
 ## Contexto
