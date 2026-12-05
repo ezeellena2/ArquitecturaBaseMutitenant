@@ -18,11 +18,16 @@ public interface IPayloadProtector
     /// Lo que el anillo no abre con ese alcance (una clave retirada o un cifrado de otro alcance) se lee como <c>null</c>, sin romper el
     /// proceso de su fila (ADR 0065): siempre va a dar lo mismo, así que no es una falla técnica que se reintenta.
     /// </summary>
-    string? TryUnprotect(string protectedPayload, Guid scopeId)
+    string? TryUnprotect(string protectedPayload, Guid scopeId) => OpenOrNull(() => Unprotect(protectedPayload, scopeId));
+
+    /// <summary>Lo mismo sin alcance: lo que el anillo ya no abre, como el nombre del perfil de una entrada con una clave perdida, es <c>null</c>.</summary>
+    string? TryUnprotect(string protectedPayload) => OpenOrNull(() => Unprotect(protectedPayload));
+
+    private static string? OpenOrNull(Func<string> unprotect)
     {
         try
         {
-            return Unprotect(protectedPayload, scopeId);
+            return unprotect();
         }
         catch (CryptographicException)
         {

@@ -113,10 +113,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         if (session.Inbox == WhatsAppInbox.Customers)
         {
             var customer = await EnsureCustomerAsync(waId, nowUtc, ct);
-            if (message.EncryptedProfileName is { } encryptedProfile)
-            {
-                customer.TakeProfileName(protector.Unprotect(encryptedProfile), nowUtc);
-            }
+            customer.TakeProfileName(ProfileName(message), nowUtc);
 
             customer.RecordConversation(effectiveOccurredAtUtc);
         }
@@ -267,10 +264,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         var inbox = memberUserId is null ? WhatsAppInbox.Customers : WhatsAppInbox.Internal;
         var customer = memberUserId is null ? await EnsureCustomerAsync(waId, nowUtc, ct) : null;
 
-        if (customer is not null && message.EncryptedProfileName is { } encryptedProfile)
-        {
-            customer.TakeProfileName(protector.Unprotect(encryptedProfile), nowUtc);
-        }
+        customer?.TakeProfileName(ProfileName(message), nowUtc);
 
         message.ClearProfileName();
 
@@ -292,6 +286,13 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             chat.RecordInboundForm(effectiveOccurredAtUtc, unrecognized.Id);
         }
     }
+
+    /// <summary>
+    /// El nombre del perfil que llegó con la respuesta. El que el anillo ya no abre se toma como ausente (ADR 0065 §6): si no, la
+    /// transacción caería en cada reintento y, al agotarlos, la respuesta se perdería sin dejar nada en el chat.
+    /// </summary>
+    private string? ProfileName(WhatsAppMessage message) =>
+        message.EncryptedProfileName is { } encryptedProfile ? protector.TryUnprotect(encryptedProfile) : null;
 
     /// <summary>
     /// Meta entrega <c>timestamp</c> truncado a segundos enteros: una respuesta a una sesión no puede quedar fechada antes de su envío ni,
