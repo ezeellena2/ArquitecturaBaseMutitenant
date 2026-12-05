@@ -21,43 +21,7 @@ public sealed class FormsContractExamplesCoverageTests
     /// Lo que ninguna corrida puede dar todavía, con su motivo: un código en todas sus rutas, o una sola respuesta con la forma
     /// «MÉTODO ruta status código». La tarea que lo produce graba su ejemplo y lo saca de acá.
     /// </summary>
-    private static readonly Dictionary<string, string> NotReachableYet = new(StringComparer.Ordinal)
-    {
-        ["Forms.Record.NotFound"] = "E15 B7: respuesta inexistente o ajena (501 en K1)",
-        ["Forms.RecordFilter.Invalid"] = "E15 B4: filtro u orden de respuestas inválido (501 en K1)",
-        ["Forms.RecordExport.TooMany"] = "E15 B8: más de 10.000 respuestas al exportar (501 en K1)",
-        ["Forms.RecordExport.Busy"] = "E15 B8: exportación de respuestas en curso de la misma persona (501 en K1)",
-        ["Forms.RecordExport.TimedOut"] = "E15 B8: exportación superó el presupuesto de 30 s (501 en K1)",
-        ["Forms.RecordExport.TooManyAtOnce"] = "E15 B8: tope de exportaciones en curso (501 en K1)",
-        ["Forms.Dashboard.SettingsInvalid"] = "E15 B9: ajustes del tablero inválidos (501 en K1)",
-        ["GET /api/organization/forms/overview 200"] = "E15 B10: listado overview (501 en K1)",
-        ["GET /api/organization/forms/overview 400 Validation.Failed"] = "E15 B10: validación de overview (501 en K1)",
-        ["GET /api/organization/forms/{id}/records/columns 200"] = "E15 B3/B11: columnas de respuestas (501 en K1)",
-        ["GET /api/organization/forms/{id}/records/columns 404 Forms.Definition.NotFound"] = "E15 B3/B11: columnas de formulario inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/search 200"] = "E15 B4/B11: planilla de respuestas (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/search 400 Validation.Failed"] = "E15 B4/B11: validación de planilla (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/search 404 Forms.Definition.NotFound"] = "E15 B4/B11: planilla de formulario inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/facets 200"] = "E15 B6/B11: facetas de respuestas (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/facets 400 Validation.Failed"] = "E15 B6/B11: validación de facetas (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/facets 404 Forms.Definition.NotFound"] = "E15 B6/B11: facetas de formulario inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/facet-options 200"] = "E15 B6/B11: opciones paginadas de faceta (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/facet-options 400 Validation.Failed"] = "E15 B6/B11: validación de opciones de faceta (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/facet-options 404 Forms.Definition.NotFound"] = "E15 B6/B11: opciones de faceta de formulario inexistente (501 en K1)",
-        ["GET /api/organization/forms/{id}/records/{recordId} 200"] = "E15 B7/B11: detalle de respuesta (501 en K1)",
-        ["GET /api/organization/forms/{id}/records/{recordId} 404 Forms.Definition.NotFound"] = "E15 B7/B11: detalle de formulario inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/{recordId}/navigation 200"] = "E15 B7/B11: navegación de respuesta (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/{recordId}/navigation 400 Validation.Failed"] = "E15 B7/B11: validación de navegación (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/{recordId}/navigation 404 Forms.Definition.NotFound"] = "E15 B7/B11: navegación de formulario inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/export 400 Validation.Failed"] = "E15 B8/B11: validación de exportación (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/export 404 Forms.Definition.NotFound"] = "E15 B8/B11: exportar respuestas de formulario inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/dashboard 200"] = "E15 B9/B11: tablero de respuestas (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/dashboard 400 Validation.Failed"] = "E15 B9/B11: validación del tablero (501 en K1)",
-        ["POST /api/organization/forms/{id}/records/dashboard 404 Forms.Definition.NotFound"] = "E15 B9/B11: tablero de formulario inexistente (501 en K1)",
-        ["GET /api/organization/forms/{id}/dashboard-settings 200"] = "E15 B9/B11: ajustes del tablero (501 en K1)",
-        ["GET /api/organization/forms/{id}/dashboard-settings 404 Forms.Definition.NotFound"] = "E15 B9/B11: ajustes del tablero de formulario inexistente (501 en K1)",
-        ["PUT /api/organization/forms/{id}/dashboard-settings 400 Validation.Failed"] = "E15 B9/B11: validación al guardar ajustes del tablero (501 en K1)",
-        ["PUT /api/organization/forms/{id}/dashboard-settings 404 Forms.Definition.NotFound"] = "E15 B9/B11: guardar ajustes de formulario inexistente (501 en K1)",
-    };
+    private static readonly Dictionary<string, string> NotReachableYet = new(StringComparer.Ordinal);
 
     [Fact]
     public void Every_forms_response_and_business_error_has_an_example_of_a_real_run()

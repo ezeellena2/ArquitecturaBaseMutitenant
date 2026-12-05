@@ -25,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// (<c>npm run contracts:check</c>). La guarda <c>FormsContractExamplesCoverageTests</c> pide uno por cada respuesta.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormsContractExamplesTests(ApiFactory factory)
+public sealed partial class FormsContractExamplesTests(ApiFactory factory)
 {
     private const string Root = FormsTestData.Catalogs;
     private const string WithId = Root + "/{id}";
@@ -545,6 +545,8 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
             inactive.Id,
             full.Id);
 
+        await RecordFormRecordExamplesAsync(host.Services, clock, tenantId, ownerId, suppliersId, supplierItems[0], supplierItems[1], plazo);
+
         _recorder.Publish();
     }
 
@@ -1021,12 +1023,21 @@ public sealed class FormsContractExamplesTests(ApiFactory factory)
     private sealed class ControllableClock : TimeProvider
     {
         private DateTimeOffset? _frozenUtc;
+        private long _offset;
+        private long _stride;
 
         public void Freeze(DateTimeOffset instantUtc) => _frozenUtc = instantUtc;
 
         public void Unfreeze() => _frozenUtc = null;
 
+        /// <summary>Cada lectura del cronómetro avanza <paramref name="perRead"/>: lo que mide una duración la ve pasada de su plazo.</summary>
+        public void Stall(TimeSpan perRead) => Interlocked.Exchange(ref _stride, (long)(perRead.TotalSeconds * TimestampFrequency));
+
+        public void Resume() => Interlocked.Exchange(ref _stride, 0);
+
         public override DateTimeOffset GetUtcNow() => _frozenUtc ?? System.GetUtcNow();
+
+        public override long GetTimestamp() => base.GetTimestamp() + Interlocked.Add(ref _offset, Interlocked.Read(ref _stride));
     }
 
     private async Task<Guid> CreateSilentFormAsync(string name, object question)

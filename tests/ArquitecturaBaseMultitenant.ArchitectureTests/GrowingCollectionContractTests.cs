@@ -48,15 +48,45 @@ public sealed class GrowingCollectionContractTests
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         var offenders = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in document.RootElement.GetProperty("paths").EnumerateObject())
-        {
-            if (!path.Value.TryGetProperty("get", out var get)) continue;
-            foreach (var response in get.GetProperty("responses").EnumerateObject().Where(response => response.Name.StartsWith('2')))
-            {
-                if (!response.Value.TryGetProperty("content", out var content) || !content.TryGetProperty("application/json", out var json)) continue;
-                InspectNested(json.GetProperty("schema"), schemas, new HashSet<string>(StringComparer.Ordinal), offenders);
-            }
-        }
+            foreach (var read in Reads(path.Value, schemas))
+                foreach (var response in read.GetProperty("responses").EnumerateObject().Where(response => response.Name.StartsWith('2')))
+                {
+                    if (!response.Value.TryGetProperty("content", out var content) || !content.TryGetProperty("application/json", out var json)) continue;
+                    InspectNested(json.GetProperty("schema"), schemas, new HashSet<string>(StringComparer.Ordinal), offenders);
+                }
         Assert.Empty(offenders.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void A_read_with_its_filters_in_the_body_is_inspected_like_a_get()
+    {
+        using var schemas = JsonDocument.Parse("""{"SearchHttpRequest":{"properties":{"filters":{"type":"object"}}},"CreateHttpRequest":{"properties":{"name":{"type":"string"}}}}""");
+        using var path = JsonDocument.Parse("""
+            {"post":{"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SearchHttpRequest"}}}},"responses":{}}}
+            """);
+        using var idempotent = JsonDocument.Parse("""
+            {"post":{"x-idempotency-mode":"required","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SearchHttpRequest"}}}},"responses":{}}}
+            """);
+        using var create = JsonDocument.Parse("""
+            {"post":{"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateHttpRequest"}}}},"responses":{}}}
+            """);
+
+        Assert.Single(Reads(path.RootElement, schemas.RootElement));
+        Assert.Empty(Reads(idempotent.RootElement, schemas.RootElement));
+        Assert.Empty(Reads(create.RootElement, schemas.RootElement));
+    }
+
+    // Lo que lee: cada GET y cada POST que solo lee con sus filtros privados en el cuerpo (paginado-y-busqueda, «Filtros en el
+    // cuerpo», E15), que no lleva Idempotency-Key.
+    private static IEnumerable<JsonElement> Reads(JsonElement path, JsonElement schemas)
+    {
+        if (path.TryGetProperty("get", out var get)) yield return get;
+        if (path.TryGetProperty("post", out var post) && !post.TryGetProperty("x-idempotency-mode", out _)
+            && post.TryGetProperty("requestBody", out var body) && body.TryGetProperty("content", out var content)
+            && content.TryGetProperty("application/json", out var json) && json.GetProperty("schema").TryGetProperty("$ref", out var reference)
+            && schemas.GetProperty(reference.GetString()!.Split('/')[^1]) is var request
+            && request.TryGetProperty("properties", out var properties) && properties.TryGetProperty("filters", out _))
+            yield return post;
     }
 
     [Fact]

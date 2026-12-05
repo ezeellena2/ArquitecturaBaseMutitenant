@@ -54,7 +54,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> ListOverview([FromQuery] FormOverviewHttpQuery query, CancellationToken cancellationToken) =>
         (await forms.ListOverviewAsync(new ListFormOverviewRequest
         {
