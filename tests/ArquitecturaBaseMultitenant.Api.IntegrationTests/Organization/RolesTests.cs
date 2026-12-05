@@ -143,6 +143,83 @@ public sealed class RolesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Assigning_a_role_while_its_scope_changes_waits_and_is_rejected_by_the_new_scope()
+    {
+        // KAN-300: el cambio de alcance retiene su commit y la asignación tiene que leer el alcance nuevo.
+        var roleId = Guid.Empty;
+        var south = Guid.Empty;
+        var hold = new CommitHold(context => roleId != Guid.Empty && context.ChangeTracker.Entries<Role>()
+            .Any(entry => entry.Entity.Id == roleId && entry.Entity.CompanyId == south));
+        await using var host = factory.WithWebHostBuilder(hold.Install);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var colleagueClient = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var colleague = await AccountJourney.RegisterAsync(host, colleagueClient, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Alcance contra asignación", Ct);
+        var colleagueMemberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, colleague.UserId, Ct);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct);
+        var north = await CreateCompanyAsync(client, "Delta Norte S.A.");
+        south = await CreateCompanyAsync(client, "Delta Sur S.R.L.");
+        var role = await CreateRoleAsync(client, "Lectura Norte", north);
+        roleId = role;
+
+        var (moved, added) = await hold.RaceAsync(host.Services,
+            () => MoveRoleAsync(client, role, "Lectura Norte", south),
+            () => AccountJourney.PostAsync(client, $"/api/companies/{north:D}/members",
+                new { memberId = colleagueMemberId, roleIds = new[] { role } }, Ct),
+            Ct);
+
+        Assert.True(hold.SecondWaited, "Asignar el rol no esperó al cambio de su alcance.");
+        using var movedResponse = await moved;
+        Assert.Equal(HttpStatusCode.OK, movedResponse.StatusCode);
+        using var addedResponse = await added;
+        Assert.Equal(HttpStatusCode.BadRequest, addedResponse.StatusCode);
+        using var problem = JsonDocument.Parse(await addedResponse.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(RoleAssignmentErrors.CompanyMismatchCode, problem.RootElement.GetProperty("code").GetString());
+        using var detail = await client.GetAsync($"/api/roles/{role:D}", Ct);
+        using var json = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(0, json.RootElement.GetProperty("userCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Changing_the_scope_while_the_role_is_being_assigned_waits_and_counts_the_new_person()
+    {
+        // KAN-300, al revés: la asignación retiene su commit y el cambio de alcance tiene que contarla.
+        var roleId = Guid.Empty;
+        var hold = new CommitHold(context => roleId != Guid.Empty && context.ChangeTracker.Entries<RoleAssignment>()
+            .Any(entry => entry.Entity.RoleId == roleId));
+        await using var host = factory.WithWebHostBuilder(hold.Install);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        using var colleagueClient = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var colleague = await AccountJourney.RegisterAsync(host, colleagueClient, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Asignación contra alcance", Ct);
+        var colleagueMemberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, colleague.UserId, Ct);
+        await AccountJourney.AuthorizeAsync(client, "business", Ct);
+        var north = await CreateCompanyAsync(client, "Delta Norte S.A.");
+        var south = await CreateCompanyAsync(client, "Delta Sur S.R.L.");
+        var role = await CreateRoleAsync(client, "Lectura Norte", north);
+        roleId = role;
+
+        var (added, moved) = await hold.RaceAsync(host.Services,
+            () => AccountJourney.PostAsync(client, $"/api/companies/{north:D}/members",
+                new { memberId = colleagueMemberId, roleIds = new[] { role } }, Ct),
+            () => MoveRoleAsync(client, role, "Lectura Norte", south),
+            Ct);
+
+        Assert.True(hold.SecondWaited, "Cambiar el alcance no esperó a la asignación del rol.");
+        using var addedResponse = await added;
+        Assert.Equal(HttpStatusCode.NoContent, addedResponse.StatusCode);
+        using var movedResponse = await moved;
+        Assert.Equal(HttpStatusCode.Conflict, movedResponse.StatusCode);
+        using var problem = JsonDocument.Parse(await movedResponse.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(RoleErrors.ScopeChangeHasUsersCode, problem.RootElement.GetProperty("code").GetString());
+        using var detail = await client.GetAsync($"/api/roles/{role:D}", Ct);
+        using var json = JsonDocument.Parse(await detail.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(north, json.RootElement.GetProperty("companyId").GetGuid());
+    }
+
+    [Fact]
     public async Task A_role_held_only_by_an_invited_person_counts_as_assigned()
     {
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

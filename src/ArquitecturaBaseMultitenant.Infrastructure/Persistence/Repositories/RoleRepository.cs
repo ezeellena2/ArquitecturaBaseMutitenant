@@ -31,6 +31,28 @@ internal sealed class RoleRepository(ApplicationDbContext context, ITenantContex
         return context.Roles.SingleOrDefaultAsync(role => role.NormalizedName == normalizedName, cancellationToken);
     }
 
+    public async Task LockForScopeChangeAsync(Guid roleId, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        await context.Database.SqlQuery<Guid>($"""
+            SELECT "Id" AS "Value" FROM tenant."Roles" WHERE "TenantId" = {tenantId} AND "Id" = {roleId} FOR NO KEY UPDATE
+            """).ToArrayAsync(cancellationToken);
+    }
+
+    public async Task LockForAssignmentAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(roleIds);
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        var ids = roleIds.Distinct().Order().ToArray();
+        if (ids.Length == 0) return;
+        await context.Database.SqlQuery<Guid>($"""
+            SELECT "Id" AS "Value" FROM tenant."Roles" WHERE "TenantId" = {tenantId} AND "Id" = ANY({ids})
+            ORDER BY "Id" FOR SHARE
+            """).ToArrayAsync(cancellationToken);
+    }
+
     public void Add(Role role)
     {
         ArgumentNullException.ThrowIfNull(role);
