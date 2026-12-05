@@ -39,10 +39,7 @@ internal sealed class InvitationIssuingGuard(IUserLookup lookup, IExternalLoginL
     /// </summary>
     internal async Task<IReadOnlyList<Guid>> LockAsync(InvitationIdentity destination, CancellationToken ct)
     {
-        await loginLock.LockIdentityAsync(destination, ct);
-        foreach (var owner in (await lookup.FindOwnersAsync(destination, ct)).Order())
-            await accountLocks.LockUserAsync(owner, ct);
-        await invitations.LockDestinationAsync(destination, ct);
+        await LockDestinationAsync(destination, ct);
         // Con el lock de identidad no aparece otro dueño, pero el cierre de una baja pudo borrar sus métodos antes de soltar
         // la cuenta: se vuelve a buscar. El lease de la baja se toma antes de limpiar cada organización con el lock de la
         // cuenta, así que leerlo con ese lock alcanza: si todavía no está, esta organización se limpia después del commit.
@@ -52,5 +49,17 @@ internal sealed class InvitationIssuingGuard(IUserLookup lookup, IExternalLoginL
         if (states.IsFailure) throw new InvalidOperationException("The deletion state of the destination owners could not be read.");
         var deleting = states.Value.Where(state => state.HasDeletionStarted).Select(state => state.UserId).ToHashSet();
         return [.. owners.Where(owner => !deleting.Contains(owner))];
+    }
+
+    /// <summary>
+    /// Solo los locks de <see cref="LockAsync"/>, en su orden, sin decidir a qué cuenta se ata: para quien cambia una
+    /// invitación del destino sin emitir otra, como revocarla, que no depende del estado de la baja de los dueños.
+    /// </summary>
+    internal async Task LockDestinationAsync(InvitationIdentity destination, CancellationToken ct)
+    {
+        await loginLock.LockIdentityAsync(destination, ct);
+        foreach (var owner in (await lookup.FindOwnersAsync(destination, ct)).Order())
+            await accountLocks.LockUserAsync(owner, ct);
+        await invitations.LockDestinationAsync(destination, ct);
     }
 }
