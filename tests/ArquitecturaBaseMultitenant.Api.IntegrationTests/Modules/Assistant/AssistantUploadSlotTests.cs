@@ -252,9 +252,12 @@ public sealed class AssistantUploadSlotTests
         }
     }
 
-    // The real slots in Redis, observed: each slot taken is counted, so the test knows an upload holds its slots.
+    // The real slots in Redis, observed: each slot an upload takes is counted, so the test knows an upload holds its slots. The
+    // background jobs of the host take the slot of their cycle through the same port when it starts (message retention, Flow
+    // session cleanup…): counting those let the test go on before the held upload held its own.
     private sealed class ObservedSlots : IDisposable
     {
+        private const string UploadScope = ArquitecturaBaseMultitenant.Api.Modules.Assistant.AssistantUploadSlotAttribute.Scope;
         private readonly SemaphoreSlim _taken = new(0);
 
         public void Dispose() => _taken.Dispose();
@@ -269,7 +272,7 @@ public sealed class AssistantUploadSlotTests
             public async Task<IAsyncDisposable?> TryTakeAsync(string scope, Guid holderId, CancellationToken cancellationToken)
             {
                 var slot = await inner.TryTakeAsync(scope, holderId, cancellationToken);
-                if (slot is not null) taken.Release();
+                if (slot is not null && scope == UploadScope) taken.Release();
                 return slot;
             }
         }
