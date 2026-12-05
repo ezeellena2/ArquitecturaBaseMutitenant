@@ -147,7 +147,7 @@ internal sealed class OrganizationUserAssignmentWriter(
     private async Task<Result<(RoleAssignment Assignment, IReadOnlyCollection<string> Permissions)[]>> RecheckAsync(
         Guid memberId, IReadOnlyList<RoleRow> validated, Guid? companyId, CancellationToken cancellationToken)
     {
-        var current = await roleGuard.CheckAsync(validated.Select(role => role.Id), companyId, cancellationToken);
+        var current = await roleGuard.LockAndCheckAsync(validated.Select(role => role.Id), companyId, cancellationToken);
         if (current.IsFailure) return current.Error;
         var assigned = RoleAssignmentGuard.Assign(memberId, current.Value, companyId);
         if (assigned.IsFailure) return assigned.Error;

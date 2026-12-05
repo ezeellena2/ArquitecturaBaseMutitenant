@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -10,7 +11,9 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
@@ -31,7 +34,8 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
         var owner = new Owner();
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            Decorate<IRoleReader>(services, inner => new HeldRoleReader(inner, afterFind: null, afterCount));
+            Decorate<IRoleReader>(services, (provider, inner) => new HeldRoleReader(inner,
+                provider.GetRequiredService<ApplicationDbContext>(), afterFind: null, afterCount));
             services.AddScoped<ICurrentUser>(_ => owner);
         }));
         var staged = await StageAsync(host.Services, owner, "Rol asignado al borrar", "rol-asignado-al-borrar");
@@ -51,28 +55,62 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Assigning_a_role_that_another_request_just_deleted_answers_that_the_role_does_not_exist()
+    public async Task Deleting_a_role_while_it_is_being_assigned_waits_and_answers_that_it_has_people()
     {
         var afterFind = new Hold();
         var owner = new Owner();
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
-            Decorate<IRoleReader>(services, inner => new HeldRoleReader(inner, afterFind, afterCount: null));
+            Decorate<IRoleReader>(services, (provider, inner) => new HeldRoleReader(inner,
+                provider.GetRequiredService<ApplicationDbContext>(), afterFind, afterCount: null));
             services.AddScoped<ICurrentUser>(_ => owner);
         }));
         var staged = await StageAsync(host.Services, owner, "Rol borrado al asignar", "rol-borrado-al-asignar");
 
-        // La asignación leyó el rol; antes de su commit, otro pedido lo borra y guarda.
+        // La asignación tomó el rol para compartir y lo leyó (KAN-300): el borrado espera su commit, en vez de borrarlo
+        // debajo de ella, y después choca con la clave foránea como si hubiera llegado después.
         afterFind.Arm();
         var adding = Task.Run(() => AddMemberAsync(host.Services, staged), Ct);
         await afterFind.Reached.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-        var deleted = await DeleteRoleAsync(host.Services, staged);
-        afterFind.Release();
+        Task<Result> deletion;
+        bool deletionWaited;
+        try
+        {
+            deletion = Task.Run(() => DeleteRoleAsync(host.Services, staged), Ct);
+            deletionWaited = await WaitsOnLockAsync(host.Services, afterFind.ProcessId, deletion);
+        }
+        finally
+        {
+            afterFind.Release();
+        }
         var added = await adding;
+        var deleted = await deletion;
 
-        Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Code : null);
-        Assert.Equal(RoleErrors.NotFoundCode, added.Error.Code);
-        Assert.Equal(ErrorType.NotFound, added.Error.Type);
+        Assert.True(deletionWaited, "Borrar el rol no esperó a la asignación en curso.");
+
+        Assert.True(added.IsSuccess, added.IsFailure ? added.Error.Code : null);
+        Assert.Equal(RoleErrors.HasUsersCode, deleted.Error.Code);
+        Assert.Equal(ErrorType.Conflict, deleted.Error.Type);
+        Assert.Equal(1, deleted.Error.Metadata![RoleErrors.UserCountKey]);
+    }
+
+    /// <summary>
+    /// Si, antes de terminar, <paramref name="pending"/> queda esperando a la sesión <paramref name="holder"/>: un borrado de
+    /// esta base aparece bloqueado por ella, como mira <see cref="CommitHold"/>. Otra sesión bloqueada no cuenta.
+    /// </summary>
+    private static async Task<bool> WaitsOnLockAsync(IServiceProvider services, int holder, Task pending)
+    {
+        var waited = Stopwatch.StartNew();
+        while (!pending.IsCompleted && waited.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await using var scope = services.CreateAsyncScope();
+            var blocked = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.SqlQuery<int>(
+                $"""SELECT count(*)::int AS "Value" FROM pg_stat_activity WHERE {holder} = ANY(pg_blocking_pids(pid)) AND query ILIKE '%DELETE FROM%Roles%'""")
+                .SingleAsync(Ct);
+            if (blocked > 0) return true;
+            await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
+        }
+        return false;
     }
 
     private static async Task<Result> DeleteRoleAsync(IServiceProvider provider, Staged staged)
@@ -141,13 +179,13 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
         return new Staged(tenant.Id, company.Id, memberId, roleId.Value, role.Value.Version);
     }
 
-    private static void Decorate<T>(IServiceCollection services, Func<T, T> decorate)
+    private static void Decorate<T>(IServiceCollection services, Func<IServiceProvider, T, T> decorate)
         where T : class
     {
         var descriptor = Assert.Single(services, item => item.ServiceType == typeof(T));
         services.Remove(descriptor);
         services.AddScoped(provider =>
-            decorate((T)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!)));
+            decorate(provider, (T)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!)));
     }
 
     private sealed record Staged(Guid TenantId, Guid CompanyId, Guid MemberId, Guid RoleId, uint RoleVersion);
@@ -168,19 +206,24 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
 
         private TaskCompletionSource Released { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <summary>La sesión de la base del pedido retenido, para saber a quién espera el otro.</summary>
+        public int ProcessId { get; private set; }
+
         public void Arm() => Interlocked.Exchange(ref _armed, 1);
 
         public void Release() => Released.TrySetResult();
 
-        public async Task PassAsync(CancellationToken cancellationToken)
+        public async Task PassAsync(Func<CancellationToken, Task<int>> session, CancellationToken cancellationToken)
         {
             if (Interlocked.Exchange(ref _armed, 0) == 0) return;
+            ProcessId = await session(cancellationToken);
             Reached.TrySetResult();
             await Released.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
         }
     }
 
-    private sealed class HeldRoleReader(IRoleReader inner, Hold? afterFind, Hold? afterCount) : IRoleReader
+    private sealed class HeldRoleReader(IRoleReader inner, ApplicationDbContext context, Hold? afterFind, Hold? afterCount)
+        : IRoleReader
     {
         public Task<RoleFilterCountsResponse> CountFiltersAsync(string? search, CancellationToken cancellationToken) =>
             inner.CountFiltersAsync(search, cancellationToken);
@@ -188,14 +231,17 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
         public async Task<RoleRow?> FindByIdAsync(Guid roleId, CancellationToken cancellationToken)
         {
             var role = await inner.FindByIdAsync(roleId, cancellationToken);
-            if (afterFind is not null) await afterFind.PassAsync(cancellationToken);
+            if (afterFind is not null) await afterFind.PassAsync(SessionAsync, cancellationToken);
             return role;
         }
+
+        private Task<int> SessionAsync(CancellationToken cancellationToken) =>
+            context.Database.SqlQuery<int>($"""SELECT pg_backend_pid() AS "Value" """).SingleAsync(cancellationToken);
 
         public async Task<int> CountUsersAsync(Guid roleId, CancellationToken cancellationToken)
         {
             var count = await inner.CountUsersAsync(roleId, cancellationToken);
-            if (afterCount is not null) await afterCount.PassAsync(cancellationToken);
+            if (afterCount is not null) await afterCount.PassAsync(SessionAsync, cancellationToken);
             return count;
         }
 

@@ -167,8 +167,16 @@ internal sealed class RoleService(IRoleReader roles, IRoleRepository repository,
 
     private async Task<Result<Role>> UpdateCoreAsync(UpdateRoleRequest request, CancellationToken cancellationToken)
     {
+        // KAN-300: si el pedido cambia el alcance, la fila del rol se toma antes de cargarlo y de contar. Así una asignación
+        // en curso se cuenta, una nueva espera y lee el alcance nuevo, y las reglas y la escritura usan lo leído después del
+        // lock. Solo al cambiar el alcance: sin personas, el aviso de abajo no toma locks de nadie después de este.
+        var current = await roles.FindByIdAsync(request.RoleId, cancellationToken);
+        if (current is { IsSystemRole: false }
+            && Role.IsScopeChange(current.Scope, current.CompanyId, request.Scope!.Value, request.CompanyId))
+            await repository.LockForScopeChangeAsync(request.RoleId, cancellationToken);
         var role = await repository.GetByIdAsync(request.RoleId, request.Version!.Value, cancellationToken);
         if (role is null) return RoleErrors.NotFound;
+        // Si el rol cambió entre las dos lecturas, la versión pedida ya no coincide y el guardado responde 409.
         if (!role.IsSystemRole && role.ChangesScope(request.Scope!.Value, request.CompanyId)
             && await roles.CountUsersAsync(role.Id, cancellationToken) is var userCount and > 0)
             return RoleErrors.ScopeChangeHasUsers(userCount);
