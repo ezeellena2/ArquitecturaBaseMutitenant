@@ -13,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 /// <summary>
 /// E15 · B4 (decisión 264, precisiones 2 y 8): <see cref="FormRecordFiltersPolicy"/> decide los filtros y el orden de la planilla
 /// contra el esquema fijo del pedido: las versiones en que existía cada pregunta, «Sin empresa», «Cargó», el rango con fin exclusivo en
-/// la zona de quien mira y el orden solo por columnas que ordenan; lo inválido es <c>Forms.RecordFilter.Invalid</c> con su campo.
+/// la zona de quien mira y el orden solo por columnas que ordenan; lo inválido es <c>Forms.RecordFilter.Invalid</c> con su campo. Desde
+/// la B6, también las dimensiones de las facetas.
 /// </summary>
 public sealed class FormRecordFiltersPolicyTests
 {
@@ -207,6 +208,31 @@ public sealed class FormRecordFiltersPolicyTests
         Assert.Null(Decide(Filters(search: "   ")).Value.Search);
     }
 
+    [Fact]
+    public void Facet_dimensions_come_once_in_their_order_and_a_question_of_another_form_is_invalid()
+    {
+        var schema = Schema();
+
+        var decided = FormRecordFiltersPolicy.DecideDimensions(schema,
+            ["Company", " respondent ", "version", "received", $"FIELD:{_multi:N}", "company", $"field:{_multi:D}", $"field:{_retired}"],
+            "dimensions");
+
+        Assert.True(decided.IsSuccess);
+        Assert.Equal(["company", "respondent", "version", "received", $"field:{_multi:D}", $"field:{_retired:D}"],
+            decided.Value.Select(dimension => dimension.Key));
+        Assert.Equal(
+            [FormRecordFacetKind.Company, FormRecordFacetKind.Respondent, FormRecordFacetKind.Version, FormRecordFacetKind.Received,
+                FormRecordFacetKind.Field, FormRecordFacetKind.Field],
+            decided.Value.Select(dimension => dimension.Kind));
+        // Una pregunta retirada también cuenta: sus respuestas viejas se filtran igual.
+        Assert.Equal(_retired, decided.Value[^1].FieldId);
+        Assert.Empty(FormRecordFiltersPolicy.DecideDimensions(schema, null, "dimensions").Value);
+
+        AssertInvalid(FormRecordFiltersPolicy.DecideDimensions(schema, ["empresa"], "dimensions"), "dimensions");
+        AssertInvalid(FormRecordFiltersPolicy.DecideDimensions(schema, [$"field:{Guid.NewGuid()}"], "dimension"), "dimension");
+        AssertInvalid(FormRecordFiltersPolicy.DecideDimensions(schema, ["field:", null], "dimensions"), "dimensions");
+    }
+
     private Result<FormRecordQuery> Decide(FormRecordFiltersInput? filters, string? sort = null, Guid? sortFieldId = null,
         Guid? sortCatalogFieldId = null, string? timeZoneId = null) =>
         new FormRecordFiltersPolicy(new TimeZoneService(_clock), _clock)
@@ -256,7 +282,7 @@ public sealed class FormRecordFiltersPolicyTests
 
     private static DateTime Utc(int year, int month, int day) => new(year, month, day, 0, 0, 0, DateTimeKind.Utc);
 
-    private static void AssertInvalid(Result<FormRecordQuery> result, string field)
+    private static void AssertInvalid<T>(Result<T> result, string field)
     {
         Assert.True(result.IsFailure);
         var error = Assert.IsType<ValidationError>(result.Error);

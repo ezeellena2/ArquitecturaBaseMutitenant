@@ -39,26 +39,44 @@ internal static class FormRecordQueryFilters
 
     private static readonly SortDescriptor DefaultSort = new(FormRecordSortFields.SubmittedAtUtc, Descending: true);
 
-    /// <summary>Las respuestas del formulario, en las versiones fijas del pedido, que cumplen todos los filtros (unidos con «y»).</summary>
-    public static IQueryable<FormRecord> Filter(ApplicationDbContext context, Guid tenantId, FormRecordQuery query)
+    /// <summary>
+    /// Las respuestas del formulario en las versiones fijas del pedido, sin ningún filtro: de acá salen las opciones históricas de cada
+    /// faceta (E15, B6).
+    /// </summary>
+    public static IQueryable<FormRecord> Records(ApplicationDbContext context, Guid tenantId, FormRecordQuery query)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(query);
         var definitionId = query.DefinitionId;
         Guid[] versionIds = [.. query.VersionIds];
-        var records = context.Set<FormRecord>().AsNoTracking()
+        return context.Set<FormRecord>().AsNoTracking()
             .Where(record => record.TenantId == tenantId && record.DefinitionId == definitionId && versionIds.Contains(record.VersionId));
+    }
 
-        if (query.FilterVersionIds is { } chosen)
+    /// <summary>
+    /// Las respuestas del formulario, en las versiones fijas del pedido, que cumplen todos los filtros (unidos con «y»). Con
+    /// <paramref name="except"/>, una faceta cuenta sus opciones sin su propio filtro (E15, B6): la empresa, la persona, la versión, la
+    /// recepción o las condiciones de esa pregunta; la búsqueda y lo demás se aplican igual.
+    /// </summary>
+    public static IQueryable<FormRecord> Filter(ApplicationDbContext context, Guid tenantId, FormRecordQuery query,
+        FormRecordFacetDimension? except = null)
+    {
+        var records = Records(context, tenantId, query);
+        var skipped = except?.Kind;
+        if (query.FilterVersionIds is { } chosen && skipped != FormRecordFacetKind.Version)
         {
             Guid[] chosenIds = [.. chosen];
             records = records.Where(record => chosenIds.Contains(record.VersionId));
         }
 
-        records = ByCompanies(records, query);
-        records = ByRespondents(records, query);
-        if (query.FromUtc is { } fromUtc) records = records.Where(record => record.SubmittedAtUtc >= fromUtc);
-        if (query.ToUtc is { } toUtc) records = records.Where(record => record.SubmittedAtUtc < toUtc);
+        if (skipped != FormRecordFacetKind.Company) records = ByCompanies(records, query);
+        if (skipped != FormRecordFacetKind.Respondent) records = ByRespondents(records, query);
+        if (skipped != FormRecordFacetKind.Received)
+        {
+            if (query.FromUtc is { } fromUtc) records = records.Where(record => record.SubmittedAtUtc >= fromUtc);
+            if (query.ToUtc is { } toUtc) records = records.Where(record => record.SubmittedAtUtc < toUtc);
+        }
+
         if (query.Search is { } search)
         {
             // La búsqueda mira solo los textos largos, con la expresión y el índice parcial IX_FormRecordValues_Search_TextValue.
@@ -69,7 +87,7 @@ internal static class FormRecordQueryFilters
             records = records.Where(record => found.Contains(record.Id));
         }
 
-        foreach (var condition in query.Conditions)
+        foreach (var condition in query.Conditions.Where(condition => condition.Condition.FieldId != except?.FieldId))
         {
             records = records.Where(Matches(context, tenantId, condition));
         }
@@ -99,7 +117,7 @@ internal static class FormRecordQueryFilters
             .Select(row => row.Record);
     }
 
-    private static IQueryable<FormRecordValue> Values(ApplicationDbContext context, Guid tenantId) =>
+    internal static IQueryable<FormRecordValue> Values(ApplicationDbContext context, Guid tenantId) =>
         context.Set<FormRecordValue>().AsNoTracking().Where(value => value.TenantId == tenantId);
 
     // Una empresa elegida o «Sin empresa» (sin ninguna): el solapamiento de arreglos usa el GIN de RespondentCompanyIds.

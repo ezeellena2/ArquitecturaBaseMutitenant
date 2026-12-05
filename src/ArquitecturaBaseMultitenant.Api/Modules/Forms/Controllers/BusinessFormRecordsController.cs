@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 /// <summary>
 /// Respuestas de un formulario de la organización (E15): columnas, planilla, facetas, detalle con su navegación, exportación a Excel y
 /// tablero con ajustes personales. Contrato publicado en la K1: cada ruta responde 501 hasta que B3 a B11 la conecte con su servicio
-/// (las columnas y la planilla, en la B4).
+/// (las columnas y la planilla, en la B4; las facetas y sus opciones, en la B6).
 /// Los <c>POST</c> solo leen y no llevan <c>[Idempotent]</c>; un formulario o respuesta ajenos o con <c>forms</c> apagada responden 404.
 /// </summary>
 [ApiController]
@@ -71,7 +71,10 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult GetFacets([FromRoute] Guid id, [FromBody] FormRecordFacetsHttpRequest request) => Pending();
+    public async Task<IActionResult> GetFacets([FromRoute] Guid id, [FromBody] FormRecordFacetsHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await records.GetFacetsAsync(id, new FormRecordFacetsRequest(ToFilters(request.Filters), request.Dimensions),
+            cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/facet-options")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -82,7 +85,16 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult ListFacetOptions([FromRoute] Guid id, [FromBody] FormRecordFacetOptionsHttpRequest request) => Pending();
+    public async Task<IActionResult> ListFacetOptions([FromRoute] Guid id, [FromBody] FormRecordFacetOptionsHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await records.ListFacetOptionsAsync(id, new FormRecordFacetOptionsRequest
+        {
+            Page = request.Page ?? PagedRequest.DefaultPage,
+            PageSize = request.PageSize ?? PagedRequest.DefaultPageSize,
+            Search = request.Search,
+            Dimension = request.Dimension,
+            Filters = ToFilters(request.Filters),
+        }, cancellationToken)).ToActionResult(this);
 
     [HttpGet("{id:guid}/records/{recordId:guid}")]
     [HasPermission(Permissions.Forms.RecordsRead)]
