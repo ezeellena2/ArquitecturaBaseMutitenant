@@ -38,7 +38,11 @@ internal abstract class AssistantTool(AssistantAccessPolicy policy) : IAssistant
 
     public async Task<Result<AssistantToolData>> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken)
     {
-        if (!AssistantToolArguments.IsValid(arguments, Parameters)) return AssistantErrors.QuickQueryNotAvailable;
+        // KAN-101: un pedido mal armado que nombra una empresa la autoriza antes, así un permiso de empresa quitado corta el
+        // turno como Company.NotFound y no vuelve al modelo como un error de esquema que puede corregir.
+        if (!AssistantToolArguments.IsValid(arguments, Parameters))
+            return await AuthorizeAsync(Parameters.Any(p => p.Name == "companyId") ? AssistantToolArguments.NamedId(arguments, "companyId") : null,
+                cancellationToken) ?? AssistantErrors.QuickQueryNotAvailable;
         var parsed = new AssistantToolArguments(arguments);
         if (await AuthorizeAsync(parsed.Id("companyId"), cancellationToken) is { } denied) return denied;
         var result = await ExecuteCoreAsync(parsed, cancellationToken);

@@ -17,6 +17,11 @@ internal sealed class AssistantToolArguments(JsonElement json)
     internal DateTime? Instant(string key) => Text(key) is { } value
         ? DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).UtcDateTime : null;
 
+    /// <summary>El id que nombra un pedido aunque el resto no cumpla el esquema; null si no está o no es un uuid.</summary>
+    internal static Guid? NamedId(JsonElement json, string key) =>
+        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
+            && Guid.TryParse(value.GetString(), out var id) ? id : null;
+
     internal static bool IsValid(JsonElement json, IReadOnlyList<AssistantToolParameter> parameters)
     {
         if (json.ValueKind != JsonValueKind.Object) return false;
