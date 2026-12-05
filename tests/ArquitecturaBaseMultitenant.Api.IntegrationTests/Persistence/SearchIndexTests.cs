@@ -68,7 +68,7 @@ public sealed class SearchIndexTests(ApiFactory factory)
         // E15 (B6): las opciones de catálogo de «Filtros» se buscan por su última etiqueta sellada, una proyección agrupada por
         // opción sobre las filas de una sola pregunta, que ya acota (TenantId, FieldId, ChoiceId). Un índice trigram sobre
         // "ChoiceLabel" no se usaría y pesaría en cada respuesta que se guarda.
-        Projections: ["Label"]),
+        Projections: [new("FormRecordReader.Facets.cs", "Label")]),
     ];
 
     private static readonly Regex SqlLike = new(@"\bI?LIKE\b", RegexOptions.CultureInvariant);
@@ -137,11 +137,17 @@ public sealed class SearchIndexTests(ApiFactory factory)
         var indexes = await TrigramIndexesAsync(TestContext.Current.CancellationToken);
         foreach (var module in ModuleSearches)
         {
-            var searched = ReaderSearchFields(Path.Combine(InfrastructureDirectory(), module.Directory))
-                .Select(field => field.Property).Distinct().Order(StringComparer.Ordinal).ToArray();
-            Assert.NotEmpty(searched);
-            Assert.Equal(module.Columns.Select(column => column.Column).Concat(module.Projections ?? []).Distinct()
-                .Order(StringComparer.Ordinal), searched);
+            var fields = ReaderSearchFields(Path.Combine(InfrastructureDirectory(), module.Directory)).ToArray();
+            Assert.NotEmpty(fields);
+            // Cada excepción nombra su reader y su campo, y sigue en pie: otra búsqueda con el mismo nombre en otro reader
+            // no entra por ella y pide su columna con índice.
+            var projections = module.Projections ?? [];
+            var projected = fields.Where(field => projections.Any(projection => projection.File == field.File
+                && projection.Property == field.Property)).ToArray();
+            Assert.Equal(projections.Select(projection => $"{projection.File}: {projection.Property}").Order(StringComparer.Ordinal),
+                projected.Select(field => $"{field.File}: {field.Property}").Distinct().Order(StringComparer.Ordinal));
+            var searched = fields.Except(projected).Select(field => field.Property).Distinct().Order(StringComparer.Ordinal).ToArray();
+            Assert.Equal(module.Columns.Select(column => column.Column).Distinct().Order(StringComparer.Ordinal), searched);
             Assert.Empty(module.Columns
                 .Where(column => !indexes.Any(index => index.Schema == column.Schema && index.Table == column.Table
                     && index.Definition.Contains("f_unaccent(lower(", StringComparison.Ordinal)
@@ -248,7 +254,9 @@ public sealed class SearchIndexTests(ApiFactory factory)
 
     private sealed record SqlSearch(string File, SearchedColumn Column, string Expression);
 
-    // Projections: campos de una proyección que se buscan sin índice, porque la consulta ya está acotada a un padre con sus
+    // Projections: los campos de una proyección (reader y campo) que se buscan sin índice, porque la consulta ya está acotada a un padre con sus
     // pocas filas (como los órdenes sin índice de SortIndexTests). Cada uno lleva su motivo y su excepción en paginado-y-busqueda.md.
-    private sealed record ModuleSearch(string Directory, SearchedColumn[] Columns, string[]? Projections = null);
+    private sealed record ModuleSearch(string Directory, SearchedColumn[] Columns, ProjectionSearch[]? Projections = null);
+
+    private sealed record ProjectionSearch(string File, string Property);
 }
