@@ -116397,9 +116397,19 @@
               ],
               "format": "double"
             }
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormRespondentKind"
+              }
+            ]
           }
         },
-        "description": "Una fila de opción, «Otras» o persona en el tablero: decimal? FormDashboardBreakdownRowResponse.Share y IReadOnlyDictionary&lt;Guid, decimal?&gt; FormDashboardBreakdownRowResponse.SumShares viajan como fracción redondeada\na dos decimales (`AwayFromZero`), o `null` sin base, y IReadOnlyDictionary&lt;Guid, string&gt; FormDashboardBreakdownRowResponse.Sums como texto decimal canónico (E15)."
+        "description": "Una fila de opción, «Otras» o persona en el tablero: decimal? FormDashboardBreakdownRowResponse.Share y IReadOnlyDictionary&lt;Guid, decimal?&gt; FormDashboardBreakdownRowResponse.SumShares viajan como fracción redondeada\na dos decimales (`AwayFromZero`), o `null` sin base, y IReadOnlyDictionary&lt;Guid, string&gt; FormDashboardBreakdownRowResponse.Sums como texto decimal canónico (E15).\nFormRespondentKind? FormDashboardBreakdownRowResponse.Kind dice, solo en una fila de persona, si cargó una cuenta o un cliente, para que el front nombre como en la\nplanilla a quien llega sin nombre; en una opción y en «Otras» va en `null`."
       },
       "FormDashboardChoiceCardResponse": {
         "required": [

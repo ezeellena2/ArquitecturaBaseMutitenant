@@ -116,6 +116,14 @@ public sealed class FormDashboardTests(ApiFactory factory)
             (string.Empty, 1, 0.11m, "1", 0.01m),
             (string.Empty, 1, 0.11m, "0", 0m));
         AssertRows(world, [body.GetProperty("respondentsOthers")], (string.Empty, 2, 0.22m, "10", 0.06m));
+
+        // Cada persona dice si cargó una cuenta o un cliente, así el front nombra a la que llega sin nombre como la planilla: la
+        // cuenta dada de baja es «Member» y los clientes sin nombre, «Contact». Una opción y las dos «Otras» no lo dicen.
+        Assert.Equal(["Member", "Contact", "Member", "Contact", "Contact"],
+            people.EnumerateArray().Select(row => row.GetProperty("kind").GetString()));
+        Assert.True(IsNull(body.GetProperty("respondentsOthers"), "kind"));
+        Assert.True(IsNull(options[0], "kind"));
+        Assert.True(IsNull(faults.GetProperty("others"), "kind"));
     }
 
     [Fact]
