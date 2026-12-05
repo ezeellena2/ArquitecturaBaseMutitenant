@@ -12,11 +12,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// <summary>
 /// La barrera de C11 sobre <c>tenant."FormWorkLeases"</c>, en una conexión y una transacción propias, como la reserva de
 /// <c>IdempotencyStore</c>: el <c>INSERT … ON CONFLICT</c> pisa solo la barrera vencida de la persona, y después cuenta las
-/// vigentes de la organización y de la instalación; sin lugar, deshace la toma. Las tomas de todas las copias se ordenan con un
-/// advisory lock que dura lo que esa transacción corta, nunca lo que dura la operación de archivo: así dos que llegan juntas no
-/// cuentan las dos el mismo lugar. La de la instalación la cuenta <c>tenant.count_form_work_leases</c>, que ve todas las
+/// vigentes de la organización y de la instalación; sin lugar, deshace la toma. Las tomas y las renovaciones de todas las copias se
+/// ordenan con un advisory lock que dura lo que esa transacción corta, nunca lo que dura la operación de archivo: así dos que llegan
+/// juntas no cuentan las dos el mismo lugar. La de la instalación la cuenta <c>tenant.count_form_work_leases</c>, que ve todas las
 /// organizaciones y devuelve solo un número. Mientras la operación sigue (una subida lenta puede durar más que el vencimiento), la
-/// copia renueva su barrera cada <see cref="RenewEvery"/>, como <c>RedisExclusiveSlots</c>; si la copia se cae, vence sola.
+/// copia renueva su barrera cada <see cref="RenewEvery"/>, como <c>RedisExclusiveSlots</c>; si la copia se cae, vence sola, y una
+/// vencida ya no se renueva, porque su lugar pudo pasar a otra toma.
 /// </summary>
 internal sealed partial class FormWorkLeaseStore(
     string connectionString,
@@ -51,9 +52,7 @@ internal sealed partial class FormWorkLeaseStore(
         {
             await connection.OpenAsync(ct);
             await using var transaction = await connection.BeginTransactionAsync(ct);
-            await ExecuteAsync(connection, transaction, """
-                SELECT set_config('app.tenant_id', @tenant, true), pg_advisory_xact_lock(hashtextextended(@lock, 0))
-                """, ct, ("tenant", tenantId.ToString("D")), ("lock", TakersLock));
+            await TakeTurnAsync(connection, transaction, tenantId, ct);
 
             var taken = await ScalarAsync(connection, transaction, """
                 INSERT INTO tenant."FormWorkLeases" ("Id", "TenantId", "UserId", "Lane", "Kind", "ExpiresAtUtc")
@@ -96,6 +95,12 @@ internal sealed partial class FormWorkLeaseStore(
             ? FormRecordExportErrors.TooManyAtOnce(RetryAfterSeconds)
             : FormCatalogImportErrors.TooManyAtOnce(RetryAfterSeconds);
 
+    // Entra a la organización y espera su turno entre tomas y renovaciones de todas las copias, hasta el fin de la transacción.
+    private static Task TakeTurnAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid tenantId,
+        CancellationToken ct) => ExecuteAsync(connection, transaction, """
+            SELECT set_config('app.tenant_id', @tenant, true), pg_advisory_xact_lock(hashtextextended(@lock, 0))
+            """, ct, ("tenant", tenantId.ToString("D")), ("lock", TakersLock));
+
     private static async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
         CancellationToken ct, params (string Name, object Value)[] parameters)
     {
@@ -121,7 +126,8 @@ internal sealed partial class FormWorkLeaseStore(
     /// <summary>
     /// La barrera tomada: la renueva mientras dura la operación hasta <see cref="FormWorkLease.MaxDuration"/> desde la toma (KAN-147),
     /// y la suelta por su id una sola vez y aunque el pedido o la renovación hayan fallado. Si venció y la persona ya tomó otra, esa
-    /// tiene otro id: ni se renueva ni se suelta. Si la base no responde al soltarla, se avisa y vence sola.
+    /// tiene otro id: ni se renueva ni se suelta. Una vencida tampoco se renueva aunque nadie haya tomado su lugar: la operación sigue
+    /// sin barrera hasta terminar. Si la base no responde al soltarla, se avisa y vence sola.
     /// </summary>
     private sealed class Lease : IAsyncDisposable
     {
@@ -183,7 +189,7 @@ internal sealed partial class FormWorkLeaseStore(
         /// <summary>
         /// Corre el vencimiento cada <see cref="RenewEvery"/> hasta que se suelta o alcanza <see cref="FormWorkLease.MaxDuration"/>.
         /// La espera siguiente se anota antes de renovar; una renovación que falla se avisa y se reintenta en la siguiente; si la
-        /// barrera ya no es suya o llegó al tope máximo, deja de renovar.
+        /// barrera ya venció, ya no es suya o llegó al tope máximo, deja de renovar.
         /// </summary>
         private async Task RenewAsync()
         {
@@ -221,11 +227,14 @@ internal sealed partial class FormWorkLeaseStore(
             await using var connection = new NpgsqlConnection(_connectionString);
             await connection.OpenAsync(_stop.Token);
             await using var transaction = await connection.BeginTransactionAsync(_stop.Token);
-            await ExecuteAsync(connection, transaction, "SELECT set_config('app.tenant_id', @tenant, true)", _stop.Token,
-                ("tenant", _tenantId.ToString("D")));
+            await TakeTurnAsync(connection, transaction, _tenantId, _stop.Token);
+            // Solo una barrera todavía viva, con la hora mirada ya en turno: una vencida pudo dejar su lugar a otra toma, y
+            // revivirla sin volver a contar dejaría más barreras vivas que el tope. Una hora de antes del turno la daría por viva.
+            var nowUtc = _clock.GetUtcNow().UtcDateTime;
             await using var command = Command(connection, transaction, """
-                UPDATE tenant."FormWorkLeases" SET "ExpiresAtUtc" = @expires WHERE "TenantId" = @tenant AND "Id" = @id
-                """, [("expires", expiresAtUtc), ("tenant", _tenantId), ("id", _leaseId)]);
+                UPDATE tenant."FormWorkLeases" SET "ExpiresAtUtc" = @expires
+                WHERE "TenantId" = @tenant AND "Id" = @id AND "ExpiresAtUtc" > @now
+                """, [("expires", expiresAtUtc), ("tenant", _tenantId), ("id", _leaseId), ("now", nowUtc)]);
             var renewed = await command.ExecuteNonQueryAsync(_stop.Token) == 1;
             await transaction.CommitAsync(_stop.Token);
             return renewed;
