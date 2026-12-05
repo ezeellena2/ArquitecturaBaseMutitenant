@@ -19,6 +19,27 @@ public sealed record FormStoredRecordValueRow(
     string? ChoiceDetail,
     string? ChoiceValue)
 {
+    /// <summary>La única proyección de un valor guardado a su fila: la usan la respuesta recién escrita y la que ya estaba.</summary>
+    public static FormStoredRecordValueRow From(FormRecordValue value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return new(
+            value.RecordId,
+            value.FieldId,
+            value.Position,
+            value.Type,
+            value.TextValue,
+            value.NumberValue,
+            value.DateValue,
+            value.BoolValue,
+            value.ChoiceId,
+            value.ChoiceLabel,
+            value.CatalogId,
+            value.ChoiceCode,
+            value.ChoiceDetail,
+            value.ChoiceValue);
+    }
+
     public override string ToString() => nameof(FormStoredRecordValueRow);
 }
 
@@ -38,6 +59,30 @@ public sealed record FormStoredRecordSnapshotRow(
     string QuestionsJson,
     IReadOnlyList<FormStoredRecordValueRow> Values)
 {
+    /// <summary>Una respuesta escrita con la versión con que se selló y el prefijo de su formulario.</summary>
+    public static FormStoredRecordSnapshotRow From(FormRecord record, FormDefinition definition, FormVersion version,
+        IEnumerable<FormRecordValue> values)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(values);
+        return new(
+            record.Id,
+            record.DefinitionId,
+            record.VersionId,
+            version.Number,
+            definition.Prefix,
+            version.Name,
+            record.Number,
+            record.SourceKey,
+            record.RespondentKind,
+            record.RespondentUserId,
+            record.RespondentContactId,
+            version.QuestionsJson,
+            [.. values.Select(FormStoredRecordValueRow.From)]);
+    }
+
     public override string ToString() => nameof(FormStoredRecordSnapshotRow);
 }
 
