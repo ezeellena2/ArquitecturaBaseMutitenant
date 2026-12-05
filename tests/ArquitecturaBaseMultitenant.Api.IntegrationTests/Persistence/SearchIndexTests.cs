@@ -64,7 +64,11 @@ public sealed class SearchIndexTests(ApiFactory factory)
             // E15 (B4): la búsqueda de la planilla y la condición «contiene» miran los textos de las respuestas; el índice
             // trigram es parcial, de los textos largos, que es lo único que busca la planilla.
             new("tenant", "FormRecordValues", "TextValue"),
-        ]),
+        ],
+        // E15 (B6): las opciones de catálogo de «Filtros» se buscan por su última etiqueta sellada, una proyección agrupada por
+        // opción sobre las filas de una sola pregunta, que ya acota (TenantId, FieldId, ChoiceId). Un índice trigram sobre
+        // "ChoiceLabel" no se usaría y pesaría en cada respuesta que se guarda.
+        Projections: ["Label"]),
     ];
 
     private static readonly Regex SqlLike = new(@"\bI?LIKE\b", RegexOptions.CultureInvariant);
@@ -136,7 +140,8 @@ public sealed class SearchIndexTests(ApiFactory factory)
             var searched = ReaderSearchFields(Path.Combine(InfrastructureDirectory(), module.Directory))
                 .Select(field => field.Property).Distinct().Order(StringComparer.Ordinal).ToArray();
             Assert.NotEmpty(searched);
-            Assert.Equal(module.Columns.Select(column => column.Column).Distinct().Order(StringComparer.Ordinal), searched);
+            Assert.Equal(module.Columns.Select(column => column.Column).Concat(module.Projections ?? []).Distinct()
+                .Order(StringComparer.Ordinal), searched);
             Assert.Empty(module.Columns
                 .Where(column => !indexes.Any(index => index.Schema == column.Schema && index.Table == column.Table
                     && index.Definition.Contains("f_unaccent(lower(", StringComparison.Ordinal)
@@ -243,5 +248,7 @@ public sealed class SearchIndexTests(ApiFactory factory)
 
     private sealed record SqlSearch(string File, SearchedColumn Column, string Expression);
 
-    private sealed record ModuleSearch(string Directory, SearchedColumn[] Columns);
+    // Projections: campos de una proyección que se buscan sin índice, porque la consulta ya está acotada a un padre con sus
+    // pocas filas (como los órdenes sin índice de SortIndexTests). Cada uno lleva su motivo y su excepción en paginado-y-busqueda.md.
+    private sealed record ModuleSearch(string Directory, SearchedColumn[] Columns, string[]? Projections = null);
 }
