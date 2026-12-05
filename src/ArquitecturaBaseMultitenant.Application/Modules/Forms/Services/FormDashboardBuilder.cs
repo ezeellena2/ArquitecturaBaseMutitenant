@@ -80,8 +80,7 @@ internal sealed class FormDashboardBuilder(IFormRecordReader reader, FormRecordR
 
         var names = await respondents.FindNamesAsync(people.Rows.Select(person => (person.Kind, person.RespondentId)), ct);
         var peopleRows = people.Rows.Select(person => Row(names.Respondent(person.Kind, person.RespondentId).Name ?? string.Empty,
-                person.Count, counts.Total, numberIds, sums.GetValueOrDefault(person.Key, Empty), totals)
-            with { Kind = person.Kind }).ToArray();
+            person.Count, counts.Total, numberIds, sums.GetValueOrDefault(person.Key, Empty), totals, person.Kind)).ToArray();
         var peopleOthers = people.HasOthers
             ? Row(string.Empty, counts.Total - people.Rows.Sum(person => person.Count), counts.Total, numberIds,
                 numberIds.ToDictionary(id => id, id => totals.GetValueOrDefault(id)
@@ -177,13 +176,13 @@ internal sealed class FormDashboardBuilder(IFormRecordReader reader, FormRecordR
 
     /// <summary>
     /// Una fila de un reparto: su cantidad y cada suma, con la parte de cada una sobre su base; las sumas de todas las preguntas de
-    /// número de la versión activa, en cero si no hay.
+    /// número de la versión activa, en cero si no hay. Una fila de persona lleva si cargó una cuenta o un cliente.
     /// </summary>
     internal static FormDashboardBreakdownRowResponse Row(string label, int count, int baseCount, IReadOnlyList<Guid> numberIds,
-        IReadOnlyDictionary<Guid, decimal> sums, IReadOnlyDictionary<Guid, decimal> baseSums) =>
+        IReadOnlyDictionary<Guid, decimal> sums, IReadOnlyDictionary<Guid, decimal> baseSums, FormRespondentKind? kind = null) =>
         new(label, count, Share(count, baseCount),
             numberIds.ToDictionary(id => id, id => FormCatalogValueText.Number(sums.GetValueOrDefault(id))),
-            numberIds.ToDictionary(id => id, id => Share(sums.GetValueOrDefault(id), baseSums.GetValueOrDefault(id))));
+            numberIds.ToDictionary(id => id, id => Share(sums.GetValueOrDefault(id), baseSums.GetValueOrDefault(id))), kind);
 
     /// <summary>La parte sobre su base, como fracción con dos decimales <c>AwayFromZero</c>; <c>null</c> sin base.</summary>
     internal static decimal? Share(decimal part, decimal whole) =>
