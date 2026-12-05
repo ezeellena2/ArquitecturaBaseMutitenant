@@ -72,6 +72,15 @@ Para garantizar que esta decisión se aplique etapa tras etapa sin depender de r
 3. **Test de arquitectura `CapabilityCoverageTests` (en la entrega del bloque MCP):** recorre por reflexión los controllers `[Access(Access.Business)]` y falla el build si aparece un área o ABM nuevo que no esté registrado en el inventario de capacidades (`ActionSource` / `IMcpCapabilitySource`) ni en la lista cerrada y justificada de exclusiones técnicas.
 4. **Seguimiento en Jira (`KAN`):** cada bloque transversal tiene su ticket propio ya creado en Jira: `KAN-334` (nivelación de ABMs E5–E13 en `IAssistantActionSource`), `KAN-335` (motor semántico de consultas y reportes a pedido con exportación `.xlsx`/`.csv`) y `KAN-341` (servidor MCP, credenciales de integración por organización y guardia `CapabilityCoverageTests`).
 
+### Precisión del 2026-12-05 (el usuario, al planificar KAN-341)
+
+- **La credencial tiene roles propios,** asignados como a un miembro (un rol de la organización, o uno de empresa en una empresa), en lugar de una lista suelta de `Permissions` y `CompanyIds`. No depende de quien la creó y en la auditoría figura como «Integración <nombre>» (`AuditActorKind.Integration`). Nunca se le da el rol Dueño, y `integrations.manage` nunca le es efectivo.
+- **Plataforma también las crea,** rota y da de baja cuando una organización lo pide, con motivo, `ITenantScope.Enter` y `SecurityEvent`. Ve el secreto una sola vez.
+- **Vencen siempre:** 30, 90, 180 o 365 días (90 por defecto), con aviso en la campana siete días antes. La baja es definitiva.
+- **Módulo aparte** `integrations`, apagado por defecto y habilitado por Plataforma. No depende del Asistente.
+- **Sin `IMcpCapabilitySource` por área:** el MCP es un adaptador genérico del catálogo neutral de capacidades del núcleo (lecturas, datasets y acciones con `IAssistantActionExecutor`), acordado con el plan de KAN-335.
+- El plan es [Etapa MCP: integraciones por organización](../plans/2026-12-05-etapa-mcp-integraciones.md).
+
 ## Alternativas descartadas
 
 - **Dejar que el LLM genere SQL `SELECT` directo contra PostgreSQL (aunque sea con un rol de solo lectura):** descartado. Rompe la [ADR 0053](README.md), acopla el modelo a nombres físicos de tablas/columnas en migración ([ADR 0060](0060-dos-versiones-conviven.md)), complica probar sujetos de privacidad en el historial y abre superficie innecesaria de inyección semántica o consultas cartesianas pesadas.
