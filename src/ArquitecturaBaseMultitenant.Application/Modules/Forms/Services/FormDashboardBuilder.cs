@@ -80,7 +80,8 @@ internal sealed class FormDashboardBuilder(IFormRecordReader reader, FormRecordR
 
         var names = await respondents.FindNamesAsync(people.Rows.Select(person => (person.Kind, person.RespondentId)), ct);
         var peopleRows = people.Rows.Select(person => Row(names.Respondent(person.Kind, person.RespondentId).Name ?? string.Empty,
-            person.Count, counts.Total, numberIds, sums.GetValueOrDefault(person.Key, Empty), totals)).ToArray();
+                person.Count, counts.Total, numberIds, sums.GetValueOrDefault(person.Key, Empty), totals)
+            with { Kind = person.Kind }).ToArray();
         var peopleOthers = people.HasOthers
             ? Row(string.Empty, counts.Total - people.Rows.Sum(person => person.Count), counts.Total, numberIds,
                 numberIds.ToDictionary(id => id, id => totals.GetValueOrDefault(id)

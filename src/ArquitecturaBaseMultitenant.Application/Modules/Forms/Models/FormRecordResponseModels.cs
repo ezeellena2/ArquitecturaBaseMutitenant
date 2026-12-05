@@ -255,13 +255,16 @@ public sealed record FormDashboardChoiceCardResponse(
 /// <summary>
 /// Una fila de opción, «Otras» o persona en el tablero: <see cref="Share"/> y <see cref="SumShares"/> viajan como fracción redondeada
 /// a dos decimales (<c>AwayFromZero</c>), o <c>null</c> sin base, y <see cref="Sums"/> como texto decimal canónico (E15).
+/// <see cref="Kind"/> dice, solo en una fila de persona, si cargó una cuenta o un cliente, para que el front nombre como en la
+/// planilla a quien llega sin nombre; en una opción y en «Otras» va en <c>null</c>.
 /// </summary>
 public sealed record FormDashboardBreakdownRowResponse(
     string Label,
     int Count,
     decimal? Share,
     IReadOnlyDictionary<Guid, string> Sums,
-    IReadOnlyDictionary<Guid, decimal?> SumShares)
+    IReadOnlyDictionary<Guid, decimal?> SumShares,
+    FormRespondentKind? Kind = null)
 {
     public override string ToString() => nameof(FormDashboardBreakdownRowResponse);
 }

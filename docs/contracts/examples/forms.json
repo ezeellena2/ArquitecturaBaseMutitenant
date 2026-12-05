@@ -5220,14 +5220,16 @@
                 "count": 2,
                 "share": 1,
                 "sums": {},
-                "sumShares": {}
+                "sumShares": {},
+                "kind": null
               },
               {
                 "label": "Luz",
                 "count": 1,
                 "share": 0.5,
                 "sums": {},
-                "sumShares": {}
+                "sumShares": {},
+                "kind": null
               }
             ],
             "others": null
@@ -5244,14 +5246,16 @@
                 "count": 1,
                 "share": 0.5,
                 "sums": {},
-                "sumShares": {}
+                "sumShares": {},
+                "kind": null
               },
               {
                 "label": "Acme",
                 "count": 1,
                 "share": 0.5,
                 "sums": {},
-                "sumShares": {}
+                "sumShares": {},
+                "kind": null
               }
             ],
             "others": null
@@ -5263,14 +5267,16 @@
             "count": 2,
             "share": 0.67,
             "sums": {},
-            "sumShares": {}
+            "sumShares": {},
+            "kind": "Member"
           },
           {
             "label": "Marta Díaz",
             "count": 1,
             "share": 0.33,
             "sums": {},
-            "sumShares": {}
+            "sumShares": {},
+            "kind": "Contact"
           }
         ],
         "respondentsOthers": null
