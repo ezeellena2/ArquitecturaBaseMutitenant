@@ -80,12 +80,13 @@ internal sealed class WhatsAppFormSendService(
                 var problems = new List<WhatsAppFormOfferProblemResponse>(choice.OfferProblems.Count + 1);
                 foreach (var problem in choice.OfferProblems)
                 {
-                    problems.Add(new WhatsAppFormOfferProblemResponse(problem.FieldId, problem.Label, problem.Code, problem.MinSelections));
+                    problems.Add(new WhatsAppFormOfferProblemResponse(problem.FieldId, problem.Label, problem.Code, problem.MinSelections,
+                        problem.MaxOptions));
                 }
 
                 if (wabaId.Length == 0 || !publishedVersions.Contains(choice.VersionId))
                 {
-                    problems.Add(new WhatsAppFormOfferProblemResponse(null, null, WhatsAppErrors.FlowNotPublishedForNumberCode, null));
+                    problems.Add(new WhatsAppFormOfferProblemResponse(null, null, WhatsAppErrors.FlowNotPublishedForNumberCode, null, null));
                 }
 
                 var counts = choice.OptionCounts

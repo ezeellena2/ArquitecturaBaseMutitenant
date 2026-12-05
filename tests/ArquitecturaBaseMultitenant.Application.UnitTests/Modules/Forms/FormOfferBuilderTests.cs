@@ -50,14 +50,44 @@ public sealed class FormOfferBuilderTests
 
         Assert.False(result.CanSend);
         Assert.Equal(FormOfferErrors.TooManyOptions, result.FirstError());
+        // El problema lleva el tope que pasó (200 o 20), así la pantalla no lo deduce de la cantidad.
         Assert.Equal(
-            [(choiceFieldId, FormOfferErrors.TooManyOptionsCode), (multiFieldId, FormOfferErrors.TooManyOptionsCode)],
-            result.Problems.Select(problem => (problem.FieldId!.Value, problem.Code)));
+            [(choiceFieldId, FormOfferErrors.TooManyOptionsCode, (int?)FormLimits.MaxCatalogChoiceOptions),
+                (multiFieldId, FormOfferErrors.TooManyOptionsCode, (int?)FormLimits.MaxMultiChoiceOptions)],
+            result.Problems.Select(problem => (problem.FieldId!.Value, problem.Code, problem.MaxOptions)));
         Assert.Equal([(choiceFieldId, 500), (multiFieldId, 100)],
             result.OptionCounts.Select(count => (count.FieldId, count.Count)));
 
         // Lee exactamente 201 en «elegir una» y 21 en «elegir varias», nunca las 500 ni las 100 opciones.
         Assert.Equal([(choiceCatalogId, 201), (multiCatalogId, 21)], harness.CatalogReader.BatchTakes);
+    }
+
+    [Fact]
+    public async Task Filtered_catalog_over_the_limit_reports_the_limit_of_each_question_and_no_limit_on_other_problems()
+    {
+        var catalogId = Guid.NewGuid();
+        var harness = new OfferTestHarness();
+        for (var i = 0; i < FormLimits.MaxMultiChoiceOptions + 1; i++)
+            harness.Members.Add(new MemberDirectoryRow(Guid.NewGuid(), $"Técnico {i:00}", ["Norte"]));
+        harness.AddMembersCatalog(catalogId, "Técnicos", new CatalogFilters(
+            MembersCatalogSource.Version, [], ExcludeRecipient: false, null, null, null));
+
+        var choiceId = Guid.NewGuid();
+        var multiId = Guid.NewGuid();
+        var fewId = Guid.NewGuid();
+        var version = Version(
+            CatalogChoice(choiceId, "Técnico", catalogId, required: true),
+            CatalogMultiChoice(multiId, "Técnicos de guardia", catalogId, min: 1, max: 5),
+            CatalogChoice(fewId, "Sin catálogo", Guid.NewGuid(), required: true));
+
+        var result = await harness.Builder.BuildAsync(version, StructuredRecipient.Member(Guid.NewGuid()), "es-AR", Ct);
+
+        // «Elegir una» entra con 21; «elegir varias» pasa su tope de 20, y el problema lo dice. Otro problema no lleva tope.
+        Assert.Equal(
+            [(multiId, FormOfferErrors.TooManyOptionsCode, (int?)FormLimits.MaxMultiChoiceOptions),
+                (fewId, FormOfferErrors.CatalogUnavailableCode, (int?)null)],
+            result.Problems.Select(problem => (problem.FieldId!.Value, problem.Code, problem.MaxOptions)));
+        Assert.Equal(FormLimits.MaxMultiChoiceOptions + 1, result.Offers[choiceId].Count);
     }
 
     [Fact]
