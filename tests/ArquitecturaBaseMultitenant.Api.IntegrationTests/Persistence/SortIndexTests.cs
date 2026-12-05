@@ -115,10 +115,11 @@ public sealed class SortIndexTests(ApiFactory factory)
         new("FormReader.Sort", "status", null),
         new("FormReader.Sort", "updatedAtUtc", new("tenant", "FormDefinitions", "ModifiedAtUtc")),
         // Respuestas (E15, B4, precisión 2): la planilla ordena las respuestas de un formulario, y sus índices empiezan por
-        // (TenantId, DefinitionId, …), no por (TenantId, campo, Id); el valor de una pregunta o de un dato sellado sale de una
-        // unión con FormRecordValues. La B12 mide sus planes con EXPLAIN.
-        new("FormRecordQueryFilters.Sort", "number", null),
-        new("FormRecordQueryFilters.Sort", "submittedAtUtc", null),
+        // (TenantId, DefinitionId, …): el número y la fecha de envío son columnas de la respuesta, con su índice en ese alcance.
+        // El tipo y el canal ordenan las del formulario, que ya acota ese prefijo, y el valor de una pregunta o de un dato
+        // sellado sale de una unión con FormRecordValues. La B12 mide sus planes con EXPLAIN.
+        new("FormRecordQueryFilters.Sort", "number", new("tenant", "FormRecords", "Number", Scope: "DefinitionId")),
+        new("FormRecordQueryFilters.Sort", "submittedAtUtc", new("tenant", "FormRecords", "SubmittedAtUtc", Scope: "DefinitionId")),
         new("FormRecordQueryFilters.Sort", "respondentKind", null),
         new("FormRecordQueryFilters.Sort", "channel", null),
         new("FormRecordQueryFilters.Sort", "answerText", null),
@@ -232,11 +233,17 @@ public sealed class SortIndexTests(ApiFactory factory)
         }
     }
 
-    // Privada: (TenantId, campo, Id). Global: termina en (campo, Id).
-    private static bool Supports(BtreeIndex index, SortedColumn column) =>
-        index.Schema == column.Schema && index.Table == column.Table && (column.Schema == Schemas.Tenant
-            ? index.Columns.SequenceEqual(["TenantId", column.Column, "Id"])
-            : index.Columns.Length >= 2 && index.Columns[^2] == column.Column && index.Columns[^1] == "Id");
+    // Privada: (TenantId, campo, Id), o (TenantId, alcance, campo, Id) si el lector ordena dentro de un alcance (las respuestas
+    // de un formulario); un índice único en ese alcance ya no necesita el Id. Global: termina en (campo, Id).
+    private static bool Supports(BtreeIndex index, SortedColumn column)
+    {
+        if (index.Schema != column.Schema || index.Table != column.Table) return false;
+        if (column.Schema != Schemas.Tenant)
+            return index.Columns.Length >= 2 && index.Columns[^2] == column.Column && index.Columns[^1] == "Id";
+        if (column.Scope is not { } scope) return index.Columns.SequenceEqual(["TenantId", column.Column, "Id"]);
+        return index.Columns.SequenceEqual(["TenantId", scope, column.Column, "Id"])
+            || (index.Unique && index.Columns.SequenceEqual(["TenantId", scope, column.Column]));
+    }
 
     private static SortedColumn Column(IModel model, SortMapField map, LambdaExpression member)
     {
@@ -275,9 +282,11 @@ public sealed class SortIndexTests(ApiFactory factory)
         var indexes = new List<BtreeIndex>();
         while (await reader.ReadAsync(cancellationToken))
         {
-            if (BtreeColumns.Match(reader.GetString(2)) is not { Success: true } match) continue;
+            var definition = reader.GetString(2);
+            if (BtreeColumns.Match(definition) is not { Success: true } match) continue;
             indexes.Add(new BtreeIndex(reader.GetString(0), reader.GetString(1), [.. match.Groups["columns"].Value
-                .Split(',', StringSplitOptions.TrimEntries).Select(column => column.Trim('"'))]));
+                .Split(',', StringSplitOptions.TrimEntries).Select(column => column.Trim('"'))],
+                definition.StartsWith("CREATE UNIQUE INDEX", StringComparison.Ordinal)));
         }
         return indexes;
     }
@@ -293,9 +302,10 @@ public sealed class SortIndexTests(ApiFactory factory)
 
     private sealed record SortMapField(string Name, Type RowType, IReadOnlyDictionary<string, LambdaExpression> Fields);
 
-    private sealed record SortedColumn(string Schema, string Table, string Column);
+    /// <param name="Scope">La columna que acota el orden después de TenantId (DefinitionId en las respuestas), o null.</param>
+    private sealed record SortedColumn(string Schema, string Table, string Column, string? Scope = null);
 
     private sealed record ProjectedSortField(string Map, string Field, SortedColumn? Column);
 
-    private sealed record BtreeIndex(string Schema, string Table, string[] Columns);
+    private sealed record BtreeIndex(string Schema, string Table, string[] Columns, bool Unique);
 }
