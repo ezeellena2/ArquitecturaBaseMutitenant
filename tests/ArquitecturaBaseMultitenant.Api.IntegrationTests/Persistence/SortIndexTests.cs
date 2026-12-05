@@ -302,7 +302,7 @@ public sealed class SortIndexTests(ApiFactory factory)
 
     private sealed record SortMapField(string Name, Type RowType, IReadOnlyDictionary<string, LambdaExpression> Fields);
 
-    /// <param name="Scope">La columna que acota el orden después de TenantId (DefinitionId en las respuestas), o null.</param>
+    // Scope: la columna que acota el orden después de TenantId (DefinitionId en las respuestas), o null.
     private sealed record SortedColumn(string Schema, string Table, string Column, string? Scope = null);
 
     private sealed record ProjectedSortField(string Map, string Field, SortedColumn? Column);
