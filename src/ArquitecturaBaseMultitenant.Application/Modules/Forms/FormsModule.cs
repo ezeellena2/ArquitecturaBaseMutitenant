@@ -15,7 +15,7 @@ public static class FormsModule
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
         services.AddOptions<FormsOptions>().BindConfiguration(FormsOptions.SectionName)
-            .Validate(FormsOptions.IsValid, "Forms:CatalogFiles needs at least one file operation per organization and room for one organization in the installation.")
+            .Validate(FormsOptions.IsValid, "Forms needs at least one file operation per organization, room for one organization in the installation and time limits within the barrier's life.")
             .ValidateOnStart();
         services.AddSingleton<IFeatureDefinitionContributor, FormsFeatureDefinitionContributor>();
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
@@ -53,6 +53,9 @@ public static class FormsModule
         services.AddScoped<FormRecordWriter>();
         services.AddScoped<IFormRecordService, FormRecordService>();
         services.AddScoped<IFormRecordQueryService, FormRecordQueryService>();
+        services.AddScoped<IFormRecordExportService, FormRecordExportService>();
+        services.AddScoped<FormRecordQueryResolver>();
+        services.AddScoped<FormRecordSheetBuilder>();
         services.AddScoped<FormRecordFiltersPolicy>();
         services.AddScoped<FormRecordRespondentResolver>();
         services.AddScoped<FormRecordRowBuilder>();

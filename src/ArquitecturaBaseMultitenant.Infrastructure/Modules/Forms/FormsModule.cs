@@ -14,8 +14,8 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 
 /// <summary>
-/// Los adaptadores de Formularios (E12): la persistencia de los catálogos, la barrera de sus operaciones de archivo (C11) y la
-/// planilla de importar y exportar (C8).
+/// Los adaptadores de Formularios (E12): la persistencia de los catálogos, la barrera de sus operaciones de archivo (C11), la
+/// planilla de importar y exportar (C8) y el Excel de las respuestas (E15, B8).
 /// </summary>
 public static class FormsModule
 {
@@ -32,6 +32,7 @@ public static class FormsModule
         services.AddScoped<IFormRecordReader, FormRecordReader>();
         services.AddHostedService<FormPublicationWorker>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
+        services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.
         services.AddScoped<IFormWorkLease>(provider => new FormWorkLeaseStore(
             provider.GetRequiredService<IConfiguration>().GetConnectionString("appdb")

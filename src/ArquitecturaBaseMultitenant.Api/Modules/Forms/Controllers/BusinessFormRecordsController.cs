@@ -18,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 /// <summary>
 /// Respuestas de un formulario de la organización (E15): columnas, planilla, facetas, detalle con su navegación, exportación a Excel y
 /// tablero con ajustes personales. Contrato publicado en la K1: cada ruta responde 501 hasta que B3 a B11 la conecte con su servicio
-/// (las columnas y la planilla, en la B4; las facetas y sus opciones, en la B6; el detalle y su navegación, en la B7).
+/// (las columnas y la planilla, en la B4; las facetas y sus opciones, en la B6; el detalle y su navegación, en la B7; el Excel, en la
+/// B8).
 /// Los <c>POST</c> solo leen y no llevan <c>[Idempotent]</c>; un formulario o respuesta ajenos o con <c>forms</c> apagada responden 404.
 /// </summary>
 [ApiController]
@@ -26,7 +27,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Tags("Forms")]
 [Access(Access.Business)]
 [FeatureGate("forms")]
-public sealed class BusinessFormRecordsController(IFormRecordQueryService records) : ControllerBase
+public sealed class BusinessFormRecordsController(IFormRecordQueryService records, IFormRecordExportService exports) : ControllerBase
 {
     private const string Spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -138,7 +139,10 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(500)]
     [ProducesProblem(501)]
     [ProducesProblem(503)]
-    public IActionResult Export([FromRoute] Guid id, [FromBody] ExportFormRecordsHttpRequest request) => Pending();
+    public async Task<IActionResult> Export([FromRoute] Guid id, [FromBody] ExportFormRecordsHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await exports.ExportAsync(id, new ExportFormRecordsRequest(ToFilters(request.Filters), request.Sort, request.SortFieldId,
+            request.SortCatalogFieldId, request.Columns, request.VisibleKeys), cancellationToken)).ToFileResult(this);
 
     [HttpPost("{id:guid}/records/dashboard")]
     [HasPermission(Permissions.Forms.RecordsRead)]

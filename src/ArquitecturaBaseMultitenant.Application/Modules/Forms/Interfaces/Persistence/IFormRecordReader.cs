@@ -5,7 +5,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 
 /// <summary>
 /// Lecturas de las respuestas de un formulario de la organización activa (E15): el esquema del pedido y la planilla (B4), los conteos
-/// de «Filtros» (B6), donde cada dimensión ignora solo su propio filtro, y el detalle y la navegación (B7).
+/// de «Filtros» (B6), donde cada dimensión ignora solo su propio filtro, el detalle y la navegación (B7), y el Excel (B8).
 /// </summary>
 public interface IFormRecordReader
 {
@@ -53,4 +53,16 @@ public interface IFormRecordReader
 
     /// <summary>Cuántas respuestas caen en cada rango de «Recibida», ignorando su propio filtro, en una consulta.</summary>
     Task<FormRecordReceivedCounts> CountReceivedAsync(FormRecordQuery query, FormRecordReceivedRanges ranges, CancellationToken ct);
+
+    /// <summary>
+    /// Las respuestas que exporta el Excel, con los filtros y el orden de <paramref name="query"/>, hasta <paramref name="limit"/>, en
+    /// una consulta: solo el id y quién la cargó, sin valores.
+    /// </summary>
+    Task<IReadOnlyList<FormRecordExportIdRow>> ListExportIdsAsync(FormRecordQuery query, int limit, CancellationToken ct);
+
+    /// <summary>
+    /// Esas respuestas, dentro de las versiones fijas de <paramref name="query"/>, con sus valores: un lote del Excel, sin volver a
+    /// filtrar ni ordenar. Una que ya no está no viene.
+    /// </summary>
+    Task<FormRecordExportBatchResponse> ListExportBatchAsync(FormRecordQuery query, IReadOnlyList<Guid> recordIds, CancellationToken ct);
 }
