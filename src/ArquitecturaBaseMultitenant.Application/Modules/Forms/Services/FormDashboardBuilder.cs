@@ -49,70 +49,28 @@ internal sealed class FormDashboardBuilder(IFormRecordReader reader, FormRecordR
         var source = await reader.ListDashboardAsync(query, new FormDashboardQuery(timeZoneId, period,
             zones.GetDayRangeUtc(bucketsFrom, timeZoneId).StartUtc, numberIds, [.. choices.Select(question => question.FieldId)]), ct);
 
-        var counts = source.Counts;
-        IReadOnlyList<DateOnly> starts = counts is { Total: > 0, FirstUtc: { } firstUtc, LastUtc: { } lastUtc }
+        IReadOnlyList<DateOnly> starts = source.Counts is { Total: > 0, FirstUtc: { } firstUtc, LastUtc: { } lastUtc }
             ? Periods(LocalDay(query.FromUtc ?? firstUtc, timeZoneId), Max(lastDay, LocalDay(lastUtc, timeZoneId)), period)
             : [];
 
-        var options = choices.ToDictionary(question => question.FieldId, question => Shown([.. source.Options
-            .Where(option => option.FieldId == question.FieldId)
-            .OrderByDescending(option => option.Count).ThenByDescending(option => option.LastUtc)
-            .ThenBy(option => option.Bool).ThenBy(option => option.ChoiceId)]));
+        // Lo que se muestra de cada reparto se suma en una segunda lectura, solo si hay respuestas.
+        var options = choices.ToDictionary(question => question.FieldId, question => ShownOptions(source.Options, question.FieldId));
         var people = Shown(source.Respondents);
-        var shown = new FormDashboardShownQuery(
-            [.. options.Values.SelectMany(option => option.Rows).Select(OptionKey)],
-            options.Where(option => option.Value.HasOthers)
-                .ToDictionary(option => option.Key, option => (IReadOnlyList<Guid>)[.. option.Value.Rows
-                    .Select(row => row.ChoiceId).OfType<Guid>()]),
-            [.. people.Rows.Select(person => person.Key)],
-            numberIds);
-        var breakdown = counts.Total == 0
+        var breakdown = source.Counts.Total == 0
             ? new FormDashboardBreakdownResponse([], [], [])
-            : await reader.ListDashboardBreakdownAsync(query, shown, ct);
-
-        var sums = SumsByKey(source.AnsweredSums.Concat(breakdown.Sums));
-        var totals = source.Numbers.ToDictionary(number => number.FieldId, number => number.Sum);
-        var labels = breakdown.Labels.ToDictionary(label => (label.FieldId, label.ChoiceId), label => label.Label);
-        var ownLabels = OwnLabels(schema);
-        var answered = source.Answered.ToDictionary(row => row.FieldId, row => row.Count);
-        var others = breakdown.Others.ToDictionary(row => row.FieldId, row => row.Count);
-        var buckets = source.Buckets.ToDictionary(bucket => (bucket.FieldId, bucket.Start));
-
+            : await reader.ListDashboardBreakdownAsync(query, ShownQuery(options, people, numberIds), ct);
+        var tally = new DashboardTally(schema, source, breakdown, numberIds);
         var names = await respondents.FindNamesAsync(people.Rows.Select(person => (person.Kind, person.RespondentId)), ct);
-        var peopleRows = people.Rows.Select(person => Row(names.Respondent(person.Kind, person.RespondentId).Name ?? string.Empty,
-            person.Count, counts.Total, numberIds, sums.GetValueOrDefault(person.Key, Empty), totals, person.Kind)).ToArray();
-        var peopleOthers = people.HasOthers
-            ? Row(string.Empty, counts.Total - people.Rows.Sum(person => person.Count), counts.Total, numberIds,
-                numberIds.ToDictionary(id => id, id => totals.GetValueOrDefault(id)
-                    - people.Rows.Sum(person => sums.GetValueOrDefault(person.Key, Empty).GetValueOrDefault(id))), totals)
-            : null;
 
         return new FormDashboardResponse(
             period,
-            counts.Total,
-            [.. starts.Select(start => new FormDashboardCountBucketResponse(start, buckets.GetValueOrDefault((null, start))?.Count ?? 0))],
+            source.Counts.Total,
+            [.. starts.Select(start => new FormDashboardCountBucketResponse(start, tally.Count(start)))],
             [.. numbers.Select(question => NumberCard(question, source.Numbers.FirstOrDefault(number => number.FieldId == question.FieldId),
-                [.. starts.Select(start => (start, buckets.GetValueOrDefault((question.FieldId, start))?.Total ?? 0m))]))],
-            [.. choices.Select(question =>
-            {
-                var baseCount = answered.GetValueOrDefault(question.FieldId);
-                var baseSums = sums.GetValueOrDefault(new FormDashboardRowKey(FieldId: question.FieldId), Empty);
-                var (rows, hasOthers) = options[question.FieldId];
-                return new FormDashboardChoiceCardResponse(
-                    question.FieldId,
-                    question.Label,
-                    question.Type,
-                    question.CatalogId is { } catalogId ? schema.CatalogsById.GetValueOrDefault(catalogId)?.Name : null,
-                    baseCount,
-                    [.. rows.Select(row => Row(OptionLabel(question, row, labels, ownLabels), row.Count, baseCount, numberIds,
-                        sums.GetValueOrDefault(OptionKey(row), Empty), baseSums))],
-                    hasOthers
-                        ? Row(string.Empty, others.GetValueOrDefault(question.FieldId), baseCount, numberIds,
-                            sums.GetValueOrDefault(new FormDashboardRowKey(FieldId: question.FieldId, Others: true), Empty), baseSums)
-                        : null);
-            })],
-            peopleRows,
-            peopleOthers);
+                [.. starts.Select(start => (start, tally.Total(question.FieldId, start)))]))],
+            [.. choices.Select(question => tally.ChoiceCard(question, options[question.FieldId]))],
+            [.. people.Rows.Select(person => tally.PersonRow(person, names.Respondent(person.Kind, person.RespondentId).Name))],
+            people.HasOthers ? tally.OtherPeopleRow(people.Rows) : null);
     }
 
     /// <summary>
@@ -226,6 +184,24 @@ internal sealed class FormDashboardBuilder(IFormRecordReader reader, FormRecordR
     private static FormDashboardRowKey OptionKey(FormDashboardOptionRow option) =>
         new(FieldId: option.FieldId, ChoiceId: option.ChoiceId, Bool: option.Bool);
 
+    // Las opciones de una pregunta por cantidad, la más reciente y su clave: hasta seis, o cinco y «Otras».
+    private static (IReadOnlyList<FormDashboardOptionRow> Rows, bool HasOthers) ShownOptions(
+        IReadOnlyList<FormDashboardOptionRow> options, Guid fieldId) =>
+        Shown([.. options.Where(option => option.FieldId == fieldId)
+            .OrderByDescending(option => option.Count).ThenByDescending(option => option.LastUtc)
+            .ThenBy(option => option.Bool).ThenBy(option => option.ChoiceId)]);
+
+    // Lo que se muestra de cada reparto: sus filas, las opciones que quedan fuera de «Otras» y las personas, con los números a sumar.
+    private static FormDashboardShownQuery ShownQuery(
+        Dictionary<Guid, (IReadOnlyList<FormDashboardOptionRow> Rows, bool HasOthers)> options,
+        (IReadOnlyList<FormDashboardRespondentRow> Rows, bool HasOthers) people, IReadOnlyList<Guid> numberIds) =>
+        new([.. options.Values.SelectMany(option => option.Rows).Select(OptionKey)],
+            options.Where(option => option.Value.HasOthers)
+                .ToDictionary(option => option.Key, option => (IReadOnlyList<Guid>)[.. option.Value.Rows
+                    .Select(row => row.ChoiceId).OfType<Guid>()]),
+            [.. people.Rows.Select(person => person.Key)],
+            numberIds);
+
     // Sí o no, como «true» o «false»; una opción propia, con la etiqueta de la versión más nueva que la tiene, y una de catálogo, con
     // la última etiqueta sellada.
     private static string OptionLabel(FormRecordSchemaQuestion question, FormDashboardOptionRow option,
@@ -269,4 +245,62 @@ internal sealed class FormDashboardBuilder(IFormRecordReader reader, FormRecordR
     private static DateOnly Max(DateOnly left, DateOnly right) => left > right ? left : right;
 
     private static DateOnly Min(DateOnly left, DateOnly right) => left < right ? left : right;
+
+    /// <summary>
+    /// Lo que leyó el tablero, por clave, para armar cada fila sin volver a leer: las sumas de cada fila y de cada base, el total de
+    /// cada número, cuántas contestaron cada pregunta y cuántas cuenta su «Otras», cada período y las etiquetas de las opciones.
+    /// </summary>
+    private sealed class DashboardTally(FormRecordSchema schema, FormDashboardSourceResponse source,
+        FormDashboardBreakdownResponse breakdown, IReadOnlyList<Guid> numberIds)
+    {
+        private readonly Dictionary<FormDashboardRowKey, IReadOnlyDictionary<Guid, decimal>> _sums =
+            SumsByKey(source.AnsweredSums.Concat(breakdown.Sums));
+        private readonly Dictionary<Guid, decimal> _totals = source.Numbers.ToDictionary(number => number.FieldId, number => number.Sum);
+        private readonly Dictionary<(Guid, Guid), string?> _labels =
+            breakdown.Labels.ToDictionary(label => (label.FieldId, label.ChoiceId), label => label.Label);
+        private readonly Dictionary<(Guid, Guid), string> _ownLabels = OwnLabels(schema);
+        private readonly Dictionary<Guid, int> _answered = source.Answered.ToDictionary(row => row.FieldId, row => row.Count);
+        private readonly Dictionary<Guid, int> _others = breakdown.Others.ToDictionary(row => row.FieldId, row => row.Count);
+        private readonly Dictionary<(Guid?, DateOnly), FormDashboardBucketRow> _buckets =
+            source.Buckets.ToDictionary(bucket => (bucket.FieldId, bucket.Start));
+        private readonly int _total = source.Counts.Total;
+
+        /// <summary>Cuántas respuestas llegaron en un período.</summary>
+        public int Count(DateOnly start) => _buckets.GetValueOrDefault((null, start))?.Count ?? 0;
+
+        /// <summary>El total de una pregunta de número en un período.</summary>
+        public decimal Total(Guid fieldId, DateOnly start) => _buckets.GetValueOrDefault((fieldId, start))?.Total ?? 0m;
+
+        /// <summary>Una tarjeta de elegir: su base son las respuestas que contestaron la pregunta, y la de cada suma, esas mismas.</summary>
+        public FormDashboardChoiceCardResponse ChoiceCard(FormRecordSchemaQuestion question,
+            (IReadOnlyList<FormDashboardOptionRow> Rows, bool HasOthers) shown)
+        {
+            var baseCount = _answered.GetValueOrDefault(question.FieldId);
+            var baseSums = SumsOf(new FormDashboardRowKey(FieldId: question.FieldId));
+            return new FormDashboardChoiceCardResponse(
+                question.FieldId,
+                question.Label,
+                question.Type,
+                question.CatalogId is { } catalogId ? schema.CatalogsById.GetValueOrDefault(catalogId)?.Name : null,
+                baseCount,
+                [.. shown.Rows.Select(row => Row(OptionLabel(question, row, _labels, _ownLabels), row.Count, baseCount, numberIds,
+                    SumsOf(OptionKey(row)), baseSums))],
+                shown.HasOthers
+                    ? Row(string.Empty, _others.GetValueOrDefault(question.FieldId), baseCount, numberIds,
+                        SumsOf(new FormDashboardRowKey(FieldId: question.FieldId, Others: true)), baseSums)
+                    : null);
+        }
+
+        /// <summary>Una persona de «Quién cargó», sobre el total de respuestas y de cada suma.</summary>
+        public FormDashboardBreakdownRowResponse PersonRow(FormDashboardRespondentRow person, string? name) =>
+            Row(name ?? string.Empty, person.Count, _total, numberIds, SumsOf(person.Key), _totals, person.Kind);
+
+        /// <summary>«Otras» de «Quién cargó»: lo que queda del total y de cada suma sin las personas que se muestran.</summary>
+        public FormDashboardBreakdownRowResponse OtherPeopleRow(IReadOnlyList<FormDashboardRespondentRow> shown) =>
+            Row(string.Empty, _total - shown.Sum(person => person.Count), _total, numberIds,
+                numberIds.ToDictionary(id => id, id => _totals.GetValueOrDefault(id)
+                    - shown.Sum(person => SumsOf(person.Key).GetValueOrDefault(id))), _totals);
+
+        private IReadOnlyDictionary<Guid, decimal> SumsOf(FormDashboardRowKey key) => _sums.GetValueOrDefault(key, Empty);
+    }
 }
