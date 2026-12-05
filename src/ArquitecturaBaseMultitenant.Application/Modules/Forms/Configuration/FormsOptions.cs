@@ -8,6 +8,7 @@ public sealed class FormsOptions
     public const string SectionName = "Forms";
     public FormCatalogFileOptions CatalogFiles { get; set; } = new();
     public FormMetaCallOptions MetaCalls { get; set; } = new();
+    public FormRecordExportOptions RecordExports { get; set; } = new();
     public bool PublicationWorkerEnabled { get; set; } = true;
     public TimeSpan PublicationWorkerInterval { get; set; } = TimeSpan.FromMilliseconds(200);
     public TimeSpan PublicationLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
@@ -19,6 +20,7 @@ public sealed class FormsOptions
         && files.BodyTimeout > TimeSpan.Zero && files.BodyTimeout <= FormWorkLease.MaxDuration
         && files.RequestTimeout >= files.BodyTimeout && files.RequestTimeout <= FormWorkLease.MaxDuration
         && options.MetaCalls is { PerOrganizationPerMinute: >= 1 and <= 10_000 }
+        && options.RecordExports is { Budget: var budget } && budget > TimeSpan.Zero && budget <= FormWorkLease.MaxDuration
         && options.PublicationWorkerInterval > TimeSpan.Zero
         && options.PublicationLeaseDuration > TimeSpan.Zero;
 }
@@ -30,6 +32,15 @@ public sealed class FormsOptions
 public sealed class FormMetaCallOptions
 {
     public int PerOrganizationPerMinute { get; set; } = 20;
+}
+
+/// <summary>
+/// Cuánto puede tardar en leer y escribir sus respuestas el Excel de un formulario (<c>Forms:RecordExports:Budget</c>, 30 s por
+/// defecto; E15, B8): pasado ese plazo, 503 <c>Forms.RecordExport.TimedOut</c> y suelta la barrera. No pasa la vida de la barrera.
+/// </summary>
+public sealed class FormRecordExportOptions
+{
+    public TimeSpan Budget { get; set; } = TimeSpan.FromSeconds(30);
 }
 
 /// <summary>

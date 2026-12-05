@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// Arma las filas de la planilla con el esquema fijo del pedido (E15, B4 y precisiones 5 y 6): el número visible, la versión, quién
 /// cargó y sus empresas con nombre (un pedido de cada uno por página: los nombres, con <see cref="FormRecordRespondentResolver"/>, B5)
 /// y los valores de las preguntas de la versión de cada respuesta. En <c>values</c>, una pregunta ausente no existía en esa versión y
-/// <c>null</c> es «Sin respuesta».
+/// <c>null</c> es «Sin respuesta». El Excel (B8) arma cada lote igual que una página.
 /// </summary>
 internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver respondents, IMemberDirectoryReader members)
 {
@@ -19,12 +19,21 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(page);
-        var rows = page.Page.Items;
-        if (rows.Count == 0) return page.Page.WithItems<FormRecordRowResponse>([]);
+        return page.Page.WithItems(await BuildManyAsync(schema, page.Page.Items, page.Values, ct));
+    }
+
+    /// <summary>Las filas de esas respuestas, en su orden, con un pedido de nombres y uno de empresas para todas.</summary>
+    public async Task<IReadOnlyList<FormRecordRowResponse>> BuildManyAsync(FormRecordSchema schema, IReadOnlyList<FormRecordPageRow> rows,
+        IEnumerable<FormRecordValueRow> values, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(values);
+        if (rows.Count == 0) return [];
 
         var people = await PeopleAsync(rows, null, ct);
-        var valuesByRecord = page.Values.ToLookup(value => value.RecordId);
-        return page.Page.Map(row => Row(schema, row, people, valuesByRecord[row.Id]));
+        var valuesByRecord = values.ToLookup(value => value.RecordId);
+        return [.. rows.Select(row => Row(schema, row, people, valuesByRecord[row.Id]))];
     }
 
     /// <summary>

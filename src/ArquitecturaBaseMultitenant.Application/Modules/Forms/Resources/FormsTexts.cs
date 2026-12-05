@@ -12,13 +12,16 @@ public static class FormsTexts
         ?? throw new InvalidOperationException($"Forms resource {key} is missing.");
 
     /// <summary>Texto en una cultura del catálogo, con su caída: los encabezados de la planilla en cada cultura habilitada.</summary>
-    public static string Get(string key, CultureProfile profile)
+    public static string Get(string key, CultureProfile profile) =>
+        Find(key, profile) ?? throw new InvalidOperationException($"Forms resource {key} is missing.");
+
+    /// <summary>Lo mismo, o <c>null</c> si la clave no existe: un valor que esta versión todavía no conoce, como un canal nuevo (E15).</summary>
+    public static string? Find(string key, CultureProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
         foreach (var language in profile.ResourceLanguages)
             if (ResourceManager.GetResourceSet(CultureInfo.GetCultureInfo(language), true, false)?.GetString(key) is { } value) return value;
-        return ResourceManager.GetString(key, CultureInfo.InvariantCulture)
-            ?? throw new InvalidOperationException($"Forms resource {key} is missing.");
+        return ResourceManager.GetString(key, CultureInfo.InvariantCulture);
     }
 }
 

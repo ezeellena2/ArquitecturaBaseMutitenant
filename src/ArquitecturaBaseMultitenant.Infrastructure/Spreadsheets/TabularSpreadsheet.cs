@@ -9,14 +9,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Spreadsheets;
 internal sealed record TabularHeader(string Text, string? Note = null);
 
 /// <summary>
-/// Celda de una planilla tabular: texto, número o fecha. Al escribir, <see cref="Format"/> indica el formato de número de Excel;
-/// al leer en modo tipado, un número o una fecha conservan su valor sin depender de la cultura.
+/// Celda de una planilla tabular: texto, número, fecha, fecha y hora o sí/no. Al escribir, <see cref="Format"/> indica el formato de
+/// número de Excel; al leer en modo tipado, un número o una fecha conservan su valor sin depender de la cultura. La fecha y hora y el
+/// sí/no solo se escriben (el Excel de las respuestas, E15): al leer, quedan como antes.
 /// </summary>
-internal sealed record TabularCell(string? Text, decimal? Number = null, DateOnly? Date = null, string? Format = null)
+internal sealed record TabularCell(string? Text, decimal? Number = null, DateOnly? Date = null, string? Format = null,
+    DateTime? Timestamp = null, bool? Boolean = null)
 {
     public static TabularCell Blank { get; } = new((string?)null);
 
-    public bool IsBlank => Number is null && Date is null && string.IsNullOrWhiteSpace(Text);
+    public bool IsBlank => Number is null && Date is null && Timestamp is null && Boolean is null && string.IsNullOrWhiteSpace(Text);
 
     public override string ToString() => nameof(TabularCell);
 }
@@ -190,6 +192,15 @@ internal static class TabularSpreadsheet
         {
             cell.SetValue(date.ToDateTime(TimeOnly.MinValue));
             cell.Style.NumberFormat.Format = value.Format ?? "yyyy-mm-dd";
+        }
+        else if (value.Timestamp is { } timestamp)
+        {
+            cell.SetValue(timestamp);
+            cell.Style.NumberFormat.Format = value.Format ?? "yyyy-mm-dd hh:mm";
+        }
+        else if (value.Boolean is { } boolean)
+        {
+            cell.SetValue(boolean);
         }
         else if (value.Text is not null)
         {
