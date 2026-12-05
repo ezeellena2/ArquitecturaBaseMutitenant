@@ -314,6 +314,13 @@ public sealed class FormRecordIsolationTests(ApiFactory factory)
         Assert.Equal(FormRecordErrors.OptionWithdrawnCode, withdrawnAttempt.Error.Code);
         Assert.Equal("Insumos aplicados", withdrawnAttempt.Error.Metadata?["fieldLabel"]);
 
+        await using (var afterRejectedScope = factory.Services.CreateAsyncScope())
+        {
+            using var _r = afterRejectedScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var rejectedDb = afterRejectedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Equal(0, await rejectedDb.Set<FormRecordCatalogField>().AsNoTracking().CountAsync(f => f.DefinitionId == formId, Ct));
+        }
+
         // 2) Captura válida con una opción y luego con dos opciones activas -> la primera recibe número #1 (confirmando que el rechazo anterior
         // no consumió número) y QueryCounter demuestra lectura en lote sin N+1 de opciones fuente («De un catálogo»).
         var queryCounter = new QueryCounter();
@@ -430,6 +437,30 @@ public sealed class FormRecordIsolationTests(ApiFactory factory)
         var sealedFields1 = FormSealedChoiceField.ListFromJson(savedRows[1].ChoiceFields);
         Assert.Equal("Herbicida original", sealedFields1.Single(f => f.Name == "Rubro").Value.GetString());
         Assert.Equal("2 L/ha", sealedFields1.Single(f => f.Name == "Dosis").Value.GetString());
+
+        // E15 · B3 (F15): dos capturas consecutivas (con una y dos opciones) dejan exactamente los dos campos sellados sin duplicar.
+        var registeredCatalogFields = await db.Set<FormRecordCatalogField>().AsNoTracking()
+            .Where(f => f.DefinitionId == formId && f.FieldId == insumosQuestionId)
+            .OrderBy(f => f.Position)
+            .ToListAsync(Ct);
+        Assert.Collection(
+            registeredCatalogFields,
+            f =>
+            {
+                Assert.Equal(rubroFieldId, f.CatalogFieldId);
+                Assert.Equal("rubro", f.Key);
+                Assert.Equal("Rubro", f.Name);
+                Assert.Equal(FormCatalogFieldType.Catalog, f.Type);
+                Assert.Equal(0, f.Position);
+            },
+            f =>
+            {
+                Assert.Equal(dosisFieldId, f.CatalogFieldId);
+                Assert.Equal("dosis", f.Key);
+                Assert.Equal("Dosis", f.Name);
+                Assert.Equal(FormCatalogFieldType.Text, f.Type);
+                Assert.Equal(1, f.Position);
+            });
     }
 
     [Fact]

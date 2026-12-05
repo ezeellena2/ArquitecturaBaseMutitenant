@@ -74,6 +74,38 @@ internal sealed class FormRecordRepository(ApplicationDbContext context, ITenant
         context.Set<FormRecordValue>().AddRange(values);
     }
 
+    public async Task AddCatalogFieldsAsync(IReadOnlyCollection<FormRecordCatalogField> fields, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        var tenantId = RequireTenant();
+        if (fields.Count == 0) return;
+
+        var ordered = fields
+            .OrderBy(f => f.DefinitionId)
+            .ThenBy(f => f.FieldId)
+            .ThenBy(f => f.CatalogFieldId)
+            .ToArray();
+
+        var definitionIds = ordered.Select(f => f.DefinitionId).ToArray();
+        var fieldIds = ordered.Select(f => f.FieldId).ToArray();
+        var catalogFieldIds = ordered.Select(f => f.CatalogFieldId).ToArray();
+        var keys = ordered.Select(f => f.Key).ToArray();
+        var names = ordered.Select(f => f.Name).ToArray();
+        var types = ordered.Select(f => f.Type.ToString()).ToArray();
+        var positions = ordered.Select(f => f.Position).ToArray();
+
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO tenant."FormRecordCatalogFields" ("TenantId", "DefinitionId", "FieldId", "CatalogFieldId", "Key", "Name", "Type", "Position")
+            SELECT {tenantId}, u."DefinitionId", u."FieldId", u."CatalogFieldId", u."Key", u."Name", u."Type", u."Position"
+            FROM unnest({definitionIds}::uuid[], {fieldIds}::uuid[], {catalogFieldIds}::uuid[], {keys}::text[], {names}::text[], {types}::text[], {positions}::integer[])
+              AS u("DefinitionId", "FieldId", "CatalogFieldId", "Key", "Name", "Type", "Position")
+            ON CONFLICT ("TenantId", "DefinitionId", "FieldId", "CatalogFieldId")
+            DO UPDATE SET "Name" = EXCLUDED."Name", "Position" = EXCLUDED."Position"
+            WHERE tenant."FormRecordCatalogFields"."Name" IS DISTINCT FROM EXCLUDED."Name"
+               OR tenant."FormRecordCatalogFields"."Position" IS DISTINCT FROM EXCLUDED."Position"
+            """, ct);
+    }
+
     private Guid RequireTenant()
     {
         context.RequireTransaction();

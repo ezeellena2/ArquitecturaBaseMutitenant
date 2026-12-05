@@ -129,9 +129,25 @@ internal sealed class FormRecordWriter(
                 submittedAtUtc,
                 nowUtc);
 
-        var entities = prepared.Value.Select(factory => factory(record.Id)).ToArray();
+        var entities = prepared.Value.ValueFactories.Select(factory => factory(record.Id)).ToArray();
         records.Add(record);
         records.AddValues(entities);
+        if (prepared.Value.SealedCatalogFields.Count > 0)
+        {
+            var catalogFieldRows = prepared.Value.SealedCatalogFields
+                .OrderBy(entry => entry.Key.FieldId)
+                .ThenBy(entry => entry.Key.CatalogFieldId)
+                .Select(entry => FormRecordCatalogField.Create(
+                    definition.Id,
+                    entry.Key.FieldId,
+                    entry.Value.Id,
+                    entry.Value.Key,
+                    entry.Value.Name,
+                    entry.Value.Type,
+                    entry.Value.Position))
+                .ToArray();
+            await records.AddCatalogFieldsAsync(catalogFieldRows, ct);
+        }
 
         return new FormStoredRecordSnapshotRow(
             record.Id,
@@ -399,28 +415,30 @@ internal sealed class FormRecordWriter(
         return new LockedCatalogContext(loadedCatalogs, loadedItems, sourceOptionTexts);
     }
 
-    private static Result<List<Func<Guid, FormRecordValue>>> PrepareValues(
+    private static Result<PreparedCapture> PrepareValues(
         IReadOnlyList<FormDraftQuestion> questions,
         Dictionary<Guid, StructuredCapturedValue> byFieldId,
         LockedCatalogContext catalogContext)
     {
         var factories = new List<Func<Guid, FormRecordValue>>(questions.Count);
+        var sealedCatalogFields = new Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField>();
 
         foreach (var question in questions)
         {
             byFieldId.TryGetValue(question.FieldId, out var captured);
-            var step = PrepareQuestionValues(question, captured, catalogContext, factories);
+            var step = PrepareQuestionValues(question, captured, catalogContext, factories, sealedCatalogFields);
             if (step.IsFailure) return step.Error;
         }
 
-        return factories;
+        return new PreparedCapture(factories, sealedCatalogFields);
     }
 
     private static Result PrepareQuestionValues(
         FormDraftQuestion question,
         StructuredCapturedValue? captured,
         LockedCatalogContext catalogContext,
-        List<Func<Guid, FormRecordValue>> factories)
+        List<Func<Guid, FormRecordValue>> factories,
+        Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> sealedCatalogFields)
     {
         return question.Type switch
         {
@@ -428,7 +446,8 @@ internal sealed class FormRecordWriter(
             FormQuestionType.Number => PrepareNumberValue(question, captured, factories),
             FormQuestionType.Date => PrepareDateValue(question, captured, factories),
             FormQuestionType.YesNo => PrepareYesNoValue(question, captured, factories),
-            FormQuestionType.Choice or FormQuestionType.MultiChoice => PrepareChoiceValues(question, captured, catalogContext, factories),
+            FormQuestionType.Choice or FormQuestionType.MultiChoice =>
+                PrepareChoiceValues(question, captured, catalogContext, factories, sealedCatalogFields),
             _ => FormRecordErrors.InvalidResponse,
         };
     }
@@ -535,7 +554,8 @@ internal sealed class FormRecordWriter(
         FormDraftQuestion question,
         StructuredCapturedValue? captured,
         LockedCatalogContext catalogContext,
-        List<Func<Guid, FormRecordValue>> factories)
+        List<Func<Guid, FormRecordValue>> factories,
+        Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> sealedCatalogFields)
     {
         if (captured is not null && (captured.Text is not null || captured.Number is not null || captured.Date is not null || captured.Bool is not null))
             return FormRecordErrors.InvalidResponse;
@@ -608,7 +628,12 @@ internal sealed class FormRecordWriter(
                     return FormRecordErrors.OptionWithdrawn(question.Label);
                 }
 
-                sealedChoiceFieldsJson = SealItemFields(catalog, item, catalogContext.SourceOptionTexts);
+                sealedChoiceFieldsJson = SealItemFields(
+                    catalog,
+                    item,
+                    catalogContext.SourceOptionTexts,
+                    question.FieldId,
+                    sealedCatalogFields);
             }
 
             if (string.IsNullOrWhiteSpace(chosen.Label))
@@ -641,7 +666,9 @@ internal sealed class FormRecordWriter(
     private static string? SealItemFields(
         FormCatalog catalog,
         FormCatalogItem item,
-        IReadOnlyDictionary<(Guid SourceCatalogId, Guid OptionId), string> sourceOptionTexts)
+        IReadOnlyDictionary<(Guid SourceCatalogId, Guid OptionId), string> sourceOptionTexts,
+        Guid questionFieldId,
+        Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> sealedCatalogFields)
     {
         var activeFields = catalog.ReadFields().Where(f => f.IsActive).OrderBy(f => f.Position).ToArray();
         if (activeFields.Length == 0) return null;
@@ -673,10 +700,15 @@ internal sealed class FormRecordWriter(
             }
 
             sealedList.Add(new FormSealedChoiceField(field.Id, field.Key, field.Name, field.Type, sealedValue));
+            sealedCatalogFields[(questionFieldId, field.Id)] = field;
         }
 
         return sealedList.Count == 0 ? null : FormSealedChoiceField.ToJson(sealedList);
     }
+
+    private sealed record PreparedCapture(
+        List<Func<Guid, FormRecordValue>> ValueFactories,
+        Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> SealedCatalogFields);
 
     private sealed record LockedCatalogContext(
         IReadOnlyDictionary<Guid, FormCatalog> Catalogs,

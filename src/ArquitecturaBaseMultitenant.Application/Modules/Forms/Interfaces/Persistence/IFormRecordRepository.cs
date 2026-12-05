@@ -18,4 +18,6 @@ public interface IFormRecordRepository
     void Add(FormRecord record);
 
     void AddValues(IReadOnlyCollection<FormRecordValue> values);
+
+    Task AddCatalogFieldsAsync(IReadOnlyCollection<FormRecordCatalogField> fields, CancellationToken ct);
 }

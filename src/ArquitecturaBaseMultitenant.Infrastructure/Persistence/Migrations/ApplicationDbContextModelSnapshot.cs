@@ -2466,6 +2466,31 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDashboardSettings", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId", "UserId", "DefinitionId");
+
+                    b.HasIndex("TenantId", "DefinitionId");
+
+                    b.ToTable("FormDashboardSettings", "tenant");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2733,6 +2758,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TenantId", "Id");
 
+                    b.HasIndex("RespondentCompanyIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("RespondentCompanyIds"), "gin");
+
                     b.HasIndex("TenantId", "RespondentUserId")
                         .HasFilter("\"RespondentUserId\" IS NOT NULL");
 
@@ -2744,12 +2773,55 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_FormRecords_TenantId_DefinitionId_Number");
 
+                    b.HasIndex("TenantId", "DefinitionId", "RespondentContactId");
+
+                    b.HasIndex("TenantId", "DefinitionId", "RespondentUserId");
+
                     b.HasIndex("TenantId", "DefinitionId", "VersionId");
+
+                    b.HasIndex("TenantId", "DefinitionId", "SubmittedAtUtc", "Id");
 
                     b.ToTable("FormRecords", "tenant", t =>
                         {
                             t.HasCheckConstraint("CK_FormRecords_Respondent", "(\"RespondentKind\" = 'Member' AND \"RespondentContactId\" IS NULL) OR (\"RespondentKind\" = 'Contact' AND \"RespondentUserId\" IS NULL AND \"RespondentContactId\" IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormRecordCatalogField", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FieldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CatalogFieldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("TenantId", "DefinitionId", "FieldId", "CatalogFieldId");
+
+                    b.ToTable("FormRecordCatalogFields", "tenant");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormRecordValue", b =>
@@ -2813,6 +2885,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "RecordId", "FieldId", "Position");
 
                     b.HasIndex("TenantId", "CatalogId", "ChoiceId");
+
+                    b.HasIndex("TenantId", "FieldId", "ChoiceId");
+
+                    b.HasIndex("TenantId", "FieldId", "DateValue");
+
+                    b.HasIndex("TenantId", "FieldId", "NumberValue");
 
                     b.ToTable("FormRecordValues", "tenant", t =>
                         {
@@ -2894,12 +2972,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<string>("Lane")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasDefaultValue("Catalogs");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("TenantId", "Id");
 
-                    b.HasIndex("TenantId", "UserId")
+                    b.HasIndex("TenantId", "UserId", "Lane")
                         .IsUnique();
 
                     b.ToTable("FormWorkLeases", "tenant");
@@ -9311,6 +9396,21 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDashboardSettings", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefinitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition", b =>
                 {
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
@@ -9382,6 +9482,21 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId", "DefinitionId", "VersionId")
                         .HasPrincipalKey("TenantId", "DefinitionId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormRecordCatalogField", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DefinitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

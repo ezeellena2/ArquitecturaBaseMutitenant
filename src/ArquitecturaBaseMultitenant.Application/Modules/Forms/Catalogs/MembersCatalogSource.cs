@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 
@@ -53,9 +54,9 @@ public static class ContactsCatalogSource
 /// <summary>Los operadores de las condiciones de una fuente (C5), tal como viajan en los filtros.</summary>
 public static class FormCatalogOperators
 {
-    public const string Contains = "contains";
-    public const string EqualTo = "equals";
-    public const string HasAny = "hasAny";
-    public const string HasNone = "hasNone";
-    public const string Is = "is";
+    public const string Contains = FormConditionOperators.Contains;
+    public const string EqualTo = FormConditionOperators.EqualTo;
+    public const string HasAny = FormConditionOperators.HasAny;
+    public const string HasNone = FormConditionOperators.HasNone;
+    public const string Is = FormConditionOperators.Is;
 }

@@ -29,6 +29,7 @@ public static class FormsModule
         services.AddScoped<IFormRecordRepository, FormRecordRepository>();
         services.AddScoped<IFormsAccountDeletionCleanupRepository, FormsAccountDeletionCleanupRepository>();
         services.AddScoped<IFormReader, FormReader>();
+        services.AddScoped<IFormRecordReader, FormRecordReader>();
         services.AddHostedService<FormPublicationWorker>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.
