@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -311,7 +312,7 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
             from session in context.Set<WhatsAppFlowSession>().AsNoTracking()
                 .Where(session => session.TenantId == tenantId && session.Id == message.FlowSessionId)
                 .DefaultIfEmpty()
-            select new FormMessageDetail(
+            select new WhatsAppFormMessageRow(
                 message.Id,
                 message.Direction,
                 message.FlowSessionId,
@@ -336,7 +337,7 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         return
         [
             .. items.Select(item => details.TryGetValue(item.Id, out var detail)
-                ? item with { Form = BuildInitialForm(detail, nowUtc) }
+                ? item with { Form = WhatsAppFormMessageStateBuilder.Build(detail, nowUtc) }
                 : item),
         ];
     }
@@ -380,91 +381,6 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
             ReviewedByName = row.ReviewedByName,
             ReviewedAtUtc = row.ReviewedAtUtc,
             SentFromPhone = row.SentFromPhone,
-        };
-    }
-
-    private static WhatsAppChatMessageFormResponse BuildInitialForm(FormMessageDetail row, DateTime nowUtc)
-    {
-        if (row.Direction == WhatsAppMessageDirection.Outbound)
-        {
-            var outboundState = row.SessionState == WhatsAppFlowSessionState.Completed
-                ? WhatsAppMessageFormState.Answered
-                : row.SessionState == WhatsAppFlowSessionState.Expired
-                    || (row.SessionState == WhatsAppFlowSessionState.Pending
-                        && row.SessionResponseMessageId is null
-                        && row.SessionExpiresAtUtc is { } expiresAtUtc
-                        && expiresAtUtc <= nowUtc)
-                    ? WhatsAppMessageFormState.Unanswered
-                    : WhatsAppMessageFormState.Waiting;
-
-            return new WhatsAppChatMessageFormResponse(
-                SessionId: row.FlowSessionId,
-                FormName: row.SessionFormName,
-                VersionNumber: row.SessionVersionNumber,
-                State: outboundState,
-                ErrorCode: null,
-                ErrorFieldLabel: null,
-                DisplayNumber: null,
-                Values: null,
-                CanReadValues: false);
-        }
-
-        if (row.FlowSessionId is null || row.SessionState is null)
-        {
-            return new WhatsAppChatMessageFormResponse(
-                SessionId: null,
-                FormName: null,
-                VersionNumber: null,
-                State: WhatsAppMessageFormState.Unrecognized,
-                ErrorCode: null,
-                ErrorFieldLabel: null,
-                DisplayNumber: null,
-                Values: null,
-                CanReadValues: false);
-        }
-
-        return row.SessionState.Value switch
-        {
-            WhatsAppFlowSessionState.Pending => new WhatsAppChatMessageFormResponse(
-                row.FlowSessionId,
-                row.SessionFormName,
-                row.SessionVersionNumber,
-                WhatsAppMessageFormState.Saving,
-                ErrorCode: null,
-                ErrorFieldLabel: null,
-                DisplayNumber: null,
-                Values: null,
-                CanReadValues: false),
-            WhatsAppFlowSessionState.Expired => new WhatsAppChatMessageFormResponse(
-                row.FlowSessionId,
-                row.SessionFormName,
-                row.SessionVersionNumber,
-                WhatsAppMessageFormState.Late,
-                ErrorCode: row.SessionErrorCode ?? WhatsAppErrors.FlowSessionExpiredCode,
-                ErrorFieldLabel: null,
-                DisplayNumber: null,
-                Values: null,
-                CanReadValues: false),
-            WhatsAppFlowSessionState.Rejected => new WhatsAppChatMessageFormResponse(
-                row.FlowSessionId,
-                row.SessionFormName,
-                row.SessionVersionNumber,
-                WhatsAppMessageFormState.Rejected,
-                ErrorCode: row.SessionErrorCode,
-                ErrorFieldLabel: row.SessionErrorFieldLabel,
-                DisplayNumber: null,
-                Values: null,
-                CanReadValues: false),
-            _ => new WhatsAppChatMessageFormResponse(
-                row.FlowSessionId,
-                row.SessionFormName,
-                row.SessionVersionNumber,
-                WhatsAppMessageFormState.Saved,
-                ErrorCode: row.OutboundFormTextCleared ? WhatsAppErrors.MessageUnavailableCode : null,
-                ErrorFieldLabel: null,
-                DisplayNumber: row.SessionRecordNumber,
-                Values: null,
-                CanReadValues: false),
         };
     }
 
@@ -528,20 +444,6 @@ internal sealed class WhatsAppConversationReader(ApplicationDbContext context, I
         Guid? FlowSessionId,
         string? SessionFormName,
         WhatsAppFlowSessionState? SessionState);
-
-    private sealed record FormMessageDetail(
-        Guid MessageId,
-        WhatsAppMessageDirection Direction,
-        Guid? FlowSessionId,
-        string? SessionFormName,
-        int? SessionVersionNumber,
-        WhatsAppFlowSessionState? SessionState,
-        DateTime? SessionExpiresAtUtc,
-        string? SessionRecordNumber,
-        string? SessionErrorCode,
-        string? SessionErrorFieldLabel,
-        Guid? SessionResponseMessageId,
-        bool OutboundFormTextCleared);
 
     private sealed class MessageProjection
     {

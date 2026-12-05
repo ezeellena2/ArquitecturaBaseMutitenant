@@ -1,6 +1,6 @@
 # E14 · Formularios: archivos, tests y Meta (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E14](14-formularios.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · se cerró el 2026-12-04, con el código listo, con la [spec de la E14](14-formularios.md), de la que es parte; ella dice cómo se cerró y qué falta verificar.
 
 ## 8. Archivos
 
@@ -79,3 +79,19 @@ Es lo único que se toma de ArquitecturaBase: lo que dice Meta y lo que ya se pa
 | Valores | Texto: hasta el largo y sin NUL. Número: con el separador decimal del idioma de la sesión, o el otro si no hay duda; lo ambiguo («1.500» en español) da `WhatsApp.Flow.NumberAmbiguous` (207), con su test en es y en para «1.500», «1,5», «1.5» y «1500»; sin exponente ni separador de miles, sin redondear: la ayuda lo dice, y «1.500,5» lo frena el patrón en el teléfono, con el mensaje de Meta (O42); se recortan los ceros a la derecha. Fecha: `yyyy-MM-dd`. Sí/no: solo `true` o `false`. Opción: un `ChoiceId` de la versión sellada. Elegir varias: ids distintos de la versión, en el orden recibido. Vacío: si es obligatoria, error; si no, ausente. |
 | Lecciones | <ol><li>commitear `InFlight` antes de cada POST, y ante una duda verificar, no repetir;</li><li>un Create sin id confirmado nunca se adopta por nombre;</li><li>usar la hora firmada de Meta para vencer, y aislar los errores mensaje por mensaje;</li><li>el token no forma parte de la identidad de la cuenta (WABA + número): rotarlo no rompe nada;</li><li>no hashear arreglos sin orden fijo;</li><li>en el teléfono hay que probar: ausente contra `false`, el largo máximo de texto y la sesión de una versión anterior. Entran en la prueba con Meta;</li><li>un `%` suelto en una opción («2 4 D 100%») rompía la vista oficial: en `flow_action_payload` cada `%` va como `\u0025`.</li></ol> |
 | No se toma | El número y la WABA globales; los permisos planos (`formtemplates.*`); el contacto atado 1:1 a un usuario con `LinkRevision`; el bloqueo global `forms:definitions` y el prefijo global; un Flow por idioma; los modos Manual, Bot y Asistente en esta etapa (la E23 los suma, 52); la pausa de 6 s por destinatario en Redis; los recibos de borrador de 30 días; los perfiles anteriores a r9. |
+
+## Lo que sumó la programación
+
+Nombres que llegaron al programar la etapa y que la spec no tenía; cambian el contrato o el esquema, no lo que una persona ve.
+
+| Qué | Para qué |
+| --- | --- |
+| `GET /api/organization/whatsapp/customers/conversations/{id}/forms` y `POST /api/organization/whatsapp/customers/conversations/{id}/forms` (y sus pares en `internal`) | «Mandar formulario» desde el chat: la lista de lo que se puede mandar a esa persona y el envío (K1, B8). |
+| `Forms.Draft.TooManyOptions` | Una pregunta de opciones fijas con más de 50 (20 en elegir varias). |
+| `WhatsApp.Settings.FlowSessionHoursOutOfRange` | El tiempo para contestar, fuera de 1 al máximo de la plataforma (270). |
+| `WhatsApp.Flow.TooManyComponents`, `WhatsApp.Flow.ResponseTooLarge` y `WhatsApp.Flow.UnsupportedConfiguration` | Lo que «Comprobar» no deja publicar porque el Flow no lo admite; el último, también una respuesta de un perfil que esta versión no entiende, pasado el día (§6.7). |
+| `WhatsApp.Flow.ValidationFailed` | Meta no aceptó el Flow al publicarlo. |
+| `WhatsApp.Chat.FormUnavailable` | El formulario ya no se puede mandar a ese chat: Formularios apagado, otra versión activa o una que no es para esa persona. |
+| `WhatsApp.Message.Unavailable` | La tarjeta de una respuesta guardada cuyo mensaje ya venció por retención (B10). |
+| `WhatsAppChatMessages.FlowSessionId` y `WhatsAppFlowSessions.Inbox` | Atan el mensaje del chat a su sesión y la sesión a la bandeja desde la que se mandó (B8). |
+| `WhatsAppChats.LastFormMessageId` y `WhatsAppConversationLinks.LastFormName` | La tarjeta del último formulario en la bandeja y en «Mensajes» de la persona (B10). |

@@ -425,6 +425,13 @@ internal sealed class WhatsAppFlowClient(
                     return new GraphCallResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, null, [], WhatsAppErrors.FlowAccountUnavailableCode);
                 }
 
+                // Un límite o una pausa de Meta en una lectura no dice nada del Flow: se vuelve a consultar, igual que un 429. En un
+                // POST, Meta no lo procesó y queda el rechazo, que se puede volver a publicar sin duda.
+                if (method == HttpMethod.Get && WhatsAppSendFailures.IsTemporaryMetaError(error.Code))
+                {
+                    return new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
+                }
+
                 return new GraphCallResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, null, [], WhatsAppErrors.FlowProviderRejectedCode);
             }
         }

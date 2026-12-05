@@ -49,6 +49,16 @@ public static class WhatsAppSendFailures
     };
 
     /// <summary>
+    /// Si un código de Meta es pasajero y se vuelve a intentar: los de límite («Throttling errors» de la Cloud API: 4, 80007, 130429,
+    /// 131048 y 131056) y el mantenimiento temporal de la cuenta (131057); de un 5xx, además, los que Meta pide reintentar (131000,
+    /// 131016, 2 y 133004). Lo comparten el envío de mensajes y la publicación de Flows, así el proveedor se clasifica igual en todo
+    /// el módulo.
+    /// </summary>
+    public static bool IsTemporaryMetaError(int? code, bool serverError = false) =>
+        code is 4 or 80007 or 130429 or 131048 or 131056 or 131057
+        || (serverError && code is 131000 or 131016 or 2 or 133004);
+
+    /// <summary>
     /// Motivo de un <c>status: failed</c> que llega por webhook (sin estado HTTP), siempre después de que Meta aceptó el envío.
     /// Los códigos temporales, que al enviar se reintentan y terminan en <see cref="Unavailable"/>, acá son
     /// <see cref="FailedAfterAccepted"/> (KAN-15).

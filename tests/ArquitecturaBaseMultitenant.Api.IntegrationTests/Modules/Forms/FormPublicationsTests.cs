@@ -4,15 +4,19 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -160,16 +164,16 @@ public sealed class FormPublicationsTests(ApiFactory factory)
 
         clock.Advance(TimeSpan.FromSeconds(10));
         await RunWorkerIterationAsync(host.Services);
-        Assert.Empty(channel.GetCalls);
+        Assert.DoesNotContain(pub2Id, channel.GetCalls);
 
         clock.Advance(TimeSpan.FromSeconds(5));
         await RunWorkerIterationAsync(host.Services);
-        Assert.Single(channel.GetCalls);
+        Assert.Equal(1, channel.GetCalls.Count(id => id == pub2Id));
         Assert.Equal(1, channel.PublishCalls.Count(id => id == pub2Id));
 
         clock.Advance(TimeSpan.FromSeconds(29));
         await RunWorkerIterationAsync(host.Services);
-        Assert.Single(channel.GetCalls);
+        Assert.Equal(1, channel.GetCalls.Count(id => id == pub2Id));
 
         // A los 30 s la verificación devuelve RequiresReview -> NeedsReview.
         channel.NextGet = _ => new StructuredPublicationResult(
@@ -180,7 +184,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             Issues: []);
         clock.Advance(TimeSpan.FromSeconds(1));
         await RunWorkerIterationAsync(host.Services);
-        Assert.Equal(2, channel.GetCalls.Count);
+        Assert.Equal(2, channel.GetCalls.Count(id => id == pub2Id));
 
         var pub2Review = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{pub2Id}", Ct);
         Assert.Equal("NeedsReview", pub2Review.GetProperty("state").GetString());
@@ -298,11 +302,13 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         clock.Advance(TimeSpan.FromSeconds(15));
         await RunWorkerIterationAsync(host.Services);
 
-        // Ahora el worker arranca otra consulta y queda esperando respuesta del canal mientras la persona descarta.
+        // Ahora el worker arranca otra consulta y queda esperando respuesta del canal mientras la persona descarta. Se traba solo la de
+        // esta publicación: el worker también toma las de otras clases que corren a la vez sobre la misma base, y esas siguen solas.
         var getEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseGet = new TaskCompletionSource<StructuredPublicationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        channel.NextGetAsync = async _ =>
+        channel.NextGetAsync = async id =>
         {
+            if (id != pubId) return channel.NextGet(id);
             getEntered.TrySetResult();
             return await releaseGet.Task;
         };
@@ -708,6 +714,254 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Two_actors_at_once_create_one_publication_claim_it_once_keep_the_lease_and_resolve_it_once()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(6);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Dos actores a la vez");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Control de stock");
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+
+        // 1. Dos personas tocan «Publicar» a la vez: sale una sola publicación y la otra recibe 409 InProgress con su id.
+        var created = await Task.WhenAll(PostPublicationAsync(http, formId, hash), PostPublicationAsync(http, formId, hash));
+        Guid publicationId;
+        try
+        {
+            var accepted = Assert.Single(created, response => response.StatusCode == HttpStatusCode.Accepted);
+            var rejected = Assert.Single(created, response => response.StatusCode == HttpStatusCode.Conflict);
+            publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+            var problem = await ReadJsonAsync(rejected);
+            Assert.Equal(FormPublicationErrors.InProgressCode, problem.GetProperty("code").GetString());
+            Assert.Equal(publicationId, problem.GetProperty("publicationId").GetGuid());
+        }
+        finally
+        {
+            foreach (var response in created) response.Dispose();
+        }
+
+        // 2. Dos copias del worker la toman a la vez: una sola la reclama y llama una vez al canal, que tarda (Meta lento). Se traba
+        // solo esta publicación: si otra clase deja una lista, la copia que la toma sigue y no espera a release hasta vencer.
+        var inChannel = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<StructuredPublicationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        channel.NextPublishAsync = request =>
+        {
+            if (request.PublicationId != publicationId) return Task.FromResult(channel.NextPublish(request));
+            inChannel.TrySetResult();
+            return release.Task;
+        };
+        var copies = new[] { RunWorkerIterationAsync(host.Services), RunWorkerIterationAsync(host.Services) };
+        await inChannel.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var idle = await Task.WhenAny(copies).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        await idle;
+        var busy = copies.Single(copy => copy != idle);
+        // Solo las llamadas de esta publicación: el worker también toma las de otras clases que corren a la vez sobre la misma base.
+        Assert.Equal(1, channel.PublishCalls.Count(id => id == publicationId));
+
+        // 3. Mientras el canal sigue trabajando, el lease se renueva: pasado el plazo original, otra copia no la retoma.
+        var firstLease = await LeaseExpiresAtAsync(tenantId, publicationId);
+        var lease = firstLease;
+        var step = TimeSpan.FromSeconds(5);
+        while (clock.GetUtcNow().UtcDateTime <= firstLease.AddSeconds(30))
+        {
+            lease = await LeaseExpiresAtAsync(tenantId, publicationId);
+            for (var wait = 0; lease <= clock.GetUtcNow().UtcDateTime.Add(step) && wait < 100; wait++)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, Ct);
+                lease = await LeaseExpiresAtAsync(tenantId, publicationId);
+            }
+
+            Assert.True(lease > clock.GetUtcNow().UtcDateTime.Add(step), "The lease lapsed while the channel was still working.");
+            clock.Advance(step);
+        }
+
+        Assert.True(lease > firstLease);
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal(1, channel.PublishCalls.Count(id => id == publicationId));
+        Assert.DoesNotContain(publicationId, channel.GetCalls);
+
+        release.SetResult(new StructuredPublicationResult(StructuredPublicationState.Published, false, "Control de stock · v1 · 00000000", null, []));
+        await busy.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        var published = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Published", published.GetProperty("state").GetString());
+
+        // 4. Dos personas resuelven a la vez «Salió» y «No salió»: una sola decisión gana, la versión activa la acompaña y la que
+        // pierde no llega al canal. Mientras el canal aplica «Salió» (en su propia transacción, antes que Formularios), «No salió»
+        // responde 409 sin tocar los bindings: si no, el canal quedaría publicado con la publicación cerrada como fallida.
+        channel.NextPublishAsync = null;
+        channel.AccountWithoutFlow = true;
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Uncertain, RequiresReview: true, "Control de stock · v2 · 00000000", "WhatsApp.Flow.Uncertain", []);
+        Guid reviewId;
+        using (var accepted = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            reviewId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        var inResolve = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resolveRelease = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
+        channel.NextResolveAsync = (id, _) =>
+        {
+            if (id != reviewId || !inResolve.TrySetResult()) return Task.FromResult(Result.Success());
+            return resolveRelease.Task;
+        };
+        var salio = http.PostAsJsonAsync($"{Root}/{formId}/publications/{reviewId}/resolution", new { outcome = "Published" }, Ct);
+        try
+        {
+            await inResolve.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            using var noSalio = await http.PostAsJsonAsync($"{Root}/{formId}/publications/{reviewId}/resolution",
+                new { outcome = "NotPublished" }, Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal(HttpStatusCode.Conflict, noSalio.StatusCode);
+            Assert.Equal(FormPublicationErrors.NotResolvableCode, (await ReadJsonAsync(noSalio)).GetProperty("code").GetString());
+        }
+        finally
+        {
+            resolveRelease.TrySetResult(Result.Success());
+        }
+
+        using (var won = await salio.WaitAsync(TimeSpan.FromSeconds(30), Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, won.StatusCode);
+            Assert.Equal("Published", (await ReadJsonAsync(won)).GetProperty("state").GetString());
+        }
+
+        Assert.Equal([(reviewId, true)], channel.ResolveCalls.Where(call => call.PublicationId == reviewId));
+        var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(2, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+        var stored = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{reviewId}", Ct);
+        Assert.Equal("Published", stored.GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public async Task A_copy_that_lost_the_lease_cannot_overwrite_the_outcome_of_the_copy_that_reclaimed_it()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(8);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Lease perdido");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Recepción de mercadería");
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        Guid publicationId;
+        using (var accepted = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        }
+
+        // 1. La primera copia la reclama y, mientras Meta responde, su lease vence sin que lo note: la segunda copia la retoma.
+        var actor = await PublicationActorAsync(tenantId, publicationId);
+        var first = await AsWorkerCopyAsync(host.Services, actor, service => service.ClaimAsync(publicationId, Ct));
+        Assert.NotNull(first);
+        clock.Advance(first.LeaseExpiresAtUtc - clock.GetUtcNow().UtcDateTime + TimeSpan.FromSeconds(1));
+        var second = await AsWorkerCopyAsync(host.Services, actor, service => service.ClaimAsync(publicationId, Ct));
+        Assert.NotNull(second);
+        Assert.True(second.LeaseExpiresAtUtc > first.LeaseExpiresAtUtc);
+
+        // 2. El resultado atrasado de la primera no pisa nada: la publicación sigue abierta y el trabajo, de la segunda.
+        var stale = await AsWorkerCopyAsync(host.Services, actor, service => service.CompleteAsync(publicationId, first.LeaseExpiresAtUtc,
+            new StructuredPublicationResult(StructuredPublicationState.Failed, false, "Recepción de mercadería · v1 · 00000000",
+                "WhatsApp.Flow.Rejected", []), Ct));
+        Assert.False(stale);
+        var open = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Preparing", open.GetProperty("state").GetString());
+        Assert.Equal(second.LeaseExpiresAtUtc, await LeaseExpiresAtAsync(tenantId, publicationId));
+
+        // 3. El de la segunda, que tiene el reclamo, se aplica: queda publicada con la versión activa.
+        var current = await AsWorkerCopyAsync(host.Services, actor, service => service.CompleteAsync(publicationId, second.LeaseExpiresAtUtc,
+            new StructuredPublicationResult(StructuredPublicationState.Published, false, "Recepción de mercadería · v1 · 00000000", null, []),
+            Ct));
+        Assert.True(current);
+        var published = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Published", published.GetProperty("state").GetString());
+        var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+    }
+
+    [Fact]
+    public async Task Consulting_while_a_worker_copy_holds_the_lease_leaves_the_publication_and_its_claim_to_that_copy()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(12);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Consulta con lease");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Pedidos de muestras");
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        Guid publicationId;
+        using (var accepted = await PostPublicationAsync(http, formId, hash))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        }
+
+        // 1. Una copia del worker la reclama y está armando el Flow: Meta todavía no sabe si salió.
+        var actor = await PublicationActorAsync(tenantId, publicationId);
+        var claimed = await AsWorkerCopyAsync(host.Services, actor, service => service.ClaimAsync(publicationId, Ct));
+        Assert.NotNull(claimed);
+        var normal = channel.NextGet;
+        channel.NextGet = id => id == publicationId
+            ? new StructuredPublicationResult(StructuredPublicationState.Uncertain, RequiresReview: false,
+                FlowName: "Pedidos de muestras · v1 · 00000000", ErrorCode: "WhatsApp.Flow.Uncertain", Issues: [])
+            : normal(id);
+
+        // 2. «Consultar» de una persona no la pasa a «Sin confirmar» ni le saca el reclamo a esa copia.
+        using (var consulted = await http.PostAsync($"{Root}/{formId}/publications/{publicationId}/check", null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, consulted.StatusCode);
+            Assert.Equal("Preparing", (await ReadJsonAsync(consulted)).GetProperty("state").GetString());
+        }
+        Assert.Equal(claimed.LeaseExpiresAtUtc, await LeaseExpiresAtAsync(tenantId, publicationId));
+
+        // 3. El cierre de la copia que la tiene se aplica: queda publicada.
+        var completed = await AsWorkerCopyAsync(host.Services, actor, service => service.CompleteAsync(publicationId,
+            claimed.LeaseExpiresAtUtc, new StructuredPublicationResult(StructuredPublicationState.Published, false,
+                "Pedidos de muestras · v1 · 00000000", null, []), Ct));
+        Assert.True(completed);
+        var published = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
+        Assert.Equal("Published", published.GetProperty("state").GetString());
+    }
+
+    /// <summary>El actor con el que el worker entra a la publicación, armado desde su fila de trabajo como lo hace el descubrimiento.</summary>
+    private async Task<ExecutionActor> PublicationActorAsync(Guid tenantId, Guid publicationId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var work = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<FormPublicationWork>().AsNoTracking()
+            .SingleAsync(row => row.Id == publicationId, Ct);
+        return new ExecutionActor(work.ActorUserId, Access.Business, work.TenantId, work.Culture, work.TimeZoneId)
+        {
+            TenantKind = TenantKind.Business,
+        };
+    }
+
+    /// <summary>Una copia del worker: su propio scope, con el actor revalidado y adentro, como en cada vuelta.</summary>
+    private static async Task<T> AsWorkerCopyAsync<T>(IServiceProvider services, ExecutionActor actor,
+        Func<IFormPublicationService, Task<Result<T>>> call)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var revalidated = await scope.ServiceProvider.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
+        Assert.True(revalidated.IsSuccess);
+        using var entered = scope.ServiceProvider.GetRequiredService<IExecutionActorScope>().Enter(revalidated.Value);
+        var result = await call(scope.ServiceProvider.GetRequiredService<IFormPublicationService>());
+        Assert.True(result.IsSuccess);
+        return result.Value;
+    }
+
+    private async Task<DateTime> LeaseExpiresAtAsync(Guid tenantId, Guid publicationId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var work = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<FormPublicationWork>().AsNoTracking()
+            .SingleAsync(row => row.Id == publicationId, Ct);
+        Assert.Equal(FormPublicationWorkStatus.Running, work.Status);
+        return work.LeaseExpiresAtUtc!.Value;
+    }
+
     private WebApplicationFactory<Program> CreateHost(
         FakeFormChannel channel,
         TimeProvider clock,
@@ -735,6 +989,55 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var worker = services.GetServices<IHostedService>().OfType<FormPublicationWorker>().Single();
         var method = typeof(FormPublicationWorker).GetMethod("RunIterationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
         await (Task)method.Invoke(worker, [Ct])!;
+    }
+
+    [Fact]
+    public async Task Saving_the_draft_waits_for_a_first_publication_that_fixes_the_prefix_and_then_rejects_the_change()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(2);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Prefijo en carrera");
+        using var http = client;
+        var formId = await CreatePublishableFormAsync(http, "Relevamiento");
+        var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+
+        // La activación de la primera versión tiene la fila del estado y fijó el prefijo, todavía sin confirmar.
+        var (connection, activation) = await FormsTestData.HoldFormStateAsync(factory, tenantId, formId, fixPrefix: true);
+        await using var _ = connection;
+        await using var __ = activation;
+
+        var save = http.PutAsJsonAsync($"{Root}/{formId}/draft", new
+        {
+            name = "Relevamiento",
+            prefix = "OTRO",
+            audience = "Both",
+            submitLabel = "Enviar",
+            questions = new object[]
+            {
+                new
+                {
+                    fieldId = detail.GetProperty("questions")[0].GetProperty("fieldId").GetGuid(),
+                    type = "ShortText", label = "Cliente", required = true, maxLength = 80,
+                },
+            },
+            titles = Array.Empty<object>(),
+            version = detail.GetProperty("version").GetUInt32(),
+        }, Ct);
+
+        // El guardado espera esa fila en lugar de leer el prefijo libre y cambiarlo mientras la publicación lo fija.
+        var waiting = FormsTestData.WaitForFormStateWaiterAsync(factory);
+        Assert.Same(waiting, await Task.WhenAny(save, waiting));
+        await waiting;
+        await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+        Assert.False(save.IsCompleted);
+        await activation.CommitAsync(Ct);
+
+        using var saved = await save;
+        Assert.Equal(HttpStatusCode.Conflict, saved.StatusCode);
+        Assert.Equal(FormDefinitionErrors.PrefixLockedCode, (await ReadJsonAsync(saved)).GetProperty("code").GetString());
+        var after = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(detail.GetProperty("prefix").GetString(), after.GetProperty("prefix").GetString());
     }
 
     private static async Task<Guid> CreatePublishableFormAsync(HttpClient client, string name)
@@ -798,6 +1101,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         public Func<Guid, StructuredPublicationResult> NextGet { get; set; } =
             _ => new(StructuredPublicationState.Published, false, "Flow · v1 · 00000000", null, []);
         public Func<Guid, Task<StructuredPublicationResult>>? NextGetAsync { get; set; }
+        public Func<StructuredPublicationRequest, Task<StructuredPublicationResult>>? NextPublishAsync { get; set; }
         public Func<StructuredPreviewRequest, Result<StructuredPreview>>? NextPreview { get; set; }
 
         public ConcurrentQueue<Guid> PublishCalls { get; } = new();
@@ -814,7 +1118,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         public Task<StructuredPublicationResult> PublishAsync(StructuredPublicationRequest request, CancellationToken ct)
         {
             PublishCalls.Enqueue(request.PublicationId);
-            return Task.FromResult(NextPublish(request));
+            return NextPublishAsync is not null ? NextPublishAsync(request) : Task.FromResult(NextPublish(request));
         }
 
         public Task<StructuredPublicationResult> GetPublicationAsync(Guid publicationId, CancellationToken ct)
@@ -823,10 +1127,12 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             return NextGetAsync is not null ? NextGetAsync(publicationId) : Task.FromResult(NextGet(publicationId));
         }
 
+        public Func<Guid, bool, Task<Result>>? NextResolveAsync { get; set; }
+
         public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct)
         {
             ResolveCalls.Enqueue((publicationId, published));
-            return Task.FromResult(Result.Success());
+            return NextResolveAsync is not null ? NextResolveAsync(publicationId, published) : Task.FromResult(Result.Success());
         }
 
         public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)

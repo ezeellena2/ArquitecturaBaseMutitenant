@@ -127,7 +127,7 @@ internal sealed partial class FormDefinitionService(
     {
         await draftEditor.LockCatalogsAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
-        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, ct);
+        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, currentDraft: null, ct);
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
         var prefix = await prefixResolver.ResolveForCreateAsync(request.Name, request.Prefix, ct);
         if (prefix.IsFailure) return prefix.Error;
@@ -140,6 +140,9 @@ internal sealed partial class FormDefinitionService(
     private async Task<Result<(FormDefinition Definition, FormDraft Draft)>> UpdateDraftCoreAsync(
         UpdateFormDraftRequest request, CancellationToken ct)
     {
+        // Primero el estado (como al publicar y al capturar), después catálogos y prefijo: una primera publicación que fija el
+        // prefijo espera a este guardado o este guardado la ve fijada.
+        var state = await repository.LockStateAsync(request.FormId, ct);
         await draftEditor.LockCatalogsAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
         var definition = await repository.GetByIdAsync(request.FormId, request.Version!.Value, ct);
@@ -147,14 +150,13 @@ internal sealed partial class FormDefinitionService(
         if (definition.Version != request.Version.Value)
             throw new ConcurrencyConflictException("The form draft changed since it was read.");
 
-        var state = await repository.GetStateAsync(request.FormId, ct);
         var isPrefixLocked = state?.IsPrefixLocked == true;
         var publishedFieldIds = await reader.ListPublishedFieldIdsAsync(request.FormId, ct);
 
         var prefixCheck = await prefixResolver.ValidateChangeAsync(definition, request.Prefix, isPrefixLocked, ct);
         if (prefixCheck.IsFailure) return prefixCheck.Error;
 
-        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, ct);
+        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, definition.ReadDraft(), ct);
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
 
         var saved = draftEditor.Save(definition, request, isPrefixLocked, publishedFieldIds);

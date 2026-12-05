@@ -9,7 +9,11 @@ public interface IFormDefinitionRepository
 
     Task<FormDefinition?> GetByIdAsync(Guid formId, uint expectedVersion, CancellationToken ct);
 
-    Task<FormDefinitionState?> GetStateAsync(Guid formId, CancellationToken ct);
+    /// <summary>
+    /// El estado del formulario con su fila bloqueada hasta el final de la transacción, para decidir sobre el prefijo sin que una
+    /// publicación lo fije en el medio. Va primero, antes de los catálogos y el prefijo, como al publicar y al capturar.
+    /// </summary>
+    Task<FormDefinitionState?> LockStateAsync(Guid formId, CancellationToken ct);
 
     void Add(FormDefinition definition);
 

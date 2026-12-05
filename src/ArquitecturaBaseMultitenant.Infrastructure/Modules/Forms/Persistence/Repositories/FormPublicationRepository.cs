@@ -68,6 +68,14 @@ internal sealed class FormPublicationRepository(
         return work.Claim(nowUtc, options.Value.PublicationLeaseDuration) ? work : null;
     }
 
+    public async Task<DateTime?> RenewWorkAsync(Guid publicationId, DateTime leaseExpiresAtUtc, DateTime nowUtc, CancellationToken ct)
+    {
+        var work = await GetWorkForUpdateAsync(publicationId, ct);
+        return work is not null && work.Renew(leaseExpiresAtUtc, nowUtc, options.Value.PublicationLeaseDuration)
+            ? work.LeaseExpiresAtUtc
+            : null;
+    }
+
     public async Task<FormPublicationWork?> GetWorkForUpdateAsync(Guid publicationId, CancellationToken ct)
     {
         context.RequireTransaction();

@@ -50,8 +50,10 @@ public sealed record FormPublicationWorkRow(Guid PublicationId, ExecutionActor A
 /// <summary>
 /// Lo que reclama una fase del worker de publicación antes de hablar con el canal fuera de toda UoW (E14, §6.4):
 /// cuando <see cref="IsCheckOnly"/> es <c>true</c>, solo verifica el estado (<c>GetPublicationAsync</c>) sin repetir un POST.
+/// <see cref="LeaseExpiresAtUtc"/> es el vencimiento del lease tomado, que el worker renueva mientras el canal trabaja.
 /// </summary>
-public sealed record FormPublicationExecution(Guid PublicationId, bool IsCheckOnly, StructuredFormVersion? Version)
+public sealed record FormPublicationExecution(Guid PublicationId, bool IsCheckOnly, StructuredFormVersion? Version,
+    DateTime LeaseExpiresAtUtc)
 {
     public override string ToString() => nameof(FormPublicationExecution);
 }

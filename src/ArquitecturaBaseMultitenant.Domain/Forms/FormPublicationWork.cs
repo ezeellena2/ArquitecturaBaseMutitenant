@@ -54,12 +54,47 @@ public sealed class FormPublicationWork : Entity
         if (nowUtc.Kind != DateTimeKind.Utc || leaseDuration <= TimeSpan.Zero)
             throw new ArgumentException("A positive UTC lease is required.");
         if (IsTerminal) return false;
-        if (Status == FormPublicationWorkStatus.Running && LeaseExpiresAtUtc > nowUtc) return false;
+        if (IsLeasedAt(nowUtc)) return false;
         if (Status == FormPublicationWorkStatus.Pending && NextCheckAtUtc > nowUtc) return false;
 
         Status = FormPublicationWorkStatus.Running;
-        LeaseExpiresAtUtc = nowUtc.Add(leaseDuration);
+        LeaseExpiresAtUtc = LeaseEnd(nowUtc, leaseDuration);
         return true;
+    }
+
+    /// <summary>
+    /// Renueva el lease mientras la copia que lo tomó sigue llamando al canal (§6.4): solo si sigue <c>Running</c> con el mismo
+    /// vencimiento que recibió esa copia, que hace de testigo. Si otra copia la retomó, el vencimiento cambió y no renueva.
+    /// </summary>
+    public bool Renew(DateTime expectedLeaseExpiresAtUtc, DateTime nowUtc, TimeSpan leaseDuration)
+    {
+        if (nowUtc.Kind != DateTimeKind.Utc || expectedLeaseExpiresAtUtc.Kind != DateTimeKind.Utc || leaseDuration <= TimeSpan.Zero)
+            throw new ArgumentException("A positive UTC lease is required.");
+        if (!IsHeldBy(expectedLeaseExpiresAtUtc)) return false;
+
+        LeaseExpiresAtUtc = LeaseEnd(nowUtc, leaseDuration);
+        return true;
+    }
+
+    /// <summary>
+    /// Si el reclamo sigue siendo de la copia que recibió ese vencimiento (su testigo, el último que renovó): sigue <c>Running</c> y nadie
+    /// la retomó ni la cerró. Un resultado del canal se aplica solo así, para que una copia que perdió el lease no pise a la otra.
+    /// </summary>
+    public bool IsHeldBy(DateTime leaseExpiresAtUtc) =>
+        Status == FormPublicationWorkStatus.Running && LeaseExpiresAtUtc == leaseExpiresAtUtc;
+
+    /// <summary>
+    /// Si una copia del worker la tiene reclamada con el lease vigente: nadie más la reclama, y «Consultar» de una persona no la
+    /// reprograma, porque eso le quitaría el reclamo a la copia que está subiendo o publicando el Flow.
+    /// </summary>
+    public bool IsLeasedAt(DateTime nowUtc) =>
+        Status == FormPublicationWorkStatus.Running && LeaseExpiresAtUtc > nowUtc;
+
+    // En milisegundos: el vencimiento vuelve igual de la base (microsegundos) y sirve de testigo al renovar.
+    private static DateTime LeaseEnd(DateTime nowUtc, TimeSpan leaseDuration)
+    {
+        var ticks = nowUtc.Add(leaseDuration).Ticks;
+        return new DateTime(ticks - (ticks % TimeSpan.TicksPerMillisecond), DateTimeKind.Utc);
     }
 
     /// <summary>Programa la próxima consulta con espera creciente (15 s, el doble cada vez, hasta 15 min, §6.4).</summary>

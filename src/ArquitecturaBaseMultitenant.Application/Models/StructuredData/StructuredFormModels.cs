@@ -114,8 +114,11 @@ public sealed record StructuredOptionCount(Guid FieldId, string Label, int Count
     public override string ToString() => nameof(StructuredOptionCount);
 }
 
-/// <summary>Un impedimento de la oferta dinámica para enviar esta versión al destinatario.</summary>
-public sealed record StructuredOfferProblem(Guid? FieldId, string? Label, string Code, int? MinSelections = null)
+/// <summary>
+/// Un impedimento de la oferta dinámica para enviar esta versión al destinatario: <see cref="MinSelections"/> va con
+/// <c>TooFewOptions</c> y <see cref="MaxOptions"/>, el tope de la pregunta (200 o 20), con <c>TooManyOptions</c>.
+/// </summary>
+public sealed record StructuredOfferProblem(Guid? FieldId, string? Label, string Code, int? MinSelections = null, int? MaxOptions = null)
 {
     public override string ToString() => nameof(StructuredOfferProblem);
 }

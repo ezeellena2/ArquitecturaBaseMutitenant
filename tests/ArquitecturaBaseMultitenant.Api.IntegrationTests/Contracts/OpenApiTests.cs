@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.Json;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
 
@@ -37,6 +38,13 @@ public sealed class OpenApiTests(ApiFactory factory)
             ("BusinessSignupHttpRequest", "firstCompanyName", TextLimits.OrganizationName),
             ("BusinessSignupTaxIdHttpRequest", "number", TextLimits.TaxIdNumber),
             ("LegalDocumentContentHttpRequest", "text", TextLimits.LegalDocument),
+            // El borrador de un formulario (269): el botón final sale de su regla de largo; la pregunta y sus opciones, de
+            // FormsContractContributor, porque las reglas de ChildRules no llegan solas al contrato.
+            ("CreateFormHttpRequest", "submitLabel", FormsTextLimits.SubmitLabel),
+            ("UpdateFormDraftHttpRequest", "submitLabel", FormsTextLimits.SubmitLabel),
+            ("FormQuestionHttpInput", "label", FormsTextLimits.QuestionLabel),
+            ("FormQuestionHttpInput", "help", FormsTextLimits.QuestionHelp),
+            ("FormChoiceHttpInput", "label", FormsTextLimits.ChoiceLabel),
         })
             Assert.Equal(length, schemas.GetProperty(name).GetProperty("properties").GetProperty(field).GetProperty("maxLength").GetInt32());
         var maximumOwned = schemas.GetProperty("UpdatePlatformSettingsHttpRequest").GetProperty("properties").GetProperty("maxOwnedOrganizations");

@@ -1,0 +1,99 @@
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+/// <summary>
+/// Traduce un borrador, una versión sellada o una versión publicada leída al modelo neutral del canal estructurado, y un problema del
+/// canal a la respuesta de «Comprobar» (E14, §6.3 y B5). Es la única traducción: la usan la comprobación, la publicación, la vista
+/// oficial y «Mandar formulario».
+/// </summary>
+internal static class FormStructuredVersionBuilder
+{
+    public static StructuredFormVersion ToStructuredVersion(Guid definitionId, Guid versionId, int number, string prefix,
+        string name, FormDraft draft, string contentHash)
+    {
+        ArgumentNullException.ThrowIfNull(prefix);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(contentHash);
+        return Build(definitionId, versionId, number, prefix, name, draft.Audience, draft.SubmitLabel,
+            draft.Questions, draft.Titles, contentHash);
+    }
+
+    public static StructuredFormVersion ToStructuredVersion(FormVersion version, string prefix)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(prefix);
+        return Build(version.DefinitionId, version.Id, version.Number, prefix, version.Name, version.Audience,
+            version.SubmitLabel, version.ReadQuestions(), version.ReadTitles(), version.ContentHash);
+    }
+
+    public static StructuredFormVersion ToStructuredVersion(FormStoredPublishedVersionRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return Build(
+            row.DefinitionId,
+            row.VersionId,
+            row.Number,
+            row.Prefix,
+            row.Name,
+            row.Audience,
+            row.SubmitLabel,
+            FormDraft.QuestionsFromJson(row.QuestionsJson),
+            FormDraft.TitlesFromJson(row.TitlesJson),
+            row.ContentHash);
+    }
+
+    public static FormPublicationIssueResponse ToIssueResponse(StructuredFormIssue issue) =>
+        new(issue.FieldId, issue.TitleId, issue.ChoiceId, issue.Path, issue.Code, issue.Limit, issue.Length);
+
+    private static StructuredFormVersion Build(Guid definitionId, Guid versionId, int number, string prefix,
+        string name, FormAudience audience, string submitLabel, IReadOnlyList<FormDraftQuestion> questions,
+        IReadOnlyList<FormDraftTitle> titles, string contentHash) =>
+        new(
+            definitionId,
+            versionId,
+            number,
+            prefix,
+            name,
+            MapAudience(audience),
+            submitLabel,
+            [.. questions.Select(MapQuestion)],
+            [.. titles.Select(title => new StructuredSectionTitle(title.TitleId, title.Text, title.Start))],
+            contentHash);
+
+    private static StructuredFormAudience MapAudience(FormAudience audience) => audience switch
+    {
+        FormAudience.Employees => StructuredFormAudience.Employees,
+        FormAudience.Customers => StructuredFormAudience.Customers,
+        _ => StructuredFormAudience.Both,
+    };
+
+    private static StructuredQuestionType MapQuestionType(FormQuestionType type) => type switch
+    {
+        FormQuestionType.ShortText => StructuredQuestionType.ShortText,
+        FormQuestionType.LongText => StructuredQuestionType.LongText,
+        FormQuestionType.Number => StructuredQuestionType.Number,
+        FormQuestionType.Date => StructuredQuestionType.Date,
+        FormQuestionType.YesNo => StructuredQuestionType.YesNo,
+        FormQuestionType.Choice => StructuredQuestionType.Choice,
+        _ => StructuredQuestionType.MultiChoice,
+    };
+
+    private static StructuredFormQuestion MapQuestion(FormDraftQuestion question) =>
+        new(
+            question.FieldId,
+            MapQuestionType(question.Type),
+            question.Label,
+            question.Help,
+            question.Required,
+            question.MaxLength,
+            question.Decimals,
+            question.MinSelections,
+            question.MaxSelections,
+            question.CatalogId,
+            question.Presentation is null ? null : new StructuredOptionPresentation(question.Presentation.Title, question.Presentation.Description),
+            [.. question.Options.Select(option => new StructuredQuestionChoice(option.ChoiceId, option.Label))]);
+}

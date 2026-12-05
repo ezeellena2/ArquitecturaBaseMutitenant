@@ -1,6 +1,6 @@
 # E14 · Formularios: guía por tarea del front (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E14](14-formularios.md), que dice qué leer y cómo se cierra. Es la §19: las tareas del front del [plan](../2026-11-08-etapa-14-formularios.md) y las tres sueltas del backlog que van antes de F2, con sus archivos, su molde, su test y lo que no se hace. Lo común (cómo se trabaja, el orden y las premisas con el test que las frena) está en la [§18](14-parte-guia-por-tarea.md#181-lo-que-vale-para-todas).
+**Estado:** cerrado · se cerró el 2026-12-04, con el código listo, con la [spec de la E14](14-formularios.md), de la que es parte; ella dice cómo se cerró y qué falta verificar. Es la §19: las tareas del front del plan, que se retiró al cerrar y queda en la historia de git y las tres sueltas del backlog que van antes de F2, con sus archivos, su molde, su test y lo que no se hace. Lo común (cómo se trabaja, el orden y las premisas con el test que las frena) está en la [§18](14-parte-guia-por-tarea.md#181-lo-que-vale-para-todas).
 
 ## 19. Guía por tarea del front
 
@@ -13,7 +13,8 @@
 **Dónde está.**
 - `F/src/app/RequirePermission.tsx`, `F/src/auth/AccessRoute.tsx` y `F/src/app/routes.tsx`;
 - `F/src/shared/ui/ForbiddenPage.tsx` y `F/src/shared/api/queryClient.ts`;
-- `/sin-permiso` en `docs/contracts/frontend-routes.json` (back) y su test.
+- `/sin-permiso` en `docs/contracts/frontend-routes.json` (back) y su test;
+- `F/src/shared/ui/app/PhoneHomeSheet.tsx`, la pieza que suma: la cabecera de color y la hoja de M-Inicio, que comparten Inicio y «Sin permiso en Inicio» en el teléfono (`M-Error-Org`).
 
 Tableros: `Error-Org` y `M-Error-Org` (v191).
 

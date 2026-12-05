@@ -30,9 +30,6 @@ internal sealed class FormRecordWriter(
     ICompanyMembershipReader companyMemberships)
 {
     private const string WhatsAppChannel = "whatsapp";
-    private const int DefaultShortTextMax = 80;
-    private const int DefaultLongTextMax = 600;
-    private const int MaxNumberIntegerDigits = 15;
 
     public async Task<Result<FormStoredRecordSnapshotRow>> WriteAsync(
         StructuredRecordCapture capture,
@@ -84,6 +81,13 @@ internal sealed class FormRecordWriter(
 
         var questionIds = questions.Select(q => q.FieldId).ToHashSet();
         if (byFieldId.Keys.Any(id => !questionIds.Contains(id)))
+        {
+            return FormRecordErrors.InvalidResponse;
+        }
+
+        // El estado del formulario antes que los catálogos, en el mismo orden que publicar y guardar el borrador: si no, una
+        // respuesta y una publicación nueva que usan el mismo catálogo se traban entre sí.
+        if (await records.LockStateAsync(definition.Id, ct) is null)
         {
             return FormRecordErrors.InvalidResponse;
         }
@@ -468,7 +472,7 @@ internal sealed class FormRecordWriter(
         }
 
         var trimmed = raw.Trim();
-        var max = question.MaxLength ?? (question.Type == FormQuestionType.ShortText ? DefaultShortTextMax : DefaultLongTextMax);
+        var max = question.MaxLength ?? (question.Type == FormQuestionType.ShortText ? StructuredAnswerRules.DefaultShortTextChars : StructuredAnswerRules.DefaultLongTextChars);
         if (trimmed.Length > max || trimmed.Length > FormsTextLimits.RecordTextValue)
         {
             return FormRecordErrors.InvalidResponse;
@@ -500,7 +504,7 @@ internal sealed class FormRecordWriter(
         var decPart = dot < 0 ? string.Empty : unsigned[(dot + 1)..];
         var allowedDecimals = question.Decimals ?? 0;
 
-        if (intPart.TrimStart('0').Length > MaxNumberIntegerDigits || decPart.TrimEnd('0').Length > allowedDecimals)
+        if (intPart.TrimStart('0').Length > StructuredAnswerRules.MaxNumberIntegerDigits || decPart.TrimEnd('0').Length > allowedDecimals)
         {
             return FormRecordErrors.InvalidResponse;
         }

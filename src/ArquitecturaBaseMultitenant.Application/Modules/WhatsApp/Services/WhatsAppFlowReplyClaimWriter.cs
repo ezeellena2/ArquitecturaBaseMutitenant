@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -45,8 +44,6 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
     ISecureTokenGenerator tokens,
     TimeProvider clock)
 {
-    private const string InvalidResponseCode = "Forms.Record.InvalidResponse";
-
     public async Task<Result<WhatsAppFlowReplyClaimResult>> WriteClaimAsync(
         WhatsAppInboundClaim claim,
         Guid organizationId,
@@ -68,7 +65,8 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
-        var rawJson = protector.Unprotect(message.ProtectedFlowResponse, organizationId);
+        // Si el anillo no la abre, la respuesta entra al chat como no reconocida, una sola vez, en lugar de reintentarse y perderse.
+        var rawJson = protector.TryUnprotect(message.ProtectedFlowResponse, organizationId) ?? string.Empty;
         var waId = PhoneNumber.Create(contact.WaId).Value;
         await chats.LockAsync(channel.Id, waId.Value, ct);
 
@@ -115,10 +113,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         if (session.Inbox == WhatsAppInbox.Customers)
         {
             var customer = await EnsureCustomerAsync(waId, nowUtc, ct);
-            if (message.EncryptedProfileName is { } encryptedProfile)
-            {
-                customer.TakeProfileName(protector.Unprotect(encryptedProfile), nowUtc);
-            }
+            customer.TakeProfileName(ProfileName(message), nowUtc);
 
             customer.RecordConversation(effectiveOccurredAtUtc);
         }
@@ -145,13 +140,22 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         var binding = await bindings.FindByIdAsync(session.BindingId, ct);
         if (binding is null)
         {
-            session.Reject(chatMessage.Id, InvalidResponseCode);
+            session.Reject(chatMessage.Id, StructuredAnswerRules.InvalidResponseCode);
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
-        var offerJson = session.ProtectedOffer is null
-            ? null
-            : protector.Unprotect(session.ProtectedOffer, organizationId);
+        string? offerJson = null;
+        if (session.ProtectedOffer is not null)
+        {
+            // Sin la oferta que se mandó no se puede comprobar la respuesta: se rechaza por no coincidir, no como si la rechazara Meta.
+            offerJson = protector.TryUnprotect(session.ProtectedOffer, organizationId);
+            if (offerJson is null)
+            {
+                session.Reject(chatMessage.Id, StructuredAnswerRules.InvalidResponseCode);
+                return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
+            }
+        }
+
         var verification = WhatsAppFlowReplyVerifier.Verify(
             rawJson,
             binding.Profile,
@@ -224,16 +228,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
 
         if (message.ProtectedFlowResponse is null) return;
 
-        string rawJson;
-        try
-        {
-            rawJson = protector.Unprotect(message.ProtectedFlowResponse, organizationId);
-        }
-        catch (CryptographicException)
-        {
-            return;
-        }
-
+        var rawJson = protector.TryUnprotect(message.ProtectedFlowResponse, organizationId);
         if (!WhatsAppFlowReplyVerifier.TryExtractFlowToken(rawJson, out var flowToken, out _))
         {
             return;
@@ -269,10 +264,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         var inbox = memberUserId is null ? WhatsAppInbox.Customers : WhatsAppInbox.Internal;
         var customer = memberUserId is null ? await EnsureCustomerAsync(waId, nowUtc, ct) : null;
 
-        if (customer is not null && message.EncryptedProfileName is { } encryptedProfile)
-        {
-            customer.TakeProfileName(protector.Unprotect(encryptedProfile), nowUtc);
-        }
+        customer?.TakeProfileName(ProfileName(message), nowUtc);
 
         message.ClearProfileName();
 
@@ -294,6 +286,13 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             chat.RecordInboundForm(effectiveOccurredAtUtc, unrecognized.Id);
         }
     }
+
+    /// <summary>
+    /// El nombre del perfil que llegó con la respuesta. El que el anillo ya no abre se toma como ausente (ADR 0065 §6): si no, la
+    /// transacción caería en cada reintento y, al agotarlos, la respuesta se perdería sin dejar nada en el chat.
+    /// </summary>
+    private string? ProfileName(WhatsAppMessage message) =>
+        message.EncryptedProfileName is { } encryptedProfile ? protector.TryUnprotect(encryptedProfile) : null;
 
     /// <summary>
     /// Meta entrega <c>timestamp</c> truncado a segundos enteros: una respuesta a una sesión no puede quedar fechada antes de su envío ni,

@@ -131,6 +131,32 @@ public sealed class FormPublicationTests
     }
 
     [Fact]
+    public void Publication_work_is_held_only_by_the_claim_whose_last_lease_it_still_carries()
+    {
+        var work = FormPublicationWork.Create(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "es-AR",
+            "America/Argentina/Buenos_Aires");
+        Assert.True(work.Claim(NowUtc, TimeSpan.FromMinutes(2)));
+        var claimed = work.LeaseExpiresAtUtc!.Value;
+        Assert.True(work.IsHeldBy(claimed));
+        Assert.True(work.IsLeasedAt(claimed.AddTicks(-1)));
+        Assert.False(work.IsLeasedAt(claimed));
+
+        // La renovación cambia el testigo: vale el último vencimiento, no el del reclamo.
+        Assert.True(work.Renew(claimed, NowUtc.AddSeconds(40), TimeSpan.FromMinutes(2)));
+        var renewed = work.LeaseExpiresAtUtc!.Value;
+        Assert.False(work.IsHeldBy(claimed));
+        Assert.True(work.IsHeldBy(renewed));
+
+        // Vencido, otra copia la retoma: la primera ya no la tiene, ni después de que se cierre.
+        Assert.True(work.Claim(renewed, TimeSpan.FromMinutes(2)));
+        Assert.False(work.IsHeldBy(renewed));
+        var reclaimed = work.LeaseExpiresAtUtc!.Value;
+        work.Complete();
+        Assert.False(work.IsHeldBy(reclaimed));
+        Assert.False(work.IsLeasedAt(NowUtc));
+    }
+
+    [Fact]
     public void Form_records_and_typed_values_enforce_respondent_and_value_invariants()
     {
         var definitionId = Guid.CreateVersion7();

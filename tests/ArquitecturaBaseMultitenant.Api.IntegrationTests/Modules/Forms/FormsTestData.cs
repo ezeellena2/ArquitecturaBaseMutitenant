@@ -131,6 +131,52 @@ internal static class FormsTestData
         }
     }
 
+    /// <summary>
+    /// Espera a que un pedido quede esperando una fila de <c>tenant."FormDefinitionStates"</c> que tiene otra transacción: así una
+    /// prueba sabe en qué orden toma sus locks.
+    /// </summary>
+    internal static async Task WaitForFormStateWaiterAsync(ApiFactory factory)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            await using var command = new NpgsqlCommand("""
+                SELECT count(*) FROM pg_locks waiting
+                WHERE NOT waiting.granted AND waiting.locktype = 'transactionid'
+                AND EXISTS (SELECT 1 FROM pg_locks row_lock WHERE row_lock.pid = waiting.pid AND row_lock.locktype = 'tuple'
+                    AND row_lock.relation = 'tenant."FormDefinitionStates"'::regclass)
+                """, connection);
+            if ((long)(await command.ExecuteScalarAsync(deadline.Token))! > 0) return;
+            await Task.Delay(50, deadline.Token);
+        }
+    }
+
+    /// <summary>Toma la fila del estado de un formulario en una transacción propia, como una publicación que todavía no confirmó.</summary>
+    internal static async Task<(NpgsqlConnection Connection, NpgsqlTransaction Transaction)> HoldFormStateAsync(ApiFactory factory,
+        Guid tenantId, Guid formId, bool fixPrefix = false)
+    {
+        var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var scope = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, true)", connection, transaction))
+        {
+            scope.Parameters.AddWithValue("tenant", tenantId.ToString("D"));
+            await scope.ExecuteScalarAsync(Ct);
+        }
+
+        await using var command = new NpgsqlCommand(fixPrefix
+            ? """UPDATE tenant."FormDefinitionStates" SET "PrefixLockedAtUtc" = now() WHERE "TenantId" = @tenant AND "DefinitionId" = @form"""
+            : """SELECT 1 FROM tenant."FormDefinitionStates" WHERE "TenantId" = @tenant AND "DefinitionId" = @form FOR UPDATE""",
+            connection, transaction);
+        command.Parameters.AddWithValue("tenant", tenantId);
+        command.Parameters.AddWithValue("form", formId);
+        Assert.Equal(1, fixPrefix ? await command.ExecuteNonQueryAsync(Ct) : (int)(await command.ExecuteScalarAsync(Ct))!);
+        return (connection, transaction);
+    }
+
     /// <summary>Toma el advisory lock de esa clave en una transacción propia, que lo tiene hasta que se confirma o se descarta.</summary>
     internal static async Task<(NpgsqlConnection Connection, NpgsqlTransaction Transaction)> HoldLockAsync(ApiFactory factory, string key)
     {
