@@ -103,6 +103,15 @@ public sealed record FormRecordConditionFilter(FormRecordCondition Condition, IR
 }
 
 /// <summary>
+/// La búsqueda libre de la planilla (E15, B4 y B12): el texto y las preguntas «Texto largo» de las versiones fijas del pedido, las
+/// únicas donde busca. Con ellas la lectura entra por <c>(TenantId, FieldId)</c> y nunca recorre las respuestas de toda la organización.
+/// </summary>
+public sealed record FormRecordSearch(string Text, IReadOnlySet<Guid> FieldIds)
+{
+    public override string ToString() => nameof(FormRecordSearch);
+}
+
+/// <summary>
 /// Los filtros y el orden ya decididos por <c>FormRecordFiltersPolicy</c> contra el esquema fijo del pedido (E15, B4): la única
 /// entrada de <c>FormRecordQueryFilters</c>, que usan la planilla, los conteos, la navegación, el Excel y el tablero.
 /// <see cref="VersionIds"/> son las versiones fijas del pedido; <see cref="FilterVersionIds"/>, las elegidas en «Versión».
@@ -110,7 +119,7 @@ public sealed record FormRecordConditionFilter(FormRecordCondition Condition, IR
 public sealed record FormRecordQuery(
     Guid DefinitionId,
     IReadOnlySet<Guid> VersionIds,
-    string? Search,
+    FormRecordSearch? Search,
     IReadOnlySet<Guid>? FilterVersionIds,
     IReadOnlySet<Guid> CompanyIds,
     bool WithoutCompany,

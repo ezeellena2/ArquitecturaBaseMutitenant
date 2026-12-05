@@ -42,7 +42,7 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
         return new FormRecordQuery(
             schema.DefinitionId,
             schema.VersionIds,
-            string.IsNullOrWhiteSpace(filters?.Search) ? null : filters.Search.Trim(),
+            DecideSearch(schema, filters?.Search),
             DecideVersions(schema, filters?.Versions),
             companies.Value.Ids,
             companies.Value.WithoutCompany,
@@ -102,6 +102,15 @@ internal sealed class FormRecordFiltersPolicy(ITimeZoneService zones, TimeProvid
 
         return new FormRecordFacetDimension(FormRecordColumnsBuilder.QuestionColumnKey(fieldId), FormRecordFacetKind.Field, question);
     }
+
+    /// <summary>
+    /// La búsqueda mira solo los textos largos: las preguntas «Texto largo» de cualquier versión fija, también las que después se
+    /// quitaron (E15, B12).
+    /// </summary>
+    private static FormRecordSearch? DecideSearch(FormRecordSchema schema, string? search) => string.IsNullOrWhiteSpace(search)
+        ? null
+        : new FormRecordSearch(search.Trim(), schema.Versions.SelectMany(version => version.Questions)
+            .Where(question => question.Type == FormQuestionType.LongText).Select(question => question.FieldId).ToHashSet());
 
     /// <summary>Las versiones elegidas en «Versión», entre las fijas del pedido; un número que no existe no trae respuestas.</summary>
     private static HashSet<Guid>? DecideVersions(FormRecordSchema schema, IReadOnlyList<int>? versions)

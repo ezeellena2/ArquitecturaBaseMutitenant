@@ -85,10 +85,12 @@ internal static class FormRecordQueryFilters
 
         if (query.Search is { } search)
         {
-            // La búsqueda mira solo los textos largos, con la expresión y el índice parcial IX_FormRecordValues_Search_TextValue.
+            // La búsqueda mira solo los textos largos del formulario, con la expresión del índice parcial
+            // IX_FormRecordValues_Search_TextValue: entra por (TenantId, FieldId) y nunca recorre las respuestas de toda la organización.
+            Guid[] fieldIds = [.. search.FieldIds];
             var found = Values(context, tenantId)
-                .Where(value => value.Type == FormQuestionType.LongText)
-                .ApplySearch(search, value => value.TextValue)
+                .Where(value => fieldIds.Contains(value.FieldId) && value.Type == FormQuestionType.LongText)
+                .ApplySearch(search.Text, value => value.TextValue)
                 .Select(value => value.RecordId);
             records = records.Where(record => found.Contains(record.Id));
         }
