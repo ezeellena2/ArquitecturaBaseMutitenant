@@ -91,14 +91,18 @@ public sealed class AssistantTurnProviderRoundtripTests
 
     /// <summary>
     /// KAN-101: una empresa fuera del alcance sigue cortando el turno, porque su «no encontrada» enmascara también un permiso
-    /// de empresa quitado en el medio, y el modelo no vuelve a llamar con lo que ya tiene en el turno.
+    /// de empresa quitado en el medio, y el modelo no vuelve a llamar con lo que ya tiene en el turno. También cuando el resto
+    /// del pedido no cumple el esquema: la empresa que nombra se autoriza antes.
     /// </summary>
-    [Fact]
-    public async Task Tool_call_for_a_company_out_of_scope_still_stops_the_turn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Tool_call_for_a_company_out_of_scope_still_stops_the_turn(bool malformed)
     {
         await using var session = await AssistantTurnTestSession.CreateAsync("business");
         session.Provider.ToolKey = "org_company_members";
         session.Provider.ToolArguments = new() { ["companyId"] = Guid.NewGuid().ToString("D"), ["page"] = 1, ["pageSize"] = 10 };
+        if (malformed) session.Provider.ToolArguments["notAParameter"] = "x";
         session.Provider.Release();
         var conversation = await session.ConversationAsync();
         using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
