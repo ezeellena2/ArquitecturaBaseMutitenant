@@ -138,6 +138,8 @@ public sealed class FormPublicationTests
         Assert.True(work.Claim(NowUtc, TimeSpan.FromMinutes(2)));
         var claimed = work.LeaseExpiresAtUtc!.Value;
         Assert.True(work.IsHeldBy(claimed));
+        Assert.True(work.IsLeasedAt(claimed.AddTicks(-1)));
+        Assert.False(work.IsLeasedAt(claimed));
 
         // La renovación cambia el testigo: vale el último vencimiento, no el del reclamo.
         Assert.True(work.Renew(claimed, NowUtc.AddSeconds(40), TimeSpan.FromMinutes(2)));
@@ -151,6 +153,7 @@ public sealed class FormPublicationTests
         var reclaimed = work.LeaseExpiresAtUtc!.Value;
         work.Complete();
         Assert.False(work.IsHeldBy(reclaimed));
+        Assert.False(work.IsLeasedAt(NowUtc));
     }
 
     [Fact]
