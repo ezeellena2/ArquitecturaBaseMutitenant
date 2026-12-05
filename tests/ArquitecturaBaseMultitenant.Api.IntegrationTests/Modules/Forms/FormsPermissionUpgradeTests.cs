@@ -38,7 +38,7 @@ public sealed class FormsPermissionUpgradeTests
         var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
         var tenant = await OrganizationJourney.StageAsync(factory, owner, "Formularios upgrade", Ct);
         await SqlAsync(factory, tenant, """
-            UPDATE tenant."Roles" SET "Permissions" = ARRAY(SELECT permission FROM unnest("Permissions") AS permission WHERE permission NOT LIKE 'forms.%' AND permission NOT LIKE 'formrecords.%')
+            UPDATE tenant."Roles" SET "Permissions" = ARRAY(SELECT permission FROM unnest("Permissions") AS permission WHERE permission NOT IN ('forms.read', 'forms.manage', 'forms.publish', 'formrecords.create', 'formrecords.read'))
             WHERE "IsSystemRole";
             """);
         // Una instalación que ya tenía uno de los permisos no lo duplica.

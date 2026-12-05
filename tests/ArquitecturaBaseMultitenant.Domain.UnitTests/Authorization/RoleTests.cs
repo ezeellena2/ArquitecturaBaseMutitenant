@@ -120,4 +120,24 @@ public sealed class RoleTests
         Assert.Equal(Permissions.CompanyScoped.Concat(Permissions.OrganizationProjectedFromCompany), companyAdmin.Permissions);
         Assert.Equal([SystemRoles.TenantAdmin, SystemRoles.CompanyAdmin], SystemRoles.All);
     }
+
+    [Fact]
+    public void Forms_records_export_is_seeded_on_tenant_admin_and_grants_records_read_by_inclusion()
+    {
+        var tenantAdmin = SystemRoles.CreateTenantAdmin();
+        var companyAdmin = SystemRoles.CreateCompanyAdmin();
+
+        Assert.Contains(Permissions.Forms.RecordsExport, tenantAdmin.Permissions);
+        Assert.DoesNotContain(companyAdmin.Permissions, permission =>
+            permission.StartsWith("forms.", StringComparison.Ordinal)
+            || permission.StartsWith("formrecords.", StringComparison.Ordinal)
+            || permission.StartsWith("formcatalogs.", StringComparison.Ordinal));
+
+        var exporters = Role.Create("Exportadores de respuestas", null, RoleScope.Organization, null,
+            [Permissions.Forms.RecordsExport]).Value;
+        Assert.Equal([Permissions.Forms.RecordsRead, Permissions.Forms.RecordsExport],
+            Permissions.Inclusions.Effective(exporters.Permissions));
+        Assert.Equal([Permissions.Forms.RecordsExport, Permissions.Forms.RecordsRead],
+            Permissions.OrganizationEffective(exporters.Permissions, []));
+    }
 }

@@ -61,6 +61,9 @@ public sealed class SearchIndexTests(ApiFactory factory)
             new("tenant", "FormCatalogItems", "Text"),
             new("tenant", "FormCatalogItems", "Code"),
             new("tenant", "FormDefinitions", "Name"),
+            // E15 (B4): la búsqueda de la planilla y la condición «contiene» miran los textos de las respuestas; el índice
+            // trigram es parcial, de los textos largos, que es lo único que busca la planilla.
+            new("tenant", "FormRecordValues", "TextValue"),
         ]),
     ];
 

@@ -30,14 +30,22 @@ internal sealed partial class FormWorkLeaseStore(
     internal const string TakersLock = "forms:catalog-files";
     internal static readonly TimeSpan RenewEvery = FormWorkLease.Lifetime / 4;
 
-    public async Task<Result<IAsyncDisposable>> TryTakeAsync(Guid userId, FormWorkLeaseKind kind, CancellationToken ct)
+    public Task<Result<IAsyncDisposable>> TryTakeAsync(Guid userId, FormWorkLeaseKind kind, CancellationToken ct) =>
+        TryTakeAsync(userId, FormWorkLease.LaneOf(kind), kind, ct);
+
+    public async Task<Result<IAsyncDisposable>> TryTakeAsync(
+        Guid userId,
+        FormWorkLeaseLane lane,
+        FormWorkLeaseKind kind,
+        CancellationToken ct)
     {
         if (userId == Guid.Empty) throw new ArgumentException("A user is required.", nameof(userId));
+        if (!Enum.IsDefined(lane)) throw new ArgumentOutOfRangeException(nameof(lane));
         if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
         var tenantId = tenant.RequiredTenantId;
         var limits = options.Value.CatalogFiles;
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        var lease = FormWorkLease.Create(userId, kind, nowUtc);
+        var lease = FormWorkLease.Create(userId, lane, kind, nowUtc);
 
         await using (var connection = new NpgsqlConnection(connectionString))
         {
@@ -48,21 +56,21 @@ internal sealed partial class FormWorkLeaseStore(
                 """, ct, ("tenant", tenantId.ToString("D")), ("lock", TakersLock));
 
             var taken = await ScalarAsync(connection, transaction, """
-                INSERT INTO tenant."FormWorkLeases" ("Id", "TenantId", "UserId", "Kind", "ExpiresAtUtc")
-                VALUES (@id, @tenant, @user, @kind, @expires)
-                ON CONFLICT ("TenantId", "UserId") DO UPDATE
+                INSERT INTO tenant."FormWorkLeases" ("Id", "TenantId", "UserId", "Lane", "Kind", "ExpiresAtUtc")
+                VALUES (@id, @tenant, @user, @lane, @kind, @expires)
+                ON CONFLICT ("TenantId", "UserId", "Lane") DO UPDATE
                 SET "Id" = EXCLUDED."Id", "Kind" = EXCLUDED."Kind", "ExpiresAtUtc" = EXCLUDED."ExpiresAtUtc"
                 WHERE tenant."FormWorkLeases"."ExpiresAtUtc" <= @now
                 RETURNING "Id"
-                """, ct, ("id", lease.Id), ("tenant", tenantId), ("user", userId), ("kind", kind.ToString()),
-                ("expires", lease.ExpiresAtUtc), ("now", nowUtc));
+                """, ct, ("id", lease.Id), ("tenant", tenantId), ("user", userId), ("lane", lane.ToString()),
+                ("kind", kind.ToString()), ("expires", lease.ExpiresAtUtc), ("now", nowUtc));
             if (taken is not Guid)
             {
                 await transaction.RollbackAsync(ct);
-                return Result.Failure<IAsyncDisposable>(FormCatalogImportErrors.Busy);
+                return Result.Failure<IAsyncDisposable>(BusyError(lane));
             }
 
-            // Las cuentas incluyen la barrera recién tomada.
+            // Las cuentas incluyen la barrera recién tomada, entre ambos carriles (C11 y E15).
             var organization = (long)(await ScalarAsync(connection, transaction, """
                 SELECT count(*) FROM tenant."FormWorkLeases" WHERE "TenantId" = @tenant AND "ExpiresAtUtc" > @now
                 """, ct, ("tenant", tenantId), ("now", nowUtc)))!;
@@ -71,7 +79,7 @@ internal sealed partial class FormWorkLeaseStore(
             if (organization > limits.MaxPerOrganization || installation > limits.MaxPerInstallation)
             {
                 await transaction.RollbackAsync(ct);
-                return Result.Failure<IAsyncDisposable>(FormCatalogImportErrors.TooManyAtOnce(RetryAfterSeconds));
+                return Result.Failure<IAsyncDisposable>(TooManyAtOnceError(lane));
             }
 
             await transaction.CommitAsync(ct);
@@ -79,6 +87,14 @@ internal sealed partial class FormWorkLeaseStore(
 
         return Result.Success<IAsyncDisposable>(new Lease(connectionString, tenantId, lease.Id, nowUtc, timeProvider, logger));
     }
+
+    private static Error BusyError(FormWorkLeaseLane lane) =>
+        lane == FormWorkLeaseLane.Records ? FormRecordExportErrors.Busy : FormCatalogImportErrors.Busy;
+
+    private static Error TooManyAtOnceError(FormWorkLeaseLane lane) =>
+        lane == FormWorkLeaseLane.Records
+            ? FormRecordExportErrors.TooManyAtOnce(RetryAfterSeconds)
+            : FormCatalogImportErrors.TooManyAtOnce(RetryAfterSeconds);
 
     private static async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
         CancellationToken ct, params (string Name, object Value)[] parameters)

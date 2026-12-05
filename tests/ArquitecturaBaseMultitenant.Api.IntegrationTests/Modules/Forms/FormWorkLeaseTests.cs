@@ -215,6 +215,50 @@ public sealed class FormWorkLeaseTests(ApiFactory factory)
         Assert.Equal(FormCatalogImportErrors.TooManyAtOnceCode, Refused(Assert.Single(results, result => result.IsFailure)).Code);
     }
 
+    [Fact]
+    public async Task Catalogs_and_records_lanes_do_not_block_each_other_for_the_same_person_and_share_capacity_limits()
+    {
+        var clock = Clock();
+        var limits = new FormCatalogFileOptions { MaxPerOrganization = 2, MaxPerInstallation = 1_000 };
+        var store = Store(await OrganizationAsync(), clock, limits);
+        var person = Guid.NewGuid();
+
+        // La misma persona puede sostener una operación de catálogo y una exportación de respuestas a la vez (E15, §Datos).
+        var catalogPreview = Taken(await store.TryTakeAsync(person, FormWorkLeaseKind.Preview, Ct));
+        var recordExport = Taken(await store.TryTakeAsync(
+            person,
+            FormWorkLeaseLane.Records,
+            FormWorkLeaseKind.RecordExport,
+            Ct));
+
+        // Dentro del mismo carril Records, una segunda exportación de esa persona recibe Busy de respuestas;
+        // dentro del carril Catalogs, una segunda operación recibe Busy de catálogos.
+        Assert.Equal(
+            FormRecordExportErrors.BusyCode,
+            Refused(await store.TryTakeAsync(person, FormWorkLeaseLane.Records, FormWorkLeaseKind.RecordExport, Ct)).Code);
+        Assert.Equal(
+            FormCatalogImportErrors.BusyCode,
+            Refused(await store.TryTakeAsync(person, FormWorkLeaseLane.Catalogs, FormWorkLeaseKind.Export, Ct)).Code);
+
+        // Con los dos lugares de la organización ocupados (1 Catalogs + 1 Records), otra persona recibe TooManyAtOnce del carril pedido.
+        var third = Refused(await store.TryTakeAsync(
+            Guid.NewGuid(),
+            FormWorkLeaseLane.Records,
+            FormWorkLeaseKind.RecordExport,
+            Ct));
+        Assert.Equal(FormRecordExportErrors.TooManyAtOnceCode, third.Code);
+        Assert.Equal(ErrorType.TooManyRequests, third.Type);
+        Assert.Equal(FormWorkLeaseStore.RetryAfterSeconds, third.Metadata!["retryAfter"]);
+
+        await recordExport.DisposeAsync();
+        await using var nextRecordExport = Taken(await store.TryTakeAsync(
+            person,
+            FormWorkLeaseLane.Records,
+            FormWorkLeaseKind.RecordExport,
+            Ct));
+        await catalogPreview.DisposeAsync();
+    }
+
     // Un momento propio y lejano: las barreras de otras pruebas, con su reloj, ya vencieron o todavía no nacieron.
     private static FakeTimeProvider Clock() =>
         new(new DateTimeOffset(3000, 1, 1, 0, 0, 0, TimeSpan.Zero).AddMinutes(Random.Shared.NextInt64(0, 1_000_000_000)));
