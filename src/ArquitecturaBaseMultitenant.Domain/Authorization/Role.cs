@@ -97,7 +97,11 @@ public sealed class Role : Entity, ITenantOwned, IAuditable, IVersioned
     /// Si el rol pasaría a valer en otro lugar. Con personas asignadas no puede (D2): sus asignaciones dejarían de
     /// valer en silencio.
     /// </summary>
-    public bool ChangesScope(RoleScope scope, Guid? companyId) => Scope != scope || CompanyId != companyId;
+    public bool ChangesScope(RoleScope scope, Guid? companyId) => IsScopeChange(Scope, CompanyId, scope, companyId);
+
+    /// <summary>Si pasar de un alcance (y su empresa) a otro cambia dónde vale el rol; sirve también sin cargar la entidad.</summary>
+    public static bool IsScopeChange(RoleScope currentScope, Guid? currentCompanyId, RoleScope scope, Guid? companyId) =>
+        currentScope != scope || currentCompanyId != companyId;
 
     private static Result Validate(string? name, string? description, RoleScope scope, Guid? companyId,
         IReadOnlyCollection<string>? permissions, bool isSystemRole)

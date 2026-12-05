@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -10,7 +11,9 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
@@ -67,17 +70,45 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
         afterFind.Arm();
         var adding = Task.Run(() => AddMemberAsync(host.Services, staged), Ct);
         await afterFind.Reached.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-        var deletion = Task.Run(() => DeleteRoleAsync(host.Services, staged), Ct);
-        await Task.WhenAny(deletion, Task.Delay(TimeSpan.FromSeconds(2), Ct));
-        Assert.False(deletion.IsCompleted, "Borrar el rol no esperó a la asignación en curso.");
-        afterFind.Release();
+        Task<Result> deletion;
+        bool deletionWaited;
+        try
+        {
+            deletion = Task.Run(() => DeleteRoleAsync(host.Services, staged), Ct);
+            deletionWaited = await WaitsOnLockAsync(host.Services, deletion);
+        }
+        finally
+        {
+            afterFind.Release();
+        }
         var added = await adding;
         var deleted = await deletion;
+
+        Assert.True(deletionWaited, "Borrar el rol no esperó a la asignación en curso.");
 
         Assert.True(added.IsSuccess, added.IsFailure ? added.Error.Code : null);
         Assert.Equal(RoleErrors.HasUsersCode, deleted.Error.Code);
         Assert.Equal(ErrorType.Conflict, deleted.Error.Type);
         Assert.Equal(1, deleted.Error.Metadata![RoleErrors.UserCountKey]);
+    }
+
+    /// <summary>
+    /// Si, antes de terminar, <paramref name="pending"/> queda esperando un lock en la base: una sesión de esta base aparece
+    /// bloqueada, como mira <see cref="CommitHold"/>. La asignación retenida no espera nada, así que la bloqueada es el borrado.
+    /// </summary>
+    private static async Task<bool> WaitsOnLockAsync(IServiceProvider services, Task pending)
+    {
+        var waited = Stopwatch.StartNew();
+        while (!pending.IsCompleted && waited.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await using var scope = services.CreateAsyncScope();
+            var blocked = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.SqlQuery<int>(
+                $"""SELECT count(*)::int AS "Value" FROM pg_stat_activity WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0""")
+                .SingleAsync(Ct);
+            if (blocked > 0) return true;
+            await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
+        }
+        return false;
     }
 
     private static async Task<Result> DeleteRoleAsync(IServiceProvider provider, Staged staged)
