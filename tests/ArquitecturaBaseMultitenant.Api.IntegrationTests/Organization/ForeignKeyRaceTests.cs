@@ -51,7 +51,7 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Assigning_a_role_that_another_request_just_deleted_answers_that_the_role_does_not_exist()
+    public async Task Deleting_a_role_while_it_is_being_assigned_waits_and_answers_that_it_has_people()
     {
         var afterFind = new Hold();
         var owner = new Owner();
@@ -62,17 +62,22 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
         }));
         var staged = await StageAsync(host.Services, owner, "Rol borrado al asignar", "rol-borrado-al-asignar");
 
-        // La asignación leyó el rol; antes de su commit, otro pedido lo borra y guarda.
+        // La asignación tomó el rol para compartir y lo leyó (KAN-300): el borrado espera su commit, en vez de borrarlo
+        // debajo de ella, y después choca con la clave foránea como si hubiera llegado después.
         afterFind.Arm();
         var adding = Task.Run(() => AddMemberAsync(host.Services, staged), Ct);
         await afterFind.Reached.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-        var deleted = await DeleteRoleAsync(host.Services, staged);
+        var deletion = Task.Run(() => DeleteRoleAsync(host.Services, staged), Ct);
+        await Task.WhenAny(deletion, Task.Delay(TimeSpan.FromSeconds(2), Ct));
+        Assert.False(deletion.IsCompleted, "Borrar el rol no esperó a la asignación en curso.");
         afterFind.Release();
         var added = await adding;
+        var deleted = await deletion;
 
-        Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Code : null);
-        Assert.Equal(RoleErrors.NotFoundCode, added.Error.Code);
-        Assert.Equal(ErrorType.NotFound, added.Error.Type);
+        Assert.True(added.IsSuccess, added.IsFailure ? added.Error.Code : null);
+        Assert.Equal(RoleErrors.HasUsersCode, deleted.Error.Code);
+        Assert.Equal(ErrorType.Conflict, deleted.Error.Type);
+        Assert.Equal(1, deleted.Error.Metadata![RoleErrors.UserCountKey]);
     }
 
     private static async Task<Result> DeleteRoleAsync(IServiceProvider provider, Staged staged)
