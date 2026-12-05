@@ -138,9 +138,7 @@ Lista cerrada. Lo que difiera se anota en «Cambios al contrato» antes de progr
    - `ICapabilityCaller` con `AssistantCapabilityCaller`;
    - el `CapabilityInvoker`, en `Application/Services/Capabilities/`.
 
-   El plan es el commit 68908089.
-
-   Se anota qué lecturas ya se mudaron.
+   El plan es el commit 68908089. Se confirma que estén las 19 lecturas.
 2. Las siete acciones de D1 y sus fuentes: `OrganizationUserActionSource`, `RoleActionSource` y `FormCatalogActionSource`.
 3. `IExecutionActorScope`, `RoleAssignment.Check`, `IdempotencyFilter` y su almacén, `RateLimitMiddleware`, `TenantJobRunner` y la campana.
 4. La lista de cada uso de `currentUser.UserId` en los servicios de las siete acciones y de las nueve lecturas, para B3. Cada uso queda con su destino: permiso, auditoría, «invitado por» o idempotencia.
