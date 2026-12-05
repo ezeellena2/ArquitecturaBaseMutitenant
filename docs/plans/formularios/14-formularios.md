@@ -1,6 +1,6 @@
 # E14 · Formularios: crear, publicar, mandar y recibir (spec)
 
-**Estado:** cerrado · se cerró el 2026-12-04 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-14-formularios). Era la etapa 14 del bloque (decisiones 34 y 78, con las de la §13): nació con la pregunta «Elegir de un catálogo», sobre los catálogos de la E12 y sus campos de la E13. Lo que vale hoy está en [Formularios](../../features/formularios.md#formularios-e14) y [WhatsApp](../../features/whatsapp.md); su plan se retiró al cerrar y queda en la historia de git.
+**Estado:** cerrado · código listo el 2026-12-04 y verificada el 2026-12-05 ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)). Era la etapa 14 del bloque (decisiones 34 y 78, con las de la §13): nació con la pregunta «Elegir de un catálogo», sobre los catálogos de la E12 y sus campos de la E13. Lo que vale hoy está en [Formularios](../../features/formularios.md#formularios-e14) y [WhatsApp](../../features/whatsapp.md); su plan se retiró al cerrar y queda en la historia de git.
 
 **Fuentes:**
 - alcance y decisiones de producto: [hoja de ruta](../2026-10-12-formularios-dinamicos-hoja-de-ruta.md), §E14 y §5;
@@ -162,7 +162,7 @@ Están en la §5 de la hoja de ruta y no se vuelven a preguntar: 86 (la unidad v
 
 ## 15. Cómo se cierra
 
-Código listo el 2026-12-04, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Falta la verificación: el E2E real, el recorrido, la galería y quitar Forms, con lo que dice la [sección del backlog](../../backlog.md#verificación-de-la-etapa-14-formularios). La **prueba real con Meta** queda para la I1 de la 10: con el número de una organización de prueba, abriendo cada variante en un celular. Lo que en ArquitecturaBase ya se probó con Meta, acá se prueba igual:
+Código listo el 2026-12-04, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). La verificación, el 2026-12-05, está en la segunda tabla de abajo; lo que quedó, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-14-formularios). La **prueba real con Meta** queda para la I1 de la 10: con el número de una organización de prueba, abriendo cada variante en un celular. Lo que en ArquitecturaBase ya se probó con Meta, acá se prueba igual:
 1. **Formulario de prueba:** con los siete tipos de pregunta, entre ellos «elegir varias» con mínimo 1 y máximo 3, y con un título de sección, que se ve como subtítulo (`TextSubheading`, que allá Meta aceptó el 2026-11-06). Meta confirma `PUBLISHED`, con un solo Flow, que en el administrador de WhatsApp se llama «Visita a cliente · v1 · ab63a1f9» (165).
 2. **Mandar a una cuenta en inglés:** el formulario llega como está escrito, y el mensaje sin texto del operador («Complete the form “Visita a cliente”.»), el botón, la ayuda de los números y «Elegí hasta N» llegan en inglés. Se abre en Android y en iPhone.
 3. **Completar:** dejar vacía una opcional, poner `12.50` en el número y marcar dos opciones. En el chat aparece el número de la respuesta tras recargar, y las dos opciones quedan en su orden.
@@ -188,6 +188,17 @@ Código listo el 2026-12-04, con el conductor ([conducir una etapa](../../guides
 | Detectores | `conformidad` con 15 commits de la etapa sin nombrar en la spec (14 del back y 1 del front, de 46 y 27); `realinear-docs` y `estado-docs`, con lo propio en 0 con el cierre |
 | Revisión | 11 revisores y los tests enteros, 69 hallazgos (6 repetidos juntados): en el back, 24 arreglados y 16 descartados, en 15 commits; en el front, 8 arreglados y 4 descartados, en 2 commits y uno de documentación en el back |
 | Última revisión | 1 arreglado y 1 al [backlog](../../backlog.md#para-después-de-la-etapa-14-formularios): el `FormPublicationWorker` de un host de prueba ve las publicaciones de otras clases que corren a la vez |
+
+La verificación, el 2026-12-05, sobre una copia del corte (`4a5f149a` y `33c26b54`):
+
+| Paso | Resultado |
+| --- | --- |
+| Build y contrato | verde |
+| E2E real | 50 de 50; el caso de Acciones del asistente, después de poner al día su aserción del teléfono (`bcbadf91` del front): esperaba «Revisar e invitar» abajo y la tarjeta lo pone en la banda desde la decisión 291, como el tablero |
+| Galería | 156 pantallas al lado de su tablero, con sus diferencias arregladas en `8792fbc7`, `3401f55d`, `bb3effae` y `f0727a07` del front |
+| Recorrido a 1440 | 3 de 3, después de arreglar el número de prueba (`3469b628`): su cuenta de Meta, armada con el nombre del escenario, pasaba el tope de 32 de `WhatsAppFlowBinding` y la primera publicación quedaba en «Preparing». Un paso que falla ya no sale antes de su captura (`38484a0f` del front) |
+| Recorrido a 390 | 3 de 3 |
+| Quitar Forms | 161 de 161, con la base vacía; la guía, al día en `47f4357e` |
 
 ### Lo que deja
 
