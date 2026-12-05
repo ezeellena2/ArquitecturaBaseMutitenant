@@ -38,7 +38,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetColumns([FromRoute] Guid id, CancellationToken cancellationToken) =>
         (await records.GetColumnsAsync(id, cancellationToken)).ToActionResult(this);
 
@@ -50,7 +49,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> Search([FromRoute] Guid id, [FromBody] SearchFormRecordsHttpRequest request,
         CancellationToken cancellationToken) =>
         (await records.SearchAsync(id, new SearchFormRecordsRequest
@@ -71,7 +69,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetFacets([FromRoute] Guid id, [FromBody] FormRecordFacetsHttpRequest request,
         CancellationToken cancellationToken) =>
         (await records.GetFacetsAsync(id, new FormRecordFacetsRequest(ToFilters(request.Filters), request.Dimensions),
@@ -85,7 +82,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> ListFacetOptions([FromRoute] Guid id, [FromBody] FormRecordFacetOptionsHttpRequest request,
         CancellationToken cancellationToken) =>
         (await records.ListFacetOptionsAsync(id, new FormRecordFacetOptionsRequest
@@ -104,7 +100,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetRecord([FromRoute] Guid id, [FromRoute] Guid recordId, CancellationToken cancellationToken) =>
         (await records.GetRecordAsync(id, recordId, cancellationToken)).ToActionResult(this);
 
@@ -116,7 +111,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetNavigation([FromRoute] Guid id, [FromRoute] Guid recordId,
         [FromBody] FormRecordNavigationHttpRequest request, CancellationToken cancellationToken) =>
         (await records.GetNavigationAsync(id, recordId, new SearchFormRecordsRequest
@@ -137,7 +131,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(409)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     [ProducesProblem(503)]
     public async Task<IActionResult> Export([FromRoute] Guid id, [FromBody] ExportFormRecordsHttpRequest request,
         CancellationToken cancellationToken) =>
@@ -152,7 +145,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetDashboard([FromRoute] Guid id, [FromBody] FormDashboardHttpRequest request,
         CancellationToken cancellationToken) =>
         (await dashboards.GetAsync(id, new FormDashboardRequest(ToFilters(request.Filters), request.Period), cancellationToken))
@@ -165,7 +157,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetDashboardSettings([FromRoute] Guid id, CancellationToken cancellationToken) =>
         (await dashboards.GetSettingsAsync(id, cancellationToken)).ToActionResult(this);
 
@@ -177,7 +168,6 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> UpdateDashboardSettings([FromRoute] Guid id,
         [FromBody] UpdateFormDashboardSettingsHttpRequest request, CancellationToken cancellationToken) =>
         (await dashboards.UpdateSettingsAsync(id, new UpdateFormDashboardSettingsRequest(request.HiddenCards, request.CountBy),

@@ -109,6 +109,48 @@ internal static class FormsTestData
     }
 
     /// <summary>
+    /// Un formulario publicado (v1, con una pregunta de texto corto) con <paramref name="records"/> respuestas de esa cuenta, guardadas
+    /// como las deja la captura (E14): numeradas desde 1, un minuto entre cada una desde <paramref name="startUtc"/> y con
+    /// <paramref name="text"/> como valor, si lo lleva. Lo usan las pruebas de rutas y de volumen de las respuestas (E15).
+    /// </summary>
+    internal static async Task<(Guid FormId, Guid FieldId, Guid[] RecordIds)> SeedPublishedFormAsync(ApiFactory factory, Guid tenantId,
+        Guid respondentUserId, string name, string prefix, int records, DateTime startUtc, string? text = null)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var recordIds = new Guid[records];
+        Guid formId = Guid.Empty, fieldId = Guid.Empty;
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var definition = FormDefinition.Create(name, prefix, FormAudience.Both, "Enviar",
+                [new FormDraftQuestionInput(null, FormQuestionType.ShortText, "Nombre", Help: null, Required: false, 80, null, null, null,
+                    CatalogId: null, Presentation: null, [])], []).Value;
+            var state = FormDefinitionState.Create(definition.Id);
+            state.LockPrefix(startUtc);
+            var version = FormVersion.Seal(definition, 1, respondentUserId, startUtc.AddHours(-1)).Value;
+            var publication = FormPublication.Create(definition.Id, version.Id, respondentUserId, startUtc.AddHours(-1));
+            Assert.True(publication.BeginPreparing().IsSuccess);
+            Assert.True(publication.PublishAndActivate(state, startUtc.AddHours(-1)).IsSuccess);
+            db.AddRange(definition, state, version, publication);
+            (formId, fieldId) = (definition.Id, FormDraft.QuestionsFromJson(version.QuestionsJson)[0].FieldId);
+            for (var index = 0; index < records; index++)
+            {
+                var submittedAtUtc = startUtc.AddMinutes(index);
+                var record = FormRecord.CreateMember(definition.Id, version.Id, state.IssueNextNumber(), $"whatsapp:{Guid.CreateVersion7():D}",
+                    "whatsapp", respondentUserId, [], submittedAtUtc, submittedAtUtc);
+                db.Add(record);
+                if (text is not null) db.Add(FormRecordValue.ForText(record.Id, fieldId, FormQuestionType.ShortText, text));
+                recordIds[index] = record.Id;
+            }
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        return (formId, fieldId, recordIds);
+    }
+
+    /// <summary>
     /// Espera a que <paramref name="count"/> transacciones esperen el advisory lock de esa clave (<c>hashtextextended</c>, como
     /// <c>AcquireAdvisoryLocksAsync</c> y la barrera de archivos): así una prueba sabe que dos pedidos llegaron al lock a la vez.
     /// </summary>

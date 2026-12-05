@@ -86,7 +86,7 @@ internal sealed partial class FormsContractContributor
                 var idempotent = IsFormsIdempotent(path, method);
                 HttpContractDocumentation.Describe(document, path, method,
                     "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. "
-                    + "Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. "
+                    + (IsRecordsPath(path) ? "" : "Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. ")
                     + FormDescription(path, method),
                     FormErrors(path, method), idempotent: idempotent, authenticated: true);
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
@@ -105,6 +105,10 @@ internal sealed partial class FormsContractContributor
                         Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [JsonValue.Create("no-store")!] },
                     };
                 }
+                if (path.EndsWith("/records/export", StringComparison.Ordinal)
+                    && operation.Responses?.TryGetValue("200", out var exportResponse) == true
+                    && exportResponse is OpenApiResponse file)
+                    DescribeFileHeaders(file);
                 foreach (var response in operation.Responses?.Values.AsEnumerable() ?? [])
                     if (response.Content?.ContainsKey("application/json") == true)
                     { response.Content.Remove("text/plain"); response.Content.Remove("text/json"); }
@@ -122,6 +126,36 @@ internal sealed partial class FormsContractContributor
         foreach (var sendPath in WhatsAppFormSendPaths)
             HttpContractDocumentation.AddErrors(document, sendPath, HttpMethod.Post, offerErrors);
     }
+
+    /// <summary>
+    /// El archivo de las respuestas (E15, B8 y B11), como lo sirve <c>FormFileResults</c>: adjunto, con su nombre en UTF-8, sin
+    /// guardarse en el navegador ni adivinar su tipo.
+    /// </summary>
+    private static void DescribeFileHeaders(OpenApiResponse response)
+    {
+        response.Headers ??= new Dictionary<string, IOpenApiHeader>();
+        response.Headers["Content-Disposition"] = new OpenApiHeader
+        {
+            Description = "attachment, con el nombre <formulario>-<aaaa-mm-dd>.xlsx en la zona de quien exporta, también en UTF-8 (filename*).",
+            Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+        };
+        response.Headers["Cache-Control"] = new OpenApiHeader
+        {
+            Description = "no-store: el navegador no guarda las respuestas exportadas.",
+            Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [JsonValue.Create("no-store")!] },
+        };
+        response.Headers["X-Content-Type-Options"] = new OpenApiHeader
+        {
+            Description = "nosniff: el navegador no adivina el tipo del archivo.",
+            Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [JsonValue.Create("nosniff")!] },
+        };
+    }
+
+    /// <summary>Las rutas de las respuestas (E15): están conectadas con su servicio desde B4 a B10 y no responden 501.</summary>
+    private static bool IsRecordsPath(string path) =>
+        path == FormsPrefix + "/overview"
+        || path.Contains("/records", StringComparison.Ordinal)
+        || path.EndsWith("/dashboard-settings", StringComparison.Ordinal);
 
     private static bool IsFormDefinitionPath(string path) =>
         path == FormsPrefix || path.StartsWith(FormsPrefix + "/", StringComparison.Ordinal)
@@ -157,8 +191,8 @@ internal sealed partial class FormsContractContributor
             HttpContractDocumentation.CoreError(403, "Legal.AcceptanceRequired"),
             HttpContractDocumentation.CoreError(404, "Http.NotFound"),
             HttpContractDocumentation.CoreError(500, "General.Unexpected"),
-            HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode),
         };
+        if (!IsRecordsPath(path)) errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
         void Add(int status, string code, string? field = null) => errors.Add(FormTextError(status, code, field));
 
         var list = path == FormsPrefix && method == HttpMethod.Get;
