@@ -437,7 +437,7 @@ internal static partial class WhatsAppFlowBuilder
                         ["label"] = question.Label,
                         ["input-type"] = "text",
                         ["required"] = question.Required,
-                        ["max-chars"] = question.MaxLength ?? WhatsAppFlowLimits.DefaultShortTextChars,
+                        ["max-chars"] = question.MaxLength ?? StructuredAnswerRules.DefaultShortTextChars,
                     };
                     if (help is not null) node["helper-text"] = help;
                     return node;
@@ -451,7 +451,7 @@ internal static partial class WhatsAppFlowBuilder
                         ["name"] = key,
                         ["label"] = question.Label,
                         ["required"] = question.Required,
-                        ["max-length"] = question.MaxLength ?? WhatsAppFlowLimits.DefaultLongTextChars,
+                        ["max-length"] = question.MaxLength ?? StructuredAnswerRules.DefaultLongTextChars,
                     };
                     if (help is not null) node["helper-text"] = help;
                     return node;
@@ -651,8 +651,8 @@ internal static partial class WhatsAppFlowBuilder
         {
             var valueBytes = question.Type switch
             {
-                StructuredQuestionType.ShortText => 2 + (6 * (question.MaxLength ?? WhatsAppFlowLimits.DefaultShortTextChars)),
-                StructuredQuestionType.LongText => 2 + (6 * (question.MaxLength ?? WhatsAppFlowLimits.DefaultLongTextChars)),
+                StructuredQuestionType.ShortText => 2 + (6 * (question.MaxLength ?? StructuredAnswerRules.DefaultShortTextChars)),
+                StructuredQuestionType.LongText => 2 + (6 * (question.MaxLength ?? StructuredAnswerRules.DefaultLongTextChars)),
                 StructuredQuestionType.Number => 62,
                 StructuredQuestionType.Date => 12,
                 StructuredQuestionType.YesNo => 7,

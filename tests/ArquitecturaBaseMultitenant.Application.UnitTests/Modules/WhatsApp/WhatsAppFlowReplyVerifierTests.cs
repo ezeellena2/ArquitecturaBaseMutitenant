@@ -251,6 +251,34 @@ public sealed class WhatsAppFlowReplyVerifierTests
         Assert.Equal(WhatsAppFlowReplyVerifyOutcome.UnknownProfile, corruptedMap.Outcome);
     }
 
+    [Theory]
+    [InlineData(StructuredQuestionType.ShortText, "max-chars")]
+    [InlineData(StructuredQuestionType.LongText, "max-length")]
+    public void A_text_without_its_own_limit_lets_write_in_the_flow_exactly_what_the_capture_accepts(StructuredQuestionType type,
+        string flowProperty)
+    {
+        var fieldId = Guid.Parse("01930000-0000-7000-8000-000000000801");
+        var limit = type == StructuredQuestionType.ShortText
+            ? StructuredAnswerRules.DefaultShortTextChars
+            : StructuredAnswerRules.DefaultLongTextChars;
+        var built = BuildSingleQuestionFlow(new StructuredFormQuestion(
+            fieldId, type, "Detalle", null, true, null, null, null, null, null, null, []));
+        string Reply(int length) => JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["flow_token"] = "tok-limit",
+            [WhatsAppFlowBuilder.FieldKey(fieldId)] = new string('a', length),
+        });
+
+        // El Flow deja escribir el mismo largo por defecto que acepta el guardado de Formularios, y rechaza con su mismo código.
+        Assert.Contains($"\"{flowProperty}\":{limit}", built.FlowJson, StringComparison.Ordinal);
+        Assert.Equal(WhatsAppFlowReplyVerifyOutcome.Verified,
+            WhatsAppFlowReplyVerifier.Verify(Reply(limit), built.Profile, built.FieldMapJson, "es-AR", offerJson: null).Outcome);
+        var tooLong = WhatsAppFlowReplyVerifier.Verify(Reply(limit + 1), built.Profile, built.FieldMapJson, "es-AR", offerJson: null);
+        Assert.Equal(WhatsAppFlowReplyVerifyOutcome.Rejected, tooLong.Outcome);
+        Assert.Equal(FormRecordErrors.InvalidResponseCode, tooLong.ErrorCode);
+        Assert.Equal(FormRecordErrors.InvalidResponseCode, StructuredAnswerRules.InvalidResponseCode);
+    }
+
     private static WhatsAppBuiltFlow BuildSingleQuestionFlow(StructuredFormQuestion question) =>
         WhatsAppFlowBuilder.Build(new StructuredFormVersion(
             DefinitionId,
