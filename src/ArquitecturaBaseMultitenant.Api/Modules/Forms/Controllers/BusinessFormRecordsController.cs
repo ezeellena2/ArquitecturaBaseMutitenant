@@ -4,8 +4,10 @@ using ArquitecturaBaseMultitenant.Api.Modules.Forms.Contracts;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +17,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 
 /// <summary>
 /// Respuestas de un formulario de la organización (E15): columnas, planilla, facetas, detalle con su navegación, exportación a Excel y
-/// tablero con ajustes personales. Contrato publicado en la K1: cada ruta responde 501 hasta que B3 a B11 la conecte con su servicio.
+/// tablero con ajustes personales. Contrato publicado en la K1: cada ruta responde 501 hasta que B3 a B11 la conecte con su servicio
+/// (las columnas y la planilla, en la B4).
 /// Los <c>POST</c> solo leen y no llevan <c>[Idempotent]</c>; un formulario o respuesta ajenos o con <c>forms</c> apagada responden 404.
 /// </summary>
 [ApiController]
@@ -23,7 +26,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 [Tags("Forms")]
 [Access(Access.Business)]
 [FeatureGate("forms")]
-public sealed class BusinessFormRecordsController : ControllerBase
+public sealed class BusinessFormRecordsController(IFormRecordQueryService records) : ControllerBase
 {
     private const string Spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -35,7 +38,8 @@ public sealed class BusinessFormRecordsController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult GetColumns([FromRoute] Guid id) => Pending();
+    public async Task<IActionResult> GetColumns([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        (await records.GetColumnsAsync(id, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/search")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -46,7 +50,17 @@ public sealed class BusinessFormRecordsController : ControllerBase
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult Search([FromRoute] Guid id, [FromBody] SearchFormRecordsHttpRequest request) => Pending();
+    public async Task<IActionResult> Search([FromRoute] Guid id, [FromBody] SearchFormRecordsHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await records.SearchAsync(id, new SearchFormRecordsRequest
+        {
+            Page = request.Page ?? PagedRequest.DefaultPage,
+            PageSize = request.PageSize ?? PagedRequest.DefaultPageSize,
+            Sort = request.Sort,
+            SortFieldId = request.SortFieldId,
+            SortCatalogFieldId = request.SortCatalogFieldId,
+            Filters = ToFilters(request.Filters),
+        }, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/facets")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -140,4 +154,16 @@ public sealed class BusinessFormRecordsController : ControllerBase
         [FromBody] UpdateFormDashboardSettingsHttpRequest request) => Pending();
 
     private IActionResult Pending() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    // Los filtros del cuerpo, sin validar: los valida el servicio, que los comparte la planilla, los conteos, el Excel y el tablero.
+    private static FormRecordFiltersInput? ToFilters(FormRecordFiltersHttpRequest? filters) => filters is null
+        ? null
+        : new FormRecordFiltersInput(
+            filters.Search,
+            filters.Companies,
+            filters.Respondents?.Select(item => new FormRecordRespondentInput(item?.Kind, item?.Id)).ToArray(),
+            filters.Versions,
+            filters.Received is { } received ? new FormRecordReceivedInput(received.Preset, received.FromUtc, received.ToUtc) : null,
+            filters.Conditions?.Select(item => item is null ? null : new FormRecordConditionInput(item.FieldId, item.Operator, item.Values))
+                .ToArray());
 }

@@ -114,6 +114,17 @@ public sealed class SortIndexTests(ApiFactory factory)
         new("FormReader.Sort", "questionCount", null),
         new("FormReader.Sort", "status", null),
         new("FormReader.Sort", "updatedAtUtc", new("tenant", "FormDefinitions", "ModifiedAtUtc")),
+        // Respuestas (E15, B4, precisión 2): la planilla ordena las respuestas de un formulario, y sus índices empiezan por
+        // (TenantId, DefinitionId, …), no por (TenantId, campo, Id); el valor de una pregunta o de un dato sellado sale de una
+        // unión con FormRecordValues. La B12 mide sus planes con EXPLAIN.
+        new("FormRecordQueryFilters.Sort", "number", null),
+        new("FormRecordQueryFilters.Sort", "submittedAtUtc", null),
+        new("FormRecordQueryFilters.Sort", "respondentKind", null),
+        new("FormRecordQueryFilters.Sort", "channel", null),
+        new("FormRecordQueryFilters.Sort", "answerText", null),
+        new("FormRecordQueryFilters.Sort", "answerNumber", null),
+        new("FormRecordQueryFilters.Sort", "answerDate", null),
+        new("FormRecordQueryFilters.Sort", "answerBool", null),
     ];
 
     private static readonly Regex BtreeColumns = new(@"USING btree \((?<columns>[^)]*)\)", RegexOptions.CultureInvariant);
