@@ -160,16 +160,16 @@ public sealed class FormPublicationsTests(ApiFactory factory)
 
         clock.Advance(TimeSpan.FromSeconds(10));
         await RunWorkerIterationAsync(host.Services);
-        Assert.Empty(channel.GetCalls);
+        Assert.DoesNotContain(pub2Id, channel.GetCalls);
 
         clock.Advance(TimeSpan.FromSeconds(5));
         await RunWorkerIterationAsync(host.Services);
-        Assert.Single(channel.GetCalls);
+        Assert.Equal(1, channel.GetCalls.Count(id => id == pub2Id));
         Assert.Equal(1, channel.PublishCalls.Count(id => id == pub2Id));
 
         clock.Advance(TimeSpan.FromSeconds(29));
         await RunWorkerIterationAsync(host.Services);
-        Assert.Single(channel.GetCalls);
+        Assert.Equal(1, channel.GetCalls.Count(id => id == pub2Id));
 
         // A los 30 s la verificación devuelve RequiresReview -> NeedsReview.
         channel.NextGet = _ => new StructuredPublicationResult(
@@ -180,7 +180,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             Issues: []);
         clock.Advance(TimeSpan.FromSeconds(1));
         await RunWorkerIterationAsync(host.Services);
-        Assert.Equal(2, channel.GetCalls.Count);
+        Assert.Equal(2, channel.GetCalls.Count(id => id == pub2Id));
 
         var pub2Review = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{pub2Id}", Ct);
         Assert.Equal("NeedsReview", pub2Review.GetProperty("state").GetString());
@@ -749,7 +749,8 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var idle = await Task.WhenAny(copies).WaitAsync(TimeSpan.FromSeconds(30), Ct);
         await idle;
         var busy = copies.Single(copy => copy != idle);
-        Assert.Equal(new[] { publicationId }, channel.PublishCalls);
+        // Solo las llamadas de esta publicación: el worker también toma las de otras clases que corren a la vez sobre la misma base.
+        Assert.Equal(1, channel.PublishCalls.Count(id => id == publicationId));
 
         // 3. Mientras el canal sigue trabajando, el lease se renueva: pasado el plazo original, otra copia no la retoma.
         var firstLease = await LeaseExpiresAtAsync(tenantId, publicationId);
@@ -770,8 +771,8 @@ public sealed class FormPublicationsTests(ApiFactory factory)
 
         Assert.True(lease > firstLease);
         await RunWorkerIterationAsync(host.Services);
-        Assert.Equal(new[] { publicationId }, channel.PublishCalls);
-        Assert.Empty(channel.GetCalls);
+        Assert.Equal(1, channel.PublishCalls.Count(id => id == publicationId));
+        Assert.DoesNotContain(publicationId, channel.GetCalls);
 
         release.SetResult(new StructuredPublicationResult(StructuredPublicationState.Published, false, "Control de stock · v1 · 00000000", null, []));
         await busy.WaitAsync(TimeSpan.FromSeconds(30), Ct);
