@@ -89,6 +89,29 @@ public sealed class AssistantTurnProviderRoundtripTests
         Assert.Equal(AssistantErrors.QuickQueryNotAvailableCode, rejection.RootElement.GetProperty("code").GetString());
     }
 
+    /// <summary>
+    /// KAN-101: una empresa fuera del alcance sigue cortando el turno, porque su «no encontrada» enmascara también un permiso
+    /// de empresa quitado en el medio, y el modelo no vuelve a llamar con lo que ya tiene en el turno.
+    /// </summary>
+    [Fact]
+    public async Task Tool_call_for_a_company_out_of_scope_still_stops_the_turn()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business");
+        session.Provider.ToolKey = "org_company_members";
+        session.Provider.ToolArguments = new() { ["companyId"] = Guid.NewGuid().ToString("D"), ["page"] = 1, ["pageSize"] = 10 };
+        session.Provider.Release();
+        var conversation = await session.ConversationAsync();
+        using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+        using var response = await session.OpenStreamAsync(send, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        var terminal = await stream.TerminalAsync(Ct);
+        Assert.Equal("error", terminal.Event);
+        Assert.Equal(ArquitecturaBaseMultitenant.Domain.Tenancy.CompanyErrors.NotFoundCode, terminal.Data.GetProperty("code").GetString());
+        Assert.Equal(1, session.Provider.Calls);
+        Assert.Empty(session.Provider.ToolResults);
+    }
+
     [Fact]
     public async Task Consumer_turn_result_omits_shared_personal_monthly_used_cost()
     {

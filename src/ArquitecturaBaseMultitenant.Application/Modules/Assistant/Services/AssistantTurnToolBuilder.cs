@@ -55,9 +55,11 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         if (allowed.IsFailure) return allowed.Error;
         if (!await tool.IsAvailableAsync(ct)) return AssistantErrors.QuickQueryNotAvailable;
         // KAN-101: con quien pregunta todavía autorizado, un error de validación o de algo que no existe es del pedido del
-        // modelo y vuelve como dato para que lo corrija; perder el acceso, el permiso o el turno sigue cortándolo.
+        // modelo y vuelve como dato para que lo corrija; perder el acceso, el permiso o el turno sigue cortándolo. Una empresa
+        // fuera del alcance también corta: su «no encontrada» enmascara a propósito un permiso de empresa quitado en el medio.
         if (data.IsFailure)
             return data.Error.Type is ErrorType.Validation or ErrorType.NotFound
+                && data.Error.Code != Domain.Tenancy.CompanyErrors.NotFoundCode
                 ? Execution(new AssistantToolRejectionData(data.Error.Code))
                 : data.Error;
         return Execution(data.Value);
