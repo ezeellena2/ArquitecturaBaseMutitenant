@@ -112,6 +112,15 @@ public sealed partial class FormRecordsTests
         // Buscar sin acentos ni mayúsculas: en las opciones propias, en la etiqueta sellada del catálogo y en los nombres.
         Assert.Equal(["Cerrado=0*"], await SearchOptionsAsync(world, Field(world.State), "CERR", new { versions = new[] { 3 } }));
         Assert.Equal(["Lácteos Sur=1*"], await SearchOptionsAsync(world, Field(world.Customer), "lacteos"));
+        Assert.Equal(["Frigorífico Norte=1*"], await SearchOptionsAsync(world, Field(world.Customer), "FRIGORÍFICO"));
+        // En el catálogo la base busca y pagina: «ÉS» trae Oeste y Este (no Lácteos), con su total y la más reciente primero.
+        var (found, labels) = await PostAsync(world, "facet-options",
+            new { dimension = Field(world.Customer), search = "ÉS", pageSize = 20 });
+        Assert.Equal(HttpStatusCode.OK, found);
+        Assert.Equal(2, labels.GetProperty("totalCount").GetInt32());
+        Assert.Equal(["Molino Oeste=1*", "Granja Este=1*"],
+            labels.GetProperty("items").EnumerateArray().Select(option => Option(option, byLabel: true)));
+        Assert.Empty(await SearchOptionsAsync(world, Field(world.Customer), "%"));
         Assert.Empty(await SearchOptionsAsync(world, "respondent", "nadie-con-este-nombre"));
         Assert.Empty(await SearchOptionsAsync(world, "company", "ninguna-con-este-nombre"));
     }

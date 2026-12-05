@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -43,19 +42,15 @@ internal sealed partial class FormRecordReader
             _ => throw new InvalidOperationException($"The {dimension.Kind} facet is counted by value, not paged in SQL."),
         };
 
+        // La etiqueta sellada ("ChoiceLabel") se busca en la base, sin acentos ni mayúsculas, antes de contar y paginar. No tiene
+        // índice trigram ni le hace falta (B12): compara solo las opciones de esta pregunta, que ya acota (TenantId, FieldId, ChoiceId).
         // «Sin empresa» primero; después las que más respuestas tienen y, con la misma cantidad, la más reciente.
-        var ordered = rows.OrderByDescending(row => row.Id == Guid.Empty).ThenByDescending(row => row.Count)
+        return await rows.ApplySearch(options.LabelSearch, row => row.Label)
+            .OrderByDescending(row => row.Id == Guid.Empty).ThenByDescending(row => row.Count)
             .ThenByDescending(row => row.LastUtc).ThenBy(row => row.IsContact).ThenBy(row => row.Id)
             .Select(row => new FormRecordFacetOptionRow(row.Id == Guid.Empty ? null : row.Id, row.IsContact, row.Label, row.Retired,
-                row.Count));
-        if (options.LabelSearch is not { } search) return await ordered.ToPagedResultAsync(page, ct);
-
-        // La etiqueta sellada ("ChoiceLabel") no tiene índice trigram: buscarla lee las opciones distintas de esta pregunta (una
-        // consulta agrupada) y las compara en memoria sin acentos ni mayúsculas, como FormRecordCondition.
-        var wanted = IdentifierNormalizer.FoldDiacritics(search);
-        var all = await ordered.ToListAsync(ct);
-        return PagedResult.Slice(
-            [.. all.Where(row => IdentifierNormalizer.FoldDiacritics(row.Label).Contains(wanted, StringComparison.Ordinal))], page);
+                row.Count))
+            .ToPagedResultAsync(page, ct);
     }
 
     public async Task<IReadOnlyList<FormRecordFacetCountRow>> ListValueCountsAsync(FormRecordQuery query,
