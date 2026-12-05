@@ -490,6 +490,73 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_profile_name_the_key_ring_cannot_open_is_read_as_absent_and_the_reply_still_enters_the_chat_once()
+    {
+        var graph = new FakeGraph();
+        var flowClient = new PublishingFakeFlowClient();
+        var cloud = new CapturingCloudHandler();
+        await using var host = CreateHost(factory, graph, flowClient, logs: null, cloud);
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        using var ownerClient = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerClient, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+
+        var phoneId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(ownerClient, phoneId, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        }
+
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Insumos", ("I-01", "Glifosato 48%"), ("I-02", "Atrazina 90%"));
+        var (formId, versionId, fieldMap) = await CreateAndPublishRichFormAsync(ownerClient, host.Services, tenantId, catalog.Id);
+
+        var customerPhone = WhatsAppAttentionJourney.NewPhone();
+        await ReceiveTextAndDrainAsync(host, anonymous, phoneId, customerPhone, "Hola");
+        var chatId = await FindChatIdAsync(ownerClient, CustomersInbox, customerPhone);
+        var (sessionId, token) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, chatId, formId, versionId);
+        var reply = JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["flow_token"] = token,
+            [fieldMap.Single(f => f.Type == StructuredQuestionType.ShortText).Key] = "Lote 9",
+            [fieldMap.Single(f => f.Type == StructuredQuestionType.Number).Key] = "3",
+            [fieldMap.Single(f => f.Type == StructuredQuestionType.Choice).Key] = "o1",
+        });
+
+        // 1) Una clave que el anillo ya no tiene deja ilegibles la respuesta y el nombre del perfil, que llegaron juntos: la respuesta
+        // entra al chat como no reconocida, una sola vez, sin reintentarse, y la sesión sigue esperando.
+        var unreadableWamid = "wamid.sealed-profile." + Guid.NewGuid().ToString("N");
+        await PostNfmReplyOnlyAsync(anonymous, phoneId, customerPhone, unreadableWamid, reply, TimeProvider.System.GetUtcNow());
+        await SealWithForeignKeyAsync(host.Services, unreadableWamid, reply);
+        await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
+
+        var unreadable = await ReadWhatsAppMessageAsync(host.Services, unreadableWamid);
+        Assert.Equal(WhatsAppMessageStatus.Processed, unreadable.Status);
+        Assert.Equal(1, unreadable.Attempts);
+        Assert.Null(unreadable.NextAttemptAtUtc);
+        Assert.Null(unreadable.EncryptedProfileName);
+        Assert.NotNull(await ReadChatMessageIdByWamidAsync(host.Services, tenantId, unreadableWamid));
+        var waiting = await ReadSessionAsync(host.Services, tenantId, sessionId);
+        Assert.Equal(WhatsAppFlowSessionState.Pending, waiting.State);
+        Assert.Null(waiting.ResponseMessageId);
+
+        // 2) La respuesta se lee pero el nombre del perfil no: el contacto sigue sin ese nombre y la respuesta se captura igual.
+        var readableWamid = "wamid.sealed-profile." + Guid.NewGuid().ToString("N");
+        await PostNfmReplyOnlyAsync(anonymous, phoneId, customerPhone, readableWamid, reply, TimeProvider.System.GetUtcNow());
+        await SealWithForeignKeyAsync(host.Services, readableWamid, replyJson: null);
+        await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
+
+        var readable = await ReadWhatsAppMessageAsync(host.Services, readableWamid);
+        Assert.Equal(WhatsAppMessageStatus.Processed, readable.Status);
+        Assert.Equal(1, readable.Attempts);
+        Assert.Null(readable.EncryptedProfileName);
+        var completed = await ReadSessionAsync(host.Services, tenantId, sessionId);
+        Assert.Equal(WhatsAppFlowSessionState.Completed, completed.State);
+        Assert.NotNull(completed.RecordId);
+        Assert.Equal(await ReadChatMessageIdByWamidAsync(host.Services, tenantId, readableWamid), completed.ResponseMessageId);
+    }
+
+    [Fact]
     public async Task Migration_down_refuses_when_protected_flow_response_exists_and_roundtrips_cleanly_when_cleared()
     {
         await using var isolated = new ApiFactory();
@@ -807,6 +874,23 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
             .Set<WhatsAppFlowSession>().AsNoTracking().SingleAsync(s => s.Id == sessionId, Ct);
+    }
+
+    /// <summary>
+    /// Recifra con otro propósito el nombre del perfil guardado y, si se pasa, también la respuesta: así quedan las filas que el anillo
+    /// ya no abre, como las de una clave perdida.
+    /// </summary>
+    private static async Task SealWithForeignKeyAsync(IServiceProvider root, string wamid, string? replyJson)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var protector = scope.ServiceProvider.GetRequiredService<IPayloadProtector>();
+        var foreignProfile = protector.Protect("Cliente Flow", Guid.NewGuid());
+        var foreignReply = replyJson is null ? null : protector.Protect(replyJson, Guid.NewGuid());
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>()
+            .Where(m => m.Wamid == wamid && m.EventType == WhatsAppMessage.InboundEventType && m.EncryptedProfileName != null)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(m => m.EncryptedProfileName, foreignProfile)
+                .SetProperty(m => m.ProtectedFlowResponse, m => foreignReply ?? m.ProtectedFlowResponse), Ct));
     }
 
     private static async Task<WhatsAppMessage> ReadWhatsAppMessageAsync(IServiceProvider root, string wamid)
