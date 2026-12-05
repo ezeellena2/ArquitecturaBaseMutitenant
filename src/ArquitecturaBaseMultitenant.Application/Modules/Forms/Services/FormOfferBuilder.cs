@@ -476,10 +476,12 @@ internal sealed class FormOfferBuilder(
             Offers[question.FieldId] = options;
         }
 
+        /// <summary>Un impedimento de la pregunta; con <c>TooManyOptions</c> lleva el tope que pasó (200 o 20), que la pantalla muestra.</summary>
         public void Problem(StructuredFormQuestion question, int count, string code, int? minSelections)
         {
+            var maxOptions = code == FormOfferErrors.TooManyOptionsCode ? MaxOptionsFor(question.Type) : (int?)null;
             OptionCounts.Add(new StructuredOptionCount(question.FieldId, question.Label, count));
-            Problems.Add(new StructuredOfferProblem(question.FieldId, question.Label, code, minSelections));
+            Problems.Add(new StructuredOfferProblem(question.FieldId, question.Label, code, minSelections, maxOptions));
             Offers[question.FieldId] = [];
         }
     }

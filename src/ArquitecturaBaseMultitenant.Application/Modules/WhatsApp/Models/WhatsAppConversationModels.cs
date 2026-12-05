@@ -188,8 +188,11 @@ public sealed record WhatsAppFormOptionCountResponse(Guid FieldId, string Label,
     public override string ToString() => nameof(WhatsAppFormOptionCountResponse);
 }
 
-/// <summary>Un problema de la oferta de opciones o del canal que impide mandar el formulario en esta conversación (E14, §5).</summary>
-public sealed record WhatsAppFormOfferProblemResponse(Guid? FieldId, string? Label, string Code, int? MinSelections)
+/// <summary>
+/// Un problema de la oferta de opciones o del canal que impide mandar el formulario en esta conversación (E14, §5):
+/// <c>minSelections</c> va con <c>TooFewOptions</c> y <c>maxOptions</c>, el tope de la pregunta, con <c>TooManyOptions</c>.
+/// </summary>
+public sealed record WhatsAppFormOfferProblemResponse(Guid? FieldId, string? Label, string Code, int? MinSelections, int? MaxOptions)
 {
     public override string ToString() => nameof(WhatsAppFormOfferProblemResponse);
 }

@@ -63,6 +63,8 @@ public sealed class WhatsAppFormSendServiceTests
         [
             new StructuredFormChoice(Guid.NewGuid(), versionWithFlow, 1, "Con Flow", "CF", 2, [], []),
             new StructuredFormChoice(Guid.NewGuid(), versionWithoutFlow, 2, "Sin Flow", "SF", 3, [], []),
+            new StructuredFormChoice(Guid.NewGuid(), versionWithFlow, 3, "Con tope", "CT", 1, [],
+                [new StructuredOfferProblem(Guid.NewGuid(), "Fallas", FormOfferErrors.TooManyOptionsCode, null, 20)]),
         ];
 
         // Un envío pendiente (OutboxStatus.Pending) apaga el botón; uno «Sin confirmar» (240) no bloquea.
@@ -80,6 +82,9 @@ public sealed class WhatsAppFormSendServiceTests
         var problem = Assert.Single(ready.Value.Forms.Items[1].OfferProblems);
         Assert.Equal(WhatsAppErrors.FlowNotPublishedForNumberCode, problem.Code);
         Assert.Null(problem.FieldId);
+        Assert.Null(problem.MaxOptions);
+        var overLimit = Assert.Single(ready.Value.Forms.Items[2].OfferProblems);
+        Assert.Equal((FormOfferErrors.TooManyOptionsCode, (int?)null, (int?)20), (overLimit.Code, overLimit.MinSelections, overLimit.MaxOptions));
 
         // Si en Internos la persona dejó de ser miembro activo, el botón queda apagado con NotEmployee.
         harness.ActiveMembers.ActiveMemberUserId = null;

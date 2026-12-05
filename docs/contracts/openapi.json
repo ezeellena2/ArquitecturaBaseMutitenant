@@ -128782,9 +128782,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "maxOptions": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         },
-        "description": "Un problema de la oferta de opciones o del canal que impide mandar el formulario en esta conversación (E14, §5)."
+        "description": "Un problema de la oferta de opciones o del canal que impide mandar el formulario en esta conversación (E14, §5):\n`minSelections` va con `TooFewOptions` y `maxOptions`, el tope de la pregunta, con `TooManyOptions`."
       },
       "WhatsAppFormOptionCountResponse": {
         "required": [
