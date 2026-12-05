@@ -5,7 +5,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 
 /// <summary>
 /// Lecturas de las respuestas de un formulario de la organización activa (E15): el esquema del pedido y la planilla (B4), los conteos
-/// de «Filtros» (B6), donde cada dimensión ignora solo su propio filtro, el detalle y la navegación (B7), y el Excel (B8).
+/// de «Filtros» (B6), donde cada dimensión ignora solo su propio filtro, el detalle y la navegación (B7), el Excel (B8) y el tablero
+/// con los ajustes de quien mira (B9).
 /// </summary>
 public interface IFormRecordReader
 {
@@ -65,4 +66,22 @@ public interface IFormRecordReader
     /// filtrar ni ordenar. Una que ya no está no viene.
     /// </summary>
     Task<FormRecordExportBatchResponse> ListExportBatchAsync(FormRecordQuery query, IReadOnlyList<Guid> recordIds, CancellationToken ct);
+
+    /// <summary>
+    /// Lo que el tablero lee con los filtros de <paramref name="query"/>, agrupado en SQL: el total con la primera y la última
+    /// respuesta, cada pregunta de número, los períodos desde <see cref="FormDashboardQuery.BucketsFromUtc"/> en la zona de quien mira,
+    /// las opciones elegidas de cada pregunta de elegir con cuántas la contestaron y sus sumas, y las primeras siete personas que más
+    /// cargaron (una más que las filas del tablero, para saber si hay «Otras»).
+    /// </summary>
+    Task<FormDashboardSourceResponse> ListDashboardAsync(FormRecordQuery query, FormDashboardQuery dashboard, CancellationToken ct);
+
+    /// <summary>
+    /// Las sumas de los números en las filas que muestra el tablero (cada opción, cada persona y «Otras», con las respuestas que
+    /// eligieron alguna opción que no se muestra, contadas una vez) y la última etiqueta sellada de cada opción que se muestra.
+    /// </summary>
+    Task<FormDashboardBreakdownResponse> ListDashboardBreakdownAsync(FormRecordQuery query, FormDashboardShownQuery shown,
+        CancellationToken ct);
+
+    /// <summary>Los ajustes del tablero que guardó esa cuenta para ese formulario, como JSON; <c>null</c> si nunca guardó.</summary>
+    Task<string?> FindDashboardSettingsAsync(Guid userId, Guid formId, CancellationToken ct);
 }

@@ -14,8 +14,12 @@ public sealed class FormDashboardSettings : ITenantOwned
     /// <summary>Claves máximas combinadas entre <c>hiddenCards</c> y <c>countBy</c> (E15, §Contrato).</summary>
     public const int MaxKeys = 100;
 
-    private const string CountMetric = "count";
-    private const string SumMetricPrefix = "sum:";
+    /// <summary>Lo que cuenta una tarjeta por omisión: la cantidad de respuestas.</summary>
+    public const string CountMetric = "count";
+
+    /// <summary>Una tarjeta que suma una pregunta de número: <c>sum:&lt;fieldId&gt;</c>.</summary>
+    public const string SumMetricPrefix = "sum:";
+
     private const string HiddenCardsField = "hiddenCards";
     private const string CountByField = "countBy";
 
@@ -67,14 +71,20 @@ public sealed class FormDashboardSettings : ITenantOwned
         return Result.Success();
     }
 
-    public FormDashboardSettingsData ReadSettings()
+    public FormDashboardSettingsData ReadSettings() => Read(Settings);
+
+    /// <summary>
+    /// Los ajustes guardados en <see cref="Settings"/>, sin lo que no tiene forma de clave o de métrica: lo usa el <c>GET</c>, que lee
+    /// el JSON sin cargar la entidad.
+    /// </summary>
+    public static FormDashboardSettingsData Read(string? settings)
     {
-        if (string.IsNullOrWhiteSpace(Settings))
+        if (string.IsNullOrWhiteSpace(settings))
         {
             return new FormDashboardSettingsData([], new Dictionary<string, string>(StringComparer.Ordinal));
         }
 
-        var parsed = JsonSerializer.Deserialize<StoredSettings>(Settings, JsonOptions);
+        var parsed = JsonSerializer.Deserialize<StoredSettings>(settings, JsonOptions);
         var hidden = parsed?.HiddenCards?.Where(IsValidCardKey).Distinct(StringComparer.Ordinal).ToArray() ?? [];
         var countBy = new Dictionary<string, string>(StringComparer.Ordinal);
         if (parsed?.CountBy is not null)

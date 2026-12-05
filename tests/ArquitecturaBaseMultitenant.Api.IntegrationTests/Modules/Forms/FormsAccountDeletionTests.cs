@@ -22,8 +22,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 /// <summary>
 /// E14 (B11, §6.9, §10 y decisión 23): <c>FormsAccountDeletionParticipant</c> exige la transacción y el alcance del llamador, limpia
-/// <c>RespondentUserId</c> en <c>FormRecords</c> y las barreras vigentes de la cuenta, y conserva las respuestas y todos sus
-/// <c>FormRecordValues</c> (incluido <c>ChoiceLabel</c>).
+/// <c>RespondentUserId</c> en <c>FormRecords</c>, las barreras vigentes de la cuenta y sus ajustes del tablero (E15, B9), y conserva las
+/// respuestas y todos sus <c>FormRecordValues</c> (incluido <c>ChoiceLabel</c>).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormsAccountDeletionTests(ApiFactory factory)
@@ -133,7 +133,8 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
         var choiceFieldId = detail.GetProperty("questions")[1].GetProperty("fieldId").GetGuid();
         var choiceOptionId = detail.GetProperty("questions")[1].GetProperty("options")[0].GetProperty("choiceId").GetGuid();
 
-        // Capturamos una respuesta del miembro que se da de baja y otra del miembro que permanece, más una barrera vigente.
+        // Capturamos una respuesta del miembro que se da de baja y otra del miembro que permanece, más una barrera vigente y los ajustes
+        // del tablero de cada uno.
         Guid leavingRecordId = await CaptureMemberRecordAsync(
             host.Services,
             tenantId,
@@ -167,6 +168,9 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
                 db.AddRange(
                     FormWorkLease.Create(leavingAccount.UserId, FormWorkLeaseKind.Export, nowUtc),
                     FormWorkLease.Create(stayingAccount.UserId, FormWorkLeaseKind.Preview, nowUtc));
+                db.AddRange(
+                    FormDashboardSettings.Create(leavingAccount.UserId, formId, ["received"], new Dictionary<string, string>(), nowUtc).Value,
+                    FormDashboardSettings.Create(stayingAccount.UserId, formId, ["respondents"], new Dictionary<string, string>(), nowUtc).Value);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
@@ -200,7 +204,7 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
         }
 
         // 4. Verificación: RespondentUserId queda en null en la respuesta del miembro dado de baja; FormRecords y FormRecordValues se conservan;
-        //    la respuesta y la barrera del otro miembro quedan intactas.
+        //    la respuesta, la barrera y los ajustes del tablero del otro miembro quedan intactos.
         await using var verifyScope = host.Services.CreateAsyncScope();
         using var verifyTenant = verifyScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -223,6 +227,9 @@ public sealed class FormsAccountDeletionTests(ApiFactory factory)
 
         Assert.False(await verifyDb.Set<FormWorkLease>().AnyAsync(l => l.UserId == leavingAccount.UserId, Ct));
         Assert.True(await verifyDb.Set<FormWorkLease>().AnyAsync(l => l.UserId == stayingAccount.UserId, Ct));
+
+        Assert.False(await verifyDb.Set<FormDashboardSettings>().AnyAsync(s => s.UserId == leavingAccount.UserId, Ct));
+        Assert.True(await verifyDb.Set<FormDashboardSettings>().AnyAsync(s => s.UserId == stayingAccount.UserId, Ct));
     }
 
     private static IAccountDeletionParticipant GetFormsParticipant(IServiceProvider services) =>
