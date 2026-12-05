@@ -272,6 +272,7 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         var customer = NewPhone();
         await InboundAsync(host, anonymous, phoneNumberId, customer, Text("Hola"));
 
+        var choiceWamid = string.Empty;
         var (deleted, inbound) = await hold.RaceAsync<int>(host.Services,
             async () =>
             {
@@ -280,15 +281,20 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
             },
             async () =>
             {
-                await InboundAsync(host, anonymous, phoneNumberId, customer, Choice("list_reply", BotButtons.Option(salesOption), "Ventas"));
+                choiceWamid = await InboundAsync(host, anonymous, phoneNumberId, customer,
+                    Choice("list_reply", BotButtons.Option(salesOption), "Ventas"));
                 return 200;
             },
             Ct);
 
         Assert.True(hold.SecondWaited, "El enrutamiento del bot no esperó el lock consultivo del equipo durante su baja.");
         Assert.Equal((int)HttpStatusCode.NoContent, await deleted);
-        // Una falla de la entrada tiene que romper el test: el chat del saludo inicial ya no tiene equipo.
         Assert.Equal(200, await inbound);
+        // El procesador anota una falla con FailAsync y no tira: la elección tiene que haber quedado procesada (KAN-313).
+        var choice = await InboundMessageAsync(host, tenant, choiceWamid);
+        Assert.Equal(WhatsAppMessageStatus.Processed, choice.Status);
+        Assert.NotNull(choice.ProcessedAtUtc);
+        Assert.Null(choice.FailureReason);
         var (chat, _, _) = await CustomerChatAsync(host, tenant, customer);
         Assert.Null(chat.TeamId);
     }
@@ -348,9 +354,10 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         return (sales.Id, staff.Id);
     }
 
-    private static async Task InboundAsync(WebApplicationFactory<Program> host, HttpClient client, string phoneNumberId, string from, object content,
-        DateTimeOffset? at = null)
+    private static async Task<string> InboundAsync(WebApplicationFactory<Program> host, HttpClient client, string phoneNumberId, string from,
+        object content, DateTimeOffset? at = null)
     {
+        var wamid = "wamid.bot." + Guid.NewGuid().ToString("N");
         var body = JsonSerializer.Serialize(new
         {
             @object = "whatsapp_business_account",
@@ -360,7 +367,7 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
                 metadata = new { display_phone_number = "5491100000000", phone_number_id = phoneNumberId },
                 messages = new[] { Merge(new Dictionary<string, object>
                 {
-                    ["from"] = from.TrimStart('+'), ["id"] = "wamid.bot." + Guid.NewGuid().ToString("N"),
+                    ["from"] = from.TrimStart('+'), ["id"] = wamid,
                     ["timestamp"] = (at ?? TimeProvider.System.GetUtcNow()).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
                 }, content) },
             } } } } },
@@ -368,6 +375,15 @@ public sealed class WhatsAppAttentionBotTests(ApiFactory factory)
         using var received = await WhatsAppAttentionJourney.WebhookAsync(client, body, Ct);
         Assert.Equal(HttpStatusCode.OK, received.StatusCode);
         await host.Services.GetServices<IHostedService>().OfType<WhatsAppInboundProcessor>().Single().ProcessPendingAsync(Ct);
+        return wamid;
+    }
+
+    private static async Task<WhatsAppMessage> InboundMessageAsync(WebApplicationFactory<Program> host, Guid tenantId, string wamid)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
+            .SingleAsync(value => value.Wamid == wamid, Ct);
     }
 
     private static Dictionary<string, object> Merge(Dictionary<string, object> message, object content)
