@@ -41,7 +41,7 @@ Un sistema externo (un ERP, un tablero de BI u otro agente) se conecta a una org
 8. **Cuota:** se agrega el perfil `integrationCall`, partido por credencial, y se enmienda [cuotas](../rules/cuotas.md): pasan a ser trece perfiles cerrados. El perfil `tenant` sigue contando también. Un rechazo es un 429 HTTP con `Retry-After` antes de entrar al MCP.
 9. **Último uso:** se escribe solo si el anterior tiene más de una hora, fuera de la unidad de trabajo del negocio y sin frenar el pedido si falla.
 10. **Aviso de vencimiento:** un trabajo diario que corre una vez entre copias (ADR de concurrencia), recorre las organizaciones con `TenantJobRunner` y avisa una sola vez por credencial y vencimiento.
-11. **Nombres de herramienta:** `<clave>_v<versión>` con `.` cambiado por `_`, por ejemplo `roles_create_v1` o `organization_users_v1`. Cambiar el esquema es una versión nueva, y la vieja convive un despliegue (ADR 0060).
+11. **Nombres de herramienta:** `<clave>_v<versión>` con `.` cambiado por `_`, por ejemplo `roles_create_v1` o `org_users_v1`. Cambiar el esquema es una versión nueva, y la vieja convive un despliegue (ADR 0060).
 
 ## Forma de trabajo
 
@@ -103,7 +103,7 @@ El operador puede dar cualquier rol de la organización menos el Dueño: no tien
 
 Tres familias de herramientas:
 
-- **Lecturas:** cada `ReadCapability` de Empresa de las `IReadCapabilitySource`, que se llaman `<clave>_v<versión>`, por ejemplo `users_list_v1`. Salen las que KAN-335 haya mudado al catálogo cuando arranque esta etapa: en su primer corte, miembros, auditoría, WhatsApp y catálogos. Una `*Tool` que no se mudó no se expone por MCP. Las de Personal y Plataforma no se exponen.
+- **Lecturas:** cada `ReadCapability` de Empresa de las `IReadCapabilitySource`, que se llama `<clave>_v<versión>` con su clave de siempre, por ejemplo `org_users_v1`. KAN-335 muda al catálogo las 19 lecturas. Las de Personal y Plataforma no se exponen por MCP.
 - **Reportes:** una herramienta por dataset de `IReportDatasetSource` (KAN-335), con su esquema de dimensiones y métricas. Devuelve las filas agregadas con el mismo tope del turno. La exportación a `.xlsx` y `.csv` no se expone en esta etapa.
 - **Acciones:** las siete de D1. Argumentos: los campos de la definición, más `target` en las de editar y quitar, `version` donde corresponde e `idempotencyKey` en las de crear o con efecto.
 
@@ -133,9 +133,12 @@ Lista cerrada. Lo que difiera se anota en «Cambios al contrato» antes de progr
 
 1. **KAN-335 mergeado,** con el catálogo neutral en `Application/Interfaces/Integrations/Capabilities/`. Los nombres los acordaron las dos sesiones el 2026-12-05 y los aprueba el usuario en el plan de KAN-335 (`2026-12-05-etapa-catalogo-y-reportes.md`):
    - `IReadCapabilitySource` (sufijo `ReadSource`), con `ReadCapability` y `CapabilityParameter`;
-   - `IReportDatasetSource` (sufijo `DatasetSource`), con `SemanticReportExecutor`;
+   - `IReportDatasetSource` (sufijo `DatasetSource`), con `IReportExecutor.RunAsync(ReportQuery, maxRows, ct)` y los datasets `members@1`, `audit_entries@1`, `whatsapp_chats@1` y `form_catalogs@1`;
+   - `ICapabilityReadOnlyScope`, que reemplaza a `IAssistantReadOnlyScope`, con `statement_timeout` de 5 s;
    - `ICapabilityCaller` con `AssistantCapabilityCaller`;
-   - el `CapabilityInvoker`.
+   - el `CapabilityInvoker`, en `Application/Services/Capabilities/`.
+
+   El plan es el commit 68908089.
 
    Se anota qué lecturas ya se mudaron.
 2. Las siete acciones de D1 y sus fuentes: `OrganizationUserActionSource`, `RoleActionSource` y `FormCatalogActionSource`.
@@ -221,7 +224,7 @@ No hay acciones nuevas. Crear, rotar o dar de baja una credencial muestra un sec
   2. un cliente MCP real (el SDK oficial de Node, `@modelcontextprotocol/sdk`) lista las herramientas y lee usuarios;
   3. crea un rol, edita sus permisos con `version` y lo quita;
   4. repite la creación con la misma `idempotencyKey` y recibe lo mismo;
-  5. pide un reporte de KAN-335;
+  5. pide el reporte `members@1`;
   6. rota y el secreto viejo da 401;
   7. da de baja y responde 401;
   8. con el módulo apagado responde 404;
