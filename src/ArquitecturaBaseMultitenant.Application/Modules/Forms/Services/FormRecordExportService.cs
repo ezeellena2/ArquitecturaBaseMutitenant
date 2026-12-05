@@ -60,7 +60,7 @@ internal sealed class FormRecordExportService(
         });
     }
 
-    // Lee y escribe dentro del presupuesto: pasado el plazo (o, antes de cada lote, si ya se gastó), corta y responde TimedOut.
+    // Lee y escribe dentro del presupuesto: pasado el plazo (antes de cada lote o al terminar de guardar), corta y responde TimedOut.
     private async Task<Result<FormRecordFileResponse>> WriteAsync(FormRecordSchema schema, FormRecordDecidedQuery decided,
         ExportFormRecordsRequest request, CancellationToken ct)
     {
@@ -78,6 +78,9 @@ internal sealed class FormRecordExportService(
             var budgetLeft = () => clock.GetElapsedTime(started) < limit;
             var content = await spreadsheet.WriteAsync(sheet.Layout,
                 RowsAsync(schema, decided.Query, ids, sheet, budgetLeft, budget, linked.Token), linked.Token);
+            // Ajustar las columnas y guardar no se cortan: si el plazo venció ahí, el archivo llegó tarde y también es TimedOut.
+            if (!budgetLeft()) await budget.CancelAsync();
+            linked.Token.ThrowIfCancellationRequested();
             return new FormRecordFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType, sheet.FileName);
         }
         catch (OperationCanceledException) when (budget.IsCancellationRequested && !ct.IsCancellationRequested)
