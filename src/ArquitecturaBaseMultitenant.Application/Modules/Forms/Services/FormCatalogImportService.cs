@@ -32,7 +32,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// </summary>
 internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormCatalogRepository repository,
     FormCatalogFileResolver resolver, IFormCatalogSpreadsheet spreadsheet, IFormWorkLease leases, FormCatalogFieldValuePolicy values,
-    IPermissionService permissions, ICurrentUser user, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
+    IPermissionService permissions, ICurrentUser user, IRequestValidator validator, IUnitOfWork unitOfWork, IReadSnapshot snapshot, TimeProvider clock,
     ILogger<FormCatalogImportService> logger) : IFormCatalogImportService
 {
     /// <summary>Las opciones que se leen por consulta al exportar o al revisar un reemplazo.</summary>
@@ -101,18 +101,25 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
             if (lease.IsFailure) return lease.Error;
             await using (lease.Value)
             {
-                var catalog = await reader.FindAsync(catalogId, cancellationToken);
-                if (catalog is null) return FormCatalogErrors.NotFound;
-                if (catalog.Source != FormCatalogSource.Manual) return FormCatalogErrors.WrongSource;
-                var culture = await values.CultureAsync(cancellationToken);
-                var fields = await ActiveFieldsAsync(catalog.Id, cancellationToken);
-                var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(catalog.ValueType, withNotes: false, fields),
-                    ExportRowsAsync(catalog, culture.Profile, fields, values.YesOrNoText(true, culture),
-                        values.YesOrNoText(false, culture), cancellationToken), cancellationToken);
-                return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
-                    FormCatalogExportBuilder.FileName(catalog.Name));
+                // Una sola foto para todas las tandas (KAN-303): un borrado o un «Ordenar por…» a mitad de la exportación
+                // renumera las posiciones, y sin la foto la planilla salteaba o repetía opciones.
+                return await snapshot.RunAsync(ct => ExportSnapshotAsync(catalogId, ct), cancellationToken);
             }
         });
+
+    private async Task<Result<FormCatalogFileResponse>> ExportSnapshotAsync(Guid catalogId, CancellationToken ct)
+    {
+        var catalog = await reader.FindAsync(catalogId, ct);
+        if (catalog is null) return FormCatalogErrors.NotFound;
+        if (catalog.Source != FormCatalogSource.Manual) return FormCatalogErrors.WrongSource;
+        var culture = await values.CultureAsync(ct);
+        var fields = await ActiveFieldsAsync(catalog.Id, ct);
+        var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(catalog.ValueType, withNotes: false, fields),
+            ExportRowsAsync(catalog, culture.Profile, fields, values.YesOrNoText(true, culture), values.YesOrNoText(false, culture), ct),
+            ct);
+        return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
+            FormCatalogExportBuilder.FileName(catalog.Name));
+    }
 
     public Task<Result<FormCatalogFileResponse>> GetTemplateAsync(FormCatalogTemplateRequest request, CancellationToken cancellationToken)
     {

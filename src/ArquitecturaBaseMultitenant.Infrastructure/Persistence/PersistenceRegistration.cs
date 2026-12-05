@@ -104,6 +104,7 @@ internal static class PersistenceRegistration
         services.AddScoped<RecentPlatformProofContext>();
         services.AddScoped<IRecentPlatformProofContext>(provider => provider.GetRequiredService<RecentPlatformProofContext>());
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IReadSnapshot, ReadSnapshot>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IPlatformTenantRepository, PlatformTenantRepository>();
         services.AddScoped<IPlatformReader, PlatformReader>();
