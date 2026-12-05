@@ -191,3 +191,16 @@ public sealed record FormRecordPageResponse(PagedResult<FormRecordPageRow> Page,
 {
     public override string ToString() => nameof(FormRecordPageResponse);
 }
+
+/// <summary>
+/// Una respuesta para su detalle (E15, B7): la fila de la planilla, la clave con que la guardó la captura (de ella sale su origen),
+/// los títulos de la versión con que se cargó y sus valores.
+/// </summary>
+public sealed record FormRecordDetailRow(
+    FormRecordPageRow Record,
+    string SourceKey,
+    string? TitlesJson,
+    IReadOnlyList<FormRecordValueRow> Values)
+{
+    public override string ToString() => nameof(FormRecordDetailRow);
+}

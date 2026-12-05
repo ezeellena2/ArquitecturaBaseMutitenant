@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 /// <summary>
 /// Respuestas de un formulario de la organización (E15): columnas, planilla, facetas, detalle con su navegación, exportación a Excel y
 /// tablero con ajustes personales. Contrato publicado en la K1: cada ruta responde 501 hasta que B3 a B11 la conecte con su servicio
-/// (las columnas y la planilla, en la B4; las facetas y sus opciones, en la B6).
+/// (las columnas y la planilla, en la B4; las facetas y sus opciones, en la B6; el detalle y su navegación, en la B7).
 /// Los <c>POST</c> solo leen y no llevan <c>[Idempotent]</c>; un formulario o respuesta ajenos o con <c>forms</c> apagada responden 404.
 /// </summary>
 [ApiController]
@@ -104,7 +104,8 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult GetRecord([FromRoute] Guid id, [FromRoute] Guid recordId) => Pending();
+    public async Task<IActionResult> GetRecord([FromRoute] Guid id, [FromRoute] Guid recordId, CancellationToken cancellationToken) =>
+        (await records.GetRecordAsync(id, recordId, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/{recordId:guid}/navigation")]
     [HasPermission(Permissions.Forms.RecordsRead)]
@@ -115,8 +116,15 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult GetNavigation([FromRoute] Guid id, [FromRoute] Guid recordId,
-        [FromBody] FormRecordNavigationHttpRequest request) => Pending();
+    public async Task<IActionResult> GetNavigation([FromRoute] Guid id, [FromRoute] Guid recordId,
+        [FromBody] FormRecordNavigationHttpRequest request, CancellationToken cancellationToken) =>
+        (await records.GetNavigationAsync(id, recordId, new SearchFormRecordsRequest
+        {
+            Sort = request.Sort,
+            SortFieldId = request.SortFieldId,
+            SortCatalogFieldId = request.SortCatalogFieldId,
+            Filters = ToFilters(request.Filters),
+        }, cancellationToken)).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/export")]
     [HasPermission(Permissions.Forms.RecordsExport)]

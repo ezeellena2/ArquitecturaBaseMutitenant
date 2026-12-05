@@ -17,6 +17,13 @@ internal static class FormRecordColumnsBuilder
 
     public static bool IsSortableQuestion(FormQuestionType type) => type != FormQuestionType.MultiChoice;
 
+    /// <summary>Los decimales con que se muestra una pregunta de número (cero si no los dice); <c>null</c> en las demás.</summary>
+    public static int? DecimalsOf(FormDraftQuestion question)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        return question.Type == FormQuestionType.Number ? question.Decimals ?? 0 : null;
+    }
+
     public static FormRecordSchema Build(
         FormRecordSchemaSourceRow source,
         Func<string, IReadOnlyList<FormDraftQuestion>>? deserializeQuestions = null)
@@ -117,7 +124,7 @@ internal static class FormRecordColumnsBuilder
         foreach (var (question, retired) in orderedQuestions)
         {
             var sortable = IsSortableQuestion(question.Type);
-            var decimals = question.Type == FormQuestionType.Number ? (question.Decimals ?? 0) : (int?)null;
+            var decimals = DecimalsOf(question);
             var columnKey = QuestionColumnKey(question.FieldId);
             var subcolumns = BuildSubcolumns(question, retired, sortable, source.CatalogsById, sealedByQuestion);
 

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -12,10 +13,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// <summary>
 /// Lee las respuestas de un formulario de la organización activa (E15, B4): lo que arma el esquema de columnas y una página de la
 /// planilla con <see cref="FormRecordQueryFilters"/>, la función de filtros y orden que comparten las vistas de la etapa. Los conteos
-/// de «Filtros» (B6) están en <c>FormRecordReader.Facets.cs</c>.
+/// de «Filtros» (B6) están en <c>FormRecordReader.Facets.cs</c>, y el detalle y la navegación (B7), en <c>FormRecordReader.Detail.cs</c>.
 /// </summary>
 internal sealed partial class FormRecordReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormRecordReader
 {
+    // La única proyección de una respuesta a su fila de la planilla: la usan la página (en SQL) y el detalle (en memoria).
+    private static readonly Expression<Func<FormRecord, FormRecordPageRow>> PageRow = record => new FormRecordPageRow(record.Id,
+        record.VersionId, record.Number, record.SubmittedAtUtc, record.Channel, record.RespondentKind, record.RespondentUserId,
+        record.RespondentContactId, record.RespondentCompanyIds);
+
+    // Compilada una vez y en este archivo, después de PageRow: entre archivos parciales, el orden de los campos estáticos no está fijo.
+    private static readonly Func<FormRecord, FormRecordPageRow> ToPageRow = PageRow.Compile();
+
     public async Task<FormRecordSchemaSourceRow?> FindSchemaSourceAsync(Guid formId, CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
@@ -58,21 +67,22 @@ internal sealed partial class FormRecordReader(ApplicationDbContext context, ITe
         var tenantId = tenantContext.RequiredTenantId;
         var rows = await FormRecordQueryFilters.Filter(context, tenantId, query)
             .Order(context, tenantId, query.Sort)
-            .Select(record => new FormRecordPageRow(record.Id, record.VersionId, record.Number, record.SubmittedAtUtc, record.Channel,
-                record.RespondentKind, record.RespondentUserId, record.RespondentContactId, record.RespondentCompanyIds))
+            .Select(PageRow)
             .ToPagedResultAsync(page, ct);
         if (rows.Items.Count == 0) return new FormRecordPageResponse(rows, []);
 
-        Guid[] recordIds = [.. rows.Items.Select(row => row.Id)];
-        var values = await context.Set<FormRecordValue>().AsNoTracking()
+        return new FormRecordPageResponse(rows, await ValuesAsync(tenantId, [.. rows.Items.Select(row => row.Id)], ct));
+    }
+
+    // Los valores de esas respuestas, en el orden en que se muestran: por respuesta, pregunta y posición.
+    private async Task<IReadOnlyList<FormRecordValueRow>> ValuesAsync(Guid tenantId, Guid[] recordIds, CancellationToken ct) =>
+        await context.Set<FormRecordValue>().AsNoTracking()
             .Where(answer => answer.TenantId == tenantId && recordIds.Contains(answer.RecordId))
             .OrderBy(answer => answer.RecordId).ThenBy(answer => answer.FieldId).ThenBy(answer => answer.Position)
             .Select(answer => new FormRecordValueRow(answer.RecordId, answer.FieldId, answer.Position, answer.Type, answer.TextValue,
                 answer.NumberValue, answer.DateValue, answer.BoolValue, answer.ChoiceId, answer.ChoiceLabel, answer.CatalogId,
                 answer.ChoiceCode, answer.ChoiceDetail, answer.ChoiceValue, answer.ChoiceFields))
             .ToListAsync(ct);
-        return new FormRecordPageResponse(rows, values);
-    }
 
     // Los catálogos que usan las preguntas de las versiones publicadas, con sus campos (los activos y los quitados). Las claves salen
     // del jsonb en la base: el JSON de cada versión lo lee una sola vez el armado de columnas (precisión 1).

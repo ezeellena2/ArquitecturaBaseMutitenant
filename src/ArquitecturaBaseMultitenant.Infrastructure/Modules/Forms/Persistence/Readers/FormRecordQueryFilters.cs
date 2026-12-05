@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 
@@ -38,6 +39,11 @@ internal static class FormRecordQueryFilters
     };
 
     private static readonly SortDescriptor DefaultSort = new(FormRecordSortFields.SubmittedAtUtc, Descending: true);
+
+    private static readonly Expression<Func<FormRecordSortRow, object?>> TieBreaker = row => row.Record.Id;
+
+    private static readonly System.Reflection.ConstructorInfo NavigationConstructor = typeof(FormRecordNavigationResponse)
+        .GetConstructor([typeof(Guid?), typeof(Guid?), typeof(int), typeof(int)])!;
 
     /// <summary>
     /// Las respuestas del formulario en las versiones fijas del pedido, sin ningún filtro: de acá salen las opciones históricas de cada
@@ -105,16 +111,32 @@ internal static class FormRecordQueryFilters
         ArgumentNullException.ThrowIfNull(records);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(sort);
-        var keyed = sort switch
-        {
-            { Key: FormRecordSortKey.Field, FieldId: { } fieldId } => ByAnswer(records, context, tenantId, fieldId),
-            { Key: FormRecordSortKey.CatalogField, FieldId: { } fieldId, CatalogFieldId: { } catalogFieldId } =>
-                BySealedField(records, context, tenantId, fieldId, catalogFieldId),
-            _ => records.Select(record => new FormRecordSortRow { Record = record }),
-        };
-
-        return keyed.ApplySort(new SortDescriptor(SortField(sort), sort.Descending), Sort, DefaultSort, row => row.Record.Id)
+        return Keyed(records, context, tenantId, sort).ApplySort(Descriptor(sort), Sort, DefaultSort, TieBreaker)
             .Select(row => row.Record);
+    }
+
+    /// <summary>
+    /// Dónde queda una respuesta en la planilla con estos filtros y este orden (E15, B7, precisión 4): la anterior, la siguiente, su
+    /// posición y el total, en una sola consulta con subconsultas sobre las mismas filas y la misma clave de orden que
+    /// <see cref="Order"/>, sin funciones de ventana ni traer los ids. Una respuesta que los filtros dejan afuera no tiene fila.
+    /// </summary>
+    public static IQueryable<FormRecordNavigationResponse> Navigate(ApplicationDbContext context, Guid tenantId, FormRecordQuery query,
+        Guid recordId)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var rows = Keyed(Filter(context, tenantId, query), context, tenantId, query.Sort);
+        var sort = Descriptor(query.Sort);
+        var precedes = QueryableExtensions.SortPrecedes(sort, Sort, DefaultSort, TieBreaker);
+        var current = Expression.Parameter(typeof(FormRecordSortRow), "current");
+        var earlier = rows.Where(Relative(precedes, current, after: false));
+        var later = rows.Where(Relative(precedes, current, after: true));
+        var navigation = Expression.New(NavigationConstructor,
+            Aggregate(nameof(Queryable.LastOrDefault), Ids(earlier, sort)),
+            Aggregate(nameof(Queryable.FirstOrDefault), Ids(later, sort)),
+            Expression.Add(Aggregate(nameof(Queryable.Count), earlier), Expression.Constant(1)),
+            Aggregate(nameof(Queryable.Count), rows));
+        return rows.Where(row => row.Record.Id == recordId)
+            .Select(Expression.Lambda<Func<FormRecordSortRow, FormRecordNavigationResponse>>(navigation, current));
     }
 
     internal static IQueryable<FormRecordValue> Values(ApplicationDbContext context, Guid tenantId) =>
@@ -243,6 +265,35 @@ internal static class FormRecordQueryFilters
                from key in found.DefaultIfEmpty()
                select new FormRecordSortRow { Record = record, Text = key.Text, Number = key.Number };
     }
+
+    // Cada respuesta con el valor por el que se ordena: el de su pregunta, su dato sellado o ninguno.
+    private static IQueryable<FormRecordSortRow> Keyed(IQueryable<FormRecord> records, ApplicationDbContext context, Guid tenantId,
+        FormRecordSort sort) => sort switch
+        {
+            { Key: FormRecordSortKey.Field, FieldId: { } fieldId } => ByAnswer(records, context, tenantId, fieldId),
+            { Key: FormRecordSortKey.CatalogField, FieldId: { } fieldId, CatalogFieldId: { } catalogFieldId } =>
+                BySealedField(records, context, tenantId, fieldId, catalogFieldId),
+            _ => records.Select(record => new FormRecordSortRow { Record = record }),
+        };
+
+    private static SortDescriptor Descriptor(FormRecordSort sort) => new(SortField(sort), sort.Descending);
+
+    // Las filas que van antes de la actual (o después, con after), con la parte de la consulta de afuera como parámetro.
+    private static Expression<Func<FormRecordSortRow, bool>> Relative(Expression<Func<FormRecordSortRow, FormRecordSortRow, bool>> precedes,
+        ParameterExpression current, bool after)
+    {
+        var row = Expression.Parameter(typeof(FormRecordSortRow), "row");
+        var body = new ReplacingExpressionVisitor([precedes.Parameters[0], precedes.Parameters[1]], after ? [current, row] : [row, current])
+            .Visit(precedes.Body);
+        return Expression.Lambda<Func<FormRecordSortRow, bool>>(body, row);
+    }
+
+    private static IQueryable<Guid?> Ids(IQueryable<FormRecordSortRow> rows, SortDescriptor sort) =>
+        rows.ApplySort(sort, Sort, DefaultSort, TieBreaker).Select(row => (Guid?)row.Record.Id);
+
+    // Una subconsulta escalar dentro de la proyección: Count, FirstOrDefault o LastOrDefault sobre una consulta, sin ejecutarla.
+    private static MethodCallExpression Aggregate<T>(string method, IQueryable<T> source) =>
+        Expression.Call(typeof(Queryable), method, [typeof(T)], source.Expression);
 
     private static string SortField(FormRecordSort sort) => sort.Key switch
     {

@@ -12,16 +12,19 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
-/// Lee las respuestas de un formulario (E15, B4 y B6): el esquema de columnas se arma una vez por pedido con las versiones fijas, la
+/// Lee las respuestas de un formulario (E15, B4, B6 y B7): el esquema de columnas se arma una vez por pedido con las versiones fijas, la
 /// política decide los filtros, el orden y las dimensiones de «Filtros» contra él y el lector aplica <c>FormRecordQueryFilters</c>, la
-/// única función de filtros y orden. Solo lee: no abre UoW. El permiso lo comprueba la ruta antes que el recurso, y un formulario ajeno
-/// o inexistente da el mismo <see cref="FormDefinitionErrors.NotFound"/>. Los logs no llevan filtros, textos buscados ni personas.
+/// única función de filtros y orden, también para ubicar una respuesta en la planilla. Solo lee: no abre UoW. El permiso lo comprueba
+/// la ruta antes que el recurso; un formulario ajeno o inexistente da el mismo <see cref="FormDefinitionErrors.NotFound"/>, y una
+/// respuesta ausente, ajena, de otro formulario o que los filtros dejan afuera, el mismo <see cref="FormRecordErrors.NotFound"/>. Los
+/// logs no llevan filtros, textos buscados ni personas.
 /// </summary>
 internal sealed class FormRecordQueryService(
     IFormRecordReader reader,
     FormRecordFiltersPolicy filtersPolicy,
     FormRecordRowBuilder rowBuilder,
     FormRecordFacetsBuilder facets,
+    FormRecordDetailBuilder details,
     IProfileService profiles,
     IRequestValidator validator,
     TimeProvider clock,
@@ -70,6 +73,34 @@ internal sealed class FormRecordQueryService(
             return scope.IsFailure
                 ? scope.Error
                 : await facets.ListOptionsAsync(scope.Value, scope.Value.Dimensions[0], request.Search, request, cancellationToken);
+        });
+    }
+
+    public Task<Result<FormRecordDetailResponse>> GetRecordAsync(Guid formId, Guid recordId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<FormRecordDetailResponse>(logger, clock, "GetFormRecord", async () =>
+        {
+            if (await LoadSchemaAsync(formId, cancellationToken) is not { } schema) return FormDefinitionErrors.NotFound;
+            // Sin filtros: la respuesta sale de las mismas versiones fijas del pedido que la planilla.
+            var decided = await DecideAsync(schema, filters: null, sort: null, rangesWanted: false, cancellationToken);
+            if (decided.IsFailure) return decided.Error;
+            if (await reader.FindAsync(decided.Value.Query, recordId, cancellationToken) is not { } record)
+                return FormRecordErrors.NotFound;
+            return await details.BuildAsync(schema, record, cancellationToken);
+        });
+
+    public Task<Result<FormRecordNavigationResponse>> GetNavigationAsync(Guid formId, Guid recordId, SearchFormRecordsRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<FormRecordNavigationResponse>(logger, clock, "GetFormRecordNavigation", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (await LoadSchemaAsync(formId, cancellationToken) is not { } schema) return FormDefinitionErrors.NotFound;
+            var decided = await DecideAsync(schema, request.Filters, request, rangesWanted: false, cancellationToken);
+            if (decided.IsFailure) return decided.Error;
+            if (await reader.FindNavigationAsync(decided.Value.Query, recordId, cancellationToken) is not { } navigation)
+                return FormRecordErrors.NotFound;
+            return navigation;
         });
     }
 

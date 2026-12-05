@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// orden en PostgreSQL. Un formulario con tres versiones (la 2 falló al publicarse) y cinco respuestas: cada condición trae en SQL las
 /// mismas respuestas que <see cref="FormRecordCondition.Matches"/> en memoria; el orden por una opción y por un dato sellado numérico
 /// deja lo vacío al final en los dos sentidos; la búsqueda mira solo los textos largos. Los conteos de «Filtros» (B6) están en
-/// <c>FormRecordsTests.Facets.cs</c>.
+/// <c>FormRecordsTests.Facets.cs</c>, y el detalle, su origen y la navegación (B7), en <c>FormRecordsTests.Detail.cs</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed partial class FormRecordsTests(ApiFactory factory)
@@ -237,14 +237,15 @@ public sealed partial class FormRecordsTests(ApiFactory factory)
                 [], isPrefixLocked: true, questions[1].Select(question => question.FieldId).ToHashSet()).IsSuccess);
             var v2 = Publish(db, definition, state, 2, ownerId, fails: true);
             questions[2] = FormDraft.QuestionsFromJson(v2.QuestionsJson);
-            Assert.True(definition.SaveDraft("Visita", "VIS", FormAudience.Both, "Enviar",
+            // La v3 cambia el nombre y suma un título antes de litros: el detalle de una respuesta de la v1 no los tiene (B7).
+            Assert.True(definition.SaveDraft("Visita técnica", "VIS", FormAudience.Both, "Enviar",
             [
                 Keep(nameQ), Keep(stateQ with { Options = [stateQ.Options[0]] }), Keep(clientQ), Keep(notesQ),
                 Input(FormQuestionType.Number, "Litros", decimals: 2),
                 Input(FormQuestionType.YesNo, "Urgente"),
                 Input(FormQuestionType.MultiChoice, "Fallas", minSelections: 0, maxSelections: 2,
                     options: [new(null, "Frío"), new(null, "Ruido")]),
-            ], [], isPrefixLocked: true, questions[2].Select(question => question.FieldId).ToHashSet()).IsSuccess);
+            ], [new(null, "Equipo", 4)], isPrefixLocked: true, questions[2].Select(question => question.FieldId).ToHashSet()).IsSuccess);
             var v3 = Publish(db, definition, state, 3, ownerId, fails: false);
             questions[3] = FormDraft.QuestionsFromJson(v3.QuestionsJson);
             (versionIds[1], versionIds[2], versionIds[3]) = (v1.Id, v2.Id, v3.Id);
@@ -303,6 +304,8 @@ public sealed partial class FormRecordsTests(ApiFactory factory)
         public Guid Open => Questions[1][1].Options[0].ChoiceId;
         public Guid Closed => Questions[1][1].Options[1].ChoiceId;
         public Guid Noise => Questions[3][6].Options[1].ChoiceId;
+
+        public Guid Id(int number) => _records.Single(record => record.Value.Number == number).Key;
 
         public int[] Numbers(JsonElement page) =>
             [.. page.GetProperty("items").EnumerateArray().Select(item => _records[item.GetProperty("id").GetGuid()].Number)];
