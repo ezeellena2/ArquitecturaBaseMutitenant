@@ -1,4 +1,3 @@
-using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -93,7 +92,7 @@ internal sealed class FormRecordWriter(
         }
 
         var catalogContext = await LockAndLoadCatalogContextAsync(questions, byFieldId, ct);
-        var prepared = PrepareValues(questions, byFieldId, catalogContext);
+        var prepared = FormRecordValuesBuilder.Prepare(questions, byFieldId, catalogContext);
         if (prepared.IsFailure)
         {
             return prepared.Error;
@@ -149,36 +148,7 @@ internal sealed class FormRecordWriter(
             await records.AddCatalogFieldsAsync(catalogFieldRows, ct);
         }
 
-        return new FormStoredRecordSnapshotRow(
-            record.Id,
-            definition.Id,
-            version.Id,
-            version.Number,
-            definition.Prefix,
-            version.Name,
-            record.Number,
-            record.SourceKey,
-            record.RespondentKind,
-            record.RespondentUserId,
-            record.RespondentContactId,
-            version.QuestionsJson,
-            [
-                .. entities.Select(v => new FormStoredRecordValueRow(
-                    v.RecordId,
-                    v.FieldId,
-                    v.Position,
-                    v.Type,
-                    v.TextValue,
-                    v.NumberValue,
-                    v.DateValue,
-                    v.BoolValue,
-                    v.ChoiceId,
-                    v.ChoiceLabel,
-                    v.CatalogId,
-                    v.ChoiceCode,
-                    v.ChoiceDetail,
-                    v.ChoiceValue)),
-            ]);
+        return FormStoredRecordSnapshotRow.From(record, definition, version, entities);
     }
 
     internal static bool MatchesExistingSnapshot(FormStoredRecordSnapshotRow snapshot, StructuredRecordCapture capture)
@@ -245,36 +215,7 @@ internal sealed class FormRecordWriter(
         if (version is null || definition is null) return FormRecordErrors.InvalidResponse;
 
         var values = await records.ListValuesByRecordIdAsync(existing.Id, ct);
-        var snapshot = new FormStoredRecordSnapshotRow(
-            existing.Id,
-            existing.DefinitionId,
-            existing.VersionId,
-            version.Number,
-            definition.Prefix,
-            version.Name,
-            existing.Number,
-            existing.SourceKey,
-            existing.RespondentKind,
-            existing.RespondentUserId,
-            existing.RespondentContactId,
-            version.QuestionsJson,
-            [
-                .. values.Select(v => new FormStoredRecordValueRow(
-                    v.RecordId,
-                    v.FieldId,
-                    v.Position,
-                    v.Type,
-                    v.TextValue,
-                    v.NumberValue,
-                    v.DateValue,
-                    v.BoolValue,
-                    v.ChoiceId,
-                    v.ChoiceLabel,
-                    v.CatalogId,
-                    v.ChoiceCode,
-                    v.ChoiceDetail,
-                    v.ChoiceValue)),
-            ]);
+        var snapshot = FormStoredRecordSnapshotRow.From(existing, definition, version, values);
 
         return MatchesExistingSnapshot(snapshot, capture)
             ? snapshot
@@ -333,7 +274,7 @@ internal sealed class FormRecordWriter(
         return FormRecordErrors.NotAllowed;
     }
 
-    private async Task<LockedCatalogContext> LockAndLoadCatalogContextAsync(
+    private async Task<FormRecordCatalogContext> LockAndLoadCatalogContextAsync(
         IReadOnlyList<FormDraftQuestion> questions,
         Dictionary<Guid, StructuredCapturedValue> byFieldId,
         CancellationToken ct)
@@ -346,7 +287,7 @@ internal sealed class FormRecordWriter(
 
         if (referencedCatalogIds.Length == 0)
         {
-            return LockedCatalogContext.Empty;
+            return FormRecordCatalogContext.Empty;
         }
 
         await catalogs.LockAllWithSourcesAsync(referencedCatalogIds, ct);
@@ -360,7 +301,7 @@ internal sealed class FormRecordWriter(
 
         if (manualCatalogIds.Length == 0)
         {
-            return new LockedCatalogContext(loadedCatalogs, new Dictionary<(Guid, Guid), FormCatalogItem>(), new Dictionary<(Guid, Guid), string>());
+            return new FormRecordCatalogContext(loadedCatalogs, new Dictionary<(Guid, Guid), FormCatalogItem>(), new Dictionary<(Guid, Guid), string>());
         }
 
         var chosenItemIds = questions
@@ -412,312 +353,6 @@ internal sealed class FormRecordWriter(
             }
         }
 
-        return new LockedCatalogContext(loadedCatalogs, loadedItems, sourceOptionTexts);
-    }
-
-    private static Result<PreparedCapture> PrepareValues(
-        IReadOnlyList<FormDraftQuestion> questions,
-        Dictionary<Guid, StructuredCapturedValue> byFieldId,
-        LockedCatalogContext catalogContext)
-    {
-        var factories = new List<Func<Guid, FormRecordValue>>(questions.Count);
-        var sealedCatalogFields = new Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField>();
-
-        foreach (var question in questions)
-        {
-            byFieldId.TryGetValue(question.FieldId, out var captured);
-            var step = PrepareQuestionValues(question, captured, catalogContext, factories, sealedCatalogFields);
-            if (step.IsFailure) return step.Error;
-        }
-
-        return new PreparedCapture(factories, sealedCatalogFields);
-    }
-
-    private static Result PrepareQuestionValues(
-        FormDraftQuestion question,
-        StructuredCapturedValue? captured,
-        LockedCatalogContext catalogContext,
-        List<Func<Guid, FormRecordValue>> factories,
-        Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> sealedCatalogFields)
-    {
-        return question.Type switch
-        {
-            FormQuestionType.ShortText or FormQuestionType.LongText => PrepareTextValue(question, captured, factories),
-            FormQuestionType.Number => PrepareNumberValue(question, captured, factories),
-            FormQuestionType.Date => PrepareDateValue(question, captured, factories),
-            FormQuestionType.YesNo => PrepareYesNoValue(question, captured, factories),
-            FormQuestionType.Choice or FormQuestionType.MultiChoice =>
-                PrepareChoiceValues(question, captured, catalogContext, factories, sealedCatalogFields),
-            _ => FormRecordErrors.InvalidResponse,
-        };
-    }
-
-    private static Result PrepareTextValue(
-        FormDraftQuestion question,
-        StructuredCapturedValue? captured,
-        List<Func<Guid, FormRecordValue>> factories)
-    {
-        if (captured is not null && (captured.Number is not null || captured.Date is not null || captured.Bool is not null || captured.Choices is not null))
-            return FormRecordErrors.InvalidResponse;
-
-        var raw = captured?.Text;
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return question.Required ? FormRecordErrors.InvalidResponse : Result.Success();
-        }
-
-        if (raw.Contains('\0', StringComparison.Ordinal))
-        {
-            return FormRecordErrors.InvalidResponse;
-        }
-
-        var trimmed = raw.Trim();
-        var max = question.MaxLength ?? (question.Type == FormQuestionType.ShortText ? StructuredAnswerRules.DefaultShortTextChars : StructuredAnswerRules.DefaultLongTextChars);
-        if (trimmed.Length > max || trimmed.Length > FormsTextLimits.RecordTextValue)
-        {
-            return FormRecordErrors.InvalidResponse;
-        }
-
-        var fieldId = question.FieldId;
-        var type = question.Type;
-        factories.Add(recordId => FormRecordValue.ForText(recordId, fieldId, type, trimmed));
-        return Result.Success();
-    }
-
-    private static Result PrepareNumberValue(
-        FormDraftQuestion question,
-        StructuredCapturedValue? captured,
-        List<Func<Guid, FormRecordValue>> factories)
-    {
-        if (captured is not null && (captured.Text is not null || captured.Date is not null || captured.Bool is not null || captured.Choices is not null))
-            return FormRecordErrors.InvalidResponse;
-
-        if (captured?.Number is not { } number)
-        {
-            return question.Required ? FormRecordErrors.InvalidResponse : Result.Success();
-        }
-
-        var canonical = FormCatalogValueText.Number(number);
-        var unsigned = canonical.StartsWith('-') ? canonical[1..] : canonical;
-        var dot = unsigned.IndexOf('.', StringComparison.Ordinal);
-        var intPart = dot < 0 ? unsigned : unsigned[..dot];
-        var decPart = dot < 0 ? string.Empty : unsigned[(dot + 1)..];
-        var allowedDecimals = question.Decimals ?? 0;
-
-        if (intPart.TrimStart('0').Length > StructuredAnswerRules.MaxNumberIntegerDigits || decPart.TrimEnd('0').Length > allowedDecimals)
-        {
-            return FormRecordErrors.InvalidResponse;
-        }
-
-        var fieldId = question.FieldId;
-        factories.Add(recordId => FormRecordValue.ForNumber(recordId, fieldId, number));
-        return Result.Success();
-    }
-
-    private static Result PrepareDateValue(
-        FormDraftQuestion question,
-        StructuredCapturedValue? captured,
-        List<Func<Guid, FormRecordValue>> factories)
-    {
-        if (captured is not null && (captured.Text is not null || captured.Number is not null || captured.Bool is not null || captured.Choices is not null))
-            return FormRecordErrors.InvalidResponse;
-
-        if (captured?.Date is not { } date)
-        {
-            return question.Required ? FormRecordErrors.InvalidResponse : Result.Success();
-        }
-
-        var fieldId = question.FieldId;
-        factories.Add(recordId => FormRecordValue.ForDate(recordId, fieldId, date));
-        return Result.Success();
-    }
-
-    private static Result PrepareYesNoValue(
-        FormDraftQuestion question,
-        StructuredCapturedValue? captured,
-        List<Func<Guid, FormRecordValue>> factories)
-    {
-        if (captured is not null && (captured.Text is not null || captured.Number is not null || captured.Date is not null || captured.Choices is not null))
-            return FormRecordErrors.InvalidResponse;
-
-        if (captured?.Bool is not { } boolean)
-        {
-            return question.Required ? FormRecordErrors.InvalidResponse : Result.Success();
-        }
-
-        var fieldId = question.FieldId;
-        factories.Add(recordId => FormRecordValue.ForYesNo(recordId, fieldId, boolean));
-        return Result.Success();
-    }
-
-    private static Result PrepareChoiceValues(
-        FormDraftQuestion question,
-        StructuredCapturedValue? captured,
-        LockedCatalogContext catalogContext,
-        List<Func<Guid, FormRecordValue>> factories,
-        Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> sealedCatalogFields)
-    {
-        if (captured is not null && (captured.Text is not null || captured.Number is not null || captured.Date is not null || captured.Bool is not null))
-            return FormRecordErrors.InvalidResponse;
-
-        var choices = captured?.Choices;
-        var min = question.Type == FormQuestionType.MultiChoice
-            ? (question.MinSelections ?? (question.Required ? 1 : 0))
-            : (question.Required ? 1 : 0);
-        var max = question.Type == FormQuestionType.MultiChoice
-            ? (question.MaxSelections ?? FormDraft.MaxMultiChoiceOptions)
-            : 1;
-
-        if (choices is null || choices.Count == 0)
-        {
-            return min > 0 ? FormRecordErrors.InvalidResponse : Result.Success();
-        }
-
-        if (choices.Count < min || choices.Count > max || choices.Count > FormDraft.MaxMultiChoiceOptions)
-        {
-            return FormRecordErrors.InvalidResponse;
-        }
-
-        var seenIds = new HashSet<Guid>();
-        var ownOptions = question.CatalogId is null
-            ? question.Options.ToDictionary(opt => opt.ChoiceId, opt => opt.Label)
-            : null;
-
-        for (var pos = 0; pos < choices.Count; pos++)
-        {
-            var chosen = choices[pos];
-            if (chosen is null || chosen.ChoiceId == Guid.Empty || !seenIds.Add(chosen.ChoiceId))
-            {
-                return FormRecordErrors.InvalidResponse;
-            }
-
-            var position = (short)pos;
-            var fieldId = question.FieldId;
-            var type = question.Type;
-
-            if (question.CatalogId is not { } catalogId)
-            {
-                if (!ownOptions!.TryGetValue(chosen.ChoiceId, out var ownLabel))
-                {
-                    return FormRecordErrors.InvalidResponse;
-                }
-
-                var choiceId = chosen.ChoiceId;
-                factories.Add(recordId => FormRecordValue.ForChoice(recordId, fieldId, type, position, choiceId, ownLabel));
-                continue;
-            }
-
-            if (chosen.CatalogId is not null && chosen.CatalogId != catalogId)
-            {
-                return FormRecordErrors.InvalidResponse;
-            }
-
-            if (!catalogContext.Catalogs.TryGetValue(catalogId, out var catalog))
-            {
-                return FormRecordErrors.OptionWithdrawn(question.Label);
-            }
-
-            string? sealedChoiceFieldsJson = null;
-            if (catalog.Source == FormCatalogSource.Manual)
-            {
-                // T20: en un catálogo a mano, la opción debe seguir activa bajo el bloqueo del catálogo; si no, OptionWithdrawn sin emitir número.
-                if (!catalog.IsActive
-                    || !catalogContext.Items.TryGetValue((catalogId, chosen.ChoiceId), out var item)
-                    || !item.IsActive)
-                {
-                    return FormRecordErrors.OptionWithdrawn(question.Label);
-                }
-
-                sealedChoiceFieldsJson = SealItemFields(
-                    catalog,
-                    item,
-                    catalogContext.SourceOptionTexts,
-                    question.FieldId,
-                    sealedCatalogFields);
-            }
-
-            if (string.IsNullOrWhiteSpace(chosen.Label))
-            {
-                return FormRecordErrors.InvalidResponse;
-            }
-
-            var capturedChoiceId = chosen.ChoiceId;
-            var capturedLabel = chosen.Label;
-            var capturedCode = chosen.Code;
-            var capturedDetail = chosen.Detail;
-            var capturedValue = chosen.Value;
-            factories.Add(recordId => FormRecordValue.ForChoice(
-                recordId,
-                fieldId,
-                type,
-                position,
-                capturedChoiceId,
-                capturedLabel,
-                catalogId,
-                capturedCode,
-                capturedDetail,
-                capturedValue,
-                sealedChoiceFieldsJson));
-        }
-
-        return Result.Success();
-    }
-
-    private static string? SealItemFields(
-        FormCatalog catalog,
-        FormCatalogItem item,
-        IReadOnlyDictionary<(Guid SourceCatalogId, Guid OptionId), string> sourceOptionTexts,
-        Guid questionFieldId,
-        Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> sealedCatalogFields)
-    {
-        var activeFields = catalog.ReadFields().Where(f => f.IsActive).OrderBy(f => f.Position).ToArray();
-        if (activeFields.Length == 0) return null;
-
-        var storedValues = item.ReadFieldValues();
-        var sealedList = new List<FormSealedChoiceField>(activeFields.Length);
-
-        foreach (var field in activeFields)
-        {
-            if (!storedValues.TryGetValue(field.Key, out var raw) || FormCatalogFieldValues.IsBlank(raw))
-            {
-                continue;
-            }
-
-            JsonElement sealedValue;
-            if (field.Type == FormCatalogFieldType.Catalog && field.SourceCatalogId is { } sourceCatalogId)
-            {
-                if (FormCatalogFieldValues.OptionIdOf(raw) is not { } sourceOptionId
-                    || !sourceOptionTexts.TryGetValue((sourceCatalogId, sourceOptionId), out var sourceText))
-                {
-                    continue;
-                }
-
-                sealedValue = JsonSerializer.SerializeToElement(sourceText);
-            }
-            else
-            {
-                sealedValue = raw;
-            }
-
-            sealedList.Add(new FormSealedChoiceField(field.Id, field.Key, field.Name, field.Type, sealedValue));
-            sealedCatalogFields[(questionFieldId, field.Id)] = field;
-        }
-
-        return sealedList.Count == 0 ? null : FormSealedChoiceField.ToJson(sealedList);
-    }
-
-    private sealed record PreparedCapture(
-        List<Func<Guid, FormRecordValue>> ValueFactories,
-        Dictionary<(Guid FieldId, Guid CatalogFieldId), FormCatalogField> SealedCatalogFields);
-
-    private sealed record LockedCatalogContext(
-        IReadOnlyDictionary<Guid, FormCatalog> Catalogs,
-        IReadOnlyDictionary<(Guid CatalogId, Guid ItemId), FormCatalogItem> Items,
-        IReadOnlyDictionary<(Guid SourceCatalogId, Guid OptionId), string> SourceOptionTexts)
-    {
-        public static LockedCatalogContext Empty { get; } = new(
-            new Dictionary<Guid, FormCatalog>(),
-            new Dictionary<(Guid, Guid), FormCatalogItem>(),
-            new Dictionary<(Guid, Guid), string>());
+        return new FormRecordCatalogContext(loadedCatalogs, loadedItems, sourceOptionTexts);
     }
 }
