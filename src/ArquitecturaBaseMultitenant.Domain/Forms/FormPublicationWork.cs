@@ -70,11 +70,18 @@ public sealed class FormPublicationWork : Entity
     {
         if (nowUtc.Kind != DateTimeKind.Utc || expectedLeaseExpiresAtUtc.Kind != DateTimeKind.Utc || leaseDuration <= TimeSpan.Zero)
             throw new ArgumentException("A positive UTC lease is required.");
-        if (Status != FormPublicationWorkStatus.Running || LeaseExpiresAtUtc != expectedLeaseExpiresAtUtc) return false;
+        if (!IsHeldBy(expectedLeaseExpiresAtUtc)) return false;
 
         LeaseExpiresAtUtc = LeaseEnd(nowUtc, leaseDuration);
         return true;
     }
+
+    /// <summary>
+    /// Si el reclamo sigue siendo de la copia que recibió ese vencimiento (su testigo, el último que renovó): sigue <c>Running</c> y nadie
+    /// la retomó ni la cerró. Un resultado del canal se aplica solo así, para que una copia que perdió el lease no pise a la otra.
+    /// </summary>
+    public bool IsHeldBy(DateTime leaseExpiresAtUtc) =>
+        Status == FormPublicationWorkStatus.Running && LeaseExpiresAtUtc == leaseExpiresAtUtc;
 
     // En milisegundos: el vencimiento vuelve igual de la base (microsegundos) y sirve de testigo al renovar.
     private static DateTime LeaseEnd(DateTime nowUtc, TimeSpan leaseDuration)
