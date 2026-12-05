@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -13,11 +14,11 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 /// <summary>
 /// KAN-303: exportar lee las opciones de a 1.000 por posición. Si entre la primera tanda y la segunda alguien borra una opción,
-/// las posiciones se renumeran y la que estaba en la 1.000 pasa a la 999: sin una sola foto para todas las tandas, la planilla
-/// salía sin ella. Con la foto, la exportación ve el catálogo como estaba al empezar, entero y sin repetidas.
+/// las posiciones se renumeran y la que estaba en la 1.000 pasa a la 999: la planilla salía sin ella. Ahora la exportación lee todas
+/// las tandas bajo el bloqueo del catálogo que toma cada edición, así el borrado espera a que termine de leer.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormCatalogExportSnapshotTests(ApiFactory factory)
+public sealed class FormCatalogExportRaceTests(ApiFactory factory)
 {
     private const int Options = 1_001;
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -42,27 +43,30 @@ public sealed class FormCatalogExportSnapshotTests(ApiFactory factory)
         var item = JsonDocument.Parse(await page.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("items")[0];
         Assert.Equal("C00011", item.GetProperty("code").GetString());
         var deletedId = item.GetProperty("id").GetGuid();
-        var deleted = HttpStatusCode.InternalServerError;
+        var lockKey = AdvisoryLockKeys.For(tenantId, "forms-catalog", catalog.Id);
+        Task<HttpResponseMessage>? deleting = null;
         between.Arm(async () =>
         {
-            using var saved = await client.PutAsJsonAsync($"{FormsTestData.Catalogs}/{catalog.Id}", new
+            deleting = client.PutAsJsonAsync($"{FormsTestData.Catalogs}/{catalog.Id}", new
             {
                 name = catalog.Name,
                 isActive = true,
                 version = catalog.Version,
                 deleteItems = new[] { deletedId },
             }, Ct);
-            deleted = saved.StatusCode;
+            // Sigue cuando el borrado terminó (sin el arreglo) o cuando quedó esperando el bloqueo del catálogo (con el arreglo).
+            await Task.WhenAny(deleting, FormsTestData.WaitForLockWaitersAsync(factory, lockKey, 1));
         });
 
         using var exported = await client.GetAsync($"{FormsTestData.Catalogs}/{catalog.Id}/export", Ct);
 
         Assert.Equal(HttpStatusCode.OK, exported.StatusCode);
         Assert.True(between.Fired, "La exportación no llegó a leer una segunda tanda.");
-        Assert.Equal(HttpStatusCode.OK, deleted);
+        using (var deleted = await deleting!)
+            Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
         using var workbook = new XLWorkbook(await exported.Content.ReadAsStreamAsync(Ct));
         var exportedCodes = workbook.Worksheets.First().RowsUsed().Skip(1).Select(row => row.Cell(1).GetString()).ToArray();
-        // La foto es la del principio: también está la borrada, y la de la posición 1.000 no se saltea.
+        // El borrado esperó la lectura: también está la borrada, y la de la posición 1.000 no se saltea.
         Assert.Equal(codes, exportedCodes);
     }
 

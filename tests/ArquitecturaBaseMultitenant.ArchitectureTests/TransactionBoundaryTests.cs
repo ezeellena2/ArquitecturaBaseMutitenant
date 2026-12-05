@@ -22,8 +22,6 @@ public sealed partial class TransactionBoundaryTests
     private const string ReferenceSeed = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed.ReferenceDataSeeder";
     private const string DatabaseSeed = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed.DatabaseSeeder";
     private const string IdempotencyStore = "ArquitecturaBaseMultitenant.Infrastructure.Idempotency.IdempotencyStore";
-    // KAN-303: la foto de solo lectura de IReadSnapshot, que siempre se deshace y nunca guarda.
-    private const string ReadSnapshotClass = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.ReadSnapshot";
     private const string CacheExtensions = "ArquitecturaBaseMultitenant.Infrastructure.Caching.HybridCacheExtensions";
 
     private static readonly Assembly[] Production =
@@ -176,7 +174,7 @@ public sealed partial class TransactionBoundaryTests
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        var declared = new HashSet<string>(StringComparer.Ordinal) { UnitOfWorkClass, IdempotencyStore, ReadSnapshotClass };
+        var declared = new HashSet<string>(StringComparer.Ordinal) { UnitOfWorkClass, IdempotencyStore };
         ContributeAssistantTransactionOwners(declared);
         ContributeFormsTransactionOwners(declared);
         Assert.Equal(declared.Order(StringComparer.Ordinal), owners.Order(StringComparer.Ordinal));

@@ -32,7 +32,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// </summary>
 internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormCatalogRepository repository,
     FormCatalogFileResolver resolver, IFormCatalogSpreadsheet spreadsheet, IFormWorkLease leases, FormCatalogFieldValuePolicy values,
-    IPermissionService permissions, ICurrentUser user, IRequestValidator validator, IUnitOfWork unitOfWork, IReadSnapshot snapshot, TimeProvider clock,
+    IPermissionService permissions, ICurrentUser user, IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<FormCatalogImportService> logger) : IFormCatalogImportService
 {
     /// <summary>Las opciones que se leen por consulta al exportar o al revisar un reemplazo.</summary>
@@ -101,24 +101,36 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
             if (lease.IsFailure) return lease.Error;
             await using (lease.Value)
             {
-                // Una sola foto para todas las tandas (KAN-303): un borrado o un «Ordenar por…» a mitad de la exportación
-                // renumera las posiciones, y sin la foto la planilla salteaba o repetía opciones.
-                return await snapshot.RunAsync(ct => ExportSnapshotAsync(catalogId, ct), cancellationToken);
+                var read = await unitOfWork.ExecuteInTransactionAsync(ct => ReadExportAsync(catalogId, ct), CommitPolicy.OnSuccess,
+                    cancellationToken);
+                if (read.IsFailure) return read.Error;
+                // La planilla se arma después del commit, ya sin el bloqueo: guardarla no demora a quien edita.
+                var (catalog, fields, rows) = read.Value;
+                var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(catalog.ValueType, withNotes: false, fields),
+                    Rows(rows), cancellationToken);
+                return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
+                    FormCatalogExportBuilder.FileName(catalog.Name));
             }
         });
 
-    private async Task<Result<FormCatalogFileResponse>> ExportSnapshotAsync(Guid catalogId, CancellationToken ct)
+    /// <summary>
+    /// Todas las tandas bajo el bloqueo del catálogo que toma cada edición (C4, <see cref="IFormCatalogRepository.LockAsync"/>):
+    /// un borrado o un «Ordenar por…» renumera las posiciones, y a mitad de la lectura la planilla salteaba o repetía opciones
+    /// (KAN-303). Quien edita espera solo la lectura.
+    /// </summary>
+    private async Task<Result<ExportRead>> ReadExportAsync(Guid catalogId, CancellationToken ct)
     {
+        await repository.LockAsync([catalogId], ct);
         var catalog = await reader.FindAsync(catalogId, ct);
         if (catalog is null) return FormCatalogErrors.NotFound;
         if (catalog.Source != FormCatalogSource.Manual) return FormCatalogErrors.WrongSource;
         var culture = await values.CultureAsync(ct);
         var fields = await ActiveFieldsAsync(catalog.Id, ct);
-        var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(catalog.ValueType, withNotes: false, fields),
-            ExportRowsAsync(catalog, culture.Profile, fields, values.YesOrNoText(true, culture), values.YesOrNoText(false, culture), ct),
-            ct);
-        return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
-            FormCatalogExportBuilder.FileName(catalog.Name));
+        var rows = new List<IReadOnlyList<FormCatalogCell>>();
+        await foreach (var row in ExportRowsAsync(catalog, culture.Profile, fields, values.YesOrNoText(true, culture),
+            values.YesOrNoText(false, culture), ct))
+            rows.Add(row);
+        return new ExportRead(catalog, fields, rows);
     }
 
     public Task<Result<FormCatalogFileResponse>> GetTemplateAsync(FormCatalogTemplateRequest request, CancellationToken cancellationToken)
@@ -140,7 +152,7 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
 
             var profile = (await values.CultureAsync(cancellationToken)).Profile;
             var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(valueType, withNotes: true, fields),
-                Single(FormCatalogExportBuilder.Example(valueType, profile, fields.Count)), cancellationToken);
+                Rows([FormCatalogExportBuilder.Example(valueType, profile, fields.Count)]), cancellationToken);
             return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
                 FormsTexts.Get("CatalogImport.TemplateFileName"));
         });
@@ -396,11 +408,14 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
         return loaded;
     }
 
-    private static async IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> Single(IReadOnlyList<FormCatalogCell> row)
+    private static async IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> Rows(IReadOnlyList<IReadOnlyList<FormCatalogCell>> rows)
     {
         await Task.CompletedTask;
-        yield return row;
+        foreach (var row in rows) yield return row;
     }
+
+    private sealed record ExportRead(FormCatalogStoredRow Catalog, IReadOnlyList<FormCatalogField> Fields,
+        IReadOnlyList<IReadOnlyList<FormCatalogCell>> Rows);
 
     private static string[] Codes(FormCatalogFile file) =>
         [.. file.Rows.Where(row => row.Code is { Length: <= FormsTextLimits.OptionCode }).Select(row => FormCatalogItem.NormalizeCode(row.Code!))

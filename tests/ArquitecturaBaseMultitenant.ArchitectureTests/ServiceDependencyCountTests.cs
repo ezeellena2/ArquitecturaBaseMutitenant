@@ -48,7 +48,7 @@ public sealed class ServiceDependencyCountTests
             .Max();
 
     private static bool IsBusinessDependency(Type type) =>
-        type != typeof(TimeProvider) && type != typeof(IRequestValidator) && type != typeof(IUnitOfWork) && type != typeof(IReadSnapshot)
+        type != typeof(TimeProvider) && type != typeof(IRequestValidator) && type != typeof(IUnitOfWork)
         && !(type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILogger<>));
 
     private static bool IsGenerated(Type type) =>
