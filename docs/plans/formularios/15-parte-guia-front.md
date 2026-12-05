@@ -1,6 +1,6 @@
 # E15 · Respuestas: guía por tarea del front (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E15](15-respuestas.md), que dice qué leer y cómo se cierra. Tiene las tareas del front del [plan](../2026-11-08-etapa-15-respuestas.md), con sus archivos, sus tableros, su test y lo que no se hace. Lo común está en la [guía del back](15-parte-guia-por-tarea.md#lo-que-vale-para-todas): cómo se trabaja, los bloques, el orden con lo que espera de la E14 y las premisas.
+**Estado:** cerrado · se cerró el 2026-12-05, con el código listo, con la [spec de la E15](15-respuestas.md), de la que es parte; ella dice cómo se cerró y qué falta verificar. Tiene las tareas del front del plan, que se retiró al cerrar y queda en la historia de git, con sus archivos, sus tableros, su test y lo que no se hace. Lo común está en la [guía del back](15-parte-guia-por-tarea.md#lo-que-vale-para-todas): cómo se trabaja, los bloques, el orden con lo que espera de la E14 y las premisas.
 
 ## Guía por tarea del front
 

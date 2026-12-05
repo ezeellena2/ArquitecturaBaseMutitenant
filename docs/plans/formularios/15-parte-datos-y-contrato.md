@@ -1,6 +1,6 @@
 # E15 · Respuestas: datos y contrato (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E15](15-respuestas.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · se cerró el 2026-12-05, con el código listo, con la [spec de la E15](15-respuestas.md), de la que es parte; ella dice cómo se cerró y qué falta verificar.
 
 ## Cómo se lee una respuesta (263, 266 y 269)
 

@@ -1,6 +1,6 @@
 # E15 · Respuestas: guía por tarea (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E15](15-respuestas.md), que dice qué leer y cómo se cierra. Tiene lo común y las tareas del contrato y del back del [plan](../2026-11-08-etapa-15-respuestas.md): sus archivos, su molde, su test, lo que no se hace y la tarea de la E14 que espera cada una. Las tareas del front están en la [guía del front](15-parte-guia-front.md). Cada tarea es una subtarea de KAN-193 en Jira, con el mismo texto.
+**Estado:** cerrado · se cerró el 2026-12-05, con el código listo, con la [spec de la E15](15-respuestas.md), de la que es parte; ella dice cómo se cerró y qué falta verificar. Tiene lo común y las tareas del contrato y del back del plan, que se retiró al cerrar y queda en la historia de git: sus archivos, su molde, su test, lo que no se hace y la tarea de la E14 que espera cada una. Las tareas del front están en la [guía del front](15-parte-guia-front.md). Cada tarea es una subtarea de KAN-193 en Jira, con el mismo texto.
 
 ## Guía por tarea
 
