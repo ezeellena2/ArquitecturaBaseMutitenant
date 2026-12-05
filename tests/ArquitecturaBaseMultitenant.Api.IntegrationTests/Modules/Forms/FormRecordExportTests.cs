@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -171,6 +172,26 @@ public sealed class FormRecordExportTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_budget_that_runs_out_while_the_file_is_saved_answers_503_timed_out_and_frees_the_barrier()
+    {
+        // Las filas se leen enteras dentro del plazo, pero guardar el archivo termina recién cuando ya venció.
+        using var host = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Forms:RecordExports:Budget", "00:00:03")
+            .ConfigureTestServices(services =>
+            {
+                var original = Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IFormRecordSpreadsheet));
+                services.Remove(original);
+                services.AddSingleton<IFormRecordSpreadsheet>(provider => new LateSave(
+                    (IFormRecordSpreadsheet)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!)));
+            }));
+        var world = await SeedAsync(host, "Guardado tarde", filler: 0);
+
+        using var response = await world.Client.PostAsJsonAsync(world.Export, new { }, Ct);
+        (await AssertProblemAsync(response, HttpStatusCode.ServiceUnavailable, FormRecordExportErrors.TimedOutCode)).Dispose();
+        await using var after = Taken(await TakeAsync(world, world.OwnerId, FormWorkLeaseKind.RecordExport));
+    }
+
+    [Fact]
     public async Task Two_hundred_fifty_rows_come_in_order_reading_each_batch_of_values_once_and_without_offset()
     {
         var log = new ConcurrentQueue<string>();
@@ -315,6 +336,26 @@ public sealed class FormRecordExportTests(ApiFactory factory)
                 : FormRecord.CreateContact(FormId, VersionId, number, sourceKey, "whatsapp", Guid.NewGuid(), submittedAtUtc, submittedAtUtc);
             db.Add(record);
             db.AddRange(values(record.Id));
+        }
+    }
+
+    // Escribe el archivo de verdad y lo entrega recién cuando vence el plazo, como un guardado que se demora y no se puede cortar.
+    private sealed class LateSave(IFormRecordSpreadsheet inner) : IFormRecordSpreadsheet
+    {
+        public async Task<byte[]> WriteAsync(FormRecordSheetLayout layout, IAsyncEnumerable<IReadOnlyList<FormRecordCell>> rows,
+            CancellationToken ct)
+        {
+            var content = await inner.WriteAsync(layout, rows, ct);
+            try
+            {
+                await Task.Delay(TimeSpan.FromMinutes(1), ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // Venció mientras «guardaba»: igual devuelve el archivo, y el servicio tiene que notar que llegó tarde.
+            }
+
+            return content;
         }
     }
 
