@@ -403,6 +403,93 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_reply_or_an_offer_the_key_ring_cannot_open_is_settled_once_and_leaves_a_trace_in_the_chat()
+    {
+        var graph = new FakeGraph();
+        var flowClient = new PublishingFakeFlowClient();
+        var cloud = new CapturingCloudHandler();
+        await using var host = CreateHost(factory, graph, flowClient, logs: null, cloud);
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        using var ownerClient = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerClient, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+
+        var phoneId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(ownerClient, phoneId, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        }
+
+        var catalog = await FormsTestData.CreateManualAsync(factory, tenantId, "Insumos", ("I-01", "Glifosato 48%"), ("I-02", "Atrazina 90%"));
+        var (formId, versionId, fieldMap) = await CreateAndPublishRichFormAsync(ownerClient, host.Services, tenantId, catalog.Id);
+        var textKey = fieldMap.Single(f => f.Type == StructuredQuestionType.ShortText).Key;
+        var numberKey = fieldMap.Single(f => f.Type == StructuredQuestionType.Number).Key;
+        var choiceKey = fieldMap.Single(f => f.Type == StructuredQuestionType.Choice).Key;
+
+        var customerPhone = WhatsAppAttentionJourney.NewPhone();
+        await ReceiveTextAndDrainAsync(host, anonymous, phoneId, customerPhone, "Hola");
+        var chatId = await FindChatIdAsync(ownerClient, CustomersInbox, customerPhone);
+
+        string ReplyJson(string token) => JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["flow_token"] = token,
+            [textKey] = "Lote 7",
+            [numberKey] = "12",
+            [choiceKey] = "o1",
+        });
+
+        // 1) La oferta que se mandó quedó cifrada con una clave que el anillo ya no abre: se rechaza al primer intento por no coincidir,
+        // sin reintentos técnicos, y la respuesta queda en el chat.
+        var (offerSessionId, offerToken) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, chatId, formId, versionId);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var foreignOffer = scope.ServiceProvider.GetRequiredService<IPayloadProtector>().Protect("[]", Guid.NewGuid());
+            using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppFlowSession>()
+                .Where(s => s.Id == offerSessionId && s.ProtectedOffer != null)
+                .ExecuteUpdateAsync(update => update.SetProperty(s => s.ProtectedOffer, foreignOffer), Ct));
+        }
+
+        var offerWamid = "wamid.sealed-offer." + Guid.NewGuid().ToString("N");
+        await SendNfmReplyWebhookAsync(host, anonymous, phoneId, customerPhone, offerWamid, ReplyJson(offerToken));
+
+        var offerMessage = await ReadWhatsAppMessageAsync(host.Services, offerWamid);
+        Assert.Equal(WhatsAppMessageStatus.Processed, offerMessage.Status);
+        Assert.Equal(1, offerMessage.Attempts);
+        Assert.Null(offerMessage.NextAttemptAtUtc);
+        var rejectedSession = await ReadSessionAsync(host.Services, tenantId, offerSessionId);
+        Assert.Equal(WhatsAppFlowSessionState.Rejected, rejectedSession.State);
+        Assert.Equal(FormRecordErrors.InvalidResponseCode, rejectedSession.ErrorCode);
+        Assert.Null(rejectedSession.RecordId);
+        Assert.Equal(await ReadChatMessageIdByWamidAsync(host.Services, tenantId, offerWamid), rejectedSession.ResponseMessageId);
+
+        // 2) La respuesta guardada quedó cifrada con otro alcance: entra al chat como no reconocida, una sola vez, y la sesión sigue
+        // esperando la respuesta buena en lugar de perderse a la media hora.
+        var (replySessionId, replyToken) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, chatId, formId, versionId);
+        var replyWamid = "wamid.sealed-reply." + Guid.NewGuid().ToString("N");
+        await PostNfmReplyOnlyAsync(anonymous, phoneId, customerPhone, replyWamid, ReplyJson(replyToken), TimeProvider.System.GetUtcNow());
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var foreignReply = scope.ServiceProvider.GetRequiredService<IPayloadProtector>().Protect(ReplyJson(replyToken), Guid.NewGuid());
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>()
+                .Where(m => m.Wamid == replyWamid && m.EventType == WhatsAppMessage.InboundEventType && m.ProtectedFlowResponse != null)
+                .ExecuteUpdateAsync(update => update.SetProperty(m => m.ProtectedFlowResponse, foreignReply), Ct));
+        }
+
+        await WhatsAppAttentionJourney.ProcessInboundAsync(host, Ct);
+
+        var replyMessage = await ReadWhatsAppMessageAsync(host.Services, replyWamid);
+        Assert.Equal(WhatsAppMessageStatus.Processed, replyMessage.Status);
+        Assert.Equal(1, replyMessage.Attempts);
+        Assert.Null(replyMessage.NextAttemptAtUtc);
+        Assert.NotNull(await ReadChatMessageIdByWamidAsync(host.Services, tenantId, replyWamid));
+        var waitingSession = await ReadSessionAsync(host.Services, tenantId, replySessionId);
+        Assert.Equal(WhatsAppFlowSessionState.Pending, waitingSession.State);
+        Assert.Null(waitingSession.ResponseMessageId);
+    }
+
+    [Fact]
     public async Task Migration_down_refuses_when_protected_flow_response_exists_and_roundtrips_cleanly_when_cleared()
     {
         await using var isolated = new ApiFactory();
@@ -728,6 +815,17 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
             .Set<WhatsAppMessage>().AsNoTracking()
             .SingleAsync(m => m.Wamid == wamid && m.EventType == WhatsAppMessage.InboundEventType, Ct);
+    }
+
+    private static async Task<Guid?> ReadChatMessageIdByWamidAsync(IServiceProvider root, Guid tenantId, string wamid)
+    {
+        await using var scope = root.CreateAsyncScope();
+        using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(m => m.Wamid == wamid)
+            .Select(m => (Guid?)m.Id)
+            .SingleOrDefaultAsync(Ct);
     }
 
     private static async Task<bool> HasChatTextMessageAsync(IServiceProvider root, Guid tenantId, Guid chatId, string text)
