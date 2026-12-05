@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 internal sealed class OrganizationUserInvitationWriter(
     IInvitationRepository invitations,
     InvitationIssuer issuer,
-    IExternalLoginLock externalLoginLock,
+    InvitationIssuingGuard destinations,
     ICurrentUser currentUser,
     OrganizationUserAccessRemover accessCleaner,
     OrganizationUserAssignmentWriter assignmentManager,
@@ -107,15 +107,17 @@ internal sealed class OrganizationUserInvitationWriter(
     }
 
     // Toma los locks del destino y de la invitación, y la relee. La que no existe, o es de otra organización, responde
-    // NotFound (E9, CC1); desde una empresa, también la que no se puede resolver desde ella.
+    // NotFound (E9, CC1); desde una empresa, también la que no se puede resolver desde ella. Los del destino van en el
+    // orden del emisor (identidad, cuentas dueñas, invitaciones), que reenviar vuelve a tomar: tomar la cuenta después de las
+    // invitaciones del destino se cruzaría con la baja de esa cuenta (KAN-301). Solo los locks: a qué cuenta se ata lo decide
+    // el emisor al reenviar, y revocar no depende de eso.
     private async Task<Result<Invitation>> LockInvitationAsync(Guid invitationId, CompanyInvitationScope? company,
         CancellationToken ct)
     {
         var missing = InvitationErrors.NotFound;
         var firstRead = await invitations.GetByIdAsync(invitationId, ct);
         if (firstRead is null) return missing;
-        await externalLoginLock.LockIdentityAsync(firstRead.Destination, ct);
-        await invitations.LockDestinationAsync(firstRead.Destination, ct);
+        await destinations.LockDestinationAsync(firstRead.Destination, ct);
         await invitations.LockAsync(invitationId, ct);
         var invitation = await invitations.GetByIdAsync(invitationId, ct);
         if (invitation is null) return missing;
