@@ -107,7 +107,7 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
                 // La planilla se arma después del commit, ya sin el bloqueo: guardarla no demora a quien edita.
                 var (catalog, fields, rows) = read.Value;
                 var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(catalog.ValueType, withNotes: false, fields),
-                    Rows(rows), cancellationToken);
+                    Rows(rows, cancellationToken), cancellationToken);
                 return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
                     FormCatalogExportBuilder.FileName(catalog.Name));
             }
@@ -152,7 +152,7 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
 
             var profile = (await values.CultureAsync(cancellationToken)).Profile;
             var content = await spreadsheet.WriteAsync(FormCatalogExportBuilder.Layout(valueType, withNotes: true, fields),
-                Rows([FormCatalogExportBuilder.Example(valueType, profile, fields.Count)]), cancellationToken);
+                Rows([FormCatalogExportBuilder.Example(valueType, profile, fields.Count)], cancellationToken), cancellationToken);
             return new FormCatalogFileResponse(new MemoryStream(content), FormCatalogExportBuilder.MediaType,
                 FormsTexts.Get("CatalogImport.TemplateFileName"));
         });
@@ -408,10 +408,16 @@ internal sealed class FormCatalogImportService(IFormCatalogReader reader, IFormC
         return loaded;
     }
 
-    private static async IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> Rows(IReadOnlyList<IReadOnlyList<FormCatalogCell>> rows)
+    /// <summary>Las filas ya leídas, cortando si se cancela el pedido: armar la planilla no consulta nada que lo note.</summary>
+    private static async IAsyncEnumerable<IReadOnlyList<FormCatalogCell>> Rows(IReadOnlyList<IReadOnlyList<FormCatalogCell>> rows,
+        [EnumeratorCancellation] CancellationToken ct)
     {
         await Task.CompletedTask;
-        foreach (var row in rows) yield return row;
+        foreach (var row in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            yield return row;
+        }
     }
 
     private sealed record ExportRead(FormCatalogStoredRow Catalog, IReadOnlyList<FormCatalogField> Fields,

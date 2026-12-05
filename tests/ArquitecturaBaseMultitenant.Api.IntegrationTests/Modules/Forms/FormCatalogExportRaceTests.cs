@@ -55,7 +55,8 @@ public sealed class FormCatalogExportRaceTests(ApiFactory factory)
                 deleteItems = new[] { deletedId },
             }, Ct);
             // Sigue cuando el borrado terminó (sin el arreglo) o cuando quedó esperando el bloqueo del catálogo (con el arreglo).
-            await Task.WhenAny(deleting, FormsTestData.WaitForLockWaitersAsync(factory, lockKey, 1));
+            // Se espera la que ganó: si la espera del bloqueo vence, el test falla en vez de seguir sin la carrera.
+            await await Task.WhenAny(deleting, FormsTestData.WaitForLockWaitersAsync(factory, lockKey, 1));
         });
 
         using var exported = await client.GetAsync($"{FormsTestData.Catalogs}/{catalog.Id}/export", Ct);
