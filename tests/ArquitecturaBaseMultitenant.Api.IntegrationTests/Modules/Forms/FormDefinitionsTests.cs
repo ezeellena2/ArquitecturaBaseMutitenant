@@ -430,6 +430,86 @@ public sealed class FormDefinitionsTests(ApiFactory factory)
         Assert.Equal(0, outOfRange.GetProperty("items").GetArrayLength());
     }
 
+    [Fact]
+    public async Task Linking_a_question_to_a_catalog_needs_formcatalogs_read_but_keeping_an_existing_link_does_not()
+    {
+        var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Vínculo con catálogo");
+        using var owner = ownerClient;
+        var branches = await FormsTestData.CreateManualAsync(factory, tenantId, "Sucursales", ("S1", "Centro"));
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("Z1", "Norte"));
+        using var editor = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.Manage);
+
+        // 1. Sin formcatalogs.read no puede crear un formulario con una pregunta «De un catálogo».
+        using (var created = await PostCreateAsync(editor, new
+        {
+            name = "Visita",
+            audience = "Employees",
+            submitLabel = "Enviar",
+            questions = new object[] { new { type = "Choice", label = "Sucursal", required = true, catalogId = branches.Id } },
+        }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+            var problem = await created.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal(FormDraftErrors.CatalogUnavailableCode, problem.GetProperty("code").GetString());
+        }
+
+        // 2. Quien sí lo tiene vincula la pregunta; el editor guarda el borrador con ese vínculo y otro nombre.
+        Guid formId;
+        using (var created = await PostCreateAsync(owner, new
+        {
+            name = "Visita",
+            audience = "Employees",
+            submitLabel = "Enviar",
+            questions = new object[] { new { type = "Choice", label = "Sucursal", required = true, catalogId = branches.Id } },
+        }))
+        {
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            formId = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        }
+
+        var detail = await editor.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        var fieldId = detail.GetProperty("questions")[0].GetProperty("fieldId").GetGuid();
+        object Draft(string name, uint version, params object[] questions) => new
+        {
+            name,
+            prefix = detail.GetProperty("prefix").GetString(),
+            audience = "Employees",
+            submitLabel = "Enviar",
+            questions,
+            titles = Array.Empty<object>(),
+            version,
+        };
+
+        uint version;
+        using (var kept = await editor.PutAsJsonAsync($"{Root}/{formId}/draft",
+            Draft("Visita técnica", detail.GetProperty("version").GetUInt32(),
+                new { fieldId, type = "Choice", label = "Sucursal", required = true, catalogId = branches.Id }), Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
+            version = (await editor.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct)).GetProperty("version").GetUInt32();
+        }
+
+        // 3. Copiar un catalogId a una pregunta nueva, o cambiárselo a la que ya estaba, no se guarda.
+        using (var added = await editor.PutAsJsonAsync($"{Root}/{formId}/draft", Draft("Visita técnica", version,
+            new { fieldId, type = "Choice", label = "Sucursal", required = true, catalogId = branches.Id },
+            new { type = "Choice", label = "Zona", required = true, catalogId = zones.Id }), Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, added.StatusCode);
+            Assert.Equal(FormDraftErrors.CatalogUnavailableCode,
+                (await added.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        }
+
+        using (var swapped = await editor.PutAsJsonAsync($"{Root}/{formId}/draft", Draft("Visita técnica", version,
+            new { fieldId, type = "Choice", label = "Sucursal", required = true, catalogId = zones.Id }), Ct))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, swapped.StatusCode);
+        }
+
+        var after = await owner.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Single(after.GetProperty("questions").EnumerateArray());
+        Assert.Equal(branches.Id, after.GetProperty("questions")[0].GetProperty("catalogId").GetGuid());
+    }
+
     private static Guid[] IdsOf(JsonElement page) =>
         [.. page.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid())];
 

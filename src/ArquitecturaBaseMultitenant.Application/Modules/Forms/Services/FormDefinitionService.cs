@@ -127,7 +127,7 @@ internal sealed partial class FormDefinitionService(
     {
         await draftEditor.LockCatalogsAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
-        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, ct);
+        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, currentDraft: null, ct);
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
         var prefix = await prefixResolver.ResolveForCreateAsync(request.Name, request.Prefix, ct);
         if (prefix.IsFailure) return prefix.Error;
@@ -156,7 +156,7 @@ internal sealed partial class FormDefinitionService(
         var prefixCheck = await prefixResolver.ValidateChangeAsync(definition, request.Prefix, isPrefixLocked, ct);
         if (prefixCheck.IsFailure) return prefixCheck.Error;
 
-        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, ct);
+        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, definition.ReadDraft(), ct);
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
 
         var saved = draftEditor.Save(definition, request, isPrefixLocked, publishedFieldIds);

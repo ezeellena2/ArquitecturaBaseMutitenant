@@ -1,5 +1,8 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -11,7 +14,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormDraftEditor(
     IFormDefinitionRepository repository,
     IFormCatalogRepository catalogRepository,
-    IFormCatalogReader catalogReader)
+    IFormCatalogReader catalogReader,
+    IPermissionService permissions,
+    ICurrentUser user)
 {
     /// <summary>Los catálogos distintos que nombran las preguntas del pedido: se bloquean antes de leerlos.</summary>
     public static IReadOnlyList<Guid> CatalogIdsOf(IReadOnlyList<FormQuestionInput>? questions) =>
@@ -27,12 +32,19 @@ internal sealed class FormDraftEditor(
     /// <summary>
     /// Verifica que cada catálogo referenciado exista en la organización (<see cref="FormDraftErrors.CatalogUnavailable"/> para uno
     /// inexistente o ajeno, permitiendo dados de baja o no usables según §6b.1) y que una presentación propia solo aparezca en uno a
-    /// mano y no use <c>value</c> en uno de texto.
+    /// mano y no use <c>value</c> en uno de texto. Vincular una pregunta a un catálogo, o cambiarle el catálogo, pide
+    /// <c>formcatalogs.read</c>, como el combo de la pantalla; sin él, el catálogo no está disponible para esa persona, que sí puede
+    /// guardar el borrador con las preguntas que ya estaban vinculadas (<paramref name="currentDraft"/>).
     /// </summary>
-    public async Task<Result> ValidateCatalogsAsync(IReadOnlyList<FormQuestionInput>? questions, CancellationToken ct)
+    public async Task<Result> ValidateCatalogsAsync(IReadOnlyList<FormQuestionInput>? questions, FormDraft? currentDraft,
+        CancellationToken ct)
     {
         if (questions is not { Count: > 0 }) return Result.Success();
         var ids = CatalogIdsOf(questions);
+        var linked = (currentDraft?.Questions ?? [])
+            .Where(question => question.CatalogId is not null)
+            .ToDictionary(question => question.FieldId, question => question.CatalogId!.Value);
+        bool? canLinkCatalogs = null;
         var found = ids.Count == 0
             ? []
             : (await catalogReader.ListFieldSourcesAsync(ids, ct)).ToDictionary(row => row.Id);
@@ -45,6 +57,9 @@ internal sealed class FormDraftEditor(
             if (question.Type is not (FormQuestionType.Choice or FormQuestionType.MultiChoice) || catalogId == Guid.Empty)
                 return FormDraftErrors.QuestionInvalid(index);
             if (!found.TryGetValue(catalogId, out var catalog))
+                return FormDraftErrors.CatalogUnavailable(index);
+            var alreadyLinked = question.FieldId is { } fieldId && linked.TryGetValue(fieldId, out var linkedId) && linkedId == catalogId;
+            if (!alreadyLinked && !(canLinkCatalogs ??= await CanReadCatalogsAsync(ct)))
                 return FormDraftErrors.CatalogUnavailable(index);
 
             if (question.Presentation is { } own)
@@ -62,6 +77,11 @@ internal sealed class FormDraftEditor(
 
         return Result.Success();
     }
+
+    private Task<bool> CanReadCatalogsAsync(CancellationToken ct) => user.UserId is { } userId
+        ? permissions.HasPermissionAsync(userId, Permissions.Forms.CatalogsRead, ct)
+        : Task.FromResult(false);
+
     /// <summary>Comprueba fuera de la UoW las reglas puras del alta (prefijo explícito, topes de preguntas/opciones y forma).</summary>
     public static Error? CheckBeforeCreate(CreateFormRequest request)
     {
