@@ -280,6 +280,59 @@ public sealed class WhatsAppFlowBindingsTests(ApiFactory factory)
         var failedBinding = Assert.Single(await ReadBindingsByPublicationAsync(host.Services, tenantId, pubC));
         Assert.Equal(WhatsAppFlowBindingState.Failed, failedBinding.State);
         Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, failedBinding.ErrorCode);
+
+        // 4. La lectura previa al Create queda en duda (5xx, 429 o plazo vencido): sin ningún POST no hay nada que revisar, termina
+        // fallida y se puede volver a publicar.
+        var formD = await CreatePublishableFormAsync(client, "Formulario D");
+        var hashD = (await CheckAsync(client, formD)).GetProperty("contentHash").GetString()!;
+        flowClient.OnCheckPhones = (_, _) => Task.FromResult(new WhatsAppFlowAccountCheckResult(WhatsAppFlowHttpOutcome.Uncertain));
+        flowClient.OnCreate = (_, _, _) => throw new InvalidOperationException("Must not create after an uncertain account check.");
+
+        Guid pubD;
+        using (var res = await PostPublicationAsync(client, formD, hashD))
+        {
+            pubD = (await ReadJsonAsync(res)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        var failedD = await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formD}/publications/{pubD}", Ct);
+        Assert.Equal("Failed", failedD.GetProperty("state").GetString());
+        Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, failedD.GetProperty("errorCode").GetString());
+        Assert.Equal(WhatsAppFlowBindingState.Failed, Assert.Single(await ReadBindingsByPublicationAsync(host.Services, tenantId, pubD)).State);
+
+        // 5. Una publicación «Sin confirmar» cuya cuenta ya no tiene un token legible: la consulta no puede decidir y pasa a revisión.
+        var formE = await CreatePublishableFormAsync(client, "Formulario E");
+        var hashE = (await CheckAsync(client, formE)).GetProperty("contentHash").GetString()!;
+        flowClient.OnCheckPhones = (_, _) => Task.FromResult(new WhatsAppFlowAccountCheckResult(WhatsAppFlowHttpOutcome.Success));
+        flowClient.OnCreate = (_, _, _) => Task.FromResult(new WhatsAppFlowCreateResult(WhatsAppFlowHttpOutcome.Success, "880055"));
+        flowClient.OnUpload = (_, _, _) => Task.FromResult(new WhatsAppFlowUploadResult(WhatsAppFlowHttpOutcome.Success, []));
+        flowClient.OnPublish = (_, _) => Task.FromResult(new WhatsAppFlowPublishResult(WhatsAppFlowHttpOutcome.Uncertain, []));
+        flowClient.OnVerify = (_, _, _) => Task.FromResult(new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain));
+
+        Guid pubE;
+        using (var res = await PostPublicationAsync(client, formE, hashE))
+        {
+            pubE = (await ReadJsonAsync(res)).GetProperty("publicationId").GetGuid();
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal("Unconfirmed",
+            (await client.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{formE}/publications/{pubE}", Ct)).GetProperty("state").GetString());
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+                UPDATE identity."WhatsAppChannels" SET "EncryptedToken" = decode('00', 'hex') WHERE "OrganizationId" = {tenantId}
+                """, Ct);
+        }
+
+        flowClient.OnVerify = (_, _, _) => throw new InvalidOperationException("Must not verify without a readable token.");
+        using (var checkRes = await PostIdempotentAsync(client, $"{FormsRoot}/{formE}/publications/{pubE}/check", new { }))
+        {
+            Assert.Equal(HttpStatusCode.OK, checkRes.StatusCode);
+            Assert.Equal("NeedsReview", (await ReadJsonAsync(checkRes)).GetProperty("state").GetString());
+        }
     }
 
     [Fact]
