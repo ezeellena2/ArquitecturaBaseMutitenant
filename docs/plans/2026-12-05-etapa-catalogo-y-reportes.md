@@ -4,7 +4,7 @@
 
 | Parte | Tareas | Estado |
 |---|---|---|
-| Contrato | K0, K1 | Pendiente |
+| Contrato | K0, K1 | K0 hecha; K1 pendiente |
 | Back | B1–B6 | Pendiente |
 | Front | F0–F2 | Pendiente |
 
@@ -138,8 +138,8 @@ public interface ICapabilityReadOnlyScope     // el IAssistantReadOnlyScope de h
 |---|---|---|---|---|
 | `members@1` | Tenancy, núcleo | `users.read` | estado, ingreso (fecha), rol, empresa, persona (sujeto) | `count` |
 | `audit_entries@1` | Auditoría, núcleo | `audit.read` | acción, tipo de entidad, quién (sujeto), tipo de actor, fecha | `count`, `count_distinct` de quién |
-| `whatsapp_chats@1` | WhatsApp, módulo `whatsapp` | `whatsapp.chats.read` | bandeja, equipo, responsable (sujeto), esperando respuesta, inicio (fecha), último mensaje (fecha) | `count` |
-| `form_catalogs@1` | Formularios, módulo `forms` | `forms.catalogs.read` | estado, origen, creado (fecha) | `count`, `sum` de opciones |
+| `whatsapp_chats@1` | WhatsApp, módulo `whatsapp` | `whatsapp.customers` y `whatsapp.internal` | bandeja, equipo, responsable (sujeto), esperando respuesta, inicio (fecha), último mensaje (fecha) | `count` |
+| `form_catalogs@1` | Formularios, módulo `forms` | `formcatalogs.read` | estado, origen, creado (fecha) | `count`, `sum` de opciones |
 
 El chat del contrato confirma los nombres exactos de los permisos contra `Permissions.cs` y anota lo que difiera.
 
@@ -242,7 +242,10 @@ Sobre una copia del corte, con `verificar-etapa.js`:
 
 ## Cambios al contrato
 
-_(vacía; la usan los chats si algo cambia)_
+- **K0 (2026-12-05):** los seis puntos existen en `main` como dice la lista (KAN-101 `cc72e6d1` es ancestro de `HEAD`; las 19 `*Tool`: 9 de organización, 3 personales, 6 de Plataforma y `help_article`, con las claves, permisos y servicios de hoy). Difieren dos permisos de los datasets, ya corregidos en su tabla:
+  - `form_catalogs@1` pide `formcatalogs.read` (`Permissions.Forms.CatalogsRead`); `forms.catalogs.read` no existe.
+  - `whatsapp_chats@1`: `whatsapp.chats.read` no existe; las bandejas se leen con `whatsapp.customers` (Clientes) y `whatsapp.internal` (Internos). Como el dataset cruza las dos bandejas y `AssistantAccessPolicy` exige todos los permisos de la lista, pide los dos: quien ve una sola bandeja no ve el dataset, y nunca cuenta chats de la bandeja que no puede abrir.
+  - Los módulos son `whatsapp` (`WhatsAppFeature.Key`) y `forms`; `members@1` y `audit_entries@1` usan `users.read` y `audit.read`, sin cambios.
 
 ## Para decidir
 
