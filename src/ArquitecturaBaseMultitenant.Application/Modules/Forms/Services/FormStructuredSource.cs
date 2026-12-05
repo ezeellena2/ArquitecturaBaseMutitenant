@@ -47,7 +47,7 @@ internal sealed class FormStructuredSource(
         }
 
         var cultureName = recipient.UserId is { } userId ? await cultures.FindByUserIdAsync(userId, ct) : null;
-        StructuredFormVersion[] versions = [.. activePage.Items.Select(FormVersionCreator.ToStructuredVersion)];
+        StructuredFormVersion[] versions = [.. activePage.Items.Select(FormStructuredVersionBuilder.ToStructuredVersion)];
         var built = await offers.BuildManyAsync(versions, recipient, cultureName, ct);
         StructuredFormChoice[] choices =
         [
@@ -80,7 +80,7 @@ internal sealed class FormStructuredSource(
             return null;
         }
 
-        var version = FormVersionCreator.ToStructuredVersion(row);
+        var version = FormStructuredVersionBuilder.ToStructuredVersion(row);
         var cultureName = recipient.UserId is { } userId ? await cultures.FindByUserIdAsync(userId, ct) : null;
         var built = await offers.BuildAsync(version, recipient, cultureName, ct);
         return built.ToSendableForm(version);

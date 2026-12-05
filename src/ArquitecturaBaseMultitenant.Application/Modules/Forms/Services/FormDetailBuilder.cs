@@ -122,7 +122,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         if (issues.Count == 0) return null;
         var mapped = issues
             .Take(FormLimits.MaxPublicationIssues)
-            .Select(FormVersionCreator.ToIssueResponse)
+            .Select(FormStructuredVersionBuilder.ToIssueResponse)
             .ToArray();
         return JsonSerializer.Serialize(mapped, JsonOptions);
     }

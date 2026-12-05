@@ -28,7 +28,7 @@ internal sealed class FormPreviewBuilder(
         var stored = await reader.FindPublishedVersionAsync(formId, versionId, ct);
         if (stored is null || !channel.IsAvailable) return FormPublicationErrors.PreviewNotAvailable;
 
-        return FormVersionCreator.ToStructuredVersion(stored);
+        return FormStructuredVersionBuilder.ToStructuredVersion(stored);
     }
 
     public async Task<Result<FormPreviewLinkResponse>> RequestPreviewAsync(StructuredFormVersion version, CancellationToken ct)
