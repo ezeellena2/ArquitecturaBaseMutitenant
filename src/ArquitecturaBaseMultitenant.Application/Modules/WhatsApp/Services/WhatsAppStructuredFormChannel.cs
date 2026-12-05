@@ -124,10 +124,11 @@ internal sealed class WhatsAppStructuredFormChannel(
                 continue;
             }
 
+            // Sin la cuenta o sin su token la consulta no puede decidir nunca: pasa a revisión en lugar de repetirse para siempre (§6.4).
             if (!accounts.TryGetValue(binding.WabaId, out var account)
                 || protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is not { Length: > 0 } token)
             {
-                outcomes.Add(new BindingExecutionOutcome(WhatsAppFlowBindingState.Uncertain, RequiresReview: false, IsPending: false,
+                outcomes.Add(new BindingExecutionOutcome(WhatsAppFlowBindingState.Uncertain, RequiresReview: true, IsPending: false,
                     WhatsAppErrors.FlowAccountUnavailableCode, []));
                 continue;
             }
@@ -243,20 +244,15 @@ internal sealed class WhatsAppStructuredFormChannel(
 
         if (currentStep == WhatsAppFlowPublicationStep.Create && string.IsNullOrWhiteSpace(metaFlowId))
         {
+            // Antes del Create no hubo ningún POST: una lectura que falla o queda en duda (un 5xx, un 429 o un plazo vencido) no deja
+            // nada que verificar ni que revisar, así que termina fallida y se vuelve a publicar sin riesgo (§14).
             var accountCheck = await client.CheckWabaPhonesAsync(binding.WabaId, token, ct);
-            if (accountCheck.Outcome == WhatsAppFlowHttpOutcome.DefinitiveFailure)
+            if (accountCheck.Outcome is WhatsAppFlowHttpOutcome.DefinitiveFailure or WhatsAppFlowHttpOutcome.Uncertain)
             {
                 var code = accountCheck.ErrorCode ?? WhatsAppErrors.FlowAccountUnavailableCode;
                 await publicationService.CompleteStepAsync(binding.Id,
                     new WhatsAppFlowStepCompletion(WhatsAppFlowPublicationStep.Create, WhatsAppFlowBindingState.Failed, ErrorCode: code), ct);
                 return new BindingExecutionOutcome(WhatsAppFlowBindingState.Failed, false, false, code, []);
-            }
-
-            if (accountCheck.Outcome == WhatsAppFlowHttpOutcome.Uncertain)
-            {
-                await publicationService.CompleteStepAsync(binding.Id,
-                    new WhatsAppFlowStepCompletion(WhatsAppFlowPublicationStep.Create, WhatsAppFlowBindingState.Uncertain, ErrorCode: accountCheck.ErrorCode), ct);
-                return new BindingExecutionOutcome(WhatsAppFlowBindingState.Uncertain, false, false, accountCheck.ErrorCode, []);
             }
 
             // Antes de cada POST se commitea InFlight en su propia UoW.

@@ -144,9 +144,9 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
         var serverError = (int)status >= 500;
         if (WhatsAppSendFailures.ForMetaError(code, serverError) is { } failure)
         {
-            var retryable = code is 4 or 80007 or 130429 or 131048 or 131056 or 131057
-                || (serverError && code is 131000 or 131016 or 2 or 133004);
-            return retryable ? Retry(failure, providerScope) : Definitive(failure, providerScope);
+            return WhatsAppSendFailures.IsTemporaryMetaError(code, serverError)
+                ? Retry(failure, providerScope)
+                : Definitive(failure, providerScope);
         }
         return status switch
         {

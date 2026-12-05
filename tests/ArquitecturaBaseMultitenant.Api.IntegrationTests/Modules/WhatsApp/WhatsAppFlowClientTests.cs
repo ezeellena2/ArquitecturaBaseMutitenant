@@ -202,6 +202,71 @@ public sealed class WhatsAppFlowClientTests
         Assert.Equal(WhatsAppErrors.FlowAccountUnavailableCode, blockedRes.ErrorCode);
     }
 
+    [Theory]
+    [InlineData("DRAFT", WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Draft, null)]
+    [InlineData("THROTTLED", WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Pending, null)]
+    [InlineData("PENDING", WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Pending, null)]
+    [InlineData("DEPRECATED", WhatsAppFlowHttpOutcome.DefinitiveFailure, null, WhatsAppErrors.FlowProviderRejectedCode)]
+    [InlineData("BLOCKED", WhatsAppFlowHttpOutcome.DefinitiveFailure, null, WhatsAppErrors.FlowProviderRejectedCode)]
+    [InlineData("SOMETHING_NEW", WhatsAppFlowHttpOutcome.Uncertain, null, null)]
+    public async Task VerifyAsync_maps_each_remote_flow_status(string status, WhatsAppFlowHttpOutcome outcome,
+        WhatsAppFlowRemoteStatus? remoteStatus, string? errorCode)
+    {
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK,
+            $$$"""{"id":"998877","status":"{{{status}}}","whatsapp_business_account":{"id":"waba-1"}}""")));
+
+        var verified = await client.VerifyAsync("waba-1", "998877", "tok", Ct);
+
+        Assert.Equal(outcome, verified.Outcome);
+        Assert.Equal(remoteStatus, verified.RemoteStatus);
+        Assert.Equal(errorCode, verified.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, WhatsAppFlowHttpOutcome.Uncertain, null)]
+    [InlineData(HttpStatusCode.TooManyRequests, WhatsAppFlowHttpOutcome.Uncertain, null)]
+    [InlineData(HttpStatusCode.NotFound, WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Mismatch)]
+    public async Task VerifyAsync_treats_a_cdn_5xx_or_429_as_uncertain_and_other_errors_as_mismatch(HttpStatusCode cdnStatus,
+        WhatsAppFlowHttpOutcome outcome, WhatsAppFlowRemoteStatus? remoteStatus)
+    {
+        var client = CreateClient(
+            graphHandler: (req, _) =>
+            {
+                var url = req.RequestUri!.PathAndQuery;
+                if (url.Contains("/assets", StringComparison.Ordinal))
+                    return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"data":[{"asset_type":"FLOW_JSON","download_url":"https://mmg.whatsapp.net/flow.json"}]}"""));
+                if (url.Contains("/phone_numbers", StringComparison.Ordinal))
+                    return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"data":[{"id":"111"}]}"""));
+                return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"id":"998877","status":"PUBLISHED","whatsapp_business_account":{"id":"waba-1"}}"""));
+            },
+            assetHandler: (_, _) => Task.FromResult(new HttpResponseMessage(cdnStatus)));
+
+        var verified = await client.VerifyAsync("waba-1", "998877", "tok", Ct);
+
+        Assert.Equal(outcome, verified.Outcome);
+        Assert.Equal(remoteStatus, verified.RemoteStatus);
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(80007)]
+    [InlineData(130429)]
+    public async Task A_meta_rate_limit_in_a_4xx_is_uncertain_on_reads_and_a_rejection_on_posts(int metaCode)
+    {
+        var body = $$$"""{"error":{"code":{{{metaCode}}},"message":"Application request limit reached"}}""";
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, body)));
+
+        var verified = await client.VerifyAsync("waba-1", "998877", "tok", Ct);
+        Assert.Equal(WhatsAppFlowHttpOutcome.Uncertain, verified.Outcome);
+
+        var phones = await client.CheckWabaPhonesAsync("waba-1", "tok", Ct);
+        Assert.Equal(WhatsAppFlowHttpOutcome.Uncertain, phones.Outcome);
+
+        var created = await client.CreateAsync("waba-1", "tok", "Visita · v1 · 00000000", Ct);
+        Assert.Equal(WhatsAppFlowHttpOutcome.DefinitiveFailure, created.Outcome);
+        Assert.Equal(WhatsAppErrors.FlowProviderRejectedCode, created.ErrorCode);
+    }
+
     [Fact]
     public async Task GetPreviewAsync_parses_business_facebook_com_preview_and_meta_offset_and_rejects_untrusted_hosts_or_errors()
     {
