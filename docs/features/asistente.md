@@ -1,6 +1,6 @@
 # Asistente: contrato E8b
 
-**Revisado:** 2026-11-30
+**Revisado:** 2026-12-05
 
 Freeze T01: 56 operaciones nuevas (45 chat, 11 gestión), 40 rutas. Los controllers llaman interfaces y servicios de Application. T02 implementa instalación, persistencia privada, gates, lectura de conversaciones propias y configuración global sin clave; las formas HTTP congeladas se conservan. T03 implementa configuración, políticas y catálogo técnico editable; T05c implementa State en los tres accesos y T06b las lecturas de Uso. Turnos de proveedor, archivos y workers restantes se completan según sus tareas.
 
@@ -32,7 +32,7 @@ T02 guarda conversaciones, mensajes, adjuntos, turnos, configuración organizaci
 | POST `/api/{lado}/assistant/conversations/{id}/turns/{turnId}/stop` | uso | `{}` + key | 204; cancela idempotentemente; resultado durable Stopped. RequestAborted termina sólo la lectura; el trabajo admitido continúa. |
 | POST `/api/{lado}/assistant/quick/{key}` | uso + permisos de herramienta | `{conversationId?:uuid,version?:uint}` + key | 200 `{conversation:summary,messages:[user,assistant],result:QuickResult}`; crea conversación si falta; sin proveedor/título IA/cuota/costo. |
 | PUT `/api/{lado}/assistant/conversations/{id}/messages/{messageId}/feedback` | uso | `{rating:"up"|"down"|null,version}` | 200 VersionResponse; solo respuesta assistant propia, no prompt ni detalle libre. |
-| POST `/api/{lado}/assistant/conversations/{id}/attachments` | uso | multipart **un archivo** `file`, `conversationVersion`; key | 201 `{id,fileName,mediaType,byteLength,version}`; privado, todavía no consumido por mensaje. No devuelve URL pública/key de storage. |
+| POST `/api/{lado}/assistant/conversations/{id}/attachments` | uso | multipart **un archivo** `file`, `conversationVersion`; key | 201 `{id,fileName,mediaType,byteLength,version}`; privado, todavía no consumido por mensaje. No devuelve URL pública/key de storage. No gasta la cuota `assistantConversation`: la limita `[AssistantUploadSlot]` (cupo diario y mensual de subidas y un lugar por persona y por copia; KAN-280). |
 | GET `/api/{lado}/assistant/conversations/{id}/attachments/{attachmentId}` | uso | — | 200 binario, Content-Type verificado, Content-Disposition attachment, Cache-Control no-store. |
 | DELETE `/api/{lado}/assistant/conversations/{id}/attachments/{attachmentId}` | uso | `?version=` | 204 si pendiente; si ya es de un mensaje, se elimina con la conversación. |
 | GET `/api/{lado}/assistant/conversations/{id}/export` | uso | `format=markdown|pdf` | 200 descarga privada .md/.pdf, no-store; solo conversación propia, sin tool payloads, claves ni bytes originales de adjuntos. |
@@ -83,7 +83,7 @@ La selección y la referencia de precios usan la base actual, sin archivo extern
 
 El bootstrap carga los cuatro presets publicados únicamente al crear la configuración inicial. Las ediciones, IDs y configuración sobreviven a reinicios. La migración `20261010223305_AssistantEditableModelCatalog` completa metadata de IDs conocidos, conserva precios base y deja audit técnico; desconocidos permanecen null. Down elimina metadata y sus ediciones posteriores, conserva precios base y eventos; Up no puede recuperar lo eliminado. El catálogo global mantiene concurrencia xmin/409, permisos y UOW/auditoría existentes.
 
-`QuickResult={text,links:[AssistantLink],data:proyección tipada de la herramienta}`; no estructuras arbitrarias de Domain ni ValueObjects sin mapeo. `TurnResult={turnId,message:Message,conversationVersion,usage:{inputTokens,outputTokens,cacheWriteTokens,cacheReadTokens,cost:Money,remainingMessages,monthlyUsedCost?:Money}}`. Usar esquemas para cada QuickResult en OpenAPI, no object libre que obligue any en F.
+`QuickResult={text,links:[AssistantLink],data:proyección tipada de la herramienta}`; no estructuras arbitrarias de Domain ni ValueObjects sin mapeo. `TurnResult={turnId,message:Message,conversationVersion,usage:{inputTokens,outputTokens,cacheWriteTokens,cacheReadTokens,cost:Money,remainingMessages,monthlyUsedCost?:Money}}`; `monthlyUsedCost` es null siempre en Consumer, que no ve el gasto mensual compartido (KAN-305). Usar esquemas para cada QuickResult en OpenAPI, no object libre que obligue any en F.
 
 SSE usa UTF-8, eventos nombrados, datos JSON tipados y `id=<turnId>:<sequence>`; `Cache-Control:no-store`, flush por fragmento, sin buffering de proxy/Vite. No EventSource anónimo: POST con httpClient/stream transport y bearer en memoria. Heartbeat comentario cada 15 s; termina con done o error, y cierra.
 
@@ -181,7 +181,7 @@ El preflight lee sólo la metadata del historial y revalida los sujetos antes de
 
 Quick usa la metadata tipada de SubjectCopies de M3. Los pendientes de usuarios resuelven TargetId como MemberId hacia el UserId real, y verifican que el dato coincida con la proyección actual antes de registrar los sujetos; un UserId null corresponde a la invitación propia de la organización, no a una identidad inferida por email. Los tipos cerrados de roles, empresas, dominios de organización y ayuda escrita no copian nombres de cuenta. Una salida desconocida con datos personales no se acepta como una unión vacía: exige procedencia explícita o falla cerrada.
 
-`org_pending` también devuelve los pendientes de la organización que no son de una persona, como el de WhatsApp de un número sin medio de pago (`numberPaymentMissing`), en lugar de cortar el turno con `QuickQueryNotAvailable`. El uso de cada vuelta y del título se registra con cero escrituras de caché y `CacheBreakdownComplete=true`, porque el pedido no manda `cache_control`: la entrada se cobra a la tarifa base, y las lecturas de caché solo cuentan si el proveedor las informa (arreglos de la revisión externa, B8).
+`org_pending` también devuelve los pendientes de la organización que no son de una persona, como los de WhatsApp de un número sin medio de pago, que hay que reconectar o restringido y de una difusión pausada (`numberPaymentMissing`, `numberReconnectRequired`, `numberRestricted`, `broadcastPaused`), en lugar de cortar el turno con `QuickQueryNotAvailable`. El uso de cada vuelta y del título se registra con cero escrituras de caché y `CacheBreakdownComplete=true`, porque el pedido no manda `cache_control`: la entrada se cobra a la tarifa base, y las lecturas de caché solo cuentan si el proveedor las informa (arreglos de la revisión externa, B8).
 
 El legado empieza con PrivacySubjectsKnown=false. La migración sólo puede marcar como conocido lo verificable por IDs de mensaje, conversación, dueño/acceso y sujetos de un snapshot M3 intacto. Una tombstone o un snapshot irreconstruible no prueba ausencia de sujetos: conserva unknown y no puede alimentar al modelo. Los mensajes User son texto aportado por su dueño, no copias generadas por herramientas. La purga de esos mensajes y archivos corresponde al worker de retención y a la baja de la cuenta; conserva el plazo separado de replay.
 
