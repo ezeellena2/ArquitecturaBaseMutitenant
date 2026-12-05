@@ -3,12 +3,41 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
-/// <summary>El listado «Formularios» (E14, §5): orden estable por nombre, cantidad de preguntas, estado o último cambio (264).</summary>
+/// <summary>
+/// El listado «Formularios» (E14, §5): orden estable por nombre, cantidad de preguntas, estado o último cambio (264) y, con
+/// <c>formrecords.read</c>, por las respuestas (E15, <see cref="FormListSortFields"/>).
+/// </summary>
 public sealed record ListFormsRequest : PagedRequest
 {
-    public static readonly IReadOnlyCollection<string> SortableFields = ["name", "questionCount", "status", "updatedAtUtc"];
+    public static readonly IReadOnlyCollection<string> SortableFields =
+        ["name", "questionCount", "status", "updatedAtUtc", .. FormListSortFields.Records];
 
     public FormStatusFilter? Status { get; init; }
+}
+
+/// <summary>
+/// <c>GET /api/organization/forms/overview</c> (E15, 79): los formularios publicados para quien ve respuestas sin <c>forms.read</c>,
+/// por el nombre de su versión activa o por las respuestas.
+/// </summary>
+public sealed record ListFormOverviewRequest : PagedRequest
+{
+    public static readonly IReadOnlyCollection<string> SortableFields = ["name", .. FormListSortFields.Records];
+}
+
+/// <summary>
+/// Los órdenes de la lista que salen de las respuestas (E15, 264 y precisión 3): la cantidad, el número de la última y cuándo llegó.
+/// Un formulario sin respuestas va al final en los dos sentidos, y sin <c>formrecords.read</c> estos órdenes no se aplican.
+/// </summary>
+public static class FormListSortFields
+{
+    public const string RecordCount = "recordCount";
+    public const string LastRecordNumber = "lastRecordNumber";
+    public const string LastRecordAtUtc = "lastRecordAtUtc";
+
+    public static readonly IReadOnlyCollection<string> Records = [RecordCount, LastRecordNumber, LastRecordAtUtc];
+
+    public static bool IsRecordSort(SortDescriptor? sort) =>
+        sort is not null && Records.Contains(sort.Field, StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>Crear un formulario con su primer borrador; sin <see cref="Prefix"/>, el servidor propone uno libre (E14, K1).</summary>
