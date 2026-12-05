@@ -312,12 +312,12 @@ public sealed class FormOfferBuilderTests
             CatalogChoice(qContacts, "Cliente", contactsCatalogId, required: false));
 
         // 1. Sin formcatalogs.read -> ninguna opción de ejemplo ni lecturas de catálogo.
-        var withoutPermission = await harness.Builder.BuildPreviewSamplesAsync(version, viewerUserId, canReadCatalogs: false, "es-AR", Ct);
+        var withoutPermission = await harness.Builder.BuildPreviewSamplesAsync(version, viewerUserId, FormPreviewSampleAccess.None, "es-AR", Ct);
         Assert.Empty(withoutPermission);
         Assert.Empty(harness.CatalogReader.BatchTakes);
 
         // 2. Con formcatalogs.read -> primeras 20 activas en orden, y en miembros/contactos la lista que vería quien mira.
-        var withPermission = await harness.Builder.BuildPreviewSamplesAsync(version, viewerUserId, canReadCatalogs: true, "es-AR", Ct);
+        var withPermission = await harness.Builder.BuildPreviewSamplesAsync(version, viewerUserId, FormPreviewSampleAccess.Everything, "es-AR", Ct);
         Assert.Equal([(manualCatalogId, 20)], harness.CatalogReader.BatchTakes);
         Assert.Equal(20, withPermission[qManual].Count);
         Assert.Equal("Opción 1", withPermission[qManual][0].Text);

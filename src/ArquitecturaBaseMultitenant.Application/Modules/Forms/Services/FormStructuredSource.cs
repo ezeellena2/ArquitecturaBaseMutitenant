@@ -47,23 +47,22 @@ internal sealed class FormStructuredSource(
         }
 
         var cultureName = recipient.UserId is { } userId ? await cultures.FindByUserIdAsync(userId, ct) : null;
-        var choices = new List<StructuredFormChoice>(activePage.Items.Count);
-        foreach (var row in activePage.Items)
-        {
-            var version = FormVersionCreator.ToStructuredVersion(row);
-            var built = await offers.BuildAsync(version, recipient, cultureName, ct);
-            choices.Add(new StructuredFormChoice(
+        StructuredFormVersion[] versions = [.. activePage.Items.Select(FormVersionCreator.ToStructuredVersion)];
+        var built = await offers.BuildManyAsync(versions, recipient, cultureName, ct);
+        StructuredFormChoice[] choices =
+        [
+            .. activePage.Items.Select((row, index) => new StructuredFormChoice(
                 row.DefinitionId,
                 row.VersionId,
                 row.Number,
                 row.Name,
                 row.Prefix,
-                version.Questions.Count,
-                built.OptionCounts,
-                built.Problems));
-        }
+                versions[index].Questions.Count,
+                built[index].OptionCounts,
+                built[index].Problems)),
+        ];
 
-        return activePage.WithItems(choices);
+        return activePage.WithItems<StructuredFormChoice>(choices);
     }
 
     public async Task<StructuredSendableForm?> FindSendableAsync(StructuredRecipient recipient, Guid definitionId, Guid versionId,
