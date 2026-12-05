@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -66,7 +65,8 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
-        var rawJson = protector.Unprotect(message.ProtectedFlowResponse, organizationId);
+        // Si el anillo no la abre, la respuesta entra al chat como no reconocida, una sola vez, en lugar de reintentarse y perderse.
+        var rawJson = protector.TryUnprotect(message.ProtectedFlowResponse, organizationId) ?? string.Empty;
         var waId = PhoneNumber.Create(contact.WaId).Value;
         await chats.LockAsync(channel.Id, waId.Value, ct);
 
@@ -147,9 +147,18 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
-        var offerJson = session.ProtectedOffer is null
-            ? null
-            : protector.Unprotect(session.ProtectedOffer, organizationId);
+        string? offerJson = null;
+        if (session.ProtectedOffer is not null)
+        {
+            // Sin la oferta que se mandó no se puede comprobar la respuesta: se rechaza por no coincidir, no como si la rechazara Meta.
+            offerJson = protector.TryUnprotect(session.ProtectedOffer, organizationId);
+            if (offerJson is null)
+            {
+                session.Reject(chatMessage.Id, StructuredAnswerRules.InvalidResponseCode);
+                return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
+            }
+        }
+
         var verification = WhatsAppFlowReplyVerifier.Verify(
             rawJson,
             binding.Profile,
@@ -222,16 +231,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
 
         if (message.ProtectedFlowResponse is null) return;
 
-        string rawJson;
-        try
-        {
-            rawJson = protector.Unprotect(message.ProtectedFlowResponse, organizationId);
-        }
-        catch (CryptographicException)
-        {
-            return;
-        }
-
+        var rawJson = protector.TryUnprotect(message.ProtectedFlowResponse, organizationId);
         if (!WhatsAppFlowReplyVerifier.TryExtractFlowToken(rawJson, out var flowToken, out _))
         {
             return;
