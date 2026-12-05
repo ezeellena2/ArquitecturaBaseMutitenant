@@ -787,7 +787,9 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var published = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct);
         Assert.Equal("Published", published.GetProperty("state").GetString());
 
-        // 4. Dos personas resuelven a la vez «Salió» y «No salió»: una sola decisión gana y la versión activa la acompaña.
+        // 4. Dos personas resuelven a la vez «Salió» y «No salió»: una sola decisión gana, la versión activa la acompaña y la que
+        // pierde no llega al canal. Mientras el canal aplica «Salió» (en su propia transacción, antes que Formularios), «No salió»
+        // responde 409 sin tocar los bindings: si no, el canal quedaría publicado con la publicación cerrada como fallida.
         channel.NextPublishAsync = null;
         channel.AccountWithoutFlow = true;
         channel.NextPublish = _ => new StructuredPublicationResult(
@@ -800,24 +802,38 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         }
 
         await RunWorkerIterationAsync(host.Services);
-        var resolutions = await Task.WhenAll(
-            http.PostAsJsonAsync($"{Root}/{formId}/publications/{reviewId}/resolution", new { outcome = "Published" }, Ct),
-            http.PostAsJsonAsync($"{Root}/{formId}/publications/{reviewId}/resolution", new { outcome = "NotPublished" }, Ct));
+        var inResolve = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resolveRelease = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
+        channel.NextResolveAsync = (id, _) =>
+        {
+            if (id != reviewId || !inResolve.TrySetResult()) return Task.FromResult(Result.Success());
+            return resolveRelease.Task;
+        };
+        var salio = http.PostAsJsonAsync($"{Root}/{formId}/publications/{reviewId}/resolution", new { outcome = "Published" }, Ct);
         try
         {
-            var winner = Assert.Single(resolutions, response => response.StatusCode == HttpStatusCode.OK);
-            var loser = Assert.Single(resolutions, response => response.StatusCode == HttpStatusCode.Conflict);
-            Assert.Equal(FormPublicationErrors.NotResolvableCode, (await ReadJsonAsync(loser)).GetProperty("code").GetString());
-            var finalState = (await ReadJsonAsync(winner)).GetProperty("state").GetString();
-            var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
-            Assert.Equal(finalState == "Published" ? 2 : 1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
-            var stored = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{reviewId}", Ct);
-            Assert.Equal(finalState, stored.GetProperty("state").GetString());
+            await inResolve.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            using var noSalio = await http.PostAsJsonAsync($"{Root}/{formId}/publications/{reviewId}/resolution",
+                new { outcome = "NotPublished" }, Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal(HttpStatusCode.Conflict, noSalio.StatusCode);
+            Assert.Equal(FormPublicationErrors.NotResolvableCode, (await ReadJsonAsync(noSalio)).GetProperty("code").GetString());
         }
         finally
         {
-            foreach (var response in resolutions) response.Dispose();
+            resolveRelease.TrySetResult(Result.Success());
         }
+
+        using (var won = await salio.WaitAsync(TimeSpan.FromSeconds(30), Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, won.StatusCode);
+            Assert.Equal("Published", (await ReadJsonAsync(won)).GetProperty("state").GetString());
+        }
+
+        Assert.Equal([(reviewId, true)], channel.ResolveCalls.Where(call => call.PublicationId == reviewId));
+        var detail = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(2, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+        var stored = await http.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{reviewId}", Ct);
+        Assert.Equal("Published", stored.GetProperty("state").GetString());
     }
 
     [Fact]
@@ -1111,10 +1127,12 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             return NextGetAsync is not null ? NextGetAsync(publicationId) : Task.FromResult(NextGet(publicationId));
         }
 
+        public Func<Guid, bool, Task<Result>>? NextResolveAsync { get; set; }
+
         public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct)
         {
             ResolveCalls.Enqueue((publicationId, published));
-            return Task.FromResult(Result.Success());
+            return NextResolveAsync is not null ? NextResolveAsync(publicationId, published) : Task.FromResult(Result.Success());
         }
 
         public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)
