@@ -51,10 +51,15 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         var tool = catalog.Find(key);
         if (tool is null || !await tool.IsAvailableAsync(ct)) return AssistantErrors.QuickQueryNotAvailable;
         var data = await tool.ExecuteAsync(arguments, ct);
-        if (data.IsFailure) return data.Error;
         allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         if (!await tool.IsAvailableAsync(ct)) return AssistantErrors.QuickQueryNotAvailable;
+        // KAN-101: con quien pregunta todavía autorizado, un error de validación o de algo que no existe es del pedido del
+        // modelo y vuelve como dato para que lo corrija; perder el acceso, el permiso o el turno sigue cortándolo.
+        if (data.IsFailure)
+            return data.Error.Type is ErrorType.Validation or ErrorType.NotFound
+                ? Execution(new AssistantToolRejectionData(data.Error.Code))
+                : data.Error;
         return Execution(data.Value);
     }
 
@@ -68,7 +73,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         AssistantQuickToolData quick => quick.SubjectCopies.Select(copy => copy.AccountId).Distinct().ToArray(),
         AssistantPendingToolData { PrivacySubjectsKnown: true } pending => pending.SubjectUserIds.Distinct().ToArray(),
         // Closed projections of organization/role names and authored help; no account-name copies.
-        AssistantRolesToolData or AssistantCompaniesToolData or AssistantHelpToolData => [],
+        AssistantRolesToolData or AssistantCompaniesToolData or AssistantHelpToolData or AssistantToolRejectionData => [],
         // 0068 §7 y §8: al proveedor van tipos de acción, campos y nombres de definiciones, nunca registros ni personas. Las
         // personas que nombra una propuesta aceptada (el destino y los Record de una persona) quedan como sujetos de su mensaje.
         AssistantActionToolData action => action.Resolution?.SubjectUserIds.Distinct().ToArray() ?? [],

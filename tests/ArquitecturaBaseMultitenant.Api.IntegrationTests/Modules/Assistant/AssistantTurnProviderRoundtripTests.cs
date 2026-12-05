@@ -54,6 +54,41 @@ public sealed class AssistantTurnProviderRoundtripTests
         Assert.Equal(0, quota.ReservedQueries);
     }
 
+    /// <summary>
+    /// KAN-101: una consulta que el modelo arma mal vuelve al modelo como dato, con su código, y el turno sigue; quien pregunta
+    /// sigue autorizado, así que el error es del pedido y no del acceso.
+    /// </summary>
+    [Fact]
+    public async Task Tool_call_with_invalid_arguments_returns_the_rejection_to_the_model_and_the_turn_completes()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync();
+        session.Provider.ToolKey = "my_account";
+        session.Provider.ToolArguments = new() { ["notAParameter"] = "x" };
+        session.Provider.Release();
+        var conversation = await session.ConversationAsync();
+        using var send = AssistantTurnTestSession.Request(HttpMethod.Post,
+            session.Path + $"/conversations/{conversation.Id:D}/messages", AssistantTurnTestSession.Body(conversation), Guid.NewGuid());
+        using var response = await session.OpenStreamAsync(send, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        var toolStates = new List<string>();
+        AssistantSseTestReader.Frame terminal;
+        while (true)
+        {
+            var frame = await stream.NextAsync(Ct);
+            if (frame.Event == "tool") toolStates.Add(frame.Data.GetProperty("state").GetString()!);
+            if (frame.Event is "done" or "error") { terminal = frame; break; }
+        }
+        Assert.Equal("done", terminal.Event);
+        Assert.Equal(new[] { "running", "complete" }, toolStates);
+        var result = terminal.Data.Deserialize<AssistantTurnResultResponse>(AssistantTurnTestSession.Json)!;
+        Assert.Equal(AssistantMessageStatus.Complete, result.Message.Status);
+        Assert.Equal(AssistantTurnTestProvider.Answer, result.Message.Text);
+        Assert.Equal(2, session.Provider.Calls);
+        using var rejection = JsonDocument.Parse(Assert.Single(session.Provider.ToolResults));
+        Assert.Equal("rejected", rejection.RootElement.GetProperty("outcome").GetString());
+        Assert.Equal(AssistantErrors.QuickQueryNotAvailableCode, rejection.RootElement.GetProperty("code").GetString());
+    }
+
     [Fact]
     public async Task Consumer_turn_result_omits_shared_personal_monthly_used_cost()
     {

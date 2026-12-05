@@ -28,6 +28,15 @@ public sealed record AssistantPendingToolRow(string Area, string Kind, string? S
 public sealed record AssistantHelpToolData(IReadOnlyList<AssistantHelpArticleResponse> Articles) : AssistantToolData;
 
 /// <summary>
+/// Una consulta que el modelo pidió mal (argumentos fuera del esquema o algo que no existe), con quien pregunta todavía
+/// autorizado: vuelve como dato, con su código, para que el modelo la corrija en el mismo turno (KAN-101). Sin registros ni personas.
+/// </summary>
+public sealed record AssistantToolRejectionData(string Code) : AssistantToolData
+{
+    public string Outcome { get; } = AssistantActionToolData.Rejected;
+}
+
+/// <summary>
 /// Lo que devuelven <c>assistant_actions</c>, <c>read_action</c> y <c>propose_action</c> (ADR 0068 §7): tipos de acción, campos
 /// y nombres de definiciones, nunca registros, personas ni lo resuelto. Un rechazo vuelve como dato y no corta el turno.
 /// </summary>

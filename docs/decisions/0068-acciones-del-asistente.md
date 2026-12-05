@@ -25,7 +25,7 @@ El usuario pidió, con sus palabras, que cuando la IA pueda crear, editar o elim
   - **escribir:** no había diseño ni etapa;
   - **solo leer:** las herramientas reciben servicios enteros, que también escriben, y ningún test les impide escribir;
   - **las transacciones:** una herramienta corre en el mismo contexto de EF que la transacción que el asistente abre después (`AssistantTurnService.ExecuteToolAsync`), así que algo que dejara pendiente se guardaría sin confirmar;
-  - **un error:** una herramienta que devuelve un error corta el turno (`AssistantTurnWorker`);
+  - **un error:** una herramienta que devuelve un error corta el turno (`AssistantTurnWorker`). Resuelto: las acciones devuelven lo rechazado como dato (§7) y, desde KAN-101 (2026-12-05), las lecturas también, si quien pregunta sigue autorizado; perder el acceso, el permiso o el turno sigue cortándolo;
   - **sumar una lectura:** pide una clase dentro del módulo, y un área que vive en un módulo pide además un puerto del núcleo (`ModuleIsolationTests`).
 
 **El problema de la escala:** si cada pantalla trajera su herramienta de proponer, las herramientas crecerían con las pantallas, igual que el costo de cada turno y el trabajo de IA de cada área.
