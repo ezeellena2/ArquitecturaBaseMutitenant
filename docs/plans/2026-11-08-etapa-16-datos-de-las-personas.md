@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Contrato | K0–K1 | Hecha |
 | Back | B1–B13 | Hecha |
-| Front | F1–F7 | Pendiente: F7, que esperaba a B13 (ya en `main`); le falta leer `code` en vez de `dataKey` y sumar `business.forms.persondata` a `assistantLinks.ts` y `stream.ts` |
+| Front | F1–F7 | Hecha |
 
 ## Forma de trabajo
 
@@ -196,6 +196,9 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - **Núcleo:** `IMembershipEndParticipant.OnEndedAsync(MembershipEndContext)`, que avisan `OrganizationUserAccessRemover.NotifyEndedAsync` y `MembershipDeletionParticipant` (B5).
 
 **Front (F1–F7):** `userDetailTabs` con `assistantActions` y `PageTab.keepMounted` en el núcleo; el front manda `role` en cada campo y `recipientFilters` en el borrador, con el valor fijo como lo escribe la persona (F3–F5, F7).
+- **Los tipos generados se pusieron al día** con el `openapi.json` y el `assistant-actions.json` de B13 (`npm run contracts`). El back no cambió (F7).
+
+**Revisión:** la forma del contrato no cambia, pero sí una conducta: `PUT /person-data/members/{memberId}` sobre una persona sin fila y sin ningún valor que guardar (en blanco, `null` o `values` vacío) responde 200 `{version: 0}` y no crea la fila ni la audita.
 
 ## Para decidir
 
