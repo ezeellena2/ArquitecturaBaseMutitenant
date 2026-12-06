@@ -211,6 +211,52 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
             FormDraftErrors.RecipientFilterInvalidCode, "filters.0");
     }
 
+    /// <summary>
+    /// «Como si lo recibiera» no deja deducir el dato de una persona a quien no lo puede ver (decisión del 2026-12-06): con solo
+    /// <c>formcatalogs.read</c>, elegir una persona de ejemplo no cambia nada y llega la vista oficial, sin «Le falta el dato»; con
+    /// <c>users.manage</c>, como en la pestaña «Datos» de la ficha, o con <c>formpersondata.manage</c> y <c>users.read</c>, como en
+    /// la tabla de valores, llega lo de esa persona.
+    /// </summary>
+    [Fact]
+    public async Task As_if_received_uses_the_sample_person_data_only_for_who_can_already_see_it()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Como si lo recibiera, con permisos");
+        owner.Dispose();
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var zoneIds = await OptionIdsAsync(tenantId, zones.Id);
+        var providers = await ProvidersAsync(tenantId, zones.Id,
+            ("P1", "Frigorífico Norte", zoneIds["N"], "Frío"),
+            ("P2", "Frigorífico Sur", zoneIds["S"], "Frío"),
+            ("P3", "Lácteos Sur", zoneIds["S"], "Frío"));
+        var zone = await ZoneDataAsync(tenantId, ownerId, zones.Id);
+        var south = await PersonAsync(tenantId, "Sara Sur", zone.Id, zoneIds["S"]);
+        var withoutData = await PersonAsync(tenantId, "Mara Sin Zona", zone.Id, null);
+        object[] byZone = [Recipient(providers.Fields[0].Id, zone.Id), Fixed(providers.Fields[1].Id, "Frío")];
+
+        using (var designer = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.CatalogsRead))
+        {
+            foreach (var sample in new[] { south, withoutData })
+            {
+                using var official = await PostOkAsync(designer, providers.Id, "offer-previews",
+                    new { sampleMemberId = sample, multiple = false, filters = byZone });
+                var root = official.RootElement;
+                Assert.Equal(("Ready", 3, JsonValueKind.Null),
+                    (root.GetProperty("status").GetString(), root.GetProperty("total").GetInt32(), root.GetProperty("missingData").ValueKind));
+            }
+        }
+
+        foreach (var permissions in new[] { new[] { Permissions.Users.Manage }, [Permissions.Forms.PersonDataManage, Permissions.Users.Read] })
+        {
+            using var viewer = await FormsTestData.MemberAsync(factory, tenantId, [Permissions.Forms.CatalogsRead, .. permissions]);
+            using (var ready = await PostOkAsync(viewer, providers.Id, "offer-previews",
+                new { sampleMemberId = south, multiple = false, filters = byZone }))
+                Assert.Equal(["Frigorífico Sur", "Lácteos Sur"], Texts(ready));
+            using var missing = await PostOkAsync(viewer, providers.Id, "offer-previews",
+                new { sampleMemberId = withoutData, multiple = false, filters = byZone });
+            Assert.Equal("RecipientDataMissing", missing.RootElement.GetProperty("status").GetString());
+        }
+    }
+
     [Fact]
     public async Task The_preview_and_the_maximum_neither_write_nor_wait_for_held_locks_and_keep_to_their_organization()
     {

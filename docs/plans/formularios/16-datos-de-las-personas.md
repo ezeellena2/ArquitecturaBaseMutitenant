@@ -57,7 +57,7 @@ Antes de empezar, en este orden:
 - **un cliente no tiene datos** (42): una pregunta con un filtro según quien lo recibe no se le manda, y un filtro fijo sí;
 - al operador le llega el motivo y la cantidad, nunca los nombres de las opciones.
 
-**La vista previa «Como si lo recibiera»:** con una persona de ejemplo, pide `formcatalogs.read`, no guarda ni toma bloqueos, y distingue «Lista», «Le falta el dato» y «El filtro no funciona». No nombra opciones de un catálogo que quien mira no puede leer. Lo que tiene la persona probada se lee en dos columnas, el dato y su valor, nunca «Zona: Centro» corrido (138). Debajo, sobre los filtros sin guardar, el máximo por persona y cuántas personas no tienen el dato, con la misma cuenta que los avisos de publicar.
+**La vista previa «Como si lo recibiera»:** pide `formcatalogs.read`, y elegir una persona de ejemplo, además, ver los datos de las personas: `users.manage`, o `formpersondata.manage` con `users.read`. Sin eso, la pantalla no ofrece elegir persona y el back responde la vista oficial aunque llegue una (309). No guarda ni toma bloqueos, y distingue «Lista», «Le falta el dato» y «El filtro no funciona». No nombra opciones de un catálogo que quien mira no puede leer. Lo que tiene la persona probada se lee en dos columnas, el dato y su valor, nunca «Zona: Centro» corrido (138). Debajo, sobre los filtros sin guardar, el máximo por persona y cuántas personas no tienen el dato, con la misma cuenta que los avisos de publicar.
 
 **La vista oficial** de la E14 no usa los filtros según quien lo recibe: cada lista trae sus primeras 20 opciones activas con los filtros fijos de la pregunta (176).
 

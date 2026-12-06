@@ -33,9 +33,12 @@ internal sealed class FormCatalogPreviewBuilder(IMemberDirectoryReader members, 
     /// sin ella, la vista oficial, solo con los fijos), sin escribir ni tomar bloqueos. «Lista» trae el total exacto y hasta 20
     /// opciones con la presentación de la pregunta; «Le falta el dato», cuál, y sin opciones; «El filtro no funciona», ninguna: un
     /// campo que ya no es «Filtro», un dato dado de baja o de otra fuente, un valor que no es de su tipo o un catálogo que no es a mano.
-    /// La forma de los filtros y la persona de otra organización son errores del pedido.
+    /// La forma de los filtros y la persona de otra organización son errores del pedido. Sin <paramref name="withSampleData"/>
+    /// (quien pide no puede ver los datos de las personas, decisión del 2026-12-06), la persona de ejemplo no cambia nada: llega
+    /// la vista oficial, así sus opciones o «Le falta el dato» no dejan deducir su dato.
     /// </summary>
-    public async Task<Result<FormCatalogOfferPreviewResponse>> BuildOfferAsync(FormCatalogOfferPreviewRequest request, CancellationToken ct)
+    public async Task<Result<FormCatalogOfferPreviewResponse>> BuildOfferAsync(FormCatalogOfferPreviewRequest request, bool withSampleData,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         var filters = request.Filters ?? [];
@@ -45,7 +48,7 @@ internal sealed class FormCatalogPreviewBuilder(IMemberDirectoryReader members, 
         if (request.SampleMemberId is { } memberId)
         {
             if (await members.FindSampleAsync(memberId, ct) is null) return FormCatalogErrors.SampleMemberNotFound;
-            sampleValues = await personData.ListMemberValuesAsync(memberId, ct);
+            if (withSampleData) sampleValues = await personData.ListMemberValuesAsync(memberId, ct);
         }
 
         if (catalog is not { Source: FormCatalogSource.Manual, IsActive: true }) return Unavailable;

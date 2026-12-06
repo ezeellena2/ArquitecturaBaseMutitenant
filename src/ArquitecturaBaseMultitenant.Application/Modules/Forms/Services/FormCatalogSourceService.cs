@@ -120,7 +120,8 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
         return OperationLog.RunAsync<FormCatalogOfferPreviewResponse>(logger, clock, "PreviewFormCatalogOffer", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            return await preview.BuildOfferAsync(request, cancellationToken);
+            var withSampleData = request.SampleMemberId is not null && await filters.CanReadPersonDataAsync(cancellationToken);
+            return await preview.BuildOfferAsync(request, withSampleData, cancellationToken);
         });
     }
 

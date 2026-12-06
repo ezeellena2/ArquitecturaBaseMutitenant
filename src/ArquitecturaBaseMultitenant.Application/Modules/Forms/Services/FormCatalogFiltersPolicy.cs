@@ -130,6 +130,15 @@ internal sealed class FormCatalogFiltersPolicy(IMemberDirectoryReader members, I
         await CanReadMemberDetailsAsync(ct) || await HasPermissionAsync(Permissions.Forms.CatalogsManage, ct);
 
     /// <summary>
+    /// Si quien pide ya puede ver los datos de las personas (E16, decisión del 2026-12-06): con <c>users.manage</c>, como en la
+    /// pestaña «Datos» de la ficha, o con <c>formpersondata.manage</c> y <c>users.read</c>, como en la tabla de valores. Sin eso,
+    /// «Como si lo recibiera» no usa los datos de la persona de ejemplo, así no deja deducirlos.
+    /// </summary>
+    public async Task<bool> CanReadPersonDataAsync(CancellationToken ct) =>
+        await HasPermissionAsync(Permissions.Users.Manage, ct)
+        || (await HasPermissionAsync(Permissions.Forms.PersonDataManage, ct) && await CanReadMemberDetailsAsync(ct));
+
+    /// <summary>
     /// Qué opciones de ejemplo ve quien abre la vista oficial de un formulario (E14, §6.5), con las mismas reglas que la vista
     /// previa de un catálogo: <c>formcatalogs.read</c> para cualquiera, ver a los clientes para los de contactos y
     /// <see cref="CanPreviewMembersAsync"/> para los de miembros, que sin <c>users.read</c> llegan solo con el nombre.

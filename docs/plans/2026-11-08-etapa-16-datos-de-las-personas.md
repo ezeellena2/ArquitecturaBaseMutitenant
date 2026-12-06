@@ -42,7 +42,7 @@ Las rutas son de `/api/organization/forms`, con `[Access(Access.Business)]` y `[
 | `GET /person-data/{id}/options` | `users.manage` | — | `NotFound` |
 | `GET /person-data/members/{memberId}` | `users.manage` | — | `MemberNotFound` |
 | `PUT /person-data/members/{memberId}` → `{version}` | `users.manage` | `version`, nula sin fila | `MemberNotFound`, `ValueInvalid` |
-| `POST /catalogs/{id}/offer-previews` | `formcatalogs.read` | no escribe | `Forms.Catalog.NotFound` y `SampleMemberNotFound` [E12], `Forms.Draft.RecipientFilterInvalid` |
+| `POST /catalogs/{id}/offer-previews` | `formcatalogs.read`; la persona de ejemplo cuenta solo con `users.manage`, o `formpersondata.manage` y `users.read` (309) | no escribe | `Forms.Catalog.NotFound` y `SampleMemberNotFound` [E12], `Forms.Draft.RecipientFilterInvalid` |
 | `POST /catalogs/{id}/offer-maximums` | `formcatalogs.read` | no escribe | `Forms.Catalog.NotFound`, `Forms.Draft.RecipientFilterInvalid` |
 
 `/person-data` va en `BusinessFormPersonDataController`, y las dos de catálogos, en `BusinessFormCatalogsController` [E12]. Los errores sin prefijo son `Forms.PersonData.*`. Un 409 de versión es `General.ConcurrencyConflict`. Las rutas que cambian son las de la spec: `fields[].role`, `questions[].recipientFilters`, `warnings[]` en `publication-checks`, los motivos nuevos de `offerProblems` y `role` en las columnas y el detalle.
