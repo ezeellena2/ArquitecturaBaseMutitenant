@@ -34,9 +34,6 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
 {
     internal const int BatchSize = 500;
 
-    // Una cancelación de hace menos que esto puede haber dejado cola para la vuelta (WhatsAppBroadcastService.CancelAsync).
-    private static readonly TimeSpan CancelledQueueWindow = TimeSpan.FromDays(1);
-
     public Task<Result<bool>> DispatchNextAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync<bool>(logger, clock, "WhatsAppBroadcastDispatch", async () =>
         {
@@ -56,7 +53,7 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         {
             var nowUtc = clock.GetUtcNow().UtcDateTime;
             var enabled = await module.IsCurrentEnabledAsync(cancellationToken);
-            var stopped = enabled ? await FindNextStoppedAsync(nowUtc, cancellationToken) : await reader.FindNextQueuedAsync(cancellationToken);
+            var stopped = enabled ? await FindNextStoppedAsync(cancellationToken) : await reader.FindNextQueuedAsync(cancellationToken);
             if (stopped is not { } broadcastId) return false;
             return await unitOfWork.ExecuteInTransactionAsync<Result<bool>>(ct => WithdrawAsync(broadcastId, enabled, nowUtc, ct),
                 CommitPolicy.OnSuccess, cancellationToken);
@@ -162,11 +159,11 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
 
     /// <summary>
     /// La primera difusión con cola que no tiene que salir: pausada o cancelada (KAN-54), o frenada por la regla de envío. Con
-    /// todos los números sanos y sin pausadas ni cancelaciones recientes no hay ninguna, y no recorre la cola (KAN-42).
+    /// todos los números sanos y sin pausadas ni canceladas con cola no hay ninguna, y no recorre la cola (KAN-42).
     /// </summary>
-    private async Task<Guid?> FindNextStoppedAsync(DateTime nowUtc, CancellationToken ct)
+    private async Task<Guid?> FindNextStoppedAsync(CancellationToken ct)
     {
-        if (await channels.AllConnectedAsync(ct) && !await reader.AnyStoppedAsync(nowUtc - CancelledQueueWindow, ct)) return null;
+        if (await channels.AllConnectedAsync(ct) && !await reader.AnyStoppedAsync(ct)) return null;
         var resolutions = new Dictionary<Guid, WhatsAppBroadcastResolution>();
         foreach (var queued in await reader.ListQueuedAsync(ct))
         {
