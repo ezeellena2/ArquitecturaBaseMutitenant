@@ -20,6 +20,8 @@ public sealed class FormsPersonalDataPurgeTests
     [
         "Email", "Phone", "Destination", "Identifier", "IpAddress", "Address", "UserAgent", "UserName", "DisplayName",
         "FullName", "Contact", "Recipient", "ProviderKey", "Subject", "Protected", "UserId", "TextValue",
+        // E16 (B5): los valores de los datos de las personas son de una persona y ninguna otra columna lo dice.
+        "MemberId",
     ];
 
     /// <summary>Quién purga cada tabla, o por qué se conserva.</summary>
@@ -31,6 +33,7 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
         ["tenant.FormRecords"] = Kept("la respuesta del formulario se conserva (decisión 23); FormsAccountDeletionParticipant deja RespondentUserId en null en la baja de cuenta (B11, junto con la captura en B9)"),
         ["tenant.FormRecordValues"] = Kept("los valores de la respuesta del formulario se conservan con la respuesta (decisión 23), incluido ChoiceLabel cuando proviene de un catálogo de miembros (§6.9)"),
+        ["tenant.FormPersonDataValues"] = Purged("AccountDeletionWorker", "los valores de los datos de una persona (E16, B5): los borra el fin de la membresía con FormsMembershipEndParticipant, al sacarla de la organización, al revocar la invitación de quien no entró y en la baja de la cuenta"),
         ["platform.FormPublicationWorks"] = Kept("el descubrimiento técnico de una publicación (E14): sin contenido de negocio, conserva el id del actor como la auditoría"),
     };
 
@@ -42,6 +45,7 @@ public sealed class FormsPersonalDataPurgeTests
         // El detector ve las tablas del módulo y sus columnas: si dejara de verlas, el control pasaría en silencio.
         Assert.Contains("UserId", personal["tenant.FormWorkLeases"]);
         Assert.Contains("TextValue", personal["tenant.FormRecordValues"]);
+        Assert.Contains("MemberId", personal["tenant.FormPersonDataValues"]);
 
         string[] unnamed = [.. personal.Keys.Except(Retention.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal)
             .Select(table => $"{table}: {string.Join(", ", personal[table])}")];

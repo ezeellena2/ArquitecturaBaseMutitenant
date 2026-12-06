@@ -74,6 +74,8 @@ public static class FormsModule
             FormRecordSource>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant,
             FormsAccountDeletionParticipant>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant,
+            FormsMembershipEndParticipant>();
         return services;
     }
 }

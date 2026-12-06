@@ -63,6 +63,13 @@ public sealed class ModuleIsolationTests
             "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSink")));
         Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence.WhatsAppConversationReader",
             "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordSource")));
+        // E16: el fin de una membresía llega a Forms por el aviso neutral del núcleo; el núcleo no nombra sus valores.
+        Assert.True(Classifies(new("ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers.OrganizationUserAccessRemover",
+            "ArquitecturaBaseMultitenant.Application.Modules.Forms.Services.FormsMembershipEndParticipant")));
+        Assert.True(Classifies(new("ArquitecturaBaseMultitenant.Application.Services.Legal.MembershipDeletionParticipant",
+            "ArquitecturaBaseMultitenant.Domain.Forms.FormPersonDataValues")));
+        Assert.False(Classifies(new("ArquitecturaBaseMultitenant.Application.Modules.Forms.Services.FormsMembershipEndParticipant",
+            "ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IMembershipEndParticipant")));
     }
     private static readonly string[] OptionalDomainPrefixes = InstalledModules.Names
         .Select(module => "ArquitecturaBaseMultitenant.Domain." + module + ".").ToArray();

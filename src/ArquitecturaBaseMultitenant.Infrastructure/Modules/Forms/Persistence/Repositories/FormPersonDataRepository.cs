@@ -104,6 +104,19 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
         context.Set<FormPersonDataValues>().Add(values);
     }
 
+    public async Task LockMemberAsync(Guid memberId, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        await context.AcquireAdvisoryLocksAsync([MemberLockKey(tenantId, memberId)], ct);
+    }
+
+    public void RemoveValues(FormPersonDataValues values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        _ = RequireTenant();
+        context.Set<FormPersonDataValues>().Remove(values);
+    }
+
     private Guid RequireTenant()
     {
         context.RequireTransaction();

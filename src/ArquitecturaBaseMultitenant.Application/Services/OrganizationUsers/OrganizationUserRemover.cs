@@ -6,7 +6,8 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 
 /// <summary>
-/// Quita al miembro y revoca sus invitaciones y accesos de empresa dentro de la transacción del servicio. Quitar a quien
+/// Quita al miembro, revoca sus invitaciones y accesos de empresa y avisa a los módulos que su membresía terminó (precisión 9
+/// de la E16), dentro de la transacción del servicio. Quitar a quien
 /// ya entró pide tener todos sus permisos (ADR 0061, <see cref="OrganizationDelegationGuard"/>); quitar a un invitado es
 /// revocar su invitación, que no pide nada.
 /// </summary>
@@ -42,6 +43,7 @@ internal sealed class OrganizationUserRemover(
         var removed = member.Remove();
         if (removed.IsFailure) return removed;
         members.MarkUpdated(member);
+        await accessCleaner.NotifyEndedAsync(member, ct);
         if (member.UserId is { } removedUserId)
         {
             if (membershipWasActive)

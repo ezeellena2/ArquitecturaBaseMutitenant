@@ -12,10 +12,11 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Legal;
 
-/// <summary>Retira una membresía de la organización durante la baja de una cuenta, en la transacción ya abierta. Su auditoría es la de cualquier salida, «Quitó a …» con el motivo, y la deja el interceptor. Exige que el worker haya entrado primero al tenant correcto.</summary>
+/// <summary>Retira una membresía de la organización durante la baja de una cuenta, en la transacción ya abierta. Su auditoría es la de cualquier salida, «Quitó a …» con el motivo, y la deja el interceptor; avisa el fin de la membresía a los módulos (precisión 9 de la E16). Exige que el worker haya entrado primero al tenant correcto.</summary>
 internal sealed class MembershipDeletionParticipant(IAccountDeletionCleanupRepository cleanup, ITenantContext tenantContext,
     ILoginMethodReader loginMethods, IInvitationRepository invitations, IRoleAssignmentRepository assignments,
-    ITenantAdminLock tenantAdmins, ILastTenantAdminGuard tenantAdminGuard) : IAccountDeletionParticipant
+    ITenantAdminLock tenantAdmins, ILastTenantAdminGuard tenantAdminGuard,
+    IEnumerable<IMembershipEndParticipant> membershipEnd) : IAccountDeletionParticipant
 {
     public async Task<IReadOnlyList<Error>> CheckAsync(
         AccountDeletionContext context, CancellationToken ct)
@@ -58,6 +59,8 @@ internal sealed class MembershipDeletionParticipant(IAccountDeletionCleanupRepos
         }
         if (member.Remove(MemberRemovalReason.AccountDeleted).IsFailure)
             throw new InvalidOperationException("The account membership could not be removed.");
+        var ended = new MembershipEndContext(tenantId, member.Id);
+        foreach (var participant in membershipEnd) await participant.OnEndedAsync(ended, ct);
     }
 
     private static Email? VerifiedEmail(LoginMethodRow method)

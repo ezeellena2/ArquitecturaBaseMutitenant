@@ -51,4 +51,13 @@ public interface IFormPersonDataRepository
 
     /// <summary>La primera fila de valores de una persona; dos primeras a la vez chocan en <c>UniqueKeys.FormPersonDataMember</c>.</summary>
     void AddValues(FormPersonDataValues values);
+
+    /// <summary>
+    /// Fin de la membresía (B5): toma el bloqueo de la persona, el mismo que toma quien guarda sus valores, antes de leer y borrar su
+    /// fila. Así un guardado en paralelo termina antes o, después, ya no la encuentra en la organización.
+    /// </summary>
+    Task LockMemberAsync(Guid memberId, CancellationToken ct);
+
+    /// <summary>Borra la fila de valores de una persona en la UoW del llamador, para que quede en la auditoría.</summary>
+    void RemoveValues(FormPersonDataValues values);
 }
