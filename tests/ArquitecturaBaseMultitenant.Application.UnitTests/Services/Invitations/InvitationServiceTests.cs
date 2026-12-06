@@ -147,7 +147,8 @@ public sealed class InvitationServiceTests
         {
             Ports = new Ports(Fixture.TimeProvider.GetUtcNow().UtcDateTime);
             var availability = new LoginMethodAvailabilityPolicy([], Ports, Ports);
-            var previews = new InvitationPreviewBuilder(Ports, Ports, Ports, availability, Ports, Fixture.TimeProvider, Ports, []);
+            var previews = new InvitationPreviewBuilder(Ports, Ports, Ports, availability, Ports, Fixture.TimeProvider, Ports, [],
+                null!); // Con un dueño o ninguno no se lee el estado de la baja.
             Service = new InvitationService(new InvitationPreviewResolver(Ports, previews, Ports, Fixture.TimeProvider),
                 null!, null!, Ports, Fixture.Validator, new FakeUnitOfWork(), null!, Fixture.TimeProvider, Fixture.Logger);
         }

@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 
 internal sealed class InvitationAcceptanceGuard(IExternalLoginLock externalLock, ILoginMethodRepository methods,
     IInvitationRepository invitations, IMemberRepository members, IUserLookup lookup, IUserRepository users,
-    ISignInService signIn)
+    ISignInService signIn, IUserStatusReader accounts)
 {
     internal async Task LockAsync(InvitationAcceptanceContext context, CancellationToken ct)
         => await LockAsync(new LoginInvitationContext(context.Proof.InvitationId, context.Proof.TenantId,
@@ -39,7 +39,7 @@ internal sealed class InvitationAcceptanceGuard(IExternalLoginLock externalLock,
     private async Task<Result<Guid?>> CheckOwnerAsync(InvitationIdentity destination, Guid? expectedOwnerId, Guid? currentUserId,
         CancellationToken ct)
     {
-        var owners = await lookup.FindOwnersAsync(destination, ct);
+        var owners = await lookup.FindAcceptingOwnersAsync(accounts, destination, ct);
         if (owners.Count > 1) return InvitationErrors.WrongAccount;
         Guid? owner = owners.Count == 0 ? null : owners[0];
         if (owner != expectedOwnerId)

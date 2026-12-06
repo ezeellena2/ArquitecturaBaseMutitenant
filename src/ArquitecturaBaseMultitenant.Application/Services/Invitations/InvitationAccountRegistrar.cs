@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 
 internal sealed class InvitationAccountRegistrar(AccountRegistrar accounts, ILoginMethodRepository methods,
     IUserLookup lookup, LegalConsentRecorder consent, InvitationIdentityDefaultsResolver preferences,
-    LoginMethodLinker linker)
+    LoginMethodLinker linker, IUserStatusReader owners)
 {
     internal async Task<Guid> RegisterAsync(Guid organizationId, Email email, DateTime nowUtc, CancellationToken ct)
     {
@@ -47,9 +47,14 @@ internal sealed class InvitationAccountRegistrar(AccountRegistrar accounts, ILog
     internal async Task EnsureEmailAsync(Guid userId, Guid organizationId, Email email, DateTime nowUtc, CancellationToken ct)
     {
         var found = await lookup.FindMethodAsync(LoginMethodType.Email, email.Value, ct);
-        if (found is { VerifiedAtUtc: not null })
+        if (found is { VerifiedAtUtc: not null } && found.UserId == userId) return;
+        // La aceptación descartó a las cuentas que comparten el correo y ya empezaron su baja (KAN-397): el correo sigue
+        // siendo de ellas hasta que la baja lo purgue, así que esta acepta sin tomarlo. Cualquier otra es un cambio de dueño.
+        var others = (await lookup.FindVerifiedUsersByEmailAsync(email, ct)).Where(id => id != userId).ToArray();
+        if (others.Length > 0)
         {
-            if (found.UserId != userId) throw new InvalidOperationException("The verified owner changed after the destination lock.");
+            if ((await owners.WithoutDeletionStartedAsync(others, ct)).Count > 0)
+                throw new InvalidOperationException("The verified owner changed after the destination lock.");
             return;
         }
         var pending = await FindPendingAsync(email, ct);
