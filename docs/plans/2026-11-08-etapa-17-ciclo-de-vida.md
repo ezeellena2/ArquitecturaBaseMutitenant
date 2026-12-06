@@ -27,7 +27,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 | `WhatsAppFlowClient.VerifyAsync` [E14] | ya lee el Flow por id con su estado (`DEPRECATED` o `BLOCKED` dan `DefinitiveFailure`) | B10 no suma una segunda lectura: saca la consulta del estado a una pieza que usan `VerifyAsync` y la deprecación (`DuplicateCodeTests`) |
 | #51 | `TenantContext.Enter` deja `TenantKind` en nulo y falla con una transacción abierta | el worker escribe solo filas `ITenantOwned`: alcanza `TenantJobRunner`; el módulo lo pregunta `WhatsAppModulePolicy` |
 | `TenantJobRunner.RunAsync` | ya aísla fallas: cada organización va en su `try/catch` con `ExceptionLog.Write` | B11 no suma el suyo; el test de una organización con falla queda |
-| Catálogo de capacidades (KAN-335, [0074](../decisions/0074-ia-integral-reportes-y-mcp.md)) | existen `IReadCapabilitySource` e `IReportDatasetSource`; Formularios todavía no declara lecturas (las suma el bloque ia de la E14, sin escribir) y el MCP (KAN-341) no está | B13 queda con las dos acciones; las lecturas, ver «Para decidir» |
+| Catálogo de capacidades (KAN-335, [0074](../decisions/0074-ia-integral-reportes-y-mcp.md)) | existen `IReadCapabilitySource` e `IReportDatasetSource`; Formularios todavía no declara lecturas (las suma el bloque ia de la E14, sin escribir) y el MCP (KAN-341) no está | B13 queda con las dos acciones; las lecturas de formularios van en el bloque `e14/ia`, que aprobó el usuario el 2026-12-03, y nacen con «Dados de baja» y el ciclo de vida |
 | `IWhatsAppChannelReader.ListOrganizationIdsAsync` | lista solo números vigentes; desconectar conserva `EncryptedToken` | B11 suma una lista que incluye los desconectados |
 | Borrado lógico | `ISoftDeletable`, el filtro `SoftDelete` y `SoftDeleteInterceptor`; `QueryFilterBypassTests` deja omitir solo ese filtro | `FormDefinition` se borra con `Remove`; lo borrado se lee con `IgnoreQueryFilters(["SoftDelete"])` |
 | Auditoría | `IAuditLog.Record` y `AuditAction` (`Created`, `Updated`, `Deleted`, `Restored`, `Custom`) | la baja y la reactivación van con `Updated` y su `AuditSummary` |
@@ -176,6 +176,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - `FilterRetiredAsync`, `GetRetirementAsync` y `StructuredRetirementState`; `IWhatsAppFlowDeprecationService` y `WhatsAppFlowDeprecationWorker`.
 - `FormDefinitionStates.DeactivatedAtUtc` y `DeactivatedByUserId`, `FormDefinitions.IsDeleted` y las columnas `Deprecation*` de `WhatsAppFlowBindings`.
 - Las rutas `lifecycle`, `deactivation`, `copy-proposal` y `copies`, el `DELETE`, el estado `deactivated` y los campos `hasRecords`, `openSends`, `retirement`, `deactivated` y `nextRecordNumber`.
+- Al bloque `e14/ia` ([0074](../decisions/0074-ia-integral-reportes-y-mcp.md)): las lecturas de formularios en el catálogo de KAN-335, con `status` `deactivated` y `lifecycle`; y al MCP (KAN-341), el ejecutor de `forms.deactivate@1` y `forms.remove@1`.
 - `LifecycleDialogs.tsx`, con el diálogo de dar de baja en dos columnas, «Deja de pasar» y «Se conserva», cada una una lista de líneas a la que las etapas siguientes suman las suyas. Y `CopyFormDialog.tsx`.
 
 ## Cambios al contrato
@@ -183,4 +184,4 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Para decidir
 
-- **Las lecturas para el Asistente y el MCP ([0074](../decisions/0074-ia-integral-reportes-y-mcp.md)).** Formularios todavía no declara lecturas en el catálogo de KAN-335: las suma el bloque ia de la E14, que no está escrito. Recomendada: quedan para ese bloque, que nace con «Dados de baja» y el ciclo de vida, y la E17 suma solo las dos acciones de B13. La otra: la E17 crea la lectura de la lista de formularios, con su estado, y la del ciclo de vida, y el bloque ia de la E14 suma lo demás.
+Nada.
