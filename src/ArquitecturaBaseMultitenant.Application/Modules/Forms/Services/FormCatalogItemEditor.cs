@@ -11,8 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <see cref="FormCatalogPositionGuard"/>, el orden lo acomoda <see cref="FormCatalogPositionEditor"/> y los valores de sus campos
 /// (E13), <see cref="FormCatalogFieldEditor"/>. Un error de cualquier paso revierte todo el guardado.
 /// </summary>
-internal sealed class FormCatalogItemEditor(IFormCatalogRepository repository, FormCatalogPositionGuard guard,
-    FormCatalogPositionEditor positions, FormCatalogFieldEditor fields)
+internal sealed class FormCatalogItemEditor(IFormCatalogRepository repository, IFormReader forms, IFormPersonDataReader people,
+    FormCatalogPositionGuard guard, FormCatalogPositionEditor positions, FormCatalogFieldEditor fields)
 {
     /// <summary>Aplica los cambios y devuelve el id del servidor de cada opción nueva, por su id local.</summary>
     public async Task<Result<IReadOnlyList<FormCatalogItemIdentity>>> ApplyAsync(FormCatalog catalog, FormCatalogItemChanges changes,
@@ -53,8 +53,7 @@ internal sealed class FormCatalogItemEditor(IFormCatalogRepository repository, F
 
     /// <summary>
     /// Las opciones por borrar (129): cada una tiene que ser de este catálogo, y una que algo usa responde
-    /// <see cref="FormCatalogErrors.ItemInUse"/> sin borrar ninguna. Cada etapa que sume un uso lo lee acá, bajo el bloqueo; desde la
-    /// E13, el valor de un campo activo de otro catálogo (<see cref="FormCatalogFieldEditor.CheckRemovableAsync"/>).
+    /// <see cref="FormCatalogErrors.ItemInUse"/> sin borrar ninguna (<see cref="CheckRemovableAsync"/>).
     /// </summary>
     private async Task<Result<IReadOnlyList<FormCatalogItem>>> ReadRemovedAsync(FormCatalog catalog, IReadOnlyList<Guid> ids,
         CancellationToken ct)
@@ -66,9 +65,35 @@ internal sealed class FormCatalogItemEditor(IFormCatalogRepository repository, F
             if (!found.ContainsKey(ids[index])) return FormCatalogErrors.ItemNotFound($"deleteItems.{index}");
         }
 
-        var removable = await fields.CheckRemovableAsync(catalog, ids, ct);
+        var removable = await CheckRemovableAsync(catalog, ids, ct);
         if (removable.IsFailure) return removable.Error;
         return Result.Success<IReadOnlyList<FormCatalogItem>>([.. found.Values]);
+    }
+
+    /// <summary>
+    /// Lo que usa cada opción por borrar, leído bajo el bloqueo del catálogo; cada etapa que sume un uso lo suma acá, al final de
+    /// <c>uses</c>: el valor de un campo activo de otro catálogo (E13), una respuesta que la eligió (E14), un filtro fijo del borrador o
+    /// de la versión activa de un formulario y los datos de una persona (E16). No se borra ninguna, y el error nombra la primera en el
+    /// orden del pedido. Darla de baja no se frena: lo guardado que la nombra se conserva (lección 1).
+    /// </summary>
+    private async Task<Result> CheckRemovableAsync(FormCatalog catalog, IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        if (catalog.Source != FormCatalogSource.Manual) return Result.Success();
+        var usedByOptions = (await repository.ListItemsUsedByOptionsAsync(catalog.Id, ids, ct)).ToHashSet();
+        var usedByRecords = (await forms.ListCatalogItemsUsedByRecordsAsync(catalog.Id, ids, ct)).ToHashSet();
+        var usedByForms = (await forms.ListCatalogItemsUsedByFiltersAsync(catalog.Id, ids, ct)).ToHashSet();
+        var usedByPeople = (await people.ListCatalogItemsHeldAsync(catalog.Id, ids, ct)).ToHashSet();
+        for (var index = 0; index < ids.Count; index++)
+        {
+            var uses = new List<string>(4);
+            if (usedByOptions.Contains(ids[index])) uses.Add(FormCatalogErrors.UsedByOptions);
+            if (usedByRecords.Contains(ids[index])) uses.Add(FormCatalogErrors.UsedByRecords);
+            if (usedByForms.Contains(ids[index])) uses.Add(FormCatalogErrors.UsedByForms);
+            if (usedByPeople.Contains(ids[index])) uses.Add(FormCatalogErrors.UsedByPeople);
+            if (uses.Count > 0) return FormCatalogErrors.ItemInUse(index, uses);
+        }
+
+        return Result.Success();
     }
 
     /// <summary>Las cambiadas: se escriben y auditan solo si algún valor cambió.</summary>

@@ -274,6 +274,8 @@ public sealed class FormDefinitionValidationAndPrefixTests
 
         public Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
             throw new NotSupportedException();
+        public Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByFiltersAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public Task<bool> ExistsAsync(Guid formId, CancellationToken ct) =>
             throw new NotSupportedException();

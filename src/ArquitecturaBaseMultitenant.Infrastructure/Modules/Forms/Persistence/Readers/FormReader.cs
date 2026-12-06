@@ -314,6 +314,47 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             """).ToListAsync(ct);
     }
 
+    // El valor de un filtro fijo de un campo «De un catálogo» es la identidad de la opción, como la escribe FormRecipientFilter
+    // (recipientFilters[].value, E16): solo cuenta si el campo de la pregunta toma sus valores de este catálogo.
+    public async Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByFiltersAsync(Guid catalogId,
+        IReadOnlyCollection<Guid> itemIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        if (itemIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        var catalogText = catalogId.ToString("D");
+        string[] wanted = [.. itemIds.Distinct().Select(id => id.ToString("D"))];
+        return await context.Database.SqlQuery<Guid>($"""
+            SELECT DISTINCT used.value::uuid AS "Value"
+            FROM (
+                SELECT lower(btrim(q ->> 'catalogId')) AS question_catalog, lower(btrim(f ->> 'fieldId')) AS field_id,
+                       lower(btrim(f ->> 'value')) AS value
+                FROM tenant."FormDefinitions" AS d
+                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
+                    THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END) AS q
+                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(q -> 'recipientFilters') = 'array'
+                    THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
+                WHERE d."TenantId" = {tenantId} AND lower(f ->> 'mode') = 'fixed'
+                  AND lower(btrim(f ->> 'value')) = ANY({wanted}::text[])
+                UNION
+                SELECT lower(btrim(q ->> 'catalogId')), lower(btrim(f ->> 'fieldId')), lower(btrim(f ->> 'value'))
+                FROM tenant."FormDefinitions" AS d
+                INNER JOIN tenant."FormDefinitionStates" AS s ON s."TenantId" = d."TenantId" AND s."DefinitionId" = d."Id"
+                INNER JOIN tenant."FormVersions" AS v ON v."TenantId" = s."TenantId" AND v."Id" = s."ActiveVersionId"
+                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(v."Questions") = 'array'
+                    THEN v."Questions" ELSE '[]'::jsonb END) AS q
+                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(q -> 'recipientFilters') = 'array'
+                    THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
+                WHERE d."TenantId" = {tenantId} AND lower(f ->> 'mode') = 'fixed'
+                  AND lower(btrim(f ->> 'value')) = ANY({wanted}::text[])
+            ) AS used
+            INNER JOIN tenant."FormCatalogs" AS c ON c."TenantId" = {tenantId} AND c."Id"::text = used.question_catalog
+            CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(c."FieldsJson") = 'array'
+                THEN c."FieldsJson" ELSE '[]'::jsonb END) AS field
+            WHERE lower(field ->> 'id') = used.field_id AND lower(field ->> 'sourceCatalogId') = {catalogText}
+            """).ToListAsync(ct);
+    }
+
     public Task<bool> ExistsAsync(Guid formId, CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;

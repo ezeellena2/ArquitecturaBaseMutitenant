@@ -23,11 +23,17 @@ internal sealed class FormDraftEditor(
     public static IReadOnlyList<Guid> CatalogIdsOf(IReadOnlyList<FormQuestionInput>? questions) =>
         [.. (questions ?? []).Select(question => question?.CatalogId).OfType<Guid>().Where(id => id != Guid.Empty).Distinct()];
 
-    /// <summary>Toma el bloqueo de cada catálogo referenciado en las preguntas del pedido.</summary>
+    /// <summary>
+    /// Toma el bloqueo de cada catálogo referenciado en las preguntas del pedido y, si alguna lleva un filtro fijo, también el de las
+    /// fuentes de sus campos (E16, 129): la opción que nombra no se borra mientras se guarda, como la que elige una respuesta.
+    /// </summary>
     public Task LockCatalogsAsync(IReadOnlyList<FormQuestionInput>? questions, CancellationToken ct)
     {
         var ids = CatalogIdsOf(questions);
-        return ids.Count == 0 ? Task.CompletedTask : catalogRepository.LockAsync(ids, ct);
+        if (ids.Count == 0) return Task.CompletedTask;
+        var namesOptions = (questions ?? []).Any(question => question?.RecipientFilters?.Any(filter =>
+            filter?.Mode == FormRecipientFilterMode.Fixed) == true);
+        return namesOptions ? catalogRepository.LockAllWithSourcesAsync(ids, ct) : catalogRepository.LockAsync(ids, ct);
     }
 
     /// <summary>

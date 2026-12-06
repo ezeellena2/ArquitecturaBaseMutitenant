@@ -19,9 +19,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <see cref="FormCatalogFieldValuePolicy"/>; una fuente nueva tiene que ser un catálogo a mano activo de la organización, y un valor
 /// único se compara con las opciones activas que quedan. Cambiar el tipo, la fuente o una regla de un campo guardado lo decide contra
 /// todas las opciones <see cref="FormCatalogFieldChangePolicy"/>, y este editor escribe lo convertido. Quitar un campo con valores pide
-/// su confirmación, y protege
-/// lo que usan otros catálogos: una opción que es valor de un campo activo de otro no se borra, y un catálogo que es fuente de campos
-/// activos no se da de baja. Un error de cualquier paso revierte todo el guardado.
+/// su confirmación, y un catálogo que es fuente de campos activos no se da de baja; la opción que algo usa la protege
+/// <see cref="FormCatalogItemEditor"/>. Un error de cualquier paso revierte todo el guardado.
 /// </summary>
 internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, IFormCatalogReader reader, IFormReader formReader,
     FormCatalogFieldValuePolicy values, FormCatalogFieldOptionPolicy options, FormCatalogFieldChangePolicy changes,
@@ -260,33 +259,6 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         if (usages.Count == 0) return Result.Success();
         var canReadForms = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct);
         return FormCatalogFieldChangePolicy.CheckNotInUse(before, after, usages, canReadForms);
-    }
-
-    /// <summary>
-    /// Las opciones por borrar que una opción de otro catálogo tiene como valor de un campo activo (129, E13) o que eligió una
-    /// respuesta de un formulario (E14): no se borra ninguna, y el error nombra la primera en el orden del pedido, con
-    /// <see cref="FormCatalogErrors.UsedByOptions"/> y <see cref="FormCatalogErrors.UsedByRecords"/>. Darla de baja no se frena: lo
-    /// guardado que la nombra se conserva (lección 1).
-    /// </summary>
-    /// <param name="catalog">El catálogo, ya bloqueado.</param>
-    /// <param name="ids">Las opciones por borrar, en el orden del pedido (<c>deleteItems.{i}</c>), todas de este catálogo.</param>
-    /// <param name="ct">El token del pedido.</param>
-    public async Task<Result> CheckRemovableAsync(FormCatalog catalog, IReadOnlyList<Guid> ids, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(catalog);
-        ArgumentNullException.ThrowIfNull(ids);
-        if (ids.Count == 0 || catalog.Source != FormCatalogSource.Manual) return Result.Success();
-        var usedByOptions = (await repository.ListItemsUsedByOptionsAsync(catalog.Id, ids, ct)).ToHashSet();
-        var usedByRecords = (await formReader.ListCatalogItemsUsedByRecordsAsync(catalog.Id, ids, ct)).ToHashSet();
-        for (var index = 0; index < ids.Count; index++)
-        {
-            var uses = new List<string>(2);
-            if (usedByOptions.Contains(ids[index])) uses.Add(FormCatalogErrors.UsedByOptions);
-            if (usedByRecords.Contains(ids[index])) uses.Add(FormCatalogErrors.UsedByRecords);
-            if (uses.Count > 0) return FormCatalogErrors.ItemInUse(index, uses);
-        }
-
-        return Result.Success();
     }
 
     /// <summary>

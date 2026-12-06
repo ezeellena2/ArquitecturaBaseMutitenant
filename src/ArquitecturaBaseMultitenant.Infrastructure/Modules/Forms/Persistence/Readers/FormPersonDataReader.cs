@@ -292,6 +292,28 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
             rows.Where(row => row.Kind == 1 && row.PersonDataId is not null).ToDictionary(row => row.PersonDataId!.Value, row => row.Count));
     }
 
+    // Un par {"dato": "opción"} por cada dato de ese catálogo y cada opción, que el GIN de Values resuelve con @>: la clave es la
+    // identidad del dato y el valor, la de la opción, las dos como las escribe FormPersonDataValues (Guid "D").
+    public async Task<IReadOnlyList<Guid>> ListCatalogItemsHeldAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        if (itemIds.Count == 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        Guid[] wanted = [.. itemIds.Distinct()];
+        return await context.Database.SqlQuery<Guid>($"""
+            SELECT probe.item_id AS "Value"
+            FROM unnest({wanted}) AS probe(item_id)
+            WHERE EXISTS (
+                SELECT 1
+                FROM tenant."FormPersonDataDefinitions" AS d
+                INNER JOIN tenant."FormPersonDataValues" AS v ON v."TenantId" = d."TenantId"
+                    AND v."Values" @> jsonb_build_object(d."Id"::text, probe.item_id::text)
+                WHERE d."TenantId" = {tenantId} AND d."CatalogId" = {catalogId}
+            )
+            """).ToListAsync(ct);
+    }
+
     public Task<PagedResult<FormPersonDataChoiceRow>> ListChoicesAsync(Guid catalogId, ListFormPersonDataLookupsRequest request,
         CancellationToken ct)
     {

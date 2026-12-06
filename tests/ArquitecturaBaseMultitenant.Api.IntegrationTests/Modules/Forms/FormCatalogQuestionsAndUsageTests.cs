@@ -1,18 +1,22 @@
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -456,6 +460,159 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, validUpdate.StatusCode);
     }
 
+    /// <summary>
+    /// B11 de la E16 (129): una opción que nombra un filtro fijo del borrador o de la versión activa de un formulario suma
+    /// <c>uses: forms</c>, y una que tiene una persona en sus datos, también en un dato dado de baja que conserva sus valores,
+    /// <c>uses: people</c>, al final y en ese orden. No se borra ninguna del pedido, y todas se pueden dar de baja.
+    /// </summary>
+    [Fact]
+    public async Task Item_named_by_a_fixed_filter_or_held_by_a_person_cannot_be_deleted_and_reports_forms_and_people_but_can_be_deactivated()
+    {
+        var (ownerClient, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "ItemInUse forms people");
+        using var owner = ownerClient;
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"), ("E", "Este"), ("O", "Oeste"));
+        var items = (await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}/{zones.Id}/items", Ct)).GetProperty("items");
+        var (northId, southId, eastId, westId) = (items[0].GetProperty("id").GetGuid(), items[1].GetProperty("id").GetGuid(),
+            items[2].GetProperty("id").GetGuid(), items[3].GetProperty("id").GetGuid());
+        var clients = await FormsTestData.CreateManualAsync(factory, tenantId, "Clientes",
+            [new FormCatalogFieldInput(null, "f1", "zona", "Zona", FormCatalogFieldType.Catalog, zones.Id, false, false, null, null, null,
+                FormCatalogFieldRole.Filter)],
+            [("C1", "Acme")]);
+
+        // La versión activa filtra con «Norte»; después, el borrador pasa a filtrar con «Sur».
+        using (var created = await PostIdempotentAsync(owner, FormsRoot, new
+        {
+            name = "Visitas",
+            audience = "Employees",
+            submitLabel = "Enviar",
+            questions = new object[]
+            {
+                new
+                {
+                    type = "Choice", label = "Cliente", required = true, catalogId = clients.Id,
+                    recipientFilters = new[] { new { fieldId = clients.Fields[0].Id, mode = "fixed", value = northId.ToString("D") } },
+                },
+            },
+        }))
+        {
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var formId = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+            await SealPublishedVersionAsync(tenantId, ownerId, formId, activate: true);
+            await RuntimeExecuteAsync(tenantId, """
+                UPDATE tenant."FormDefinitions"
+                SET "Draft" = jsonb_set("Draft", '{questions,0,recipientFilters,0,value}', to_jsonb(@value::text))
+                WHERE "Id" = @form
+                """, ("value", southId.ToString("D")), ("form", formId));
+        }
+
+        // Ana tiene «Sur» en «Zona»; Beto, «Este» en «Zona anterior», un dato dado de baja que conserva sus valores.
+        var zone = await CatalogPersonDataAsync(tenantId, ownerId, "Zona", zones.Id);
+        var formerZone = await CatalogPersonDataAsync(tenantId, ownerId, "Zona anterior", zones.Id);
+        await RuntimeExecuteAsync(tenantId, """UPDATE tenant."FormPersonDataDefinitions" SET "IsActive" = false WHERE "Id" = @id""",
+            ("id", formerZone.Id));
+        await SetPersonValueAsync(tenantId, await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct), zone.Id, southId);
+        await SetPersonValueAsync(tenantId, await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Beto", Ct), formerZone.Id, eastId);
+
+        async Task AssertInUseAsync(Guid[] deleteItems, string field, string[] uses)
+        {
+            using var rejected = await owner.PutAsJsonAsync($"{CatalogsRoot}/{zones.Id}", new
+            {
+                name = zones.Name,
+                isActive = true,
+                version = zones.Version,
+                deleteItems,
+            }, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+            var problem = await rejected.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal(FormCatalogErrors.ItemInUseCode, problem.GetProperty("code").GetString());
+            Assert.Equal(uses, problem.GetProperty("uses").EnumerateArray().Select(use => use.GetString()!));
+            Assert.True(problem.GetProperty("errors").TryGetProperty(field, out _), field);
+        }
+
+        // «Oeste» no la usa nadie, pero el pedido no borra ninguna: el error nombra la primera en uso, en su posición.
+        await AssertInUseAsync([westId, northId], "deleteItems.1", [FormCatalogErrors.UsedByForms]);
+        await AssertInUseAsync([southId], "deleteItems.0", [FormCatalogErrors.UsedByForms, FormCatalogErrors.UsedByPeople]);
+        await AssertInUseAsync([eastId], "deleteItems.0", [FormCatalogErrors.UsedByPeople]);
+
+        // Las tres se dan de baja y «Oeste» se borra.
+        using var saved = await owner.PutAsJsonAsync($"{CatalogsRoot}/{zones.Id}", new
+        {
+            name = zones.Name,
+            isActive = true,
+            version = zones.Version,
+            items = new[]
+            {
+                new { itemId = northId, code = "N", text = "Norte", isActive = false },
+                new { itemId = southId, code = "S", text = "Sur", isActive = false },
+                new { itemId = eastId, code = "E", text = "Este", isActive = false },
+            },
+            deleteItems = new[] { westId },
+        }, Ct);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var left = (await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}/{zones.Id}/items", Ct)).GetProperty("items");
+        Assert.Equal([(northId, false), (southId, false), (eastId, false)], left.EnumerateArray()
+            .Select(item => (item.GetProperty("id").GetGuid(), item.GetProperty("isActive").GetBoolean())));
+    }
+
+    /// <summary>
+    /// B11 de la E16, con dos actores: guardar un filtro fijo espera el bloqueo de la fuente de su campo, como quien borra una de sus
+    /// opciones; si la borró mientras tanto, el guardado no queda nombrando una opción que ya no está.
+    /// </summary>
+    [Fact]
+    public async Task Saving_a_fixed_filter_waits_for_the_source_lock_and_rejects_the_option_deleted_meanwhile()
+    {
+        var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Filtro fijo y borrado");
+        using var owner = ownerClient;
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var southId = (await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}/{zones.Id}/items", Ct))
+            .GetProperty("items")[1].GetProperty("id").GetGuid();
+        var clients = await FormsTestData.CreateManualAsync(factory, tenantId, "Clientes",
+            [new FormCatalogFieldInput(null, "f1", "zona", "Zona", FormCatalogFieldType.Catalog, zones.Id, false, false, null, null, null,
+                FormCatalogFieldRole.Filter)],
+            [("C1", "Acme")]);
+
+        var key = FormCatalogRepository.LockKey(tenantId, zones.Id);
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, key);
+        Task<HttpResponseMessage> saving;
+        await using (connection)
+        await using (transaction)
+        {
+            saving = PostIdempotentAsync(owner, FormsRoot, new
+            {
+                name = "Visitas",
+                audience = "Employees",
+                submitLabel = "Enviar",
+                questions = new object[]
+                {
+                    new
+                    {
+                        type = "Choice", label = "Cliente", required = true, catalogId = clients.Id,
+                        recipientFilters = new[] { new { fieldId = clients.Fields[0].Id, mode = "fixed", value = southId.ToString("D") } },
+                    },
+                },
+            });
+            await FormsTestData.WaitForLockWaitersAsync(factory, key, 1);
+            Assert.False(saving.IsCompleted, "El guardado espera a quien borra la opción.");
+            await using (var delete = new NpgsqlCommand("""
+                SELECT set_config('app.tenant_id', @tenant, true);
+                DELETE FROM tenant."FormCatalogItems" WHERE "Id" = @id;
+                """, connection, transaction))
+            {
+                delete.Parameters.AddWithValue("tenant", tenantId.ToString());
+                delete.Parameters.AddWithValue("id", southId);
+                await delete.ExecuteNonQueryAsync(Ct);
+            }
+
+            await transaction.CommitAsync(Ct);
+        }
+
+        using var saved = await saving;
+        Assert.Equal(HttpStatusCode.BadRequest, saved.StatusCode);
+        var problem = await saved.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(FormDraftErrors.RecipientFilterInvalidCode, problem.GetProperty("code").GetString());
+        Assert.True(problem.GetProperty("errors").TryGetProperty("questions.0.recipientFilters.0", out _));
+    }
+
     [Fact]
     public async Task Used_by_endpoint_paginates_into_second_page_searches_sorts_and_returns_404_for_foreign_catalog()
     {
@@ -752,6 +909,47 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+    }
+
+    /// <summary>Un dato de las personas que elige de <paramref name="catalogId"/>, creado por el servicio como la dueña.</summary>
+    private async Task<FormPersonDataRow> CatalogPersonDataAsync(Guid tenantId, Guid ownerId, string name, Guid catalogId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var accessor = services.GetRequiredService<IHttpContextAccessor>();
+        accessor.HttpContext = new DefaultHttpContext
+        {
+            RequestServices = services,
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", ownerId.ToString("D"))], "test")),
+        };
+        try
+        {
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId, TenantKind.Business);
+            var created = await services.GetRequiredService<IFormPersonDataService>().CreateAsync(
+                new CreateFormPersonDataRequest(name, null, FormPersonDataType.Catalog, catalogId), Ct);
+            Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Code : null);
+            return created.Value;
+        }
+        finally
+        {
+            accessor.HttpContext = null;
+        }
+    }
+
+    /// <summary>La opción guardada en un dato de una persona, como la escribe <see cref="FormPersonDataValues"/>.</summary>
+    private Task SetPersonValueAsync(Guid tenantId, Guid memberId, Guid personDataId, Guid optionId) =>
+        RuntimeExecuteAsync(tenantId, """
+            INSERT INTO tenant."FormPersonDataValues" ("Id", "TenantId", "CreatedAtUtc", "MemberId", "Values")
+            VALUES (gen_random_uuid(), @tenant, now(), @member, @values::jsonb)
+            """, ("tenant", tenantId), ("member", memberId),
+            ("values", JsonSerializer.Serialize(new Dictionary<string, string> { [personDataId.ToString("D")] = optionId.ToString("D") })));
+
+    private async Task RuntimeExecuteAsync(Guid tenantId, string sql, params (string Name, object Value)[] parameters)
+    {
+        await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, tenantId, Ct);
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
+        Assert.True(await command.ExecuteNonQueryAsync(Ct) > 0, "La prueba no escribió nada.");
     }
 
     private static async Task<HttpResponseMessage> PostIdempotentAsync(HttpClient client, string url, object body)

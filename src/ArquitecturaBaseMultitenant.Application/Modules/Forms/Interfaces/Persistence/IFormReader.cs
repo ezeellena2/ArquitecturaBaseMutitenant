@@ -43,6 +43,12 @@ public interface IFormReader
     /// <summary>De <paramref name="itemIds"/>, las opciones de <paramref name="catalogId"/> que eligió alguna respuesta guardada (E14, 129).</summary>
     Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
 
+    /// <summary>
+    /// De <paramref name="itemIds"/>, las opciones de <paramref name="catalogId"/> que nombra un filtro fijo de una pregunta del borrador
+    /// o de la versión activa de un formulario (E16, 129): el de un campo que toma sus valores de ese catálogo.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByFiltersAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
+
     /// <summary>Existe la definición de formulario en la organización activa (E14, B5).</summary>
     Task<bool> ExistsAsync(Guid formId, CancellationToken ct);
 

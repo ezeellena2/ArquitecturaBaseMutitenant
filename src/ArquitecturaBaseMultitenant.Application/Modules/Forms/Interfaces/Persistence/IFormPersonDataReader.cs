@@ -75,6 +75,12 @@ public interface IFormPersonDataReader
     Task<FormOfferOptionCount> CountOfferOptionsAsync(FormOfferOptionCountQuery query, CancellationToken ct);
 
     /// <summary>
+    /// De <paramref name="itemIds"/>, las opciones de <paramref name="catalogId"/> que tiene alguna persona en sus datos (E16, 129): el
+    /// valor de un dato que elige de ese catálogo, también de uno dado de baja, que conserva sus valores para cuando vuelva.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListCatalogItemsHeldAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
+
+    /// <summary>
     /// Las opciones activas de la fuente de un dato, en su orden y con búsqueda por el texto: solo su identidad y su texto, sin el
     /// detalle ni los valores de sus campos, así no concede <c>formcatalogs.read</c>.
     /// </summary>
