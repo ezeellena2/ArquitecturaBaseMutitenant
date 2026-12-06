@@ -128,10 +128,14 @@ public sealed class RoleTests
         var companyAdmin = SystemRoles.CreateCompanyAdmin();
 
         Assert.Contains(Permissions.Forms.RecordsExport, tenantAdmin.Permissions);
+        Assert.Contains(Permissions.Forms.PersonDataManage, tenantAdmin.Permissions);
         Assert.DoesNotContain(companyAdmin.Permissions, permission =>
             permission.StartsWith("forms.", StringComparison.Ordinal)
             || permission.StartsWith("formrecords.", StringComparison.Ordinal)
-            || permission.StartsWith("formcatalogs.", StringComparison.Ordinal));
+            || permission.StartsWith("formcatalogs.", StringComparison.Ordinal)
+            || permission.StartsWith("formpersondata.", StringComparison.Ordinal));
+        // «Administrar los datos de las personas» no incluye nada: lo demás que usa es de otra área (260).
+        Assert.Empty(Permissions.Inclusions.Of(Permissions.Forms.PersonDataManage));
 
         var exporters = Role.Create("Exportadores de respuestas", null, RoleScope.Organization, null,
             [Permissions.Forms.RecordsExport]).Value;

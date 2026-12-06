@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 public static class FormPersonDataLimits
 {
     /// <summary>Datos activos de una organización (105): los dados de baja no cuentan.</summary>
-    public const int MaxActive = 20;
+    public const int MaxActive = FormPersonDataDefinition.MaxActive;
     /// <summary>Los nombres de formularios que trae «Lo usan» de un dato en el listado.</summary>
     public const int MaxUsedByNames = 5;
 }
