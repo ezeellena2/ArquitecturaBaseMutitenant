@@ -1,6 +1,6 @@
 # E15 · Respuestas: planilla, detalle, Excel y tablero (spec)
 
-**Estado:** cerrado · se cerró el 2026-12-05 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-15-respuestas). El bloque ia (B13 y B14: el dataset `form_submissions@1` y las respuestas por MCP) queda pendiente de KAN-335 y KAN-341, en su [sección del backlog](../../backlog.md#e15--bloque-ia-b13b14-espera-kan-335-y-kan-341). Lo que vale hoy está en [Formularios](../../features/formularios.md#respuestas-e15); su plan se retiró al cerrar y queda en la historia de git. Era la spec de la etapa 15 del bloque (decisiones 34, 57, 78 y 79), con el [formato](plantilla.md) de las etapas. Es lo que ArquitecturaBase llama etapa 3, con el menú `MF1`, el detalle completo (`DC0` y `DC1` ajustado) y el tablero `DOC7-A`. **Solo lee,** salvo los ajustes del tablero de cada persona y los campos sellados de cada pregunta, que la captura de la E14 suma a `FormRecordCatalogFields`. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E14. El contrato, los datos y lo que ya se pagó allá están en su [parte de datos y contrato](15-parte-datos-y-contrato.md). La guía por tarea, la del [back](15-parte-guia-por-tarea.md) y la del [front](15-parte-guia-front.md), baja cada tarea a archivos, molde, test y lo que no se hace.
+**Estado:** cerrado · código listo el 2026-12-05 y verificada el 2026-12-06 ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); abrir el `.xlsx` en Excel de escritorio queda a mano para la prueba integral del bloque, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-15-respuestas). El bloque ia (B13 y B14: el dataset `form_submissions@1` y las respuestas por MCP) queda pendiente de KAN-335 y KAN-341, en su [sección del backlog](../../backlog.md#e15--bloque-ia-b13b14-espera-kan-335-y-kan-341). Lo que vale hoy está en [Formularios](../../features/formularios.md#respuestas-e15); su plan se retiró al cerrar y queda en la historia de git. Era la spec de la etapa 15 del bloque (decisiones 34, 57, 78 y 79), con el [formato](plantilla.md) de las etapas. Es lo que ArquitecturaBase llama etapa 3, con el menú `MF1`, el detalle completo (`DC0` y `DC1` ajustado) y el tablero `DOC7-A`. **Solo lee,** salvo los ajustes del tablero de cada persona y los campos sellados de cada pregunta, que la captura de la E14 suma a `FormRecordCatalogFields`. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E14. El contrato, los datos y lo que ya se pagó allá están en su [parte de datos y contrato](15-parte-datos-y-contrato.md). La guía por tarea, la del [back](15-parte-guia-por-tarea.md) y la del [front](15-parte-guia-front.md), baja cada tarea a archivos, molde, test y lo que no se hace.
 
 ## Qué leer
 
@@ -185,7 +185,7 @@ Por el [ADR 0074](../../decisions/0074-ia-integral-reportes-y-mcp.md) (2026-12-0
 
 ## Cómo se cierra
 
-Código listo el 2026-12-05, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Falta la verificación: el E2E real, el recorrido y la galería, con lo que dice la [sección del backlog](../../backlog.md#verificación-de-la-etapa-15-respuestas). No hace falta una prueba nueva con Meta: lee lo que ya llegó. El recorrido prueba:
+Código listo el 2026-12-05, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). La verificación, del 2026-12-05 al 2026-12-06, está en la segunda tabla de abajo; lo que quedó, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-15-respuestas). No hace falta una prueba nueva con Meta: lee lo que ya llegó. El recorrido prueba:
 1. respuestas reales de la E14, con un catálogo con campos, «elegir varias» y una opcional vacía, en la lista, la planilla, ordenada por un dato sellado, los filtros, la vista rápida, la pantalla completa y el tablero;
 2. un cliente con su nombre y «Abrir conversación»;
 3. un enlace a una respuesta abierto en otra pestaña, sin la búsqueda ni los filtros privados;
@@ -201,6 +201,16 @@ Código listo el 2026-12-05, con el conductor ([conducir una etapa](../../guides
 | Detectores | `conformidad`, de 80 commits del back y 62 del front: cuatro columnas de `FormRecordCatalogFields` que la spec no nombraba, y ahora nombra la [parte de datos y contrato](15-parte-datos-y-contrato.md) (b4ffd79a); `realinear-docs` y `estado-docs`, con lo propio en 0 con el cierre |
 | Revisión | 11 revisores y los tests enteros, 29 hallazgos (5 repetidos juntados): en el back, 8 arreglados y 8 descartados de 20, en 6 commits; en el front, 6 arreglados y 3 descartados de 9, en 6 commits |
 | Última revisión | 1 arreglado y 1 al [backlog](../../backlog.md#para-después-de-la-etapa-15-respuestas): buscar por nombre en «Cargó» y «Empresa» arma un arreglo con todos los ids distintos de las respuestas |
+
+La verificación, del 2026-12-05 al 2026-12-06, sobre una copia del corte (`3df0f1c4` y `f0727a07`), con dos arreglos de la E14 posteriores al corte (`3469b628` del back y `38484a0f` del front):
+
+| Paso | Resultado |
+| --- | --- |
+| Build y contrato | verde: la copia compila sin advertencias y `contracts:check` pasa con 257 ejemplos |
+| E2E real | 51 de 51. Los 13 casos de operador (5a, A3, 5b, 5d y E9-1 a E9-9) quedaban tapados por el aviso «Antes de tu primera consulta» y ahora lo aceptan (`2d5ac3c6` del front); Acciones del asistente pasa con `bcbadf91`, que había quedado fuera del corte; Respuestas E15, con los arreglos de sus pasos del recorrido |
+| Galería | 136 pantallas al lado de su tablero, con sus diferencias arregladas en el front: el canal «WhatsApp» (`e9f084e0`), el número y la fecha a la derecha (`f31fc930`), «Abrir conversación» que baja de renglón a 320 (`8e5afa9f`), el segmentado «Día \| Semana \| Mes», que `2433b6fd` había pasado a una lista sin enmienda, y la cantidad y el porcentaje en un renglón (`ae24a995`), y los casos de la galería (`8de6d927`) |
+| Recorrido a 1440 | 5 de 5, después de arreglar sus pasos en el front: esperar la sesión antes de pedir `/api/me` y leer la opcional vacía como su control vacío (`29288803`); volver a la planilla y «Limpiar todo» sin esperar una búsqueda que la caché no hace (`9a150806` y `a9afdd8f`); y leer el `.xlsx` con el prefijo `x:` que escribe ClosedXML (`f5a180b6`) |
+| Recorrido a 390 | 5 de 5 |
 
 ### Lo que deja
 
