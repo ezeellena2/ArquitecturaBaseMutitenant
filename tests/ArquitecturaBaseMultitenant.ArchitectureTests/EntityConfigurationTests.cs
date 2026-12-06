@@ -1,7 +1,6 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Common;
-using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.ReferenceData;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -50,15 +49,20 @@ public sealed class EntityConfigurationTests
             typeof(Member),
         };
         // E16: el dominio de los datos de las personas (B1) entra antes que sus tablas (B2). Quien las mapea borra esta lista; si
-        // una ya está mapeada, este test lo pide, así la excepción no queda viva.
-        var pendingTables = new[] { typeof(FormPersonDataDefinition), typeof(FormPersonDataValues) };
-        Assert.Empty(pendingTables.Intersect(mapped).Select(type => $"Mapped entity still pending, remove it from the list: {type.FullName}"));
+        // una ya está mapeada, este test lo pide, así la excepción no queda viva. Van por nombre para no usar el módulo desde acá.
+        string[] pendingTables =
+        [
+            "ArquitecturaBaseMultitenant.Domain.Forms.FormPersonDataDefinition",
+            "ArquitecturaBaseMultitenant.Domain.Forms.FormPersonDataValues",
+        ];
+        Assert.Empty(mapped.Where(type => pendingTables.Contains(type.FullName))
+            .Select(type => $"Mapped entity still pending, remove it from the list: {type.FullName}"));
         var domainEntities = typeof(Entity).Assembly.GetTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false }
                 && (type.IsSubclassOf(typeof(Entity))
                     || type.Namespace == typeof(Currency).Namespace))
             .Where(type => HarnessStage.ClosedStages.Contains(3) || !deferred.Contains(type))
-            .Except(pendingTables);
+            .Where(type => !pendingTables.Contains(type.FullName));
         var expected = domainEntities.Concat(
         [
             typeof(DataProtectionKey),
