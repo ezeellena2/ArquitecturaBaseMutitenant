@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.OpenApi;
 using FormsPermissions = ArquitecturaBaseMultitenant.Domain.Authorization.Permissions.Forms;
 using UsersPermissions = ArquitecturaBaseMultitenant.Domain.Authorization.Permissions.Users;
@@ -11,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
 
 /// <summary>
 /// Los datos de las personas (E16): definirlos, la tabla de valores, la pestaña «Datos» de la ficha de una persona y las listas
-/// para elegir. Contrato publicado en la K1: cada ruta responde 501 hasta que su tarea la conecte con su servicio.
+/// para elegir. Publicado en la K1 y conectado en la B12.
 /// </summary>
 internal sealed partial class FormsContractContributor
 {
@@ -59,7 +58,6 @@ internal sealed partial class FormsContractContributor
                 var idempotent = path == PersonDataPrefix && method == HttpMethod.Post;
                 HttpContractDocumentation.Describe(document, path, method,
                     "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. "
-                    + "Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. "
                     + PersonDataDescription(path, method),
                     PersonDataErrors(path, method), idempotent: idempotent, authenticated: true);
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
@@ -90,7 +88,6 @@ internal sealed partial class FormsContractContributor
             HttpContractDocumentation.CoreError(403, "Legal.AcceptanceRequired"),
             HttpContractDocumentation.CoreError(404, "Http.NotFound"),
             HttpContractDocumentation.CoreError(500, "General.Unexpected"),
-            HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode),
         };
         void Add(int status, string code, string? field = null) => errors.Add(FormTextError(status, code, field));
 

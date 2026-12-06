@@ -569,6 +569,7 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
             full.Id);
 
         await RecordFormRecordExamplesAsync(host.Services, clock, tenantId, ownerId, suppliersId, supplierItems[0], supplierItems[1], plazo);
+        await RecordPersonDataExamplesAsync(tenantId, ownerId, memberId);
 
         _recorder.Publish();
     }

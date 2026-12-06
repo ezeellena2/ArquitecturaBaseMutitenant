@@ -34,6 +34,11 @@
   <data name="AuditSummary.Company.TimeZoneId" xml:space="preserve"><value>Cambió la zona de {0}</value></data>
   <data name="AuditSummary.TenantSettings.DefaultCulture" xml:space="preserve"><value>Cambió el idioma y la región predeterminados</value></data>
   <data name="AuditSummary.Tenant.Approved" xml:space="preserve"><value>La plataforma aprobó la organización</value></data>
+  <data name="AuditSummary.FormPersonDataDefinition.Created" xml:space="preserve"><value>Creó un dato de las personas</value></data>
+  <data name="AuditSummary.FormPersonDataDefinition.Updated" xml:space="preserve"><value>Cambió un dato de las personas</value></data>
+  <data name="AuditSummary.FormPersonDataValues.Created" xml:space="preserve"><value>Cargó los datos de una persona</value></data>
+  <data name="AuditSummary.FormPersonDataValues.Updated" xml:space="preserve"><value>Cambió los datos de una persona</value></data>
+  <data name="AuditSummary.FormPersonDataValues.Deleted" xml:space="preserve"><value>Borró los datos de una persona</value></data>
   <data name="Location.Organization" xml:space="preserve"><value>Toda la organización</value></data>
   <data name="Entity.Member" xml:space="preserve"><value>un usuario</value></data>
   <data name="Entity.Invitation" xml:space="preserve"><value>una invitación</value></data>

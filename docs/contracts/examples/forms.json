@@ -5765,6 +5765,730 @@
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.RecordExport.TooMany"
       }
+    },
+    {
+      "name": "Datos de las personas sin ninguno",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 0,
+        "totalPages": 0,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Datos de las personas con un tamaño de página que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Catálogos para la fuente de un dato",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/catalogs",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000040",
+            "name": "Zonas",
+            "optionsCount": 2
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000041",
+            "name": "Zonas de venta",
+            "optionsCount": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Catálogos para la fuente con un tamaño de página que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/catalogs",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear un dato de catálogo",
+      "method": "POST",
+      "path": "/api/organization/forms/person-data",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000042",
+        "key": "zona",
+        "name": "Zona",
+        "type": "Catalog",
+        "catalogId": "00000000-0000-4000-8000-000000000041",
+        "catalogName": "Zonas de venta",
+        "isActive": true,
+        "usedBy": [],
+        "usedByCount": 0,
+        "valueCount": 0,
+        "version": 16
+      }
+    },
+    {
+      "name": "Crear un dato de texto",
+      "method": "POST",
+      "path": "/api/organization/forms/person-data",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000043",
+        "key": "legajo",
+        "name": "Número de legajo",
+        "type": "Text",
+        "catalogId": null,
+        "catalogName": null,
+        "isActive": true,
+        "usedBy": [],
+        "usedByCount": 0,
+        "valueCount": 0,
+        "version": 17
+      }
+    },
+    {
+      "name": "Crear un dato sin nombre",
+      "method": "POST",
+      "path": "/api/organization/forms/person-data",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear un dato con un nombre repetido",
+      "method": "POST",
+      "path": "/api/organization/forms/person-data",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Ya hay un dato con ese nombre.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.NameDuplicate",
+        "errors": {
+          "name": [
+            "Ya hay un dato con ese nombre."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear un dato con una clave fuera de formato",
+      "method": "POST",
+      "path": "/api/organization/forms/person-data",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Usá minúsculas, números o «_», empezando con una letra, hasta 40.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.KeyInvalid",
+        "errors": {
+          "key": [
+            "Usá minúsculas, números o «_», empezando con una letra, hasta 40."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear un dato con una clave repetida",
+      "method": "POST",
+      "path": "/api/organization/forms/person-data",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Otro dato ya usa esa clave.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.KeyDuplicate",
+        "errors": {
+          "key": [
+            "Otro dato ya usa esa clave."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Crear un dato con un catálogo que no sirve",
+      "method": "POST",
+      "path": "/api/organization/forms/person-data",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí un catálogo activo escrito a mano.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.SourceInvalid",
+        "errors": {
+          "catalogId": [
+            "Elegí un catálogo activo escrito a mano."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar un dato",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 200,
+      "body": {
+        "version": 18
+      }
+    },
+    {
+      "name": "Guardar un dato sin su versión",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar un dato con una versión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Guardar un dato que no está",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese dato.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.NotFound"
+      }
+    },
+    {
+      "name": "Guardar un dato con un nombre repetido",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Ya hay un dato con ese nombre.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.NameDuplicate",
+        "errors": {
+          "name": [
+            "Ya hay un dato con ese nombre."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar un dato con un catálogo que no sirve",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Elegí un catálogo activo escrito a mano.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.SourceInvalid",
+        "errors": {
+          "catalogId": [
+            "Elegí un catálogo activo escrito a mano."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Datos de las personas",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "key": "zona",
+            "name": "Zona",
+            "type": "Catalog",
+            "catalogId": "00000000-0000-4000-8000-000000000041",
+            "catalogName": "Zonas de venta",
+            "isActive": true,
+            "usedBy": [],
+            "usedByCount": 0,
+            "valueCount": 0,
+            "version": 16
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000043",
+            "key": "legajo",
+            "name": "Legajo",
+            "type": "Text",
+            "catalogId": null,
+            "catalogName": null,
+            "isActive": true,
+            "usedBy": [],
+            "usedByCount": 0,
+            "valueCount": 0,
+            "version": 18
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Datos para un filtro",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/options",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Zona",
+            "catalogId": "00000000-0000-4000-8000-000000000041"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 1,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Datos para un filtro con un tamaño de página que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Opciones de un dato",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/{id}/options",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000044",
+            "text": "Norte"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000045",
+            "text": "Sur"
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Opciones de un dato con un tamaño de página que no existe",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/{id}/options",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "pageSize": [
+            "Elegí 10, 20, 50 o 100 resultados por página."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Opciones de un dato de texto",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/{id}/options",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos ese dato.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.NotFound"
+      }
+    },
+    {
+      "name": "Datos de una persona sin valores",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/members/{memberId}",
+      "status": 200,
+      "body": {
+        "definitions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Zona",
+            "type": "Catalog"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000043",
+            "name": "Legajo",
+            "type": "Text"
+          }
+        ],
+        "values": {},
+        "version": null
+      }
+    },
+    {
+      "name": "Datos de una persona que no está",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/members/{memberId}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esa persona no es de la organización.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.MemberNotFound"
+      }
+    },
+    {
+      "name": "Guardar los datos de una persona",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/members/{memberId}",
+      "status": 200,
+      "body": {
+        "version": 19
+      }
+    },
+    {
+      "name": "Guardar los datos de una persona sin el cambio",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/members/{memberId}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "values": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar una opción que no es de su fuente",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/members/{memberId}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Este valor no es válido.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.ValueInvalid",
+        "errors": {
+          "values.00000000-0000-4000-8000-000000000042": [
+            "Este valor no es válido."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Guardar los datos de una persona con una versión vieja",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/members/{memberId}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Guardar los datos de una persona que no está",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/members/{memberId}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "Esa persona no es de la organización.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.MemberNotFound"
+      }
+    },
+    {
+      "name": "Datos de una persona",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/members/{memberId}",
+      "status": 200,
+      "body": {
+        "definitions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000042",
+            "name": "Zona",
+            "type": "Catalog"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000043",
+            "name": "Legajo",
+            "type": "Text"
+          }
+        ],
+        "values": {
+          "00000000-0000-4000-8000-000000000042": {
+            "value": "00000000-0000-4000-8000-000000000044",
+            "label": "Norte",
+            "inactive": false
+          },
+          "00000000-0000-4000-8000-000000000043": {
+            "value": "A-1024",
+            "label": "A-1024",
+            "inactive": false
+          }
+        },
+        "version": 19
+      }
+    },
+    {
+      "name": "Tabla de los datos de las personas",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/values",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "memberId": "00000000-0000-4000-8000-000000000004",
+            "name": "Ana Gómez",
+            "roles": [],
+            "status": "Active",
+            "values": {
+              "00000000-0000-4000-8000-000000000042": {
+                "value": "00000000-0000-4000-8000-000000000044",
+                "label": "Norte",
+                "inactive": false
+              },
+              "00000000-0000-4000-8000-000000000043": {
+                "value": "A-1024",
+                "label": "A-1024",
+                "inactive": false
+              }
+            },
+            "version": 19
+          },
+          {
+            "memberId": "00000000-0000-4000-8000-000000000046",
+            "name": "Laura Ríos",
+            "roles": [
+              "TenantAdmin"
+            ],
+            "status": "Active",
+            "values": {},
+            "version": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 2,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Tabla ordenada por un dato que no está",
+      "method": "GET",
+      "path": "/api/organization/forms/person-data/values",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "sortAttributeId": [
+            "No se puede ordenar por ese campo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cambiar el tipo de un dato con valores sin confirmarlo",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Confirmá que se borran los valores.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.ValueRemovalNotConfirmed",
+        "errors": {
+          "type": [
+            "Confirmá que se borran los valores."
+          ]
+        },
+        "count": 1
+      }
+    },
+    {
+      "name": "Cambiar el tipo de un dato en uso",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Se usa en un formulario: no se puede cambiar su tipo o catálogo ni darlo de baja.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.InUse",
+        "forms": [
+          {
+            "formId": "00000000-0000-4000-8000-000000000047",
+            "formName": "Visitas por zona",
+            "fieldId": "00000000-0000-4000-8000-000000000048",
+            "questionLabel": "Nombre",
+            "version": "Draft"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Crear un dato con 20 activos",
+      "method": "POST",
+      "path": "/api/organization/forms/person-data",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Llegó a 20 datos, el máximo de una organización.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.TooMany"
+      }
+    },
+    {
+      "name": "Reactivar un dato con 20 activos",
+      "method": "PUT",
+      "path": "/api/organization/forms/person-data/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Llegó a 20 datos, el máximo de una organización.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.PersonData.TooMany"
+      }
     }
   ]
 }

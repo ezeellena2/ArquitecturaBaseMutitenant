@@ -84,6 +84,17 @@ internal sealed class FormPersonDataService(IFormPersonDataReader reader, FormPe
         });
     }
 
+    public Task<Result<PagedResult<FormPersonDataOptionRow>>> ListOptionsAsync(ListFormPersonDataLookupsRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<PagedResult<FormPersonDataOptionRow>>(logger, clock, "ListFormPersonDataOptions", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            return await reader.ListOptionsAsync(request, cancellationToken);
+        });
+    }
+
     public Task<Result<PagedResult<FormPersonDataValuesRow>>> ListValuesAsync(ListFormPersonDataValuesRequest request,
         CancellationToken cancellationToken)
     {

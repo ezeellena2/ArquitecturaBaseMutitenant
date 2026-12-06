@@ -17,6 +17,10 @@ public interface IFormPersonDataService
     Task<Result<PagedResult<FormPersonDataCatalogRow>>> ListCatalogsAsync(ListFormPersonDataLookupsRequest request,
         CancellationToken cancellationToken);
 
+    /// <summary>Los datos activos de tipo catálogo, para el «Dato de la persona» de un filtro según quien lo recibe (B12).</summary>
+    Task<Result<PagedResult<FormPersonDataOptionRow>>> ListOptionsAsync(ListFormPersonDataLookupsRequest request,
+        CancellationToken cancellationToken);
+
     /// <summary>La tabla de valores de las personas (B4), ordenada por la persona o por un dato activo.</summary>
     Task<Result<PagedResult<FormPersonDataValuesRow>>> ListValuesAsync(ListFormPersonDataValuesRequest request,
         CancellationToken cancellationToken);

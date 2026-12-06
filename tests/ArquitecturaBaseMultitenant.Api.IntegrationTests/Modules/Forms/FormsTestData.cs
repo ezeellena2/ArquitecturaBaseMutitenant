@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
@@ -7,7 +8,9 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -233,5 +236,53 @@ internal static class FormsTestData
         command.Parameters.AddWithValue("key", key);
         await command.ExecuteNonQueryAsync(Ct);
         return (connection, transaction);
+    }
+
+    /// <summary>
+    /// Corre el servicio de los datos de las personas (E16) como esa cuenta, con la organización en el alcance: un dato o los valores
+    /// de una persona para las pruebas que solo los necesitan sembrados.
+    /// </summary>
+    internal static async Task<T> PersonDataAsync<T>(ApiFactory factory, Guid tenantId, Guid userId,
+        Func<IFormPersonDataService, Task<Result<T>>> run)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var accessor = services.GetRequiredService<IHttpContextAccessor>();
+        accessor.HttpContext = new DefaultHttpContext
+        {
+            RequestServices = services,
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", userId.ToString("D"))], "test")),
+        };
+        try
+        {
+            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId, TenantKind.Business);
+            var result = await run(services.GetRequiredService<IFormPersonDataService>());
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+            return result.Value;
+        }
+        finally
+        {
+            accessor.HttpContext = null;
+        }
+    }
+
+    /// <summary>
+    /// Pone en la primera pregunta del borrador de un formulario el filtro según quien lo recibe de ese dato (E16), como lo deja la B7
+    /// en el jsonb: así un dato queda en uso sin armar el catálogo con su campo «Filtro».
+    /// </summary>
+    internal static async Task UseInDraftAsync(ApiFactory factory, Guid tenantId, Guid formId, Guid personDataId)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT set_config('app.tenant_id', @tenant, false);
+            UPDATE tenant."FormDefinitions" SET "Draft" = jsonb_set("Draft", '{questions,0,recipientFilters}', @filters::jsonb)
+            WHERE "Id" = @form
+            """, connection);
+        command.Parameters.AddWithValue("tenant", tenantId.ToString());
+        command.Parameters.AddWithValue("form", formId);
+        command.Parameters.AddWithValue("filters",
+            $$"""[{"fieldId": "{{Guid.NewGuid():D}}", "mode": "recipient", "personDataId": "{{personDataId:D}}"}]""");
+        Assert.True(await command.ExecuteNonQueryAsync(Ct) > 0, "No se encontró el borrador que filtra.");
     }
 }

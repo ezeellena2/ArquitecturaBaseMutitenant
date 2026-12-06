@@ -34858,7 +34858,7 @@
         "tags": [
           "Forms Person Data"
         ],
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Listado paginado (10 por defecto; 20, 50 o 100) con search (nombre o clave), status (All, Active o Inactive) y sort por name, key, type, catalogName o status, con - delante el otro sentido; sin sort, en su posición (264). usedBy trae hasta 5 nombres de formularios (null sin forms.read) y usedByCount, cuántos son; valueCount, cuántas personas tienen el dato.",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Listado paginado (10 por defecto; 20, 50 o 100) con search (nombre o clave), status (All, Active o Inactive) y sort por name, key, type, catalogName o status, con - delante el otro sentido; sin sort, en su posición (264). usedBy trae hasta 5 nombres de formularios (null sin forms.read) y usedByCount, cuántos son; valueCount, cuántas personas tienen el dato.",
         "parameters": [
           {
             "name": "Page",
@@ -35095,38 +35095,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -35212,13 +35180,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -35243,7 +35204,7 @@
         "tags": [
           "Forms Person Data"
         ],
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Alta con Location y la fila del dato: {name, key, type, catalogId?}. La clave cumple ^[a-z][a-z0-9_]{0,39}$, nace del nombre en la pantalla, queda fija y no se repite en la organización, tampoco con uno dado de baja. Hasta 20 datos activos (TooMany).",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Alta con Location y la fila del dato: {name, key, type, catalogId?}. La clave cumple ^[a-z][a-z0-9_]{0,39}$, nace del nombre en la pantalla, queda fija y no se repite en la organización, tampoco con uno dado de baja. Hasta 20 datos activos (TooMany).",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -35691,38 +35652,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -35808,13 +35737,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -35898,7 +35820,7 @@
         "tags": [
           "Forms Person Data"
         ],
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Guarda el dato con su versión: {name, type, catalogId?, isActive, version, confirmValueRemoval?}; la clave no viaja. En uso por el borrador o la versión activa de un formulario, el tipo, el catálogo y la baja dan InUse (forms con hasta 3 preguntas, null sin forms.read). Cambiar el tipo o el catálogo de un dato con valores pide confirmValueRemoval (ValueRemovalNotConfirmed con count). Reactivar respeta el tope de 20. Devuelve {version}.",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Guarda el dato con su versión: {name, type, catalogId?, isActive, version, confirmValueRemoval?}; la clave no viaja. En uso por el borrador o la versión activa de un formulario, el tipo, el catálogo y la baja dan InUse (forms con hasta 3 preguntas, null sin forms.read). Cambiar el tipo o el catálogo de un dato con valores pide confirmValueRemoval (ValueRemovalNotConfirmed con count). Reactivar respeta el tope de 20. Devuelve {version}.",
         "parameters": [
           {
             "name": "id",
@@ -36313,38 +36235,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -36430,13 +36320,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -36513,7 +36396,7 @@
           "Forms Person Data"
         ],
         "summary": "Los catálogos a mano activos que pueden ser la fuente de un dato, con sus opciones activas (precisión 2).",
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Los catálogos a mano activos que pueden ser la fuente de un dato, paginados, con search y optionsCount (precisión 2).",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Los catálogos a mano activos que pueden ser la fuente de un dato, paginados, con search y optionsCount (precisión 2).",
         "parameters": [
           {
             "name": "Page",
@@ -36736,38 +36619,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -36853,13 +36704,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -36887,7 +36731,7 @@
           "Forms Person Data"
         ],
         "summary": "La tabla de valores: pide los dos permisos, porque muestra a las personas de la organización.",
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. La tabla de las personas, paginada, sin correos ni miembros quitados: search por el nombre, status (el de la persona, como en Usuarios) y sort por name o attribute (con - delante el otro sentido); con attribute, sortAttributeId es el dato que ordena (un texto por su valor y uno de catálogo por el texto de su opción, con lo vacío al final en los dos sentidos, 264). Un sortAttributeId que no es un dato activo, o attribute sin él, da 400 en sortAttributeId. values va por la identidad de cada dato, con {value, label, inactive}; version es null si la persona todavía no tiene valores. Pide formpersondata.manage y users.read.",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. La tabla de las personas, paginada, sin correos ni miembros quitados: search por el nombre, status (el de la persona, como en Usuarios) y sort por name o attribute (con - delante el otro sentido); con attribute, sortAttributeId es el dato que ordena (un texto por su valor y uno de catálogo por el texto de su opción, con lo vacío al final en los dos sentidos, 264). Un sortAttributeId que no es un dato activo, o attribute sin él, da 400 en sortAttributeId. values va por la identidad de cada dato, con {value, label, inactive}; version es null si la persona todavía no tiene valores. Pide formpersondata.manage y users.read.",
         "parameters": [
           {
             "name": "Page",
@@ -37132,38 +36976,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -37249,13 +37061,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -37284,7 +37089,7 @@
           "Forms Person Data"
         ],
         "summary": "Los datos activos de tipo catálogo, para el «Dato de la persona» de un filtro según quien lo recibe.",
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Los datos activos de tipo catálogo, paginados y con search, para el «Dato de la persona» de un filtro según quien lo recibe.",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Los datos activos de tipo catálogo, paginados y con search, para el «Dato de la persona» de un filtro según quien lo recibe.",
         "parameters": [
           {
             "name": "Page",
@@ -37507,38 +37312,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -37624,13 +37397,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -37658,7 +37424,7 @@
           "Forms Person Data"
         ],
         "summary": "Las opciones activas de la fuente de un dato, para cargarlo en la ficha; no concede `formcatalogs.read`.",
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Las opciones activas de la fuente de un dato, paginadas y con search, para cargarlo en la ficha de una persona. No concede formcatalogs.read.",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Las opciones activas de la fuente de un dato, paginadas y con search, para cargarlo en la ficha de una persona. No concede formcatalogs.read.",
         "parameters": [
           {
             "name": "id",
@@ -37910,38 +37676,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -38027,13 +37761,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 400,
             "code": "Validation.Failed",
             "field": null,
@@ -38067,7 +37794,7 @@
         "tags": [
           "Forms Person Data"
         ],
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. La pestaña «Datos» de una persona: los datos activos de la organización (definitions), sus valores por la identidad del dato ({value, label, inactive}) y la versión de su fila, null si todavía no tiene.",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. La pestaña «Datos» de una persona: los datos activos de la organización (definitions), sus valores por la identidad del dato ({value, label, inactive}) y la versión de su fila, null si todavía no tiene.",
         "parameters": [
           {
             "name": "memberId",
@@ -38258,38 +37985,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -38375,13 +38070,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 404,
             "code": "Forms.PersonData.MemberNotFound",
             "field": null,
@@ -38406,7 +38094,7 @@
         "tags": [
           "Forms Person Data"
         ],
-        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Guarda los valores de una persona por delta, con su versión (null si todavía no tiene fila): ausente conserva y null limpia; un texto hasta 300 y uno de catálogo con la identidad de una opción activa de su fuente (ValueInvalid en values.{id}). Sin cambios no escribe. Devuelve {version}.",
+        "description": "Datos de las personas de la organización (E16). La organización sale del token; un dato o una persona ajenos, o con forms apagada, responden 404. Guarda los valores de una persona por delta, con su versión (null si todavía no tiene fila): ausente conserva y null limpia; un texto hasta 300 y uno de catálogo con la identidad de una opción activa de su fuente (ValueInvalid en values.{id}). Sin cambios no escribe. Devuelve {version}.",
         "parameters": [
           {
             "name": "memberId",
@@ -38721,38 +38409,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -38836,13 +38492,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,

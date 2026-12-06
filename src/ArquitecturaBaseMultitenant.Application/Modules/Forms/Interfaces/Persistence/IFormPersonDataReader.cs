@@ -32,6 +32,12 @@ public interface IFormPersonDataReader
     /// <summary>Los catálogos a mano activos de la organización, por nombre y con sus opciones activas (precisión 2).</summary>
     Task<PagedResult<FormPersonDataCatalogRow>> ListCatalogsAsync(ListFormPersonDataLookupsRequest request, CancellationToken ct);
 
+    /// <summary>
+    /// Los datos activos de tipo catálogo, en su posición y con búsqueda por el nombre, con su fuente: el «Dato de la persona» de
+    /// un filtro según quien lo recibe (B12).
+    /// </summary>
+    Task<PagedResult<FormPersonDataOptionRow>> ListOptionsAsync(ListFormPersonDataLookupsRequest request, CancellationToken ct);
+
     /// <summary>Los datos activos de la organización, en su posición: las columnas de la tabla de valores y la pestaña «Datos».</summary>
     Task<IReadOnlyList<FormPersonDataActiveRow>> ListActiveAsync(CancellationToken ct);
 

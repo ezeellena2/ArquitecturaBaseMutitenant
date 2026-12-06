@@ -28,7 +28,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// personas que se fueron.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormPersonDataTests(ApiFactory factory)
+public sealed partial class FormPersonDataTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

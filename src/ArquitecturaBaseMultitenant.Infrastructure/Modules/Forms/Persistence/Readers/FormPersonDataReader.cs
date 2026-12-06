@@ -104,6 +104,18 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
             .ToPagedResultAsync(request, ct);
     }
 
+    public Task<PagedResult<FormPersonDataOptionRow>> ListOptionsAsync(ListFormPersonDataLookupsRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Set<FormPersonDataDefinition>().AsNoTracking()
+            .Where(data => data.TenantId == tenantId && data.IsActive && data.Type == FormPersonDataType.Catalog)
+            .ApplySearch(request.Search, data => data.Name)
+            .OrderBy(data => data.Position).ThenBy(data => data.Id)
+            .Select(data => new FormPersonDataOptionRow(data.Id, data.Name, data.CatalogId))
+            .ToPagedResultAsync(request, ct);
+    }
+
     public async Task<IReadOnlyList<FormPersonDataActiveRow>> ListActiveAsync(CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;

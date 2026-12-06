@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 
@@ -6,7 +8,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 /// La parte de Formularios en la matriz (E12): el catálogo de otra organización responde 404 en cada ruta con id, igual que uno
 /// inventado, sin datos ni efectos; la revisión y aplicar una importación también, con el archivo que mandaría el front. Las
 /// respuestas (E15, B11): el formulario de otra organización responde 404 en cada ruta, con el cuerpo que mandaría el front, y su
-/// respuesta también, aun bajo un formulario propio, igual que una inventada.
+/// respuesta también, aun bajo un formulario propio, igual que una inventada. Los datos de las personas (E16, B12): el dato y la
+/// persona de otra organización responden 404 en cada ruta con id, sin tocar sus valores.
 /// </summary>
 public sealed partial class RouteIsolationMatrixTests
 {
@@ -14,8 +17,6 @@ public sealed partial class RouteIsolationMatrixTests
     private const string DefinitionsRoot = "/api/organization/forms";
     private const string FormsPending = "Las rutas de formularios y used-by responden 501 hasta B3, B4, B5 y B7: todavía no hay datos de nadie";
     private const string PersonDataRoot = "/api/organization/forms/person-data";
-    private const string PersonDataPending =
-        "Los datos de las personas (E16) responden 501 hasta B3, B4 y B12: todavía no hay datos de nadie";
     private static readonly DateTime FormsRecordsStartUtc = new(2026, 11, 2, 13, 0, 0, DateTimeKind.Utc);
 
     static partial void AddFormsCases(Dictionary<string, RouteCase> cases)
@@ -68,14 +69,15 @@ public sealed partial class RouteIsolationMatrixTests
         })
             cases[pending] = Shared(FormsPending);
 
-        foreach (var pending in new[]
-        {
-            $"PUT {PersonDataRoot}/{{id:guid}}",
-            $"GET {PersonDataRoot}/{{id:guid}}/options",
-            $"GET {PersonDataRoot}/members/{{memberid:guid}}",
-            $"PUT {PersonDataRoot}/members/{{memberid:guid}}",
-        })
-            cases[pending] = Shared(PersonDataPending);
+        // Los datos de las personas (E16): el dato ajeno y la persona ajena, con el cuerpo que mandaría el front.
+        static string ForeignData(World w) => $"{PersonDataRoot}/{w.B("forms.person-data")}";
+        static string ForeignMember(World w) => $"{PersonDataRoot}/members/{w.B("member")}";
+        cases[$"PUT {PersonDataRoot}/{{id:guid}}"] = Foreign(w => As(ForeignData(w),
+            new { name = "Matriz", type = "Catalog", catalogId = w.A("forms.catalog"), isActive = true, version = 1 }));
+        cases[$"GET {PersonDataRoot}/{{id:guid}}/options"] = Foreign(w => As(ForeignData(w) + "/options"));
+        cases[$"GET {PersonDataRoot}/members/{{memberid:guid}}"] = Foreign(w => As(ForeignMember(w)));
+        cases[$"PUT {PersonDataRoot}/members/{{memberid:guid}}"] = Foreign(w => As(ForeignMember(w),
+            new { values = new Dictionary<Guid, string?> { [w.A("forms.person-data")] = null }, version = (uint?)null }));
     }
 
     static partial void AddFormsSeed(List<Func<World, Task>> seeds) => seeds.Add(SeedFormsAsync);
@@ -103,6 +105,29 @@ public sealed partial class RouteIsolationMatrixTests
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/{own.RecordIds[0]}"),
         ]);
         world.SeededTables.AddRange(["tenant.FormDefinitions", "tenant.FormVersions", "tenant.FormRecords", "tenant.FormRecordValues"]);
+
+        // Un dato de catálogo en cada lado, y en B, los valores de su persona con la marca.
+        world.Own["forms.person-data"] = await PersonDataAsync(world, world.OrganizationA, world.OwnerA.UserId, world.A("forms.catalog"),
+            world.A("member"), "Propio");
+        world.Foreign["forms.person-data"] = await PersonDataAsync(world, world.OrganizationB, world.OwnerB.UserId,
+            world.Foreign["forms.catalog"], world.Foreign["member"], world.OrganizationMark);
+        world.OpenDoors.AddRange([
+            (Caller.Business, $"{PersonDataRoot}/{world.A("forms.person-data")}/options"),
+            (Caller.Business, $"{PersonDataRoot}/members/{world.A("member")}"),
+        ]);
+        world.SeededTables.AddRange(["tenant.FormPersonDataDefinitions", "tenant.FormPersonDataValues"]);
+    }
+
+    /// <summary>El dato «Zona» de la fuente del catálogo, y un dato de texto que la persona tiene con <paramref name="text"/>.</summary>
+    private static async Task<Guid> PersonDataAsync(World world, Guid tenantId, Guid userId, Guid catalogId, Guid memberId, string text)
+    {
+        var zone = await FormsTestData.PersonDataAsync(world.Factory, tenantId, userId, service => service.CreateAsync(
+            new CreateFormPersonDataRequest("Zona", null, FormPersonDataType.Catalog, catalogId), Ct));
+        var file = await FormsTestData.PersonDataAsync(world.Factory, tenantId, userId, service => service.CreateAsync(
+            new CreateFormPersonDataRequest("Legajo", null, FormPersonDataType.Text, null), Ct));
+        await FormsTestData.PersonDataAsync(world.Factory, tenantId, userId, service => service.UpdateMemberAsync(
+            new UpdateMemberPersonDataRequest(memberId, new Dictionary<Guid, string?> { [file.Id] = text }, null), Ct));
+        return zone.Id;
     }
 
     /// <summary>Lo pegado, como lo manda el front: un CSV con sus encabezados, la versión y, al aplicar, el SHA-256 de la revisión.</summary>
