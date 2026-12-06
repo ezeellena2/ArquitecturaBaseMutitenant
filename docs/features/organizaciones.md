@@ -1,6 +1,6 @@
 # Organizaciones y administración B2B
 
-**Revisado:** 2026-12-05
+**Revisado:** 2026-12-06
 
 Esta ficha describe el acceso empresarial de la plantilla multitenant. Una identidad es global; cada organización tiene su propio espacio Business y puede tener empresas y miembros. El acceso privado se determina por `tenant_id`, nunca por el host. Las reglas de aislamiento están en [multitenancy.md](../architecture/multitenancy.md); la autorización se apoya en [roles.md](roles.md).
 
@@ -29,6 +29,8 @@ La emisión y el encolado se delegan al `InvitationIssuer` compartido con la pla
 **Lo que propone el asistente** ([ADR 0068](../decisions/0068-acciones-del-asistente.md)): Usuarios declara tres acciones en `OrganizationUserActionSource`, cada una con su pantalla de siempre: `users.invite@1`, en «Invitar usuario» sobre el Inicio; `users.edit@1`, en la ficha con «Lo que cambia»; y `users.remove@1`, en la confirmación de quitar de la ficha. La fuente resuelve la persona, la empresa y los roles por texto con la `Policy` de la 0061, en el alcance de solo lectura, y nunca guarda: guarda la persona, por las rutas de arriba. La empresa y los roles se resuelven, se listan y se nombran solo con lo que piden sus listas en el diálogo de siempre (`companies.read` y `roles.read`), que `users.invite` y `users.manage` no traen; qué roles da, quita o vuelve a dar un cambio lo decide `OrganizationUserRoleChangePolicy`, la misma regla que «Guardar cambios». El destino es el `memberId`, con su nombre y, si tiene nombre, su correo verificado (`detail`, el renglón «Correo» de la tarjeta de quitar). La forma de cada acción está en [Asistente](asistente.md).
 
 Reenviar o revocar desde Usuarios una invitación que no existe, o de otra organización, responde 404 `Invitations.Invitation.NotFound`, como desde la empresa; `Invitations.Invitation.Invalid` queda para una propia que no está pendiente (E9).
+
+**El fin de una membresía** (E16, precisión 9): sacar a alguien de la organización, revocar la última invitación de quien no entró (con cuenta o sin ella) y la baja de una cuenta avisan a los módulos con el puerto neutral `IMembershipEndParticipant`, en la UoW y el alcance de quien termina la membresía; Formularios borra ahí los datos de esa persona ([formularios](formularios.md#datos-de-las-personas-y-filtros-por-destinatario-e16)). Lo avisan `OrganizationUserAccessRemover` y `MembershipDeletionParticipant`. La baja de una cuenta revoca las invitaciones pendientes a sus correos y teléfonos verificados; la de alguien invitado antes de tener cuenta, que nunca se ató a ella, termina como al revocarla desde Usuarios: sin otra pendiente, ese invitado se quita y se avisa el fin. La ficha de una persona suma las pestañas que aporta un módulo (`userDetailTabs`), como «Datos».
 
 ## Empresas y membresías
 
