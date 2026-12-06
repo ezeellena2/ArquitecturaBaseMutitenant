@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
@@ -7,6 +8,9 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBro
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
@@ -26,11 +30,11 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 /// <summary>
-/// ADR 0068 §5 (B2): las herramientas y las fuentes corren en un alcance de DI propio, con el actor del worker o el acceso de
-/// la petición, en una transacción READ ONLY que se descarta.
+/// ADR 0068 §5 y 0074: las capacidades, las herramientas y las fuentes corren en un alcance de DI propio, con el actor del worker o el acceso de
+/// la petición, en una transacción READ ONLY, con statement_timeout local, que se descarta.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class AssistantReadOnlyScopeTests(ApiFactory factory)
+public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -48,7 +52,7 @@ public sealed class AssistantReadOnlyScopeTests(ApiFactory factory)
         {
             var services = scope.ServiceProvider;
             services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
-            var readOnly = services.GetRequiredService<IAssistantReadOnlyScope>();
+            var readOnly = services.GetRequiredService<ICapabilityReadOnlyScope>();
             Task<bool> Run() => readOnly.RunAsync<IServiceProvider, bool>((inner, ct) =>
                 ActivatorUtilities.CreateInstance<WritingSource>(inner).WriteAsync(name, save, ct), Ct);
             switch (save)
@@ -76,6 +80,33 @@ public sealed class AssistantReadOnlyScopeTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_statement_past_the_timeout_ends_the_capability_with_Reports_Query_Timeout_and_the_limit_dies_with_it()
+    {
+        using var client = AssistantTestData.Client(factory);
+        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Read-only timeout", Ct);
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        var readOnly = services.GetRequiredService<ICapabilityReadOnlyScope>();
+        Assert.Equal("5s", await readOnly.RunAsync<ApplicationDbContext, string>((db, ct) => SettingAsync(db, "statement_timeout", ct), Ct));
+
+        var invoker = new CapabilityInvoker(new AllowingCaller(), readOnly);
+        using var empty = JsonDocument.Parse("{}");
+        var result = await invoker.InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, []), empty.RootElement,
+            (_, ct) => readOnly.RunAsync<ApplicationDbContext, Result<bool>>(async (db, inner) =>
+            {
+                await db.Database.ExecuteSqlAsync($"SELECT pg_sleep(6)", inner);
+                return true;
+            }, ct), Ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ReportQueryErrors.TimeoutCode, result.Error.Code);
+        // SET LOCAL: la conexión vuelve al pool sin el tope, y la que sigue no lo hereda.
+        Assert.NotEqual("5s", await SettingAsync(services.GetRequiredService<ApplicationDbContext>(), "statement_timeout", Ct));
+    }
+
+    [Fact]
     public async Task A_request_enters_with_its_access_tenant_and_a_reader_of_another_organization_is_empty()
     {
         using var client = AssistantTestData.Client(factory);
@@ -86,7 +117,7 @@ public sealed class AssistantReadOnlyScopeTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(own, TenantKind.Business);
-        var read = await services.GetRequiredService<IAssistantReadOnlyScope>().RunAsync<IServiceProvider, ScopeRead>(
+        var read = await services.GetRequiredService<ICapabilityReadOnlyScope>().RunAsync<IServiceProvider, ScopeRead>(
             (inner, ct) => ReadAsync(inner, foreignRole, ct), Ct);
         Assert.Equal(own, read.TenantId);
         Assert.Equal(TenantKind.Business, read.TenantKind);
@@ -116,7 +147,7 @@ public sealed class AssistantReadOnlyScopeTests(ApiFactory factory)
         using (services.GetRequiredService<IExecutionActorScope>().Enter(prepared.Value))
         {
             var name = "Read-only worker " + Guid.NewGuid().ToString("N");
-            var read = await services.GetRequiredService<IAssistantReadOnlyScope>().RunAsync<IServiceProvider, ScopeRead>(async (inner, ct) =>
+            var read = await services.GetRequiredService<ICapabilityReadOnlyScope>().RunAsync<IServiceProvider, ScopeRead>(async (inner, ct) =>
             {
                 Assert.Equal(owner.UserId, inner.GetRequiredService<ICurrentUser>().UserId);
                 Assert.Equal(Access.Business, inner.GetRequiredService<ICurrentUser>().Access);
@@ -148,7 +179,7 @@ public sealed class AssistantReadOnlyScopeTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var entered = services.GetRequiredService<ITenantScope>().Enter(tenantId);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => services.GetRequiredService<IAssistantReadOnlyScope>()
+        await Assert.ThrowsAsync<InvalidOperationException>(() => services.GetRequiredService<ICapabilityReadOnlyScope>()
             .RunAsync<IServiceProvider, bool>((_, _) => Task.FromResult(true), Ct));
     }
 
@@ -269,6 +300,14 @@ public sealed class AssistantReadOnlyScopeTests(ApiFactory factory)
                 db.Database.CurrentTransaction is not null));
             return await inner.ExecuteAsync(arguments, cancellationToken);
         }
+    }
+
+    /// <summary>Quien llama con todo permitido: la prueba mide el alcance, no la autorización.</summary>
+    private sealed class AllowingCaller : ICapabilityCaller
+    {
+        public Access? Access => null;
+        public Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId,
+            CancellationToken cancellationToken) => Task.FromResult(true);
     }
 
     /// <summary>Una fuente de prueba que escribe: suma un rol con el repositorio y lo guarda como se le pida.</summary>

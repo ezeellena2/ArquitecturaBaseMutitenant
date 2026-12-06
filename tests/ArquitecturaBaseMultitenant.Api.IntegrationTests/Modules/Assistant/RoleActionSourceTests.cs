@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -7,7 +8,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -249,7 +249,7 @@ public sealed class RoleActionSourceTests(ApiFactory factory)
             var prepared = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
             Assert.True(prepared.IsSuccess, prepared.IsFailure ? prepared.Error.Code : null);
             using (services.GetRequiredService<IExecutionActorScope>().Enter(prepared.Value))
-                return await services.GetRequiredService<IAssistantReadOnlyScope>().RunAsync<IEnumerable<IAssistantActionSource>, T>((sources, ct) =>
+                return await services.GetRequiredService<ICapabilityReadOnlyScope>().RunAsync<IEnumerable<IAssistantActionSource>, T>((sources, ct) =>
                 {
                     var source = sources.Single(item => item.Definitions.Any(definition => definition.Key == action));
                     return work(source, source.Definitions.Single(definition => definition.Key == action), ct);

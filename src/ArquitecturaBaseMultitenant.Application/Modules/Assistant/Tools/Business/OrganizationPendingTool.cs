@@ -1,6 +1,7 @@
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -10,14 +11,14 @@ using ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 
-internal sealed class OrganizationPendingTool(AssistantAccessPolicy policy, IHomeService home, IOrganizationUserReader users,
-    TimeProvider clock) : AssistantTool(policy)
+internal sealed class OrganizationPendingTool(CapabilityInvoker invoker, IHomeService home, IOrganizationUserReader users,
+    TimeProvider clock) : AssistantTool(invoker)
 {
     public override string Key => "org_pending";
     public override Access? Access => Domain.Users.Access.Business;
     public override IReadOnlyList<string> Permissions => [];
-    protected override IReadOnlyList<AssistantToolParameter> Parameters => [];
-    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(AssistantToolArguments args, CancellationToken ct)
+    protected override IReadOnlyList<CapabilityParameter> Parameters => [];
+    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(CapabilityArguments args, CancellationToken ct)
     {
         var result = await home.GetAsync(ct);
         if (result.IsFailure) return result.Error;

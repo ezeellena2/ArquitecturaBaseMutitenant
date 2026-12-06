@@ -1,5 +1,5 @@
 using System.Text.Json;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
@@ -39,7 +39,7 @@ public sealed class AssistantToolsTests
     public void Tool_arguments_are_closed_typed_and_bounded(string json, bool valid)
     {
         using var document = JsonDocument.Parse(json);
-        Assert.Equal(valid, AssistantToolArguments.IsValid(document.RootElement,
+        Assert.Equal(valid, CapabilityArguments.IsValid(document.RootElement,
             [new("page", "integer", true), new("pageSize", "integer", true), new("search", "string", true)]));
     }
 
@@ -54,7 +54,7 @@ public sealed class AssistantToolsTests
     public void UUID_enums_and_utc_ranges_are_validated(string json, bool valid)
     {
         using var document = JsonDocument.Parse(json);
-        Assert.Equal(valid, AssistantToolArguments.IsValid(document.RootElement,
+        Assert.Equal(valid, CapabilityArguments.IsValid(document.RootElement,
             [new("roleId", "uuid"), new("fromUtc", "utc"), new("toUtc", "utc"), new("status", "string", Values: ["Pending", "Expired"])]));
     }
 }

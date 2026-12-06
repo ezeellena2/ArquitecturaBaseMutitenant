@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -9,7 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -131,7 +132,7 @@ public sealed class AssistantTurnWriterTests
             var platformPermissions = new StubPlatformPermissionService();
             var accessPolicy = new AssistantAccessPolicy(actor, session, features, permissions, platformPermissions, noticeReader);
             var noticePolicy = new AssistantNoticePolicy(actor, new StubLegalReader(), accessPolicy, features, platformPermissions, noticeReader, clock);
-            var tools = new AssistantToolResolver(new AssistantToolCatalog([], accessPolicy), new StubReadOnlyScope());
+            var tools = new AssistantToolResolver(new AssistantToolCatalog([], [], new CapabilityInvoker(new AssistantCapabilityCaller(accessPolicy, features), new StubReadOnlyScope())), new StubReadOnlyScope());
             var conversationPolicy = new AssistantConversationPolicy(noticePolicy, tools, null!, actor, accessPolicy, null!, null!, null!);
             var usageWriter = new AssistantUsageWriter(Finance, clock);
             var identityResolver = new AssistantExecutionIdentityResolver(actor, actor);
@@ -325,7 +326,7 @@ public sealed class AssistantTurnWriterTests
         public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) => Task.FromResult(false);
     }
 
-    private sealed class StubReadOnlyScope : IAssistantReadOnlyScope
+    private sealed class StubReadOnlyScope : ICapabilityReadOnlyScope
     {
         public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work, CancellationToken ct) where TService : notnull =>
             throw new NotSupportedException();

@@ -22,6 +22,8 @@ public sealed partial class TransactionBoundaryTests
     private const string ReferenceSeed = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed.ReferenceDataSeeder";
     private const string DatabaseSeed = "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed.DatabaseSeeder";
     private const string IdempotencyStore = "ArquitecturaBaseMultitenant.Infrastructure.Idempotency.IdempotencyStore";
+    // ADR 0068 §5 y 0074: el alcance de solo lectura abre una transacción READ ONLY que siempre se deshace; no guarda ni confirma.
+    private const string CapabilityReadOnlyScope = "ArquitecturaBaseMultitenant.Infrastructure.Capabilities.CapabilityReadOnlyScope";
     private const string CacheExtensions = "ArquitecturaBaseMultitenant.Infrastructure.Caching.HybridCacheExtensions";
 
     private static readonly Assembly[] Production =
@@ -174,8 +176,7 @@ public sealed partial class TransactionBoundaryTests
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        var declared = new HashSet<string>(StringComparer.Ordinal) { UnitOfWorkClass, IdempotencyStore };
-        ContributeAssistantTransactionOwners(declared);
+        var declared = new HashSet<string>(StringComparer.Ordinal) { UnitOfWorkClass, IdempotencyStore, CapabilityReadOnlyScope };
         ContributeFormsTransactionOwners(declared);
         Assert.Equal(declared.Order(StringComparer.Ordinal), owners.Order(StringComparer.Ordinal));
 
@@ -257,7 +258,6 @@ public sealed partial class TransactionBoundaryTests
         [.. owners.Where(owner => owner is not (UnitOfWorkClass or Registration))];
 
     // Cada módulo quitable aporta los suyos en su propio método parcial: un módulo retirado no deja referencias.
-    static partial void ContributeAssistantTransactionOwners(HashSet<string> owners);
     static partial void ContributeFormsTransactionOwners(HashSet<string> owners);
 
     private static bool IsTransactionCall(CallSites.Call call) =>

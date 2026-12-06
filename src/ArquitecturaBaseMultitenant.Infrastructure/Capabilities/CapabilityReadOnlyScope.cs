@@ -1,30 +1,35 @@
 using System.Data;
 using System.Data.Common;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
-namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
+namespace ArquitecturaBaseMultitenant.Infrastructure.Capabilities;
 
 /// <summary>
-/// ADR 0068 §5: cada herramienta o fuente corre en un alcance de DI nuevo, con su propio contexto de EF. En el worker entra con
-/// el mismo actor que el worker ya revalidó; en una petición, con la organización que fijó su acceso (el claim, ya comprobado
-/// por el middleware) y la persona de su identidad firmada. Nunca hereda un <c>ITenantScope.Enter</c> técnico ni lo usa. La
-/// transacción es <c>READ ONLY</c> y siempre se deshace: lo que quede en memoria se descarta con el alcance.
+/// ADR 0068 §5, subido al núcleo por la ADR 0074: cada capacidad o fuente corre en un alcance de DI nuevo, con su propio
+/// contexto de EF. En el worker entra con el mismo actor que el worker ya revalidó; en una petición, con la organización que
+/// fijó su acceso (el claim, ya comprobado por el middleware) y la persona de su identidad firmada. Nunca hereda un
+/// <c>ITenantScope.Enter</c> técnico ni lo usa. La transacción es <c>READ ONLY</c>, con un <c>statement_timeout</c> local que
+/// muere con ella, y siempre se deshace: lo que quede en memoria se descarta con el alcance.
 /// </summary>
-internal sealed partial class AssistantReadOnlyScope(IServiceScopeFactory scopes, IExecutionActorContext actors,
-    TenantContext tenant, ILogger<AssistantReadOnlyScope> logger) : IAssistantReadOnlyScope
+internal sealed partial class CapabilityReadOnlyScope(IServiceScopeFactory scopes, IExecutionActorContext actors,
+    TenantContext tenant, ILogger<CapabilityReadOnlyScope> logger) : ICapabilityReadOnlyScope
 {
+    private static readonly int StatementTimeoutMilliseconds = (int)CapabilityLimits.StatementTimeout.TotalMilliseconds;
+
     public async Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,
         CancellationToken cancellationToken) where TService : notnull
     {
         ArgumentNullException.ThrowIfNull(work);
         var actor = actors.Actor;
         if (actor is null && tenant.HasTechnicalScope)
-            throw new InvalidOperationException("The assistant read-only scope never inherits a technical tenant scope.");
+            throw new InvalidOperationException("The capability read-only scope never inherits a technical tenant scope.");
         var access = actor is null ? tenant.AccessBinding : null;
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -36,9 +41,15 @@ internal sealed partial class AssistantReadOnlyScope(IServiceScopeFactory scopes
         {
             // Primera sentencia de la transacción: desde acá PostgreSQL rechaza cualquier escritura (SQLSTATE 25006).
             await db.Database.ExecuteSqlAsync($"SET TRANSACTION READ ONLY", cancellationToken);
+            // Local a la transacción (como SET LOCAL): no queda en la conexión cuando vuelve al pool.
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('statement_timeout', ({StatementTimeoutMilliseconds})::text, true)", cancellationToken);
             var tenantId = services.GetRequiredService<ITenantContext>().TenantId?.ToString("D") ?? string.Empty;
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.tenant_id', {tenantId}, true)", cancellationToken);
             return await work(services.GetRequiredService<TService>(), cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && IsStatementTimeout(exception))
+        {
+            throw new CapabilityTimeoutException("A capability statement exceeded its statement timeout.", exception);
         }
         finally
         {
@@ -58,6 +69,14 @@ internal sealed partial class AssistantReadOnlyScope(IServiceScopeFactory scopes
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Rolling back the assistant read-only scope failed with {ExceptionType}")]
+    // El statement_timeout cancela la sentencia con 57014; el mismo código por un token cancelado ya quedó afuera del filtro.
+    private static bool IsStatementTimeout(Exception? exception)
+    {
+        for (; exception is not null; exception = exception.InnerException)
+            if (exception is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled }) return true;
+        return false;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Rolling back the capability read-only scope failed with {ExceptionType}")]
     private static partial void LogRollbackFailed(ILogger logger, string exceptionType);
 }

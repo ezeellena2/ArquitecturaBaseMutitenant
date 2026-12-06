@@ -1,8 +1,8 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -23,7 +23,7 @@ internal sealed record AssistantProposalView(AssistantProposalResponse Response,
 /// de la acción; los intentos se leen del almacén de idempotencia, y «Sin confirmar» es haber pasado la validez de la última
 /// clave sin que ninguna terminara en 2xx.
 /// </summary>
-internal sealed class AssistantProposalBuilder(IAssistantReadOnlyScope readOnly, IIdempotencyStore keys, IAssistantProposalRepository proposals,
+internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly, IIdempotencyStore keys, IAssistantProposalRepository proposals,
     AssistantSnapshotPrivacyGuard privacy, IOptions<IdempotencyOptions> options, TimeProvider clock)
 {
     internal async Task<AssistantProposalView> BuildAsync(AssistantProposal proposal, CancellationToken ct)

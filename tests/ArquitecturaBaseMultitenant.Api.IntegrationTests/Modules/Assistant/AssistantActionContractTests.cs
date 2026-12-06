@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -10,7 +11,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -299,7 +299,7 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
         var prepared = await services.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
         Assert.True(prepared.IsSuccess, prepared.IsFailure ? prepared.Error.Code : null);
         using (services.GetRequiredService<IExecutionActorScope>().Enter(prepared.Value))
-            return await services.GetRequiredService<IAssistantReadOnlyScope>().RunAsync(work, Ct);
+            return await services.GetRequiredService<ICapabilityReadOnlyScope>().RunAsync(work, Ct);
     }
 
     private async Task<(int Audits, int Outbox)> CountAsync(Guid tenantId) => ((await AuditsAsync(tenantId)).Count, (await OutboxAsync()).Count);

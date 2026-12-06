@@ -88,6 +88,8 @@ public static class DependencyInjection
         services.AddEmail(configuration, environment);
         services.AddBackgroundJobs();
         services.AddStructuredData();
+        // ADR 0074: las lecturas, los reportes y las fuentes de cualquier canal corren en un alcance propio y READ ONLY.
+        services.AddScoped<Application.Interfaces.Integrations.Capabilities.ICapabilityReadOnlyScope, Capabilities.CapabilityReadOnlyScope>();
 
         // El exportador construye el host sin PostgreSQL; solo allí usa el JSON que alimenta el seed.
         if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider")

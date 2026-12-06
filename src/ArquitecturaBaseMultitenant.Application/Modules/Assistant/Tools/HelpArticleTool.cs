@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
@@ -10,14 +12,14 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 
-internal sealed class HelpArticleTool(AssistantAccessPolicy policy, IHelpArticleReader help, IProfileService profiles,
-    AssistantHelpAvailabilityPolicy availability, ICultureCatalog cultures) : AssistantTool(policy)
+internal sealed class HelpArticleTool(CapabilityInvoker invoker, AssistantAccessPolicy policy, IHelpArticleReader help, IProfileService profiles,
+    AssistantHelpAvailabilityPolicy availability, ICultureCatalog cultures) : AssistantTool(invoker)
 {
     public override string Key => "help_article";
     public override Access? Access => null;
     public override IReadOnlyList<string> Permissions => [];
-    protected override IReadOnlyList<AssistantToolParameter> Parameters => [new("topicKey", "string"), new("search", "string")];
-    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(AssistantToolArguments args, CancellationToken ct)
+    protected override IReadOnlyList<CapabilityParameter> Parameters => [new("topicKey", "string"), new("search", "string")];
+    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(CapabilityArguments args, CancellationToken ct)
     {
         var profile = await profiles.GetAsync(ct);
         if (profile.IsFailure) return profile.Error;
@@ -38,7 +40,7 @@ internal sealed class HelpArticleTool(AssistantAccessPolicy policy, IHelpArticle
         {
             var metadata = help.Catalog.SingleOrDefault(row => row.TopicKey == article.TopicKey && row.RouteKey == article.RouteKey);
             if (metadata is null || !metadata.Accesses.Contains(me.Access)
-                || !await AccessPolicy.CanExecuteAsync(me.Access, metadata.Permission is { } permission ? [permission] : [], null, ct)
+                || !await policy.CanExecuteAsync(me.Access, metadata.Permission is { } permission ? [permission] : [], null, ct)
                 || metadata.Module is { } module && !await availability.IsAvailableAsync(module, ct)) continue;
             authorized.Add(new AssistantHelpArticleResponse(article.TopicKey, article.Title, article.Text));
         }

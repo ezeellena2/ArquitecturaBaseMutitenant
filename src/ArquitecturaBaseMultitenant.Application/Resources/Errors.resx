@@ -222,4 +222,6 @@
   <data name="Platform.AccountRecovery.PhoneAccountNotFound" xml:space="preserve"><value>No hay una cuenta con ese número.</value></data>
   <data name="Platform.AccountRecovery.PhoneMethodInUse" xml:space="preserve"><value>Ese número ya es de otra cuenta.</value></data>
   <data name="Title.PayloadTooLarge" xml:space="preserve"><value>Archivo demasiado grande</value></data>
+  <data name="Capabilities.Capability.NotAvailable" xml:space="preserve"><value>Esa consulta no está disponible.</value></data>
+  <data name="Reports.Query.Timeout" xml:space="preserve"><value>La consulta tardó demasiado. Probá con un filtro más acotado.</value></data>
 </root>

@@ -36,11 +36,11 @@
 | `PendingItems` | Aporta los pendientes de un área a «Para resolver» (`IPendingItemSource`, ADR 0040). |
 | `NotificationSource` | Aporta los avisos de un área a la campana (`INotificationSource`, base de la 12). |
 | `ActionSource` | Declara las acciones de un área, y las resuelve y valida sin escribir (`IAssistantActionSource`, [0068](../decisions/0068-acciones-del-asistente.md)). |
+| `Invoker` | Autoriza y ejecuta una capacidad del catálogo, igual para todos los canales (`CapabilityInvoker`, [0074](../decisions/0074-ia-integral-reportes-y-mcp.md)). |
 Scheduler/Canceller/Processor/Activator son los pasos nominales de baja y activación; no se amplían sin actualizar esta ficha. La tabla lista solo sufijos en uso: la E23 suma `ConversationAction`, una acción del menú del canal de WhatsApp ([0070](../decisions/0070-motor-que-contesta-whatsapp.md)), con su primer helper.
 - El actor background usa IExecutionActorContext/Scope/Factory neutrales y ExecutionActor (binding, cultura, zona, TenantKind y SessionStartedAtUtc opcionales).
 - Capture toma identidad firmada; RevalidateAsync relee cuenta/membresía real antes del scope, servicios privados y UoW. Consumer exige Personal activo; Business, organización/membresía activas; Platform, operador exclusivo. Preferencias históricas deshabilitadas son legibles; no se cambia CultureInfo.CurrentCulture. El actor no acepta body, header, prompt ni argumentos de herramienta.
-- Enter es síncrono y técnico: using, sin HTTP, tenant previo ni transacción. AsyncLocal anida/restaura; Dispose revoca también flujos heredados y el contenedor.
-- ICurrentUser usa actor sólo sin HttpContext; sin ambos queda vacío. TenantContext conserva RLS y HTTP; ITenantScope.Enter(Guid) deja kind null y no sustituye al actor.
+- Enter es síncrono y técnico: using, sin HTTP, tenant previo ni transacción. AsyncLocal anida/restaura; Dispose revoca también flujos heredados y el contenedor. ICurrentUser usa actor sólo sin HttpContext; sin ambos queda vacío. TenantContext conserva RLS y HTTP; ITenantScope.Enter(Guid) deja kind null y no sustituye al actor.
 - Cada fase/herramienta reautoriza estados, membresía sin caché, legales, feature y permisos. El aviso IA se exige antes/después de datos; aceptar el primer aviso usa autorización de acceso.
 - IdentityAccessTests fija los consumidores exactos de IUserTenantAccessReader, incluida la factory neutral y AssistantSessionPolicy; no exime namespaces.
 - **Lo que devuelve un lector** se llama `Row`, `Response` o `Counts`; una excepción va con su motivo en la lista de `ReaderRowNamesTests` (E12), que lo controla.

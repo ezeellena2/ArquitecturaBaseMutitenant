@@ -17,7 +17,8 @@ public sealed class AssistantToolCatalogTests
     [Fact]
     public void Catalog_has_exactly_nineteen_closed_read_tools_with_server_owned_identity()
     {
-        var types = typeof(IAssistantTool).Assembly.GetTypes().Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(IAssistantTool))).ToArray();
+        var types = typeof(IAssistantTool).Assembly.GetTypes().Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(IAssistantTool))
+            && type != typeof(AssistantCapabilityTool)).ToArray();
         var tools = types.Select(type => (IAssistantTool)Activator.CreateInstance(type,
             type.GetConstructors().Single().GetParameters().Select(_ => (object?)null).ToArray())!).ToArray();
         Assert.Equal(19, tools.Length);

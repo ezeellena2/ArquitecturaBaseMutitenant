@@ -51,6 +51,8 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         var tool = catalog.Find(key);
         if (tool is null || !await tool.IsAvailableAsync(ct)) return AssistantErrors.QuickQueryNotAvailable;
         var data = await tool.ExecuteAsync(arguments, ct);
+        // La consulta pasó su tiempo: la transacción del alcance quedó abortada y el turno se corta sin volver a leer en ella.
+        if (data.IsFailure && data.Error.Code == Domain.Capabilities.ReportQueryErrors.TimeoutCode) return data.Error;
         allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         if (!await tool.IsAvailableAsync(ct)) return AssistantErrors.QuickQueryNotAvailable;

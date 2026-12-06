@@ -120,6 +120,9 @@ public sealed partial class TenantScopeUsageTests
 
     private const string TenantResolutionMiddleware = "ArquitecturaBaseMultitenant.Api.Tenancy.TenantResolutionMiddleware";
     private const string RolePermissionCache = "ArquitecturaBaseMultitenant.Infrastructure.Caching.RolePermissionCache";
+    // ADR 0068 §5 y 0074: el alcance de solo lectura de las capacidades copia en su scope propio la organización que fijó el
+    // acceso de la petición; nunca entra con Enter.
+    private const string CapabilityReadOnlyScope = "ArquitecturaBaseMultitenant.Infrastructure.Capabilities.CapabilityReadOnlyScope";
 
     // Fijan la organización y su clase (Business o Personal) al inicializar un scope propio con SetFromAccess: la
     // petición autenticada y los workers que escriben datos compartidos (engagement), mientras Enter(Guid) deja la
@@ -127,13 +130,11 @@ public sealed partial class TenantScopeUsageTests
     private static readonly HashSet<string> AccessInitializers = CreateAccessInitializers();
     private static HashSet<string> CreateAccessInitializers()
     {
-        var declared = new HashSet<string>(StringComparer.Ordinal) { TenantResolutionMiddleware, RolePermissionCache };
+        var declared = new HashSet<string>(StringComparer.Ordinal) { TenantResolutionMiddleware, RolePermissionCache, CapabilityReadOnlyScope };
         ContributeAccessInitializerCallers(declared);
-        ContributeAssistantAccessInitializerCallers(declared);
         return declared;
     }
     static partial void ContributeAccessInitializerCallers(HashSet<string> declared);
-    static partial void ContributeAssistantAccessInitializerCallers(HashSet<string> declared);
 
     [Fact]
     public void Only_declared_callers_set_the_tenant_from_an_access()

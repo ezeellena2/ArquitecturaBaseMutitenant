@@ -1,20 +1,21 @@
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 
-internal sealed class OrganizationRolesTool(AssistantAccessPolicy policy, IRoleService roles) : AssistantTool(policy)
+internal sealed class OrganizationRolesTool(CapabilityInvoker invoker, IRoleService roles) : AssistantTool(invoker)
 {
     public override string Key => "org_roles";
     public override Access? Access => Domain.Users.Access.Business;
     public override IReadOnlyList<string> Permissions => [Domain.Authorization.Permissions.Roles.Read];
-    protected override IReadOnlyList<AssistantToolParameter> Parameters => [new("roleId", "uuid"), new("companyId", "uuid"), Page, PageSize];
-    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(AssistantToolArguments args, CancellationToken ct)
+    protected override IReadOnlyList<CapabilityParameter> Parameters => [new("roleId", "uuid"), new("companyId", "uuid"), Page, PageSize];
+    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(CapabilityArguments args, CancellationToken ct)
     {
         if (args.Id("roleId") is { } id)
         {

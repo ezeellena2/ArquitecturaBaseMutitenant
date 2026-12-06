@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
 // Internal provider projections. These do not extend the frozen HTTP Quick variants.
-public abstract record AssistantToolData
+public abstract record AssistantToolData : Application.Models.Capabilities.CapabilityData
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> SubjectLabels { get; init; } = [];

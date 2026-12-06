@@ -1,23 +1,24 @@
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Personal;
 
-internal sealed class MyAccountTool(AssistantAccessPolicy policy, IProfileService profiles, IAccountLoginMethodsService accounts,
-    ILoginMethodReader methods, LoginMethodAvailabilityPolicy availability) : AssistantTool(policy)
+internal sealed class MyAccountTool(CapabilityInvoker invoker, IProfileService profiles, IAccountLoginMethodsService accounts,
+    ILoginMethodReader methods, LoginMethodAvailabilityPolicy availability) : AssistantTool(invoker)
 {
     public override string Key => "my_account";
     public override Access? Access => Domain.Users.Access.Consumer;
     public override IReadOnlyList<string> Permissions => [];
-    protected override IReadOnlyList<AssistantToolParameter> Parameters => [];
-    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(AssistantToolArguments args, CancellationToken ct)
+    protected override IReadOnlyList<CapabilityParameter> Parameters => [];
+    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(CapabilityArguments args, CancellationToken ct)
     {
         var profile = await profiles.GetAsync(ct);
         if (profile.IsFailure) return profile.Error;

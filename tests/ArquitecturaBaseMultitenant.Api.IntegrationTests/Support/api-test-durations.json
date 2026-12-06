@@ -179,7 +179,7 @@
   "Modules.Assistant.AssistantProviderTransportAdversarialTests": 0,
   "Modules.Assistant.AssistantQuotaReturnTests": 15,
   "Modules.Assistant.AssistantRateLimitTests": 7,
-  "Modules.Assistant.AssistantReadOnlyScopeTests": 10,
+  "Modules.Assistant.CapabilityReadOnlyScopeTests": 10,
   "Modules.Assistant.AssistantRealProviderConfigurationTests": 0,
   "Modules.Assistant.AssistantRequestContextTests": 9,
   "Modules.Assistant.AssistantRetentionTests": 6,

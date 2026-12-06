@@ -19,7 +19,7 @@ public static class AssistantTechnicalLimits
     /// <summary>Los campos de una propuesta de una acción, como mucho (ADR 0068 §12).</summary>
     public const int MaxProposalFields = 40;
     public const long MaxProviderPayloadBytes = 32L * 1024 * 1024;
-    public const int QuickRows = 20;
+    public const int QuickRows = Application.Models.Capabilities.CapabilityLimits.PageRows;
     /// <summary>Las filas de un reporte que ve el modelo en el turno, como mucho (ADR 0074, pilar 2); la tarjeta muestra <see cref="QuickRows"/>.</summary>
     public const int ReportRows = 50;
     /// <summary>Las filas de la descarga de un reporte, como mucho (D4, como el Excel de la E15); más es <c>Assistant.Report.TooManyRows</c>.</summary>
@@ -29,7 +29,7 @@ public static class AssistantTechnicalLimits
     /// (KAN-51). Al llegar al tope devuelve lo que juntó con <c>hasMore</c> y el cursor, y la página siguiente sigue desde ahí.
     /// </summary>
     public const int ConversationListBatches = 10;
-    public const int SmallQuickPageSize = 10;
+    public const int SmallQuickPageSize = Application.Models.Capabilities.CapabilityLimits.SmallPageRows;
     public const int RemainingMessagesNotice = 10;
     public const int BudgetNearPercent = Domain.Assistant.AssistantBudgetAlert.NearThreshold;
     public const int BudgetReachedPercent = Domain.Assistant.AssistantBudgetAlert.ReachedThreshold;

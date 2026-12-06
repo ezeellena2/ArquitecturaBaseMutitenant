@@ -56,6 +56,9 @@ public static class AssistantModule
         services.AddScoped<AssistantSettingsBuilder>();
         services.AddScoped<AssistantSessionPolicy>();
         services.AddScoped<AssistantAccessPolicy>();
+        // ADR 0074: la persona del chat es quien llama a las capacidades; el invocador es el mismo que usa el MCP.
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities.ICapabilityCaller, AssistantCapabilityCaller>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Services.Capabilities.CapabilityInvoker>();
         services.AddScoped<AssistantHelpAvailabilityPolicy>();
         services.AddScoped<AssistantInteractionsBuilder>();
         services.AddScoped<AssistantToolResolver>();

@@ -1,19 +1,20 @@
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Auditing;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
 
-internal sealed class OrganizationAuditTool(AssistantAccessPolicy policy, IOrganizationAuditService audit) : AssistantTool(policy)
+internal sealed class OrganizationAuditTool(CapabilityInvoker invoker, IOrganizationAuditService audit) : AssistantTool(invoker)
 {
     public override string Key => "org_audit";
     public override Access? Access => Domain.Users.Access.Business;
     public override IReadOnlyList<string> Permissions => [Domain.Authorization.Permissions.Audit.Read];
-    protected override IReadOnlyList<AssistantToolParameter> Parameters => [new("cursor", "string"), new("fromUtc", "utc"), new("toUtc", "utc")];
-    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(AssistantToolArguments args, CancellationToken ct)
+    protected override IReadOnlyList<CapabilityParameter> Parameters => [new("cursor", "string"), new("fromUtc", "utc"), new("toUtc", "utc")];
+    protected override async Task<Result<AssistantToolData>> ExecuteCoreAsync(CapabilityArguments args, CancellationToken ct)
     {
         var result = await audit.ListAsync(new ListOrganizationAuditRequest { After = args.Text("cursor"), Limit = 20, Period = "all", FromUtc = args.Instant("fromUtc"), ToUtc = args.Instant("toUtc") }, ct);
         if (result.IsFailure) return result.Error;
