@@ -1,6 +1,7 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.ReferenceData;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -48,11 +49,16 @@ public sealed class EntityConfigurationTests
             typeof(ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant),
             typeof(Member),
         };
+        // E16: el dominio de los datos de las personas (B1) entra antes que sus tablas (B2). Quien las mapea borra esta lista; si
+        // una ya está mapeada, este test lo pide, así la excepción no queda viva.
+        var pendingTables = new[] { typeof(FormPersonDataDefinition), typeof(FormPersonDataValues) };
+        Assert.Empty(pendingTables.Intersect(mapped).Select(type => $"Mapped entity still pending, remove it from the list: {type.FullName}"));
         var domainEntities = typeof(Entity).Assembly.GetTypes()
             .Where(type => type is { IsClass: true, IsAbstract: false }
                 && (type.IsSubclassOf(typeof(Entity))
                     || type.Namespace == typeof(Currency).Namespace))
-            .Where(type => HarnessStage.ClosedStages.Contains(3) || !deferred.Contains(type));
+            .Where(type => HarnessStage.ClosedStages.Contains(3) || !deferred.Contains(type))
+            .Except(pendingTables);
         var expected = domainEntities.Concat(
         [
             typeof(DataProtectionKey),
