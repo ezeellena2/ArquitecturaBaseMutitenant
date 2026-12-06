@@ -23,4 +23,12 @@ public static class UniqueKeys
     public const string FormRecordNumber = "IX_FormRecords_TenantId_DefinitionId_Number";
     /// <summary>La clave de idempotencia del origen de una respuesta (<c>whatsapp:&lt;sessionId&gt;</c>), única por organización (E14, §3).</summary>
     public const string FormRecordSourceKey = "IX_FormRecords_TenantId_SourceKey";
+    /// <summary>El nombre de un dato de las personas, único por organización también entre los dados de baja (<c>NameNormalized</c>, E16).</summary>
+    public const string FormPersonDataName = "IX_FormPersonDataDefinitions_TenantId_NameNormalized";
+    /// <summary>La clave de un dato de las personas, única por organización también entre los dados de baja (E16).</summary>
+    public const string FormPersonDataKey = "IX_FormPersonDataDefinitions_TenantId_Key";
+    /// <summary>
+    /// Una sola fila de valores por miembro (E16): dos primeros guardados de la misma persona a la vez son una edición simultánea.
+    /// </summary>
+    public const string FormPersonDataMember = "IX_FormPersonDataValues_TenantId_MemberId";
 }

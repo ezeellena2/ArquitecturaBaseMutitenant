@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence;
 
 /// <summary>
-/// Las tablas de Formularios (E12, E14 y E15): las de negocio son privadas de la organización (<c>tenant</c>) y las dos técnicas de
+/// Las tablas de Formularios (E12 a E16): las de negocio, también los datos de las personas y sus valores (E16), son privadas de
+/// la organización (<c>tenant</c>) y las dos técnicas de
 /// descubrimiento y tope de consultas a Meta viven en <c>platform</c>.
 /// </summary>
 internal sealed class FormsModelContributor : IPersistenceModelContributor
