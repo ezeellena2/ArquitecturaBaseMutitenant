@@ -11,6 +11,9 @@ internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, 
 {
     internal async Task ForgetOrganizationAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
+        // El mismo lock de la persona que «Pasar» (KAN-286): un pase en curso termina antes de esta lectura, y uno posterior
+        // relee la membresía ya quitada y la rechaza. Así ningún chat queda tomado por la cuenta borrada.
+        await chats.LockAssigneesAsync([userId], ct);
         foreach (var chat in await chats.ListTakenByAsync([userId], ct)) chat.Transfer(null, null, nowUtc);
         foreach (var message in await chats.ListAuthoredByAsync(userId, ct)) message.ForgetAuthor(userId);
         foreach (var session in await flowSessions.ListInvolvingUserAsync(userId, ct)) session.ForgetUser(userId);

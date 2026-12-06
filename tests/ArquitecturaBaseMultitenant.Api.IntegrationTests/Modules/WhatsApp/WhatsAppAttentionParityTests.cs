@@ -3,8 +3,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -327,6 +329,57 @@ public sealed class WhatsAppAttentionParityTests(ApiFactory factory) : IClassFix
         var after = (await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations/{chatId}", Ct)))
             .GetProperty("conversation");
         Assert.Equal(JsonValueKind.Null, after.GetProperty("assignee").ValueKind);
+    }
+
+    /// <summary>
+    /// KAN-286: la baja de una cuenta suelta sus chats tomados bajo el mismo lock de la persona que «Pasar». Un «Pasar» a esa
+    /// persona que ya pasó su control y todavía no confirmó hace esperar a la baja, que después lee el chat ya asignado y lo
+    /// suelta: ningún chat queda tomado por la cuenta borrada.
+    /// </summary>
+    [Fact]
+    public async Task Account_deletion_waits_for_a_transfer_in_progress_to_that_person_and_releases_the_chat()
+    {
+        await using var env = await ScopeEnvironment.StartAsync(factory, platform: false, Ct);
+        var tenant = env.TenantId!.Value;
+        var senderPhone = WhatsAppAttentionJourney.NewPhone();
+        await env.ReceiveAsync(senderPhone, "Consulta durante la baja");
+        var chatId = Id(Row(await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations", Ct)), senderPhone));
+
+        // El «Pasar» en curso: tiene el lock de la persona y ya le asignó el chat, sin confirmar todavía.
+        var key = AdvisoryLockKeys.For(tenant, "whatsapp-assignee", env.SecondaryAttendantUserId);
+        await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, tenant, Ct);
+        await using var transfer = await connection.BeginTransactionAsync(Ct);
+        await SqlAsync(connection, transfer, "SELECT pg_advisory_xact_lock(hashtextextended(@key, 0))", ("key", key));
+        await SqlAsync(connection, transfer, """
+            UPDATE tenant."WhatsAppChats" SET "AssigneeUserId" = @user, "TakenAtUtc" = now() WHERE "Id" = @chat
+            """, ("user", env.SecondaryAttendantUserId), ("chat", chatId));
+
+        var deletion = AccountDeletionStepAsync(env.Host, env.SecondaryAttendantUserId, tenant);
+        await WaitForAdvisoryWaiterAsync(key);
+        Assert.False(deletion.IsCompleted);
+        await transfer.CommitAsync(Ct);
+        await deletion;
+
+        var after = (await JsonAsync(await env.Primary.GetAsync($"{env.ConversationsBase}/conversations/{chatId}", Ct)))
+            .GetProperty("conversation");
+        Assert.Equal(JsonValueKind.Null, after.GetProperty("assignee").ValueKind);
+    }
+
+    /// <summary>El paso de WhatsApp de la baja en una organización, en su alcance y su UoW, como lo corre el trabajo de bajas.</summary>
+    private static async Task AccountDeletionStepAsync(WebApplicationFactory<Program> host, Guid userId, Guid tenantId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        var participant = services.GetServices<IAccountDeletionParticipant>()
+            .Single(value => value.GetType().Name == "WhatsAppAccountDeletionParticipant");
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var done = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            await participant.ExecuteAsync(new AccountDeletionContext(userId, nowUtc, tenantId, TenantKind.Business), ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(done.IsSuccess);
     }
 
     /// <summary>
