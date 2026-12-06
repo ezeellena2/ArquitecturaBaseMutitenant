@@ -4,10 +4,10 @@
 
 | Parte | Tareas | Estado |
 |---|---|---|
-| Decisiones de producto | D1–D5 | Hechas por el usuario (2026-12-05) |
+| Decisiones de producto | D1–D6 | Hechas por el usuario (2026-12-05; D6, 2026-12-06) |
 | Tablero | F0 | Pendiente: lo dibuja «Multitenant · Diseño» antes de F1 |
 | Contrato | K0, K1 | Pendiente |
-| Back | B1–B7 | Pendiente |
+| Back | B1–B8 | Pendiente |
 | Front | F1–F4 | Pendiente |
 
 Un sistema externo (un ERP, un tablero de BI u otro agente) se conecta a una organización por MCP con una **credencial de integración**. Lee lo mismo que lee el Asistente, pide los reportes del motor semántico y crea, edita o da de baja con las mismas acciones del Asistente. No hay código por área para el canal: el MCP es un adaptador genérico del catálogo de capacidades del núcleo.
@@ -19,6 +19,7 @@ Un sistema externo (un ERP, un tablero de BI u otro agente) se conecta a una org
 - **D3 · Quién las administra:** la organización, en Configuración › Integraciones, con `integrations.manage`. **Plataforma también las crea**, cuando una organización lo pide, y puede rotarlas y darlas de baja, siempre con motivo. Como cualquier entrada de un operador a una organización, va con `ITenantScope.Enter` y su `SecurityEvent`. El operador ve el secreto una sola vez, igual que la organización.
 - **D4 · Vencimiento:** obligatorio. Al crear o rotar se elige 30, 90, 180 o 365 días (90 por defecto). Siete días antes, la campana avisa a quienes tienen `integrations.manage`. Rotar genera un secreto nuevo y el viejo deja de andar en el acto. Dar de baja es definitivo: no hay reactivar, se crea otra.
 - **D5 · Módulo:** «Integraciones» (`integrations`) es un módulo aparte, apagado por defecto, que Plataforma enciende por organización. Apagado, la pantalla no aparece, las rutas y el MCP responden 404 y las credenciales no autentican. No depende del Asistente ni gasta IA.
+- **D6 · Comentarios del agente (2026-12-06):** el MCP suma `submit_feedback_v1`, para que el agente de afuera cuente lo que no pudo hacer: qué le faltó, qué resultado no esperaba o qué descripción no entendió. Es la única forma de saberlo, porque su conversación no llega acá. El comentario es de la organización, que lo ve en la ficha de la credencial que lo mandó, con `integrations.manage`. Plataforma no lee el texto, que puede traer datos de los clientes de la organización: quien opera la instalación ve solo cuántos llegan por herramienta y por tipo, en una métrica. Se borra a los 90 días, un plazo que fija la plataforma en «Privacidad y retención».
 - **Documentación pedida por el usuario:** la ficha `docs/features/mcp.md` (nueva) explica cada herramienta: qué hace, qué permiso pide, sus argumentos y un ejemplo de llamada y de respuesta. Un test la mantiene completa (B7).
 
 ## Decisiones técnicas (las tomó quien planificó)
@@ -71,9 +72,11 @@ Todas con `[Access(Access.Business)]`, `[FeatureGate("integrations")]` y `[HasPe
 | `PUT api/organization/integrations/{id}` | `{ name, description?, roles, version }` | `IntegrationCredentialDetail` |
 | `POST api/organization/integrations/{id}/rotate` `[Idempotent]` | `{ expiresInDays, version }` | `IntegrationCredentialCreated` |
 | `POST api/organization/integrations/{id}/revoke` | `{ version }` | 204 |
+| `GET api/organization/integrations/{id}/feedback?page&pageSize` | — | `PagedResult<IntegrationFeedbackRow>`, lo más nuevo primero (D6) |
 
 - `IntegrationCredentialRow`: `id`, `name`, `prefix`, `last4`, `status` (`active`, `expired` o `revoked`), `expiresAtUtc`, `lastUsedAtUtc` (nulo si nunca se usó), `roles: [{ roleId, roleName, companyId, companyName }]` y `version`.
 - `IntegrationCredentialDetail` suma `description`, `createdAtUtc`, `createdBy: { kind: "user"|"platformOperator", name }` y `revokedAtUtc`.
+- `IntegrationFeedbackRow`: `id`, `kind`, `tool` (nulo si no nombra una), `detail`, `traceId` (nulo) y `createdAtUtc`.
 - `expiresInDays` vale 30, 90, 180 o 365.
 - `name` es un texto libre de 1 a 80 caracteres ([textos-libres](../rules/textos-libres.md)), único entre las credenciales activas de la organización.
 - Un rol con `companyId` sigue `RoleAssignment.Check`.
@@ -101,11 +104,18 @@ El operador puede dar cualquier rol de la organización menos el Dueño: no tien
 - `tools/call` sobre una herramienta que no está en la lista: error JSON-RPC `-32602` con `code: Integrations.Tool.NotFound`.
 - Error de negocio: resultado con `isError: true` y `{ code, detail, traceId }`. Un recurso o una empresa de otra organización da `…NotFound`, nunca `Forbidden`.
 
-Tres familias de herramientas:
+Tres familias de herramientas y una fija:
 
 - **Lecturas:** cada `ReadCapability` de Empresa de las `IReadCapabilitySource`, que se llama `<clave>_v<versión>` con su clave de siempre, por ejemplo `org_users_v1`. KAN-335 muda al catálogo las 19 lecturas. Las de Personal y Plataforma no se exponen por MCP.
 - **Reportes:** una herramienta por dataset de `IReportDatasetSource` (KAN-335), con su esquema de dimensiones y métricas. Devuelve las filas agregadas con el mismo tope del turno. La exportación a `.xlsx` y `.csv` no se expone en esta etapa.
 - **Acciones:** las siete de D1. Argumentos: los campos de la definición, más `target` en las de editar y quitar, `version` donde corresponde e `idempotencyKey` en las de crear o con efecto.
+- **`submit_feedback_v1` (D6):** la única fija del borde, fuera del catálogo, porque no lee ni escribe datos del negocio. Se lista para toda credencial válida, sin permiso propio, y cuenta en `integrationCall`. Argumentos:
+  - `kind`: `missing`, `unexpected`, `error`, `unclear` u `other`;
+  - `detail`: texto libre de 1 a 500, limpio con `TextNormalizer.Clean`, como lo que escribe el modelo en `propose_action`;
+  - `tool`, opcional: una de las herramientas de la lista de la credencial (otra es error de validación);
+  - `traceId`, opcional.
+
+  Responde `{ received: true }`, sin idempotencia: un comentario repetido no rompe nada. Su descripción le dice al agente que la use cuando algo no le dejó hacer lo que necesitaba, no después de cada llamada, y que no copie datos de personas.
 
 ### Permisos, módulo y textos
 
@@ -157,30 +167,32 @@ Marcadas con **(R)**: llevan revisión adversarial.
 | **B5 · Escrituras (R: datos, efectos)** | `IMcpActionWriter` y `OrganizationUserMcpWriter`, `RoleMcpWriter` y `FormCatalogMcpWriter` en `Api/Modules/Integrations/Mcp/Writers/`; la enmienda de la ADR 0068 y de [capas-y-flujo](../rules/capas-y-flujo.md) | `RolesController` y el `ValidateAsync` de cada fuente | por acción: un `ValidateAsync` que falla no llama al servicio (un doble que cuenta las llamadas); crea igual que la ruta, `idempotencyKey` repetida devuelve lo mismo sin repetir el efecto (invitación: un solo correo), `version` vieja → 409, `PermissionsNotHeld` de la credencial, auditoría con la credencial |
 | **B6 · Vencimientos** | `IntegrationCredentialExpiryWorker`, que corre una vez entre copias; el aviso de la campana | el worker de recordatorios de invitaciones | una sola vez por credencial, solo a quien tiene `integrations.manage`, zona de la organización |
 | **B7 · Cobertura y ficha** | `tests/…ArchitectureTests/CapabilityCoverageTests.cs`, con la lista cerrada de exclusiones y su motivo; `McpDocumentationTests`; `docs/features/mcp.md` completa | `AccessDeclarationTests` | todo controller `[Access(Access.Business)]` con un `POST`, `PUT`, `PATCH` o `DELETE` está cubierto por una acción con `McpWriter` o figura en la lista de exclusiones o de pendientes de KAN-334; toda herramienta de `tools/list` tiene su sección en la ficha |
+| **B8 · Comentarios del agente (R: datos, aislamiento)** | `Domain/Integrations/IntegrationFeedback.cs`; `tenant."IntegrationFeedback"` (`ITenantOwned`, filtro EF y `FORCE RLS`) con su migración, y `detail` con `[NotAudited]`, porque si no el texto quedaría copiado en la auditoría, que no se borra; `IntegrationFeedbackService` y su reader; la herramienta en `Api/Modules/Integrations/Mcp/`; la ruta de la lista; la métrica por herramienta y tipo, sin el texto ni la organización; el plazo en «Privacidad y retención» y el borrado de los vencidos en el trabajo diario de B6; su sección en `docs/features/mcp.md` | `RoleService`, las métricas del outbox, los plazos del ingreso | otra organización no lo ve; `tool` fuera de la lista, `detail` vacío o largo → error de validación; el texto no va a logs, métricas ni auditoría; vence con el plazo; 429 con la cuota |
 
 `CapabilityCoverageTests` lleva una lista de pendientes que **solo baja**, como la línea base de copias de [duplicacion](../rules/duplicacion.md). Arranca con las rutas de las áreas de KAN-334 y las de la E15 (B14 del backlog), y cada etapa que sume un `McpWriter` saca la suya.
 
 ### Texto para el chat del Back
 
-> Programá el back de la etapa MCP de KAN-341 según `docs/plans/2026-12-05-etapa-mcp-integraciones.md`: K1 primero, después B1 a B7 en orden. Leé `AGENTS.md`, la ADR 0074, la 0061, la 0068 y las fichas de guardado, multitenancy, permisos, cuotas, idempotencia, concurrencia, auditoría y textos libres. K0 ya confirmó los nombres: usá los de «Cambios al contrato». Cada tarea termina con su test dirigido y `dotnet build` sin advertencias, y se commitea sola con `git commit -- <rutas>` en `main`, sin ramas. Nada de lógica de negocio en el borde MCP: lecturas, reportes y escrituras delegan en el catálogo del núcleo y en los mismos `I<X>Service`. El secreto nunca va a un log, a la caché ni a una respuesta que no sea la de crear o rotar. Antes de cada commit, repasá lo tuyo con las listas de los tres cazadores de bugs.
+> Programá el back de la etapa MCP de KAN-341 según `docs/plans/2026-12-05-etapa-mcp-integraciones.md`: K1 primero, después B1 a B8 en orden. Leé `AGENTS.md`, la ADR 0074, la 0061, la 0068 y las fichas de guardado, multitenancy, permisos, cuotas, idempotencia, concurrencia, auditoría y textos libres. K0 ya confirmó los nombres: usá los de «Cambios al contrato». Cada tarea termina con su test dirigido y `dotnet build` sin advertencias, y se commitea sola con `git commit -- <rutas>` en `main`, sin ramas. Nada de lógica de negocio en el borde MCP: lecturas, reportes y escrituras delegan en el catálogo del núcleo y en los mismos `I<X>Service`. El secreto nunca va a un log, a la caché ni a una respuesta que no sea la de crear o rotar. Antes de cada commit, repasá lo tuyo con las listas de los tres cazadores de bugs.
 
 ## Front
 
-**F0 · Tablero (antes de F1).** Lo dibuja «Multitenant · Diseño» en el lienzo. Son seis tableros, con la base de `Configuracion` y `Rol`:
+**F0 · Tablero (antes de F1).** Lo dibuja «Multitenant · Diseño» en el lienzo. Son siete tableros, con la base de `Configuracion` y `Rol`:
 
 - `Integraciones-Org`: la lista con nombre, roles, «…1234», estado, vence y último uso, vacía y con datos;
 - `Integracion-Alta`: nombre, descripción, roles con su empresa, como en Usuarios, y vence en 30, 90, 180 o 365 días;
 - `Integracion-Secreto`: el secreto visible una sola vez, con copiar, el aviso «no lo vas a volver a ver» y cómo se conecta un cliente MCP (`URL /mcp` y encabezado);
 - `Integracion-Rotar` y `Integracion-Baja`: confirmaciones;
+- `Integracion-Comentarios`: los comentarios del agente en la ficha de la credencial (tipo, herramienta, texto y fecha), vacía y con datos (D6);
 - `Plat-Org-Integraciones`: la pestaña del detalle de la organización en Plataforma, con motivo obligatorio;
-- la fila «Integraciones» en Módulos de Plataforma y el área en el editor de roles.
+- la fila «Integraciones» en Módulos de Plataforma, el plazo de los comentarios en «Privacidad y retención» y el área en el editor de roles.
 
 Cada uno a 1440 y 390. La campana suma el aviso de vencimiento.
 
 | Tarea | Archivos | Copia de | Tests |
 |---|---|---|---|
-| **F1 · Configuración › Integraciones** | `src/features/integrations/` (lista, alta, edición, rotar, baja, secreto una vez); entrada en el menú de Configuración solo con el módulo y el permiso | `src/features/roles/` | el secreto no queda en el estado después de cerrar, roles por empresa, 409 de versión, módulo apagado sin entrada |
-| **F2 · Plataforma** | la pestaña Integraciones del detalle de la organización, con motivo | la pantalla de módulos de Plataforma | motivo obligatorio, `ModuleDisabled` |
+| **F1 · Configuración › Integraciones** | `src/features/integrations/` (lista, alta, edición, rotar, baja, secreto una vez, comentarios del agente); entrada en el menú de Configuración solo con el módulo y el permiso | `src/features/roles/` | el secreto no queda en el estado después de cerrar, roles por empresa, 409 de versión, módulo apagado sin entrada, el comentario como texto plano |
+| **F2 · Plataforma** | la pestaña Integraciones del detalle de la organización, con motivo; el plazo de los comentarios en «Privacidad y retención» | la pantalla de módulos de Plataforma | motivo obligatorio, `ModuleDisabled` |
 | **F3 · Módulo, permiso y auditoría** | la fila del módulo, el área del permiso en el editor de roles, el actor «Integración X» en Auditoría | lo de WhatsApp en la E11 | se ve el actor nuevo |
 | **F4 · Aviso de vencimiento** | el tipo de aviso nuevo en la campana, que lleva a la credencial | los avisos de invitaciones | — |
 
@@ -190,7 +202,7 @@ Cada uno a 1440 y 390. La campana suma el aviso de vencimiento.
 
 ### Texto para «Multitenant · Diseño» (F0)
 
-> Dibujá en el lienzo los tableros de F0 del plan `docs/plans/2026-12-05-etapa-mcp-integraciones.md` del back: Configuración › Integraciones (lista vacía y con datos, alta, secreto una vez, rotar y baja), la pestaña Integraciones del detalle de la organización en Plataforma, con motivo, la fila del módulo y el área del permiso en el editor de roles. Usá la base de `Configuracion` y `Rol`, a 1440 y 390. El secreto es `abmi_…`, la URL es `https://<dominio>/mcp` y el encabezado es `Authorization: Bearer`.
+> Dibujá en el lienzo los tableros de F0 del plan `docs/plans/2026-12-05-etapa-mcp-integraciones.md` del back: Configuración › Integraciones (lista vacía y con datos, alta, secreto una vez, rotar, baja y los comentarios del agente en la ficha de la credencial), la pestaña Integraciones del detalle de la organización en Plataforma, con motivo, la fila del módulo, el plazo de los comentarios en «Privacidad y retención» y el área del permiso en el editor de roles. Usá la base de `Configuracion` y `Rol`, a 1440 y 390. El secreto es `abmi_…`, la URL es `https://<dominio>/mcp` y el encabezado es `Authorization: Bearer`.
 
 ## Acciones del asistente
 
@@ -206,9 +218,11 @@ No hay acciones nuevas. Crear, rotar o dar de baja una credencial muestra un sec
   - una escritura idempotente no repite el correo de la invitación;
   - dos copias sin estado;
   - el operador sin el rol Dueño;
-  - rotar contra dar de baja en carrera ([carreras entre acciones](../rules/concurrencia.md)).
+  - rotar contra dar de baja en carrera ([carreras entre acciones](../rules/concurrencia.md));
+  - el texto de un comentario nunca va a logs, métricas ni auditoría, y se muestra como texto plano: lo escribió un agente que pudo leer datos hostiles.
 - **Lo que suma el cierre a la documentación:**
   - `docs/features/mcp.md` completa;
+  - [configuración](../operations/configuracion.md) con el plazo de los comentarios;
   - la ficha de [identidad](../features/identidad.md) con el tercer tipo de actor;
   - [cuotas](../rules/cuotas.md) con trece perfiles;
   - el `AGENTS.md` de `Api/Modules/Integrations` y de `Application/Services/Integrations`;
@@ -227,7 +241,8 @@ No hay acciones nuevas. Crear, rotar o dar de baja una credencial muestra un sec
   7. da de baja y responde 401;
   8. con el módulo apagado responde 404;
   9. con una credencial de otra organización, un `target` de Acme da `NotFound`;
-  10. Plataforma crea una credencial con motivo y figura el `SecurityEvent`.
+  10. Plataforma crea una credencial con motivo y figura el `SecurityEvent`;
+  11. el cliente manda un comentario con `submit_feedback_v1` y aparece en la ficha de la credencial.
 - **Recorrido:** los pasos de F1, F2 y F3 con `--etapa=mcp`.
 - **Galería:** los tableros de F0 contra las pantallas a 1440, 390 y 320.
 - No pide teléfono, proveedor real ni quitar un módulo.
@@ -251,4 +266,4 @@ No hay acciones nuevas. Crear, rotar o dar de baja una credencial muestra un sec
 
 ## Para decidir
 
-Nada abierto: D1–D5 resueltas por el usuario el 2026-12-05. Lo técnico quedó en «Decisiones técnicas».
+Nada abierto: D1–D5 resueltas por el usuario el 2026-12-05, y D6 el 2026-12-06. Lo técnico quedó en «Decisiones técnicas».
