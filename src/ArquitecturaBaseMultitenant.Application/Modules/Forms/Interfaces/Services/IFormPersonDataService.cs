@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Servi
 
 /// <summary>
 /// Los datos de las personas de la organización (E16): el listado con «Lo usan», el alta, guardar uno con su versión y los catálogos
-/// que pueden ser su fuente.
+/// que pueden ser su fuente (B3); la tabla de valores, la pestaña «Datos» de una persona y guardar sus valores (B4).
 /// </summary>
 public interface IFormPersonDataService
 {
@@ -16,4 +16,18 @@ public interface IFormPersonDataService
     Task<Result<VersionResponse>> UpdateAsync(UpdateFormPersonDataRequest request, CancellationToken cancellationToken);
     Task<Result<PagedResult<FormPersonDataCatalogRow>>> ListCatalogsAsync(ListFormPersonDataLookupsRequest request,
         CancellationToken cancellationToken);
+
+    /// <summary>La tabla de valores de las personas (B4), ordenada por la persona o por un dato activo.</summary>
+    Task<Result<PagedResult<FormPersonDataValuesRow>>> ListValuesAsync(ListFormPersonDataValuesRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>Las opciones activas de la fuente de un dato activo de catálogo, para cargarlo en la pestaña «Datos» (B4).</summary>
+    Task<Result<PagedResult<FormPersonDataChoiceRow>>> ListChoicesAsync(Guid personDataId, ListFormPersonDataLookupsRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>La pestaña «Datos» de una persona (B4): los datos activos, sus valores y la versión de su fila.</summary>
+    Task<Result<FormMemberPersonDataResponse>> GetMemberAsync(Guid memberId, CancellationToken cancellationToken);
+
+    /// <summary>Guarda los valores de una persona por delta con la versión leída (B4).</summary>
+    Task<Result<VersionResponse>> UpdateMemberAsync(UpdateMemberPersonDataRequest request, CancellationToken cancellationToken);
 }

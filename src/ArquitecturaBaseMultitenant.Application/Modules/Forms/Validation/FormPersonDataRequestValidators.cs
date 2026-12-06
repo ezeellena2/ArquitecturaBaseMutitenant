@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -45,6 +46,34 @@ internal sealed class ListFormPersonDataLookupsRequestValidator : PagedRequestVa
 {
     public ListFormPersonDataLookupsRequestValidator() : base([])
     {
+    }
+}
+
+/// <summary>
+/// La tabla de valores (B4): los órdenes de su lista, el estado de la persona y, con <c>attribute</c>, el dato que ordena. Que sea
+/// un dato activo de la organización lo decide el servicio, que lee los datos.
+/// </summary>
+internal sealed class ListFormPersonDataValuesRequestValidator : PagedRequestValidator<ListFormPersonDataValuesRequest>
+{
+    public ListFormPersonDataValuesRequestValidator() : base(ListFormPersonDataValuesRequest.SortableFields)
+    {
+        RuleFor(request => request.Status).IsInEnum().WithMessage(_ => ValidationTexts.FilterInvalid);
+        RuleFor(request => request.SortAttributeId).NotNull().WithMessage(_ => ValidationTexts.SortNotAllowed)
+            .When(request => string.Equals(SortDescriptor.Parse(request.Sort)?.Field, "attribute", StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+/// <summary>
+/// Guardar los valores de una persona (B4): el cambio viene, con hasta un valor por dato activo. Cada valor (el dato, su largo y su
+/// opción) lo decide <c>FormPersonDataValueEditor</c> bajo los bloqueos, con <c>ValueInvalid</c> en su campo.
+/// </summary>
+internal sealed class UpdateMemberPersonDataRequestValidator : AbstractValidator<UpdateMemberPersonDataRequest>
+{
+    public UpdateMemberPersonDataRequestValidator()
+    {
+        RuleFor(request => request.Values).Cascade(CascadeMode.Stop)
+            .NotNull().WithMessage(_ => ValidationTexts.Required)
+            .Must(values => values!.Count <= FormPersonDataDefinition.MaxActive).WithMessage(_ => FormCatalogInputRules.TooMany);
     }
 }
 

@@ -16,6 +16,12 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
     /// <summary>El bloqueo de un dato: lo toman quien lo cambia y quien carga valores de las personas (precisión 6).</summary>
     internal static string DataLockKey(Guid tenantId, Guid personDataId) => AdvisoryLockKeys.For(tenantId, "forms-person-data", personDataId);
 
+    /// <summary>
+    /// El bloqueo de la fila de valores de una persona, que puede no existir todavía: lo toman quien guarda sus valores y quien la
+    /// borra al terminar su membresía (precisión 6).
+    /// </summary>
+    internal static string MemberLockKey(Guid tenantId, Guid memberId) => AdvisoryLockKeys.For(tenantId, "forms-person-data-member", memberId);
+
     // Cada bloqueo en su llamada: AcquireAdvisoryLocksAsync ordena las claves de una misma llamada por su texto, y la precisión 6
     // pide este orden (definiciones, dato y fuente), el mismo que sigue quien carga valores (datos, persona y fuentes).
     public async Task LockForDefinitionAsync(Guid? personDataId, Guid? sourceCatalogId, CancellationToken ct)
@@ -62,6 +68,40 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
         ArgumentNullException.ThrowIfNull(definition);
         _ = RequireTenant();
         context.Set<FormPersonDataDefinition>().Add(definition);
+    }
+
+    // Los datos, en una llamada: AcquireAdvisoryLocksAsync los ordena por su texto, así dos guardados los toman en el mismo orden;
+    // la persona, en la suya, después (precisión 6).
+    public async Task LockForValuesAsync(IReadOnlyCollection<Guid> personDataIds, Guid memberId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(personDataIds);
+        var tenantId = RequireTenant();
+        await context.AcquireAdvisoryLocksAsync(personDataIds.Select(dataId => DataLockKey(tenantId, dataId)), ct);
+        await context.AcquireAdvisoryLocksAsync([MemberLockKey(tenantId, memberId)], ct);
+    }
+
+    public Task LockSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(catalogIds);
+        var tenantId = RequireTenant();
+        return context.AcquireAdvisoryLocksAsync(catalogIds.Select(catalogId => FormCatalogRepository.LockKey(tenantId, catalogId)), ct);
+    }
+
+    public async Task<FormPersonDataValues?> GetValuesAsync(Guid memberId, uint? expectedVersion, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        var values = await context.Set<FormPersonDataValues>()
+            .SingleOrDefaultAsync(row => row.TenantId == tenantId && row.MemberId == memberId, ct);
+        if (values is not null && expectedVersion is { } version)
+            context.Entry(values).Property(row => row.Version).OriginalValue = version;
+        return values;
+    }
+
+    public void AddValues(FormPersonDataValues values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        _ = RequireTenant();
+        context.Set<FormPersonDataValues>().Add(values);
     }
 
     private Guid RequireTenant()

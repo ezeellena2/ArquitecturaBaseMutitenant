@@ -29,4 +29,26 @@ public interface IFormPersonDataRepository
     Task<IReadOnlyList<FormPersonDataValues>> ListValuesWithAsync(Guid personDataId, CancellationToken ct);
 
     void Add(FormPersonDataDefinition definition);
+
+    /// <summary>
+    /// Cargar valores (B4): toma el bloqueo de los datos que nombra el cambio (el mismo que toma quien los define) y después el de la
+    /// persona, cada uno en su llamada (precisión 6). Va antes de leer la persona, los datos y su fila: dos guardados de la misma
+    /// persona van de a uno, y nadie carga un valor mientras su dato cambia de tipo o de fuente.
+    /// </summary>
+    Task LockForValuesAsync(IReadOnlyCollection<Guid> personDataIds, Guid memberId, CancellationToken ct);
+
+    /// <summary>
+    /// El bloqueo de las fuentes de los valores de catálogo, el de cada catálogo, que también toma quien lo guarda: va después del de
+    /// la persona (precisión 6), así una opción no se da de baja ni se borra mientras se elige.
+    /// </summary>
+    Task LockSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
+
+    /// <summary>
+    /// La fila de valores de la persona, seguida para escribir, o <c>null</c> si todavía no tiene. Con
+    /// <paramref name="expectedVersion"/> compara la versión al confirmar (409); el servicio la compara antes, también sin cambios.
+    /// </summary>
+    Task<FormPersonDataValues?> GetValuesAsync(Guid memberId, uint? expectedVersion, CancellationToken ct);
+
+    /// <summary>La primera fila de valores de una persona; dos primeras a la vez chocan en <c>UniqueKeys.FormPersonDataMember</c>.</summary>
+    void AddValues(FormPersonDataValues values);
 }

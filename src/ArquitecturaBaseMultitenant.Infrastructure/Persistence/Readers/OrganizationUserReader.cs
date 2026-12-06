@@ -149,7 +149,13 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
         return request.State is { } state ? rows.Where(row => row.State == state) : rows;
     }
 
-    private IQueryable<Member> Members(Guid tenantId)
+    private IQueryable<Member> Members(Guid tenantId) => ListedMembers(context, tenantId);
+
+    /// <summary>
+    /// Las personas que lista Usuarios: sin las quitadas, y una invitada solo con una invitación pendiente. La comparten las listas
+    /// de personas de los módulos (los datos de las personas, E16), así muestran a las mismas.
+    /// </summary>
+    internal static IQueryable<Member> ListedMembers(ApplicationDbContext context, Guid tenantId)
     {
         return context.Members.AsNoTracking().Where(member => member.TenantId == tenantId
             && member.Status != MemberStatus.Removed
@@ -158,8 +164,15 @@ internal sealed class OrganizationUserReader(ApplicationDbContext context, ITena
                     && invitation.MemberId == member.Id && invitation.Status == InvitationStatus.Pending)));
     }
 
-    // Lee una sola vez lo que decide el estado, el orden y la búsqueda, y le aplica la expresión del estado.
     private IQueryable<StateRow> States(IQueryable<Member> members, Guid tenantId, DateTime nowUtc) =>
+        StatesOf(context, members, tenantId, nowUtc);
+
+    /// <summary>
+    /// Lee una sola vez lo que decide el estado, el orden y la búsqueda, y le aplica la expresión del estado: el estado de una
+    /// persona como lo muestra Usuarios, también en las listas de personas de los módulos.
+    /// </summary>
+    internal static IQueryable<StateRow> StatesOf(ApplicationDbContext context, IQueryable<Member> members, Guid tenantId,
+        DateTime nowUtc) =>
         MemberContactProjection.InSql(members.Select(member => new StateInput
         {
             MemberId = member.Id,

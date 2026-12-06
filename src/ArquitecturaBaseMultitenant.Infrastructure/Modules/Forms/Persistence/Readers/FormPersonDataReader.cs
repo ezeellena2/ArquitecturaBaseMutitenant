@@ -1,10 +1,12 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
@@ -28,6 +30,15 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
     };
 
     private static readonly SortDescriptor DefaultSort = new("position", Descending: false);
+
+    // La tabla de valores: la persona por su nombre (sin cuenta, al final) y un dato por su texto, con lo vacío al final (264).
+    private static readonly SortMap<PersonProjection> PeopleSort = new()
+    {
+        ["name"] = person => person.Name,
+        ["attribute"] = person => person.SortText,
+    };
+
+    private static readonly SortDescriptor DefaultPeopleSort = new("name", Descending: false);
 
     public async Task<PagedResult<FormPersonDataRow>> ListAsync(ListFormPersonDataRequest request, CancellationToken ct)
     {
@@ -85,6 +96,158 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
             .Select(catalog => new FormPersonDataCatalogRow(catalog.Id, catalog.Name, context.Set<FormCatalogItem>()
                 .Count(item => item.TenantId == tenantId && item.CatalogId == catalog.Id && item.IsActive)))
             .ToPagedResultAsync(request, ct);
+    }
+
+    public async Task<IReadOnlyList<FormPersonDataActiveRow>> ListActiveAsync(CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        return await context.Set<FormPersonDataDefinition>().AsNoTracking()
+            .Where(data => data.TenantId == tenantId && data.IsActive)
+            .OrderBy(data => data.Position).ThenBy(data => data.Id)
+            .Select(data => new FormPersonDataActiveRow(data.Id, data.Name, data.Type, data.CatalogId))
+            .ToListAsync(ct);
+    }
+
+    public async Task<PagedResult<FormPersonDataValuesRow>> ListValuesAsync(ListFormPersonDataValuesRequest request,
+        IReadOnlyList<FormPersonDataActiveRow> active, DateTime nowUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(active);
+        var tenantId = tenantContext.RequiredTenantId;
+        var members = OrganizationUserReader.ListedMembers(context, tenantId);
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            // Solo por el nombre: la tabla no muestra correos y no se busca por ellos.
+            var named = context.Users.AsNoTracking().ApplySearch(request.Search, user => user.DisplayName).Select(user => (Guid?)user.Id);
+            members = members.Where(member => named.Contains(member.UserId));
+        }
+
+        var states = OrganizationUserReader.StatesOf(context, members, tenantId, nowUtc);
+        if (request.Status is { } status) states = states.Where(row => row.State == status);
+        var sort = SortDescriptor.Parse(request.Sort);
+        var sortData = string.Equals(sort?.Field, "attribute", StringComparison.OrdinalIgnoreCase)
+            ? active.FirstOrDefault(data => data.Id == request.SortAttributeId)
+            : null;
+        var people = sortData is null
+            ? states.Select(row => new PersonProjection { MemberId = row.MemberId, Name = row.DisplayName, State = row.State })
+            : from row in states
+              join text in SortTexts(tenantId, sortData) on row.MemberId equals text.MemberId into texts
+              from text in texts.DefaultIfEmpty()
+              select new PersonProjection
+              {
+                  MemberId = row.MemberId,
+                  Name = row.DisplayName,
+                  State = row.State,
+                  SortText = text == null ? null : text.Text,
+              };
+        var page = await people.ApplySort(sort, PeopleSort, DefaultPeopleSort, person => person.MemberId).ToPagedResultAsync(request, ct);
+        if (page.Items.Count == 0) return page.WithItems<FormPersonDataValuesRow>([]);
+
+        var memberIds = page.Items.Select(person => person.MemberId).ToArray();
+        var roles = (await context.RoleAssignments.AsNoTracking()
+                .Where(assignment => assignment.TenantId == tenantId && assignment.CompanyId == null && memberIds.Contains(assignment.MemberId))
+                .Join(context.Roles.AsNoTracking(), assignment => new { assignment.TenantId, assignment.RoleId },
+                    role => new { role.TenantId, RoleId = role.Id }, (assignment, role) => new { assignment.MemberId, role.Name })
+                .OrderBy(row => row.Name)
+                .ToListAsync(ct))
+            .GroupBy(row => row.MemberId)
+            .ToDictionary(group => group.Key, group => group.Select(row => row.Name).ToArray());
+        var rows = await context.Set<FormPersonDataValues>().AsNoTracking()
+            .Where(values => values.TenantId == tenantId && memberIds.Contains(values.MemberId))
+            .ToDictionaryAsync(values => values.MemberId, ct);
+        var stored = rows.ToDictionary(pair => pair.Key, pair => pair.Value.ReadValues());
+        var labels = await OptionLabelsAsync(tenantId, active, stored.Values, ct);
+        return page.Map(person => new FormPersonDataValuesRow(person.MemberId, person.Name ?? string.Empty,
+            roles.GetValueOrDefault(person.MemberId) ?? [], person.State,
+            ValuesOf(stored.GetValueOrDefault(person.MemberId), active, labels), rows.GetValueOrDefault(person.MemberId)?.Version));
+    }
+
+    public async Task<FormMemberPersonDataResponse?> FindMemberAsync(Guid memberId, IReadOnlyList<FormPersonDataActiveRow> active,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(active);
+        if (!await IsMemberAsync(memberId, ct)) return null;
+        var tenantId = tenantContext.RequiredTenantId;
+        var row = await context.Set<FormPersonDataValues>().AsNoTracking()
+            .SingleOrDefaultAsync(values => values.TenantId == tenantId && values.MemberId == memberId, ct);
+        var stored = row?.ReadValues();
+        var labels = await OptionLabelsAsync(tenantId, active, stored is null ? [] : [stored], ct);
+        return new FormMemberPersonDataResponse([.. active.Select(data => new FormPersonDataDefinitionItem(data.Id, data.Name, data.Type))],
+            ValuesOf(stored, active, labels), row?.Version);
+    }
+
+    public Task<bool> IsMemberAsync(Guid memberId, CancellationToken ct) =>
+        OrganizationUserReader.ListedMembers(context, tenantContext.RequiredTenantId).AnyAsync(member => member.Id == memberId, ct);
+
+    public Task<PagedResult<FormPersonDataChoiceRow>> ListChoicesAsync(Guid catalogId, ListFormPersonDataLookupsRequest request,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Set<FormCatalogItem>().AsNoTracking()
+            .Where(item => item.TenantId == tenantId && item.CatalogId == catalogId && item.IsActive)
+            .ApplySearch(request.Search, item => item.Text)
+            .OrderBy(item => item.Position).ThenBy(item => item.Id)
+            .Select(item => new FormPersonDataChoiceRow(item.Id, item.Text))
+            .ToPagedResultAsync(request, ct);
+    }
+
+    // El texto que ordena la tabla por un dato, uno por persona que lo tiene: el valor de un texto o el texto de la opción de uno de
+    // catálogo, también dada de baja; una opción que ya no es de su fuente no ordena, como no se muestra. La clave del jsonb es la
+    // identidad del dato como la escribe FormPersonDataValues (Guid "D").
+    private IQueryable<SortTextProjection> SortTexts(Guid tenantId, FormPersonDataActiveRow data)
+    {
+        var key = data.Id.ToString("D");
+        return data.Type == FormPersonDataType.Catalog
+            ? context.Database.SqlQuery<SortTextProjection>($"""
+                SELECT v."MemberId" AS "MemberId", i."Text" AS "Text"
+                FROM tenant."FormPersonDataValues" AS v
+                INNER JOIN tenant."FormCatalogItems" AS i ON i."TenantId" = v."TenantId" AND i."CatalogId" = {data.CatalogId}
+                    AND i."Id"::text = v."Values" ->> {key}
+                WHERE v."TenantId" = {tenantId}
+                """)
+            : context.Database.SqlQuery<SortTextProjection>($"""
+                SELECT v."MemberId" AS "MemberId", v."Values" ->> {key} AS "Text"
+                FROM tenant."FormPersonDataValues" AS v
+                WHERE v."TenantId" = {tenantId} AND (v."Values" ->> {key}) IS NOT NULL
+                """);
+    }
+
+    // Los textos de las opciones que nombran los valores de catálogo de esas personas, activas y dadas de baja, en una consulta.
+    private async Task<IReadOnlyDictionary<Guid, OptionLabel>> OptionLabelsAsync(Guid tenantId, IReadOnlyList<FormPersonDataActiveRow> active,
+        IEnumerable<IReadOnlyDictionary<Guid, string>> stored, CancellationToken ct)
+    {
+        var catalogData = active.Where(data => data.Type == FormPersonDataType.Catalog && data.CatalogId is not null)
+            .Select(data => data.Id).ToHashSet();
+        Guid[] optionIds = [.. stored.SelectMany(values => values.Where(pair => catalogData.Contains(pair.Key)))
+            .Select(pair => Guid.TryParse(pair.Value, out var optionId) ? optionId : Guid.Empty)
+            .Where(optionId => optionId != Guid.Empty)
+            .Distinct()];
+        if (optionIds.Length == 0) return new Dictionary<Guid, OptionLabel>();
+        Guid[] sources = [.. active.Where(data => catalogData.Contains(data.Id)).Select(data => data.CatalogId!.Value).Distinct()];
+        return await context.Set<FormCatalogItem>().AsNoTracking()
+            .Where(item => item.TenantId == tenantId && sources.Contains(item.CatalogId) && optionIds.Contains(item.Id))
+            .Select(item => new OptionLabel(item.Id, item.CatalogId, item.Text, item.IsActive))
+            .ToDictionaryAsync(item => item.Id, ct);
+    }
+
+    // Los valores de los datos activos, en su orden: un texto se muestra tal cual; uno de catálogo, con el texto de su opción, y
+    // marcada si está dada de baja. Una opción que ya no es de la fuente del dato no se muestra.
+    private static Dictionary<Guid, FormPersonDataValueResponse> ValuesOf(IReadOnlyDictionary<Guid, string>? stored,
+        IReadOnlyList<FormPersonDataActiveRow> active, IReadOnlyDictionary<Guid, OptionLabel> labels)
+    {
+        var values = new Dictionary<Guid, FormPersonDataValueResponse>();
+        if (stored is null) return values;
+        foreach (var data in active)
+        {
+            if (!stored.TryGetValue(data.Id, out var value)) continue;
+            if (data.Type == FormPersonDataType.Text)
+                values[data.Id] = new FormPersonDataValueResponse(value, value, Inactive: false);
+            else if (Guid.TryParse(value, out var optionId) && labels.TryGetValue(optionId, out var label) && label.CatalogId == data.CatalogId)
+                values[data.Id] = new FormPersonDataValueResponse(value, label.Text, Inactive: !label.IsActive);
+        }
+
+        return values;
     }
 
     private IQueryable<DataProjection> Project(Guid tenantId, IQueryable<FormPersonDataDefinition> definitions) =>
@@ -200,4 +363,20 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
         public Guid PersonDataId { get; init; }
         public int Count { get; init; }
     }
+
+    private sealed class PersonProjection
+    {
+        public Guid MemberId { get; init; }
+        public string? Name { get; init; }
+        public OrganizationUserState State { get; init; }
+        public string? SortText { get; init; }
+    }
+
+    private sealed class SortTextProjection
+    {
+        public Guid MemberId { get; init; }
+        public string? Text { get; init; }
+    }
+
+    private sealed record OptionLabel(Guid Id, Guid CatalogId, string Text, bool IsActive);
 }

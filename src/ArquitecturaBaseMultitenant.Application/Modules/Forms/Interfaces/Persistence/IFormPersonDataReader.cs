@@ -32,4 +32,33 @@ public interface IFormPersonDataReader
 
     /// <summary>Los catálogos a mano activos de la organización, por nombre y con sus opciones activas (precisión 2).</summary>
     Task<PagedResult<FormPersonDataCatalogRow>> ListCatalogsAsync(ListFormPersonDataLookupsRequest request, CancellationToken ct);
+
+    /// <summary>Los datos activos de la organización, en su posición: las columnas de la tabla de valores y la pestaña «Datos».</summary>
+    Task<IReadOnlyList<FormPersonDataActiveRow>> ListActiveAsync(CancellationToken ct);
+
+    /// <summary>
+    /// La tabla de valores (B4): las personas que lista Usuarios, sin correos ni las que se fueron, con su estado a
+    /// <paramref name="nowUtc"/>, la búsqueda por el nombre y el orden en SQL, por la persona o por el dato
+    /// <see cref="ListFormPersonDataValuesRequest.SortAttributeId"/> de <paramref name="active"/> (un texto por su valor y uno de
+    /// catálogo por el texto de su opción), con lo vacío al final y el desempate por la persona (264). Trae los valores de los datos
+    /// de <paramref name="active"/>.
+    /// </summary>
+    Task<PagedResult<FormPersonDataValuesRow>> ListValuesAsync(ListFormPersonDataValuesRequest request,
+        IReadOnlyList<FormPersonDataActiveRow> active, DateTime nowUtc, CancellationToken ct);
+
+    /// <summary>
+    /// La pestaña «Datos» de una persona: los datos de <paramref name="active"/>, sus valores y la versión de su fila; <c>null</c>
+    /// si no es una persona que lista Usuarios en la organización (ajena, quitada o una invitación revocada).
+    /// </summary>
+    Task<FormMemberPersonDataResponse?> FindMemberAsync(Guid memberId, IReadOnlyList<FormPersonDataActiveRow> active, CancellationToken ct);
+
+    /// <summary>Si es una persona que lista Usuarios en la organización: la única a la que se le cargan valores.</summary>
+    Task<bool> IsMemberAsync(Guid memberId, CancellationToken ct);
+
+    /// <summary>
+    /// Las opciones activas de la fuente de un dato, en su orden y con búsqueda por el texto: solo su identidad y su texto, sin el
+    /// detalle ni los valores de sus campos, así no concede <c>formcatalogs.read</c>.
+    /// </summary>
+    Task<PagedResult<FormPersonDataChoiceRow>> ListChoicesAsync(Guid catalogId, ListFormPersonDataLookupsRequest request,
+        CancellationToken ct);
 }

@@ -1,7 +1,10 @@
 using System.Security.Claims;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -20,7 +23,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// definiciones de la organización (dos altas del dato 20 a la vez), el dato (quien carga un valor mientras otro cambia el tipo) y su
 /// fuente (quien da de baja el catálogo mientras otro lo elige). Un dato que filtra una pregunta del borrador o de la versión activa
 /// no cambia de tipo ni se da de baja, y nombra las preguntas solo a quien tiene <c>forms.read</c>; un catálogo fuente de un dato
-/// activo no se da de baja (<c>SourceInUse</c>).
+/// activo no se da de baja (<c>SourceInUse</c>). Los valores de las personas (B4) se guardan por delta bajo los bloqueos de los datos,
+/// de la persona y de las fuentes, cada uno con su test de dos actores, y la tabla de valores ordena en SQL, sin correos ni
+/// personas que se fueron.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormPersonDataTests(ApiFactory factory)
@@ -237,6 +242,265 @@ public sealed class FormPersonDataTests(ApiFactory factory)
         Assert.Equal(FormPersonDataErrors.SourceInvalidCode, (await waiting).Error.Code);
     }
 
+    [Fact]
+    public async Task Saving_values_by_delta_keeps_what_is_absent_clears_null_and_marks_each_invalid_value_in_its_field()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Valores por delta");
+        owner.Dispose();
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var options = await OptionIdsAsync(tenantId, zones.Id);
+        var zone = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(
+            new CreateFormPersonDataRequest("Zona", null, FormPersonDataType.Catalog, zones.Id), Ct)));
+        var branch = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Sucursal"), Ct)));
+        var old = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Viejo"), Ct)));
+        Value(await RunAsync(tenantId, ownerId, service => service.UpdateAsync(Update(old, isActive: false), Ct)));
+        var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct);
+
+        // La primera vez, sin versión: la opción va por su identidad canónica y el texto, limpio.
+        var empty = Value(await RunAsync(tenantId, ownerId, service => service.GetMemberAsync(ana, Ct)));
+        Assert.Equal([zone.Id, branch.Id], empty.Definitions.Select(data => data.Id));
+        Assert.Empty(empty.Values);
+        Assert.Null(empty.Version);
+        var first = Value(await SaveValuesAsync(tenantId, ownerId, ana, null,
+            (zone.Id, options["N"].ToString("D").ToUpperInvariant()), (branch.Id, "  Casa central​ ")));
+        var read = Value(await RunAsync(tenantId, ownerId, service => service.GetMemberAsync(ana, Ct)));
+        Assert.Equal(first.Version, read.Version);
+        Assert.Equal(new FormPersonDataValueResponse(options["N"].ToString("D"), "Norte", Inactive: false), read.Values[zone.Id]);
+        Assert.Equal(new FormPersonDataValueResponse("Casa central", "Casa central", Inactive: false), read.Values[branch.Id]);
+
+        // Ausente conserva y null limpia; un texto en blanco limpia igual.
+        var second = Value(await SaveValuesAsync(tenantId, ownerId, ana, first.Version, (branch.Id, null)));
+        read = Value(await RunAsync(tenantId, ownerId, service => service.GetMemberAsync(ana, Ct)));
+        Assert.Equal([zone.Id], read.Values.Keys);
+        Assert.Equal(second.Version, read.Version);
+        var third = Value(await SaveValuesAsync(tenantId, ownerId, ana, second.Version, (branch.Id, "Planta"), (zone.Id, "   ")));
+        Assert.Equal($$"""{"{{branch.Id:D}}": "Planta"}""", await ValuesOfAsync(tenantId, ana));
+
+        // Cada valor que no sirve, en su campo y en un solo error, sin guardar nada: un texto largo, una opción ajena a la fuente,
+        // un dato dado de baja y uno que no existe.
+        var unknown = Guid.NewGuid();
+        var invalid = await SaveValuesAsync(tenantId, ownerId, ana, third.Version, (branch.Id, new string('a', FormsTextLimits.PersonDataText + 1)),
+            (zone.Id, Guid.NewGuid().ToString("D")), (old.Id, "x"), (unknown, "x"));
+        Assert.Equal(FormPersonDataErrors.ValueInvalidCode, invalid.IsFailure ? invalid.Error.Code : null);
+        Assert.Equal(new[] { branch.Id, zone.Id, old.Id, unknown }.Select(id => $"values.{id:D}").Order(),
+            ((ValidationError)invalid.Error).Errors.Keys.Order());
+        Assert.Equal($$"""{"{{branch.Id:D}}": "Planta"}""", await ValuesOfAsync(tenantId, ana));
+        Value(await SaveValuesAsync(tenantId, ownerId, ana, third.Version, (branch.Id, new string('a', FormsTextLimits.PersonDataText))));
+    }
+
+    [Fact]
+    public async Task The_table_sorts_by_a_text_and_by_the_text_of_an_option_with_the_empty_ones_last_and_the_person_breaking_ties()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Tabla ordenada");
+        owner.Dispose();
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("S", "Sur"), ("N", "Norte"));
+        var options = await OptionIdsAsync(tenantId, zones.Id);
+        var zone = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(
+            new CreateFormPersonDataRequest("Zona", null, FormPersonDataType.Catalog, zones.Id), Ct)));
+        var branch = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Sucursal"), Ct)));
+        var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct);
+        var beto = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Beto", Ct);
+        var carla = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Carla", Ct);
+        var dario = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Darío", Ct);
+        Value(await SaveValuesAsync(tenantId, ownerId, ana, null, (zone.Id, options["S"].ToString("D")), (branch.Id, "Casa central")));
+        Value(await SaveValuesAsync(tenantId, ownerId, beto, null, (zone.Id, options["N"].ToString("D")), (branch.Id, "Planta")));
+        Value(await SaveValuesAsync(tenantId, ownerId, dario, null, (zone.Id, options["N"].ToString("D"))));
+        Guid[] mine = [ana, beto, carla, dario];
+
+        async Task<Guid[]> OrderAsync(string sort, Guid? by = null)
+        {
+            var page = Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(
+                new ListFormPersonDataValuesRequest { Sort = sort, SortAttributeId = by, PageSize = 50 }, Ct)));
+            return [.. page.Items.Select(row => row.MemberId).Where(mine.Contains)];
+        }
+
+        Assert.Equal([ana, beto, carla, dario], await OrderAsync("name"));
+        Assert.Equal([dario, carla, beto, ana], await OrderAsync("-name"));
+        Assert.Equal([beto, dario, ana, carla], await OrderAsync("attribute", zone.Id));
+        Assert.Equal([ana, beto, dario, carla], await OrderAsync("-attribute", zone.Id));
+        Assert.Equal([ana, beto, carla, dario], await OrderAsync("attribute", branch.Id));
+        Assert.Equal([beto, ana, carla, dario], await OrderAsync("-attribute", branch.Id));
+
+        // La fila trae los valores de los datos activos, con el texto de la opción; sin valores, sin versión.
+        var rows = Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(
+            new ListFormPersonDataValuesRequest { Search = "ana", PageSize = 50 }, Ct))).Items;
+        var row = Assert.Single(rows);
+        Assert.Equal(("Ana", OrganizationUserState.Active), (row.Name, row.Status));
+        Assert.Equal(["Sur", "Casa central"], row.Values.Values.Select(value => value.Label));
+        Assert.Null(Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(
+            new ListFormPersonDataValuesRequest { Search = "carla", PageSize = 50 }, Ct))).Items.Single().Version);
+
+        // El dato que ordena tiene que ser uno activo de la organización.
+        Assert.Equal("sortAttributeId", Field(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(
+            new ListFormPersonDataValuesRequest { Sort = "attribute" }, Ct))));
+        Assert.Equal("sortAttributeId", Field(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(
+            new ListFormPersonDataValuesRequest { Sort = "attribute", SortAttributeId = Guid.NewGuid() }, Ct))));
+        Value(await RunAsync(tenantId, ownerId, service => service.UpdateAsync(Update(branch, isActive: false), Ct)));
+        Assert.Equal("sortAttributeId", Field(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(
+            new ListFormPersonDataValuesRequest { Sort = "attribute", SortAttributeId = branch.Id }, Ct))));
+    }
+
+    [Fact]
+    public async Task Saving_without_changes_compares_the_version_and_neither_writes_nor_audits_the_values()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Guardar sin cambios");
+        owner.Dispose();
+        var branch = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Sucursal"), Ct)));
+        var other = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Rubro"), Ct)));
+        var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct);
+        var saved = Value(await SaveValuesAsync(tenantId, ownerId, ana, null, (branch.Id, "Planta")));
+        var before = await TraceOfAsync(tenantId, ana);
+        Assert.True(before.Audits > 0, "La primera carga queda en la auditoría.");
+
+        var same = Value(await SaveValuesAsync(tenantId, ownerId, ana, saved.Version, (branch.Id, " Planta "), (other.Id, null)));
+        Assert.Equal(saved.Version, same.Version);
+        Assert.Equal(before, await TraceOfAsync(tenantId, ana));
+
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => SaveValuesAsync(tenantId, ownerId, ana, saved.Version + 1));
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => SaveValuesAsync(tenantId, ownerId, ana, null, (branch.Id, "Planta")));
+        var bruno = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Bruno", Ct);
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(() => SaveValuesAsync(tenantId, ownerId, bruno, saved.Version, (branch.Id, "Sur")));
+        Assert.Equal(before, await TraceOfAsync(tenantId, ana));
+    }
+
+    [Fact]
+    public async Task A_deactivated_option_is_kept_and_shown_as_inactive_but_is_not_chosen_again()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Opción de baja");
+        owner.Dispose();
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var options = await OptionIdsAsync(tenantId, zones.Id);
+        var zone = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(
+            new CreateFormPersonDataRequest("Zona", null, FormPersonDataType.Catalog, zones.Id), Ct)));
+        var branch = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Sucursal"), Ct)));
+        var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct);
+        var beto = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Beto", Ct);
+        var north = options["N"].ToString("D");
+        var saved = Value(await SaveValuesAsync(tenantId, ownerId, ana, null, (zone.Id, north)));
+        await AdminExecuteAsync(tenantId, """UPDATE tenant."FormCatalogItems" SET "IsActive" = false WHERE "Id" = @id""", ("id", options["N"]));
+
+        var choices = Value(await RunAsync(tenantId, ownerId, service => service.ListChoicesAsync(zone.Id, new ListFormPersonDataLookupsRequest(), Ct)));
+        Assert.Equal(["Sur"], choices.Items.Select(choice => choice.Text));
+        Assert.Equal(FormPersonDataErrors.NotFoundCode, (await RunAsync(tenantId, ownerId, service => service.ListChoicesAsync(
+            branch.Id, new ListFormPersonDataLookupsRequest(), Ct))).Error.Code);
+        Assert.Equal(new FormPersonDataValueResponse(north, "Norte", Inactive: true),
+            Value(await RunAsync(tenantId, ownerId, service => service.GetMemberAsync(ana, Ct))).Values[zone.Id]);
+
+        // Se conserva al guardar otro dato y al volver a mandar la misma opción; otra persona ya no la elige.
+        saved = Value(await SaveValuesAsync(tenantId, ownerId, ana, saved.Version, (branch.Id, "Planta")));
+        saved = Value(await SaveValuesAsync(tenantId, ownerId, ana, saved.Version, (zone.Id, north)));
+        Assert.Contains(north, await ValuesOfAsync(tenantId, ana), StringComparison.Ordinal);
+        Assert.Equal(FormPersonDataErrors.ValueInvalidCode, (await SaveValuesAsync(tenantId, ownerId, beto, null, (zone.Id, north))).Error.Code);
+        var row = Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(
+            new ListFormPersonDataValuesRequest { Search = "ana" }, Ct))).Items.Single();
+        Assert.True(row.Values[zone.Id].Inactive);
+    }
+
+    [Fact]
+    public async Task Two_saves_of_the_same_person_wait_for_each_other_and_the_second_one_is_a_conflict()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Dos guardados");
+        owner.Dispose();
+        var branch = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Sucursal"), Ct)));
+        var area = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Rubro"), Ct)));
+        var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct);
+
+        // Cada uno carga otro dato, así los dos llegan al bloqueo de la persona; dos que cargan el mismo dato esperan antes, en el suyo.
+        var key = FormPersonDataRepository.MemberLockKey(tenantId, ana);
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, key);
+        Task<Result<VersionResponse>> first, second;
+        await using (connection)
+        await using (transaction)
+        {
+            first = SaveValuesAsync(tenantId, ownerId, ana, null, (branch.Id, "Planta"));
+            second = SaveValuesAsync(tenantId, ownerId, ana, null, (area.Id, "Frío"));
+            await FormsTestData.WaitForLockWaitersAsync(factory, key, 2);
+            Assert.False(first.IsCompleted || second.IsCompleted, "Ningún guardado lee la fila mientras otro tiene a la persona.");
+            await transaction.CommitAsync(Ct);
+        }
+
+        var outcomes = await Task.WhenAll(OutcomeAsync(first), OutcomeAsync(second));
+        Assert.Single(outcomes, outcome => outcome == "saved");
+        Assert.Single(outcomes, outcome => outcome == "conflict");
+    }
+
+    [Fact]
+    public async Task A_value_waits_for_whoever_changes_its_data_item_or_its_source_and_then_it_is_invalid()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Valor bloqueado");
+        owner.Dispose();
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var options = await OptionIdsAsync(tenantId, zones.Id);
+        var zone = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(
+            new CreateFormPersonDataRequest("Zona", null, FormPersonDataType.Catalog, zones.Id), Ct)));
+        var branch = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Sucursal"), Ct)));
+        var ana = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, "Ana", Ct);
+
+        // Quien da de baja el dato lo tiene bloqueado: la carga espera y después el dato ya no sirve.
+        await HoldWhileAsync(tenantId, FormPersonDataRepository.DataLockKey(tenantId, branch.Id),
+            () => SaveValuesAsync(tenantId, ownerId, ana, null, (branch.Id, "Planta")),
+            """UPDATE tenant."FormPersonDataDefinitions" SET "IsActive" = false WHERE "Id" = @id""", branch.Id,
+            result => Assert.Equal(FormPersonDataErrors.ValueInvalidCode, result.IsFailure ? result.Error.Code : null));
+
+        // Quien guarda el catálogo lo tiene bloqueado: la carga espera y después la opción dada de baja ya no se elige.
+        await HoldWhileAsync(tenantId, FormCatalogRepository.LockKey(tenantId, zones.Id),
+            () => SaveValuesAsync(tenantId, ownerId, ana, null, (zone.Id, options["S"].ToString("D"))),
+            """UPDATE tenant."FormCatalogItems" SET "IsActive" = false WHERE "Id" = @id""", options["S"],
+            result => Assert.Equal(FormPersonDataErrors.ValueInvalidCode, result.IsFailure ? result.Error.Code : null));
+    }
+
+    [Fact]
+    public async Task A_member_of_two_organizations_has_separate_values_and_each_one_only_reaches_its_own_people()
+    {
+        var (ownerA, tenantA, ownerIdA) = await FormsTestData.BusinessAsync(factory, "Primera");
+        ownerA.Dispose();
+        var (ownerB, tenantB, ownerIdB) = await FormsTestData.BusinessAsync(factory, "Segunda");
+        ownerB.Dispose();
+        var branchA = Value(await RunAsync(tenantA, ownerIdA, service => service.CreateAsync(Text("Sucursal"), Ct)));
+        var branchB = Value(await RunAsync(tenantB, ownerIdB, service => service.CreateAsync(Text("Sucursal"), Ct)));
+        var inA = await OrganizationJourney.AddNamedMemberAsync(factory, tenantA, "Ana", Ct);
+        var userId = await UserOfAsync(tenantA, inA);
+        var inB = await OrganizationJourney.AddActiveMemberAsync(factory, tenantB, userId, Ct);
+
+        Value(await SaveValuesAsync(tenantA, ownerIdA, inA, null, (branchA.Id, "Centro")));
+        Assert.Empty(Value(await RunAsync(tenantB, ownerIdB, service => service.GetMemberAsync(inB, Ct))).Values);
+        var savedB = Value(await SaveValuesAsync(tenantB, ownerIdB, inB, null, (branchB.Id, "Norte")));
+        Assert.Equal("Centro", Value(await RunAsync(tenantA, ownerIdA, service => service.GetMemberAsync(inA, Ct))).Values[branchA.Id].Label);
+        Assert.Equal("Norte", Value(await RunAsync(tenantB, ownerIdB, service => service.GetMemberAsync(inB, Ct))).Values[branchB.Id].Label);
+
+        // La persona y el dato de la otra organización no se alcanzan.
+        Assert.Equal(FormPersonDataErrors.MemberNotFoundCode, (await RunAsync(tenantB, ownerIdB, service => service.GetMemberAsync(inA, Ct))).Error.Code);
+        Assert.Equal(FormPersonDataErrors.MemberNotFoundCode, (await SaveValuesAsync(tenantB, ownerIdB, inA, null, (branchB.Id, "x"))).Error.Code);
+        Assert.Equal(FormPersonDataErrors.ValueInvalidCode, (await SaveValuesAsync(tenantB, ownerIdB, inB, savedB.Version, (branchA.Id, "x"))).Error.Code);
+        Assert.Equal(FormPersonDataErrors.NotFoundCode, (await RunAsync(tenantB, ownerIdB, service => service.ListChoicesAsync(
+            branchA.Id, new ListFormPersonDataLookupsRequest(), Ct))).Error.Code);
+        var rows = Value(await RunAsync(tenantB, ownerIdB, service => service.ListValuesAsync(new ListFormPersonDataValuesRequest(), Ct))).Items;
+        Assert.DoesNotContain(rows, row => row.MemberId == inA);
+        Assert.Equal("Norte", rows.Single(row => row.MemberId == inB).Values[branchB.Id].Label);
+    }
+
+    [Fact]
+    public async Task The_table_pages_the_people_of_the_organization_without_emails_or_the_ones_who_left()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Tabla paginada");
+        owner.Dispose();
+        var people = new List<Guid>();
+        for (var index = 1; index <= 11; index++)
+            people.Add(await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, $"Persona {index:00}", Ct));
+        await AdminExecuteAsync(tenantId, """UPDATE tenant."Members" SET "Status" = 'Removed' WHERE "Id" = @id""", ("id", people[0]));
+
+        var first = Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(new ListFormPersonDataValuesRequest(), Ct)));
+        var second = Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(new ListFormPersonDataValuesRequest { Page = 2 }, Ct)));
+        Assert.Equal((11, 10, 1), (first.TotalCount, first.Items.Count, second.Items.Count));
+        Guid[] listed = [.. first.Items.Concat(second.Items).Select(row => row.MemberId)];
+        Assert.Equal(11, listed.Distinct().Count());
+        Assert.DoesNotContain(people[0], listed);
+        Assert.Equal(FormPersonDataErrors.MemberNotFoundCode, (await RunAsync(tenantId, ownerId, service => service.GetMemberAsync(people[0], Ct))).Error.Code);
+        Assert.DoesNotContain("@", JsonSerializer.Serialize(first), StringComparison.Ordinal);
+        Assert.Single(Value(await RunAsync(tenantId, ownerId, service => service.ListValuesAsync(
+            new ListFormPersonDataValuesRequest { Search = "persona 02", Status = OrganizationUserState.Active }, Ct))).Items);
+    }
+
     private static CreateFormPersonDataRequest Text(string name) => new(name, null, FormPersonDataType.Text, null);
 
     private static UpdateFormPersonDataRequest Update(FormPersonDataRow row, bool? isActive = null, string? name = null,
@@ -254,6 +518,98 @@ public sealed class FormPersonDataTests(ApiFactory factory)
     {
         Assert.Equal(FormPersonDataErrors.InUseCode, result.IsFailure ? result.Error.Code : null);
         return (IReadOnlyList<FormCatalogFieldUsage>?)result.Error.Metadata!["forms"];
+    }
+
+    private Task<Result<VersionResponse>> SaveValuesAsync(Guid tenantId, Guid userId, Guid memberId, uint? version,
+        params (Guid DataId, string? Value)[] values) =>
+        RunAsync(tenantId, userId, service => service.UpdateMemberAsync(new UpdateMemberPersonDataRequest(memberId,
+            values.ToDictionary(pair => pair.DataId, pair => pair.Value), version), Ct));
+
+    private static async Task<string> OutcomeAsync(Task<Result<VersionResponse>> save)
+    {
+        try
+        {
+            return (await save).IsSuccess ? "saved" : "failed";
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return "conflict";
+        }
+    }
+
+    private static string? Field<T>(Result<T> result) =>
+        result.IsFailure && result.Error is ValidationError error ? Assert.Single(error.Errors.Keys) : null;
+
+    /// <summary>
+    /// Toma el bloqueo como otro actor, arranca la carga, espera a que quede esperándolo, escribe el cambio del otro actor en su
+    /// transacción y la confirma: la carga sigue después y lee lo que quedó.
+    /// </summary>
+    private async Task HoldWhileAsync(Guid tenantId, string key, Func<Task<Result<VersionResponse>>> save, string sql, Guid id,
+        Action<Result<VersionResponse>> check)
+    {
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, key);
+        Task<Result<VersionResponse>> waiting;
+        await using (connection)
+        await using (transaction)
+        {
+            waiting = save();
+            await FormsTestData.WaitForLockWaitersAsync(factory, key, 1);
+            Assert.False(waiting.IsCompleted, "La carga espera a quien tiene el bloqueo.");
+            await using (var command = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, true);" + sql, connection, transaction))
+            {
+                command.Parameters.AddWithValue("tenant", tenantId.ToString());
+                command.Parameters.AddWithValue("id", id);
+                await command.ExecuteNonQueryAsync(Ct);
+            }
+
+            await transaction.CommitAsync(Ct);
+        }
+
+        check(await waiting);
+    }
+
+    private async Task<IReadOnlyDictionary<string, Guid>> OptionIdsAsync(Guid tenantId, Guid catalogId)
+    {
+        await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, tenantId, Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT "Code", "Id" FROM tenant."FormCatalogItems" WHERE "CatalogId" = @catalog
+            """, connection);
+        command.Parameters.AddWithValue("catalog", catalogId);
+        var ids = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        while (await reader.ReadAsync(Ct)) ids[reader.GetString(0)] = reader.GetGuid(1);
+        return ids;
+    }
+
+    private async Task<Guid> UserOfAsync(Guid tenantId, Guid memberId)
+    {
+        await using var connection = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, tenantId, Ct);
+        await using var command = new NpgsqlCommand("""SELECT "UserId" FROM tenant."Members" WHERE "Id" = @member""", connection);
+        command.Parameters.AddWithValue("member", memberId);
+        return (Guid)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    // Cuántas entradas de auditoría tiene la fila de valores de la persona y cuándo se escribió por última vez.
+    private async Task<(int Audits, DateTime? ModifiedAtUtc)> TraceOfAsync(Guid tenantId, Guid memberId)
+    {
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using (var scope = new NpgsqlCommand("SELECT set_config('app.tenant_id', @tenant, false)", connection))
+        {
+            scope.Parameters.AddWithValue("tenant", tenantId.ToString());
+            await scope.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using var command = new NpgsqlCommand("""
+            SELECT (SELECT count(*)::int FROM tenant."AuditEntries" AS a WHERE a."TenantId" = v."TenantId" AND a."EntityId" = v."Id"),
+                   v."ModifiedAtUtc"
+            FROM tenant."FormPersonDataValues" AS v WHERE v."TenantId" = @tenant AND v."MemberId" = @member
+            """, connection);
+        command.Parameters.AddWithValue("tenant", tenantId);
+        command.Parameters.AddWithValue("member", memberId);
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        Assert.True(await reader.ReadAsync(Ct));
+        return (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetDateTime(1));
     }
 
     private static T Value<T>(Result<T> result)

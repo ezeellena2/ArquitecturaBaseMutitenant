@@ -112,6 +112,15 @@ public sealed record FormPersonDataValuesRow(Guid MemberId, string Name, IReadOn
     public override string ToString() => nameof(FormPersonDataValuesRow);
 }
 
+/// <summary>
+/// Un dato activo de la organización con su fuente (E16): las columnas de la tabla de valores, la pestaña «Datos» y el dato que
+/// ordena la tabla. <see cref="CatalogId"/> es <c>null</c> en uno de texto.
+/// </summary>
+public sealed record FormPersonDataActiveRow(Guid Id, string Name, FormPersonDataType Type, Guid? CatalogId)
+{
+    public override string ToString() => nameof(FormPersonDataActiveRow);
+}
+
 /// <summary>Un dato activo de la organización, en la pestaña «Datos» de la ficha de una persona (E16).</summary>
 public sealed record FormPersonDataDefinitionItem(Guid Id, string Name, FormPersonDataType Type)
 {
