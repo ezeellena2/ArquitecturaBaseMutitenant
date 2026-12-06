@@ -49,7 +49,7 @@ public sealed class FormCatalogFieldRoleTests(ApiFactory factory)
         await AdminExecuteAsync(tenantId, """
             UPDATE tenant."FormDefinitions" SET "Draft" = jsonb_set("Draft", '{questions,0,recipientFilters}', @filters::jsonb)
             WHERE "Id" = @form
-            """, ("filters", $$"""[{"fieldId": "{{zoneId:D}}", "mode": "Recipient", "personDataId": "{{Guid.NewGuid():D}}"}]"""),
+            """, ("filters", $$"""[{"fieldId": "{{zoneId:D}}", "mode": "recipient", "personDataId": "{{Guid.NewGuid():D}}"}]"""),
             ("form", formId));
 
         // El detalle dice el papel y que lo usa la pregunta del filtro.

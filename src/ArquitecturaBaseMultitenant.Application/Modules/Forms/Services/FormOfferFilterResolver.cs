@@ -84,7 +84,7 @@ internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IForm
         {
             if (recipient!.Kind != StructuredRecipientKind.Member) return FormOfferFilterOutcome.NotForCustomers;
             reads.RecipientValues ??= recipient.UserId is { } userId
-                ? await personData.FindRecipientValuesAsync(userId, ct)
+                ? await personData.ListRecipientValuesAsync(userId, ct)
                 : new Dictionary<Guid, string>();
             foreach (var (field, data) in walked.ByRecipient)
             {

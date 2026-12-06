@@ -64,13 +64,13 @@ public interface IFormPersonDataReader
     /// Los valores del miembro real de quien recibe un formulario (B8): la membresía activa de esa cuenta en la organización, por la
     /// identidad de cada dato. Vacío si la cuenta no es un miembro activo o no tiene valores.
     /// </summary>
-    Task<IReadOnlyDictionary<Guid, string>> FindRecipientValuesAsync(Guid userId, CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, string>> ListRecipientValuesAsync(Guid userId, CancellationToken ct);
 
     /// <summary>
     /// Los valores de una persona de la organización por su membresía (B9, la persona de ejemplo de «Como si lo recibiera»), por la
     /// identidad de cada dato. Vacío si no tiene fila o es ajena: quien llama ya comprobó que es de la organización.
     /// </summary>
-    Task<IReadOnlyDictionary<Guid, string>> FindMemberValuesAsync(Guid memberId, CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, string>> ListMemberValuesAsync(Guid memberId, CancellationToken ct);
 
     /// <summary>
     /// Cuenta las opciones de una pregunta filtrada en SQL (B9, precisión 7), la misma cuenta que los avisos de publicar: sin campos
@@ -78,7 +78,7 @@ public interface IFormPersonDataReader
     /// de valores que tienen las personas activas con <c>formrecords.create</c>, y cuántas de esas personas no tienen cada dato. No
     /// escribe ni toma bloqueos.
     /// </summary>
-    Task<FormOfferOptionCount> CountOfferOptionsAsync(FormOfferOptionCountQuery query, CancellationToken ct);
+    Task<FormOfferOptionCounts> CountOfferOptionsAsync(FormOfferOptionCountQuery query, CancellationToken ct);
 
     /// <summary>
     /// De <paramref name="itemIds"/>, las opciones de <paramref name="catalogId"/> que tiene alguna persona en sus datos (E16, 129): el

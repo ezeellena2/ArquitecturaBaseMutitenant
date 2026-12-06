@@ -154,6 +154,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                 .Annotation("Npgsql:IndexMethod", "gin")
                 .Annotation("Npgsql:IndexOperators", new[] { "jsonb_path_ops" });
 
+            // El listado y los datos para un filtro buscan por el nombre o la clave con la expresión de ApplySearch
+            // (paginado-y-busqueda.md); las tablas son nuevas y están vacías, así que van en la transacción de la migración.
+            migrationBuilder.Sql("""CREATE INDEX "IX_FormPersonDataDefinitions_Search_Name" ON tenant."FormPersonDataDefinitions" USING gin (public.f_unaccent(lower("Name")) public.gin_trgm_ops);""");
+            migrationBuilder.Sql("""CREATE INDEX "IX_FormPersonDataDefinitions_Search_Key" ON tenant."FormPersonDataDefinitions" USING gin (public.f_unaccent(lower("Key")) public.gin_trgm_ops);""");
+
             migrationBuilder.EnableTenantRls("tenant", "FormPersonDataDefinitions");
             migrationBuilder.EnableTenantRls("tenant", "FormPersonDataValues");
             migrationBuilder.Sql("""GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tenant."FormPersonDataDefinitions", tenant."FormPersonDataValues" TO mt_app;""");

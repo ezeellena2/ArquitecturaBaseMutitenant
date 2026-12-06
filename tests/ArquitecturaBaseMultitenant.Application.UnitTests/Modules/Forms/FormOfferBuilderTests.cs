@@ -613,7 +613,7 @@ public sealed class FormOfferBuilderTests
                 {
                     [nameof(IFormPersonDataReader.ListActiveAsync)] = _ =>
                         Task.FromResult<IReadOnlyList<FormPersonDataActiveRow>>([.. PersonData]),
-                    [nameof(IFormPersonDataReader.FindRecipientValuesAsync)] = args =>
+                    [nameof(IFormPersonDataReader.ListRecipientValuesAsync)] = args =>
                     {
                         PersonDataReads.Add((Guid)args[0]!);
                         return Task.FromResult<IReadOnlyDictionary<Guid, string>>(

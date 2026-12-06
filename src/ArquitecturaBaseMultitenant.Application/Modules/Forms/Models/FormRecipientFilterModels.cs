@@ -115,9 +115,9 @@ public sealed record FormOfferOptionCountQuery(Guid CatalogId, string? Match, IR
 /// opciones; con ellos, la de la combinación más grande, con los textos de sus opciones unidos con «, » en <see cref="MaxLabel"/>, y
 /// cuántas personas no tienen cada dato (o tienen una opción que no es de su fuente), por la identidad del dato.
 /// </summary>
-public sealed record FormOfferOptionCount(int Max, string? MaxLabel, IReadOnlyDictionary<Guid, int> PeopleWithoutData)
+public sealed record FormOfferOptionCounts(int Max, string? MaxLabel, IReadOnlyDictionary<Guid, int> PeopleWithoutData)
 {
-    public override string ToString() => nameof(FormOfferOptionCount);
+    public override string ToString() => nameof(FormOfferOptionCounts);
 }
 
 /// <summary>El motivo de un aviso al comprobar la publicación (E16): no frena la publicación.</summary>

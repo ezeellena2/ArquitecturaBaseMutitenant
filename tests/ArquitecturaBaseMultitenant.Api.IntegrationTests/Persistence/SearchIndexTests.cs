@@ -65,6 +65,9 @@ public sealed class SearchIndexTests(ApiFactory factory)
             // E15 (B4): la búsqueda de la planilla y la condición «contiene» miran los textos de las respuestas; el índice
             // trigram es parcial, de los textos largos, que es lo único que busca la planilla.
             new("tenant", "FormRecordValues", "TextValue"),
+            // E16: el listado de los datos de las personas busca por el nombre o la clave, y los datos para un filtro, por el nombre.
+            new("tenant", "FormPersonDataDefinitions", "Name"),
+            new("tenant", "FormPersonDataDefinitions", "Key"),
         ],
         // E15 (B6): las opciones de catálogo de «Filtros» se buscan por su última etiqueta sellada, una proyección agrupada por
         // opción sobre las filas de una sola pregunta, que ya acota (TenantId, FieldId, ChoiceId). Un índice trigram sobre

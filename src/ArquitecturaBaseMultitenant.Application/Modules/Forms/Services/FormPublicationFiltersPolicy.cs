@@ -75,7 +75,7 @@ internal sealed class FormPublicationFiltersPolicy(FormOfferFilterResolver resol
 
     /// <summary>Los avisos de la pregunta, en el orden de la spec: el máximo o el cero, las personas sin el dato y los clientes.</summary>
     private static List<FormPublicationWarningResponse> Warnings(FormDraftQuestion question, FormAudience audience,
-        FormOfferFilterCheck checkedFilters, FormOfferOptionCount count, int limit)
+        FormOfferFilterCheck checkedFilters, FormOfferOptionCounts count, int limit)
     {
         var warnings = new List<FormPublicationWarningResponse>();
         var label = checkedFilters.Recipients.Count == 0 ? null : count.MaxLabel;

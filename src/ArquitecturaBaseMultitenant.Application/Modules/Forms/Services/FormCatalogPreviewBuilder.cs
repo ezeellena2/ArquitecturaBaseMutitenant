@@ -45,7 +45,7 @@ internal sealed class FormCatalogPreviewBuilder(IMemberDirectoryReader members, 
         if (request.SampleMemberId is { } memberId)
         {
             if (await members.FindSampleAsync(memberId, ct) is null) return FormCatalogErrors.SampleMemberNotFound;
-            sampleValues = await personData.FindMemberValuesAsync(memberId, ct);
+            sampleValues = await personData.ListMemberValuesAsync(memberId, ct);
         }
 
         if (catalog is not { Source: FormCatalogSource.Manual, IsActive: true }) return Unavailable;

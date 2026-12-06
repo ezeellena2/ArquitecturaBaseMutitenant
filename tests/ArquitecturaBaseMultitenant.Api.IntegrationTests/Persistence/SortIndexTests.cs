@@ -145,6 +145,19 @@ public sealed class SortIndexTests(ApiFactory factory)
             new("FormRecordQueryFilters.Sort", "answerNumber", null),
             new("FormRecordQueryFilters.Sort", "answerDate", null),
             new("FormRecordQueryFilters.Sort", "answerBool", null),
+            // Datos de las personas (E16): la posición, el nombre y el tipo son columnas de la definición, con su índice. La clave
+            // es única en la organización, la fuente sale de su catálogo y el estado es el circuito de 264; una organización tiene a
+            // lo sumo FormPersonDataDefinition.MaxActive datos activos, y se ordenan sin índice.
+            new("FormPersonDataReader.Sort", "position", new("tenant", "FormPersonDataDefinitions", "Position")),
+            new("FormPersonDataReader.Sort", "name", new("tenant", "FormPersonDataDefinitions", "Name")),
+            new("FormPersonDataReader.Sort", "key", null),
+            new("FormPersonDataReader.Sort", "type", new("tenant", "FormPersonDataDefinitions", "Type")),
+            new("FormPersonDataReader.Sort", "catalogName", null),
+            new("FormPersonDataReader.Sort", "status", null),
+            // La tabla de valores (E16, B4) ordena a las personas que lista Usuarios: el nombre sale de la cuenta, como en Usuarios,
+            // y el valor de un dato, del jsonb de su fila (264, lo vacío al final).
+            new("FormPersonDataReader.PeopleSort", "name", null),
+            new("FormPersonDataReader.PeopleSort", "attribute", null),
         ],
     };
 

@@ -188,7 +188,8 @@
                   "label": null,
                   "code": "WhatsApp.Flow.NotPublishedForNumber",
                   "minSelections": null,
-                  "maxOptions": null
+                  "maxOptions": null,
+                  "dataName": null
                 }
               ]
             }

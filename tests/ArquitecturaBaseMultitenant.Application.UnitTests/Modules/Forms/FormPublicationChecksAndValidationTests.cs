@@ -294,7 +294,7 @@ public sealed class FormPublicationChecksAndValidationTests
         var harness = scenario.Harness;
 
         // 205 opciones y un filtro según quien lo recibe: se publica. El máximo entra, así que solo se dice quiénes no tienen la zona.
-        harness.Counts = _ => new FormOfferOptionCount(180, "Sur", new Dictionary<Guid, int> { [scenario.Zone.Id] = 2 });
+        harness.Counts = _ => new FormOfferOptionCounts(180, "Sur", new Dictionary<Guid, int> { [scenario.Zone.Id] = 2 });
         var fits = await scenario.CheckAsync(FormAudience.Employees, scenario.One(byZone));
         Assert.Null(fits.Failure);
         Assert.Empty(fits.Issues);
@@ -306,7 +306,7 @@ public sealed class FormPublicationChecksAndValidationTests
         Assert.Equal(FormLimits.MaxCatalogChoiceOptions, harness.CatalogReader.BatchTakes[^1].Take);
 
         // Pasa el límite: «Como mucho 240 opciones por persona (Centro), de un límite de 200.», con los fijos en la cuenta.
-        harness.Counts = _ => new FormOfferOptionCount(240, "Centro", new Dictionary<Guid, int> { [scenario.Zone.Id] = 0 });
+        harness.Counts = _ => new FormOfferOptionCounts(240, "Centro", new Dictionary<Guid, int> { [scenario.Zone.Id] = 0 });
         var over = await scenario.CheckAsync(FormAudience.Employees,
             scenario.One(byZone, FormRecipientFilter.Fixed(scenario.KindField.Id, "Frío")));
         Assert.Null(over.Failure);
@@ -316,14 +316,14 @@ public sealed class FormPublicationChecksAndValidationTests
         Assert.NotNull(harness.CountQueries[^1].Match);
 
         // En «elegir varias» el límite es 20, y pasarlo también solo avisa.
-        harness.Counts = _ => new FormOfferOptionCount(25, "Norte", new Dictionary<Guid, int>());
+        harness.Counts = _ => new FormOfferOptionCounts(25, "Norte", new Dictionary<Guid, int>());
         var several = await scenario.CheckAsync(FormAudience.Employees, scenario.Several(byZone));
         Assert.Null(several.Failure);
         Assert.Equal((FormPublicationWarningCode.MaxOptionsPerRecipient, (int?)25, (int?)20),
             (several.Warnings[0].Code, several.Warnings[0].Max, several.Warnings[0].Limit));
 
         // Da cero: «Con estos filtros nadie ve ninguna opción.», y las personas sin la zona.
-        harness.Counts = _ => new FormOfferOptionCount(0, null, new Dictionary<Guid, int> { [scenario.Zone.Id] = 3 });
+        harness.Counts = _ => new FormOfferOptionCounts(0, null, new Dictionary<Guid, int> { [scenario.Zone.Id] = 3 });
         var zero = await scenario.CheckAsync(FormAudience.Employees, scenario.One(byZone));
         Assert.Null(zero.Failure);
         Assert.Equal([FormPublicationWarningCode.NoOptionsForRecipients, FormPublicationWarningCode.PeopleWithoutData],
@@ -337,7 +337,7 @@ public sealed class FormPublicationChecksAndValidationTests
         var scenario = new FilterScenario(cold: 2, dry: 2);
         var byZone = FormRecipientFilter.Recipient(scenario.ZoneField.Id, scenario.Zone.Id);
         var cold = FormRecipientFilter.Fixed(scenario.KindField.Id, "Frío");
-        scenario.Harness.Counts = _ => new FormOfferOptionCount(2, "Norte", new Dictionary<Guid, int>());
+        scenario.Harness.Counts = _ => new FormOfferOptionCounts(2, "Norte", new Dictionary<Guid, int>());
 
         // Solo para clientes: un cliente no tiene datos (42), así que frena, sin contar nada.
         var customers = await scenario.CheckAsync(FormAudience.Customers, scenario.One(byZone));
@@ -462,7 +462,7 @@ public sealed class FormPublicationChecksAndValidationTests
         /// <summary>
         /// La cuenta por combinación de la base (B9, precisión 7); sin ella, las opciones que dejan los fijos, sin personas.
         /// </summary>
-        public Func<FormOfferOptionCountQuery, FormOfferOptionCount>? Counts { get; set; }
+        public Func<FormOfferOptionCountQuery, FormOfferOptionCounts>? Counts { get; set; }
 
         public List<FormOfferOptionCountQuery> CountQueries { get; } = [];
 
@@ -489,14 +489,14 @@ public sealed class FormPublicationChecksAndValidationTests
             }
         }
 
-        private async Task<FormOfferOptionCount> CountAsync(FormOfferOptionCountQuery query)
+        private async Task<FormOfferOptionCounts> CountAsync(FormOfferOptionCountQuery query)
         {
             CountQueries.Add(query);
             if (Counts is not null) return Counts(query);
             var count = query.Match is null
                 ? (CatalogReader.Items.GetValueOrDefault(query.CatalogId) ?? []).Count(item => item.IsActive)
                 : (await CatalogReader.ListMatchingActiveItemBatchAsync(query.CatalogId, [], query.Match, int.MaxValue, Ct)).Count;
-            return new FormOfferOptionCount(count, null, new Dictionary<Guid, int>());
+            return new FormOfferOptionCounts(count, null, new Dictionary<Guid, int>());
         }
 
         public void AddManualCatalog(Guid id, string name, int activeItems, bool isActive = true, FormCatalogField[]? fields = null)
