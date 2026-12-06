@@ -1,6 +1,6 @@
 # E16 · Datos de las personas: guía por tarea (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E16](16-datos-de-las-personas.md), que dice qué leer y cómo se cierra. Tiene lo común y las tareas del contrato y del back del [plan](../2026-11-08-etapa-16-datos-de-las-personas.md): sus archivos, su molde, su test, lo que no se hace y la tarea de la E14 o la E15 que espera cada una. Las del front están en la [guía del front](16-parte-guia-front.md). Cada tarea es una subtarea de KAN-194 en Jira, con el mismo texto.
+**Estado:** cerrado · se cerró el 2026-12-06, con el código listo, con la [spec de la E16](16-datos-de-las-personas.md), de la que es parte; ella dice cómo se cerró y qué falta verificar. Tiene lo común y las tareas del contrato y del back del plan, que se retiró al cerrar y queda en la historia de git: sus archivos, su molde, su test, lo que no se hace y la tarea de la E14 o la E15 que espera cada una. Las del front están en la [guía del front](16-parte-guia-front.md). Cada tarea es una subtarea de KAN-194 en Jira, con el mismo texto.
 
 ## Guía por tarea
 

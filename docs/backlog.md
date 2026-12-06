@@ -354,3 +354,14 @@ Las dos tareas del bloque `e15/ia` del [ADR 0074](decisions/0074-ia-integral-rep
 - **El conflicto lado a lado no muestra un cambio de papel.** Dónde: `CatalogConflictDialog.tsx` (`fieldSummary`) y `lib/catalogConflict.ts` (F4).
 - **Mostrar `RecipientFilterForCustomers` en la zona «Qué opciones ve cada persona» y abrirla con él.** Hoy sale bajo el texto de la pregunta porque `FormFieldError` no lleva el código. Dónde: `src/modules/forms/errors.ts` y `RecipientFiltersZone.tsx` (F5).
 - **Un 409 de oferta al mandar con `fieldId`, para mostrar el motivo en la fila de su pregunta y no bajo «En WhatsApp».** Dónde: `SendFormDialog.tsx` (`rejectedOfferProblem`) y `POST …/conversations/{id}/forms` (F6).
+
+## Verificación de la etapa 16-datos-de-las-personas
+
+Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). Viene de la sección «Verificación de la etapa» del plan, que se retiró con el código listo del 2026-12-06; lo que trajo la etapa y cómo se cerró su código están en la [spec](plans/formularios/16-datos-de-las-personas.md#cómo-se-cierra). `F/` es el front.
+
+- **E2E real** (`F/scripts/test-e2e-real-forms.mjs` [E12]): con el Meta simulado de la E14, definir «Zona», cargarla, armar el filtro, publicar con avisos y mandar a quien tiene el dato y a quien no.
+- **Recorrido** (`F/scripts/recorrido-usuario-forms.mjs` [E12]): `una-zona-para-cada-persona`, más sacar a una persona y revocar la invitación de otra con «Zona» cargada, con sus valores borrados.
+- **Galería** (`F/scripts/capturas/etapa-16.json`), a 1440, 390 y 320: solo `FRM-Datos-Personas`, `FRM-Usuario-Datos`, `FRM-Catalogo-16`, `FRM-Editor-16`, `FRM-Publicar-16`, `WA-Chats-Formulario-16`, `FRM-Respuestas-16` y sus teléfonos.
+- El retiro del módulo no corresponde.
+
+La prueba con Meta de la spec (dos zonas, una persona sin el dato y una persona de dos organizaciones), con el número de una organización de prueba, no es de esta verificación: va en la I1 de la 10.

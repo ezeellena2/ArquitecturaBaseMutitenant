@@ -1,6 +1,6 @@
 # E16 · Datos de las personas y filtros por destinatario: datos y contrato (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E16](16-datos-de-las-personas.md), que dice qué leer, qué se construye y cómo se cierra.
+**Estado:** cerrado · se cerró el 2026-12-06, con el código listo, con la [spec de la E16](16-datos-de-las-personas.md), de la que es parte; ella dice qué leer, qué se construyó, cómo se cerró y qué falta verificar.
 
 ## Contrato
 
