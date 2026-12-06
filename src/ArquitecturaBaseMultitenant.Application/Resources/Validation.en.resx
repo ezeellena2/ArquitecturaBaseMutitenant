@@ -50,4 +50,9 @@
   <data name="WebsiteInvalid" xml:space="preserve"><value>Enter a web address that starts with http:// or https://.</value></data>
   <data name="LogoInvalid" xml:space="preserve"><value>Upload a PNG, JPG, or WebP image up to 512 KiB.</value></data>
   <data name="LogoRemoveConflict" xml:space="preserve"><value>Upload an image or remove the current one, not both.</value></data>
+  <data name="ReportDimensionUnknown" xml:space="preserve"><value>That field is not in the report.</value></data>
+  <data name="ReportOperatorNotAllowed" xml:space="preserve"><value>That report field can't be used that way.</value></data>
+  <data name="ReportValueInvalid" xml:space="preserve"><value>Check that report value.</value></data>
+  <data name="ReportMixedCurrencies" xml:space="preserve"><value>To add up amounts, group or filter by their currency.</value></data>
+  <data name="ReportTooComplex" xml:space="preserve"><value>The report asks for too much at once. Simplify it.</value></data>
 </root>

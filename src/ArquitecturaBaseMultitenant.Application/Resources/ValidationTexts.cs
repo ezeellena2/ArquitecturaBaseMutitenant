@@ -81,5 +81,15 @@ public static class ValidationTexts
 
     public static string LogoRemoveConflict => Get(nameof(LogoRemoveConflict));
 
+    public static string ReportDimensionUnknown => Get(nameof(ReportDimensionUnknown));
+
+    public static string ReportOperatorNotAllowed => Get(nameof(ReportOperatorNotAllowed));
+
+    public static string ReportValueInvalid => Get(nameof(ReportValueInvalid));
+
+    public static string ReportMixedCurrencies => Get(nameof(ReportMixedCurrencies));
+
+    public static string ReportTooComplex => Get(nameof(ReportTooComplex));
+
     private static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture) ?? key;
 }

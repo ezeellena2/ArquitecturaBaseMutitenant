@@ -40,4 +40,13 @@ public static class ReportQueryLimits
     public const int MaxGroupBy = 3;
     public const int MaxMetrics = 5;
     public const int MaxSort = 3;
+
+    /// <summary>Los valores de un filtro <c>in</c>.</summary>
+    public const int MaxFilterValues = 50;
+
+    /// <summary>El largo de un valor de texto de un filtro.</summary>
+    public const int MaxValueLength = 200;
 }
+
+/// <summary>Una consulta con la definición de su dataset, lo que valida <c>ReportQueryValidator</c>.</summary>
+public sealed record ReportQueryCheck(ReportQuery Query, ReportDatasetDefinition Dataset);

@@ -1,5 +1,6 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using FluentValidation;
 
@@ -7,10 +8,12 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
 /// <summary>
 /// Detecta servicios que construyen o inyectan validadores concretos en vez del puerto común. Mantiene una
-/// sola entrada para la validación de solicitudes. La única excepción es una fuente de acciones del asistente
+/// sola entrada para la validación de solicitudes. Una excepción es una fuente de acciones del asistente
 /// (<see cref="IAssistantActionSource"/>, ADR 0068 §5): recibe los <c>IValidator&lt;T&gt;</c> de su pedido y los corre con
 /// <c>RequestValidator.ValidateAsync</c>, porque el puerto los resuelve con <see cref="IServiceProvider"/> y el árbol de solo
 /// lectura de <c>AssistantActionDeclarationTests</c> no puede recorrerlo; así recorre cada validador y el resultado es el de la ruta.
+/// La otra es <see cref="ReportQueryPolicy"/> (ADR 0074, pilar 2), que construye su <c>ReportQueryValidator</c>: valida una
+/// consulta del modelo contra la definición de su dataset, no un pedido HTTP, y devuelve el código <c>Reports.Query.*</c> de cada falla.
 /// </summary>
 public sealed class InjectedValidatorTests
 {
@@ -26,7 +29,8 @@ public sealed class InjectedValidatorTests
                 && !typeof(IAssistantActionSource).IsAssignableFrom(type))
             .SelectMany(InjectedValidatorViolations);
         var constructionViolations = ConstructedValidatorViolations(ApplicationAssembly)
-            .Where(violation => violation.StartsWith(ServicesNamespace + ".", StringComparison.Ordinal));
+            .Where(violation => violation.StartsWith(ServicesNamespace + ".", StringComparison.Ordinal)
+                && !violation.StartsWith(typeof(ReportQueryPolicy).FullName + ":", StringComparison.Ordinal));
 
         Assert.Empty(constructorViolations.Concat(constructionViolations));
     }
