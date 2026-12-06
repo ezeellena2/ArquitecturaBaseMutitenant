@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 
@@ -25,7 +24,7 @@ public interface IFormPersonDataReader
     /// Las preguntas que filtran con el dato según quien lo recibe, en el borrador y en la versión activa de cada formulario, por el
     /// nombre del formulario y primero el borrador; hasta <paramref name="max"/>.
     /// </summary>
-    Task<IReadOnlyList<FormCatalogFieldUsage>> ListUsagesAsync(Guid personDataId, int max, CancellationToken ct);
+    Task<IReadOnlyList<FormPersonDataUsageRow>> ListUsagesAsync(Guid personDataId, int max, CancellationToken ct);
 
     /// <summary>Cuántas personas tienen un valor del dato: las que pierden su valor si cambia el tipo o la fuente.</summary>
     Task<int> CountValuesAsync(Guid personDataId, CancellationToken ct);

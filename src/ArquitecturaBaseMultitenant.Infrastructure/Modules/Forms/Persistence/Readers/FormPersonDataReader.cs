@@ -69,7 +69,7 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
         return found is null ? null : (await RowsAsync(tenantId, [found], ct))[found.Id];
     }
 
-    public async Task<IReadOnlyList<FormCatalogFieldUsage>> ListUsagesAsync(Guid personDataId, int max, CancellationToken ct)
+    public async Task<IReadOnlyList<FormPersonDataUsageRow>> ListUsagesAsync(Guid personDataId, int max, CancellationToken ct)
     {
         if (max <= 0) return [];
         var tenantId = tenantContext.RequiredTenantId;
@@ -78,8 +78,8 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
             .ThenBy(usage => usage.QuestionLabel).ThenBy(usage => usage.FieldId)
             .Take(max)
             .ToListAsync(ct);
-        return [.. usages.Select(usage => new FormCatalogFieldUsage(usage.FormId, usage.FormName, usage.FieldId, usage.QuestionLabel,
-            (FormCatalogFieldUsageVersion)usage.Version))];
+        return [.. usages.Select(usage => new FormPersonDataUsageRow(personDataId, new FormCatalogFieldUsage(usage.FormId, usage.FormName,
+            usage.FieldId, usage.QuestionLabel, (FormCatalogFieldUsageVersion)usage.Version)))];
     }
 
     public async Task<int> CountValuesAsync(Guid personDataId, CancellationToken ct) =>
@@ -118,8 +118,8 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             // Solo por el nombre: la tabla no muestra correos y no se busca por ellos.
-            var named = context.Users.AsNoTracking().ApplySearch(request.Search, user => user.DisplayName).Select(user => (Guid?)user.Id);
-            members = members.Where(member => named.Contains(member.UserId));
+            var named = MemberSearch.MatchingMemberIdsByName(context, tenantId, request.Search);
+            members = members.Where(member => named.Contains(member.Id));
         }
 
         var states = OrganizationUserReader.StatesOf(context, members, tenantId, nowUtc);

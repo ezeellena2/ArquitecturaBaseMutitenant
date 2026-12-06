@@ -62,7 +62,7 @@ internal sealed class FormPersonDataEditor(IFormPersonDataRepository repository,
         if (changesSource || deactivates)
         {
             var usages = await reader.ListUsagesAsync(data.Id, FormCatalogLimits.MaxFieldUsages, ct);
-            if (usages.Count > 0) return FormPersonDataErrors.InUse(canReadForms ? usages : null);
+            if (usages.Count > 0) return FormPersonDataErrors.InUse(canReadForms ? [.. usages.Select(row => row.Usage)] : null);
         }
 
         if (changesSource || isActive)

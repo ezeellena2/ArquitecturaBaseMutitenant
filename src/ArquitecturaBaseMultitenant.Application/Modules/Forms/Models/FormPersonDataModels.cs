@@ -44,6 +44,15 @@ public sealed record FormPersonDataRow(Guid Id, string Key, string Name, FormPer
     public override string ToString() => nameof(FormPersonDataRow);
 }
 
+/// <summary>
+/// Una pregunta que filtra con el dato según quien lo recibe, en el borrador o en la versión activa de un formulario (E16): lo que
+/// nombra <c>InUse</c>, como <see cref="FormCatalogFieldUsageRow"/> en un campo de un catálogo.
+/// </summary>
+public sealed record FormPersonDataUsageRow(Guid PersonDataId, FormCatalogFieldUsage Usage)
+{
+    public override string ToString() => nameof(FormPersonDataUsageRow);
+}
+
 /// <summary>El alta de un dato de las personas (E16): la clave nace del nombre en la pantalla y queda fija al guardar (130).</summary>
 public sealed record CreateFormPersonDataRequest(string? Name, string? Key, FormPersonDataType? Type, Guid? CatalogId)
 {
