@@ -25,10 +25,10 @@ public sealed record FormCatalogItemHttpInput(Guid? ItemId, string? LocalId, str
 
 /// <summary>
 /// Un campo de las opciones (E13): uno guardado con <c>id</c> o uno nuevo con <c>localId</c>; la clave queda fija al guardar, y
-/// <c>min</c> y <c>max</c> van como texto canónico, un número o <c>yyyy-MM-dd</c>.
+/// <c>min</c> y <c>max</c> van como texto canónico, un número o <c>yyyy-MM-dd</c>. <c>role</c> es su papel (E16); sin él, Data.
 /// </summary>
 public sealed record FormCatalogFieldHttpInput(Guid? Id, string? LocalId, string? Key, string? Name, FormCatalogFieldType? Type,
-    Guid? SourceCatalogId, bool? Required, bool? Unique, int? MaxLength, string? Min, string? Max);
+    Guid? SourceCatalogId, bool? Required, bool? Unique, int? MaxLength, string? Min, string? Max, FormCatalogFieldRole? Role = null);
 
 /// <summary>Qué arma el título y la descripción en WhatsApp (E13): <c>text</c>, <c>code</c>, <c>value</c>, <c>detail</c> o <c>field:&lt;id&gt;</c>.</summary>
 public sealed record FormCatalogPresentationHttpInput(IReadOnlyList<string>? Title, IReadOnlyList<string>? Description);

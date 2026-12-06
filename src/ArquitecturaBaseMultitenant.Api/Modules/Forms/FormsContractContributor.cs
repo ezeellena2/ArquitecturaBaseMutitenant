@@ -14,8 +14,8 @@ using FormsPermissions = ArquitecturaBaseMultitenant.Domain.Authorization.Permis
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
 
 /// <summary>
-/// Documenta las rutas de Formularios y sus catálogos (E12, E13 y E14): acceso, permiso, módulo, errores con sus textos y los topes
-/// de las listas.
+/// Documenta las rutas de Formularios, sus catálogos y los datos de las personas (E12 a E16): acceso, permiso, módulo, errores con
+/// sus textos y los topes de las listas.
 /// </summary>
 internal sealed partial class FormsContractContributor : IHttpContractContributor
 {
@@ -73,6 +73,16 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("FormDashboardChoiceCardResponse", "options", FormLimits.MaxDashboardBreakdownRows),
         ("FormDashboardResponse", "respondents", FormLimits.MaxDashboardBreakdownRows),
         ("FormDashboardSettingsResponse", "hiddenCards", FormLimits.MaxDashboardSettingKeys),
+        // Los datos de las personas y los filtros por destinatario (E16).
+        ("FormPersonDataRow", "usedBy", FormPersonDataLimits.MaxUsedByNames),
+        ("FormMemberPersonDataResponse", "definitions", FormPersonDataLimits.MaxActive),
+        ("FormQuestionHttpInput", "recipientFilters", FormRecipientFilterLimits.MaxFilters),
+        ("FormQuestionResponse", "recipientFilters", FormRecipientFilterLimits.MaxFilters),
+        ("FormCatalogOfferPreviewHttpRequest", "filters", FormRecipientFilterLimits.MaxFilters),
+        ("FormCatalogOfferMaximumsHttpRequest", "filters", FormRecipientFilterLimits.MaxFilters),
+        ("FormCatalogOfferPreviewResponse", "options", FormRecipientFilterLimits.PreviewOptions),
+        ("FormCatalogOfferMaximumsResponse", "peopleWithoutData", FormRecipientFilterLimits.MaxFilters),
+        ("PublicationCheckResponse", "warnings", FormRecipientFilterLimits.MaxPublicationWarnings),
     ];
 
     // Los topes de una opción y del borrador de un formulario (269): la pantalla los lee del contrato.
@@ -89,6 +99,10 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("FormChoiceHttpInput", "label", FormsTextLimits.ChoiceLabel),
         ("FormRecordFiltersHttpRequest", "search", FormsTextLimits.RecordSearch),
         ("FormRecordFacetOptionsHttpRequest", "search", FormsTextLimits.RecordSearch),
+        ("CreateFormPersonDataHttpRequest", "name", FormsTextLimits.PersonDataName),
+        ("CreateFormPersonDataHttpRequest", "key", FormsTextLimits.PersonDataKey),
+        ("UpdateFormPersonDataHttpRequest", "name", FormsTextLimits.PersonDataName),
+        ("FormRecipientFilterHttpInput", "value", FormsTextLimits.FieldTextLength),
     ];
 
     /// <summary>La clave de un campo: nace del nombre, en minúsculas y sin acentos (E13).</summary>
@@ -150,11 +164,14 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
                     },
                 };
                 DescribeFormsProblemProperties(document, problem.Properties);
+                DescribePersonDataProblemProperties(problem.Properties);
             }
             DescribeFormSchemas(document, schemas);
+            DescribePersonDataSchemas(schemas);
         }
 
         DescribeFormsOperations(document);
+        DescribePersonDataOperations(document);
 
         foreach (var (path, item) in document.Paths.Where(pair => pair.Key.StartsWith(Prefix, StringComparison.Ordinal)))
             foreach (var (method, operation) in item.Operations ?? [])
@@ -184,6 +201,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
     private static string Permission(string path, HttpMethod method) =>
         path.EndsWith("/used-by", StringComparison.Ordinal) ? FormsPermissions.Read
         : method == HttpMethod.Put || method == HttpMethod.Post && !path.EndsWith("/catalogs/previews", StringComparison.Ordinal)
+            && !IsOfferPath(path)
             || path.Contains("/sources/", StringComparison.Ordinal)
             ? FormsPermissions.CatalogsManage : FormsPermissions.CatalogsRead;
 
@@ -208,7 +226,8 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         var filtersPreview = path == Prefix + "/previews";
         var template = path.EndsWith("/template", StringComparison.Ordinal);
         var usedBy = path.EndsWith("/used-by", StringComparison.Ordinal);
-        if (usedBy) errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
+        var offerPreview = path.EndsWith("/offer-previews", StringComparison.Ordinal);
+        if (usedBy || IsOfferPath(path)) errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
         if (!(withId && method == HttpMethod.Get && !path.EndsWith("/items", StringComparison.Ordinal) && !usedBy)
             && !path.EndsWith("/filter-counts", StringComparison.Ordinal)
             && !path.EndsWith("/sources/members", StringComparison.Ordinal))
@@ -221,6 +240,8 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
                 HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"), HttpContractDocumentation.CoreError(409, "Request.InProgress")]);
         if (update || preview || apply) errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
         if (withId || template) Add(404, FormCatalogErrors.NotFoundCode);
+        if (offerPreview) Add(400, FormCatalogErrors.SampleMemberNotFoundCode, "sampleMemberId");
+        if (IsOfferPath(path)) Add(400, FormDraftErrors.RecipientFilterInvalidCode, "filters.{j}");
         if (create || update || filtersPreview)
         {
             Add(400, FormCatalogErrors.SampleRequiredCode, "sampleMemberId");
@@ -288,6 +309,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
 
     private static string Description(string path, HttpMethod method)
     {
+        var offerPreview = path.EndsWith("/offer-previews", StringComparison.Ordinal);
         if (path == Prefix) return method == HttpMethod.Get
             ? "Listado paginado (10 por defecto; 20, 50 o 100) con search, source (all, manual, members o contacts), status (all, active o inactive) y sort por name, source, valueType, optionsCount o status, con - delante el otro sentido (264); optionsCount nulo va al final en los dos sentidos y source, valueType y status ordenan por su orden."
             : "Alta con Location: sin tipo, Text; Members con condiciones exige sampleMemberId. Uno a mano puede traer fields, que nacen sin valores, y presentation (E13). Devuelve el detalle y el mapa de ids de las opciones nuevas.";
@@ -302,10 +324,12 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         if (path.Contains("/sources/", StringComparison.Ordinal)) return "Lista paginada con search y orden por name, para editar los filtros.";
         if (path.EndsWith("/sample-members", StringComparison.Ordinal)) return "Personas de ejemplo de la organización, sin correo, con los nombres de sus empresas y sus roles (vacíos sin users.read, KAN-159).";
         if (path.EndsWith("/sample-contacts", StringComparison.Ordinal)) return "Clientes de ejemplo de Clientes, sin teléfono (C12). Sin whatsapp.customers, devuelve página vacía y restrictedReason en lugar de 403 (KAN-158).";
+        if (offerPreview) return "«Como si lo recibiera» de una pregunta con filtros por destinatario sin guardar (E16): el estado (Ready, RecipientDataMissing con missingData o FilterUnavailable), el total exacto y hasta 20 opciones con la presentación de la pregunta. No escribe ni toma bloqueos; 501 hasta la B9.";
+        if (path.EndsWith("/offer-maximums", StringComparison.Ordinal)) return "El máximo por persona con los filtros sin guardar (E16, precisión 7): max, maxLabel (los valores de la combinación más grande, null con solo filtros fijos), limit y peopleWithoutData, cuántas personas activas con formrecords.create no tienen cada dato, sin nombres. No escribe; 501 hasta la B9.";
         if (path.EndsWith("/previews", StringComparison.Ordinal)) return "Vista previa de unos filtros sin guardar con la persona o el cliente de ejemplo como destinatario; no escribe. Hasta 200 opciones, total exacto y exceedsLimit; sin permiso sobre la fuente (whatsapp.customers para Contacts; users.read o formcatalogs.manage para Members), devuelve lista vacía y restrictedReason en lugar de 403 (KAN-158, KAN-159).";
         return method == HttpMethod.Get
-            ? "Detalle con los nombres de los roles y las empresas del filtro, la persona o el cliente de ejemplo, canManage, itemCounts y quién lo guardó por última vez. Desde la E13, fields (los campos en su orden, también los quitados, con valuesCount), presentation y presentationIssues ({count, examples}, hasta tres)."
-            : "Guarda todo junto con su versión (C3): items solo con lo nuevo o cambiado (con el delta de sus fields: ausente conserva y null limpia), moves, sort o deleteItems (hasta 500), que no se combinan entre sí. sort.column es Text, Code o el id de un campo activo guardado. fields es la lista entera de los campos activos si cambió, con id o localId; confirmedFieldRemovals, los campos con valores que se quitan; presentation, qué va en WhatsApp (E13). Devuelve la versión y los mapas de ids de las opciones y de los campos nuevos.";
+            ? "Detalle con los nombres de los roles y las empresas del filtro, la persona o el cliente de ejemplo, canManage, itemCounts y quién lo guardó por última vez. Desde la E13, fields (los campos en su orden, también los quitados, con valuesCount y, desde la E16, role: Data o Filter, ausente es Data), presentation y presentationIssues ({count, examples}, hasta tres)."
+            : "Guarda todo junto con su versión (C3): items solo con lo nuevo o cambiado (con el delta de sus fields: ausente conserva y null limpia), moves, sort o deleteItems (hasta 500), que no se combinan entre sí. sort.column es Text, Code o el id de un campo activo guardado. fields es la lista entera de los campos activos si cambió, con id o localId y su role (Data o Filter, E16; sin él, Data); confirmedFieldRemovals, los campos con valores que se quitan; presentation, qué va en WhatsApp (E13). Un campo que usa un filtro no se quita ni cambia de papel, tipo o fuente (FieldInUse con filters en uses); una opción que nombra un filtro fijo o que tiene una persona en sus datos no se borra (ItemInUse con forms o people en uses), y un catálogo fuente de un dato activo de las personas no se da de baja (SourceInUse) (E16). Devuelve la versión y los mapas de ids de las opciones y de los campos nuevos.";
     }
 
     /// <summary>

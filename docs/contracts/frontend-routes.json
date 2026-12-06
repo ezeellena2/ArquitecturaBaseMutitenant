@@ -18,6 +18,7 @@
   "/org/asistente/uso",
   "/org/auditoria",
   "/org/configuracion",
+  "/org/datos-de-las-personas",
   "/org/empresas",
   "/org/empresas/:companyId",
   "/org/formularios",

@@ -81,7 +81,7 @@ internal sealed class WhatsAppFormSendService(
                 foreach (var problem in choice.OfferProblems)
                 {
                     problems.Add(new WhatsAppFormOfferProblemResponse(problem.FieldId, problem.Label, problem.Code, problem.MinSelections,
-                        problem.MaxOptions));
+                        problem.MaxOptions, problem.DataName));
                 }
 
                 if (wabaId.Length == 0 || !publishedVersions.Contains(choice.VersionId))

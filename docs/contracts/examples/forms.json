@@ -3541,7 +3541,8 @@
         "hasConnectedNumber": true,
         "hasAccountWithoutFlow": false,
         "issues": [],
-        "changes": []
+        "changes": [],
+        "warnings": []
       }
     },
     {

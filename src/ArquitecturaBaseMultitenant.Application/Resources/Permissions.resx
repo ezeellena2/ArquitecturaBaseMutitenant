@@ -103,4 +103,7 @@
   <data name="PermissionDescription.formcatalogs.read" xml:space="preserve"><value>Ver los catálogos y sus opciones.</value></data>
   <data name="Permission.formcatalogs.manage" xml:space="preserve"><value>Administrar catálogos</value></data>
   <data name="PermissionDescription.formcatalogs.manage" xml:space="preserve"><value>Crear y editar catálogos, importarlos y darlos de baja.</value></data>
+  <data name="Area.formpersondata" xml:space="preserve"><value>Datos de las personas</value></data>
+  <data name="Permission.formpersondata.manage" xml:space="preserve"><value>Administrar los datos de las personas</value></data>
+  <data name="PermissionDescription.formpersondata.manage" xml:space="preserve"><value>Definir los datos de las personas, como «Zona».</value></data>
 </root>

@@ -39,6 +39,8 @@ public sealed class GrowingCollectionContractTests
         // Columnas, versiones y etiquetas de búsqueda de un formulario y empresas selladas de quien respondió (E15).
         "FormRecordColumnsResponse.columns", "FormRecordColumnsResponse.versions", "FormRecordColumnsResponse.searchLabels",
         "FormRecordDetailResponse.companies", "FormRecordRowResponse.companies",
+        // Los roles de una persona en la tabla de los datos de las personas (E16), como en Usuarios.
+        "FormPersonDataValuesRow.roles",
         // Las columnas de un dataset y las filas de un reporte, con el tope del motor (ADR 0074, D2).
         "AssistantReportResponse.columns", "AssistantReportResponse.rows",
     };

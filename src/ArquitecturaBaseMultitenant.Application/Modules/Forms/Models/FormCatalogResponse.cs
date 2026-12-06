@@ -20,10 +20,11 @@ public sealed record FormCatalogResponse(Guid Id, string Name, string? Descripti
 /// <see cref="SourceCatalogName"/> son el catálogo de «De un catálogo»; <see cref="Min"/> y <see cref="Max"/>, el límite de un
 /// número (como texto, para no perder precisión) o de una fecha (<c>yyyy-MM-dd</c>); <see cref="ValuesCount"/>, las opciones con valor.
 /// Desde la E14, <see cref="InUse"/> dice si un formulario lo usa, y <see cref="UsedIn"/> trae hasta tres preguntas (<c>null</c> sin <c>forms.read</c>).
+/// Desde la E16, <see cref="Role"/> es su papel; ausente, <c>Data</c>.
 /// </summary>
 public sealed record FormCatalogFieldDetail(Guid Id, string Key, string Name, FormCatalogFieldType Type, Guid? SourceCatalogId,
     string? SourceCatalogName, bool Required, bool Unique, int? MaxLength, string? Min, string? Max, bool IsActive, int ValuesCount,
-    bool InUse, IReadOnlyList<FormCatalogFieldUsage>? UsedIn);
+    bool InUse, IReadOnlyList<FormCatalogFieldUsage>? UsedIn, FormCatalogFieldRole Role = FormCatalogFieldRole.Data);
 
 /// <summary>
 /// Qué arma el título y la descripción de cada opción en WhatsApp (E13): cada uno es una lista de lugares, unidos con « · »; un

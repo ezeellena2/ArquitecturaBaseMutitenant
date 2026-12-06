@@ -54,10 +54,14 @@ public sealed record UpdateFormDraftRequest(Guid FormId, string? Name, string? P
     public override string ToString() => nameof(UpdateFormDraftRequest);
 }
 
-/// <summary>Una pregunta recibida al crear o guardar un borrador; una nueva llega con <see cref="FieldId"/> en <c>null</c>.</summary>
+/// <summary>
+/// Una pregunta recibida al crear o guardar un borrador; una nueva llega con <see cref="FieldId"/> en <c>null</c>.
+/// <see cref="RecipientFilters"/> son los filtros de una pregunta «De un catálogo» (E16); sin ellos, ninguno.
+/// </summary>
 public sealed record FormQuestionInput(Guid? FieldId, FormQuestionType? Type, string? Label, string? Help, bool? Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
-    FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceInput>? Options)
+    FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceInput>? Options,
+    IReadOnlyList<FormRecipientFilterInput>? RecipientFilters = null)
 {
     public override string ToString() => nameof(FormQuestionInput);
 }

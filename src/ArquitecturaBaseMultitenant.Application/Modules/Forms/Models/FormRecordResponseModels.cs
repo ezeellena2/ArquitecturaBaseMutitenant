@@ -33,8 +33,11 @@ public sealed record FormRecordColumnResponse(
     public override string ToString() => nameof(FormRecordColumnResponse);
 }
 
-/// <summary>Metadatos de un campo de catálogo sellado en una pregunta «De un catálogo» (E15, precisiones 1 y 5).</summary>
-public sealed record FormRecordCatalogFieldResponse(Guid Id, string Key, string Name)
+/// <summary>
+/// Metadatos de un campo de catálogo sellado en una pregunta «De un catálogo» (E15, precisiones 1 y 5), con su papel (E16; ausente,
+/// <c>Data</c>).
+/// </summary>
+public sealed record FormRecordCatalogFieldResponse(Guid Id, string Key, string Name, FormCatalogFieldRole Role = FormCatalogFieldRole.Data)
 {
     public override string ToString() => nameof(FormRecordCatalogFieldResponse);
 }
@@ -125,14 +128,16 @@ public sealed record FormRecordChoiceResponse(
 
 /// <summary>
 /// Un campo de catálogo sellado junto con la opción elegida (E15, precisión 5): <see cref="Value"/> es el valor canónico y
-/// <see cref="Text"/> expone el texto sellado cuando el campo es «De un catálogo».
+/// <see cref="Text"/> expone el texto sellado cuando el campo es «De un catálogo». <see cref="Role"/> es su papel (E16; ausente,
+/// <c>Data</c>).
 /// </summary>
 public sealed record FormRecordChoiceFieldResponse(
     string Key,
     string Name,
     FormCatalogFieldType Type,
     JsonElement Value,
-    string? Text = null)
+    string? Text = null,
+    FormCatalogFieldRole Role = FormCatalogFieldRole.Data)
 {
     public override string ToString() => nameof(FormRecordChoiceFieldResponse);
 }

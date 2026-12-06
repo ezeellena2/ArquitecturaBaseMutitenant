@@ -52,7 +52,7 @@
   <data name="Forms.Catalog.FieldValueRequired" xml:space="preserve"><value>Completá este dato.</value></data>
   <data name="Forms.Catalog.FieldValueDuplicate" xml:space="preserve"><value>Ya lo tiene otra opción.</value></data>
   <data name="Forms.Catalog.FieldValueDuplicate.Option" xml:space="preserve"><value>Ya lo tiene la opción {n}.</value></data>
-  <data name="Forms.Catalog.SourceInUse" xml:space="preserve"><value>Lo usan campos de otros catálogos. Quitalos antes de darlo de baja.</value></data>
+  <data name="Forms.Catalog.SourceInUse" xml:space="preserve"><value>Lo usan campos de otros catálogos o datos de las personas. Quitalos antes de darlo de baja.</value></data>
   <data name="Forms.Catalog.PresentationInvalid" xml:space="preserve"><value>Revisá qué va en el título y en la descripción.</value></data>
   <data name="Forms.Catalog.FieldInUse" xml:space="preserve"><value>Un formulario usa este campo.</value></data>
   <data name="Forms.Definition.NotFound" xml:space="preserve"><value>No encontramos el formulario.</value></data>
@@ -65,6 +65,8 @@
   <data name="Forms.Draft.CatalogUnavailable" xml:space="preserve"><value>Este catálogo no se puede usar.</value></data>
   <data name="Forms.Draft.CatalogTooLarge" xml:space="preserve"><value>Pasa el tope de WhatsApp.</value></data>
   <data name="Forms.Draft.CatalogPresentationInvalid" xml:space="preserve"><value>Una opción queda vacía o no entra.</value></data>
+  <data name="Forms.Draft.RecipientFilterInvalid" xml:space="preserve"><value>Revisá este filtro: el campo, el valor o el dato ya no sirven.</value></data>
+  <data name="Forms.Draft.RecipientFilterForCustomers" xml:space="preserve"><value>Un formulario solo para clientes no puede filtrar según quien lo recibe.</value></data>
   <data name="Forms.Publication.Incomplete" xml:space="preserve"><value>Falta completar esto.</value></data>
   <data name="Forms.Publication.ChannelIssues" xml:space="preserve"><value>WhatsApp no puede mostrar parte.</value></data>
   <data name="Forms.Publication.InProgress" xml:space="preserve"><value>Ya hay una publicación en curso.</value></data>
@@ -92,6 +94,9 @@
   <data name="Forms.Offer.NoOptions" xml:space="preserve"><value>No hay opciones.</value></data>
   <data name="Forms.Offer.CatalogUnavailable" xml:space="preserve"><value>El catálogo ya no se puede usar.</value></data>
   <data name="Forms.Offer.PresentationInvalid" xml:space="preserve"><value>Una opción queda vacía o no entra.</value></data>
+  <data name="Forms.Offer.RecipientDataMissing" xml:space="preserve"><value>A quien lo recibe le falta un dato.</value></data>
+  <data name="Forms.Offer.FilterUnavailable" xml:space="preserve"><value>El filtro dejó de funcionar. Avisale a quien administra los formularios.</value></data>
+  <data name="Forms.Offer.NotForCustomers" xml:space="preserve"><value>No se le puede mandar a un cliente: una pregunta depende de un dato de la persona.</value></data>
   <data name="Forms.CatalogImport.FileChanged" xml:space="preserve"><value>El archivo no es el que se revisó. Revisá de nuevo.</value></data>
   <data name="Forms.CatalogImport.FileInvalid" xml:space="preserve"><value>El archivo no es un XLSX ni un CSV en UTF-8.</value></data>
   <data name="Forms.CatalogImport.FileInvalid.Limits" xml:space="preserve"><value>El archivo pasa los topes.</value></data>
@@ -142,4 +147,14 @@
   <data name="Report.form_catalogs@1.Column.created_at" xml:space="preserve"><value>Creado</value></data>
   <data name="Report.form_catalogs@1.Column.count" xml:space="preserve"><value>Cantidad</value></data>
   <data name="Report.form_catalogs@1.Column.options" xml:space="preserve"><value>Opciones</value></data>
+  <data name="Forms.PersonData.NotFound" xml:space="preserve"><value>No encontramos ese dato.</value></data>
+  <data name="Forms.PersonData.MemberNotFound" xml:space="preserve"><value>Esa persona no es de la organización.</value></data>
+  <data name="Forms.PersonData.TooMany" xml:space="preserve"><value>Llegó a 20 datos, el máximo de una organización.</value></data>
+  <data name="Forms.PersonData.NameDuplicate" xml:space="preserve"><value>Ya hay un dato con ese nombre.</value></data>
+  <data name="Forms.PersonData.KeyInvalid" xml:space="preserve"><value>Usá minúsculas, números o «_», empezando con una letra, hasta 40.</value></data>
+  <data name="Forms.PersonData.KeyDuplicate" xml:space="preserve"><value>Otro dato ya usa esa clave.</value></data>
+  <data name="Forms.PersonData.SourceInvalid" xml:space="preserve"><value>Elegí un catálogo activo escrito a mano.</value></data>
+  <data name="Forms.PersonData.InUse" xml:space="preserve"><value>Se usa en un formulario: no se puede cambiar su tipo o catálogo ni darlo de baja.</value></data>
+  <data name="Forms.PersonData.ValueRemovalNotConfirmed" xml:space="preserve"><value>Confirmá que se borran los valores.</value></data>
+  <data name="Forms.PersonData.ValueInvalid" xml:space="preserve"><value>Este valor no es válido.</value></data>
 </root>

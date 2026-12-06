@@ -17,10 +17,12 @@ public sealed record FormDetailResponse(Guid Id, string Name, string Prefix, boo
 /// <summary>
 /// Una pregunta del borrador (E14, §3 y §5). En «Elegir una» y «Elegir varias» con <see cref="CatalogId"/>, <see cref="Options"/>
 /// va vacía y <see cref="Presentation"/> es <c>null</c> (usa la del catálogo) o la propia de la pregunta (T22).
+/// <see cref="RecipientFilters"/> son sus filtros por destinatario, con sus nombres (E16); ausente o <c>null</c>, ninguno.
 /// </summary>
 public sealed record FormQuestionResponse(Guid FieldId, FormQuestionType Type, string Label, string? Help, bool Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
-    FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceResponse> Options)
+    FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceResponse> Options,
+    IReadOnlyList<FormRecipientFilterResponse>? RecipientFilters = null)
 {
     public override string ToString() => nameof(FormQuestionResponse);
 }

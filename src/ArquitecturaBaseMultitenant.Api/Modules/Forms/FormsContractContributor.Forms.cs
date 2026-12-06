@@ -122,6 +122,9 @@ internal sealed partial class FormsContractContributor
             FormTextError(409, FormOfferErrors.NoOptionsCode),
             FormTextError(409, FormOfferErrors.CatalogUnavailableCode),
             FormTextError(409, FormOfferErrors.PresentationInvalidCode),
+            FormTextError(409, FormOfferErrors.RecipientDataMissingCode),
+            FormTextError(409, FormOfferErrors.FilterUnavailableCode),
+            FormTextError(409, FormOfferErrors.NotForCustomersCode),
         };
         foreach (var sendPath in WhatsAppFormSendPaths)
             HttpContractDocumentation.AddErrors(document, sendPath, HttpMethod.Post, offerErrors);
@@ -159,7 +162,7 @@ internal sealed partial class FormsContractContributor
 
     private static bool IsFormDefinitionPath(string path) =>
         path == FormsPrefix || path.StartsWith(FormsPrefix + "/", StringComparison.Ordinal)
-            && !path.StartsWith(Prefix, StringComparison.Ordinal);
+            && !path.StartsWith(Prefix, StringComparison.Ordinal) && !IsPersonDataPath(path);
 
     /// <summary>Solo los POST con 201 o 202 llevan Idempotency-Key; las búsquedas y lecturas de respuestas (E15) y publication-checks/check/resolution/discard responden 200 y no la llevan.</summary>
     private static bool IsFormsIdempotent(string path, HttpMethod method) =>
@@ -233,6 +236,8 @@ internal sealed partial class FormsContractContributor
             Add(400, FormDraftErrors.TooManyQuestionsCode, "questions");
             Add(400, FormDraftErrors.TooManyOptionsCode, "questions.{i}.options");
             Add(400, FormDraftErrors.CatalogUnavailableCode, "questions.{i}.catalogId");
+            Add(400, FormDraftErrors.RecipientFilterInvalidCode, "questions.{i}.recipientFilters.{j}");
+            Add(400, FormDraftErrors.RecipientFilterForCustomersCode, "questions.{i}");
         }
         if (createPublication)
         {
@@ -246,6 +251,8 @@ internal sealed partial class FormsContractContributor
             Add(400, FormDraftErrors.CatalogUnavailableCode, "questions.{i}.catalogId");
             Add(400, FormDraftErrors.CatalogTooLargeCode, "questions.{i}.catalogId");
             Add(400, FormDraftErrors.CatalogPresentationInvalidCode, "questions.{i}.presentation");
+            Add(400, FormDraftErrors.RecipientFilterInvalidCode, "questions.{i}.recipientFilters.{j}");
+            Add(400, FormDraftErrors.RecipientFilterForCustomersCode, "questions.{i}");
         }
         if (getPublication || refreshPublication || resolvePublication || discardPublication)
             Add(404, FormPublicationErrors.NotFoundCode);
@@ -280,8 +287,8 @@ internal sealed partial class FormsContractContributor
         if (path == FormsPrefix + "/overview")
             return "Listado paginado de formularios publicados para quien tiene formrecords.read sin forms.read (E15, 79): devuelve el nombre de la versión activa y sort por name, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido.";
         if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "Solo {all}: el total que dice el resumen del listado (262).";
-        if (path.EndsWith("/draft", StringComparison.Ordinal)) return "Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden.";
-        if (path.EndsWith("/publication-checks", StringComparison.Ordinal)) return "Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues y changes.";
+        if (path.EndsWith("/draft", StringComparison.Ordinal)) return "Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden. Una pregunta «De un catálogo» puede traer recipientFilters (E16): {fieldId, mode, personDataId?, value?}, con mode fixed o recipient; al leerla vuelven con fieldName, personDataName y valueLabel.";
+        if (path.EndsWith("/publication-checks", StringComparison.Ordinal)) return "Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues, changes y warnings (E16): MaxOptionsPerRecipient (solo si pasa el límite) y NoOptionsForRecipients (si da cero, 157) con max y maxLabel, PeopleWithoutData con people y dataName, y NotForCustomers. Un cambio de filtro cuenta como una pregunta cambiada en changes.";
         if (path.EndsWith("/publications", StringComparison.Ordinal)) return "Acepta la publicación (202) con el contentHash comprobado y Idempotency-Key; la misma clave devuelve la misma publicación («Repetir el mismo intento»).";
         if (path.EndsWith("/publications/{publicationId}", StringComparison.Ordinal)) return "Estado actual de una publicación en WhatsApp.";
         if (path.EndsWith("/check", StringComparison.Ordinal)) return "«Consultar publicación»: le pregunta el estado a Meta sin repetir un POST ni pedir Idempotency-Key.";

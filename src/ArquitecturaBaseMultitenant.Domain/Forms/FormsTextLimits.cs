@@ -48,4 +48,10 @@ public static class FormsTextLimits
     public const int ChoiceValue = 60;
     /// <summary>La búsqueda en textos largos o adentro de una faceta de respuestas (E15, §Contrato).</summary>
     public const int RecordSearch = 100;
+    /// <summary>El nombre de un dato de las personas (E16).</summary>
+    public const int PersonDataName = 80;
+    /// <summary>La clave de un dato de las personas (<c>^[a-z][a-z0-9_]{0,39}$</c>), que nace del nombre y queda fija al guardar (E16, 130).</summary>
+    public const int PersonDataKey = 40;
+    /// <summary>El valor de un dato de texto de una persona (E16).</summary>
+    public const int PersonDataText = 300;
 }

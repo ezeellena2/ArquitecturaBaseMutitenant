@@ -45,5 +45,16 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/organization/forms/catalogs/sample-members",
         "GET /api/organization/forms/catalogs/sample-contacts",
         "POST /api/organization/forms/catalogs/previews",
+        "POST /api/organization/forms/catalogs/{id:guid}/offer-previews",
+        "POST /api/organization/forms/catalogs/{id:guid}/offer-maximums",
+        "GET /api/organization/forms/person-data",
+        "POST /api/organization/forms/person-data",
+        "PUT /api/organization/forms/person-data/{id:guid}",
+        "GET /api/organization/forms/person-data/catalogs",
+        "GET /api/organization/forms/person-data/values",
+        "GET /api/organization/forms/person-data/options",
+        "GET /api/organization/forms/person-data/{id:guid}/options",
+        "GET /api/organization/forms/person-data/members/{memberid:guid}",
+        "PUT /api/organization/forms/person-data/members/{memberid:guid}",
     ]);
 }

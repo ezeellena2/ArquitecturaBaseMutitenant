@@ -178,6 +178,14 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - **`CatalogTooLarge` en `issues[]` de `publication-checks`** ya trae el tope en `limit` y la cantidad en `length` (`FormPublicationIssueResponse`, E14). En la precisión 5, `count` es ese `length`: B10 y K1 no suman un campo nuevo.
 - **`test-e2e-real-forms.mjs` y `recorrido-usuario-forms.mjs`** están en el front (`F/scripts/`), no en el back.
 
+**K1 (2026-12-06):** las once rutas responden 501 hasta su tarea, y estas son las precisiones técnicas que tomó el contrato:
+- **`InUse` trae sus preguntas en `forms`**, con la forma de `FieldInUse` (`FormCatalogFieldUsage`: `{formId, formName, fieldId, questionLabel, version}`, hasta 3, nulo sin `forms.read`), y no en `uses`, que en el problema ya es una lista de textos (`ItemInUse` y `FieldInUse`). El problema suma `count` (`ValueRemovalNotConfirmed`) y `dataName` (`RecipientDataMissing`).
+- **`POST /person-data` devuelve 201 con la fila** (`FormPersonDataRow`); como no hay `GET /person-data/{id}`, B12 decide a dónde apunta `Location`. Los dos `PUT` devuelven `VersionResponse`.
+- **Al leer, un valor es `{value, label, inactive}`**, con `inactive` siempre presente (falso en un texto). `roles[]` de `/values` son nombres.
+- **`role` y `recipientFilters` son opcionales en las respuestas** (ausente es `Data` y sin filtros); `warnings[]` es obligatorio en `publication-checks`, y `dataName` de `offerProblems`, opcional. El filtro que se manda es `{fieldId, mode, personDataId?, value?}`, con `value` de hasta 300, y el que se lee suma `fieldName`, `personDataName` y `valueLabel`.
+- **`RecipientFilterInvalid` y `RecipientFilterForCustomers`** se declaran también en `POST /forms` y en `POST /{id}/publications`; en las dos rutas de la oferta, `RecipientFilterInvalid` va en `filters.{j}`.
+- **`SourceInUse` dice también los datos:** «Lo usan campos de otros catálogos o datos de las personas. Quitalos antes de darlo de baja.»
+
 ## Para decidir
 
 Nada.

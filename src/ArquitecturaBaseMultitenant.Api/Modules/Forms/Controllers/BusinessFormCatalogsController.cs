@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
@@ -309,6 +310,38 @@ public sealed class BusinessFormCatalogsController(
         (await sources.PreviewAsync(new FormCatalogPreviewRequest(request.Source, ToFilters(request.Filters), request.SampleMemberId,
             request.SampleContactId), cancellationToken)).ToActionResult(this);
 
+    /// <summary>
+    /// «Como si lo recibiera» de una pregunta con filtros por destinatario (E16): no escribe. Contrato publicado en la K1: responde
+    /// 501 hasta que B9 la conecte con su servicio.
+    /// </summary>
+    [HttpPost("{id:guid}/offer-previews")]
+    [HasPermission(Permissions.Forms.CatalogsRead)]
+    [ProducesResponseType<FormCatalogOfferPreviewResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult PreviewOffer([FromRoute] Guid id, [FromBody] FormCatalogOfferPreviewHttpRequest request) => Pending();
+
+    /// <summary>
+    /// El máximo por persona y las personas sin el dato, con los filtros sin guardar (E16, precisión 7): no escribe. Contrato
+    /// publicado en la K1: responde 501 hasta que B9 la conecte con su servicio.
+    /// </summary>
+    [HttpPost("{id:guid}/offer-maximums")]
+    [HasPermission(Permissions.Forms.CatalogsRead)]
+    [ProducesResponseType<FormCatalogOfferMaximumsResponse>(200)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetOfferMaximums([FromRoute] Guid id, [FromBody] FormCatalogOfferMaximumsHttpRequest request) => Pending();
+
+    private IActionResult Pending() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
     private static ListFormCatalogLookupsRequest ToLookups(FormCatalogLookupHttpQuery query) => new()
     {
         Page = query.Page ?? PagedRequest.DefaultPage,
@@ -323,7 +356,7 @@ public sealed class BusinessFormCatalogsController(
 
     private static FormCatalogFieldInput[]? ToFields(IReadOnlyList<FormCatalogFieldHttpInput>? fields) =>
         fields?.Select(field => field is null ? null! : new FormCatalogFieldInput(field.Id, field.LocalId, field.Key, field.Name, field.Type,
-            field.SourceCatalogId, field.Required, field.Unique, field.MaxLength, field.Min, field.Max)).ToArray();
+            field.SourceCatalogId, field.Required, field.Unique, field.MaxLength, field.Min, field.Max, field.Role)).ToArray();
 
     private static FormCatalogPresentationInput? ToPresentation(FormCatalogPresentationHttpInput? presentation) =>
         presentation is null ? null : new(presentation.Title, presentation.Description);

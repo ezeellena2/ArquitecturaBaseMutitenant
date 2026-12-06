@@ -2,7 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
-/// <summary>Errores del borrador de un formulario y sus preguntas (E14, §4); los textos están en FormsTexts.</summary>
+/// <summary>Errores del borrador de un formulario y sus preguntas (E14, §4, y sus filtros, E16); los textos están en FormsTexts.</summary>
 public static class FormDraftErrors
 {
     public const string QuestionInvalidCode = "Forms.Draft.QuestionInvalid";
@@ -28,6 +28,24 @@ public static class FormDraftErrors
     public const string CatalogPresentationInvalidCode = "Forms.Draft.CatalogPresentationInvalid";
     public static Error CatalogPresentationInvalid(int index) =>
         Field(CatalogPresentationInvalidCode, "An option is empty or too long.", $"questions.{index}.presentation", ErrorType.Validation);
+
+    public const string RecipientFilterInvalidCode = "Forms.Draft.RecipientFilterInvalid";
+    /// <summary>
+    /// Un filtro de la pregunta que no sirve (E16): un campo que no tiene el papel «Filtro», repetido o quitado; un valor fijo fuera
+    /// de su fuente; un dato con otra fuente, o una pregunta que no es de un catálogo a mano.
+    /// </summary>
+    public static Error RecipientFilterInvalid(int index, int filterIndex) =>
+        RecipientFilterFieldInvalid($"questions.{index}.recipientFilters.{filterIndex}");
+    /// <summary>Lo mismo en los filtros sin guardar de la vista previa y del máximo de un catálogo, en <c>filters.{j}</c>.</summary>
+    public static Error RecipientFilterInvalid(int filterIndex) => RecipientFilterFieldInvalid($"filters.{filterIndex}");
+
+    public const string RecipientFilterForCustomersCode = "Forms.Draft.RecipientFilterForCustomers";
+    /// <summary>Un filtro según quien lo recibe en un formulario solo para clientes (E16).</summary>
+    public static Error RecipientFilterForCustomers(int index) =>
+        Field(RecipientFilterForCustomersCode, "A customers-only form can't filter by recipient.", $"questions.{index}", ErrorType.Validation);
+
+    private static ValidationError RecipientFilterFieldInvalid(string field) =>
+        Field(RecipientFilterInvalidCode, "Check this filter: its field, value or data item no longer works.", field, ErrorType.Validation);
 
     private static ValidationError Field(string code, string description, string field, ErrorType type) =>
         new(code, description, new Dictionary<string, string[]> { [field] = [code] }, type);

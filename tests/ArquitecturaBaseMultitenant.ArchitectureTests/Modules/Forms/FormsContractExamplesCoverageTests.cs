@@ -21,7 +21,47 @@ public sealed class FormsContractExamplesCoverageTests
     /// Lo que ninguna corrida puede dar todavía, con su motivo: un código en todas sus rutas, o una sola respuesta con la forma
     /// «MÉTODO ruta status código». La tarea que lo produce graba su ejemplo y lo saca de acá.
     /// </summary>
-    private static readonly Dictionary<string, string> NotReachableYet = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> NotReachableYet = new(StringComparer.Ordinal)
+    {
+        ["Forms.PersonData.NotFound"] = "E16 B3/B4: dato ajeno o inexistente (501 en K1)",
+        ["Forms.PersonData.MemberNotFound"] = "E16 B4: persona que no es de la organización (501 en K1)",
+        ["Forms.PersonData.TooMany"] = "E16 B3: más de 20 datos activos (501 en K1)",
+        ["Forms.PersonData.NameDuplicate"] = "E16 B3: nombre repetido (501 en K1)",
+        ["Forms.PersonData.KeyInvalid"] = "E16 B3: clave fuera de formato (501 en K1)",
+        ["Forms.PersonData.KeyDuplicate"] = "E16 B3: clave repetida (501 en K1)",
+        ["Forms.PersonData.SourceInvalid"] = "E16 B3: fuente que no es un catálogo a mano activo (501 en K1)",
+        ["Forms.PersonData.InUse"] = "E16 B3: dato en uso por un formulario (501 en K1)",
+        ["Forms.PersonData.ValueRemovalNotConfirmed"] = "E16 B3: cambio de tipo con valores sin confirmar (501 en K1)",
+        ["Forms.PersonData.ValueInvalid"] = "E16 B4: valor que no sirve (501 en K1)",
+        ["Forms.Draft.RecipientFilterInvalid"] = "E16 B7/B9: filtro por destinatario que no sirve (K1 publica el código)",
+        ["Forms.Draft.RecipientFilterForCustomers"] = "E16 B7: filtro según quien lo recibe en un formulario solo para clientes (K1 publica el código)",
+        ["GET /api/organization/forms/person-data 200"] = "E16 B3/B12: listado de datos (501 en K1)",
+        ["GET /api/organization/forms/person-data 400 Validation.Failed"] = "E16 B3/B12: validación del listado de datos (501 en K1)",
+        ["POST /api/organization/forms/person-data 201"] = "E16 B3/B12: alta de un dato (501 en K1)",
+        ["POST /api/organization/forms/person-data 400 Validation.Failed"] = "E16 B3/B12: validación del alta de un dato (501 en K1)",
+        ["PUT /api/organization/forms/person-data/{id} 200"] = "E16 B3/B12: guardar un dato (501 en K1)",
+        ["PUT /api/organization/forms/person-data/{id} 400 Validation.Failed"] = "E16 B3/B12: validación al guardar un dato (501 en K1)",
+        ["PUT /api/organization/forms/person-data/{id} 409 General.ConcurrencyConflict"] = "E16 B3/B12: versión vieja de un dato (501 en K1)",
+        ["GET /api/organization/forms/person-data/catalogs 200"] = "E16 B3/B12: catálogos para la fuente (501 en K1)",
+        ["GET /api/organization/forms/person-data/catalogs 400 Validation.Failed"] = "E16 B3/B12: validación de los catálogos para la fuente (501 en K1)",
+        ["GET /api/organization/forms/person-data/values 200"] = "E16 B4/B12: tabla de valores (501 en K1)",
+        ["GET /api/organization/forms/person-data/values 400 Validation.Failed"] = "E16 B4/B12: validación de la tabla de valores (501 en K1)",
+        ["GET /api/organization/forms/person-data/options 200"] = "E16 B4/B12: datos para un filtro (501 en K1)",
+        ["GET /api/organization/forms/person-data/options 400 Validation.Failed"] = "E16 B4/B12: validación de los datos para un filtro (501 en K1)",
+        ["GET /api/organization/forms/person-data/{id}/options 200"] = "E16 B4/B12: opciones de un dato (501 en K1)",
+        ["GET /api/organization/forms/person-data/{id}/options 400 Validation.Failed"] = "E16 B4/B12: validación de las opciones de un dato (501 en K1)",
+        ["GET /api/organization/forms/person-data/members/{memberId} 200"] = "E16 B4/B12: pestaña «Datos» de una persona (501 en K1)",
+        ["PUT /api/organization/forms/person-data/members/{memberId} 200"] = "E16 B4/B12: guardar los valores de una persona (501 en K1)",
+        ["PUT /api/organization/forms/person-data/members/{memberId} 400 Validation.Failed"] = "E16 B4/B12: validación de los valores de una persona (501 en K1)",
+        ["PUT /api/organization/forms/person-data/members/{memberId} 409 General.ConcurrencyConflict"] = "E16 B4/B12: versión vieja de los valores (501 en K1)",
+        ["POST /api/organization/forms/catalogs/{id}/offer-previews 200"] = "E16 B9: «Como si lo recibiera» (501 en K1)",
+        ["POST /api/organization/forms/catalogs/{id}/offer-previews 400 Validation.Failed"] = "E16 B9: validación de «Como si lo recibiera» (501 en K1)",
+        ["POST /api/organization/forms/catalogs/{id}/offer-previews 404 Forms.Catalog.NotFound"] = "E16 B9: «Como si lo recibiera» de un catálogo ajeno (501 en K1)",
+        ["POST /api/organization/forms/catalogs/{id}/offer-previews 400 Forms.Catalog.SampleMemberNotFound"] = "E16 B9: persona de ejemplo de otra organización (501 en K1)",
+        ["POST /api/organization/forms/catalogs/{id}/offer-maximums 200"] = "E16 B9: máximo por persona (501 en K1)",
+        ["POST /api/organization/forms/catalogs/{id}/offer-maximums 400 Validation.Failed"] = "E16 B9: validación del máximo por persona (501 en K1)",
+        ["POST /api/organization/forms/catalogs/{id}/offer-maximums 404 Forms.Catalog.NotFound"] = "E16 B9: máximo por persona de un catálogo ajeno (501 en K1)",
+    };
 
     [Fact]
     public void Every_forms_response_and_business_error_has_an_example_of_a_real_run()

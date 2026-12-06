@@ -13,6 +13,9 @@ public sealed partial class RouteIsolationMatrixTests
     private const string FormsRoot = "/api/organization/forms/catalogs";
     private const string DefinitionsRoot = "/api/organization/forms";
     private const string FormsPending = "Las rutas de formularios y used-by responden 501 hasta B3, B4, B5 y B7: todavía no hay datos de nadie";
+    private const string PersonDataRoot = "/api/organization/forms/person-data";
+    private const string PersonDataPending =
+        "Los datos de las personas y la oferta filtrada (E16) responden 501 hasta B3, B4, B9 y B12: todavía no hay datos de nadie";
     private static readonly DateTime FormsRecordsStartUtc = new(2026, 11, 2, 13, 0, 0, DateTimeKind.Utc);
 
     static partial void AddFormsCases(Dictionary<string, RouteCase> cases)
@@ -61,6 +64,17 @@ public sealed partial class RouteIsolationMatrixTests
             $"GET {DefinitionsRoot}/{{id:guid}}/versions/{{versionid:guid}}/preview",
         })
             cases[pending] = Shared(FormsPending);
+
+        foreach (var pending in new[]
+        {
+            $"POST {FormsRoot}/{{id:guid}}/offer-previews",
+            $"POST {FormsRoot}/{{id:guid}}/offer-maximums",
+            $"PUT {PersonDataRoot}/{{id:guid}}",
+            $"GET {PersonDataRoot}/{{id:guid}}/options",
+            $"GET {PersonDataRoot}/members/{{memberid:guid}}",
+            $"PUT {PersonDataRoot}/members/{{memberid:guid}}",
+        })
+            cases[pending] = Shared(PersonDataPending);
     }
 
     static partial void AddFormsSeed(List<Func<World, Task>> seeds) => seeds.Add(SeedFormsAsync);

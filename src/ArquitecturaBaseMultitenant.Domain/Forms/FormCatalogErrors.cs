@@ -16,7 +16,8 @@ public static class FormCatalogErrors
     public const string ItemInUseCode = "Forms.Catalog.ItemInUse";
     /// <summary>
     /// Borrar una opción que algo usa (129): no se borra ninguna, y <c>uses</c> dice qué la usa, sin repetir; desde la E13,
-    /// <see cref="UsedByOptions"/> cuando un campo activo de otro catálogo la tiene como valor.
+    /// <see cref="UsedByOptions"/> cuando un campo activo de otro catálogo la tiene como valor, y desde la E16, al final,
+    /// <see cref="UsedByForms"/> y <see cref="UsedByPeople"/>.
     /// </summary>
     public static Error ItemInUse(int index, IReadOnlyList<string> uses) =>
         Field(ItemInUseCode, "It can't be deleted because it's in use.", $"deleteItems.{index}", ErrorType.Conflict)
@@ -26,6 +27,13 @@ public static class FormCatalogErrors
     public const string UsedByOptions = "options";
     /// <summary>El uso de <see cref="ItemInUse"/> por una respuesta de un formulario, con su frase en el front (E14, 129).</summary>
     public const string UsedByRecords = "records";
+    /// <summary>
+    /// El uso de <see cref="ItemInUse"/> por un filtro fijo del borrador o de la versión activa de un formulario, con su frase en el
+    /// front (E16, 129).
+    /// </summary>
+    public const string UsedByForms = "forms";
+    /// <summary>El uso de <see cref="ItemInUse"/> por los datos de una persona, con su frase en el front (E16, 129).</summary>
+    public const string UsedByPeople = "people";
     public const string DuplicateCodeCode = "Forms.Catalog.DuplicateCode";
     /// <summary>El código ya existe en el catálogo: <c>n</c> es el número de la opción que ya lo tiene.</summary>
     public static Error DuplicateCode(int index, int optionNumber) =>
@@ -111,10 +119,11 @@ public static class FormCatalogErrors
         Field(FieldValueDuplicateCode, "Another option already has that value.", FieldValue(index, fieldId), ErrorType.Validation, message);
     public const string SourceInUseCode = "Forms.Catalog.SourceInUse";
     /// <summary>
-    /// Dar de baja un catálogo que es fuente de campos activos de otros catálogos (también de uno dado de baja): se corrige quitando
-    /// esos campos, no pone el editor en conflicto.
+    /// Dar de baja un catálogo que es fuente de campos activos de otros catálogos (también de uno dado de baja) o, desde la E16, de
+    /// datos activos de las personas: se corrige quitando esos campos o dando de baja esos datos, no pone el editor en conflicto.
     /// </summary>
-    public static readonly Error SourceInUse = Error.Conflict(SourceInUseCode, "Fields in other catalogs use this catalog.");
+    public static readonly Error SourceInUse =
+        Error.Conflict(SourceInUseCode, "Fields in other catalogs or people data use this catalog.");
     public const string PresentationInvalidCode = "Forms.Catalog.PresentationInvalid";
     /// <summary>Un lugar de la presentación que no existe, repetido, o el título sin lugar.</summary>
     public static readonly Error PresentationInvalid = Field(PresentationInvalidCode, "Check what goes in the title and the description.", "presentation", ErrorType.Validation);
@@ -122,7 +131,13 @@ public static class FormCatalogErrors
     /// <summary>El uso de <see cref="FieldInUse"/> en la presentación de una pregunta «De un catálogo» (E14, T22).</summary>
     public const string FieldUsedByPresentation = "presentation";
     /// <summary>
-    /// Quitar un campo de las opciones que usa un formulario (E14, T22): <c>uses</c> dice dónde (en E14, <see cref="FieldUsedByPresentation"/>)
+    /// El uso de <see cref="FieldInUse"/> en un filtro de una pregunta «De un catálogo» (E16): el campo no se quita ni cambia de
+    /// papel, tipo o fuente.
+    /// </summary>
+    public const string FieldUsedByFilters = "filters";
+    /// <summary>
+    /// Quitar un campo de las opciones que usa un formulario (E14, T22), o cambiarle el papel, el tipo o la fuente si lo usa un
+    /// filtro (E16): <c>uses</c> dice dónde (<see cref="FieldUsedByPresentation"/> y, al final, <see cref="FieldUsedByFilters"/>)
     /// y <c>forms</c> trae hasta tres preguntas que lo usan (<c>null</c> sin <c>forms.read</c>).
     /// </summary>
     public static Error FieldInUse(int index, IReadOnlyList<string> uses, IReadOnlyList<FormCatalogFieldUsage>? forms) =>

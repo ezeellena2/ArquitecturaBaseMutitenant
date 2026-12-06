@@ -52,7 +52,7 @@
   <data name="Forms.Catalog.FieldValueRequired" xml:space="preserve"><value>Fill in this value.</value></data>
   <data name="Forms.Catalog.FieldValueDuplicate" xml:space="preserve"><value>Another option already has it.</value></data>
   <data name="Forms.Catalog.FieldValueDuplicate.Option" xml:space="preserve"><value>Option {n} already has it.</value></data>
-  <data name="Forms.Catalog.SourceInUse" xml:space="preserve"><value>Fields in other catalogs use it. Remove them before deactivating it.</value></data>
+  <data name="Forms.Catalog.SourceInUse" xml:space="preserve"><value>Fields in other catalogs or people data use it. Remove them before deactivating it.</value></data>
   <data name="Forms.Catalog.PresentationInvalid" xml:space="preserve"><value>Check what goes in the title and the description.</value></data>
   <data name="Forms.Catalog.FieldInUse" xml:space="preserve"><value>A form uses this field.</value></data>
   <data name="Forms.Definition.NotFound" xml:space="preserve"><value>We couldn&#x27;t find the form.</value></data>
@@ -65,6 +65,8 @@
   <data name="Forms.Draft.CatalogUnavailable" xml:space="preserve"><value>This catalog can&#x27;t be used.</value></data>
   <data name="Forms.Draft.CatalogTooLarge" xml:space="preserve"><value>It exceeds WhatsApp&#x27;s limit.</value></data>
   <data name="Forms.Draft.CatalogPresentationInvalid" xml:space="preserve"><value>An option is empty or too long.</value></data>
+  <data name="Forms.Draft.RecipientFilterInvalid" xml:space="preserve"><value>Check this filter: its field, value or data item no longer works.</value></data>
+  <data name="Forms.Draft.RecipientFilterForCustomers" xml:space="preserve"><value>A customers-only form can't filter by recipient.</value></data>
   <data name="Forms.Publication.Incomplete" xml:space="preserve"><value>This is missing.</value></data>
   <data name="Forms.Publication.ChannelIssues" xml:space="preserve"><value>WhatsApp can&#x27;t show part of it.</value></data>
   <data name="Forms.Publication.InProgress" xml:space="preserve"><value>A publication is in progress.</value></data>
@@ -92,6 +94,9 @@
   <data name="Forms.Offer.NoOptions" xml:space="preserve"><value>There are no options.</value></data>
   <data name="Forms.Offer.CatalogUnavailable" xml:space="preserve"><value>The catalog can no longer be used.</value></data>
   <data name="Forms.Offer.PresentationInvalid" xml:space="preserve"><value>An option is empty or too long.</value></data>
+  <data name="Forms.Offer.RecipientDataMissing" xml:space="preserve"><value>The recipient is missing a data item.</value></data>
+  <data name="Forms.Offer.FilterUnavailable" xml:space="preserve"><value>The filter stopped working. Tell whoever manages the forms.</value></data>
+  <data name="Forms.Offer.NotForCustomers" xml:space="preserve"><value>It can't be sent to a customer: a question depends on a person's data.</value></data>
   <data name="Forms.CatalogImport.FileChanged" xml:space="preserve"><value>This isn't the file you reviewed. Review it again.</value></data>
   <data name="Forms.CatalogImport.FileInvalid" xml:space="preserve"><value>The file isn't an XLSX or a UTF-8 CSV.</value></data>
   <data name="Forms.CatalogImport.FileInvalid.Limits" xml:space="preserve"><value>The file is over the limits.</value></data>
@@ -142,4 +147,14 @@
   <data name="Report.form_catalogs@1.Column.created_at" xml:space="preserve"><value>Created</value></data>
   <data name="Report.form_catalogs@1.Column.count" xml:space="preserve"><value>Count</value></data>
   <data name="Report.form_catalogs@1.Column.options" xml:space="preserve"><value>Options</value></data>
+  <data name="Forms.PersonData.NotFound" xml:space="preserve"><value>We couldn't find that data item.</value></data>
+  <data name="Forms.PersonData.MemberNotFound" xml:space="preserve"><value>That person isn't in the organization.</value></data>
+  <data name="Forms.PersonData.TooMany" xml:space="preserve"><value>You reached 20 data items, the limit for an organization.</value></data>
+  <data name="Forms.PersonData.NameDuplicate" xml:space="preserve"><value>There's already a data item with that name.</value></data>
+  <data name="Forms.PersonData.KeyInvalid" xml:space="preserve"><value>Use lowercase letters, numbers or "_", starting with a letter, up to 40.</value></data>
+  <data name="Forms.PersonData.KeyDuplicate" xml:space="preserve"><value>Another data item already uses that key.</value></data>
+  <data name="Forms.PersonData.SourceInvalid" xml:space="preserve"><value>Choose an active manual catalog.</value></data>
+  <data name="Forms.PersonData.InUse" xml:space="preserve"><value>A form uses it: you can't change its type or catalog or deactivate it.</value></data>
+  <data name="Forms.PersonData.ValueRemovalNotConfirmed" xml:space="preserve"><value>Confirm that the values will be deleted.</value></data>
+  <data name="Forms.PersonData.ValueInvalid" xml:space="preserve"><value>This value isn't valid.</value></data>
 </root>

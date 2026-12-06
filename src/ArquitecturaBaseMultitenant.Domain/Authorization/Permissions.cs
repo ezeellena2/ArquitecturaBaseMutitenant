@@ -12,8 +12,9 @@ public static class Permissions
     }
 
     /// <summary>
-    /// Formularios, respuestas y catálogos (E12, E14 y E15): «Diseñar formularios» y «Publicar formularios» incluyen «Ver formularios»,
-    /// «Exportar respuestas» incluye «Ver respuestas», y «Administrar catálogos» incluye «Ver catálogos» (decisión 260).
+    /// Formularios, respuestas, catálogos y datos de las personas (E12 a E16): «Diseñar formularios» y «Publicar formularios» incluyen
+    /// «Ver formularios», «Exportar respuestas» incluye «Ver respuestas», y «Administrar catálogos» incluye «Ver catálogos» (decisión 260).
+    /// «Administrar los datos de las personas» no incluye nada: su área no tiene un «Ver» y lo demás que usa es de otra área.
     /// </summary>
     public static class Forms
     {
@@ -25,6 +26,7 @@ public static class Permissions
         public const string RecordsExport = "formrecords.export";
         public const string CatalogsRead = "formcatalogs.read";
         public const string CatalogsManage = "formcatalogs.manage";
+        public const string PersonDataManage = "formpersondata.manage";
     }
 
     public static class WhatsApp
@@ -108,6 +110,7 @@ public static class Permissions
         Forms.RecordsExport,
         Forms.CatalogsRead,
         Forms.CatalogsManage,
+        Forms.PersonDataManage,
     ];
 
     public static IReadOnlyCollection<string> CompanyScoped { get; } =
