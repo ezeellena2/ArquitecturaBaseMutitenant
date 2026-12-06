@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Report.members@1.Name" xml:space="preserve"><value>Members</value></data>
+  <data name="Report.members@1.Column.status" xml:space="preserve"><value>Status</value></data>
+  <data name="Report.members@1.Column.joined_at" xml:space="preserve"><value>Joined</value></data>
+  <data name="Report.members@1.Column.role" xml:space="preserve"><value>Role</value></data>
+  <data name="Report.members@1.Column.company" xml:space="preserve"><value>Company</value></data>
+  <data name="Report.members@1.Column.person" xml:space="preserve"><value>Person</value></data>
+  <data name="Report.members@1.Column.count" xml:space="preserve"><value>Count</value></data>
+  <data name="Report.audit_entries@1.Name" xml:space="preserve"><value>Audit log</value></data>
+  <data name="Report.audit_entries@1.Column.action" xml:space="preserve"><value>Action</value></data>
+  <data name="Report.audit_entries@1.Column.entity_type" xml:space="preserve"><value>Record type</value></data>
+  <data name="Report.audit_entries@1.Column.actor" xml:space="preserve"><value>Who</value></data>
+  <data name="Report.audit_entries@1.Column.actor_kind" xml:space="preserve"><value>Actor type</value></data>
+  <data name="Report.audit_entries@1.Column.occurred_at" xml:space="preserve"><value>Date</value></data>
+  <data name="Report.audit_entries@1.Column.count" xml:space="preserve"><value>Count</value></data>
+  <data name="Report.audit_entries@1.Column.actors" xml:space="preserve"><value>Distinct people</value></data>
+</root>

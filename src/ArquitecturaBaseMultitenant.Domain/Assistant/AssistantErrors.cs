@@ -116,6 +116,17 @@ public static class AssistantErrors
         new Dictionary<string, object?> { ["location"] = location });
     public const string ProposalNotAppliedCode = "Assistant.Proposal.NotApplied";
     public static readonly Error ProposalNotApplied = Error.Conflict(ProposalNotAppliedCode, "We couldn't confirm that the proposal was saved.");
+    // Los reportes de los mensajes (ADR 0074, pilar 2): el de otra persona u organización es 404, como uno que no existe.
+    public const string ReportNotFoundCode = "Assistant.Report.NotFound";
+    public static readonly Error ReportNotFound = Error.NotFound(ReportNotFoundCode, "Report not found.");
+    public const string ReportUnavailableCode = "Assistant.Report.Unavailable";
+    /// <summary>La descarga de un reporte cuyo dataset ya no está, sin el permiso, con el módulo apagado o una persona dada de baja.</summary>
+    public static Error ReportUnavailable(string reason) => Error.Conflict(ReportUnavailableCode, "The report is no longer available.",
+        new Dictionary<string, object?> { ["reason"] = reason });
+    public const string ReportTooManyRowsCode = "Assistant.Report.TooManyRows";
+    /// <summary>La descarga pasa el tope de filas: hay que filtrar más.</summary>
+    public static Error ReportTooManyRows(int maxRows) => Error.Conflict(ReportTooManyRowsCode, "The report has too many rows to download.",
+        new Dictionary<string, object?> { ["maxRows"] = maxRows });
     // El rechazo de propose_action (ADR 0068 §7): vuelve al modelo dentro de AssistantActionToolData, nunca como respuesta HTTP.
     public const string ActionNotAvailableCode = "Assistant.Action.NotAvailable";
     public const string ActionInvalidCode = "Assistant.Action.Invalid";

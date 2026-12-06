@@ -45190,6 +45190,906 @@
         "x-module-gate": "feature:assistant"
       }
     },
+    "/api/organization/assistant/reports/{reportId}": {
+      "get": {
+        "tags": [
+          "Assistant Business"
+        ],
+        "summary": "El reporte de un mensaje de quien pide (ADR 0074, pilar 2), calculado ahora con sus permisos: las primeras 20 filas y el\ntotal, o `unavailable` con el motivo. Pide además el permiso vivo del dataset, que mide el servicio.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Reporte de un mensaje (ADR 0074, pilar 2), solo de quien pide: la de otra persona u organización es 404 Assistant.Report.NotFound. Vuelve a ejecutar la consulta guardada con los permisos de ahora y devuelve columnas con su nombre en la cultura de quien pide, las primeras 20 filas y totalRows. Si ya no se puede, 200 con unavailable (dataset, module, permission o subject), sin columnas ni filas; sin dataset, también sin título.",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantReportResponse"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "id": "10000000-0000-0000-0000-000000000001",
+                      "dataset": "example",
+                      "version": 1,
+                      "title": "example",
+                      "columns": [ ],
+                      "rows": [ ],
+                      "totalRows": 1,
+                      "unavailable": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Assistant.Report.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Report.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "Este reporte no existe.",
+                      "code": "Assistant.Report.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Report.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "This report doesn't exist.",
+                      "code": "Assistant.Report.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 404,
+            "code": "Assistant.Report.NotFound",
+            "field": null,
+            "es": "Este reporte no existe.",
+            "en": "This report doesn't exist."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "assistant.use"
+        ],
+        "x-module-gate": "feature:assistant"
+      }
+    },
+    "/api/organization/assistant/reports/{reportId}/export": {
+      "post": {
+        "tags": [
+          "Assistant Business"
+        ],
+        "summary": "La planilla del reporte, en xlsx o csv, con todas sus filas hasta el tope de la descarga.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Descarga del reporte de un mensaje (ADR 0074, pilar 2), solo de quien pide: xlsx o csv (con ; y BOM), con la cultura de la cuenta y todas las filas hasta 10000; más es 409 Assistant.Report.TooManyRows con maxRows. Vuelve a ejecutar la consulta guardada con los permisos de ahora: sin el dataset, el permiso, el módulo o con una persona dada de baja, 409 Assistant.Report.Unavailable con reason (dataset, module, permission o subject). La de otra persona u organización es 404 Assistant.Report.NotFound. Usa la cuota de la conversación.",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantReportExportHttpRequest"
+              },
+              "examples": {
+                "request": {
+                  "value": { }
+                }
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantReportExportHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantReportExportHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "attachment; filename autorizado y escapado.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                },
+                "examples": {
+                  "success": {
+                    "value": "example"
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                },
+                "examples": {
+                  "success": {
+                    "value": "example"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Assistant.Report.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Report.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "Este reporte no existe.",
+                      "code": "Assistant.Report.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Report.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "This report doesn't exist.",
+                      "code": "Assistant.Report.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Assistant.Report.Unavailable; Assistant.Report.TooManyRows",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Assistant.Report.Unavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Este reporte ya no está disponible.",
+                      "code": "Assistant.Report.Unavailable",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Report.Unavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "This report is no longer available.",
+                      "code": "Assistant.Report.Unavailable",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Report.TooManyRows.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El reporte tiene demasiadas filas para descargarlo. Filtralo un poco más.",
+                      "code": "Assistant.Report.TooManyRows",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Assistant.Report.TooManyRows.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The report has too many rows to download. Narrow it down a bit more.",
+                      "code": "Assistant.Report.TooManyRows",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 404,
+            "code": "Assistant.Report.NotFound",
+            "field": null,
+            "es": "Este reporte no existe.",
+            "en": "This report doesn't exist."
+          },
+          {
+            "status": 409,
+            "code": "Assistant.Report.Unavailable",
+            "field": null,
+            "es": "Este reporte ya no está disponible.",
+            "en": "This report is no longer available."
+          },
+          {
+            "status": 409,
+            "code": "Assistant.Report.TooManyRows",
+            "field": null,
+            "es": "El reporte tiene demasiadas filas para descargarlo. Filtralo un poco más.",
+            "en": "The report has too many rows to download. Narrow it down a bit more."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "assistant.use"
+        ],
+        "x-module-gate": "feature:assistant"
+      }
+    },
     "/api/organization/assistant": {
       "get": {
         "tags": [
@@ -48688,7 +49588,8 @@
                         "attachments": [ ],
                         "links": [ ],
                         "rating": null,
-                        "proposal": null
+                        "proposal": null,
+                        "report": null
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -49782,7 +50683,8 @@
                 "attachments": [ ],
                 "links": [ ],
                 "rating": null,
-                "proposal": null
+                "proposal": null,
+                "report": null
               },
               "conversationVersion": 1,
               "usage": {
@@ -50482,7 +51384,8 @@
                           "attachments": [ ],
                           "links": [ ],
                           "rating": null,
-                          "proposal": null
+                          "proposal": null,
+                          "report": null
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -50494,7 +51397,8 @@
                           "attachments": [ ],
                           "links": [ ],
                           "rating": null,
-                          "proposal": null
+                          "proposal": null,
+                          "report": null
                         }
                       ],
                       "result": {
@@ -57418,7 +58322,8 @@
                         "attachments": [ ],
                         "links": [ ],
                         "rating": null,
-                        "proposal": null
+                        "proposal": null,
+                        "report": null
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -58510,7 +59415,8 @@
                 "attachments": [ ],
                 "links": [ ],
                 "rating": null,
-                "proposal": null
+                "proposal": null,
+                "report": null
               },
               "conversationVersion": 1,
               "usage": {
@@ -59208,7 +60114,8 @@
                           "attachments": [ ],
                           "links": [ ],
                           "rating": null,
-                          "proposal": null
+                          "proposal": null,
+                          "report": null
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -59220,7 +60127,8 @@
                           "attachments": [ ],
                           "links": [ ],
                           "rating": null,
-                          "proposal": null
+                          "proposal": null,
+                          "report": null
                         }
                       ],
                       "result": {
@@ -68027,7 +68935,8 @@
                         "attachments": [ ],
                         "links": [ ],
                         "rating": null,
-                        "proposal": null
+                        "proposal": null,
+                        "report": null
                       },
                       "conversationVersion": 1,
                       "usage": {
@@ -69121,7 +70030,8 @@
                 "attachments": [ ],
                 "links": [ ],
                 "rating": null,
-                "proposal": null
+                "proposal": null,
+                "report": null
               },
               "conversationVersion": 1,
               "usage": {
@@ -69821,7 +70731,8 @@
                           "attachments": [ ],
                           "links": [ ],
                           "rating": null,
-                          "proposal": null
+                          "proposal": null,
+                          "report": null
                         },
                         {
                           "id": "10000000-0000-0000-0000-000000000002",
@@ -69833,7 +70744,8 @@
                           "attachments": [ ],
                           "links": [ ],
                           "rating": null,
-                          "proposal": null
+                          "proposal": null,
+                          "report": null
                         }
                       ],
                       "result": {
@@ -111361,6 +112273,30 @@
         },
         "description": "Lo que el mensaje del historial y del SSE dice de su propuesta, con su estado guardado (nueva, reemplazada o aplicada); lo\ndemás, también «no disponible» y «Sin confirmar», lo calcula el GET de la propuesta."
       },
+      "AssistantMessageReportResponse": {
+        "required": [
+          "id",
+          "dataset",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "version": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Lo que el mensaje del historial y del SSE dice de su reporte; lo demás lo calcula el GET del reporte."
+      },
       "AssistantMessageResponse": {
         "required": [
           "id",
@@ -111428,9 +112364,19 @@
                 "$ref": "#/components/schemas/AssistantMessageProposalResponse"
               }
             ]
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantMessageReportResponse"
+              }
+            ]
           }
         },
-        "description": "Un mensaje del historial y del SSE; `Proposal` es la propuesta del turno, si la hay (ADR 0068 §8)."
+        "description": "Un mensaje del historial y del SSE; `Proposal` es la propuesta del turno, si la hay (ADR 0068 §8), y `Report`, su\nreporte (ADR 0074, pilar 2)."
       },
       "AssistantMessageRole": {
         "enum": [
@@ -112385,6 +113331,125 @@
             "format": "date-time"
           }
         }
+      },
+      "AssistantReportColumnResponse": {
+        "required": [
+          "key",
+          "type",
+          "label"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ReportColumnType"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "description": "Una columna de la tarjeta: su clave, su tipo y su nombre en la cultura de quien pide."
+      },
+      "AssistantReportExportFormat": {
+        "enum": [
+          "xlsx",
+          "csv",
+          null
+        ],
+        "type": [
+          "null",
+          "string"
+        ]
+      },
+      "AssistantReportExportHttpRequest": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantReportExportFormat"
+              }
+            ]
+          }
+        },
+        "description": "La descarga de un reporte: `xlsx` o `csv`, con todas sus filas hasta el tope."
+      },
+      "AssistantReportResponse": {
+        "required": [
+          "id",
+          "dataset",
+          "version",
+          "columns",
+          "rows",
+          "totalRows"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "version": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantReportColumnResponse"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array"
+            }
+          },
+          "totalRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unavailable": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantReportUnavailableReason"
+              }
+            ]
+          }
+        },
+        "description": "El reporte de un mensaje (ADR 0074, pilar 2), leído por id desde su tarjeta. El reporte guardado es solo la consulta: las filas\ny los nombres se calculan en cada lectura, con los permisos de ese momento, y van como mucho las primeras\nint AssistantTechnicalLimits.QuickRows. Con `Unavailable`, no hay columnas ni filas, y sin dataset tampoco título."
+      },
+      "AssistantReportUnavailableReason": {
+        "enum": [
+          "dataset",
+          "module",
+          "permission",
+          "subject",
+          null
+        ],
+        "type": [
+          "null",
+          "string"
+        ]
       },
       "AssistantRouteKey": {
         "enum": [
@@ -124579,6 +125644,19 @@
             ]
           }
         }
+      },
+      "ReportColumnType": {
+        "enum": [
+          "text",
+          "enum",
+          "date",
+          "uuid",
+          "bool",
+          "currency",
+          "number"
+        ],
+        "type": "string",
+        "description": "El tipo de una columna: el de su dimensión, o un número si es una métrica."
       },
       "RequestAccountDeletionHttpRequest": {
         "type": "object",

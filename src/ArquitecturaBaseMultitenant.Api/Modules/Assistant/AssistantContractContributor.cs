@@ -86,10 +86,15 @@ internal sealed partial class AssistantContractContributor : IHttpContractContri
         || path.StartsWith("/api/platform/assistant", StringComparison.Ordinal)
         || path.StartsWith("/api/platform/tenants/", StringComparison.Ordinal) && path.EndsWith("/assistant/policy", StringComparison.Ordinal);
 
-    /// <summary>Las rutas de la propuesta no crean ni envían: attempts devuelve la misma clave y applied se comprueba (ADR 0068 §10).</summary>
-    private static bool IsIdempotent(string path, HttpMethod method) => method == HttpMethod.Post && !IsProposal(path);
+    /// <summary>
+    /// Las rutas de la propuesta no crean ni envían: attempts devuelve la misma clave y applied se comprueba (ADR 0068 §10). La
+    /// descarga de un reporte tampoco: arma la planilla de nuevo cada vez.
+    /// </summary>
+    private static bool IsIdempotent(string path, HttpMethod method) => method == HttpMethod.Post && !IsProposal(path) && !IsReport(path);
 
     private static bool IsProposal(string path) => path.StartsWith("/api/organization/assistant/proposals/", StringComparison.Ordinal);
+
+    private static bool IsReport(string path) => path.StartsWith("/api/organization/assistant/reports/", StringComparison.Ordinal);
 
     private static bool IsChat(string path) => !path.Contains("/settings", StringComparison.Ordinal)
         && !path.Contains("/usage", StringComparison.Ordinal) && !path.Contains("/models", StringComparison.Ordinal) && !path.Contains("/policy", StringComparison.Ordinal);

@@ -136,4 +136,10 @@
   <data name="Action.catalogoptions.edit@1.Field.options.detail" xml:space="preserve"><value>Detail</value></data>
   <data name="Action.catalogoptions.edit@1.Field.options.active" xml:space="preserve"><value>Status</value></data>
   <data name="Action.catalogoptions.edit@1.Field.options.value" xml:space="preserve"><value>Value</value></data>
+  <data name="Report.form_catalogs@1.Name" xml:space="preserve"><value>Catalogs</value></data>
+  <data name="Report.form_catalogs@1.Column.status" xml:space="preserve"><value>Status</value></data>
+  <data name="Report.form_catalogs@1.Column.source" xml:space="preserve"><value>Source</value></data>
+  <data name="Report.form_catalogs@1.Column.created_at" xml:space="preserve"><value>Created</value></data>
+  <data name="Report.form_catalogs@1.Column.count" xml:space="preserve"><value>Count</value></data>
+  <data name="Report.form_catalogs@1.Column.options" xml:space="preserve"><value>Options</value></data>
 </root>

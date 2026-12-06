@@ -37,6 +37,8 @@ public sealed partial class ExplicitRouteInventoryTests
         "GET /api/organization/assistant/proposals/{proposalid:guid}",
         "POST /api/organization/assistant/proposals/{proposalid:guid}/attempts",
         "POST /api/organization/assistant/proposals/{proposalid:guid}/applied",
+        "GET /api/organization/assistant/reports/{reportid:guid}",
+        "POST /api/organization/assistant/reports/{reportid:guid}/export",
         "GET /api/platform/assistant",
         "POST /api/platform/assistant/notice",
         "GET /api/platform/assistant/conversations",

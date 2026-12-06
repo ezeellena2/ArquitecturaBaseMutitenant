@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
@@ -47,6 +48,10 @@ internal sealed partial class AssistantContractContributor
         new(409, AssistantErrors.ProposalUnavailableCode, null, Resource(AssistantErrors.ProposalUnavailableCode, "es"), Resource(AssistantErrors.ProposalUnavailableCode, "en")),
         new(409, AssistantErrors.ProposalAlreadyAppliedCode, null, Resource(AssistantErrors.ProposalAlreadyAppliedCode, "es"), Resource(AssistantErrors.ProposalAlreadyAppliedCode, "en")),
         new(409, AssistantErrors.ProposalNotAppliedCode, null, Resource(AssistantErrors.ProposalNotAppliedCode, "es"), Resource(AssistantErrors.ProposalNotAppliedCode, "en")),
+        // Los reportes de los mensajes (ADR 0074, pilar 2).
+        new(404, AssistantErrors.ReportNotFoundCode, null, Resource(AssistantErrors.ReportNotFoundCode, "es"), Resource(AssistantErrors.ReportNotFoundCode, "en")),
+        new(409, AssistantErrors.ReportUnavailableCode, null, Resource(AssistantErrors.ReportUnavailableCode, "es"), Resource(AssistantErrors.ReportUnavailableCode, "en")),
+        new(409, AssistantErrors.ReportTooManyRowsCode, null, Resource(AssistantErrors.ReportTooManyRowsCode, "es"), Resource(AssistantErrors.ReportTooManyRowsCode, "en")),
     ];
 
     private static List<HttpContractError> Errors(string path, HttpMethod method)
@@ -60,14 +65,17 @@ internal sealed partial class AssistantContractContributor
             HttpContractDocumentation.CoreError(404, "Http.NotFound"),
             HttpContractDocumentation.CoreError(500, "General.Unexpected"),
         };
-        // Las rutas de la propuesta no llevan Idempotency-Key propia: attempts y applied repiten sin efecto (ADR 0068 §10).
-        if (!IsProposal(path) && method == HttpMethod.Post)
+        // Las rutas de la propuesta no llevan Idempotency-Key propia: attempts y applied repiten sin efecto (ADR 0068 §10); la
+        // descarga de un reporte tampoco, porque no crea ni envía.
+        if (!IsProposal(path) && !IsReport(path) && method == HttpMethod.Post)
             list.AddRange([HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"),
                 HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"), HttpContractDocumentation.CoreError(409, "Request.InProgress")]);
         if (method == HttpMethod.Put || method == HttpMethod.Delete || path.Contains("/quick/", StringComparison.Ordinal) || path.EndsWith("/messages", StringComparison.Ordinal) || path.EndsWith("/attachments", StringComparison.Ordinal))
             list.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
         foreach (var error in ModuleErrors)
             if (Applies(error.Code, path, method)) list.Add(error);
+        // Hasta que B5 conecte el reporte con su servicio (plan de la etapa del catálogo, KAN-335).
+        if (IsReport(path)) list.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
         foreach (var (field, key) in ValidationFields(path, method))
             list.Add(new HttpContractError(400, "Validation.Failed", field, Resource("Assistant.Validation." + key, "es"), Resource("Assistant.Validation." + key, "en")));
         return list;
@@ -79,6 +87,7 @@ internal sealed partial class AssistantContractContributor
             || code == AssistantErrors.ProposalUnavailableCode && method == HttpMethod.Post
             || code == AssistantErrors.ProposalAlreadyAppliedCode && path.EndsWith("/attempts", StringComparison.Ordinal)
             || code == AssistantErrors.ProposalNotAppliedCode && path.EndsWith("/applied", StringComparison.Ordinal);
+        if (IsReport(path)) return AppliesToReport(code, method);
         if (code == "Assistant.Conversation.NotFound") return IsChat(path) && path.Contains("/conversations/", StringComparison.Ordinal) || path.Contains("/quick/", StringComparison.Ordinal);
         if (code == "Assistant.Conversation.Unavailable") return method == HttpMethod.Get
             && (path.EndsWith("/conversations/{id}", StringComparison.Ordinal) || path.EndsWith("/conversations/{id}/export", StringComparison.Ordinal))
@@ -106,6 +115,10 @@ internal sealed partial class AssistantContractContributor
         if (code.StartsWith("Assistant.QuickQuery.", StringComparison.Ordinal)) return path.Contains("/quick/", StringComparison.Ordinal);
         return code == "Assistant.Export.Failed" && path.EndsWith("/export", StringComparison.Ordinal);
     }
+
+    /// <summary>La tarjeta solo puede no existir; la descarga, además, no estar disponible o pasar el tope.</summary>
+    private static bool AppliesToReport(string code, HttpMethod method) => code == AssistantErrors.ReportNotFoundCode
+        || (code == AssistantErrors.ReportUnavailableCode || code == AssistantErrors.ReportTooManyRowsCode) && method == HttpMethod.Post;
 
     private static IEnumerable<(string Field, string Key)> ValidationFields(string path, HttpMethod method)
     {
@@ -145,6 +158,9 @@ internal sealed partial class AssistantContractContributor
     private static string Description(string path, HttpMethod method)
     {
         if (IsProposal(path)) return ProposalDescription(path);
+        if (IsReport(path)) return path.EndsWith("/export", StringComparison.Ordinal)
+            ? $"Descarga del reporte de un mensaje (ADR 0074, pilar 2), solo de quien pide: xlsx o csv (con ; y BOM), con la cultura de la cuenta y todas las filas hasta {AssistantTechnicalLimits.ReportExportRows}; más es 409 Assistant.Report.TooManyRows con maxRows. Vuelve a ejecutar la consulta guardada con los permisos de ahora: sin el dataset, el permiso, el módulo o con una persona dada de baja, 409 Assistant.Report.Unavailable con reason (dataset, module, permission o subject). La de otra persona u organización es 404 Assistant.Report.NotFound. Usa la cuota de la conversación."
+            : $"Reporte de un mensaje (ADR 0074, pilar 2), solo de quien pide: la de otra persona u organización es 404 Assistant.Report.NotFound. Vuelve a ejecutar la consulta guardada con los permisos de ahora y devuelve columnas con su nombre en la cultura de quien pide, las primeras {AssistantTechnicalLimits.QuickRows} filas y totalRows. Si ya no se puede, 200 con unavailable (dataset, module, permission o subject), sin columnas ni filas; sin dataset, también sin título.";
         if (path.EndsWith("/messages", StringComparison.Ordinal)) return "POST SSE autenticado, sin EventSource anónimo. Primera admisión 200 text/event-stream; replay terminal 200 application/json TurnResult. Preflight antes de abrir stream; en curso 409. Sin copia de contenido en el store global.";
         if (path.Contains("/quick/", StringComparison.Ordinal)) return "Consulta fija sin IA, títulos automáticos, cuota ni costo; revalida permisos de la herramienta. DurableReference reconstruye el resultado privado tras revalidar dueño/lado/organización/legales/módulo/permisos.";
         if (path.EndsWith("/settings", StringComparison.Ordinal)) return "Clave write-only: keyAction keep/replace/clear; apiKey solo en replace, sin key/cipher en salidas o logs. OwnKey requiere política y Dueño activo con Email verificado utilizable. PlatformKey rechaza topes propios. Gestión Plataforma accesible sin clave de chat.";

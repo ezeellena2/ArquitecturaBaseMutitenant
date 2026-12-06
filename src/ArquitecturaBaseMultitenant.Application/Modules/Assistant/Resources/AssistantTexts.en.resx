@@ -114,4 +114,7 @@
   <data name="Assistant.Action.NotAvailable" xml:space="preserve"><value>That action isn&#x27;t available.</value></data>
   <data name="Assistant.Action.Invalid" xml:space="preserve"><value>The proposal isn&#x27;t valid.</value></data>
   <data name="Assistant.Action.OnePerTurn" xml:space="preserve"><value>There is already a proposal in this turn.</value></data>
+  <data name="Assistant.Report.NotFound" xml:space="preserve"><value>This report doesn&#x27;t exist.</value></data>
+  <data name="Assistant.Report.Unavailable" xml:space="preserve"><value>This report is no longer available.</value></data>
+  <data name="Assistant.Report.TooManyRows" xml:space="preserve"><value>The report has too many rows to download. Narrow it down a bit more.</value></data>
 </root>

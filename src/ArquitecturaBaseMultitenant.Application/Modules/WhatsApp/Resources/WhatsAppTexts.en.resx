@@ -678,4 +678,12 @@
   <data name="Flow.DefaultMessage" xml:space="preserve">
     <value>Complete the form “{0}”.</value>
   </data>
+  <data name="Report.whatsapp_chats@1.Name" xml:space="preserve"><value>WhatsApp chats</value></data>
+  <data name="Report.whatsapp_chats@1.Column.inbox" xml:space="preserve"><value>Inbox</value></data>
+  <data name="Report.whatsapp_chats@1.Column.team" xml:space="preserve"><value>Team</value></data>
+  <data name="Report.whatsapp_chats@1.Column.assignee" xml:space="preserve"><value>Assignee</value></data>
+  <data name="Report.whatsapp_chats@1.Column.awaiting_reply" xml:space="preserve"><value>Awaiting reply</value></data>
+  <data name="Report.whatsapp_chats@1.Column.started_at" xml:space="preserve"><value>Started</value></data>
+  <data name="Report.whatsapp_chats@1.Column.last_message_at" xml:space="preserve"><value>Last message</value></data>
+  <data name="Report.whatsapp_chats@1.Column.count" xml:space="preserve"><value>Count</value></data>
 </root>
