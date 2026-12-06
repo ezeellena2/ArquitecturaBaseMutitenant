@@ -172,6 +172,11 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
+**K0 (2026-12-06, back `136f7805`, front `a1eec47c`):** la lista de K0 está en el código con los nombres del plan, con la E14 y la E15 mergeadas. Estas son las diferencias:
+- **Lo que la guía daba por faltante el 2026-12-03 ya existe.** La E14 y la E15 están programadas, y la fila de E12 a E14 de «Qué se verificó al arrancar» ya no vale. `AssistantActionScreenRoutes.RouteOf` es una clase dentro de `A/Modules/Assistant/Models/AssistantRouteKey.cs`. `IAssistantActionScenarioSource` está en `T/Api.IntegrationTests/TestFeatures/AssistantActions/AssistantActionScenario.cs`, y el escenario del módulo es `FormCatalogActionScenarios.cs`. B13 los usa con esos nombres.
+- **La columna de la E15 trae `catalogField?{id, key, name}`** (`FormRecordCatalogFieldResponse`), no solo `{key, name}`. B6 suma `role` a esa forma, sin quitar `id`.
+- **`CatalogTooLarge` en `issues[]` de `publication-checks`** ya trae el tope en `limit` y la cantidad en `length` (`FormPublicationIssueResponse`, E14). En la precisión 5, `count` es ese `length`: B10 y K1 no suman un campo nuevo.
+- **`test-e2e-real-forms.mjs` y `recorrido-usuario-forms.mjs`** están en el front (`F/scripts/`), no en el back.
 
 ## Para decidir
 
