@@ -31,7 +31,11 @@ public interface IFormReader
     /// <summary>Los formularios que usan <paramref name="catalogId"/> en su borrador o en su versión activa, paginados (E14, §5).</summary>
     Task<PagedResult<FormCatalogUsedByRow>> ListUsingCatalogAsync(Guid catalogId, CatalogUsedByRequest request, CancellationToken ct);
 
-    /// <summary>Las preguntas de borrador o de versión activa cuya presentación propia usa campos de <paramref name="catalogId"/>, acotadas por campo (E14, T22).</summary>
+    /// <summary>
+    /// Las preguntas de borrador o de versión activa cuya presentación propia usa campos de <paramref name="catalogId"/> (E14, T22) y,
+    /// primero y con <see cref="FormCatalogFieldUsageRow.ByFilter"/>, las que los usan en un filtro por destinatario (E16), acotadas
+    /// por campo y por cada uso.
+    /// </summary>
     Task<IReadOnlyList<FormCatalogFieldUsageRow>> ListCatalogFieldUsagesAsync(Guid catalogId,
         IReadOnlyCollection<Guid>? fieldIds = null, int maxPerField = FormCatalogLimits.MaxFieldUsages,
         CancellationToken ct = default);

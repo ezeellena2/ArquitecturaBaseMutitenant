@@ -266,6 +266,61 @@ public sealed class FormRecordColumnsBuilderTests
     }
 
     [Fact]
+    public void A_filter_field_brings_its_role_to_its_subcolumn_and_an_answer_sealed_before_the_E16_reads_as_data()
+    {
+        var versionId = Guid.NewGuid();
+        var catalogId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var cuit = Guid.NewGuid();
+        var zone = Guid.NewGuid();
+        var legacy = Guid.NewGuid();
+        var schema = FormRecordColumnsBuilder.Build(new FormRecordSchemaSourceRow(
+            Guid.NewGuid(),
+            DraftName: "Visitas",
+            Prefix: "VIS",
+            ActiveVersionId: versionId,
+            PublishedVersions: [new FormRecordVersionSnapshotRow(versionId, 1, "Visitas",
+                SerializeQuestions(Question(questionId, FormQuestionType.Choice, "Cliente", catalogId: catalogId)))],
+            SealedCatalogFields: [new FormRecordSealedCatalogFieldRow(questionId, legacy, "legajo", "Legajo", FormCatalogFieldType.Text, 5)],
+            CatalogsById: new Dictionary<Guid, FormRecordCatalogSummaryRow>
+            {
+                [catalogId] = new(catalogId, "Clientes", FormCatalogSource.Manual, FormCatalogValueType.Text,
+                [
+                    new FormCatalogField(cuit, "cuit", "CUIT", FormCatalogFieldType.Text, null, false, false, null, null, null, 0, true),
+                    new FormCatalogField(zone, "zona", "Zona", FormCatalogFieldType.Text, null, false, false, null, null, null, 1, true,
+                        FormCatalogFieldRole.Filter),
+                ]),
+            }));
+
+        // Precisión 10: la planilla oculta por defecto la subcolumna de un filtro; el campo que el catálogo ya no tiene es un dato.
+        Assert.Equal(
+            [
+                (null, FormCatalogFieldRole.Data),
+                ((Guid?)cuit, FormCatalogFieldRole.Data),
+                (zone, FormCatalogFieldRole.Filter),
+                (legacy, FormCatalogFieldRole.Data),
+            ],
+            schema.Response.Columns.Select(column => (column.CatalogField?.Id, column.CatalogField?.Role ?? FormCatalogFieldRole.Data)));
+        Assert.Equal(FormCatalogFieldRole.Filter, schema.SubcolumnsById[(questionId, zone)].Role);
+
+        // Una respuesta sellada antes de la E16 no trae el papel y se lee como dato; la de ahora trae el del filtro.
+        var old = $$"""[{"id":"{{zone:D}}","key":"zona","name":"Zona","type":"Text","value":"Norte"}]""";
+        var current = FormSealedChoiceField.ToJson([new FormSealedChoiceField(zone, "zona", "Zona", FormCatalogFieldType.Text,
+            JsonSerializer.SerializeToElement("Norte"), FormCatalogFieldRole.Filter)]);
+        FormCatalogFieldRole RoleOf(string choiceFields)
+        {
+            var values = FormRecordRowBuilder.BuildValues(schema, versionId,
+                [new FormRecordValueRow(Guid.NewGuid(), questionId, 0, FormQuestionType.Choice, null, null, null, null, Guid.NewGuid(),
+                    "Acme", catalogId, "A", null, null, choiceFields)]);
+            var choice = Assert.Single(Assert.IsType<FormRecordChoicesValueResponse>(values[questionId]).Choices);
+            return Assert.Single(choice.Fields).Role;
+        }
+
+        Assert.Equal(FormCatalogFieldRole.Data, RoleOf(old));
+        Assert.Equal(FormCatalogFieldRole.Filter, RoleOf(current));
+    }
+
+    [Fact]
     public void Ignores_concurrent_version_newer_than_active_version_and_handles_unpublished_form()
     {
         var definitionId = Guid.NewGuid();
@@ -331,7 +386,8 @@ public sealed class FormRecordColumnsBuilderTests
         var changedFields = catalog.ChangeFields(
             [
                 new FormCatalogFieldDraft(null, "cuit", "CUIT", FormCatalogFieldType.Text, null, false, false, 20, null, null),
-                new FormCatalogFieldDraft(null, "cupo", "Cupo", FormCatalogFieldType.WholeNumber, null, false, false, null, null, null),
+                new FormCatalogFieldDraft(null, "cupo", "Cupo", FormCatalogFieldType.WholeNumber, null, false, false, null, null, null,
+                    FormCatalogFieldRole.Filter),
                 new FormCatalogFieldDraft(null, "sin_sellar", "Sin sellar", FormCatalogFieldType.Text, null, false, false, 40, null, null),
             ],
             name => name);
@@ -437,6 +493,14 @@ public sealed class FormRecordColumnsBuilderTests
         Assert.Contains(repo.CatalogFields, f => f.FieldId == providerQuestionId && f.CatalogFieldId == cuitField.Id && f.Key == "cuit" && f.Position == 0);
         Assert.Contains(repo.CatalogFields, f => f.FieldId == providerQuestionId && f.CatalogFieldId == cupoField.Id && f.Key == "cupo" && f.Position == 1);
 
+        // E16: el papel se sella con cada opción elegida, y el de un dato no se escribe.
+        Assert.All(repo.Values, value =>
+        {
+            Assert.Equal([("cuit", FormCatalogFieldRole.Data), ("cupo", FormCatalogFieldRole.Filter)],
+                FormSealedChoiceField.ListFromJson(value.ChoiceFields).Select(field => (field.Key, field.Role)));
+            Assert.DoesNotContain("\"role\":\"Data\"", value.ChoiceFields, StringComparison.Ordinal);
+        });
+
         // 3) Reintento idempotente con el mismo SourceKey y una segunda captura distinta tampoco duplican filas.
         var retry = await writer.WriteAsync(capture1, nowUtc, Ct);
         Assert.True(retry.IsSuccess);
@@ -485,6 +549,8 @@ public sealed class FormRecordColumnsBuilderTests
         public int CatalogFieldWriteCalls { get; private set; }
 
         public IReadOnlyList<FormRecordCatalogField> CatalogFields => [.. _catalogFields.Values];
+
+        public IReadOnlyList<FormRecordValue> Values => _values;
 
         public Task<FormDefinitionState?> LockStateAsync(Guid definitionId, CancellationToken ct) =>
             Task.FromResult<FormDefinitionState?>(definitionId == definition.Id ? state : null);

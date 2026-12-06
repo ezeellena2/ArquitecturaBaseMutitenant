@@ -181,7 +181,7 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         {
             var input = fields[index];
             drafts.Add(new FormCatalogFieldDraft(input.Id, input.Key, input.Name!, input.Type!.Value, input.SourceCatalogId,
-                input.Required!.Value, input.Unique!.Value, input.MaxLength, input.Min, input.Max));
+                input.Required!.Value, input.Unique!.Value, input.MaxLength, input.Min, input.Max, input.Role ?? FormCatalogFieldRole.Data));
             var kept = input.Id is { } id && stored.TryGetValue(id, out var saved) && saved.SourceCatalogId == input.SourceCatalogId;
             if (input.SourceCatalogId is { } sourceId && !kept) sources.Add((index, sourceId));
         }
@@ -201,7 +201,7 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         var culture = await values.CultureAsync(ct);
         var active = catalog.ChangeFields(drafts, name => FormCatalogFieldValuePolicy.KeyTakenBy(name, culture));
         if (active.IsFailure) return active.Error;
-        var inUse = await CheckFieldsNotInUseByFormsAsync(catalog.Id, before, fields, ct);
+        var inUse = await CheckFieldsNotInUseByFormsAsync(catalog.Id, before, active.Value, ct);
         if (inUse.IsFailure) return inUse.Error;
         var removals = await CheckRemovalsAsync(catalog.Id, before, fields, confirmedRemovals, culture, ct);
         if (removals.IsFailure) return removals.Error;
@@ -245,31 +245,21 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
         return Result.Success();
     }
 
+    /// <summary>
+    /// Un campo que usa un formulario no se quita, y uno que usa un filtro tampoco cambia de papel, tipo o fuente (E14 y E16, lección
+    /// 1): lo decide <see cref="FormCatalogFieldChangePolicy.CheckNotInUse"/> con los usos de esos campos, y los formularios se nombran
+    /// solo con <c>forms.read</c>.
+    /// </summary>
     private async Task<Result> CheckFieldsNotInUseByFormsAsync(Guid catalogId, IReadOnlyList<FormCatalogField> before,
-        IReadOnlyList<FormCatalogFieldInput> fields, CancellationToken ct)
+        IReadOnlyList<FormCatalogField> after, CancellationToken ct)
     {
-        var kept = fields.Select(field => field.Id).OfType<Guid>().ToHashSet();
-        var removed = before.Where(field => field.IsActive && !kept.Contains(field.Id)).OrderBy(field => field.Position).ToList();
-        if (removed.Count == 0) return Result.Success();
-
-        var removedIds = removed.Select(field => field.Id).ToArray();
-        var usages = await formReader.ListCatalogFieldUsagesAsync(catalogId, removedIds, FormCatalogLimits.MaxFieldUsages, ct);
+        var guarded = FormCatalogFieldChangePolicy.GuardedByForms(before, after);
+        if (guarded.Count == 0) return Result.Success();
+        var usages = await formReader.ListCatalogFieldUsagesAsync(catalogId, [.. guarded.Select(field => field.Id)],
+            FormCatalogLimits.MaxFieldUsages, ct);
         if (usages.Count == 0) return Result.Success();
-
-        var byField = usages.GroupBy(row => row.CatalogFieldId)
-            .ToDictionary(group => group.Key, group => group.Select(row => row.Usage).ToArray());
-
-        foreach (var field in removed)
-        {
-            if (!byField.TryGetValue(field.Id, out var fieldUsages) || fieldUsages.Length == 0) continue;
-            var canReadForms = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct);
-            IReadOnlyList<FormCatalogFieldUsage>? exposedForms = canReadForms
-                ? [.. fieldUsages.Take(FormCatalogLimits.MaxFieldUsages)]
-                : null;
-            return FormCatalogErrors.FieldInUse(field.Position, [FormCatalogErrors.FieldUsedByPresentation], exposedForms);
-        }
-
-        return Result.Success();
+        var canReadForms = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.Read, ct);
+        return FormCatalogFieldChangePolicy.CheckNotInUse(before, after, usages, canReadForms);
     }
 
     /// <summary>

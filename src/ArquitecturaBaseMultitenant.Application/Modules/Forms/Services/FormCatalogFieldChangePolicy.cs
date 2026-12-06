@@ -49,6 +49,56 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
     }
 
     /// <summary>
+    /// Los campos activos guardados que puede frenar un formulario en este guardado, en su lugar entre los activos: los que se quitan
+    /// (los frena la presentación de una pregunta o un filtro, E14) y los que cambian su papel, su tipo o su fuente (los frena un
+    /// filtro, E16).
+    /// </summary>
+    public static IReadOnlyList<FormCatalogField> GuardedByForms(IReadOnlyList<FormCatalogField> before, IReadOnlyList<FormCatalogField> after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        var next = after.Where(field => field.IsActive).ToDictionary(field => field.Id);
+        return [.. before
+            .Where(field => field.IsActive
+                && (!next.TryGetValue(field.Id, out var kept) || new FormCatalogFieldChange(field.Position, field, kept).ChangesUse))
+            .OrderBy(field => field.Position)];
+    }
+
+    /// <summary>
+    /// Lección 1 (E16): el primero de <see cref="GuardedByForms"/> que usa un formulario es <see cref="FormCatalogErrors.FieldInUse"/>
+    /// en <c>fields.{lugar}</c>, su lugar entre los activos guardados. Uno que se quita lo frenan la presentación de una pregunta y un
+    /// filtro (<c>uses</c>, en ese orden); uno que cambia de papel, tipo o fuente, solo un filtro, porque dejaría sin envío a la
+    /// pregunta. En <c>forms</c> van primero las preguntas de los filtros, hasta tres y sin repetir, y <c>null</c> sin
+    /// <paramref name="exposeForms"/>.
+    /// </summary>
+    /// <param name="before">Los campos como estaban guardados.</param>
+    /// <param name="after">Los campos de este guardado.</param>
+    /// <param name="usages">Los usos de los campos de <see cref="GuardedByForms"/>, como los lee el lector de formularios.</param>
+    /// <param name="exposeForms">Si quien guarda tiene <c>forms.read</c>.</param>
+    public static Result CheckNotInUse(IReadOnlyList<FormCatalogField> before, IReadOnlyList<FormCatalogField> after,
+        IReadOnlyList<FormCatalogFieldUsageRow> usages, bool exposeForms)
+    {
+        ArgumentNullException.ThrowIfNull(usages);
+        var kept = after.Where(field => field.IsActive).Select(field => field.Id).ToHashSet();
+        var byField = usages.ToLookup(row => row.CatalogFieldId);
+        foreach (var field in GuardedByForms(before, after))
+        {
+            var removed = !kept.Contains(field.Id);
+            var rows = byField[field.Id].Where(row => removed || row.ByFilter).OrderByDescending(row => row.ByFilter).ToList();
+            if (rows.Count == 0) continue;
+            var uses = new List<string>(2);
+            if (rows.Exists(row => !row.ByFilter)) uses.Add(FormCatalogErrors.FieldUsedByPresentation);
+            if (rows.Exists(row => row.ByFilter)) uses.Add(FormCatalogErrors.FieldUsedByFilters);
+            IReadOnlyList<FormCatalogFieldUsage>? forms = exposeForms
+                ? [.. rows.Select(row => row.Usage).Distinct().Take(FormCatalogLimits.MaxFieldUsages)]
+                : null;
+            return FormCatalogErrors.FieldInUse(field.Position, uses, forms);
+        }
+
+        return Result.Success();
+    }
+
+    /// <summary>
     /// Comprueba cada campo que cambió contra todas las opciones y, si todas lo admiten, devuelve los valores guardados que cambian con
     /// la conversión, por opción; las demás no aparecen. No toca ninguna opción.
     /// </summary>
@@ -316,6 +366,8 @@ internal sealed record FormCatalogFieldConversions(IReadOnlyDictionary<Guid, IRe
 internal sealed record FormCatalogFieldChange(int Index, FormCatalogField Previous, FormCatalogField Next)
 {
     public bool Converts => Previous.Type != Next.Type || Previous.SourceCatalogId != Next.SourceCatalogId;
+    /// <summary>Si cambia lo que usa un filtro por destinatario (E16, lección 1): el papel, el tipo o la fuente.</summary>
+    public bool ChangesUse => Converts || Previous.Role != Next.Role;
     public bool ChecksLimits => Converts || Previous.MaxLength != Next.MaxLength || !string.Equals(Previous.Min, Next.Min, StringComparison.Ordinal)
         || !string.Equals(Previous.Max, Next.Max, StringComparison.Ordinal);
     public bool ChecksRequired => Next.Required && (Converts || !Previous.Required);

@@ -10,9 +10,12 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// que conservan sus valores y su clave. La identidad no cambia; la clave (<see cref="Key"/>) nace del nombre, se escribe hasta
 /// guardar y después queda fija (130), y es la que guardan los valores de cada opción. <see cref="Min"/> y <see cref="Max"/> son
 /// texto canónico (C6): un número con punto o una fecha <c>yyyy-MM-dd</c>. Lo arma y lo valida <see cref="FormCatalog.ChangeFields"/>.
+/// <see cref="Role"/> es su papel (E16): <see cref="FormCatalogFieldRole.Data"/> no se escribe en el jsonb, así un campo de antes de
+/// la E16 se lee como dato y los que siguen siéndolo no cambian la columna.
 /// </summary>
 public sealed record FormCatalogField(Guid Id, string Key, string Name, FormCatalogFieldType Type, Guid? SourceCatalogId,
-    bool Required, bool Unique, int? MaxLength, string? Min, string? Max, int Position, bool IsActive)
+    bool Required, bool Unique, int? MaxLength, string? Min, string? Max, int Position, bool IsActive,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] FormCatalogFieldRole Role = FormCatalogFieldRole.Data)
 {
     /// <summary>Campos activos de un catálogo, igual para todas las organizaciones (42 y 105): quitar uno libera su lugar.</summary>
     public const int MaxActive = 20;
@@ -129,10 +132,10 @@ public sealed record FormCatalogField(Guid Id, string Key, string Name, FormCata
 /// <summary>
 /// Un campo como llega a <see cref="FormCatalog.ChangeFields"/>: uno guardado con <see cref="Id"/> o uno nuevo sin él. La clave puede
 /// faltar: en uno guardado queda la suya, y en uno nuevo nace del nombre. <see cref="Min"/> y <see cref="Max"/> van como texto
-/// canónico; vacíos, sin límite.
+/// canónico; vacíos, sin límite. <see cref="Role"/> es su papel (E16), con cualquier tipo.
 /// </summary>
 public sealed record FormCatalogFieldDraft(Guid? Id, string? Key, string Name, FormCatalogFieldType Type, Guid? SourceCatalogId,
-    bool Required, bool Unique, int? MaxLength, string? Min, string? Max);
+    bool Required, bool Unique, int? MaxLength, string? Min, string? Max, FormCatalogFieldRole Role = FormCatalogFieldRole.Data);
 
 /// <summary>
 /// Por qué un valor no sirve para su campo: no es de su tipo (<see cref="Invalid"/>), lo que escribió una persona se lee de dos

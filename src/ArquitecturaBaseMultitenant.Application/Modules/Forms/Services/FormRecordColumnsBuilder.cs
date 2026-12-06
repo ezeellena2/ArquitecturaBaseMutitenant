@@ -6,6 +6,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <summary>
 /// Construye el esquema inmutable de columnas y subcolumnas de respuestas de un formulario una vez por pedido (E15, B3, precisión 1,
 /// decisión 264 y F15): fija las versiones hasta la activa, deserializa <c>QuestionsJson</c> una sola vez por versión y nunca escribe.
+/// Cada subcolumna trae el papel del campo en el catálogo (E16, precisión 10): la planilla oculta por defecto las de un filtro, y la
+/// de un campo que el catálogo ya no tiene es un dato.
 /// </summary>
 internal static class FormRecordColumnsBuilder
 {
@@ -148,7 +150,7 @@ internal static class FormRecordColumnsBuilder
                     sub.Retired,
                     sub.Sortable,
                     Decimals: null,
-                    new FormRecordCatalogFieldResponse(sub.CatalogFieldId, sub.Key, sub.Name)));
+                    new FormRecordCatalogFieldResponse(sub.CatalogFieldId, sub.Key, sub.Name, sub.Role)));
                 subcolumnsById[(sub.FieldId, sub.CatalogFieldId)] = sub;
             }
 
@@ -225,7 +227,8 @@ internal static class FormRecordColumnsBuilder
                     SubcolumnLabel(question.Label, field.Name),
                     field.Type,
                     Retired: questionRetired || !field.IsActive,
-                    Sortable: questionSortable));
+                    Sortable: questionSortable,
+                    field.Role));
             }
         }
 

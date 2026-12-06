@@ -111,6 +111,7 @@ internal static class FormCatalogInputRules
         field.RuleFor(input => input.Key).Must(FormCatalogField.IsValidKey).When(input => input.Key is not null).WithMessage(_ => FieldInvalid);
         field.RuleFor(input => input.MaxLength).InclusiveBetween(1, FormsTextLimits.FieldTextLength).WithMessage(_ => FieldInvalid);
         field.RuleFor(input => input.SourceCatalogId).NotEqual(Guid.Empty).WithMessage(_ => FieldInvalid);
+        field.RuleFor(input => input.Role).IsInEnum().WithMessage(_ => FieldInvalid);
     }
 
     /// <summary>

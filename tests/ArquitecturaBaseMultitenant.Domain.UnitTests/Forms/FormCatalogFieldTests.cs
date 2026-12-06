@@ -286,6 +286,48 @@ public sealed class FormCatalogFieldTests
 
         Assert.Same(before, catalog.FieldsJson);
     }
+
+    [Fact]
+    public void A_field_of_any_type_takes_a_role_that_is_stored_only_when_it_is_a_filter()
+    {
+        var catalog = Manual();
+        var source = Guid.CreateVersion7();
+        var fields = Change(catalog, New("Zona", FormCatalogFieldType.Catalog, source: source) with { Role = FormCatalogFieldRole.Filter },
+            New("Activo", FormCatalogFieldType.YesNo) with { Role = FormCatalogFieldRole.Filter }, New("CUIT"));
+
+        Assert.Equal([FormCatalogFieldRole.Filter, FormCatalogFieldRole.Filter, FormCatalogFieldRole.Data], fields.Select(field => field.Role));
+        Assert.Equal(2, catalog.FieldsJson.Split("\"role\":\"Filter\"").Length - 1);
+        Assert.DoesNotContain("\"role\":\"Data\"", catalog.FieldsJson, StringComparison.Ordinal);
+        Assert.Equal(catalog.ReadFields(), FormCatalogField.ListFromJson(catalog.FieldsJson));
+
+        // Un campo guardado cambia de papel, y el quitado conserva el suyo.
+        var changed = Change(catalog, Saved(fields[0]), Saved(fields[2]) with { Role = FormCatalogFieldRole.Filter });
+        Assert.Equal([FormCatalogFieldRole.Data, FormCatalogFieldRole.Filter], changed.Select(field => field.Role));
+        Assert.Equal((false, FormCatalogFieldRole.Filter), (catalog.ReadFields()[2].IsActive, catalog.ReadFields()[2].Role));
+    }
+
+    [Fact]
+    public void A_field_stored_before_the_E16_reads_as_data_and_saving_it_as_data_does_not_change_the_column()
+    {
+        var catalog = Manual();
+        var cuit = Change(catalog, New("CUIT"))[0];
+        var before = catalog.FieldsJson;
+
+        Assert.DoesNotContain("role", before, StringComparison.Ordinal);
+        Assert.Equal(FormCatalogFieldRole.Data, FormCatalogField.ListFromJson(
+            $$"""[{"id":"{{cuit.Id}}","key":"cuit","name":"CUIT","type":"Text","required":false,"unique":false,"position":0,"isActive":true}]""")[0].Role);
+        Change(catalog, Saved(cuit));
+        Assert.Same(before, catalog.FieldsJson);
+    }
+
+    [Fact]
+    public void An_unknown_role_is_an_invalid_field()
+    {
+        var catalog = Manual();
+
+        FieldErrorAssert.Same(FormCatalogErrors.FieldInvalid(0),
+            catalog.ChangeFields([New("CUIT") with { Role = (FormCatalogFieldRole)7 }], KeyTakenBy).Error);
+    }
 }
 
 /// <summary>Compara dos errores por su código, su tipo y sus campos con sus textos: un <see cref="ValidationError"/> trae su diccionario.</summary>

@@ -143,7 +143,10 @@ public sealed record FormRecordParsedVersion(
     public override string ToString() => nameof(FormRecordParsedVersion);
 }
 
-/// <summary>Subcolumna de campo de catálogo resuelta para una pregunta «De un catálogo» (E15, precisión 1 y 264).</summary>
+/// <summary>
+/// Subcolumna de campo de catálogo resuelta para una pregunta «De un catálogo» (E15, precisión 1 y 264), con el papel del campo (E16):
+/// la planilla oculta por defecto las de un <see cref="FormCatalogFieldRole.Filter"/>.
+/// </summary>
 public sealed record FormRecordSchemaSubcolumn(
     string ColumnKey,
     Guid FieldId,
@@ -153,7 +156,8 @@ public sealed record FormRecordSchemaSubcolumn(
     string Label,
     FormCatalogFieldType Type,
     bool Retired,
-    bool Sortable)
+    bool Sortable,
+    FormCatalogFieldRole Role = FormCatalogFieldRole.Data)
 {
     public override string ToString() => nameof(FormRecordSchemaSubcolumn);
 }

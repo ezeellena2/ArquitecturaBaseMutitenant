@@ -89,7 +89,7 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
             ? []
             : (await formReader.ListCatalogFieldUsagesAsync(catalog.Id, fieldIds, FormCatalogLimits.MaxFieldUsages, ct))
                 .GroupBy(row => row.CatalogFieldId)
-                .ToDictionary(group => group.Key, group => group.Select(row => row.Usage).ToArray());
+                .ToDictionary(group => group.Key, group => group.Select(row => row.Usage).Distinct().ToArray());
 
         return ([.. fields.Select(field =>
             {
@@ -101,7 +101,7 @@ internal sealed class FormCatalogResponseBuilder(IFormCatalogReader reader, IFor
                 return new FormCatalogFieldDetail(field.Id, field.Key, field.Name, field.Type, field.SourceCatalogId,
                     field.SourceCatalogId is { } sourceId ? sources.GetValueOrDefault(sourceId) : null, field.Required, field.Unique,
                     field.MaxLength, field.Min, field.Max, field.IsActive, stored.ValuesCount.GetValueOrDefault(field.Key),
-                    inUse, usedIn);
+                    inUse, usedIn, field.Role);
             })],
             new FormCatalogPresentationDetail(presentation.Title, presentation.Description),
             await presentations.IssuesAsync(catalog, presentation, fields, ct));

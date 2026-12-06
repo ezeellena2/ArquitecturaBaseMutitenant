@@ -252,7 +252,7 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
         ArgumentException.ThrowIfNullOrWhiteSpace(draft.Name);
         var name = draft.Name.Trim();
         if (name.Length > FormsTextLimits.FieldName) throw new ArgumentException("The field name is too long.", nameof(draft));
-        if (!Enum.IsDefined(draft.Type)) return null;
+        if (!Enum.IsDefined(draft.Type) || !Enum.IsDefined(draft.Role)) return null;
 
         var isCatalog = draft.Type == FormCatalogFieldType.Catalog;
         if (isCatalog != draft.SourceCatalogId is not null) return null;
@@ -272,7 +272,7 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
         if (limits is not { } canonical) return null;
 
         return new FormCatalogField(id, key, name, draft.Type, draft.SourceCatalogId, draft.Required, draft.Unique, draft.MaxLength,
-            canonical.Min, canonical.Max, position, IsActive: true);
+            canonical.Min, canonical.Max, position, IsActive: true, draft.Role);
     }
 
     /// <summary>El mínimo y el máximo canónicos de un número, o <c>null</c> si alguno no es del tipo o el mínimo supera al máximo.</summary>

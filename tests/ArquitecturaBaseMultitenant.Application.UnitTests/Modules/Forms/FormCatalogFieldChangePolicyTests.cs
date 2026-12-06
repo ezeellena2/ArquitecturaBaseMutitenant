@@ -181,6 +181,64 @@ public sealed class FormCatalogFieldChangePolicyTests
         Assert.Equal(0, same.BatchReads);
     }
 
+    [Fact]
+    public void A_field_used_by_a_filter_is_not_removed_nor_changes_its_role_type_or_source()
+    {
+        var (cuit, zone) = FilterFields();
+        var form = Guid.NewGuid();
+        var filtered = new FormCatalogFieldUsage(form, "Visitas", Guid.NewGuid(), "Cliente", FormCatalogFieldUsageVersion.Draft);
+        var presented = new FormCatalogFieldUsage(form, "Visitas", Guid.NewGuid(), "Proveedor", FormCatalogFieldUsageVersion.Active);
+        FormCatalogFieldUsageRow[] usages = [new(zone.Id, presented), new(zone.Id, filtered, ByFilter: true)];
+        Result Check(params FormCatalogField[] after) => FormCatalogFieldChangePolicy.CheckNotInUse([cuit, zone], after, usages, exposeForms: true);
+
+        // Lección 1: cambiarle el papel, el tipo o la fuente dejaría sin envío a la pregunta, y su motivo sale de la pregunta del filtro.
+        foreach (var changed in new[]
+        {
+            zone with { Role = FormCatalogFieldRole.Data },
+            zone with { Type = FormCatalogFieldType.Text, SourceCatalogId = null },
+            zone with { SourceCatalogId = Other },
+        })
+        {
+            var error = Check(cuit, changed).Error;
+            Assert.Equal(FormCatalogErrors.FieldInUseCode, error.Code);
+            Assert.Equal(["fields.1"], Assert.IsType<ValidationError>(error).Errors.Keys);
+            Assert.Equal([FormCatalogErrors.FieldUsedByFilters], (IReadOnlyList<string>)error.Metadata!["uses"]!);
+            Assert.Equal([filtered], (IReadOnlyList<FormCatalogFieldUsage>)error.Metadata["forms"]!);
+        }
+
+        // Quitarlo lo frenan la presentación y el filtro, con la pregunta del filtro primero.
+        var removed = Check(cuit).Error;
+        Assert.Equal([FormCatalogErrors.FieldUsedByPresentation, FormCatalogErrors.FieldUsedByFilters],
+            (IReadOnlyList<string>)removed.Metadata!["uses"]!);
+        Assert.Equal([filtered, presented], (IReadOnlyList<FormCatalogFieldUsage>)removed.Metadata["forms"]!);
+        Assert.Null(FormCatalogFieldChangePolicy.CheckNotInUse([cuit, zone], [cuit], usages, exposeForms: false).Error.Metadata!["forms"]);
+
+        // El nombre, las reglas y el lugar sí cambian.
+        Assert.True(Check(zone with { Name = "Zona de venta", Required = true, Position = 0 }, cuit with { Position = 1 }).IsSuccess);
+    }
+
+    [Fact]
+    public void A_field_used_only_by_a_presentation_changes_its_role_but_is_not_removed()
+    {
+        var (cuit, zone) = FilterFields();
+        var presented = new FormCatalogFieldUsage(Guid.NewGuid(), "Visitas", Guid.NewGuid(), "Proveedor", FormCatalogFieldUsageVersion.Draft);
+        FormCatalogFieldUsageRow[] usages = [new(cuit.Id, presented)];
+
+        Assert.Equal([zone], FormCatalogFieldChangePolicy.GuardedByForms([cuit, zone], [cuit with { Name = "CUIT del cliente" }]));
+        Assert.Equal([cuit], FormCatalogFieldChangePolicy.GuardedByForms([cuit, zone], [cuit with { Role = FormCatalogFieldRole.Filter }, zone]));
+        Assert.True(FormCatalogFieldChangePolicy.CheckNotInUse([cuit, zone], [cuit with { Role = FormCatalogFieldRole.Filter }, zone], usages,
+            exposeForms: true).IsSuccess);
+        var removed = FormCatalogFieldChangePolicy.CheckNotInUse([cuit, zone], [zone with { Position = 0 }], usages, exposeForms: true).Error;
+        Assert.Equal(["fields.0"], Assert.IsType<ValidationError>(removed).Errors.Keys);
+        Assert.Equal([FormCatalogErrors.FieldUsedByPresentation], (IReadOnlyList<string>)removed.Metadata!["uses"]!);
+    }
+
+    /// <summary>«CUIT», un dato, y «Zona», un filtro «De un catálogo» de Zonas, guardados en ese orden.</summary>
+    private static (FormCatalogField Cuit, FormCatalogField Zone) FilterFields() =>
+        (new FormCatalogField(Guid.NewGuid(), "cuit", "CUIT", FormCatalogFieldType.Text, null, false, false, null, null, null, 0, true),
+            new FormCatalogField(Guid.NewGuid(), "zona", "Zona", FormCatalogFieldType.Catalog, Zones, false, false, null, null, null, 1, true,
+                FormCatalogFieldRole.Filter));
+
     private static async Task<string?[]> ToTextAsync(string culture, FormCatalogFieldType type, params JsonElement?[] values)
     {
         var setup = Catalog(type, values);

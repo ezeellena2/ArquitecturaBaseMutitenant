@@ -312,7 +312,7 @@ internal static class FormRecordValuesBuilder
                 sealedValue = raw;
             }
 
-            sealedList.Add(new FormSealedChoiceField(field.Id, field.Key, field.Name, field.Type, sealedValue));
+            sealedList.Add(new FormSealedChoiceField(field.Id, field.Key, field.Name, field.Type, sealedValue, field.Role));
             sealedCatalogFields[(questionFieldId, field.Id)] = field;
         }
 

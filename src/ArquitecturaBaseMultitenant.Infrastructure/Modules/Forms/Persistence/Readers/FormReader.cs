@@ -228,7 +228,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                              ActiveQuestionsJson = version != null ? version.QuestionsJson : null,
                          };
 
-        var usages = new List<FormCatalogFieldUsageRow>();
+        // Los filtros por destinatario van primero (E16): de ellos sale el motivo de un campo que no cambia de papel, tipo o fuente.
+        var usages = new List<FormCatalogFieldUsageRow>(await FilterUsagesAsync(tenantId, catalogId, targetFields, maxPerField, ct));
         var seen = new HashSet<(Guid CatalogFieldId, Guid FormId, Guid QuestionFieldId)>();
         var counts = new Dictionary<Guid, int>();
         await foreach (var form in formsQuery.AsAsyncEnumerable().WithCancellation(ct))
@@ -248,6 +249,52 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         }
 
         return usages;
+    }
+
+    // Cada pregunta del catálogo, en el borrador o en la versión activa, con un filtro por destinatario de uno de sus campos
+    // (recipientFilters[].fieldId, como lo escribe FormRecipientFilter, E16), hasta maxPerField por campo en el orden del formulario.
+    private async Task<IReadOnlyList<FormCatalogFieldUsageRow>> FilterUsagesAsync(Guid tenantId, Guid catalogId,
+        HashSet<Guid>? targetFields, int maxPerField, CancellationToken ct)
+    {
+        var catalogText = catalogId.ToString("D");
+        var everyField = targetFields is null;
+        string[] wanted = [.. (targetFields ?? []).Select(id => id.ToString("D"))];
+        var rows = await context.Database.SqlQuery<FilterUsageProjection>($"""
+            SELECT ranked.catalog_field_id::uuid AS "CatalogFieldId", ranked.form_id AS "FormId", ranked.form_name AS "FormName",
+                   ranked.field_id AS "FieldId", ranked.label AS "QuestionLabel", ranked.version AS "Version"
+            FROM (
+                SELECT used.catalog_field_id, used.form_id, d."Name" AS form_name, used.field_id, used.label, used.version,
+                       row_number() OVER (PARTITION BY used.catalog_field_id
+                           ORDER BY d."Name", d."Id", used.version, used.field_id) AS n
+                FROM (
+                    SELECT lower(btrim(f ->> 'fieldId')) AS catalog_field_id, d."Id" AS form_id, (q ->> 'fieldId')::uuid AS field_id,
+                           coalesce(q ->> 'label', '') AS label, 0 AS version
+                    FROM tenant."FormDefinitions" AS d
+                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
+                        THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END) AS q
+                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(q -> 'recipientFilters') = 'array'
+                        THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
+                    WHERE d."TenantId" = {tenantId} AND lower(btrim(q ->> 'catalogId')) = {catalogText}
+                      AND ({everyField} OR lower(btrim(f ->> 'fieldId')) = ANY({wanted}::text[]))
+                    UNION
+                    SELECT lower(btrim(f ->> 'fieldId')), d."Id", (q ->> 'fieldId')::uuid, coalesce(q ->> 'label', ''), 1
+                    FROM tenant."FormDefinitions" AS d
+                    INNER JOIN tenant."FormDefinitionStates" AS s ON s."TenantId" = d."TenantId" AND s."DefinitionId" = d."Id"
+                    INNER JOIN tenant."FormVersions" AS v ON v."TenantId" = s."TenantId" AND v."Id" = s."ActiveVersionId"
+                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(v."Questions") = 'array'
+                        THEN v."Questions" ELSE '[]'::jsonb END) AS q
+                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(q -> 'recipientFilters') = 'array'
+                        THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
+                    WHERE d."TenantId" = {tenantId} AND lower(btrim(q ->> 'catalogId')) = {catalogText}
+                      AND ({everyField} OR lower(btrim(f ->> 'fieldId')) = ANY({wanted}::text[]))
+                ) AS used
+                INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = {tenantId} AND d."Id" = used.form_id
+            ) AS ranked
+            WHERE ranked.n <= {maxPerField}
+            ORDER BY ranked.catalog_field_id, ranked.n
+            """).ToListAsync(ct);
+        return [.. rows.Select(row => new FormCatalogFieldUsageRow(row.CatalogFieldId, new FormCatalogFieldUsage(row.FormId, row.FormName,
+            row.FieldId, row.QuestionLabel, (FormCatalogFieldUsageVersion)row.Version), ByFilter: true))];
     }
 
     public async Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId,
@@ -768,5 +815,15 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     {
         public Guid CatalogId { get; init; }
         public int Count { get; init; }
+    }
+
+    private sealed class FilterUsageProjection
+    {
+        public Guid CatalogFieldId { get; init; }
+        public Guid FormId { get; init; }
+        public string FormName { get; init; } = string.Empty;
+        public Guid FieldId { get; init; }
+        public string QuestionLabel { get; init; } = string.Empty;
+        public int Version { get; init; }
     }
 }

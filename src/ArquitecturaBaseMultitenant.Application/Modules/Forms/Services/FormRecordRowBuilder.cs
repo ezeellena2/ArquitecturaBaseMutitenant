@@ -120,7 +120,8 @@ internal sealed class FormRecordRowBuilder(FormRecordRespondentResolver responde
             field.Name,
             field.Type,
             field.Value,
-            field.Type == FormCatalogFieldType.Catalog && field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString() : null))]);
+            field.Type == FormCatalogFieldType.Catalog && field.Value.ValueKind == JsonValueKind.String ? field.Value.GetString() : null,
+            field.Role))]);
 
     private sealed record FormRecordPeople(FormRecordRespondentNames Names, IReadOnlyDictionary<Guid, string> Companies);
 }

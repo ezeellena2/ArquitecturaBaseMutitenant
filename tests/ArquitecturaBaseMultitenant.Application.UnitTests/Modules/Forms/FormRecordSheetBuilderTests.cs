@@ -120,6 +120,35 @@ public sealed class FormRecordSheetBuilderTests
     }
 
     [Fact]
+    public async Task All_questions_bring_the_filter_fields_and_only_the_visible_ones_follow_columns()
+    {
+        // E16: la planilla oculta por defecto la subcolumna de un filtro, pero «Todas las preguntas» la trae como a cualquier campo.
+        var zone = new FormCatalogField(Guid.NewGuid(), "zona", "Zona", FormCatalogFieldType.Text, null, false, false, null, null, null, 0,
+            true, FormCatalogFieldRole.Filter);
+        var schema = FormRecordColumnsBuilder.Build(new FormRecordSchemaSourceRow(Guid.NewGuid(), "Visita", "VIS", V2,
+            [new FormRecordVersionSnapshotRow(V2, 2, "Visita técnica", "v2")], [],
+            new Dictionary<Guid, FormRecordCatalogSummaryRow>
+            {
+                [CatalogId] = new(CatalogId, "Clientes", FormCatalogSource.Manual, FormCatalogValueType.Text, [zone]),
+            }), _ => [Question(Customer, FormQuestionType.Choice, "Cliente", catalogId: CatalogId)]);
+        var row = FullRow() with
+        {
+            Values = new Dictionary<Guid, FormRecordValueResponse?>
+            {
+                [Customer] = new FormRecordChoicesValueResponse([Choice("Frigorífico", null,
+                    Field("zona", FormCatalogFieldType.Text, "\"Norte\"") with { Role = FormCatalogFieldRole.Filter })]),
+            },
+        };
+
+        var all = await SheetAsync("es-AR", withCustomer: false, schema: schema);
+        Assert.Equal(["Cliente", "Cliente · Zona"], all.Layout.Headers.Skip(5));
+        Assert.Equal("Norte", Cells(all, all.Row(row))["Cliente · Zona"].Text);
+
+        var visible = await SheetAsync("es-AR", withCustomer: false, FormRecordExportColumns.Visible, [$"field:{Customer:D}"], schema: schema);
+        Assert.Equal(["N°", "Cliente"], visible.Layout.Headers);
+    }
+
+    [Fact]
     public async Task The_file_is_named_after_the_form_with_today_in_the_exporter_zone()
     {
         Assert.Equal("Visita técnica-2026-12-04.xlsx", (await SheetAsync("es-AR", withCustomer: false)).FileName);
@@ -138,7 +167,8 @@ public sealed class FormRecordSheetBuilderTests
     }
 
     private static async Task<FormRecordSheet> SheetAsync(string culture, bool withCustomer,
-        FormRecordExportColumns columns = FormRecordExportColumns.All, IReadOnlyCollection<string>? visibleKeys = null, string zone = Zone)
+        FormRecordExportColumns columns = FormRecordExportColumns.All, IReadOnlyCollection<string>? visibleKeys = null, string zone = Zone,
+        FormRecordSchema? schema = null)
     {
         var previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
@@ -149,7 +179,7 @@ public sealed class FormRecordSheetBuilderTests
             var zones = new TimeZoneService(clock);
             var formatter = new DisplayFormatter(catalog, catalog, catalog, catalog, catalog, new LibPhoneNumberDisplayFormatter(), zones, clock);
             return await new FormRecordSheetBuilder(formatter, zones, clock)
-                .CreateAsync(Schema(), columns, visibleKeys, withCustomer, zone, Ct);
+                .CreateAsync(schema ?? Schema(), columns, visibleKeys, withCustomer, zone, Ct);
         }
         finally
         {
