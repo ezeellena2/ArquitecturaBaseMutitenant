@@ -4,9 +4,9 @@
 
 | Parte | Tareas | Estado |
 |---|---|---|
-| Contrato | K0, K1 | K0 hecha; K1 pendiente |
-| Back | B1–B6 | Pendiente |
-| Front | F0–F2 | Pendiente |
+| Contrato | K0, K1 | Hecha |
+| Back | B1–B6 | Hecha |
+| Front | F0–F2 | Pendiente: F0 (el tablero de la tarjeta de reporte lo dibuja «Multitenant · Diseño» y lo aprueba el usuario), F1 (espera F0), F2 (no corrió en esta tanda) |
 
 ## Qué cambia y por qué
 
@@ -247,6 +247,37 @@ Sobre una copia del corte, con `verificar-etapa.js`:
   - `whatsapp_chats@1`: `whatsapp.chats.read` no existe; las bandejas se leen con `whatsapp.customers` (Clientes) y `whatsapp.internal` (Internos). Como el dataset cruza las dos bandejas y `AssistantAccessPolicy` exige todos los permisos de la lista, pide los dos: quien ve una sola bandeja no ve el dataset, y nunca cuenta chats de la bandeja que no puede abrir.
   - Los módulos son `whatsapp` (`WhatsAppFeature.Key`) y `forms`; `members@1` y `audit_entries@1` usan `users.read` y `audit.read`, sin cambios.
 - **B5 (2026-12-06):** `ReportTexts.Name(definition, culture)` y `ReportTexts.Column(definition, key, culture)` piden la cultura (ya no hay versión sin ella: el turno corre fuera del pedido). `ReportDatasetDefinition.ToCapability()` da la `ReadCapability` con que `CapabilityInvoker` autoriza un dataset (sin parámetros) y `ReportQueryPolicy.All` lista los registrados: el MCP los usa igual. La herramienta del Asistente es `report` `{dataset: "members@1", query: {filters, groupBy, metrics, sort}}`, con la lista precargada `report_datasets` `{datasets: [{dataset, name, dimensions, metrics}]}`; un segundo reporte del turno es `Assistant.Report.OnePerTurn`. El reporte guardado es `tenant."AssistantReports"` (`Dataset`, `DatasetVersion`, `Query` jsonb, `SubjectUserIds`).
+
+- **K1 (2026-12-05):**
+  - `IReportDatasetSource` ya no tiene `Texts`: el `ResourceManager` va en `ReportDatasetDefinition.Texts` (por defecto `Reports`; los módulos ponen `WhatsAppTexts` o `FormsTexts`, claves `Report.<dataset>@<v>.*`, sin un `Reports.resx` aparte del módulo).
+  - Claves de columnas: `members@1` {status, joined_at, role, company, person, count}; `audit_entries@1` {action, entity_type, actor, actor_kind, occurred_at, count, actors}; `whatsapp_chats@1` {inbox, team, assignee, awaiting_reply, started_at, last_message_at, count}; `form_catalogs@1` {status, source, created_at, count, options}.
+  - `GET reports/{reportId}` devuelve `AssistantReportResponse` {id, dataset, version, title?, columns[{key,type,label}], rows, totalRows, unavailable?}; `POST reports/{reportId}/export` recibe {format: xlsx|csv}, sin Idempotency-Key y con `RateLimit` `AssistantConversation`.
+  - Errores nuevos en `AssistantErrors`, en es y en: `Assistant.Report.NotFound` (404), `Assistant.Report.Unavailable` (409, con `reason`) y `Assistant.Report.TooManyRows` (409, con `maxRows`).
+  - `AssistantMessageResponse` suma `Report` {id, dataset, version} (`AssistantMessageReportResponse`); `AssistantTechnicalLimits` suma `ReportRows` = 50 y `ReportExportRows` = 10.000.
+- **B1 (2026-12-06):**
+  - `CapabilityArguments` tiene los lectores de `AssistantToolArguments` (`Page`, `PageSize`, `Number` —antes `Integer`, por CA1720—, `Text`, `Id`, `EnumValue`, `Instant`, `NamedId`, `IsValid`); el esquema sale de `CapabilitySchema.Of(parameters)` y los topes de `CapabilityLimits` (`PageRows` = 20, `SmallPageRows` = 10, `StatementTimeout` = 5 s).
+  - `CapabilityInvoker` (`Application/Services/Capabilities`): `IsAvailableAsync(ReadCapability, ct)` e `InvokeAsync(ReadCapability, JsonElement, ct)` → `Result<CapabilityData>`; errores `Capabilities.Capability.NotAvailable` (Validation, `Domain/Capabilities/CapabilityErrors`), `Tenancy.Company.NotFound` y `Reports.Query.Timeout` (`Domain/Capabilities/ReportQueryErrors`).
+  - `IAssistantReadOnlyScope` y `AssistantReadOnlyScope` pasan a ser `ICapabilityReadOnlyScope` y `CapabilityReadOnlyScope` (`Infrastructure/Capabilities`); el MCP lo consume tal cual. `AssistantToolData` hereda de `CapabilityData`.
+- **B2 (2026-12-06):**
+  - `CapabilityValue<T>(T Value) : CapabilityData` (`Application/Models/Capabilities`, con `CapabilityValue.Of(value)`): lo que devuelve un `ReadSource` del núcleo, el modelo de la pantalla sin recortar (por ejemplo `PagedResult<OrganizationUserResponse>` para `org_users`); el MCP lo serializa tal cual. `CapabilityParameter` suma `Page` y `PageSize` estáticos.
+  - Fuentes de lectura, todas versión 1: `OrganizationUserReadSource` (org_users, org_find_person, org_invitations, org_pending), `RoleReadSource` (org_roles, org_role_members), `CompanyReadSource` (org_companies, org_company_members), `OrganizationAuditReadSource` (org_audit), `ProfileReadSource` (my_account, my_organizations), `PlatformOrganizationReadSource` (platform_organizations, platform_find_organization), `PlatformAccountReadSource`, `PlatformRecoveryReadSource` y `PlatformSecurityReadSource`; en el módulo del Asistente, `HelpArticleReadSource`, `AssistantInteractionReadSource` (my_interactions) y `AssistantUsageReadSource` (platform_assistant_usage).
+  - `my_account` devuelve `CapabilityValue<AccountLoginOverview>` (`Models/Profile`), con `DisplayName` y los métodos de ingreso enmascarados (`Type`, `MaskedValue`, `IsVerified`, `IsAvailable`).
+  - `IAssistantTool` ya no existe: `AssistantToolCatalog.Find` y `ListAsync` devuelven `AssistantCapabilityTool`, y `AssistantToolCatalog.All` las lista todas.
+- **B3 (2026-12-06):**
+  - `Reports.Query.*` en `ReportQueryErrors` (`Domain/Capabilities`), con texto en `Errors.resx` y `.en.resx`: `UnknownDataset`, `UnknownDimension`, `OperatorNotAllowed`, `InvalidValue`, `MixedCurrencies` y `TooComplex` (constantes `*Code`).
+  - `ReportQueryPolicy` (`Application/Services/Capabilities`, pública y scoped): `Find(dataset, version)` y `Check(ReportQuery)` → `Result<ReportDatasetDefinition>`; el rechazo es un `ValidationError` cuyo `Errors` lleva por campo (`filters.0`, `groupBy.1`, `metrics.0`, `sort.0` o `query`) los códigos `Reports.Query.*`.
+  - `ReportQueryLimits` suma `MaxFilterValues` = 50 y `MaxValueLength` = 200; `ReportQueryCheck(Query, Dataset)` es el modelo del validador; `ReportFilterValue.Read`/`Fits` leen el valor según el tipo de la dimensión (las fechas, días civiles `yyyy-MM-dd` en la zona de la organización).
+  - La consulta base de cada dataset es `ReportDatasetQuery<TRow>` (`Infrastructure/Reports`, interna: `DatasetId`, `Query()` con `AsNoTracking` y `Fields`), registrada como `IReportDatasetQuery` scoped; `IReportExecutor` → `SemanticReportExecutor` está en `Infrastructure/DependencyInjection.cs`.
+- **B4 (2026-12-06):**
+  - `DatasetSource` internos: `MemberDatasetSource` y `AuditEntryDatasetSource` (`Infrastructure/Persistence/Readers`), `WhatsAppChatDatasetSource` (`Infrastructure/Modules/WhatsApp/Persistence`) y `FormCatalogDatasetSource` (`Infrastructure/Modules/Forms/Persistence/Readers`), registrados con `services.AddReportDataset<T>()` (`Infrastructure/Reports/ReportsRegistration.cs`) como `IReportDatasetSource` e `IReportDatasetQuery`.
+  - Métricas: en `members@1`, `count` es `count_distinct` de miembros (`Of: "member"`, que no es dimensión); en `audit_entries@1`, `count` y `actors`; en `form_catalogs@1`, `count` y `options` (`sum`).
+  - Sujetos: `members@1` → `person`; `audit_entries@1` → `actor` (solo personas; el operador de Plataforma queda `null`); `whatsapp_chats@1` → `assignee`; `form_catalogs@1` no tiene. `CompanyDimension` solo en `members@1` (`company`).
+  - `ReportDimension` suma `Choice(key, type)` (eq/neq/in), `YesNo(key)` (eq) e `Instant(key)` (eq/between/gt/gte/lt/lte); todas agrupan y ordenan. `WhatsAppTexts.ResourceManager` y `FormsTexts.ResourceManager` pasan a `public`.
+- **B5, además (2026-12-06):**
+  - La respuesta de `report` es `AssistantReportToolData` {outcome, reportId, columns: [{key, type, label}], rows, totalRows, truncated} o {outcome: rejected, code, errors: [{path, code}]}; cada dataset de `report_datasets` lleva `dimensions: [{key, label, type, operators, groupable, sortable}]` y `metrics: [{key, label, kind}]`.
+  - Texto `Tool.report` en `Assistant.resx` y `.en.resx` («Armar un reporte» / «Build a report») para `ToolStatus`.
+  - Las rutas `reports/{reportId}` y su `export` ya no responden 501 (`openapi.json` regenerado). La tabla `tenant."AssistantReports"` lleva `Id`, `TenantId`, `ConversationId`, `MessageId`, `OwnerUserId`, `Dataset`, `DatasetVersion`, `Query` jsonb, `SubjectUserIds` uuid[] y `CreatedAtUtc`, una por mensaje y borrada en cascada con él.
+  - `VersionWireFormatter.FormatIsoDate(DateOnly)`, para el nombre del archivo descargado.
 
 ## Para decidir
 
