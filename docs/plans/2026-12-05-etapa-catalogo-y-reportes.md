@@ -6,7 +6,7 @@
 |---|---|---|
 | Contrato | K0, K1 | Hecha |
 | Back | B1–B6 | Hecha |
-| Front | F0–F2 | F0 hecha (tablero aprobado por el usuario el 2026-12-06, `a98203f8` del front); F1 y F2 pendientes |
+| Front | F0–F2 | Hecha |
 
 ## Qué cambia y por qué
 
