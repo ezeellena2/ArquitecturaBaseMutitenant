@@ -19,10 +19,10 @@ public interface IWhatsAppBroadcastReader
     /// <summary>Las difusiones que le salieron a un contacto, la más nueva primero.</summary>
     Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId, WhatsAppContactBroadcastListRequest request, CancellationToken ct);
     /// <summary>
-    /// Si hay alguna en pausa, o cancelada desde <paramref name="cancelledSinceUtc"/> después de empezar a salir: con los números
-    /// sanos, las únicas que pueden tener mensajes en la cola que no tienen que salir.
+    /// Si hay alguna en pausa, o cancelada con mensajes que siguen en la cola sin reservar, la cancelación sea de cuando sea
+    /// (KAN-387): con los números sanos, las únicas que pueden tener mensajes en la cola que no tienen que salir.
     /// </summary>
-    Task<bool> AnyStoppedAsync(DateTime cancelledSinceUtc, CancellationToken ct);
+    Task<bool> AnyStoppedAsync(CancellationToken ct);
     /// <summary>Si la difusión está en pausa o cancelada: lo que dejó en la cola no sale (la cola lo mira al mandarlo).</summary>
     Task<bool> IsStoppedAsync(Guid id, CancellationToken ct);
     /// <summary>La difusión que más tiempo lleva esperando para salir, salvo las de <paramref name="skipped"/>, o null.</summary>

@@ -779,6 +779,28 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_cancelled_broadcast_whose_queue_the_runs_did_not_clear_within_a_day_is_still_taken_out_of_the_queue()
+    {
+        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph(), templates: new FakeTemplates());
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var broadcastId = await StageDueBroadcastAsync(host, owner, anonymous, "Promo cancelada vieja", "promo_cancelada_vieja",
+            WhatsAppAttentionJourney.NewPhone(), WhatsAppAttentionJourney.NewPhone());
+        await DispatchAsync(host);
+        Assert.Equal(2, await QueuedCountAsync(host, tenantId, broadcastId));
+
+        // Cancelada con su cola, como la deja lo que no entró en las tandas de la cancelación, y sin que ninguna vuelta corriera
+        // en el día siguiente (la app caída, por ejemplo): con el número sano, la vuelta igual tiene que sacarla (KAN-387).
+        await PauseAsync(host, tenantId, broadcastId, cancel: true);
+        await AgeBroadcastAsync(tenantId, broadcastId, TimeSpan.FromDays(2));
+        await DispatchAsync(host);
+
+        Assert.Equal(0, await QueuedCountAsync(host, tenantId, broadcastId));
+        Assert.Equal("Cancelled", Status(await DetailAsync(owner, broadcastId)));
+    }
+
+    [Fact]
     public async Task What_a_paused_or_cancelled_broadcast_left_in_the_queue_never_reaches_meta_even_with_a_healthy_number()
     {
         var meta = new FakeMeta();
@@ -1089,6 +1111,18 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         Assert.Equal(copies, await command.ExecuteNonQueryAsync(Ct));
     }
 
+    /// <summary>Corre hacia atrás el último cambio de la difusión, como si hubiera pasado <paramref name="age"/> desde entonces.</summary>
+    private async Task AgeBroadcastAsync(Guid tenantId, Guid broadcastId, TimeSpan age)
+    {
+        await using var runtime = await RuntimeRoleConnection.OpenAsync(factory.RuntimeConnectionString, tenantId, Ct);
+        await using var command = new NpgsqlCommand("""
+            UPDATE tenant."WhatsAppBroadcasts" SET "ModifiedAtUtc" = "ModifiedAtUtc" - @age WHERE "Id" = @broadcast
+            """, runtime);
+        command.Parameters.AddWithValue("broadcast", broadcastId);
+        command.Parameters.AddWithValue("age", age);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+    }
+
     private static async Task<HttpResponseMessage> ResumeAsync(HttpClient owner, Guid broadcastId)
     {
         var version = (await DetailAsync(owner, broadcastId)).GetProperty("broadcast").GetProperty("version").GetUInt32();
@@ -1300,7 +1334,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
             WhatsAppBroadcastDetailRequest request, CancellationToken ct) => inner.ListRecipientsAsync(broadcastId, request, ct);
         public Task<PagedResult<WhatsAppContactBroadcastResponse>> ListForContactAsync(Guid contactId,
             WhatsAppContactBroadcastListRequest request, CancellationToken ct) => inner.ListForContactAsync(contactId, request, ct);
-        public Task<bool> AnyStoppedAsync(DateTime cancelledSinceUtc, CancellationToken ct) => inner.AnyStoppedAsync(cancelledSinceUtc, ct);
+        public Task<bool> AnyStoppedAsync(CancellationToken ct) => inner.AnyStoppedAsync(ct);
         public Task<bool> IsStoppedAsync(Guid id, CancellationToken ct) => inner.IsStoppedAsync(id, ct);
         public Task<WhatsAppDueBroadcast?> FindNextDueAsync(DateTime nowUtc, IReadOnlyCollection<Guid> skipped, CancellationToken ct) =>
             inner.FindNextDueAsync(nowUtc, skipped, ct);

@@ -117,9 +117,13 @@ internal sealed class WhatsAppBroadcastReader(ApplicationDbContext context, ITen
         .Select(row => new WhatsAppContactBroadcastResponse(row.BroadcastId, row.Name, row.SentAtUtc, row.Status))
         .ToPagedResultAsync(request, ct);
 
-    public Task<bool> AnyStoppedAsync(DateTime cancelledSinceUtc, CancellationToken ct) =>
-        Broadcasts().AnyAsync(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Paused
-            || broadcast.Status == WhatsAppBroadcastStatus.Cancelled && broadcast.StartedAtUtc != null && broadcast.ModifiedAtUtc >= cancelledSinceUtc, ct);
+    // La cancelada se busca desde la cola de la organización, no desde su historial: cuesta lo que está por salir (KAN-42, KAN-387).
+    public async Task<bool> AnyStoppedAsync(CancellationToken ct) =>
+        await Broadcasts().AnyAsync(broadcast => broadcast.Status == WhatsAppBroadcastStatus.Paused, ct)
+        || await (from queued in QueuedRecipients()
+                  join broadcast in Broadcasts() on queued.BroadcastId equals broadcast.Id
+                  where broadcast.Status == WhatsAppBroadcastStatus.Cancelled
+                  select queued.Id).AnyAsync(ct);
 
     public Task<bool> IsStoppedAsync(Guid id, CancellationToken ct) =>
         Broadcasts().AnyAsync(broadcast => broadcast.Id == id
