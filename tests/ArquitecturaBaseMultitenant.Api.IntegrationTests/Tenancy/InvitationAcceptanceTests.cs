@@ -273,9 +273,49 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
         Assert.NotEqual(issued.RecipientId, identity.UserId);
     }
 
+    [Theory]
+    [InlineData("email")]
+    [InlineData("google")]
+    public async Task Shared_email_invitation_is_accepted_by_the_account_that_is_not_being_deleted(string survivorKind)
+    {
+        using var client = factory.CreateClient();
+        var issued = await IssueAsync(survivorKind);
+        var deleting = await CreateAccountAsync(issued.Email, google: survivorKind == "email");
+        await StartDeletionAsync(deleting);
+
+        var preview = await PreviewAsync(issued, null, issued.RecipientId);
+        Assert.Equal(InvitationPreviewState.Ready, preview.Result.Value.State);
+        var accepted = await AcceptAsync(issued, issued.RecipientId);
+
+        Assert.True(accepted.Result.IsSuccess);
+        Assert.False(accepted.Result.Value.CreatedAccount);
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(issued.TenantId);
+        var row = await scope.ServiceProvider.GetRequiredService<IInvitationReader>().FindByIdAsync(issued.Id, Ct);
+        Assert.Equal(InvitationStatus.Accepted, row!.Status);
+        Assert.Equal(issued.RecipientId, row.AcceptedByUserId);
+        // El correo de la cuenta en baja sigue siendo suyo: quien acepta no lo toma.
+        var emailOwner = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().LoginMethods.AsNoTracking()
+            .Where(method => method.Type == LoginMethodType.Email && method.Value == issued.Email.Value)
+            .Select(method => method.UserId).SingleAsync(Ct);
+        Assert.Equal(survivorKind == "email" ? issued.RecipientId : deleting, emailOwner);
+    }
+
     // Lo que deja el reclamo del worker y la limpieza de una organización, sin pasar por la fila de bajas que comparten
     // los demás tests de esta base.
     private async Task<AccountDeletionWork> StartDeletionAndCleanAsync(Guid userId, Guid tenantId)
+    {
+        var leaseId = await StartDeletionAsync(userId);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var tenant = new AccountDeletionTenant(tenantId, TenantKind.Business);
+        var work = new AccountDeletionWork(userId, leaseId, [tenant]);
+        Assert.True((await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>()
+            .ProcessTenantAsync(work, tenant, Ct)).IsSuccess);
+        return work;
+    }
+
+    // El reclamo del worker: la baja vencida y su lease, como si ya hubiera empezado a limpiar.
+    private async Task<Guid> StartDeletionAsync(Guid userId)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -292,11 +332,7 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
             UPDATE identity."AspNetUsers" SET "DeletionLeaseId" = {leaseId}, "DeletionLeaseExpiresAtUtc" = {nowUtc.AddMinutes(15)}
             WHERE "Id" = {userId}
             """, Ct);
-        var tenant = new AccountDeletionTenant(tenantId, TenantKind.Business);
-        var work = new AccountDeletionWork(userId, leaseId, [tenant]);
-        Assert.True((await services.GetRequiredService<IAccountDeletionProcessingService>()
-            .ProcessTenantAsync(work, tenant, Ct)).IsSuccess);
-        return work;
+        return leaseId;
     }
 
     [Theory]

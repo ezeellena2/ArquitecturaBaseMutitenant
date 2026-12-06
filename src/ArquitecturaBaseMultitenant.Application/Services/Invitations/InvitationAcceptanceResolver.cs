@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 /// transacción. La entrada a la organización la hace <see cref="InvitationService"/>.
 /// </summary>
 internal sealed class InvitationAcceptanceResolver(IInvitationTokenProtector tokens, IInvitationFlowContext flow,
-    IInvitationReader invitations, IUserLookup lookup, IRequestValidator validator)
+    IInvitationReader invitations, IUserLookup lookup, IRequestValidator validator, IUserStatusReader accounts)
 {
     /// <summary>El token del pedido o el de la continuación; null si falta o no es válido.</summary>
     internal ProvenInvitationToken? ReadToken(AcceptInvitationRequest request)
@@ -37,7 +37,7 @@ internal sealed class InvitationAcceptanceResolver(IInvitationTokenProtector tok
             || !InvitationPreviewBuilder.HashEquals(row.TokenHash, hash)) return InvitationErrors.Invalid;
         if (row.Status == InvitationStatus.Accepted) return InvitationErrors.AlreadyUsed;
         if (row.Status == InvitationStatus.Revoked) return InvitationErrors.Invalid;
-        var owners = await lookup.FindOwnersAsync(row.Destination, ct);
+        var owners = await lookup.FindAcceptingOwnersAsync(accounts, row.Destination, ct);
         if (owners.Count > 1) return InvitationErrors.WrongAccount;
         // El enlace no prueba un teléfono: sin una cuenta con ese teléfono verificado, se entra con el código por WhatsApp.
         if (row.Destination.IsPhone && owners.Count == 0) return InvitationErrors.SignInRequired;

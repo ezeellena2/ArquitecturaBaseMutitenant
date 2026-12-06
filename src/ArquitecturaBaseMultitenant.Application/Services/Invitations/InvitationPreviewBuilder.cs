@@ -18,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 /// <summary>Lee exclusivamente dentro del alcance probado y no consume ni modifica la invitación.</summary>
 internal sealed class InvitationPreviewBuilder(IInvitationReader invitations, IUserLookup lookup,
     ILoginMethodReader methods, LoginMethodAvailabilityPolicy availability, IInvitationFlowContext flow,
-    TimeProvider timeProvider, IInvitationTokenProtector tokens, IEnumerable<ILoginCodeChannel> codeChannels)
+    TimeProvider timeProvider, IInvitationTokenProtector tokens, IEnumerable<ILoginCodeChannel> codeChannels,
+    IUserStatusReader accounts)
 {
     internal async Task<InvitationPreviewResponse> BuildAsync(InvitationTokenData proof, string tokenHash, CancellationToken ct)
     {
@@ -45,7 +46,7 @@ internal sealed class InvitationPreviewBuilder(IInvitationReader invitations, IU
         if (row.TenantStatus == TenantStatus.Suspended) return await PresentAsync(row, InvitationPreviewState.OrganizationSuspended, ct);
         if (row.TenantStatus != TenantStatus.Active || row.MemberStatus != MemberStatus.Invited)
             return new(InvitationPreviewState.Invalid);
-        var owners = await lookup.FindOwnersAsync(row.Destination, ct);
+        var owners = await lookup.FindAcceptingOwnersAsync(accounts, row.Destination, ct);
         if (owners.Count > 1 || row.MemberUserId is { } bound && (owners.Count != 1 || owners[0] != bound))
             return new(InvitationPreviewState.Invalid);
         var owner = owners.Count == 0 ? (Guid?)null : owners[0];
