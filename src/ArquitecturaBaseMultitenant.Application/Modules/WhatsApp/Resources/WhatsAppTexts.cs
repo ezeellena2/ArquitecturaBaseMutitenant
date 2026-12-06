@@ -7,7 +7,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 public static class WhatsAppTexts
 {
     public static string Format(string key, CultureProfile profile, params object[] values) => DisplayFormatter.FormatResource(Get(key, profile), profile, values);
-    internal static ResourceManager ResourceManager { get; } = new(
+    /// <summary>Los textos del módulo; los datasets de reporte del módulo los nombran (<c>ReportDatasetDefinition.Texts</c>).</summary>
+    public static ResourceManager ResourceManager { get; } = new(
         "ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources.WhatsAppTexts", typeof(WhatsAppTexts).Assembly);
     /// <summary>Texto en la cultura de la petición: mensajes de validación y errores.</summary>
     public static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture)

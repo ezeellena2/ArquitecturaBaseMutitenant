@@ -7,7 +7,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 
 public static class FormsTexts
 {
-    internal static ResourceManager ResourceManager { get; } = new("ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources.FormsTexts", typeof(FormsTexts).Assembly);
+    /// <summary>Los textos del módulo; los datasets de reporte del módulo los nombran (<c>ReportDatasetDefinition.Texts</c>).</summary>
+    public static ResourceManager ResourceManager { get; } = new("ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources.FormsTexts", typeof(FormsTexts).Assembly);
     public static string Get(string key) => ResourceManager.GetString(key, CultureInfo.CurrentUICulture)
         ?? throw new InvalidOperationException($"Forms resource {key} is missing.");
 

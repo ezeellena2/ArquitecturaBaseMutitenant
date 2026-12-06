@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Features;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Reports;
 using ArquitecturaBaseMultitenant.Infrastructure.Time;
 using ArquitecturaBaseMultitenant.Infrastructure.Phones;
 using ArquitecturaBaseMultitenant.Infrastructure.Security;
@@ -92,6 +93,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Interfaces.Integrations.Capabilities.ICapabilityReadOnlyScope, Capabilities.CapabilityReadOnlyScope>();
         // El único motor de reportes: cada área registra su consulta base como IReportDatasetQuery junto a su IReportDatasetSource.
         services.AddScoped<Application.Interfaces.Integrations.Capabilities.IReportExecutor, Reports.SemanticReportExecutor>();
+        services.AddReportDataset<Persistence.Readers.MemberDatasetSource>();
+        services.AddReportDataset<Persistence.Readers.AuditEntryDatasetSource>();
 
         // El exportador construye el host sin PostgreSQL; solo allí usa el JSON que alimenta el seed.
         if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider")

@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Reports;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -24,6 +25,7 @@ public static class FormsModule
         services.AddSingleton<IPersistenceModelContributor, FormsModelContributor>();
         services.AddScoped<IFormCatalogRepository, FormCatalogRepository>();
         services.AddScoped<IFormCatalogReader, FormCatalogReader>();
+        services.AddReportDataset<FormCatalogDatasetSource>();
         services.AddScoped<IFormDefinitionRepository, FormDefinitionRepository>();
         services.AddScoped<IFormPublicationRepository, FormPublicationRepository>();
         services.AddScoped<IFormRecordRepository, FormRecordRepository>();

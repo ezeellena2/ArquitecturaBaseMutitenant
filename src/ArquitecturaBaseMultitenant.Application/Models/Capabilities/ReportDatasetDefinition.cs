@@ -54,7 +54,21 @@ public sealed record ReportDatasetDefinition
 /// <param name="Groupable">Si se puede agrupar por ella.</param>
 /// <param name="Sortable">Si se puede ordenar por ella.</param>
 public sealed record ReportDimension(string Key, ReportDimensionType Type, IReadOnlyList<ReportFilterOperator> FilterOperators,
-    bool Groupable, bool Sortable);
+    bool Groupable, bool Sortable)
+{
+    /// <summary>Una dimensión de valores sueltos (enum, uuid, texto o moneda): igual, distinto o en la lista; se agrupa y se ordena.</summary>
+    public static ReportDimension Choice(string key, ReportDimensionType type) =>
+        new(key, type, [ReportFilterOperator.Eq, ReportFilterOperator.Neq, ReportFilterOperator.In], Groupable: true, Sortable: true);
+
+    /// <summary>Un sí o no: igual; se agrupa y se ordena.</summary>
+    public static ReportDimension YesNo(string key) =>
+        new(key, ReportDimensionType.Bool, [ReportFilterOperator.Eq], Groupable: true, Sortable: true);
+
+    /// <summary>Un instante UTC: por día civil de la organización, igual, entre, antes o después; se agrupa por día, semana o mes.</summary>
+    public static ReportDimension Instant(string key) => new(key, ReportDimensionType.Date,
+        [ReportFilterOperator.Eq, ReportFilterOperator.Between, ReportFilterOperator.Gt, ReportFilterOperator.Gte,
+            ReportFilterOperator.Lt, ReportFilterOperator.Lte], Groupable: true, Sortable: true);
+}
 
 /// <summary>El tipo de una dimensión.</summary>
 public enum ReportDimensionType
