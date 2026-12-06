@@ -52,6 +52,8 @@ public sealed class FormCatalogPermissionTests(ApiFactory factory)
         ("GET", "/sample-members", Read),
         ("GET", "/sample-contacts", Read),
         ("POST", "/previews", Read),
+        ("POST", "/{id:guid}/offer-previews", Read),
+        ("POST", "/{id:guid}/offer-maximums", Read),
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

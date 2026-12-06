@@ -49,6 +49,12 @@ internal sealed class FormOfferFilterReads
 internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IFormPersonDataReader personData)
 {
     /// <summary>
+    /// La persona de ejemplo de «Como si lo recibiera» (B9): un miembro sin cuenta que buscar, con sus valores ya leídos por su
+    /// membresía en <see cref="FormOfferFilterReads.RecipientValues"/>.
+    /// </summary>
+    public static StructuredRecipient SampleRecipient { get; } = new(StructuredRecipientKind.Member, null, null);
+
+    /// <summary>
     /// Los filtros de <paramref name="question"/> sobre los campos guardados de su catálogo (<paramref name="presentation"/>, <c>null</c>
     /// si no es a mano o ya no está), para <paramref name="recipient"/> o, sin él, para la vista oficial.
     /// </summary>
@@ -81,8 +87,10 @@ internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IForm
 
         if (byRecipient.Count > 0)
         {
-            if (recipient is not { Kind: StructuredRecipientKind.Member, UserId: { } userId }) return FormOfferFilterOutcome.NotForCustomers;
-            reads.RecipientValues ??= await personData.FindRecipientValuesAsync(userId, ct);
+            if (recipient!.Kind != StructuredRecipientKind.Member) return FormOfferFilterOutcome.NotForCustomers;
+            reads.RecipientValues ??= recipient.UserId is { } userId
+                ? await personData.FindRecipientValuesAsync(userId, ct)
+                : new Dictionary<Guid, string>();
             foreach (var (field, data) in byRecipient)
             {
                 if (await RecipientOptionAsync(data, reads, ct) is not { } optionId) return FormOfferFilterOutcome.Missing(data.Name);

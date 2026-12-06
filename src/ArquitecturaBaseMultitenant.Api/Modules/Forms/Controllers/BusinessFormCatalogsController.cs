@@ -10,7 +10,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
@@ -310,10 +309,7 @@ public sealed class BusinessFormCatalogsController(
         (await sources.PreviewAsync(new FormCatalogPreviewRequest(request.Source, ToFilters(request.Filters), request.SampleMemberId,
             request.SampleContactId), cancellationToken)).ToActionResult(this);
 
-    /// <summary>
-    /// «Como si lo recibiera» de una pregunta con filtros por destinatario (E16): no escribe. Contrato publicado en la K1: responde
-    /// 501 hasta que B9 la conecte con su servicio.
-    /// </summary>
+    /// <summary>«Como si lo recibiera» de una pregunta con filtros por destinatario sin guardar (E16, B9): no escribe ni toma bloqueos.</summary>
     [HttpPost("{id:guid}/offer-previews")]
     [HasPermission(Permissions.Forms.CatalogsRead)]
     [ProducesResponseType<FormCatalogOfferPreviewResponse>(200)]
@@ -322,13 +318,14 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult PreviewOffer([FromRoute] Guid id, [FromBody] FormCatalogOfferPreviewHttpRequest request) => Pending();
+    public async Task<IActionResult> PreviewOffer([FromRoute] Guid id, [FromBody] FormCatalogOfferPreviewHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await sources.PreviewOfferAsync(new FormCatalogOfferPreviewRequest(id, request.SampleMemberId, request.Multiple,
+            FormRecipientFilterHttpInput.ToInputs(request.Filters),
+            request.Presentation is null ? null : new FormCatalogPresentationDetail(request.Presentation.Title ?? [], request.Presentation.Description ?? [])),
+            cancellationToken)).ToActionResult(this);
 
-    /// <summary>
-    /// El máximo por persona y las personas sin el dato, con los filtros sin guardar (E16, precisión 7): no escribe. Contrato
-    /// publicado en la K1: responde 501 hasta que B9 la conecte con su servicio.
-    /// </summary>
+    /// <summary>El máximo por persona y las personas sin el dato, con los filtros sin guardar (E16, B9, precisión 7): no escribe.</summary>
     [HttpPost("{id:guid}/offer-maximums")]
     [HasPermission(Permissions.Forms.CatalogsRead)]
     [ProducesResponseType<FormCatalogOfferMaximumsResponse>(200)]
@@ -337,10 +334,10 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
-    public IActionResult GetOfferMaximums([FromRoute] Guid id, [FromBody] FormCatalogOfferMaximumsHttpRequest request) => Pending();
-
-    private IActionResult Pending() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> GetOfferMaximums([FromRoute] Guid id, [FromBody] FormCatalogOfferMaximumsHttpRequest request,
+        CancellationToken cancellationToken) =>
+        (await sources.GetOfferMaximumsAsync(new FormCatalogOfferMaximumsRequest(id, request.Multiple,
+            FormRecipientFilterHttpInput.ToInputs(request.Filters)), cancellationToken)).ToActionResult(this);
 
     private static ListFormCatalogLookupsRequest ToLookups(FormCatalogLookupHttpQuery query) => new()
     {

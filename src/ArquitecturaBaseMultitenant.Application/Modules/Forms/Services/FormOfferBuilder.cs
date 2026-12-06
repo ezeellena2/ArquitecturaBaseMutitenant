@@ -57,6 +57,15 @@ internal sealed record FormPreviewSampleAccess(bool Catalogs, bool Contacts, boo
 }
 
 /// <summary>
+/// «Como si lo recibiera» (E16, B9): lo que deciden los filtros para la persona de ejemplo (<see cref="Outcome"/>, con su
+/// <c>Match</c>) y, si no hay impedimento, las primeras opciones como las vería.
+/// </summary>
+internal sealed record FormOfferSamplePreview(FormOfferFilterOutcome Outcome, IReadOnlyList<StructuredSampleOption> Options)
+{
+    public override string ToString() => nameof(FormOfferSamplePreview);
+}
+
+/// <summary>
 /// Prepara la oferta dinámica de las preguntas «De un catálogo» para un destinatario (E14, §6b.2), leyendo a lo sumo una fila más que el
 /// tope (<c>201</c> en «elegir una», <c>21</c> en «elegir varias») para detectar desborde sin cargar el catálogo entero, y recortando los
 /// nombres largos con <see cref="FormOptionTitle"/>. En una página de varios formularios, cada catálogo se lee, se decide y se formatea
@@ -208,6 +217,39 @@ internal sealed class FormOfferBuilder(
         return await recipientFilters.ResolveAsync(question, catalog.Id, presentation, recipient, scope.Filters, ct);
     }
 
+    /// <summary>
+    /// «Como si lo recibiera» de una pregunta sin guardar de un catálogo a mano (E16, B9), sin escribir ni tomar bloqueos: sus filtros
+    /// para la persona de ejemplo (<paramref name="sampleValues"/>, sus valores ya leídos por su membresía) o, sin ella, la vista
+    /// oficial, y las primeras 20 opciones con la presentación de la pregunta. <c>null</c> si esa presentación no sirve.
+    /// </summary>
+    public async Task<FormOfferSamplePreview?> PreviewForSampleAsync(StructuredFormQuestion question, FormCatalogStoredRow catalog,
+        IReadOnlyDictionary<Guid, string>? sampleValues, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(catalog);
+        var scope = new OfferScope(null);
+        if (await PresentationAsync(catalog.Id, scope, ct) is not { } stored) return new(FormOfferFilterOutcome.Unavailable, []);
+        if (!TryResolveLayout(question.Presentation, stored.Presentation, FormCatalogField.ListFromJson(stored.FieldsJson), catalog.ValueType,
+                out var layout))
+            return null;
+
+        scope.Filters.RecipientValues = sampleValues;
+        var filtered = await ResolveFiltersAsync(question, catalog, sampleValues is null ? null : FormOfferFilterResolver.SampleRecipient,
+            scope, ct);
+        return filtered.ProblemCode is not null
+            ? new(filtered, [])
+            : new(filtered, await SampleOptionsAsync(catalog.Id, layout, filtered.Match, scope, ct));
+    }
+
+    /// <summary>Los filtros fijos de una pregunta, sin los según quien lo recibe, como la vista oficial (176): lo que cuenta el máximo (B9).</summary>
+    public Task<FormOfferFilterOutcome> ResolveOfficialFiltersAsync(StructuredFormQuestion question, FormCatalogStoredRow catalog,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return ResolveFiltersAsync(question, catalog, recipient: null, new OfferScope(null), ct);
+    }
+
     private async Task<IReadOnlyList<StructuredSampleOption>> BuildManualPreviewSamplesAsync(
         StructuredFormQuestion question,
         FormCatalogStoredRow catalog,
@@ -219,12 +261,16 @@ internal sealed class FormOfferBuilder(
         if (storedPresentation is null) return [];
 
         var fields = FormCatalogField.ListFromJson(storedPresentation.FieldsJson);
-        if (!TryResolveLayout(question.Presentation, storedPresentation.Presentation, fields, catalog.ValueType, out var layout))
-        {
-            return [];
-        }
+        return TryResolveLayout(question.Presentation, storedPresentation.Presentation, fields, catalog.ValueType, out var layout)
+            ? await SampleOptionsAsync(catalog.Id, layout, match, scope, ct)
+            : [];
+    }
 
-        var batch = await ReadActiveItemsAsync(catalog.Id, layout, match, PreviewSampleLimit, ct);
+    /// <summary>Las primeras 20 opciones activas que deja <paramref name="match"/>, con la presentación; sin las que no se pueden mostrar.</summary>
+    private async Task<IReadOnlyList<StructuredSampleOption>> SampleOptionsAsync(Guid catalogId, FormCatalogPresentationLayout layout,
+        string? match, OfferScope scope, CancellationToken ct)
+    {
+        var batch = await ReadActiveItemsAsync(catalogId, layout, match, PreviewSampleLimit, ct);
         if (batch.Count == 0) return [];
 
         var built = await presentations.BuildAsync(layout, batch, await CultureAsync(scope, ct), ct);

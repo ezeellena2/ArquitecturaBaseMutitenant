@@ -9,6 +9,14 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
+/// Un filtro sin guardar ya decidido (B9): el filtro con su valor canónico, su campo «Filtro» y, si es según quien lo recibe, su dato.
+/// </summary>
+internal sealed record FormUnsavedRecipientFilter(FormRecipientFilter Filter, FormCatalogField Field, FormPersonDataActiveRow? Data)
+{
+    public override string ToString() => nameof(FormUnsavedRecipientFilter);
+}
+
+/// <summary>
 /// Decide sobre los filtros por destinatario de las preguntas «De un catálogo» (E16, B7), sin escribir:
 /// <list type="bullet">
 /// <item>antes de la UoW, su forma: solo en una pregunta de elegir de un catálogo, uno por campo, el fijo con su valor y el según
@@ -83,6 +91,31 @@ internal sealed class FormRecipientFilterPolicy(IFormCatalogReader catalogs, IFo
         }
 
         return Result.Success<IReadOnlyList<IReadOnlyList<FormRecipientFilter>?>>(decided);
+    }
+
+    /// <summary>
+    /// La forma de los filtros sin guardar de la vista previa y del máximo (B9), fuera de toda lectura:
+    /// <see cref="FormDraftErrors.RecipientFilterInvalid(int)"/> en <c>filters.{j}</c> del primero que no sirve.
+    /// </summary>
+    public static Error? CheckUnsavedShape(IReadOnlyList<FormRecipientFilterInput> filters) =>
+        FirstMisshapen(filters) is { } filterIndex ? FormDraftErrors.RecipientFilterInvalid(filterIndex) : null;
+
+    /// <summary>
+    /// Los filtros sin guardar de la vista previa y del máximo (B9) contra los campos del catálogo y los datos activos, como al guardar
+    /// el borrador, con el campo y el dato de cada uno, y el error en <c>filters.{j}</c>. Sin la comprobación de que la opción de un
+    /// valor fijo siga activa: una dada de baja sigue filtrando, como al mandar. Va después de <see cref="CheckUnsavedShape"/>.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<FormUnsavedRecipientFilter>>> DecideUnsavedAsync(Guid catalogId,
+        IReadOnlyList<FormRecipientFilterInput> filters, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(filters);
+        if (filters.Count == 0) return Result.Success<IReadOnlyList<FormUnsavedRecipientFilter>>([]);
+        var reads = new DecisionReads();
+        var decided = await DecideQuestionAsync(catalogId, filters, previous: null, reads, FormDraftErrors.RecipientFilterInvalid, ct);
+        if (decided.IsFailure) return decided.Error;
+        var fields = reads.Fields[catalogId];
+        return Result.Success<IReadOnlyList<FormUnsavedRecipientFilter>>([.. decided.Value.Select(filter => new FormUnsavedRecipientFilter(
+            filter, fields[filter.FieldId], reads.Data?.FirstOrDefault(data => data.Id == filter.PersonDataId)))]);
     }
 
     /// <summary>

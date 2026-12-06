@@ -1,4 +1,6 @@
 using System.Data.Common;
+using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -7,8 +9,10 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -25,7 +29,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// <c>FieldValuesJson @&gt;</c> antes del tope y una fila más; a quien le falta el dato o tiene una opción de otra fuente no se le
 /// manda y se dice cuál le falta; un filtro que dejó de funcionar frena; a un cliente, los fijos sí y los según quien lo recibe no;
 /// la vista oficial, solo con los fijos (176); y con 10.000 opciones, con índice y sin traer la lista entera
-/// (<c>EXPLAIN (ANALYZE, FORMAT JSON)</c>).
+/// (<c>EXPLAIN (ANALYZE, FORMAT JSON)</c>). «Como si lo recibiera» y el máximo por persona (B9) por sus rutas: los tres estados, la
+/// cuenta en SQL entre quienes pueden responder, sin escribir ni esperar los bloqueos de otro, y la organización de cada uno.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
@@ -126,6 +131,140 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         await AssertFilteredWithIndexAsync(tenantId, capture.Reads(), 3);
     }
 
+    [Fact]
+    public async Task As_if_received_is_ready_misses_the_data_or_stops_on_a_broken_filter_and_the_maximum_counts_who_can_answer()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Como si lo recibiera");
+        using var client = owner;
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"), ("E", "Este"));
+        var zoneIds = await OptionIdsAsync(tenantId, zones.Id);
+        var providers = await ProvidersAsync(tenantId, zones.Id,
+            ("P1", "Frigorífico Norte", zoneIds["N"], "Frío"),
+            ("P2", "Ferretería Norte", zoneIds["N"], "Seco"),
+            ("P3", "Frigorífico Sur", zoneIds["S"], "Frío"),
+            ("P4", "Lácteos Sur", zoneIds["S"], "Frío"),
+            ("P5", "Depósito Este", zoneIds["E"], "Frío"),
+            ("P6", "Cámara Este", zoneIds["E"], "Frío"),
+            ("P7", "Hielo Este", zoneIds["E"], "Frío"));
+        var zone = await ZoneDataAsync(tenantId, ownerId, zones.Id);
+        var north = await PersonAsync(tenantId, "Nora Norte", zone.Id, zoneIds["N"], Permissions.Forms.RecordsCreate);
+        var south = await PersonAsync(tenantId, "Sara Sur", zone.Id, zoneIds["S"], Permissions.Forms.RecordsCreate);
+        var withoutData = await PersonAsync(tenantId, "Mara Sin Zona", zone.Id, null, Permissions.Forms.RecordsCreate);
+        // El este tiene más opciones, pero quien vive ahí no puede responder: no cuenta para el máximo ni para las que no tienen el dato.
+        await PersonAsync(tenantId, "Ema Este", zone.Id, zoneIds["E"]);
+        object[] byZone = [Recipient(providers.Fields[0].Id, zone.Id), Fixed(providers.Fields[1].Id, "Frío")];
+
+        // «Lista»: lo que le llega a la persona de ejemplo, con el total exacto.
+        using (var ready = await PostOkAsync(client, providers.Id, "offer-previews", new { sampleMemberId = south, multiple = false, filters = byZone }))
+        {
+            Assert.Equal(("Ready", 2), (ready.RootElement.GetProperty("status").GetString(), ready.RootElement.GetProperty("total").GetInt32()));
+            Assert.Equal(["Frigorífico Sur", "Lácteos Sur"], Texts(ready));
+        }
+
+        // «Le falta el dato»: cuál, sin opciones.
+        using (var missing = await PostOkAsync(client, providers.Id, "offer-previews",
+            new { sampleMemberId = withoutData, multiple = false, filters = byZone }))
+        {
+            Assert.Equal(("RecipientDataMissing", "Zona"),
+                (missing.RootElement.GetProperty("status").GetString(), missing.RootElement.GetProperty("missingData").GetString()));
+            Assert.Empty(Texts(missing));
+        }
+
+        // Sin persona de ejemplo, la vista oficial: solo los filtros fijos (176).
+        using (var official = await PostOkAsync(client, providers.Id, "offer-previews", new { multiple = false, filters = byZone }))
+            Assert.Equal(6, official.RootElement.GetProperty("total").GetInt32());
+
+        // El máximo: el sur, con dos; el este no cuenta. Sin la zona, Mara y la dueña, que también puede responder.
+        using (var maximum = await PostOkAsync(client, providers.Id, "offer-maximums", new { multiple = false, filters = byZone }))
+        {
+            var root = maximum.RootElement;
+            Assert.Equal((2, "Sur", FormLimits.MaxCatalogChoiceOptions),
+                (root.GetProperty("max").GetInt32(), root.GetProperty("maxLabel").GetString(), root.GetProperty("limit").GetInt32()));
+            var people = Assert.Single(root.GetProperty("peopleWithoutData").EnumerateArray());
+            Assert.Equal((zone.Id, "Zona", 2), (people.GetProperty("personDataId").GetGuid(), people.GetProperty("name").GetString(),
+                people.GetProperty("count").GetInt32()));
+        }
+
+        using (var several = await PostOkAsync(client, providers.Id, "offer-maximums", new { multiple = true, filters = byZone }))
+            Assert.Equal(FormLimits.MaxMultiChoiceOptions, several.RootElement.GetProperty("limit").GetInt32());
+
+        // Solo filtros fijos: las opciones que dejan, sin combinación ni personas.
+        using (var fixedOnly = await PostOkAsync(client, providers.Id, "offer-maximums",
+            new { multiple = false, filters = new[] { Fixed(providers.Fields[1].Id, "Frío") } }))
+        {
+            Assert.Equal(6, fixedOnly.RootElement.GetProperty("max").GetInt32());
+            Assert.Equal(JsonValueKind.Null, fixedOnly.RootElement.GetProperty("maxLabel").ValueKind);
+            Assert.Equal(0, fixedOnly.RootElement.GetProperty("peopleWithoutData").GetArrayLength());
+        }
+
+        // Un dato dado de baja: «El filtro no funciona», sin opciones; el máximo marca el filtro.
+        await RuntimeExecuteAsync(tenantId, """UPDATE tenant."FormPersonDataDefinitions" SET "IsActive" = false WHERE "Id" = @id""",
+            ("id", zone.Id));
+        using (var broken = await PostOkAsync(client, providers.Id, "offer-previews", new { sampleMemberId = north, multiple = false, filters = byZone }))
+        {
+            Assert.Equal(("FilterUnavailable", 0), (broken.RootElement.GetProperty("status").GetString(), broken.RootElement.GetProperty("total").GetInt32()));
+            Assert.Empty(Texts(broken));
+        }
+
+        await AssertProblemAsync(client, providers.Id, "offer-maximums", new { multiple = false, filters = byZone }, HttpStatusCode.BadRequest,
+            FormDraftErrors.RecipientFilterInvalidCode, "filters.0");
+    }
+
+    [Fact]
+    public async Task The_preview_and_the_maximum_neither_write_nor_wait_for_held_locks_and_keep_to_their_organization()
+    {
+        var capture = new SqlWriteCapture();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Vista previa sin bloqueos");
+        using var client = owner;
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var zoneIds = await OptionIdsAsync(tenantId, zones.Id);
+        var providers = await ProvidersAsync(tenantId, zones.Id, ("P1", "Frigorífico Norte", zoneIds["N"], "Frío"),
+            ("P2", "Lácteos Sur", zoneIds["S"], "Frío"));
+        var zone = await ZoneDataAsync(tenantId, ownerId, zones.Id);
+        var north = await PersonAsync(tenantId, "Nora Norte", zone.Id, zoneIds["N"], Permissions.Forms.RecordsCreate);
+        object[] byZone = [Recipient(providers.Fields[0].Id, zone.Id), Fixed(providers.Fields[1].Id, "Frío")];
+
+        // Otra persona guarda el catálogo y el dato a la vez: mientras sostiene sus bloqueos, la vista previa y el máximo responden.
+        var (catalogConnection, catalogLock) = await FormsTestData.HoldLockAsync(factory, FormCatalogRepository.LockKey(tenantId, providers.Id));
+        var (dataConnection, dataLock) = await FormsTestData.HoldLockAsync(factory, FormPersonDataRepository.DataLockKey(tenantId, zone.Id));
+        try
+        {
+            capture.Clear();
+            using var preview = await PostOkAsync(client, providers.Id, "offer-previews",
+                new { sampleMemberId = north, multiple = false, filters = byZone }).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            using var maximum = await PostOkAsync(client, providers.Id, "offer-maximums", new { multiple = false, filters = byZone })
+                .WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal(["Frigorífico Norte"], Texts(preview));
+            Assert.Equal(1, maximum.RootElement.GetProperty("max").GetInt32());
+            Assert.Empty(capture.Writes());
+        }
+        finally
+        {
+            await catalogLock.RollbackAsync(Ct);
+            await dataLock.RollbackAsync(Ct);
+            await catalogConnection.DisposeAsync();
+            await dataConnection.DisposeAsync();
+        }
+
+        // Otra organización: su persona no sirve de ejemplo y su catálogo no existe acá, igual que uno inventado.
+        var (other, otherTenantId, _) = await FormsTestData.BusinessAsync(factory, "Otra organización");
+        other.Dispose();
+        var stranger = await OrganizationJourney.AddNamedMemberAsync(factory, otherTenantId, "Persona ajena", Ct);
+        var foreign = await FormsTestData.CreateManualAsync(factory, otherTenantId, "Ajeno", ("A", "Uno"));
+        await AssertProblemAsync(client, providers.Id, "offer-previews", new { sampleMemberId = stranger, multiple = false, filters = byZone },
+            HttpStatusCode.BadRequest, FormCatalogErrors.SampleMemberNotFoundCode, "sampleMemberId");
+        foreach (var route in new[] { "offer-previews", "offer-maximums" })
+        {
+            await AssertProblemAsync(client, foreign.Id, route, new { multiple = false }, HttpStatusCode.NotFound, FormCatalogErrors.NotFoundCode, null);
+            await AssertProblemAsync(client, Guid.NewGuid(), route, new { multiple = false }, HttpStatusCode.NotFound, FormCatalogErrors.NotFoundCode, null);
+            // Un filtro sin forma: el error en su lugar, antes de leer nada.
+            await AssertProblemAsync(client, providers.Id, route, new { multiple = false, filters = new[] { new { fieldId = providers.Fields[1].Id, mode = "fixed" } } },
+                HttpStatusCode.BadRequest, FormDraftErrors.RecipientFilterInvalidCode, "filters.0");
+        }
+    }
+
     private static StructuredFormQuestion Question(FormCatalogResponse catalog, params StructuredOptionFilter[] filters) =>
         new(Guid.NewGuid(), StructuredQuestionType.Choice, "Proveedor", null, true, null, null, null, null, catalog.Id, null, [], filters);
 
@@ -188,17 +327,54 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         using var client = FormsTestData.Client(factory);
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
         var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
-        if (optionId is { } option)
-        {
-            await RuntimeExecuteAsync(tenantId, """
-                INSERT INTO tenant."FormPersonDataValues" ("Id", "TenantId", "CreatedAtUtc", "MemberId", "Values")
-                VALUES (gen_random_uuid(), @tenant, now(), @member, @values::jsonb)
-                """, ("tenant", tenantId), ("member", memberId),
-                ("values", JsonSerializer.Serialize(new Dictionary<string, string> { [zoneDataId.ToString("D")] = option.ToString("D") })));
-        }
-
+        if (optionId is { } option) await SetZoneAsync(tenantId, memberId, zoneDataId, option);
         return account.UserId;
     }
+
+    /// <summary>
+    /// Una persona con nombre de la organización (las que se eligen de ejemplo), con esos permisos por un rol y, si lleva una, la opción
+    /// guardada en su dato «Zona». Devuelve su membresía.
+    /// </summary>
+    private async Task<Guid> PersonAsync(Guid tenantId, string name, Guid zoneDataId, Guid? optionId, params string[] permissions)
+    {
+        var memberId = await OrganizationJourney.AddNamedMemberAsync(factory, tenantId, name, Ct);
+        await FormsTestData.GrantAsync(factory, tenantId, memberId, permissions);
+        if (optionId is { } option) await SetZoneAsync(tenantId, memberId, zoneDataId, option);
+        return memberId;
+    }
+
+    private Task SetZoneAsync(Guid tenantId, Guid memberId, Guid zoneDataId, Guid optionId) =>
+        RuntimeExecuteAsync(tenantId, """
+            INSERT INTO tenant."FormPersonDataValues" ("Id", "TenantId", "CreatedAtUtc", "MemberId", "Values")
+            VALUES (gen_random_uuid(), @tenant, now(), @member, @values::jsonb)
+            """, ("tenant", tenantId), ("member", memberId),
+            ("values", JsonSerializer.Serialize(new Dictionary<string, string> { [zoneDataId.ToString("D")] = optionId.ToString("D") })));
+
+    private static object Recipient(Guid fieldId, Guid personDataId) => new { fieldId, mode = "recipient", personDataId };
+
+    private static object Fixed(Guid fieldId, string value) => new { fieldId, mode = "fixed", value };
+
+    private static async Task<JsonDocument> PostOkAsync(HttpClient client, Guid catalogId, string route, object body)
+    {
+        using var response = await client.PostAsJsonAsync($"{FormsTestData.Catalogs}/{catalogId:D}/{route}", body, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{route}: {(int)response.StatusCode} {text}");
+        return JsonDocument.Parse(text);
+    }
+
+    private static async Task AssertProblemAsync(HttpClient client, Guid catalogId, string route, object body, HttpStatusCode status,
+        string code, string? field)
+    {
+        using var response = await client.PostAsJsonAsync($"{FormsTestData.Catalogs}/{catalogId:D}/{route}", body, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == status, $"{route}: {(int)response.StatusCode} {text}");
+        using var problem = JsonDocument.Parse(text);
+        Assert.Equal(code, problem.RootElement.GetProperty("code").GetString());
+        if (field is not null) Assert.True(problem.RootElement.GetProperty("errors").TryGetProperty(field, out _), text);
+    }
+
+    private static string[] Texts(JsonDocument preview) =>
+        [.. preview.RootElement.GetProperty("options").EnumerateArray().Select(option => option.GetProperty("text").GetString()!)];
 
     private Task<FormOfferBuildResult> OfferAsync(Guid tenantId, StructuredFormQuestion question, StructuredRecipient recipient,
         WebApplicationFactory<Program>? host = null) =>
@@ -282,6 +458,53 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         || (node.TryGetProperty("Plans", out var children) && children.EnumerateArray().Any(HasSeqScanOnItems));
 
     private sealed record CapturedSql(string Sql, (string Name, object Value)[] Parameters);
+
+    /// <summary>Lo que escribe en las tablas de Formularios o toma un bloqueo: la vista previa y el máximo no hacen ninguna de las dos.</summary>
+    private sealed class SqlWriteCapture : DbCommandInterceptor
+    {
+        private readonly List<string> _writes = [];
+
+        public void Clear()
+        {
+            lock (_writes) _writes.Clear();
+        }
+
+        public IReadOnlyList<string> Writes()
+        {
+            lock (_writes) return [.. _writes];
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Capture(command);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            Capture(command);
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<object> result, CancellationToken cancellationToken = default)
+        {
+            Capture(command);
+            return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        private void Capture(DbCommand command)
+        {
+            var sql = command.CommandText;
+            var writesForms = sql.Contains("\"Form", StringComparison.Ordinal)
+                && (sql.Contains("INSERT ", StringComparison.OrdinalIgnoreCase) || sql.Contains("UPDATE ", StringComparison.OrdinalIgnoreCase)
+                    || sql.Contains("DELETE ", StringComparison.OrdinalIgnoreCase));
+            if (!writesForms && !sql.Contains("pg_advisory", StringComparison.OrdinalIgnoreCase)) return;
+            lock (_writes) _writes.Add(sql);
+        }
+    }
 
     private sealed class SqlReadCapture : DbCommandInterceptor
     {

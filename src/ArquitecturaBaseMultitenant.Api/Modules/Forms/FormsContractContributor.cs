@@ -227,7 +227,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         var template = path.EndsWith("/template", StringComparison.Ordinal);
         var usedBy = path.EndsWith("/used-by", StringComparison.Ordinal);
         var offerPreview = path.EndsWith("/offer-previews", StringComparison.Ordinal);
-        if (usedBy || IsOfferPath(path)) errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
+        if (usedBy) errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
         if (!(withId && method == HttpMethod.Get && !path.EndsWith("/items", StringComparison.Ordinal) && !usedBy)
             && !path.EndsWith("/filter-counts", StringComparison.Ordinal)
             && !path.EndsWith("/sources/members", StringComparison.Ordinal))
@@ -324,8 +324,8 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         if (path.Contains("/sources/", StringComparison.Ordinal)) return "Lista paginada con search y orden por name, para editar los filtros.";
         if (path.EndsWith("/sample-members", StringComparison.Ordinal)) return "Personas de ejemplo de la organización, sin correo, con los nombres de sus empresas y sus roles (vacíos sin users.read, KAN-159).";
         if (path.EndsWith("/sample-contacts", StringComparison.Ordinal)) return "Clientes de ejemplo de Clientes, sin teléfono (C12). Sin whatsapp.customers, devuelve página vacía y restrictedReason en lugar de 403 (KAN-158).";
-        if (offerPreview) return "«Como si lo recibiera» de una pregunta con filtros por destinatario sin guardar (E16): el estado (Ready, RecipientDataMissing con missingData o FilterUnavailable), el total exacto y hasta 20 opciones con la presentación de la pregunta. No escribe ni toma bloqueos; 501 hasta la B9.";
-        if (path.EndsWith("/offer-maximums", StringComparison.Ordinal)) return "El máximo por persona con los filtros sin guardar (E16, precisión 7): max, maxLabel (los valores de la combinación más grande, null con solo filtros fijos), limit y peopleWithoutData, cuántas personas activas con formrecords.create no tienen cada dato, sin nombres. No escribe; 501 hasta la B9.";
+        if (offerPreview) return "«Como si lo recibiera» de una pregunta con filtros por destinatario sin guardar (E16): el estado (Ready, RecipientDataMissing con missingData o FilterUnavailable), el total exacto y hasta 20 opciones con la presentación de la pregunta. No escribe ni toma bloqueos.";
+        if (path.EndsWith("/offer-maximums", StringComparison.Ordinal)) return "El máximo por persona con los filtros sin guardar (E16, precisión 7): max, maxLabel (los valores de la combinación más grande, null con solo filtros fijos), limit y peopleWithoutData, cuántas personas activas con formrecords.create no tienen cada dato, sin nombres. No escribe ni toma bloqueos.";
         if (path.EndsWith("/previews", StringComparison.Ordinal)) return "Vista previa de unos filtros sin guardar con la persona o el cliente de ejemplo como destinatario; no escribe. Hasta 200 opciones, total exacto y exceedsLimit; sin permiso sobre la fuente (whatsapp.customers para Contacts; users.read o formcatalogs.manage para Members), devuelve lista vacía y restrictedReason en lugar de 403 (KAN-158, KAN-159).";
         return method == HttpMethod.Get
             ? "Detalle con los nombres de los roles y las empresas del filtro, la persona o el cliente de ejemplo, canManage, itemCounts y quién lo guardó por última vez. Desde la E13, fields (los campos en su orden, también los quitados, con valuesCount y, desde la E16, role: Data o Filter, ausente es Data), presentation y presentationIssues ({count, examples}, hasta tres)."

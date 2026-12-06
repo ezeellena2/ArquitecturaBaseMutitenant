@@ -112,4 +112,26 @@ internal sealed class FormCatalogSourceService(IMemberDirectoryReader members, I
             return await preview.BuildAsync(source, decided.Value, cancellationToken);
         });
     }
+
+    public Task<Result<FormCatalogOfferPreviewResponse>> PreviewOfferAsync(FormCatalogOfferPreviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<FormCatalogOfferPreviewResponse>(logger, clock, "PreviewFormCatalogOffer", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            return await preview.BuildOfferAsync(request, cancellationToken);
+        });
+    }
+
+    public Task<Result<FormCatalogOfferMaximumsResponse>> GetOfferMaximumsAsync(FormCatalogOfferMaximumsRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<FormCatalogOfferMaximumsResponse>(logger, clock, "GetFormCatalogOfferMaximums", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            return await preview.BuildMaximumsAsync(request, cancellationToken);
+        });
+    }
 }

@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -40,6 +41,10 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
     };
 
     private static readonly SortDescriptor DefaultPeopleSort = new("name", Descending: false);
+
+    // Sin filtros fijos, toda opción contiene el objeto vacío. El valor de un dato de catálogo es la identidad de su opción.
+    private const string EmptyMatch = "{}";
+    private const string UuidPattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 
     public async Task<PagedResult<FormPersonDataRow>> ListAsync(ListFormPersonDataRequest request, CancellationToken ct)
     {
@@ -188,6 +193,103 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
                 && member.Id == values.MemberId && member.UserId == userId && member.Status == MemberStatus.Active))
             .SingleOrDefaultAsync(ct);
         return row?.ReadValues() ?? new Dictionary<Guid, string>();
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> FindMemberValuesAsync(Guid memberId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var row = await context.Set<FormPersonDataValues>().AsNoTracking()
+            .SingleOrDefaultAsync(values => values.TenantId == tenantId && values.MemberId == memberId, ct);
+        return row?.ReadValues() ?? new Dictionary<Guid, string>();
+    }
+
+    // Todo en una consulta y sin traer opciones: las personas activas con formrecords.create por un rol de la organización (como
+    // RoleReader), la opción que cada una tiene en cada dato si es de la fuente del dato (activa o dada de baja, como al mandar), las
+    // combinaciones completas sin repetir, y las opciones agrupadas por los valores de esos campos con los filtros fijos. La más
+    // grande gana; el empate, por sus identidades, para que dé siempre la misma.
+    public async Task<FormOfferOptionCount> CountOfferOptionsAsync(FormOfferOptionCountQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var tenantId = tenantContext.RequiredTenantId;
+        var match = string.IsNullOrWhiteSpace(query.Match) ? EmptyMatch : query.Match;
+        if (query.RecipientFields.Count == 0)
+        {
+            var total = await context.Database.SqlQuery<int>($"""
+                SELECT count(*)::int AS "Value"
+                FROM tenant."FormCatalogItems" AS item
+                WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {query.CatalogId} AND item."IsActive"
+                    AND item."FieldValuesJson" @> {match}::jsonb
+                """).SingleAsync(ct);
+            return new FormOfferOptionCount(total, null, new Dictionary<Guid, int>());
+        }
+
+        string[] keys = [.. query.RecipientFields.Select(field => field.FieldKey)];
+        string[] dataIds = [.. query.RecipientFields.Select(field => field.PersonDataId.ToString("D"))];
+        Guid[] sources = [.. query.RecipientFields.Select(field => field.SourceCatalogId)];
+        var rows = await context.Database.SqlQuery<OfferCountProjection>($"""
+            WITH filters AS (
+                SELECT f.key, f.data_id, f.source, f.ord::int AS ord
+                FROM unnest({keys}::text[], {dataIds}::text[], {sources}::uuid[]) WITH ORDINALITY AS f(key, data_id, source, ord)
+            ),
+            people AS (
+                SELECT m."Id" AS member_id, coalesce(v."Values", jsonb_build_object()) AS vals
+                FROM tenant."Members" AS m
+                LEFT JOIN tenant."FormPersonDataValues" AS v ON v."TenantId" = m."TenantId" AND v."MemberId" = m."Id"
+                WHERE m."TenantId" = {tenantId} AND m."Status" = {nameof(MemberStatus.Active)} AND m."UserId" IS NOT NULL
+                    AND EXISTS (
+                        SELECT 1
+                        FROM tenant."RoleAssignments" AS a
+                        INNER JOIN tenant."Roles" AS r ON r."TenantId" = a."TenantId" AND r."Id" = a."RoleId"
+                        WHERE a."TenantId" = m."TenantId" AND a."MemberId" = m."Id" AND a."CompanyId" IS NULL
+                            AND r."Scope" = {nameof(RoleScope.Organization)} AND {Permissions.Forms.RecordsCreate} = ANY(r."Permissions"))
+            ),
+            held AS (
+                SELECT p.member_id, f.ord, f.data_id, o."Id"::text AS value
+                FROM people AS p
+                CROSS JOIN filters AS f
+                LEFT JOIN tenant."FormCatalogItems" AS o ON o."TenantId" = {tenantId} AND o."CatalogId" = f.source
+                    AND o."Id" = CASE WHEN (p.vals ->> f.data_id) ~* {UuidPattern} THEN (p.vals ->> f.data_id)::uuid END
+            ),
+            combos AS (
+                SELECT DISTINCT complete.combo
+                FROM (
+                    SELECT array_agg(h.value ORDER BY h.ord) AS combo
+                    FROM held AS h
+                    GROUP BY h.member_id
+                    HAVING count(h.value) = {keys.Length}
+                ) AS complete
+            ),
+            offered AS (
+                SELECT keyed.combo, count(*)::int AS options
+                FROM (
+                    SELECT ARRAY(SELECT item."FieldValuesJson" ->> f.key FROM filters AS f ORDER BY f.ord) AS combo
+                    FROM tenant."FormCatalogItems" AS item
+                    WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {query.CatalogId} AND item."IsActive"
+                        AND item."FieldValuesJson" @> {match}::jsonb
+                ) AS keyed
+                GROUP BY keyed.combo
+            ),
+            best AS (
+                SELECT c.combo, coalesce(o.options, 0) AS options
+                FROM combos AS c
+                LEFT JOIN offered AS o ON o.combo = c.combo
+                ORDER BY options DESC, c.combo
+                LIMIT 1
+            )
+            SELECT 0 AS "Kind", NULL::uuid AS "PersonDataId", b.options AS "Count",
+                (SELECT string_agg(o."Text", ', ' ORDER BY f.ord)
+                 FROM filters AS f
+                 INNER JOIN tenant."FormCatalogItems" AS o ON o."TenantId" = {tenantId} AND o."CatalogId" = f.source
+                     AND o."Id" = b.combo[f.ord]::uuid) AS "Label"
+            FROM best AS b
+            UNION ALL
+            SELECT 1, h.data_id::uuid, (count(DISTINCT h.member_id) FILTER (WHERE h.value IS NULL))::int, NULL::text
+            FROM held AS h
+            GROUP BY h.data_id
+            """).ToListAsync(ct);
+        var best = rows.FirstOrDefault(row => row.Kind == 0);
+        return new FormOfferOptionCount(best?.Count ?? 0, best?.Label,
+            rows.Where(row => row.Kind == 1 && row.PersonDataId is not null).ToDictionary(row => row.PersonDataId!.Value, row => row.Count));
     }
 
     public Task<PagedResult<FormPersonDataChoiceRow>> ListChoicesAsync(Guid catalogId, ListFormPersonDataLookupsRequest request,
@@ -381,6 +483,15 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
         public string? Name { get; init; }
         public OrganizationUserState State { get; init; }
         public string? SortText { get; init; }
+    }
+
+    // Kind 0 es la combinación más grande, con su cantidad y sus textos; Kind 1, las personas sin un dato.
+    private sealed class OfferCountProjection
+    {
+        public int Kind { get; init; }
+        public Guid? PersonDataId { get; init; }
+        public int Count { get; init; }
+        public string? Label { get; init; }
     }
 
     private sealed class SortTextProjection

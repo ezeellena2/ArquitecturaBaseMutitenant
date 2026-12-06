@@ -1,7 +1,10 @@
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using FormCatalogStoredItemRow = ArquitecturaBaseMultitenant.Application.Modules.Forms.Models.FormCatalogStoredItemRow;
+using FormPersonDataActiveRow = ArquitecturaBaseMultitenant.Application.Modules.Forms.Models.FormPersonDataActiveRow;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 
@@ -63,4 +66,60 @@ public sealed class FormCatalogPreviewBuilderTests
         Assert.True(query.Descending);
         Assert.Null(FormCatalogPreviewBuilder.MembersQuery(filters with { ExcludeRecipient = false }, 200).ExcludedMemberId);
     }
+
+    /// <summary>
+    /// «Como si lo recibiera» (E16, B9): la persona de ejemplo va con sus valores ya leídos por su membresía, sin buscar ninguna cuenta;
+    /// «Lista» con las opciones de su zona, «Le falta el dato» con cuál, «El filtro no funciona» con un dato dado de baja; sin persona,
+    /// la vista oficial, solo con los fijos; y una presentación que no sirve no se arma.
+    /// </summary>
+    [Fact]
+    public async Task The_sample_person_gets_ready_missing_data_or_a_broken_filter_without_reading_any_account()
+    {
+        var harness = new FormOfferBuilderTests.OfferTestHarness();
+        var zonesId = Guid.NewGuid();
+        var providersId = Guid.NewGuid();
+        var north = Guid.NewGuid();
+        var south = Guid.NewGuid();
+        var zoneField = new FormCatalogField(Guid.NewGuid(), "zona", "Zona", FormCatalogFieldType.Catalog, zonesId, false, false, null, null,
+            null, 0, true, FormCatalogFieldRole.Filter);
+        var zone = new FormPersonDataActiveRow(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, zonesId);
+        harness.AddManualCatalog(zonesId, "Zonas",
+        [
+            new FormCatalogStoredItemRow(north, "N", "N", "Norte", null, null, 0, true),
+            new FormCatalogStoredItemRow(south, "S", "S", "Sur", null, null, 1, true),
+        ]);
+        harness.AddManualCatalog(providersId, "Proveedores",
+            [Provider(0, "Frigorífico Norte", north), Provider(1, "Lácteos Sur", south), Provider(2, "Frigorífico Sur", south)],
+            fields: [zoneField]);
+        harness.PersonData.Add(zone);
+        var catalog = harness.CatalogReader.Catalogs[providersId];
+        var question = new StructuredFormQuestion(Guid.Empty, StructuredQuestionType.Choice, string.Empty, null, false, null, null, null, null,
+            providersId, null, [], [new StructuredOptionFilter(zoneField.Id, zone.Id, null)]);
+        var builder = harness.Builder;
+
+        var ready = await builder.PreviewForSampleAsync(question, catalog, new Dictionary<Guid, string> { [zone.Id] = south.ToString("D") }, Ct);
+        Assert.Null(ready!.Outcome.ProblemCode);
+        Assert.Equal(["Lácteos Sur", "Frigorífico Sur"], ready.Options.Select(option => option.Text));
+
+        var missing = await builder.PreviewForSampleAsync(question, catalog, new Dictionary<Guid, string>(), Ct);
+        Assert.Equal((FormOfferErrors.RecipientDataMissingCode, "Zona"), (missing!.Outcome.ProblemCode, missing.Outcome.DataName));
+        Assert.Empty(missing.Options);
+
+        var official = await builder.PreviewForSampleAsync(question, catalog, null, Ct);
+        Assert.Equal(3, official!.Options.Count);
+
+        Assert.Null(await builder.PreviewForSampleAsync(question with { Presentation = new StructuredOptionPresentation([], []) }, catalog,
+            null, Ct));
+
+        harness.PersonData.Clear();
+        var broken = await builder.PreviewForSampleAsync(question, catalog, new Dictionary<Guid, string> { [zone.Id] = north.ToString("D") }, Ct);
+        Assert.Equal(FormOfferErrors.FilterUnavailableCode, broken!.Outcome.ProblemCode);
+        Assert.Empty(broken.Options);
+        Assert.Empty(harness.PersonDataReads);
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static FormCatalogStoredItemRow Provider(int position, string text, Guid zone) =>
+        new(Guid.NewGuid(), $"P{position}", $"P{position}", text, null, null, position, true, $$"""{"zona": "{{zone:D}}"}""");
 }

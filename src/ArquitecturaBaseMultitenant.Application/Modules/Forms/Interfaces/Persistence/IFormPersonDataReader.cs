@@ -61,6 +61,20 @@ public interface IFormPersonDataReader
     Task<IReadOnlyDictionary<Guid, string>> FindRecipientValuesAsync(Guid userId, CancellationToken ct);
 
     /// <summary>
+    /// Los valores de una persona de la organización por su membresía (B9, la persona de ejemplo de «Como si lo recibiera»), por la
+    /// identidad de cada dato. Vacío si no tiene fila o es ajena: quien llama ya comprobó que es de la organización.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> FindMemberValuesAsync(Guid memberId, CancellationToken ct);
+
+    /// <summary>
+    /// Cuenta las opciones de una pregunta filtrada en SQL (B9, precisión 7), la misma cuenta que los avisos de publicar: sin campos
+    /// según quien lo recibe, cuántas opciones activas dejan los filtros fijos; con ellos, el máximo por persona entre las combinaciones
+    /// de valores que tienen las personas activas con <c>formrecords.create</c>, y cuántas de esas personas no tienen cada dato. No
+    /// escribe ni toma bloqueos.
+    /// </summary>
+    Task<FormOfferOptionCount> CountOfferOptionsAsync(FormOfferOptionCountQuery query, CancellationToken ct);
+
+    /// <summary>
     /// Las opciones activas de la fuente de un dato, en su orden y con búsqueda por el texto: solo su identidad y su texto, sin el
     /// detalle ni los valores de sus campos, así no concede <c>formcatalogs.read</c>.
     /// </summary>

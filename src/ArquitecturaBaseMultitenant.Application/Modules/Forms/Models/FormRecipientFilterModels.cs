@@ -91,6 +91,35 @@ public sealed record FormPersonDataMissingCount(Guid PersonDataId, string Name, 
     public override string ToString() => nameof(FormPersonDataMissingCount);
 }
 
+/// <summary>
+/// Un filtro según quien lo recibe en la cuenta de las opciones (E16, precisión 7): la clave del campo de las opciones, el dato de la
+/// persona y la fuente del dato, de la que tiene que ser la opción que la persona tiene guardada.
+/// </summary>
+public sealed record FormOfferRecipientField(string FieldKey, Guid PersonDataId, Guid SourceCatalogId)
+{
+    public override string ToString() => nameof(FormOfferRecipientField);
+}
+
+/// <summary>
+/// Qué contar de una pregunta filtrada (E16, precisión 7): las opciones activas del catálogo que contienen <see cref="Match"/> (los
+/// filtros fijos, <c>null</c> sin ellos) y, con <see cref="RecipientFields"/>, agrupadas por los valores de esos campos entre las
+/// combinaciones que tienen las personas activas con <c>formrecords.create</c>.
+/// </summary>
+public sealed record FormOfferOptionCountQuery(Guid CatalogId, string? Match, IReadOnlyList<FormOfferRecipientField> RecipientFields)
+{
+    public override string ToString() => nameof(FormOfferOptionCountQuery);
+}
+
+/// <summary>
+/// La cuenta de una pregunta filtrada (E16, precisión 7): sin campos según quien lo recibe, <see cref="Max"/> es la cantidad exacta de
+/// opciones; con ellos, la de la combinación más grande, con los textos de sus opciones unidos con «, » en <see cref="MaxLabel"/>, y
+/// cuántas personas no tienen cada dato (o tienen una opción que no es de su fuente), por la identidad del dato.
+/// </summary>
+public sealed record FormOfferOptionCount(int Max, string? MaxLabel, IReadOnlyDictionary<Guid, int> PeopleWithoutData)
+{
+    public override string ToString() => nameof(FormOfferOptionCount);
+}
+
 /// <summary>El motivo de un aviso al comprobar la publicación (E16): no frena la publicación.</summary>
 public enum FormPublicationWarningCode
 {
