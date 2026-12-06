@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -239,6 +240,63 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
         Assert.Equal(InvitationStatus.Revoked, row!.Status);
         Assert.Null(row.MemberUserId);
         Assert.False(await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().LoginMethods.AnyAsync(method => method.UserId == account.UserId, Ct));
+    }
+
+    // KAN-301: la baja ya limpió esta organización y sigue con otras; una invitación nueva al correo no queda atada a la
+    // cuenta que se está borrando y, terminada la baja, la acepta una cuenta nueva del mismo correo.
+    [Fact]
+    public async Task Invitation_after_the_deletion_cleaned_the_organization_is_not_bound_to_the_account_being_deleted()
+    {
+        using var client = factory.CreateClient();
+        AccountDeletionWork? work = null;
+        var issued = await IssueAsync("email", async (tenantId, recipientId) =>
+            work = await StartDeletionAndCleanAsync(recipientId!.Value, tenantId));
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(issued.TenantId);
+            var row = await scope.ServiceProvider.GetRequiredService<IInvitationReader>().FindByIdAsync(issued.Id, Ct);
+            Assert.Equal(InvitationStatus.Pending, row!.Status);
+            Assert.Null(row.MemberUserId);
+        }
+        await using (var scope = factory.Services.CreateAsyncScope())
+            Assert.True((await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>()
+                .CompleteAsync(work!, Ct)).IsSuccess);
+
+        var accepted = await AcceptAsync(issued, null);
+
+        Assert.True(accepted.Result.IsSuccess);
+        Assert.True(accepted.Result.Value.CreatedAccount);
+        await using var check = factory.Services.CreateAsyncScope();
+        var identity = Assert.Single(await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().LoginMethods
+            .AsNoTracking().Where(method => method.Type == LoginMethodType.Email && method.Value == issued.Email.Value)
+            .ToArrayAsync(Ct));
+        Assert.NotEqual(issued.RecipientId, identity.UserId);
+    }
+
+    // Lo que deja el reclamo del worker y la limpieza de una organización, sin pasar por la fila de bajas que comparten
+    // los demás tests de esta base.
+    private async Task<AccountDeletionWork> StartDeletionAndCleanAsync(Guid userId, Guid tenantId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var leaseId = Guid.CreateVersion7();
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var user = await db.Users.SingleAsync(row => row.Id == userId, ct);
+            Assert.True(user.RequestDeletion("Test", nowUtc.AddDays(-31), 30).IsSuccess);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity."AspNetUsers" SET "DeletionLeaseId" = {leaseId}, "DeletionLeaseExpiresAtUtc" = {nowUtc.AddMinutes(15)}
+            WHERE "Id" = {userId}
+            """, Ct);
+        var tenant = new AccountDeletionTenant(tenantId, TenantKind.Business);
+        var work = new AccountDeletionWork(userId, leaseId, [tenant]);
+        Assert.True((await services.GetRequiredService<IAccountDeletionProcessingService>()
+            .ProcessTenantAsync(work, tenant, Ct)).IsSuccess);
+        return work;
     }
 
     [Theory]
@@ -524,7 +582,7 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
         finally { accessor.HttpContext = null; }
     }
 
-    private async Task<Issued> IssueAsync(string recipientKind)
+    private async Task<Issued> IssueAsync(string recipientKind, Func<Guid, Guid?, Task>? beforeIssue = null)
     {
         // Primero la seed: así los documentos legales de prueba de abajo nunca reemplazan a los reales, que leen
         // MeTests y LegalAcceptanceTests cuando corren después en la misma base.
@@ -558,6 +616,7 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
                 }
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
+        if (beforeIssue is not null) await beforeIssue(tenant.Id, recipient);
         var outboxIdsBeforeIssue = await services.GetRequiredService<ApplicationDbContext>().OutboxMessages
             .Select(row => row.Id).ToArrayAsync(Ct);
         var issued = await uow.ExecuteInTransactionAsync(ct => services.GetRequiredService<InvitationIssuer>()
