@@ -1,6 +1,6 @@
 # Asistente: contrato E8b
 
-**Revisado:** 2026-12-05
+**Revisado:** 2026-12-06
 
 Freeze T01: 56 operaciones nuevas (45 chat, 11 gestión), 40 rutas. Los controllers llaman interfaces y servicios de Application. T02 implementa instalación, persistencia privada, gates, lectura de conversaciones propias y configuración global sin clave; las formas HTTP congeladas se conservan. T03 implementa configuración, políticas y catálogo técnico editable; T05c implementa State en los tres accesos y T06b las lecturas de Uso. Turnos de proveedor, archivos y workers restantes se completan según sus tareas.
 
@@ -262,6 +262,15 @@ La [ADR 0068](../decisions/0068-acciones-del-asistente.md) fija cómo el asisten
 
 **Para sumar un área,** está la receta [agregar una acción](../guides/agregar-una-accion-al-asistente.md). La 0057 (armar formularios y catálogos) no cambia.
 
+## Lecturas y reportes (KAN-335)
+
+Las herramientas de lectura salen del catálogo de capacidades ([ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), enmienda del 2026-12-05), no de clases propias del módulo:
+
+- **Las 19 lecturas** (`org_users`, `my_account`…, con la misma clave de siempre) las declara la `ReadSource` de cada área (`IReadCapabilitySource`), que las ejecuta con el mismo `I<X>Service` que su controller. `AssistantToolCatalog` las lista como `AssistantCapabilityTool`, la única herramienta de lectura del turno, y `CapabilityInvoker` las autoriza antes y después de leer, dentro de `ICapabilityReadOnlyScope` (transacción `READ ONLY` con `statement_timeout` de 5 s). El MCP las consume igual. No hay una clase `*Tool` por lectura.
+- **`report_datasets`**, precargada al final del pedido como resultado de una herramienta (un dato, nunca una instrucción), con los datasets que quien pregunta puede usar: `{datasets: [{dataset, name, dimensions: [{key, label, type, operators, groupable, sortable}], metrics: [{key, label, kind}]}]}`. Sin ninguno, no va.
+- **`report`** `{dataset: "members@1", query: {filters, groupBy, metrics, sort}}` devuelve `AssistantReportToolData`: `{outcome: "accepted", reportId, columns: [{key, type, label}], rows, totalRows, truncated}`, con 50 filas agregadas como mucho (`AssistantTechnicalLimits.ReportRows`), o `{outcome: "rejected", code, errors: [{path, code}]}` con los `Reports.Query.*` de cada campo. Uno por turno: el segundo vuelve con `Assistant.Report.OnePerTurn`.
+- **`message.report`** es `{id, dataset, version}`; la tarjeta lo lee con `GET reports/{reportId}` y lo descarga con `POST reports/{reportId}/export`. El reporte guardado, los datasets y la receta para sumar uno están en [Reportes](reportes.md).
+
 ## Carpetas
 
 | Carpeta | Responsabilidad |
@@ -281,5 +290,5 @@ La [ADR 0068](../decisions/0068-acciones-del-asistente.md) fija cómo el asisten
 - Domain: `AssistantStateTests`, `AssistantConversationActivityTests`, `AssistantSnapshotRetentionTests`, `AssistantSystemRoleTests` y `AssistantTurnOfferedActionsTests`.
 - Application: `AssistantToolCatalogTests`, `AssistantActionCatalogTests` (el registro y las tres herramientas), `AssistantCostTests`, `AssistantSnapshotPrivacyTests`, `AssistantSettingsTests` y `AssistantBudgetEmailRendererTests` (los seis correos del tope).
 - API (Docker/Testcontainers): `AssistantActionTurnTests` (el sello, su versión y lo que va al proveedor), `AssistantConversationIsolationTests`, `AssistantDurableAuthorizationTests`, `AssistantAuthorizationTests`, `AssistantAnthropicTransportTests`, `AssistantBudgetOutboxTests`, `AssistantPersonalMonthlyBudgetTests` (KAN-49) y `AssistantDeletedSubjectSavedConversationTests` (KAN-51).
-- Arquitectura: `AssistantApprovedContractTests`, `AssistantQualityContractTests` e `InstalledAssistantPersistenceModelTests`.
+- Arquitectura: `AssistantApprovedContractTests`, `AssistantQualityContractTests`, `InstalledAssistantPersistenceModelTests` y `CapabilityArchitectureTests` (las fuentes del catálogo).
 - Acciones (etapa «Acciones del asistente»): los tests de arquitectura de las acciones, sin Docker, y la batería genérica, una teoría por acción registrada. Sus nombres están en la [0068](../decisions/0068-acciones-del-asistente.md).
