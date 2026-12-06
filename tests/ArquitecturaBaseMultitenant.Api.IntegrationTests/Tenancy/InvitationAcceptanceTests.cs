@@ -273,12 +273,14 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
         Assert.NotEqual(issued.RecipientId, identity.UserId);
     }
 
-    [Fact]
-    public async Task Shared_email_invitation_is_accepted_by_the_account_that_is_not_being_deleted()
+    [Theory]
+    [InlineData("email")]
+    [InlineData("google")]
+    public async Task Shared_email_invitation_is_accepted_by_the_account_that_is_not_being_deleted(string survivorKind)
     {
         using var client = factory.CreateClient();
-        var issued = await IssueAsync("email");
-        var deleting = await CreateAccountAsync(issued.Email, google: true);
+        var issued = await IssueAsync(survivorKind);
+        var deleting = await CreateAccountAsync(issued.Email, google: survivorKind == "email");
         await StartDeletionAsync(deleting);
 
         var preview = await PreviewAsync(issued, null, issued.RecipientId);
@@ -292,6 +294,11 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
         var row = await scope.ServiceProvider.GetRequiredService<IInvitationReader>().FindByIdAsync(issued.Id, Ct);
         Assert.Equal(InvitationStatus.Accepted, row!.Status);
         Assert.Equal(issued.RecipientId, row.AcceptedByUserId);
+        // El correo de la cuenta en baja sigue siendo suyo: quien acepta no lo toma.
+        var emailOwner = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().LoginMethods.AsNoTracking()
+            .Where(method => method.Type == LoginMethodType.Email && method.Value == issued.Email.Value)
+            .Select(method => method.UserId).SingleAsync(Ct);
+        Assert.Equal(survivorKind == "email" ? issued.RecipientId : deleting, emailOwner);
     }
 
     // Lo que deja el reclamo del worker y la limpieza de una organización, sin pasar por la fila de bajas que comparten
