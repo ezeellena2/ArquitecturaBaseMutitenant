@@ -12,6 +12,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persisten
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Validation;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -255,6 +256,115 @@ public sealed class FormPublicationChecksAndValidationTests
     }
 
     [Fact]
+    public async Task Fixed_filters_count_what_they_leave_more_than_twenty_in_choose_several_blocks_and_none_left_only_warns()
+    {
+        var scenario = new FilterScenario(cold: 25, dry: 180);
+        var cold = FormRecipientFilter.Fixed(scenario.KindField.Id, "Frío");
+
+        // Lección 2: «elegir varias» con un fijo que deja 25 frena, con las que deja y el tope de 20.
+        var several = await scenario.CheckAsync(FormAudience.Employees, scenario.Several(cold));
+        Assert.Equal(FormDraftErrors.CatalogTooLargeCode, several.Failure?.Code);
+        var tooLarge = Assert.Single(several.Issues);
+        Assert.Equal(("questions.0.catalogId", FormDraftErrors.CatalogTooLargeCode, (int?)20, (int?)25),
+            (tooLarge.Path, tooLarge.Code, tooLarge.Limit, tooLarge.Length));
+        Assert.Empty(several.Warnings);
+
+        // «Elegir una» con el mismo filtro entra, aunque el catálogo pase las 200: ni problema ni aviso.
+        var one = await scenario.CheckAsync(FormAudience.Employees, scenario.One(cold));
+        Assert.Null(one.Failure);
+        Assert.Empty(one.Issues);
+        Assert.Empty(one.Warnings);
+
+        // Sin filtros, el catálogo de 205 frena como en la E14.
+        var unfiltered = await scenario.CheckAsync(FormAudience.Employees, scenario.One());
+        Assert.Contains(unfiltered.Issues, issue => issue.Code == FormDraftErrors.CatalogTooLargeCode && issue.Limit == 200 && issue.Length == 205);
+
+        // Un fijo que no deja ninguna avisa sin frenar (157).
+        var none = await scenario.CheckAsync(FormAudience.Employees, scenario.One(FormRecipientFilter.Fixed(scenario.KindField.Id, "Congelado")));
+        Assert.Null(none.Failure);
+        var warning = Assert.Single(none.Warnings);
+        Assert.Equal((FormPublicationWarningCode.NoOptionsForRecipients, (int?)0), (warning.Code, warning.Max));
+    }
+
+    [Fact]
+    public async Task A_recipient_filter_publishes_a_catalog_over_the_limit_and_warns_the_maximum_only_past_the_limit_or_at_zero()
+    {
+        var scenario = new FilterScenario(cold: 25, dry: 180);
+        var byZone = FormRecipientFilter.Recipient(scenario.ZoneField.Id, scenario.Zone.Id);
+        var harness = scenario.Harness;
+
+        // 205 opciones y un filtro según quien lo recibe: se publica. El máximo entra, así que solo se dice quiénes no tienen la zona.
+        harness.Counts = _ => new FormOfferOptionCount(180, "Sur", new Dictionary<Guid, int> { [scenario.Zone.Id] = 2 });
+        var fits = await scenario.CheckAsync(FormAudience.Employees, scenario.One(byZone));
+        Assert.Null(fits.Failure);
+        Assert.Empty(fits.Issues);
+        var people = Assert.Single(fits.Warnings);
+        Assert.Equal((FormPublicationWarningCode.PeopleWithoutData, (int?)2, "Zona"), (people.Code, people.People, people.DataName));
+        var query = harness.CountQueries[^1];
+        Assert.Equal((scenario.ProvidersId, (string?)null), (query.CatalogId, query.Match));
+        Assert.Equal(new FormOfferRecipientField("zona", scenario.Zone.Id, scenario.ZonesId), Assert.Single(query.RecipientFields));
+        Assert.Equal(FormLimits.MaxCatalogChoiceOptions, harness.CatalogReader.BatchTakes[^1].Take);
+
+        // Pasa el límite: «Como mucho 240 opciones por persona (Centro), de un límite de 200.», con los fijos en la cuenta.
+        harness.Counts = _ => new FormOfferOptionCount(240, "Centro", new Dictionary<Guid, int> { [scenario.Zone.Id] = 0 });
+        var over = await scenario.CheckAsync(FormAudience.Employees,
+            scenario.One(byZone, FormRecipientFilter.Fixed(scenario.KindField.Id, "Frío")));
+        Assert.Null(over.Failure);
+        var maximum = Assert.Single(over.Warnings);
+        Assert.Equal((FormPublicationWarningCode.MaxOptionsPerRecipient, (int?)240, "Centro", (int?)200),
+            (maximum.Code, maximum.Max, maximum.MaxLabel, maximum.Limit));
+        Assert.NotNull(harness.CountQueries[^1].Match);
+
+        // En «elegir varias» el límite es 20, y pasarlo también solo avisa.
+        harness.Counts = _ => new FormOfferOptionCount(25, "Norte", new Dictionary<Guid, int>());
+        var several = await scenario.CheckAsync(FormAudience.Employees, scenario.Several(byZone));
+        Assert.Null(several.Failure);
+        Assert.Equal((FormPublicationWarningCode.MaxOptionsPerRecipient, (int?)25, (int?)20),
+            (several.Warnings[0].Code, several.Warnings[0].Max, several.Warnings[0].Limit));
+
+        // Da cero: «Con estos filtros nadie ve ninguna opción.», y las personas sin la zona.
+        harness.Counts = _ => new FormOfferOptionCount(0, null, new Dictionary<Guid, int> { [scenario.Zone.Id] = 3 });
+        var zero = await scenario.CheckAsync(FormAudience.Employees, scenario.One(byZone));
+        Assert.Null(zero.Failure);
+        Assert.Equal([FormPublicationWarningCode.NoOptionsForRecipients, FormPublicationWarningCode.PeopleWithoutData],
+            zero.Warnings.Select(warning => warning.Code));
+        Assert.Equal(3, zero.Warnings[1].People);
+    }
+
+    [Fact]
+    public async Task By_recipient_blocks_a_customers_only_form_warns_for_both_and_a_broken_filter_blocks_at_its_place()
+    {
+        var scenario = new FilterScenario(cold: 2, dry: 2);
+        var byZone = FormRecipientFilter.Recipient(scenario.ZoneField.Id, scenario.Zone.Id);
+        var cold = FormRecipientFilter.Fixed(scenario.KindField.Id, "Frío");
+        scenario.Harness.Counts = _ => new FormOfferOptionCount(2, "Norte", new Dictionary<Guid, int>());
+
+        // Solo para clientes: un cliente no tiene datos (42), así que frena, sin contar nada.
+        var customers = await scenario.CheckAsync(FormAudience.Customers, scenario.One(byZone));
+        Assert.Equal(FormDraftErrors.RecipientFilterForCustomersCode, customers.Failure?.Code);
+        Assert.Equal("questions.0", Assert.Single(customers.Issues).Path);
+        Assert.Empty(scenario.Harness.CountQueries);
+
+        // Un filtro fijo sí se le manda a un cliente.
+        var fixedForCustomers = await scenario.CheckAsync(FormAudience.Customers, scenario.One(cold));
+        Assert.Null(fixedForCustomers.Failure);
+        Assert.Empty(fixedForCustomers.Warnings);
+
+        // Para los dos: se publica, con el aviso de que a un cliente no se le va a poder mandar.
+        var both = await scenario.CheckAsync(FormAudience.Both, scenario.One(byZone));
+        Assert.Null(both.Failure);
+        Assert.Equal([FormPublicationWarningCode.NotForCustomers], both.Warnings.Select(warning => warning.Code));
+
+        // Un dato que se dio de baja: el filtro dejó de funcionar y frena en su lugar.
+        scenario.Harness.PersonData.Clear();
+        var broken = await scenario.CheckAsync(FormAudience.Employees, scenario.One(cold, byZone));
+        Assert.Equal(FormDraftErrors.RecipientFilterInvalidCode, broken.Failure?.Code);
+        var issue = Assert.Single(broken.Issues);
+        Assert.Equal(("questions.0.recipientFilters.1", FormDraftErrors.RecipientFilterInvalidCode), (issue.Path, issue.Code));
+        Assert.Empty(broken.Warnings);
+    }
+
+    [Fact]
     public async Task Validators_and_options_reject_invalid_inputs()
     {
         var createValidator = new CreateFormPublicationRequestValidator();
@@ -297,10 +407,64 @@ public sealed class FormPublicationChecksAndValidationTests
         Assert.False(item.Read);
     }
 
+    /// <summary>
+    /// Proveedores con dos campos «Filtro», la zona (de un catálogo) y el rubro: <c>cold</c> del norte y «Frío», y <c>dry</c> del sur
+    /// y «Seco»; y el dato activo «Zona», con la misma fuente que el campo (E16).
+    /// </summary>
+    private sealed class FilterScenario
+    {
+        public CreatorHarness Harness { get; } = new();
+        public Guid ZonesId { get; } = Guid.CreateVersion7();
+        public Guid ProvidersId { get; } = Guid.CreateVersion7();
+        public FormCatalogField ZoneField { get; }
+        public FormCatalogField KindField { get; } = new(Guid.CreateVersion7(), "rubro", "Rubro", FormCatalogFieldType.Text, null, false,
+            false, null, null, null, 1, true, FormCatalogFieldRole.Filter);
+        public FormPersonDataActiveRow Zone { get; }
+
+        public FilterScenario(int cold, int dry)
+        {
+            ZoneField = new(Guid.CreateVersion7(), "zona", "Zona", FormCatalogFieldType.Catalog, ZonesId, false, false, null, null, null, 0,
+                true, FormCatalogFieldRole.Filter);
+            Zone = new FormPersonDataActiveRow(Guid.CreateVersion7(), "Zona", FormPersonDataType.Catalog, ZonesId);
+            Harness.PersonData.Add(Zone);
+            var north = Guid.CreateVersion7();
+            var south = Guid.CreateVersion7();
+            Harness.AddManualCatalog(ProvidersId, "Proveedores",
+                [.. Enumerable.Range(0, cold + dry).Select(index => Provider(index, index < cold ? north : south, index < cold ? "Frío" : "Seco"))],
+                fields: [ZoneField, KindField]);
+        }
+
+        public FormDraftQuestion One(params FormRecipientFilter[] filters) =>
+            new(Guid.CreateVersion7(), FormQuestionType.Choice, "Proveedor", null, true, null, null, null, null, ProvidersId, null, [],
+                filters.Length == 0 ? null : filters);
+
+        public FormDraftQuestion Several(params FormRecipientFilter[] filters) =>
+            new(Guid.CreateVersion7(), FormQuestionType.MultiChoice, "Proveedores", null, true, null, null, 1, 3, ProvidersId, null, [],
+                filters.Length == 0 ? null : filters);
+
+        public Task<FormDraftPublicationCheck> CheckAsync(FormAudience audience, FormDraftQuestion question) =>
+            Harness.Policy.CheckDraftAsync(Guid.CreateVersion7(), "Visita", "VIS",
+                new FormDraft(FormDraft.CurrentFormat, audience, "Enviar", [question], []), 1, null, Ct);
+
+        private static FormCatalogStoredItemRow Provider(int position, Guid zone, string kind) =>
+            new(Guid.CreateVersion7(), $"P{position}", $"P{position}", $"Proveedor {position + 1}", null, null, position, true,
+                $$"""{"zona": "{{zone:D}}", "rubro": "{{kind}}"}""");
+    }
+
     private sealed class CreatorHarness
     {
-        public FakeCatalogReader CatalogReader { get; } = new();
+        public FormOfferBuilderTests.FakeCatalogReader CatalogReader { get; } = new();
         public List<StructuredFormIssue> ChannelIssues { get; } = [];
+
+        /// <summary>Los datos activos de las personas (E16).</summary>
+        public List<FormPersonDataActiveRow> PersonData { get; } = [];
+
+        /// <summary>
+        /// La cuenta por combinación de la base (B9, precisión 7); sin ella, las opciones que dejan los fijos, sin personas.
+        /// </summary>
+        public Func<FormOfferOptionCountQuery, FormOfferOptionCount>? Counts { get; set; }
+
+        public List<FormOfferOptionCountQuery> CountQueries { get; } = [];
 
         public FormPublicationPolicy Policy
         {
@@ -313,9 +477,26 @@ public sealed class FormPublicationChecksAndValidationTests
                 var values = new FormCatalogFieldValuePolicy(formatter);
                 var presentations = new FormCatalogPresentationBuilder(CatalogReader, values);
                 var filtersPolicy = new FormCatalogFiltersPolicy(new EmptyMembers(), new EmptyContacts(), new NoPermissions(), new NoCurrentUser());
-                return new FormPublicationPolicy(CatalogReader, filtersPolicy, presentations, values, new StubChannel(ChannelIssues),
-                    new NoPermissions(), new NoCurrentUser());
+                var personData = InterfaceStub.Of<IFormPersonDataReader>(new()
+                {
+                    [nameof(IFormPersonDataReader.ListActiveAsync)] = _ =>
+                        Task.FromResult<IReadOnlyList<FormPersonDataActiveRow>>([.. PersonData]),
+                    [nameof(IFormPersonDataReader.CountOfferOptionsAsync)] = args => CountAsync((FormOfferOptionCountQuery)args[0]!),
+                });
+                var recipientFilters = new FormPublicationFiltersPolicy(new FormOfferFilterResolver(CatalogReader, personData), personData);
+                return new FormPublicationPolicy(CatalogReader, filtersPolicy, presentations, values, recipientFilters,
+                    new StubChannel(ChannelIssues), new NoPermissions(), new NoCurrentUser());
             }
+        }
+
+        private async Task<FormOfferOptionCount> CountAsync(FormOfferOptionCountQuery query)
+        {
+            CountQueries.Add(query);
+            if (Counts is not null) return Counts(query);
+            var count = query.Match is null
+                ? (CatalogReader.Items.GetValueOrDefault(query.CatalogId) ?? []).Count(item => item.IsActive)
+                : (await CatalogReader.ListMatchingActiveItemBatchAsync(query.CatalogId, [], query.Match, int.MaxValue, Ct)).Count;
+            return new FormOfferOptionCount(count, null, new Dictionary<Guid, int>());
         }
 
         public void AddManualCatalog(Guid id, string name, int activeItems, bool isActive = true, FormCatalogField[]? fields = null)
@@ -336,41 +517,6 @@ public sealed class FormPublicationChecksAndValidationTests
                 FormCatalogField.ToJson(fields ?? []),
                 (presentation ?? FormCatalogPresentation.Default).ToJson());
         }
-    }
-
-    private sealed class FakeCatalogReader : IFormCatalogReader
-    {
-        public Dictionary<Guid, FormCatalogStoredRow> Catalogs { get; } = [];
-        public Dictionary<Guid, List<FormCatalogStoredItemRow>> Items { get; } = [];
-        public Dictionary<Guid, FormCatalogPresentationRow> Presentations { get; } = [];
-
-        public Task<FormCatalogStoredRow?> FindAsync(Guid catalogId, CancellationToken ct) =>
-            Task.FromResult(Catalogs.GetValueOrDefault(catalogId));
-
-        public Task<FormCatalogPresentationRow?> FindPresentationAsync(Guid catalogId, CancellationToken ct) =>
-            Task.FromResult(Presentations.GetValueOrDefault(catalogId));
-
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListMatchingActiveItemBatchAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys, string match, int take, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId,
-            IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct)
-        {
-            var list = Items.GetValueOrDefault(catalogId) ?? [];
-            return Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. list.Where(item => item.IsActive).Take(take)]);
-        }
-
-        public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable, CancellationToken ct) => throw new NotSupportedException();
-        public Task<FormCatalogFilterCountsResponse> CountFiltersAsync(CancellationToken ct) => throw new NotSupportedException();
-        public Task<FormCatalogFieldsRow?> FindFieldsAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogFieldSourceRow>> ListFieldSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task<PagedResult<FormCatalogItemRow>> ListItemsAsync(Guid catalogId, ListFormCatalogItemsRequest request, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionBatchAsync(Guid catalogId, int? afterPosition, int take, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByTextsAsync(Guid catalogId, IReadOnlyCollection<string> normalizedTexts, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByCodesAsync(Guid catalogId, IReadOnlyCollection<string> normalizedCodes, CancellationToken ct) => throw new NotSupportedException();
-        public Task<IReadOnlyList<FormCatalogItemCandidateRow>> ListItemCandidatesAsync(Guid catalogId, IReadOnlyCollection<string> searches, int perSearch, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class StubChannel(IReadOnlyList<StructuredFormIssue> issues) : IStructuredFormChannel

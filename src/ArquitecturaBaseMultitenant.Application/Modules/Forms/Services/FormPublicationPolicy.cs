@@ -13,23 +13,29 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-/// <summary>Resultado de comprobar un borrador antes de publicar (E14, §6.3, §6.4 y §6b.1).</summary>
+/// <summary>
+/// Resultado de comprobar un borrador antes de publicar (E14, §6.3, §6.4 y §6b.1): los problemas, que frenan, y los avisos de los filtros
+/// por destinatario (E16), que no.
+/// </summary>
 internal sealed record FormDraftPublicationCheck(
     string ContentHash,
     IReadOnlyList<FormPublicationIssueResponse> Issues,
     IReadOnlyList<FormPublicationChangeResponse> Changes,
-    Error? Failure);
+    Error? Failure,
+    IReadOnlyList<FormPublicationWarningResponse> Warnings);
 
 /// <summary>
 /// Decide sin escribir si un borrador se puede publicar: arma el <c>ContentHash</c> canónico, lo comprueba contra completitud, catálogos
-/// a mano (T22 y T23) y límites puros del canal estructurado, calcula los cambios frente a la versión activa y confirma que quien
-/// publicó conserva <c>forms.publish</c> antes de tocar el canal (E14, §6.3, §6.4 y B5).
+/// a mano (T22 y T23), sus filtros por destinatario con sus avisos (E16, B10) y límites puros del canal estructurado, calcula los
+/// cambios frente a la versión activa y confirma que quien publicó conserva <c>forms.publish</c> antes de tocar el canal (E14, §6.3,
+/// §6.4 y B5).
 /// </summary>
 internal sealed class FormPublicationPolicy(
     IFormCatalogReader catalogReader,
     FormCatalogFiltersPolicy filtersPolicy,
     FormCatalogPresentationBuilder presentations,
     FormCatalogFieldValuePolicy values,
+    FormPublicationFiltersPolicy recipientFilters,
     IStructuredFormChannel channel,
     IPermissionService permissions,
     ICurrentUser currentUser)
@@ -84,7 +90,8 @@ internal sealed class FormPublicationPolicy(
         ArgumentNullException.ThrowIfNull(draft);
 
         var contentHash = ComputeContentHash(name, draft);
-        var issues = new List<FormPublicationIssueResponse>();
+        var scope = new DraftCheckScope(draft.Audience);
+        var issues = scope.Issues;
         Error? failure = null;
 
         var completeness = FormVersion.CheckCompleteness(name, draft);
@@ -94,7 +101,7 @@ internal sealed class FormPublicationPolicy(
             AppendCompletenessIssues(name, draft, issues);
         }
 
-        var catalogError = await CheckCatalogQuestionsAsync(draft, issues, ct);
+        var catalogError = await CheckCatalogQuestionsAsync(draft, scope, ct);
         failure ??= catalogError;
 
         var structured = FormStructuredVersionBuilder.ToStructuredVersion(definitionId, Guid.Empty, Math.Max(1, nextVersionNumber), prefix, name, draft, contentHash);
@@ -113,15 +120,17 @@ internal sealed class FormPublicationPolicy(
             ? issues
             : [.. issues.Take(FormLimits.MaxPublicationIssues)];
         var changes = BuildChanges(draft, activeQuestions);
-        return new FormDraftPublicationCheck(contentHash, cappedIssues, changes, failure);
+        var warnings = scope.Warnings.Count <= FormRecipientFilterLimits.MaxPublicationWarnings
+            ? scope.Warnings
+            : [.. scope.Warnings.Take(FormRecipientFilterLimits.MaxPublicationWarnings)];
+        return new FormDraftPublicationCheck(contentHash, cappedIssues, changes, failure, warnings);
     }
 
     /// <summary>Quien pidió publicar sigue con <c>forms.publish</c>: si lo perdió antes de tocar el canal, la publicación no sale (§6.4).</summary>
     public async Task<bool> CanStillPublishAsync(CancellationToken ct) =>
         currentUser.UserId is { } actorId && await permissions.HasPermissionAsync(actorId, Permissions.Forms.Publish, ct);
 
-    private async Task<Error?> CheckCatalogQuestionsAsync(FormDraft draft, List<FormPublicationIssueResponse> issues,
-        CancellationToken ct)
+    private async Task<Error?> CheckCatalogQuestionsAsync(FormDraft draft, DraftCheckScope scope, CancellationToken ct)
     {
         Guid[] catalogIds = [.. draft.Questions.Select(question => question.CatalogId).OfType<Guid>().Distinct()];
         if (catalogIds.Length == 0) return null;
@@ -133,8 +142,6 @@ internal sealed class FormPublicationPolicy(
         }
 
         var states = await filtersPolicy.DecideStatesAsync([.. catalogsById.Values], ct);
-        var presentationCache = new Dictionary<Guid, FormCatalogPresentationRow?>();
-        DisplayFormatContext? culture = null;
         Error? firstError = null;
 
         for (var index = 0; index < draft.Questions.Count; index++)
@@ -144,43 +151,44 @@ internal sealed class FormPublicationPolicy(
 
             if (!catalogsById.TryGetValue(catalogId, out var catalog) || !catalog.IsActive || states[catalogId].Reason is not null)
             {
-                issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
+                scope.Issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
                     $"questions.{index}.catalogId", FormDraftErrors.CatalogUnavailableCode, null, null));
                 firstError ??= FormDraftErrors.CatalogUnavailable(index);
                 continue;
             }
 
-            if (catalog.Source != FormCatalogSource.Manual) continue;
+            if (catalog.Source != FormCatalogSource.Manual)
+            {
+                // Solo un catálogo a mano tiene campos «Filtro»: uno filtrado de otro no se podría mandar (E16, B10).
+                if (question.RecipientFilters is not { Count: > 0 }) continue;
+                scope.Issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
+                    $"questions.{index}.recipientFilters.0", FormDraftErrors.RecipientFilterInvalidCode, null, null));
+                firstError ??= FormDraftErrors.RecipientFilterInvalid(index, 0);
+                continue;
+            }
 
-            var (manualError, resolvedCulture) = await CheckManualCatalogQuestionAsync(index, question, catalog, culture,
-                presentationCache, issues, ct);
-            culture = resolvedCulture;
+            var manualError = await CheckManualCatalogQuestionAsync(index, question, catalog, scope, ct);
             firstError ??= manualError;
         }
 
         return firstError;
     }
 
-    private async Task<(Error? Error, DisplayFormatContext? Culture)> CheckManualCatalogQuestionAsync(
-        int index,
-        FormDraftQuestion question,
-        FormCatalogStoredRow catalog,
-        DisplayFormatContext? culture,
-        Dictionary<Guid, FormCatalogPresentationRow?> presentationCache,
-        List<FormPublicationIssueResponse> issues,
-        CancellationToken ct)
+    private async Task<Error?> CheckManualCatalogQuestionAsync(int index, FormDraftQuestion question, FormCatalogStoredRow catalog,
+        DraftCheckScope scope, CancellationToken ct)
     {
-        if (!presentationCache.TryGetValue(catalog.Id, out var storedPresentation))
+        var issues = scope.Issues;
+        if (!scope.Presentations.TryGetValue(catalog.Id, out var storedPresentation))
         {
             storedPresentation = await catalogReader.FindPresentationAsync(catalog.Id, ct);
-            presentationCache[catalog.Id] = storedPresentation;
+            scope.Presentations[catalog.Id] = storedPresentation;
         }
 
         if (storedPresentation is null)
         {
             issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
                 $"questions.{index}.catalogId", FormDraftErrors.CatalogUnavailableCode, null, null));
-            return (FormDraftErrors.CatalogUnavailable(index), culture);
+            return FormDraftErrors.CatalogUnavailable(index);
         }
 
         var fields = FormCatalogField.ListFromJson(storedPresentation.FieldsJson);
@@ -192,45 +200,56 @@ internal sealed class FormPublicationPolicy(
             var code = ownPresentation is not null
                 ? FormDraftErrors.QuestionInvalidCode
                 : FormDraftErrors.CatalogPresentationInvalidCode;
-            var error = ownPresentation is not null
-                ? FormDraftErrors.QuestionInvalid(index)
-                : FormDraftErrors.CatalogPresentationInvalid(index);
             issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
                 $"questions.{index}.presentation", code, null, null));
-            return (error, culture);
+            return ownPresentation is not null
+                ? FormDraftErrors.QuestionInvalid(index)
+                : FormDraftErrors.CatalogPresentationInvalid(index);
+        }
+
+        var filtered = await recipientFilters.CheckAsync(index, question, scope.Audience, catalog, storedPresentation, scope.Reads, ct);
+        scope.Warnings.AddRange(filtered.Warnings);
+        if (filtered.Issue is not null)
+        {
+            issues.Add(filtered.Issue);
+            return filtered.Error;
         }
 
         var maxOptions = question.Type == FormQuestionType.MultiChoice
             ? FormLimits.MaxMultiChoiceOptions
             : FormLimits.MaxCatalogChoiceOptions;
-        if (catalog.ActiveItems > maxOptions)
+        if (!filtered.IsFiltered && catalog.ActiveItems > maxOptions)
         {
             issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
                 $"questions.{index}.catalogId", FormDraftErrors.CatalogTooLargeCode, maxOptions, catalog.ActiveItems));
-            return (FormDraftErrors.CatalogTooLarge(index), culture);
+            return FormDraftErrors.CatalogTooLarge(index);
         }
 
+        // Con un filtro según quien lo recibe, el catálogo puede pasar el tope: la presentación se comprueba en sus primeras opciones.
         string[] fieldKeys = [.. layout.Fields.Values.Select(field => field.Key).Distinct(StringComparer.Ordinal)];
-        var batch = await catalogReader.ListActiveItemBatchAsync(catalog.Id, fieldKeys, afterPosition: null, take: maxOptions + 1, ct);
+        var take = filtered.ByRecipient ? maxOptions : maxOptions + 1;
+        var batch = filtered.Match is null
+            ? await catalogReader.ListActiveItemBatchAsync(catalog.Id, fieldKeys, afterPosition: null, take, ct)
+            : await catalogReader.ListMatchingActiveItemBatchAsync(catalog.Id, fieldKeys, filtered.Match, take, ct);
         if (batch.Count > maxOptions)
         {
-            issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
-                $"questions.{index}.catalogId", FormDraftErrors.CatalogTooLargeCode, maxOptions, Math.Max(catalog.ActiveItems, batch.Count)));
-            return (FormDraftErrors.CatalogTooLarge(index), culture);
+            issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null, $"questions.{index}.catalogId",
+                FormDraftErrors.CatalogTooLargeCode, maxOptions, filtered.IsFiltered ? batch.Count : Math.Max(catalog.ActiveItems, batch.Count)));
+            return FormDraftErrors.CatalogTooLarge(index);
         }
 
-        if (batch.Count == 0) return (null, culture);
+        if (batch.Count == 0) return null;
 
-        culture ??= await values.CultureAsync(ct);
-        var built = await presentations.BuildAsync(layout, batch, culture, ct);
+        scope.Culture ??= await values.CultureAsync(ct);
+        var built = await presentations.BuildAsync(layout, batch, scope.Culture, ct);
         if (built.Any(item => item.Issue is not null))
         {
             issues.Add(new FormPublicationIssueResponse(question.FieldId, null, null,
                 $"questions.{index}.presentation", FormDraftErrors.CatalogPresentationInvalidCode, null, null));
-            return (FormDraftErrors.CatalogPresentationInvalid(index), culture);
+            return FormDraftErrors.CatalogPresentationInvalid(index);
         }
 
-        return (null, culture);
+        return null;
     }
 
     private static void AppendCompletenessIssues(string name, FormDraft draft, List<FormPublicationIssueResponse> issues)
@@ -281,6 +300,17 @@ internal sealed class FormPublicationPolicy(
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter() },
     };
+
+    /// <summary>Lo que junta una comprobación: los problemas, los avisos y lo que se lee una vez por borrador.</summary>
+    private sealed class DraftCheckScope(FormAudience audience)
+    {
+        public FormAudience Audience { get; } = audience;
+        public List<FormPublicationIssueResponse> Issues { get; } = [];
+        public List<FormPublicationWarningResponse> Warnings { get; } = [];
+        public Dictionary<Guid, FormCatalogPresentationRow?> Presentations { get; } = [];
+        public FormOfferFilterReads Reads { get; } = new();
+        public DisplayFormatContext? Culture { get; set; }
+    }
 
     private static bool QuestionsEqual(FormDraftQuestion left, FormDraftQuestion right) =>
         string.Equals(

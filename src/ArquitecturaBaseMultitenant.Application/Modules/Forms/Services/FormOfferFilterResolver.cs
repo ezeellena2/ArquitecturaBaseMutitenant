@@ -25,6 +25,17 @@ internal sealed record FormOfferFilterOutcome(string? Match, string? ProblemCode
     public override string ToString() => nameof(FormOfferFilterOutcome);
 }
 
+/// <summary>
+/// Los filtros de una pregunta al publicar (E16, B10): la posición del primero que dejó de funcionar (<see cref="BrokenIndex"/>) o, si
+/// todos funcionan, el <see cref="Match"/> de los fijos y, por cada filtro según quien lo recibe, su campo para la cuenta de las
+/// opciones (precisión 7) con su dato.
+/// </summary>
+internal sealed record FormOfferFilterCheck(int? BrokenIndex, string? Match,
+    IReadOnlyList<(FormOfferRecipientField Field, FormPersonDataActiveRow Data)> Recipients)
+{
+    public override string ToString() => nameof(FormOfferFilterCheck);
+}
+
 /// <summary>Lo que se lee una vez por armado de ofertas: los campos «Filtro» de cada catálogo, los datos activos y lo de quien lo recibe.</summary>
 internal sealed class FormOfferFilterReads
 {
@@ -66,32 +77,16 @@ internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IForm
         if (question.Filters is not { Count: > 0 } filters) return FormOfferFilterOutcome.Unfiltered;
         if (presentation is null) return FormOfferFilterOutcome.Unavailable;
 
-        var fields = FilterFields(catalogId, presentation, reads);
-        var match = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        var byRecipient = new List<(FormCatalogField Field, FormPersonDataActiveRow Data)>();
-        foreach (var filter in filters)
-        {
-            if (filter.RecipientAttributeId is not null && recipient is null) continue;
-            if (!fields.TryGetValue(filter.FieldId, out var field)) return FormOfferFilterOutcome.Unavailable;
-            if (filter.RecipientAttributeId is { } dataId)
-            {
-                reads.Data ??= await personData.ListActiveAsync(ct);
-                if (filter.Value is not null || RecipientData(field, dataId, reads.Data) is not { } data) return FormOfferFilterOutcome.Unavailable;
-                byRecipient.Add((field, data));
-            }
-            else if (FixedValue(field, filter.Value) is not { } value || !match.TryAdd(field.Key, value))
-            {
-                return FormOfferFilterOutcome.Unavailable;
-            }
-        }
-
-        if (byRecipient.Count > 0)
+        var walked = await WalkAsync(filters, FilterFields(catalogId, presentation, reads), withRecipient: recipient is not null, reads, ct);
+        if (walked.BrokenIndex is not null) return FormOfferFilterOutcome.Unavailable;
+        var match = walked.Match;
+        if (walked.ByRecipient.Count > 0)
         {
             if (recipient!.Kind != StructuredRecipientKind.Member) return FormOfferFilterOutcome.NotForCustomers;
             reads.RecipientValues ??= recipient.UserId is { } userId
                 ? await personData.FindRecipientValuesAsync(userId, ct)
                 : new Dictionary<Guid, string>();
-            foreach (var (field, data) in byRecipient)
+            foreach (var (field, data) in walked.ByRecipient)
             {
                 if (await RecipientOptionAsync(data, reads, ct) is not { } optionId) return FormOfferFilterOutcome.Missing(data.Name);
                 match[field.Key] = JsonSerializer.SerializeToElement(optionId.ToString("D"));
@@ -100,6 +95,54 @@ internal sealed class FormOfferFilterResolver(IFormCatalogReader catalogs, IForm
 
         return match.Count == 0 ? FormOfferFilterOutcome.Unfiltered : new FormOfferFilterOutcome(JsonSerializer.Serialize(match), null, null);
     }
+
+    /// <summary>
+    /// Al publicar (B10): todos los filtros de la pregunta sobre los campos guardados de su catálogo a mano, también los según quien lo
+    /// recibe, con los mismos criterios que al mandar. Dice cuál es el primero que dejó de funcionar o, si funcionan, el <c>Match</c>
+    /// de los fijos y los campos según quien lo recibe para contar las opciones.
+    /// </summary>
+    public async Task<FormOfferFilterCheck> CheckForPublicationAsync(IReadOnlyList<StructuredOptionFilter> filters, Guid catalogId,
+        FormCatalogPresentationRow presentation, FormOfferFilterReads reads, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(filters);
+        ArgumentNullException.ThrowIfNull(presentation);
+        ArgumentNullException.ThrowIfNull(reads);
+        var walked = await WalkAsync(filters, FilterFields(catalogId, presentation, reads), withRecipient: true, reads, ct);
+        if (walked.BrokenIndex is { } broken) return new FormOfferFilterCheck(broken, null, []);
+        return new FormOfferFilterCheck(null, walked.Match.Count == 0 ? null : JsonSerializer.Serialize(walked.Match),
+            [.. walked.ByRecipient.Select(item => (new FormOfferRecipientField(item.Field.Key, item.Data.Id, item.Data.CatalogId!.Value), item.Data))]);
+    }
+
+    /// <summary>
+    /// Recorre los filtros en su orden: los fijos van al <c>Match</c> y los según quien lo recibe (solo con
+    /// <paramref name="withRecipient"/>) quedan con su campo y su dato. Se corta en el primero que dejó de funcionar.
+    /// </summary>
+    private async Task<WalkedFilters> WalkAsync(IReadOnlyList<StructuredOptionFilter> filters,
+        IReadOnlyDictionary<Guid, FormCatalogField> fields, bool withRecipient, FormOfferFilterReads reads, CancellationToken ct)
+    {
+        var walked = new WalkedFilters(null, new Dictionary<string, JsonElement>(StringComparer.Ordinal), []);
+        for (var index = 0; index < filters.Count; index++)
+        {
+            var filter = filters[index];
+            if (filter.RecipientAttributeId is not null && !withRecipient) continue;
+            if (!fields.TryGetValue(filter.FieldId, out var field)) return walked with { BrokenIndex = index };
+            if (filter.RecipientAttributeId is { } dataId)
+            {
+                reads.Data ??= await personData.ListActiveAsync(ct);
+                if (filter.Value is not null || RecipientData(field, dataId, reads.Data) is not { } data) return walked with { BrokenIndex = index };
+                walked.ByRecipient.Add((field, data));
+            }
+            else if (FixedValue(field, filter.Value) is not { } value || !walked.Match.TryAdd(field.Key, value))
+            {
+                return walked with { BrokenIndex = index };
+            }
+        }
+
+        return walked;
+    }
+
+    private sealed record WalkedFilters(int? BrokenIndex, Dictionary<string, JsonElement> Match,
+        List<(FormCatalogField Field, FormPersonDataActiveRow Data)> ByRecipient);
 
     /// <summary>Los campos activos con papel «Filtro» del catálogo, por su identidad, leídos una vez por armado.</summary>
     private static IReadOnlyDictionary<Guid, FormCatalogField> FilterFields(Guid catalogId, FormCatalogPresentationRow presentation,

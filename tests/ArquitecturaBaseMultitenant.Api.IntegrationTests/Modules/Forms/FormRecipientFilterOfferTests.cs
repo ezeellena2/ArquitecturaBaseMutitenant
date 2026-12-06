@@ -30,7 +30,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// manda y se dice cuál le falta; un filtro que dejó de funcionar frena; a un cliente, los fijos sí y los según quien lo recibe no;
 /// la vista oficial, solo con los fijos (176); y con 10.000 opciones, con índice y sin traer la lista entera
 /// (<c>EXPLAIN (ANALYZE, FORMAT JSON)</c>). «Como si lo recibiera» y el máximo por persona (B9) por sus rutas: los tres estados, la
-/// cuenta en SQL entre quienes pueden responder, sin escribir ni esperar los bloqueos de otro, y la organización de cada uno.
+/// cuenta en SQL entre quienes pueden responder, sin escribir ni esperar los bloqueos de otro, y la organización de cada uno. Y los
+/// avisos y problemas de publicar (B10), con la misma cuenta.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
@@ -276,6 +277,89 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
         Assert.Equal("Validation.Failed", invalid.RootElement.GetProperty("code").GetString());
         Assert.Equal("Revisá qué va en el título y en la descripción.",
             invalid.RootElement.GetProperty("errors").GetProperty("presentation")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Publishing_counts_in_sql_the_maximum_and_who_lacks_the_data_and_only_warns_while_too_many_fixed_options_block()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Avisos al publicar");
+        using var client = owner;
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var zoneIds = await OptionIdsAsync(tenantId, zones.Id);
+        // 22 proveedores del norte y 2 del sur, todos «Frío».
+        var providers = await FormsTestData.CreateManualAsync(factory, tenantId, "Proveedores", [ZoneField(zones.Id), KindField()],
+            [.. Enumerable.Range(1, 24).Select(index => ($"P{index:00}", $"Proveedor {index:00}"))]);
+        await RuntimeExecuteAsync(tenantId, """
+            UPDATE tenant."FormCatalogItems"
+            SET "FieldValuesJson" = jsonb_build_object('zona', CASE WHEN "Code" <= 'P22' THEN @north ELSE @south END, 'rubro', 'Frío')
+            WHERE "CatalogId" = @catalog
+            """, ("north", zoneIds["N"].ToString("D")), ("south", zoneIds["S"].ToString("D")), ("catalog", providers.Id));
+        var zone = await ZoneDataAsync(tenantId, ownerId, zones.Id);
+        await PersonAsync(tenantId, "Nora Norte", zone.Id, zoneIds["N"], Permissions.Forms.RecordsCreate);
+        await PersonAsync(tenantId, "Sara Sur", zone.Id, zoneIds["S"], Permissions.Forms.RecordsCreate);
+        await PersonAsync(tenantId, "Mara Sin Zona", zone.Id, null, Permissions.Forms.RecordsCreate);
+        var byZone = Recipient(providers.Fields[0].Id, zone.Id);
+
+        // Para los dos y según quien lo recibe: se publica con sus avisos. En «elegir varias», el norte pasa las 20; con «Congelado»
+        // nadie ve ninguna opción (157); sin la zona, Mara y la dueña, que también puede responder; y a un cliente no se le manda.
+        var (warnedId, warnedFields) = await CreateFormAsync(client, "Avisos", "Both",
+            new { type = "MultiChoice", label = "Proveedores", required = true, minSelections = 1, maxSelections = 3, catalogId = providers.Id,
+                recipientFilters = new[] { byZone } },
+            new { type = "Choice", label = "Congelados", required = true, catalogId = providers.Id,
+                recipientFilters = new[] { byZone, Fixed(providers.Fields[1].Id, "Congelado") } });
+        using (var warned = await CheckPublicationAsync(client, warnedId))
+        {
+            var root = warned.RootElement;
+            Assert.Equal(0, root.GetProperty("issues").GetArrayLength());
+            (Guid FieldId, string? Code)[] codes = [.. root.GetProperty("warnings").EnumerateArray()
+                .Select(warning => (warning.GetProperty("fieldId").GetGuid(), warning.GetProperty("code").GetString()))];
+            Assert.Equal(
+            [
+                (warnedFields[0], "MaxOptionsPerRecipient"), (warnedFields[0], "PeopleWithoutData"), (warnedFields[0], "NotForCustomers"),
+                (warnedFields[1], "NoOptionsForRecipients"), (warnedFields[1], "PeopleWithoutData"), (warnedFields[1], "NotForCustomers"),
+            ], codes);
+            var maximum = root.GetProperty("warnings")[0];
+            Assert.Equal((22, "Norte", FormLimits.MaxMultiChoiceOptions),
+                (maximum.GetProperty("max").GetInt32(), maximum.GetProperty("maxLabel").GetString(), maximum.GetProperty("limit").GetInt32()));
+            var people = root.GetProperty("warnings")[1];
+            Assert.Equal((2, "Zona"), (people.GetProperty("people").GetInt32(), people.GetProperty("dataName").GetString()));
+        }
+
+        // Solo un filtro fijo que deja 24 en «elegir varias»: frena, con las que deja y el tope (lección 2).
+        var (blockedId, _) = await CreateFormAsync(client, "Frena", "Employees",
+            new { type = "MultiChoice", label = "Proveedores", required = true, minSelections = 1, maxSelections = 3, catalogId = providers.Id,
+                recipientFilters = new[] { Fixed(providers.Fields[1].Id, "Frío") } });
+        using var blocked = await CheckPublicationAsync(client, blockedId);
+        Assert.False(blocked.RootElement.GetProperty("canPublish").GetBoolean());
+        var issue = Assert.Single(blocked.RootElement.GetProperty("issues").EnumerateArray());
+        Assert.Equal((FormDraftErrors.CatalogTooLargeCode, FormLimits.MaxMultiChoiceOptions, 24, "questions.0.catalogId"),
+            (issue.GetProperty("code").GetString(), issue.GetProperty("limit").GetInt32(), issue.GetProperty("length").GetInt32(),
+                issue.GetProperty("path").GetString()));
+        Assert.Equal(0, blocked.RootElement.GetProperty("warnings").GetArrayLength());
+    }
+
+    private static async Task<(Guid FormId, Guid[] FieldIds)> CreateFormAsync(HttpClient client, string name, string audience,
+        params object[] questions)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Forms)
+        {
+            Content = JsonContent.Create(new { name, audience, submitLabel = "Enviar", questions }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var response = await client.SendAsync(request, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, text);
+        using var created = JsonDocument.Parse(text);
+        return (created.RootElement.GetProperty("id").GetGuid(),
+            [.. created.RootElement.GetProperty("questions").EnumerateArray().Select(question => question.GetProperty("fieldId").GetGuid())]);
+    }
+
+    private static async Task<JsonDocument> CheckPublicationAsync(HttpClient client, Guid formId)
+    {
+        using var response = await client.PostAsync($"{FormsTestData.Forms}/{formId:D}/publication-checks", content: null, Ct);
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, text);
+        return JsonDocument.Parse(text);
     }
 
     private static StructuredFormQuestion Question(FormCatalogResponse catalog, params StructuredOptionFilter[] filters) =>

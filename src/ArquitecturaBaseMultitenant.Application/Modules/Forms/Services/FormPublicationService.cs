@@ -71,7 +71,7 @@ internal sealed partial class FormPublicationService(
                 hasAccountWithoutFlow,
                 draftCheck.Issues,
                 draftCheck.Changes,
-                []);
+                draftCheck.Warnings);
         });
 
     public Task<Result<FormPublicationAcceptedResponse>> CreateAsync(CreateFormPublicationRequest request, CancellationToken cancellationToken)
