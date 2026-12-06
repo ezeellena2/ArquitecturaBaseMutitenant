@@ -1,0 +1,23 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence;
+
+/// <summary>
+/// El reporte de cada mensaje (ADR 0074, pilar 2): una sola consulta para el historial y para el mensaje del SSE, como la de las
+/// propuestas. Lo demás (columnas, filas, si sigue disponible) lo calcula el GET del reporte. Plataforma no tiene reportes.
+/// </summary>
+internal static class AssistantMessageReportQuery
+{
+    internal static async Task<IReadOnlyDictionary<Guid, AssistantMessageReportResponse>> ListAsync(ApplicationDbContext db, Guid tenantId,
+        Guid conversationId, Guid[] messageIds, CancellationToken ct)
+    {
+        if (messageIds.Length == 0) return new Dictionary<Guid, AssistantMessageReportResponse>();
+        var rows = await db.Set<AssistantReport>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && row.ConversationId == conversationId && messageIds.Contains(row.MessageId))
+            .Select(row => new { row.MessageId, row.Id, row.Dataset, row.DatasetVersion }).ToArrayAsync(ct);
+        return rows.ToDictionary(row => row.MessageId, row => new AssistantMessageReportResponse(row.Id, row.Dataset, row.DatasetVersion));
+    }
+}

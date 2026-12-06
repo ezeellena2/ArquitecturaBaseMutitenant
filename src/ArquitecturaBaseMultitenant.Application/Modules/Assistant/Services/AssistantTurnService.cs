@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnService(AssistantTurnWriter writer, AssistantTurnBuilder builder, AssistantTurnToolBuilder tools,
     IAssistantAttachmentContentReader attachments, ICurrentUser user, AssistantRequestTimeBuilder requestTime,
-    ICapabilityReadOnlyScope readOnly, AssistantProposalWriter proposals, IUnitOfWork unitOfWork, TimeProvider clock,
+    ICapabilityReadOnlyScope readOnly, AssistantToolResultWriter results, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<AssistantTurnService> logger) : IAssistantTurnService
 {
     public Task<Result<AssistantTurnExecution>> ClaimAsync(Guid id, Guid lease, CancellationToken ct) =>
@@ -58,7 +58,19 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
                 messages.Add(new(Microsoft.Extensions.AI.ChatRole.Tool,
                     [new Microsoft.Extensions.AI.FunctionResultContent(AssistantActionTools.PreloadCallId, preloaded.Data)]));
             }
-            return result.Value with { Tools = await tools.BuildAsync(preloaded is not null, ct), Messages = messages, ContextMessages = null };
+            // ADR 0074, pilar 2: los datasets que quien pregunta puede usar, también como dato y al final; sin ninguno, va sin report.
+            var datasets = await readOnly.RunAsync<AssistantTurnToolBuilder, AssistantToolExecution?>((inner, c) => inner.PreloadReportsAsync(c), ct);
+            if (datasets is not null)
+            {
+                messages.Add(new(Microsoft.Extensions.AI.ChatRole.Assistant,
+                    [new Microsoft.Extensions.AI.FunctionCallContent(AssistantReportBuilder.PreloadCallId, AssistantReportBuilder.PreloadKey)]));
+                messages.Add(new(Microsoft.Extensions.AI.ChatRole.Tool,
+                    [new Microsoft.Extensions.AI.FunctionResultContent(AssistantReportBuilder.PreloadCallId, datasets.Data)]));
+            }
+            return result.Value with
+            {
+                Tools = await tools.BuildAsync(preloaded is not null, datasets is not null, ct), Messages = messages, ContextMessages = null,
+            };
         });
     public Task<Result> BeginCallAsync(Guid id, Guid lease, int sequence, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnBeginCall", () => unitOfWork.ExecuteInTransactionAsync(c => writer.BeginCallAsync(id, lease, sequence, c), CommitPolicy.OnSuccess, ct));
@@ -80,18 +92,19 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             if (!allowed.Value) return Domain.Assistant.AssistantErrors.TurnInProgress;
             // 0068 §6 y §8: las herramientas de acciones leen lo que selló el turno; una propuesta por turno, la guardada.
             var actions = AssistantActionTools.Handles(key) ? await builder.ActionsAsync(id, ct) : null;
+            var reported = key == AssistantReportBuilder.ToolKey && await builder.ReportedAsync(id, ct);
             // ADR 0068 §5: la herramienta corre en su alcance READ ONLY y descartado; lo que deje en memoria nunca llega a la
             // transacción que después ata los sujetos.
             var result = await readOnly.RunAsync<AssistantTurnToolBuilder, Result<AssistantToolExecution>>(
-                (inner, c) => inner.ExecuteAsync(key, arguments, actions, c), ct);
+                (inner, c) => inner.ExecuteAsync(key, arguments, actions, reported, c), ct);
             if (result.IsFailure) return result;
             allowed = await builder.CheckAsync(id, lease, ct);
             if (allowed.IsFailure) return allowed.Error;
             if (!allowed.Value) return Domain.Assistant.AssistantErrors.TurnInProgress;
-            // 0068 §8: la propuesta aceptada se guarda con el mensaje, en la misma transacción que ata sus sujetos.
-            var accepted = result.Value.Action is { Outcome: AssistantActionToolData.Accepted } action ? action : null;
+            // 0068 §8 y ADR 0074 (pilar 2): la propuesta o el reporte aceptado se guarda con el mensaje, en la misma transacción
+            // que ata sus sujetos.
             var bound = await unitOfWork.ExecuteInTransactionAsync(c => writer.BindSubjectsAsync(id, lease, result.Value.SubjectUserIds,
-                result.Value.SubjectLabels, accepted is null ? null : (turn, inner) => proposals.SaveAsync(turn, accepted, inner), c), CommitPolicy.OnSuccess, ct);
+                result.Value.SubjectLabels, results.SaveOf(result.Value), c), CommitPolicy.OnSuccess, ct);
             return bound.IsFailure ? bound.Error : result;
         });
     public Task<Result> CompleteAsync(Guid id, Guid lease, string status, string? code, CancellationToken ct) =>

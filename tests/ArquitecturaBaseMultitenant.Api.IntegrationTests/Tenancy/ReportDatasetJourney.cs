@@ -30,9 +30,9 @@ internal static class ReportDatasetJourney
             .Single(item => item.Id == id);
         Assert.Equal(permissions, dataset.Permissions);
         Assert.Equal(module, dataset.Module);
-        Assert.NotEqual(dataset.Id, ReportTexts.Name(dataset));
+        Assert.NotEqual(dataset.Id, ReportTexts.Name(dataset, System.Globalization.CultureInfo.CurrentUICulture));
         foreach (var key in dataset.Dimensions.Select(item => item.Key).Concat(dataset.Metrics.Select(item => item.Key)))
-            Assert.NotEqual(key, ReportTexts.Column(dataset, key));
+            Assert.NotEqual(key, ReportTexts.Column(dataset, key, System.Globalization.CultureInfo.CurrentUICulture));
     }
 
     internal static ReportQuery Query(string dataset, IReadOnlyList<ReportFilter> filters, IReadOnlyList<string> groupBy,

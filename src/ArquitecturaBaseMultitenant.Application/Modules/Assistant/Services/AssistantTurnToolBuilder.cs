@@ -11,14 +11,25 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, AssistantActionTools actions, AssistantConversationPolicy policy,
-    IExecutionActorContext actors)
+    IExecutionActorContext actors, AssistantReportBuilder reports)
 {
-    /// <summary>Las herramientas del turno; con acciones selladas que se siguen ofreciendo, también las tres de las acciones (0068 §7).</summary>
-    internal async Task<IReadOnlyList<AITool>> BuildAsync(bool offersActions, CancellationToken ct)
+    /// <summary>
+    /// Las herramientas del turno; con acciones selladas que se siguen ofreciendo, también las tres de las acciones (0068 §7), y con
+    /// datasets que quien pregunta puede usar, <c>report</c> (ADR 0074, pilar 2).
+    /// </summary>
+    internal async Task<IReadOnlyList<AITool>> BuildAsync(bool offersActions, bool offersReports, CancellationToken ct)
     {
         var tools = (await catalog.ListAsync(ct)).Select(tool => Declare(tool.Key, tool.DescriptionKey, tool.Schema)).ToList();
         if (offersActions) tools.AddRange(AssistantActionTools.Keys.Select(key => Declare(key, "Tool." + key, AssistantActionTools.Schema(key))));
+        if (offersReports) tools.Add(Declare(AssistantReportBuilder.ToolKey, "Tool." + AssistantReportBuilder.ToolKey, AssistantReportBuilder.Schema));
         return tools;
+    }
+    /// <summary>La lista precargada de los datasets que quien pregunta puede usar, como dato; null si no puede usar ninguno.</summary>
+    internal async Task<AssistantToolExecution?> PreloadReportsAsync(CancellationToken ct)
+    {
+        var allowed = await policy.AuthorizeAsync(ct);
+        if (allowed.IsFailure) return null;
+        return await reports.ListAsync(Culture(), ct) is { } list ? new AssistantToolExecution(Serialize(list), []) : null;
     }
     /// <summary>La lista precargada del turno, como dato; null si de lo sellado ya no se ofrece nada.</summary>
     internal async Task<AssistantToolExecution?> PreloadActionsAsync(AssistantActionTurn turn, CancellationToken ct)
@@ -28,12 +39,23 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         var list = await actions.ListAsync(turn, Culture(), ct);
         return list.Actions is { Count: 0 } ? null : new AssistantToolExecution(Serialize(list), []);
     }
-    internal string Label(string key) => AssistantActionTools.Handles(key) ? "Tool." + key
+    internal string Label(string key) => AssistantActionTools.Handles(key) || key == AssistantReportBuilder.ToolKey ? "Tool." + key
         : catalog.Find(key)?.DescriptionKey ?? throw new InvalidOperationException("The tool is not in the server catalog.");
-    internal async Task<Result<AssistantToolExecution>> ExecuteAsync(string key, JsonElement arguments, AssistantActionTurn? turn, CancellationToken ct)
+    /// <summary>Ejecuta una herramienta del turno; <paramref name="reported"/> dice si el mensaje ya tiene su reporte (uno por turno).</summary>
+    internal async Task<Result<AssistantToolExecution>> ExecuteAsync(string key, JsonElement arguments, AssistantActionTurn? turn, bool reported,
+        CancellationToken ct)
     {
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
+        if (key == AssistantReportBuilder.ToolKey)
+        {
+            // ADR 0074, pilar 2: lo rechazado vuelve al modelo como dato; pasar el tiempo de la consulta corta el turno.
+            var report = await reports.RunToolAsync(arguments, reported, Culture(), ct);
+            if (report.IsFailure) return report.Error;
+            allowed = await policy.AuthorizeAsync(ct);
+            if (allowed.IsFailure) return allowed.Error;
+            return Execution(report.Value);
+        }
         if (AssistantActionTools.Handles(key))
         {
             if (turn is null) return AssistantErrors.QuickQueryNotAvailable;
@@ -81,6 +103,8 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         // 0068 §7 y §8: al proveedor van tipos de acción, campos y nombres de definiciones, nunca registros ni personas. Las
         // personas que nombra una propuesta aceptada (el destino y los Record de una persona) quedan como sujetos de su mensaje.
         AssistantActionToolData action => action.Resolution?.SubjectUserIds.Distinct().ToArray() ?? [],
+        // ADR 0074, pilar 2: las personas que proyecta la dimensión sujeto quedan como sujetos del mensaje y del reporte.
+        AssistantReportToolData report => report.Draft?.SubjectUserIds.Distinct().ToArray() ?? [],
         _ => null,
     };
 
@@ -88,6 +112,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
         ? new AssistantToolExecution(Serialize(data), subjects)
         {
             Action = data as AssistantActionToolData,
+            Report = (data as AssistantReportToolData)?.Draft,
             SubjectLabels = LabelsOf(data),
         }
         : AssistantErrors.QuickQueryNotAvailable;

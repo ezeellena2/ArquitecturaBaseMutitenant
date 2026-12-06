@@ -260,12 +260,12 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
         await RunAsync(actor, async (services, ct) => (await Catalog(services).ListAsync(Model, ct)).Select(item => item.Key).ToArray());
 
     private Task<Result<AssistantToolExecution>> ListAsync(ExecutionActor actor) => RunAsync(actor, (services, ct) =>
-        Builder(services).ExecuteAsync(AssistantActionTools.ListKey, JsonSerializer.SerializeToElement(new { }), Turn(services, false), ct));
+        Builder(services).ExecuteAsync(AssistantActionTools.ListKey, JsonSerializer.SerializeToElement(new { }), Turn(services, false), false, ct));
 
     private async Task<AssistantActionToolData> ProposeAsync(ExecutionActor actor, JsonElement arguments, bool proposed = false)
     {
         var executed = await RunAsync(actor, (services, ct) =>
-            Builder(services).ExecuteAsync(AssistantActionTools.ProposeKey, arguments, Turn(services, proposed), ct));
+            Builder(services).ExecuteAsync(AssistantActionTools.ProposeKey, arguments, Turn(services, proposed), false, ct));
         Assert.True(executed.IsSuccess, executed.IsFailure ? executed.Error.Code : null);
         return Assert.IsType<AssistantActionToolData>(executed.Value.Action);
     }

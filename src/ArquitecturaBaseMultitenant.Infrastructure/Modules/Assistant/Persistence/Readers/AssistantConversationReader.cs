@@ -104,10 +104,12 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         // ADR 0068 §8: la propuesta del turno, con su estado guardado; el GET de la propuesta calcula lo demás.
         var proposalOf = access == Access.Platform ? new Dictionary<Guid, AssistantMessageProposalResponse>()
             : await AssistantMessageProposalQuery.ListAsync(context, tenantId, conversationId, ids, ct);
+        var reportOf = access == Access.Platform ? new Dictionary<Guid, AssistantMessageReportResponse>()
+            : await AssistantMessageReportQuery.ListAsync(context, tenantId, conversationId, ids, ct);
         return new CursorResult<AssistantMessageResponse>([.. page.Items.Select(value => new AssistantMessageResponse(value.Id,
             Enum.Parse<AssistantMessageRole>(value.Role), value.Text ?? "", Enum.Parse<AssistantMessageStatus>(value.Status.ToString()), value.CreatedAtUtc, value.Version,
             attachments.GetValueOrDefault(value.Id) ?? [], value.LinksJson is null ? [] : JsonSerializer.Deserialize<AssistantLinkResponse[]>(value.LinksJson)!,
-            value.PositiveFeedback == null ? null : value.PositiveFeedback.Value ? AssistantRating.Up : AssistantRating.Down, proposalOf.GetValueOrDefault(value.Id)))],
+            value.PositiveFeedback == null ? null : value.PositiveFeedback.Value ? AssistantRating.Up : AssistantRating.Down, proposalOf.GetValueOrDefault(value.Id), reportOf.GetValueOrDefault(value.Id)))],
             page.NextCursor, page.HasMore);
     }
 

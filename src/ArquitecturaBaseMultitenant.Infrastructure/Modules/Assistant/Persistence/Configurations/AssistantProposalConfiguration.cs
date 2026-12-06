@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
-using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,11 +13,7 @@ internal sealed class AssistantProposalConfiguration : IEntityTypeConfiguration<
 {
     public void Configure(EntityTypeBuilder<AssistantProposal> builder)
     {
-        builder.ToTable("AssistantProposals", Schemas.Tenant);
-        builder.HasKey(value => new { value.TenantId, value.Id });
-        builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<AssistantMessage>().WithMany().HasForeignKey(value => new { value.TenantId, value.ConversationId, value.MessageId })
-            .HasPrincipalKey(value => new { value.TenantId, value.ConversationId, value.Id }).OnDelete(DeleteBehavior.Cascade);
+        AssistantConversationMapping.ConfigureMessageItem(builder, "AssistantProposals");
         builder.Property(value => value.Kind).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.ActionId).HasMaxLength(AssistantProposal.ActionIdLength).IsRequired();
         builder.Property(value => value.Values).HasColumnType("jsonb").IsRequired();
@@ -29,6 +24,5 @@ internal sealed class AssistantProposalConfiguration : IEntityTypeConfiguration<
         builder.Ignore(value => value.ActionKey);
         // Reemplazar dentro de su clase: la propuesta nueva de una conversación.
         builder.HasIndex(value => new { value.TenantId, value.ConversationId, value.Kind }).HasFilter("\"State\" = 'New'");
-        builder.HasIndex(value => new { value.TenantId, value.ConversationId, value.MessageId }).IsUnique();
     }
 }

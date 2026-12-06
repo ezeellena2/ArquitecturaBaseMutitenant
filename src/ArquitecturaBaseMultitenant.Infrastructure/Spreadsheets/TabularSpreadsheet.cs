@@ -124,6 +124,32 @@ internal static class TabularSpreadsheet
     }
 
     /// <summary>
+    /// Escribe un <c>.csv</c> en UTF-8 con BOM, separado por <paramref name="separator"/> y con CRLF, para que Excel lo abra en
+    /// cualquier cultura. Cada campo con el separador, comillas o un salto de línea va entre comillas; uno que empezaría una fórmula
+    /// (<see cref="SpreadsheetCellText.NeedsQuotePrefix"/>) lleva un apóstrofo adelante, así queda como texto.
+    /// </summary>
+    internal static byte[] WriteCsv(IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string>> rows, char separator = ';')
+    {
+        ArgumentNullException.ThrowIfNull(headers);
+        ArgumentNullException.ThrowIfNull(rows);
+        var text = new StringBuilder();
+        void Line(IReadOnlyList<string> fields)
+        {
+            for (var index = 0; index < fields.Count; index++)
+            {
+                if (index > 0) text.Append(separator);
+                var field = SpreadsheetCellText.NeedsQuotePrefix(fields[index]) ? "'" + fields[index] : fields[index];
+                if (field.IndexOfAny([separator, '"', '\r', '\n']) >= 0) text.Append('"').Append(field.Replace("\"", "\"\"", StringComparison.Ordinal)).Append('"');
+                else text.Append(field);
+            }
+            text.Append("\r\n");
+        }
+        Line(headers);
+        foreach (var row in rows) Line(row);
+        return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(text.ToString())];
+    }
+
+    /// <summary>
     /// Escribe un libro <c>.xlsx</c> simple de solo texto (como una plantilla descargable), con protección contra inyección de
     /// fórmulas en encabezados y celdas.
     /// </summary>

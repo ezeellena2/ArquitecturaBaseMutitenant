@@ -44,4 +44,5 @@
   <data name="Tool.assistant_actions" xml:space="preserve"><value>Consultar las acciones</value></data>
   <data name="Tool.read_action" xml:space="preserve"><value>Leer una acción</value></data>
   <data name="Tool.propose_action" xml:space="preserve"><value>Preparar una acción</value></data>
+  <data name="Tool.report" xml:space="preserve"><value>Armar un reporte</value></data>
 </root>

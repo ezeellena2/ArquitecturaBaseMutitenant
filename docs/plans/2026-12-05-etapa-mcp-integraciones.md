@@ -247,7 +247,7 @@ No hay acciones nuevas. Crear, rotar o dar de baja una credencial muestra un sec
 
 ## Cambios al contrato
 
-_(vacía; la usan los chats si algo cambia)_
+- **B5 (2026-12-06):** `ReportTexts.Name(definition, culture)` y `ReportTexts.Column(definition, key, culture)` piden la cultura (ya no hay versión sin ella: el turno corre fuera del pedido). `ReportDatasetDefinition.ToCapability()` da la `ReadCapability` con que `CapabilityInvoker` autoriza un dataset (sin parámetros) y `ReportQueryPolicy.All` lista los registrados: el MCP los usa igual. La herramienta del Asistente es `report` `{dataset: "members@1", query: {filters, groupBy, metrics, sort}}`, con la lista precargada `report_datasets` `{datasets: [{dataset, name, dimensions, metrics}]}`; un segundo reporte del turno es `Assistant.Report.OnePerTurn`. El reporte guardado es `tenant."AssistantReports"` (`Dataset`, `DatasetVersion`, `Query` jsonb, `SubjectUserIds`).
 
 ## Para decidir
 

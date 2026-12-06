@@ -105,3 +105,58 @@ public sealed record AssistantActionToolField(string Name, string Label,
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<AssistantActionToolField>? ItemFields { get; init; }
 }
 public sealed record AssistantActionToolError(string Path, string Code);
+
+/// <summary>
+/// Lo que devuelven <c>report_datasets</c> (la lista precargada) y <c>report</c> (ADR 0074, pilar 2): los datasets que quien
+/// pregunta puede usar, o el resultado agregado de una consulta con como mucho <see cref="AssistantTechnicalLimits.ReportRows"/>
+/// filas. Un rechazo vuelve como dato, con la ruta de cada campo, y no corta el turno. Lo que guarda el reporte va aparte y nunca
+/// llega al proveedor.
+/// </summary>
+public sealed record AssistantReportToolData : AssistantToolData
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AssistantReportToolDataset>? Datasets { get; init; }
+
+    /// <summary><c>accepted</c> o <c>rejected</c>, solo en <c>report</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Outcome { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ReportId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AssistantReportColumnResponse>? Columns { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<IReadOnlyList<object?>>? Rows { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? TotalRows { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Truncated { get; init; }
+
+    /// <summary>El motivo de un rechazo: <c>Reports.Query.*</c>, <c>Tenancy.Company.NotFound</c> o <c>Assistant.Report.OnePerTurn</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Code { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AssistantActionToolError>? Errors { get; init; }
+
+    /// <summary>Lo que guarda el reporte aceptado con el mensaje: nunca va al proveedor.</summary>
+    [JsonIgnore]
+    public AssistantReportDraft? Draft { get; init; }
+
+    public static AssistantReportToolData Reject(string code, IReadOnlyList<AssistantActionToolError>? errors = null) =>
+        new() { Outcome = AssistantActionToolData.Rejected, Code = code, Errors = errors };
+}
+
+/// <summary>Un dataset de la lista precargada: su clave con versión, su nombre, sus dimensiones y sus métricas.</summary>
+public sealed record AssistantReportToolDataset(string Dataset, string Name, IReadOnlyList<AssistantReportToolDimension> Dimensions,
+    IReadOnlyList<AssistantReportToolMetric> Metrics);
+public sealed record AssistantReportToolDimension(string Key, string Label, Application.Models.Capabilities.ReportDimensionType Type,
+    IReadOnlyList<Application.Models.Capabilities.ReportFilterOperator> Operators, bool Groupable, bool Sortable);
+public sealed record AssistantReportToolMetric(string Key, string Label, Application.Models.Capabilities.ReportMetricKind Kind);
+
+/// <summary>El reporte aceptado como se guarda: su id, el dataset con su versión, la consulta en JSON y las personas que proyectó.</summary>
+public sealed record AssistantReportDraft(Guid Id, string Dataset, int Version, string Query, IReadOnlyList<Guid> SubjectUserIds);

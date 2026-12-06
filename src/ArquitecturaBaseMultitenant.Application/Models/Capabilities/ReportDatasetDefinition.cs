@@ -40,6 +40,12 @@ public sealed record ReportDatasetDefinition
     public string Id => $"{Key}@{Version}";
 
     /// <summary>
+    /// La lectura con que <c>CapabilityInvoker</c> autoriza el dataset: su acceso, sus permisos y su módulo, sin parámetros
+    /// (la consulta la valida <c>ReportQueryPolicy</c>). Igual para el Asistente, la descarga y el MCP.
+    /// </summary>
+    public ReadCapability ToCapability() => new(Key, Version, Access, Permissions, Module, []);
+
+    /// <summary>
     /// De dónde salen su nombre y sus columnas (<c>Report.&lt;dataset&gt;@&lt;versión&gt;.Name</c> y <c>.Column.&lt;key&gt;</c>, en es y en):
     /// los del núcleo, de <see cref="ReportTexts"/>; los de un módulo, de los recursos del módulo, que se van con él (KAN-218).
     /// </summary>

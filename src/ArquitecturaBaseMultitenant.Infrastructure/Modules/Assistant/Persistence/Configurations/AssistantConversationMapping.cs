@@ -11,6 +11,20 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 /// </summary>
 internal static class AssistantConversationMapping
 {
+    /// <summary>
+    /// Lo que un turno deja con el mensaje en la organización (la propuesta o el reporte): su tabla privada, su clave con la
+    /// organización, el borrado en cascada con su mensaje y uno por mensaje.
+    /// </summary>
+    internal static void ConfigureMessageItem<T>(EntityTypeBuilder<T> builder, string table) where T : Entity, IAssistantMessageItem
+    {
+        builder.ToTable(table, ArquitecturaBaseMultitenant.Infrastructure.Persistence.Schemas.Tenant);
+        builder.HasKey(value => new { value.TenantId, value.Id });
+        builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.TenantId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AssistantMessage>().WithMany().HasForeignKey(value => new { value.TenantId, value.ConversationId, value.MessageId })
+            .HasPrincipalKey(value => new { value.TenantId, value.ConversationId, value.Id }).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(value => new { value.TenantId, value.ConversationId, value.MessageId }).IsUnique();
+    }
+
     internal static void ConfigureMessage<T>(EntityTypeBuilder<T> builder) where T : AssistantMessageBase
     {
         builder.Property(value => value.Role).HasMaxLength(TextLimits.ShortName).IsRequired();

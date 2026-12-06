@@ -1,22 +1,89 @@
+using System.Globalization;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Assistant;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>
-/// Los reportes de los mensajes (ADR 0074, pilar 2). Publicado en el contrato de la etapa del catálogo (KAN-335): responde 501
-/// <c>General.Contract.NotImplemented</c> hasta que B5 lo conecte con el reporte guardado y el motor.
+/// Los reportes de los mensajes (ADR 0074, pilar 2), solo de quien pide: la tarjeta y la descarga vuelven a correr la consulta
+/// guardada con los permisos de ahora, en un alcance de solo lectura nuevo. El de otra persona u organización es
+/// <see cref="AssistantErrors.ReportNotFound"/>.
 /// </summary>
-internal sealed class AssistantReportService(TimeProvider clock, ILogger<AssistantReportService> logger) : IAssistantReportService
+internal sealed class AssistantReportService(IAssistantReportRepository reports, AssistantReportBuilder builder, AssistantReportSheetBuilder sheets,
+    AssistantConversationPolicy policy, ICurrentUser user, ICapabilityReadOnlyScope readOnly, TimeProvider clock,
+    ILogger<AssistantReportService> logger) : IAssistantReportService
 {
+    private static readonly JsonSerializerOptions RowJson = AssistantTurnJson.Options;
+
     public Task<Result<AssistantReportResponse>> GetAsync(Guid reportId, CancellationToken ct) =>
-        OperationLog.RunAsync<AssistantReportResponse>(logger, clock, "AssistantReportGet",
-            () => Task.FromResult<Result<AssistantReportResponse>>(ContractErrors.NotImplemented));
+        OperationLog.RunAsync<AssistantReportResponse>(logger, clock, "AssistantReportGet", async () =>
+        {
+            var found = await FindAsync(reportId, ct);
+            if (found.IsFailure) return found.Error;
+            var report = found.Value;
+            var (definition, reason) = await builder.CheckAsync(report, ct);
+            if (definition is null || reason is not null) return Unavailable(report, definition, reason ?? AssistantReportUnavailableReason.Dataset);
+            var result = await RunAsync(definition, report, AssistantTechnicalLimits.QuickRows, ct);
+            if (result.IsFailure)
+                return result.Error.Code == CapabilityErrors.NotAvailableCode
+                    ? Unavailable(report, definition, AssistantReportUnavailableReason.Permission)
+                    : result.Error;
+            var rows = result.Value.Rows.Select(row => (IReadOnlyList<JsonElement>)[.. row.Select(value => JsonSerializer.SerializeToElement(value, RowJson))]);
+            return new AssistantReportResponse(report.Id, report.Dataset, report.DatasetVersion, ReportTexts.Name(definition, CultureInfo.CurrentUICulture),
+                AssistantReportBuilder.Columns(definition, result.Value, CultureInfo.CurrentUICulture), [.. rows], result.Value.TotalRows, null);
+        });
 
     public Task<Result<AssistantFileResponse>> ExportAsync(Guid reportId, AssistantReportExportFormat? format, CancellationToken ct) =>
-        OperationLog.RunAsync<AssistantFileResponse>(logger, clock, "AssistantReportExport",
-            () => Task.FromResult<Result<AssistantFileResponse>>(ContractErrors.NotImplemented));
+        OperationLog.RunAsync<AssistantFileResponse>(logger, clock, "AssistantReportExport", async () =>
+        {
+            var found = await FindAsync(reportId, ct);
+            if (found.IsFailure) return found.Error;
+            var report = found.Value;
+            var (definition, reason) = await builder.CheckAsync(report, ct);
+            if (definition is null || reason is not null) return AssistantErrors.ReportUnavailable(Wire(reason ?? AssistantReportUnavailableReason.Dataset));
+            var result = await RunAsync(definition, report, AssistantTechnicalLimits.ReportExportRows, ct);
+            if (result.IsFailure)
+                return result.Error.Code == CapabilityErrors.NotAvailableCode
+                    ? AssistantErrors.ReportUnavailable(Wire(AssistantReportUnavailableReason.Permission))
+                    : result.Error;
+            // D4: se genera al momento con todas las filas; si pasa el tope, se pide filtrar más.
+            if (result.Value.Truncated) return AssistantErrors.ReportTooManyRows(AssistantTechnicalLimits.ReportExportRows);
+            return await sheets.BuildAsync(definition, result.Value, format ?? AssistantReportExportFormat.Xlsx, ct);
+        });
+
+    private async Task<Result<AssistantReport>> FindAsync(Guid reportId, CancellationToken ct)
+    {
+        var allowed = await policy.AuthorizeAsync(ct);
+        if (allowed.IsFailure) return allowed.Error;
+        var report = await reports.FindAsync(user.UserId ?? throw new InvalidOperationException("A session is required."),
+            user.Access ?? throw new InvalidOperationException("An access is required."), reportId, ct);
+        return report is null ? AssistantErrors.ReportNotFound : report;
+    }
+
+    private Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, AssistantReport report, int maxRows, CancellationToken ct) =>
+        readOnly.RunAsync<AssistantReportBuilder, Result<ReportResult>>(
+            (inner, c) => inner.RunAsync(definition, AssistantReportBuilder.Restore(report), maxRows, c), ct);
+
+    private static AssistantReportResponse Unavailable(AssistantReport report, ReportDatasetDefinition? definition,
+        AssistantReportUnavailableReason reason) => new(report.Id, report.Dataset, report.DatasetVersion,
+        definition is null ? null : ReportTexts.Name(definition, CultureInfo.CurrentUICulture), [], [], 0, reason);
+
+    private static string Wire(AssistantReportUnavailableReason reason) => reason switch
+    {
+        AssistantReportUnavailableReason.Dataset => "dataset",
+        AssistantReportUnavailableReason.Module => "module",
+        AssistantReportUnavailableReason.Permission => "permission",
+        _ => "subject",
+    };
 }

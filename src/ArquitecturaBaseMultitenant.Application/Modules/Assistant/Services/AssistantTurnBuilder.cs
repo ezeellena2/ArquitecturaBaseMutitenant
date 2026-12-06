@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
     AssistantConversationPolicy policy, ICurrentUser user, AssistantSnapshotPrivacyGuard privacy, IAssistantProposalRepository proposals,
-    TimeProvider clock)
+    IAssistantReportRepository reports, TimeProvider clock)
 {
     private Guid Owner => user.UserId ?? throw new InvalidOperationException("A session is required.");
     private Domain.Users.Access Access => user.Access ?? throw new InvalidOperationException("An access is required.");
@@ -84,6 +84,11 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         return work is null ? null : new(turn.ReadOfferedActions(), work.ProviderModelId,
             await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct));
     }
+
+    /// <summary>Si el mensaje del turno ya tiene su reporte (ADR 0074, pilar 2): uno por turno. Plataforma no tiene reportes.</summary>
+    internal async Task<bool> ReportedAsync(Guid id, CancellationToken ct) =>
+        await turns.GetAsync(Owner, Access, id, false, ct) is AssistantTurn turn
+            && await reports.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct);
 
     /// <summary>
     /// Lo que la historia del turno lleva de cada propuesta de la conversación (0068 §7): la acción y lo que escribió el modelo,

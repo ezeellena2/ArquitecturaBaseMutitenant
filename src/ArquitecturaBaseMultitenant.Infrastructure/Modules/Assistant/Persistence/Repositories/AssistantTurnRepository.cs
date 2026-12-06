@@ -95,11 +95,14 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         // ADR 0068 §8: el mensaje del SSE trae su propuesta, con su estado guardado.
         var proposals = access == Access.Platform ? new Dictionary<Guid, AssistantMessageProposalResponse>()
             : await AssistantMessageProposalQuery.ListAsync(db, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], ct);
+        var reports = access == Access.Platform ? new Dictionary<Guid, AssistantMessageReportResponse>()
+            : await AssistantMessageReportQuery.ListAsync(db, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], ct);
         return rows.Select(row => new AssistantMessageResponse(row.Id, Enum.Parse<AssistantMessageRole>(row.Role), row.Text ?? string.Empty,
             Enum.Parse<AssistantMessageStatus>(row.Status.ToString()), row.CreatedAtUtc, row.Version, [], [], null) with
         {
             Attachments = files.Where(file => file.MessageId == row.Id).Select(file => new AssistantAttachmentSummaryResponse(file.Id, file.FileName, file.ContentType, file.Size, file.Version)).ToArray(),
             Proposal = proposals.GetValueOrDefault(row.Id),
+            Report = reports.GetValueOrDefault(row.Id),
         }).ToArray();
     }
     public async Task<bool> ValidateAttachmentsAsync(Guid owner, Access access, Guid conversationId, IReadOnlyList<Guid> ids, CancellationToken ct)

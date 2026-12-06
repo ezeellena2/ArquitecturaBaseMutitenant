@@ -117,4 +117,5 @@
   <data name="Assistant.Report.NotFound" xml:space="preserve"><value>Este reporte no existe.</value></data>
   <data name="Assistant.Report.Unavailable" xml:space="preserve"><value>Este reporte ya no está disponible.</value></data>
   <data name="Assistant.Report.TooManyRows" xml:space="preserve"><value>El reporte tiene demasiadas filas para descargarlo. Filtralo un poco más.</value></data>
+  <data name="Assistant.Report.OnePerTurn" xml:space="preserve"><value>Ya hay un reporte en este turno.</value></data>
 </root>

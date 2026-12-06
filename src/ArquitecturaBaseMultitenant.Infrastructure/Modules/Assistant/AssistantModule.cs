@@ -72,6 +72,8 @@ public static class AssistantModule
         services.AddScoped<IAssistantExportRenderer, Export.AssistantExportRenderer>();
         services.AddScoped<IAssistantRetentionRepository, AssistantRetentionRepository>();
         services.AddScoped<IAssistantProposalRepository, AssistantProposalRepository>();
+        services.AddScoped<IAssistantReportRepository, AssistantReportRepository>();
+        services.AddScoped<IAssistantReportSpreadsheet, AssistantReportSpreadsheet>();
         services.AddHostedService<Retention.AssistantRetentionWorker>();
         services.AddSingleton<IValidateOptions<AssistantOptions>, AssistantOptionsValidator>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help.IHelpArticleReader,

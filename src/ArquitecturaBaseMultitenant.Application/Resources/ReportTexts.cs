@@ -14,12 +14,18 @@ public static class ReportTexts
     internal static ResourceManager ResourceManager { get; } =
         new("ArquitecturaBaseMultitenant.Application.Resources.Reports", typeof(ReportTexts).Assembly);
 
-    /// <summary>El nombre del dataset en la cultura de quien pide; su clave con versión si no tiene texto.</summary>
-    public static string Name(ReportDatasetDefinition dataset) => Find(dataset, "Name") ?? dataset.Id;
+    /// <summary>
+    /// El nombre del dataset en <paramref name="culture"/> (la de quien pide, o la del turno del Asistente, que corre fuera del pedido);
+    /// su clave con versión si no tiene texto.
+    /// </summary>
+    public static string Name(ReportDatasetDefinition dataset, CultureInfo culture) => Find(dataset, "Name", culture) ?? dataset.Id;
 
-    /// <summary>El nombre de una columna en la cultura de quien pide; su clave si no tiene texto.</summary>
-    public static string Column(ReportDatasetDefinition dataset, string key) => Find(dataset, "Column." + key) ?? key;
+    /// <summary>El nombre de una columna en <paramref name="culture"/>; su clave si no tiene texto.</summary>
+    public static string Column(ReportDatasetDefinition dataset, string key, CultureInfo culture) => Find(dataset, "Column." + key, culture) ?? key;
 
-    private static string? Find(ReportDatasetDefinition dataset, string suffix) =>
-        dataset.Texts.GetString($"Report.{dataset.Id}.{suffix}", CultureInfo.CurrentUICulture);
+    private static string? Find(ReportDatasetDefinition dataset, string suffix, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(dataset);
+        return dataset.Texts.GetString($"Report.{dataset.Id}.{suffix}", culture);
+    }
 }

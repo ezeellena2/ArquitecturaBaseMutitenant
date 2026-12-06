@@ -246,6 +246,7 @@ Sobre una copia del corte, con `verificar-etapa.js`:
   - `form_catalogs@1` pide `formcatalogs.read` (`Permissions.Forms.CatalogsRead`); `forms.catalogs.read` no existe.
   - `whatsapp_chats@1`: `whatsapp.chats.read` no existe; las bandejas se leen con `whatsapp.customers` (Clientes) y `whatsapp.internal` (Internos). Como el dataset cruza las dos bandejas y `AssistantAccessPolicy` exige todos los permisos de la lista, pide los dos: quien ve una sola bandeja no ve el dataset, y nunca cuenta chats de la bandeja que no puede abrir.
   - Los módulos son `whatsapp` (`WhatsAppFeature.Key`) y `forms`; `members@1` y `audit_entries@1` usan `users.read` y `audit.read`, sin cambios.
+- **B5 (2026-12-06):** `ReportTexts.Name(definition, culture)` y `ReportTexts.Column(definition, key, culture)` piden la cultura (ya no hay versión sin ella: el turno corre fuera del pedido). `ReportDatasetDefinition.ToCapability()` da la `ReadCapability` con que `CapabilityInvoker` autoriza un dataset (sin parámetros) y `ReportQueryPolicy.All` lista los registrados: el MCP los usa igual. La herramienta del Asistente es `report` `{dataset: "members@1", query: {filters, groupBy, metrics, sort}}`, con la lista precargada `report_datasets` `{datasets: [{dataset, name, dimensions, metrics}]}`; un segundo reporte del turno es `Assistant.Report.OnePerTurn`. El reporte guardado es `tenant."AssistantReports"` (`Dataset`, `DatasetVersion`, `Query` jsonb, `SubjectUserIds`).
 
 ## Para decidir
 

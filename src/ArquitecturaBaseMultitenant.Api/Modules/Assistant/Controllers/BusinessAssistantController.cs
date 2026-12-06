@@ -78,7 +78,6 @@ public sealed class BusinessAssistantController(IAssistantConversationService se
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetReport([FromRoute] Guid reportId, CancellationToken cancellationToken) =>
         (await reports.GetAsync(reportId, cancellationToken)).ToActionResult(this);
 
@@ -93,7 +92,6 @@ public sealed class BusinessAssistantController(IAssistantConversationService se
     [ProducesProblem(409)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     [ProducesProblem(503)]
     public async Task<IActionResult> ExportReport([FromRoute] Guid reportId, [FromBody] AssistantReportExportHttpRequest request,
         CancellationToken cancellationToken) =>

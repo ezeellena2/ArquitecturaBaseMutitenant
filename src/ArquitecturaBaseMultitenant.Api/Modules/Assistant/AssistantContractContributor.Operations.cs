@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.OpenApi;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Assistant;
@@ -74,8 +73,6 @@ internal sealed partial class AssistantContractContributor
             list.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
         foreach (var error in ModuleErrors)
             if (Applies(error.Code, path, method)) list.Add(error);
-        // Hasta que B5 conecte el reporte con su servicio (plan de la etapa del catálogo, KAN-335).
-        if (IsReport(path)) list.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
         foreach (var (field, key) in ValidationFields(path, method))
             list.Add(new HttpContractError(400, "Validation.Failed", field, Resource("Assistant.Validation." + key, "es"), Resource("Assistant.Validation." + key, "en")));
         return list;

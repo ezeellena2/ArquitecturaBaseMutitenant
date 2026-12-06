@@ -110,7 +110,9 @@ internal sealed class AssistantTurnTestProvider
             probe.Contexts.Enqueue(string.Join("\n", messages.Select(message => message.Text)));
             if (probe.ToolKey is { } toolKey)
             {
-                var results = messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>().ToArray();
+                // Las listas precargadas (acciones y datasets) son resultados que el turno arma solo, no respuestas a sus llamadas.
+                var results = messages.SelectMany(message => message.Contents).OfType<FunctionResultContent>()
+                    .Where(result => !result.CallId.EndsWith("-preload", StringComparison.Ordinal)).ToArray();
                 if (results.Length < probe.ToolCycles * probe.ToolCallsPerRound)
                 {
                     var calls = Enumerable.Range(0, probe.ToolCallsPerRound).Select(index =>

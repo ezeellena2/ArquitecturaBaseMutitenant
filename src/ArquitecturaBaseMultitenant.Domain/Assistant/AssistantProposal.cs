@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Assistant;
 /// duda de cada campo, el destino y la versión que tenía al proponer. Va con el mensaje del asistente, privada y con RLS, y se
 /// borra con él. Nunca guarda nombres resueltos. «No disponible» y «Sin confirmar» no se guardan: se calculan al leer.
 /// </summary>
-public sealed class AssistantProposal : Entity, ITenantOwned, IVersioned
+public sealed class AssistantProposal : Entity, IAssistantMessageItem, IVersioned
 {
     public const string ActionKind = "Action";
     public const int ActionIdLength = 80;

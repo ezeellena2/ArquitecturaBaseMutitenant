@@ -20,6 +20,10 @@ public sealed record AssistantToolExecution(string Data, IReadOnlyList<Guid> Sub
     [System.Text.Json.Serialization.JsonIgnore]
     public AssistantActionToolData? Action { get; init; }
 
+    /// <summary>El reporte aceptado de <c>report</c> (ADR 0074, pilar 2): el turno lo guarda con su mensaje.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public AssistantReportDraft? Report { get; init; }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<Domain.Assistant.AssistantSubjectLabel> SubjectLabels { get; init; } = [];
 }

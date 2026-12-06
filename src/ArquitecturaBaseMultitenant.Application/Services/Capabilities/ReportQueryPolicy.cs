@@ -17,6 +17,9 @@ public sealed class ReportQueryPolicy(IEnumerable<IReportDatasetSource> sources)
 {
     private static readonly ReportQueryValidator Validator = new();
 
+    /// <summary>Todos los datasets registrados, sin filtrar por quien pregunta: el canal filtra con <see cref="CapabilityInvoker"/>.</summary>
+    public IReadOnlyList<ReportDatasetDefinition> All => [.. sources.SelectMany(source => source.Datasets)];
+
     /// <summary>La definición del dataset con esa clave y versión, o <c>null</c> si no está registrada.</summary>
     public ReportDatasetDefinition? Find(string? dataset, int version) => sources.SelectMany(source => source.Datasets)
         .FirstOrDefault(definition => definition.Key == dataset && definition.Version == version);

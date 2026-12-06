@@ -127,6 +127,10 @@ public static class AssistantErrors
     /// <summary>La descarga pasa el tope de filas: hay que filtrar más.</summary>
     public static Error ReportTooManyRows(int maxRows) => Error.Conflict(ReportTooManyRowsCode, "The report has too many rows to download.",
         new Dictionary<string, object?> { ["maxRows"] = maxRows });
+    // El rechazo de report: vuelve al modelo dentro de AssistantReportToolData, nunca como respuesta HTTP.
+    public const string ReportOnePerTurnCode = "Assistant.Report.OnePerTurn";
+    /// <summary>Guardar un segundo reporte para el mensaje del turno: la regla de uno por turno, al atar los sujetos.</summary>
+    public static readonly Error ReportOnePerTurn = Error.Conflict(ReportOnePerTurnCode, "The turn already has a report.");
     // El rechazo de propose_action (ADR 0068 §7): vuelve al modelo dentro de AssistantActionToolData, nunca como respuesta HTTP.
     public const string ActionNotAvailableCode = "Assistant.Action.NotAvailable";
     public const string ActionInvalidCode = "Assistant.Action.Invalid";

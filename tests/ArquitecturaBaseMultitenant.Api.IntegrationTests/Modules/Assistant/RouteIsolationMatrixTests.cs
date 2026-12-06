@@ -67,6 +67,12 @@ public sealed partial class RouteIsolationMatrixTests
         cases["POST /api/organization/assistant/proposals/{proposalid:guid}/applied"] = Foreign(
             w => new(Caller.Business, ProposalPath(w) + "/applied", new { version = 1 }));
 
+        // ADR 0074, pilar 2: el reporte de otra organización es 404 en la tarjeta y en la descarga, sin datos ni archivo.
+        static string ReportPath(World w) => $"/api/organization/assistant/reports/{w.B("assistant.organization.report")}";
+        cases["GET /api/organization/assistant/reports/{reportid:guid}"] = Foreign(w => new(Caller.Business, ReportPath(w)));
+        cases["POST /api/organization/assistant/reports/{reportid:guid}/export"] = Foreign(
+            w => new(Caller.Business, ReportPath(w) + "/export", new { format = "csv" }));
+
         cases["PUT /api/platform/assistant/models/{id:guid}"] = Shared(PlatformWide);
         cases["GET /api/platform/tenants/{tenantid:guid}/assistant/policy"] = Shared(PlatformWide);
         cases["PUT /api/platform/tenants/{tenantid:guid}/assistant/policy"] = Shared(PlatformWide);
@@ -99,7 +105,7 @@ public sealed partial class RouteIsolationMatrixTests
             world.OpenDoors.Add((caller, $"/api/{side}/assistant/conversations/{world.A($"assistant.{side}.conversation")}"));
         world.OpenDoors.Add((Caller.Business, $"/api/organization/assistant/proposals/{world.A("assistant.organization.proposal")}"));
         world.SeededTables.AddRange(["tenant.AssistantConversations", "tenant.AssistantMessages", "tenant.AssistantAttachments",
-            "tenant.AssistantProposals", "platform.PlatformAssistantConversations", "platform.PlatformAssistantTurns"]);
+            "tenant.AssistantProposals", "tenant.AssistantReports", "platform.PlatformAssistantConversations", "platform.PlatformAssistantTurns"]);
     }
 
     /// <summary>
@@ -123,16 +129,24 @@ public sealed partial class RouteIsolationMatrixTests
             ? AssistantProposal.Create(Guid.CreateVersion7(), conversation.Id, message.Id, owner, "roles.create", 1, AssistantTurnJson.Serialize(
                 new AssistantProposalValues(null, [AssistantTestData.Written("name", mark ?? "Matriz propia")])), null, null, nowUtc)
             : null;
+        // El reporte guarda la consulta, nunca filas: la marca va en el valor de un filtro.
+        var report = access == Access.Business
+            ? AssistantReport.Create(Guid.CreateVersion7(), conversation.Id, message.Id, owner, "members", 1, System.Text.Json.JsonSerializer.Serialize(
+                new { dataset = "members", version = 1, filters = new[] { new { dimension = "status", op = "eq", value = mark ?? "Matriz propia" } },
+                    groupBy = Array.Empty<object>(), metrics = new[] { new { key = "count" } }, sort = Array.Empty<object>() }), [], nowUtc)
+            : null;
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             var db = services.GetRequiredService<ApplicationDbContext>();
             db.AddRange(conversation, message, attachment, turn);
             if (proposal is not null) db.Add(proposal);
+            if (report is not null) db.Add(report);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess);
         Remember(into, $"assistant.{side}", conversation.Id, message.Id, attachment.Id, turn.Id);
         if (proposal is not null) into[$"assistant.{side}.proposal"] = proposal.Id;
+        if (report is not null) into[$"assistant.{side}.report"] = report.Id;
     }
 
     private static async Task PlatformConversationAsync(World world, Guid owner, Dictionary<string, Guid> into, string? mark)
