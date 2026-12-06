@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
@@ -65,29 +66,14 @@ public static class AssistantModule
         services.AddScoped<AssistantQuickResponseBuilder>();
         services.AddScoped<IAssistantQuickService, AssistantQuickService>();
         services.AddScoped<Tools.AssistantToolCatalog>();
+        services.AddScoped<Tools.AssistantToolDataBuilder>();
+        services.AddScoped<IReadCapabilitySource, Capabilities.HelpArticleReadSource>();
+        services.AddScoped<IReadCapabilitySource, Capabilities.AssistantInteractionReadSource>();
+        services.AddScoped<IReadCapabilitySource, Capabilities.AssistantUsageReadSource>();
         // ADR 0068 §6 y §7: el registro de las acciones, sus tres herramientas y la lista de calificadas del módulo.
         services.AddSingleton(_ => Actions.AssistantActionQualifications.Load());
         services.AddScoped<Actions.AssistantActionCatalog>();
         services.AddScoped<Actions.AssistantActionTools>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.OrganizationUsersTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.FindOrganizationPersonTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.RoleMembersTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.OrganizationCompaniesTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.CompanyMembersTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.OrganizationInvitationsTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.OrganizationAuditTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.OrganizationPendingTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Platform.PlatformOrganizationsTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Platform.FindPlatformOrganizationTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Platform.PlatformAccountsTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Platform.PlatformRecoveriesTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Platform.PlatformSecurityTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Business.OrganizationRolesTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Platform.PlatformAssistantUsageTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Personal.MyAccountTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Personal.MyOrganizationsTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.Personal.MyInteractionsTool>();
-        services.AddScoped<Tools.IAssistantTool, Tools.HelpArticleTool>();
         services.AddScoped<AssistantSettingsSelectionPolicy>();
         services.AddScoped<AssistantSettingsWriter>();
         services.AddScoped<AssistantSettingsAuditWriter>();

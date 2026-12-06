@@ -54,12 +54,12 @@ public sealed class AssistantAuthorizationTests(ApiFactory factory)
         using var directScope = directHost.Services.CreateScope();
         directScope.ServiceProvider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         await AssistantExecutionActorTests.AcceptNoticeAsync(directScope.ServiceProvider);
-        var directTool = directScope.ServiceProvider.GetRequiredService<IEnumerable<IAssistantTool>>().Single(tool => tool.Key == "org_company_members");
+        var directTool = directScope.ServiceProvider.GetRequiredService<AssistantToolCatalog>().All.Single(tool => tool.Key == "org_company_members");
         var directArguments = JsonSerializer.SerializeToElement(new { companyId, page = 1, pageSize = 20 });
         Assert.True((await directTool.ExecuteAsync(directArguments, AssistantTestData.Ct)).IsSuccess);
         var unassigned = await directTool.ExecuteAsync(JsonSerializer.SerializeToElement(new { companyId = unassignedCompany, page = 1, pageSize = 20 }), AssistantTestData.Ct);
         Assert.Equal(CompanyErrors.NotFound.Code, unassigned.Error.Code);
-        Assert.False(await directScope.ServiceProvider.GetRequiredService<IEnumerable<IAssistantTool>>().Single(tool => tool.Key == "org_users").IsAvailableAsync(AssistantTestData.Ct));
+        Assert.False(await directScope.ServiceProvider.GetRequiredService<AssistantToolCatalog>().All.Single(tool => tool.Key == "org_users").IsAvailableAsync(AssistantTestData.Ct));
         Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/api/organization/assistant/conversations", AssistantTestData.Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await adminClient.GetAsync("/api/organization/assistant/settings", AssistantTestData.Ct)).StatusCode);
         using (var scope = factory.Services.CreateScope())

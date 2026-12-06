@@ -1,8 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
-using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Tenancy;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 
@@ -20,9 +18,9 @@ public sealed class AssistantPeopleToolPageTests
             .ToArray();
         var page = new PagedResult<Row>(rows, 1, AssistantTechnicalLimits.QuickRows, 60);
 
-        var result = AssistantPeopleToolPage.From(Result.Success(page), row => new(row.Id, row.Name, row.State), row => row.AccountId);
+        var result = AssistantPeopleToolPage.From(page, row => new(row.Id, row.Name, row.State), row => row.AccountId);
 
-        var data = Assert.IsType<AssistantQuickToolData>(result.Value);
+        var data = Assert.IsType<AssistantQuickToolData>(result);
         var people = Assert.IsType<AssistantPeopleQuickDataResponse>(data.Data);
         var kept = rows.Take(AssistantTechnicalLimits.QuickRows).ToArray();
         Assert.Equal(kept.Select(row => new AssistantPersonRowResponse(row.Id, row.Name, row.State)), people.People);
@@ -30,14 +28,6 @@ public sealed class AssistantPeopleToolPageTests
         Assert.True(people.HasMore);
         Assert.Equal(kept.Where(row => row.AccountId != null && row.Name != null)
             .Select(row => new AssistantSnapshotSubjectCopy(row.AccountId!.Value, AssistantSnapshotCopyKind.PeopleDisplayName, row.Id)), data.SubjectCopies);
-    }
-
-    [Fact]
-    public void A_failed_reader_returns_its_own_error()
-    {
-        var result = AssistantPeopleToolPage.From(Result.Failure<PagedResult<Row>>(CompanyErrors.NotFound), row => new(row.Id, row.Name, row.State), row => row.AccountId);
-
-        Assert.Equal(CompanyErrors.NotFound, result.Error);
     }
 
     private sealed record Row(Guid Id, Guid? AccountId, string? Name, string State);

@@ -81,7 +81,7 @@ public sealed class AssistantExecutionActorSecurityTests(ApiFactory factory)
         {
             Assert.Null(provider.GetRequiredService<ITenantContext>().TenantId);
             Assert.Equal((AuditActorKind.PlatformOperator, (Guid?)owner), AuditActorResolver.Resolve(provider.GetRequiredService<ICurrentUser>()));
-            var tools = provider.GetRequiredService<IEnumerable<IAssistantTool>>();
+            var tools = provider.GetRequiredService<AssistantToolCatalog>().All;
             Assert.True((await tools.Single(row => row.Key == "platform_accounts").ExecuteAsync(JsonSerializer.SerializeToElement(new { page = 1, pageSize = 20 }), Ct)).IsSuccess);
             Assert.True((await tools.Single(row => row.Key == "my_account").ExecuteAsync(Empty, Ct)).IsFailure);
         }
@@ -171,7 +171,7 @@ public sealed class AssistantExecutionActorSecurityTests(ApiFactory factory)
         var bound = await provider.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
         using (provider.GetRequiredService<IExecutionActorScope>().Enter(bound.Value))
         {
-            var tool = provider.GetRequiredService<IEnumerable<IAssistantTool>>().Single(row => row.Key == "my_account");
+            var tool = provider.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "my_account");
             Assert.True((await tool.ExecuteAsync(Empty, Ct)).IsSuccess);
             LegalDocument document;
             using (var publication = isolated.Services.CreateScope())
@@ -214,7 +214,7 @@ public sealed class AssistantExecutionActorSecurityTests(ApiFactory factory)
         var bound = await provider.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(actor, Ct);
         using (provider.GetRequiredService<IExecutionActorScope>().Enter(bound.Value))
         {
-            var tool = provider.GetRequiredService<IEnumerable<IAssistantTool>>().Single(row => row.Key == "my_account");
+            var tool = provider.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "my_account");
             Assert.True((await tool.ExecuteAsync(Empty, Ct)).IsSuccess);
             revision.ChangeDuringRead = true;
             Assert.True((await tool.ExecuteAsync(Empty, Ct)).IsFailure);

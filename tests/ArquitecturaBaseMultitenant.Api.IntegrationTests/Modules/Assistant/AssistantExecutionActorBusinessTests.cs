@@ -68,13 +68,13 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
                 Assert.Equal(allowed, await permissions.HasPermissionAsync(original.OwnerUserId, Permissions.Assistant.Use, Ct));
                 Assert.Equal(allowed, await permissions.HasCompanyPermissionAsync(original.OwnerUserId, north, Permissions.Company.Members.Manage, Ct));
                 Assert.False(await permissions.HasCompanyPermissionAsync(original.OwnerUserId, south, Permissions.Company.Members.Manage, Ct));
-                var tool = services.GetRequiredService<IEnumerable<IAssistantTool>>().Single(row => row.Key == "org_pending");
+                var tool = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "org_pending");
                 var result = await tool.ExecuteAsync(Empty, Ct);
                 Assert.Equal(allowed, result.IsSuccess);
                 if (allowed)
                 {
                     Assert.Equal("users", Assert.Single(Assert.IsType<AssistantPendingToolData>(result.Value).Pending).Area);
-                    var companyTool = services.GetRequiredService<IEnumerable<IAssistantTool>>().Single(row => row.Key == "org_company_members");
+                    var companyTool = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "org_company_members");
                     Assert.True((await companyTool.ExecuteAsync(JsonSerializer.SerializeToElement(new { companyId = north, page = 1, pageSize = 20 }), Ct)).IsSuccess);
                     Assert.Equal(CompanyErrors.NotFound.Code, (await companyTool.ExecuteAsync(JsonSerializer.SerializeToElement(new { companyId = south, page = 1, pageSize = 20 }), Ct)).Error.Code);
                 }
@@ -119,7 +119,7 @@ public sealed class AssistantExecutionActorBusinessTests(ApiFactory factory)
         Assert.True(prepared.IsSuccess);
         using (services.GetRequiredService<IExecutionActorScope>().Enter(prepared.Value))
         {
-            var tool = services.GetRequiredService<IEnumerable<IAssistantTool>>().Single(row => row.Key == "org_pending");
+            var tool = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "org_pending");
             Assert.True((await tool.ExecuteAsync(Empty, Ct)).IsSuccess);
             var configuration = factory.Services.GetRequiredService<IConfiguration>();
             var previous = configuration["FeatureManagement:assistant"];

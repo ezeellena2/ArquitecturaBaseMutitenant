@@ -52,7 +52,7 @@ public sealed class AssistantExecutionActorTests(ApiFactory factory)
             Assert.Equal(account.UserId, current.UserId);
             Assert.Equal((AuditActorKind.User, (Guid?)account.UserId), AuditActorResolver.Resolve(current));
             Assert.Equal(actor.TenantKind, services.GetRequiredService<ITenantContext>().TenantKind);
-            var tools = services.GetRequiredService<IEnumerable<IAssistantTool>>().ToDictionary(tool => tool.Key);
+            var tools = services.GetRequiredService<AssistantToolCatalog>().All.ToDictionary(tool => tool.Key);
             var organizations = await tools["my_organizations"].ExecuteAsync(Args(), Ct);
             Assert.True(organizations.IsSuccess, organizations.Error.Code);
             var rows = Assert.IsType<AssistantOrganizationsQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(organizations.Value).Data).Organizations;
@@ -84,7 +84,7 @@ public sealed class AssistantExecutionActorTests(ApiFactory factory)
         Assert.True(prepared.IsSuccess);
         using (services.GetRequiredService<IExecutionActorScope>().Enter(prepared.Value))
         {
-            var tool = services.GetRequiredService<IEnumerable<IAssistantTool>>().Single(tool => tool.Key == "my_account");
+            var tool = services.GetRequiredService<AssistantToolCatalog>().All.Single(tool => tool.Key == "my_account");
             Assert.True((await tool.ExecuteAsync(Args(), Ct)).IsFailure);
             await AcceptNoticeAsync(client);
             Assert.True((await tool.ExecuteAsync(Args(), Ct)).IsSuccess);

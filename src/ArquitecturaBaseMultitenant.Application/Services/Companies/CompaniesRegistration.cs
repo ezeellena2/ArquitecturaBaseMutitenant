@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,7 @@ internal static class CompaniesRegistration
 {
     internal static IServiceCollection AddCompanies(this IServiceCollection services)
     {
+        services.AddScoped<IReadCapabilitySource, CompanyReadSource>();
         services.AddScoped<ICompanyService, CompanyService>();
         services.AddScoped<ICompanyMembershipService, CompanyMembershipService>();
         services.AddScoped<CompanyActionResolver>();

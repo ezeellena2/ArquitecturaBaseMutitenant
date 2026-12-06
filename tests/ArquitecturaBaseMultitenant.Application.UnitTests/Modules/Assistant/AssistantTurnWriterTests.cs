@@ -132,7 +132,7 @@ public sealed class AssistantTurnWriterTests
             var platformPermissions = new StubPlatformPermissionService();
             var accessPolicy = new AssistantAccessPolicy(actor, session, features, permissions, platformPermissions, noticeReader);
             var noticePolicy = new AssistantNoticePolicy(actor, new StubLegalReader(), accessPolicy, features, platformPermissions, noticeReader, clock);
-            var tools = new AssistantToolResolver(new AssistantToolCatalog([], [], new CapabilityInvoker(new AssistantCapabilityCaller(accessPolicy, features), new StubReadOnlyScope())), new StubReadOnlyScope());
+            var tools = new AssistantToolResolver(new AssistantToolCatalog([], new CapabilityInvoker(new AssistantCapabilityCaller(accessPolicy, features), new StubReadOnlyScope()), null!), new StubReadOnlyScope());
             var conversationPolicy = new AssistantConversationPolicy(noticePolicy, tools, null!, actor, accessPolicy, null!, null!, null!);
             var usageWriter = new AssistantUsageWriter(Finance, clock);
             var identityResolver = new AssistantExecutionIdentityResolver(actor, actor);

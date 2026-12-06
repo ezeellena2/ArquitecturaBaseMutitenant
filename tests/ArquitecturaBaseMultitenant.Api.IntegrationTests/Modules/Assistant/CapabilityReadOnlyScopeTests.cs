@@ -13,8 +13,7 @@ using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools.Business;
+using ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -264,10 +263,10 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
 
     private static void Probe(IServiceCollection services, ProbeLog log)
     {
-        services.Remove(services.Single(service => service.ServiceType == typeof(IAssistantTool)
-            && service.ImplementationType == typeof(OrganizationUsersTool)));
-        services.AddScoped<IAssistantTool>(provider =>
-            new ProbeTool(ActivatorUtilities.CreateInstance<OrganizationUsersTool>(provider), provider, log));
+        services.Remove(services.Single(service => service.ServiceType == typeof(IReadCapabilitySource)
+            && service.ImplementationType == typeof(OrganizationUserReadSource)));
+        services.AddScoped<IReadCapabilitySource>(provider =>
+            new ProbeSource(ActivatorUtilities.CreateInstance<OrganizationUserReadSource>(provider), provider, log));
     }
 
     private sealed record ScopeRead(Guid? TenantId, TenantKind? TenantKind, string SessionTenant, string ReadOnly,
@@ -282,23 +281,18 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
         internal void Add(ProbeRead read) => _reads.Enqueue(read);
     }
 
-    /// <summary>La herramienta de siempre, que antes anota en qué alcance la corrieron.</summary>
-    private sealed class ProbeTool(IAssistantTool inner, IServiceProvider services, ProbeLog log) : IAssistantTool
+    /// <summary>La fuente de siempre, que antes anota en qué alcance la corrieron.</summary>
+    private sealed class ProbeSource(IReadCapabilitySource inner, IServiceProvider services, ProbeLog log) : IReadCapabilitySource
     {
-        public string Key => inner.Key;
-        public Access? Access => inner.Access;
-        public IReadOnlyList<string> Permissions => inner.Permissions;
-        public string DescriptionKey => inner.DescriptionKey;
-        public JsonElement Schema => inner.Schema;
-        public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => inner.IsAvailableAsync(cancellationToken);
+        public IReadOnlyList<ReadCapability> Capabilities => inner.Capabilities;
 
-        public async Task<Result<AssistantToolData>> ExecuteAsync(JsonElement arguments, CancellationToken cancellationToken)
+        public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
         {
             var db = services.GetRequiredService<ApplicationDbContext>();
             log.Add(new ProbeRead(services.GetRequiredService<ITenantContext>().TenantId, services.GetRequiredService<ICurrentUser>().UserId,
                 await SettingAsync(db, "app.tenant_id", cancellationToken), await SettingAsync(db, "transaction_read_only", cancellationToken),
                 db.Database.CurrentTransaction is not null));
-            return await inner.ExecuteAsync(arguments, cancellationToken);
+            return await inner.ExecuteAsync(capability, arguments, cancellationToken);
         }
     }
 

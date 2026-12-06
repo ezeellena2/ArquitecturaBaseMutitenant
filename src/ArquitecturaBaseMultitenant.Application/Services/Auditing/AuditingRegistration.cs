@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,7 @@ internal static class AuditingRegistration
 {
     internal static IServiceCollection AddAuditing(this IServiceCollection services)
     {
+        services.AddScoped<IReadCapabilitySource, OrganizationAuditReadSource>();
         services.AddScoped<IOrganizationAuditService, OrganizationAuditService>();
         services.AddScoped<OrganizationAuditEntryBuilder>();
         return services;

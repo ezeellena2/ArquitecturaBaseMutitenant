@@ -70,7 +70,7 @@ public sealed class AssistantInvitationHydrationTests(ApiFactory factory)
         });
     }
 
-    private async Task WithToolAsync(HydratedPage reader, Func<IAssistantTool, Task> verify)
+    private async Task WithToolAsync(HydratedPage reader, Func<AssistantCapabilityTool, Task> verify)
     {
         using var client = AssistantTestData.Client(factory);
         var account = await AccountJourney.RegisterAsync(factory, client, AssistantTestData.Ct);
@@ -87,7 +87,7 @@ public sealed class AssistantInvitationHydrationTests(ApiFactory factory)
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
         await AssistantExecutionActorTests.AcceptNoticeAsync(services);
-        await verify(services.GetRequiredService<IEnumerable<IAssistantTool>>().Single(tool => tool.Key == "org_invitations"));
+        await verify(services.GetRequiredService<AssistantToolCatalog>().All.Single(tool => tool.Key == "org_invitations"));
         Assert.Equal(0, counter.Calls);
     }
 

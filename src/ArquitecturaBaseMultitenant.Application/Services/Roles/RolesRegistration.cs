@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,7 @@ internal static class RolesRegistration
 {
     internal static IServiceCollection AddRoles(this IServiceCollection services)
     {
+        services.AddScoped<IReadCapabilitySource, RoleReadSource>();
         services.AddScoped<IAssistantActionSource, RoleActionSource>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<RoleActionResolver>();

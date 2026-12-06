@@ -12,9 +12,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 
 /// <summary>
 /// Una <see cref="ReadCapability"/> de una <see cref="IReadCapabilitySource"/> como herramienta del turno (ADR 0074). La
-/// autoriza y ejecuta <see cref="CapabilityInvoker"/> en el alcance de solo lectura que el turno ya abrió para la herramienta.
+/// autoriza y ejecuta <see cref="CapabilityInvoker"/> en el alcance de solo lectura que el turno ya abrió para la herramienta, y
+/// <see cref="AssistantToolDataBuilder"/> arma con lo leído lo que ve el modelo. Es la única herramienta de lectura del turno.
 /// </summary>
-internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCapabilitySource source, CapabilityInvoker invoker) : IAssistantTool
+internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCapabilitySource source, CapabilityInvoker invoker,
+    AssistantToolDataBuilder builder)
 {
     public string Key => capability.Key;
     public Access? Access => capability.Access;
@@ -28,9 +30,7 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
         Translate(await invoker.InvokeAsync<AssistantToolData>(capability, arguments, async (parsed, ct) =>
         {
             var data = await source.ExecuteAsync(capability, parsed, ct);
-            if (data.IsFailure) return data.Error;
-            // El turno solo sabe copiar las proyecciones cerradas del Asistente: otra falla cerrada.
-            return data.Value is AssistantToolData tool ? tool : CapabilityErrors.NotAvailable;
+            return data.IsFailure ? data.Error : await builder.BuildAsync(capability.Key, data.Value, ct);
         }, cancellationToken));
 
     /// <summary>El rechazo del núcleo es, para el turno, el de siempre del Asistente.</summary>

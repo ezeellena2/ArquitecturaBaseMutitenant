@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,6 +10,10 @@ internal static class PlatformRegistration
 {
     internal static IServiceCollection AddPlatform(this IServiceCollection services)
     {
+        services.AddScoped<IReadCapabilitySource, PlatformOrganizationReadSource>();
+        services.AddScoped<IReadCapabilitySource, PlatformAccountReadSource>();
+        services.AddScoped<IReadCapabilitySource, PlatformRecoveryReadSource>();
+        services.AddScoped<IReadCapabilitySource, PlatformSecurityReadSource>();
         services.AddScoped<IPlatformSettingsService, PlatformSettingsService>();
         services.AddScoped<PlatformSettingsAuditWriter>();
         services.AddScoped<IRateLimitService, RateLimitService>();

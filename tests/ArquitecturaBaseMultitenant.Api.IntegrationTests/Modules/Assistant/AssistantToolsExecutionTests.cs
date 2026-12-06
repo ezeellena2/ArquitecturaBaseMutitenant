@@ -60,7 +60,7 @@ public sealed class AssistantToolsExecutionTests(ApiFactory factory)
         var provider = scope.ServiceProvider;
         provider.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         await AssistantExecutionActorTests.AcceptNoticeAsync(provider);
-        var tool = provider.GetRequiredService<IEnumerable<IAssistantTool>>().Single(row => row.Key == "org_company_members");
+        var tool = provider.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "org_company_members");
         Assert.True((await tool.ExecuteAsync(Args(new { companyId = company, page = 1, pageSize = 20 }), AssistantTestData.Ct)).IsSuccess);
         Assert.Equal(CompanyErrors.NotFound.Code, (await tool.ExecuteAsync(Args(new { companyId = other, page = 1, pageSize = 20 }), AssistantTestData.Ct)).Error.Code);
         await provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
@@ -101,7 +101,7 @@ public sealed class AssistantToolsExecutionTests(ApiFactory factory)
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(own, TenantKind.Business);
         await AssistantExecutionActorTests.AcceptNoticeAsync(services);
-        var tools = services.GetRequiredService<IEnumerable<IAssistantTool>>().ToDictionary(tool => tool.Key);
+        var tools = services.GetRequiredService<AssistantToolCatalog>().All.ToDictionary(tool => tool.Key);
         var owners = await services.GetRequiredService<IAssistantQuickService>().ExecuteAsync("owners", AssistantTestData.Ct);
         Assert.True(owners.IsSuccess, owners.IsFailure ? owners.Error.Code : "");
         Assert.Single(Assert.IsType<AssistantPeopleQuickDataResponse>(owners.Value.Result.Data).People);
@@ -206,10 +206,10 @@ public sealed class AssistantToolsExecutionTests(ApiFactory factory)
         Assert.IsType<AssistantUsageQuickDataResponse>(usage.Value.Result.Data);
         Assert.Contains(usage.Value.Result.Links, link => link.RouteKey == AssistantRouteKey.PlatformAssistantUsage);
         var future = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(1);
-        var security = services.GetRequiredService<IEnumerable<IAssistantTool>>().Single(row => row.Key == "platform_security");
+        var security = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "platform_security");
         var emptyRange = await security.ExecuteAsync(Args(new { fromUtc = future, toUtc = future.AddDays(1) }), AssistantTestData.Ct);
         Assert.Empty(Assert.IsType<AssistantSecurityQuickDataResponse>(Assert.IsType<AssistantQuickToolData>(emptyRange.Value).Data).Events);
-        var tool = services.GetRequiredService<IEnumerable<IAssistantTool>>().Single(row => row.Key == "platform_accounts");
+        var tool = services.GetRequiredService<AssistantToolCatalog>().All.Single(row => row.Key == "platform_accounts");
         Assert.True(await tool.IsAvailableAsync(AssistantTestData.Ct));
         legal.Pending = true;
         Assert.True((await tool.ExecuteAsync(Args(new { page = 1, pageSize = 20 }), AssistantTestData.Ct)).IsFailure);

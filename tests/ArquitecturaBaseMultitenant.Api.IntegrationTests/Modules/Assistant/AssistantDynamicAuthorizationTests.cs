@@ -210,7 +210,7 @@ public sealed partial class AssistantDynamicAuthorizationTests(ApiFactory factor
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    private static IAssistantTool Tool(IServiceProvider services, string key) => services.GetRequiredService<IEnumerable<IAssistantTool>>().Single(tool => tool.Key == key);
+    private static AssistantCapabilityTool Tool(IServiceProvider services, string key) => services.GetRequiredService<AssistantToolCatalog>().All.Single(tool => tool.Key == key);
     private static JsonElement Args<T>(T value) => JsonSerializer.SerializeToElement(value);
     private sealed record BusinessFixture(Guid TenantId, Guid UserId, Guid MemberId, Guid PermissionRoleId);
     private sealed record Actor(Guid Id, Access? Access) : ICurrentUser { public Guid? UserId => Id; }

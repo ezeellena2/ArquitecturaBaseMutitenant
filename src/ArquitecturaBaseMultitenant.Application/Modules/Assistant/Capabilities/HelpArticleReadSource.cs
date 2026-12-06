@@ -1,0 +1,56 @@
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help;
+using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Help;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Capabilities;
+
+/// <summary>
+/// La lectura de la ayuda (ADR 0074), en los tres accesos: solo los artículos del acceso de quien pregunta, de los permisos que
+/// tiene y de los módulos prendidos, en su idioma, cada uno vuelto a autorizar antes de devolverlo.
+/// </summary>
+internal sealed class HelpArticleReadSource(AssistantAccessPolicy policy, IHelpArticleReader help, IProfileService profiles,
+    AssistantHelpAvailabilityPolicy availability, ICultureCatalog cultures) : IReadCapabilitySource
+{
+    internal const string Help = "help_article";
+
+    public IReadOnlyList<ReadCapability> Capabilities { get; } = [new(Help, 1, null, [], null, [new("topicKey", "string"), new("search", "string")])];
+
+    public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(capability);
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (capability.Key != Help) throw new ArgumentOutOfRangeException(nameof(capability), capability.Key, "Not the help capability.");
+        var profile = await profiles.GetAsync(cancellationToken);
+        if (profile.IsFailure) return profile.Error;
+        var me = profile.Value;
+        var granted = me.Access == Access.Platform ? me.EffectivePermissions.Platform : me.EffectivePermissions.Organization;
+        var modules = new List<string>();
+        foreach (var key in help.Catalog.Select(article => article.Module).OfType<string>().Distinct(StringComparer.Ordinal))
+            if (await availability.IsAvailableAsync(key, cancellationToken)) modules.Add(key);
+        var routes = help.Catalog.Where(article => article.Accesses.Contains(me.Access)
+            && (article.Permission is null || granted.Contains(article.Permission, StringComparer.Ordinal))
+            && (article.Module is null || modules.Contains(article.Module, StringComparer.Ordinal)))
+            .Select(article => article.RouteKey).Distinct(StringComparer.Ordinal).ToArray();
+        var language = (await new CultureProfiles(cultures).LoadAsync(me.Culture, cancellationToken)).Entry.LanguageCode;
+        var articles = await help.SearchAsync(new HelpArticleRequest(arguments.Text("topicKey"), arguments.Text("search")),
+            new HelpArticleContext(me.Access, language, routes, granted, modules), cancellationToken);
+        var authorized = new List<AssistantHelpArticleResponse>();
+        foreach (var article in articles)
+        {
+            var metadata = help.Catalog.SingleOrDefault(row => row.TopicKey == article.TopicKey && row.RouteKey == article.RouteKey);
+            if (metadata is null || !metadata.Accesses.Contains(me.Access)
+                || !await policy.CanExecuteAsync(me.Access, metadata.Permission is { } permission ? [permission] : [], null, cancellationToken)
+                || metadata.Module is { } module && !await availability.IsAvailableAsync(module, cancellationToken)) continue;
+            authorized.Add(new AssistantHelpArticleResponse(article.TopicKey, article.Title, article.Text));
+        }
+        return new AssistantHelpToolData(authorized);
+    }
+}

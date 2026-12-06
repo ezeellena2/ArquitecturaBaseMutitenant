@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,7 @@ internal static class ProfileRegistration
 {
     internal static IServiceCollection AddProfile(this IServiceCollection services)
     {
+        services.AddScoped<IReadCapabilitySource, ProfileReadSource>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<ProfilePreferencesResolver>();
         services.AddScoped<ProfileSnapshotBuilder>();

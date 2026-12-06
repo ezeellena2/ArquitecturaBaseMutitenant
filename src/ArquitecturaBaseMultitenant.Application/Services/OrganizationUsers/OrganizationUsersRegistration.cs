@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,6 +9,7 @@ internal static class OrganizationUsersRegistration
 {
     internal static IServiceCollection AddOrganizationUsers(this IServiceCollection services)
     {
+        services.AddScoped<IReadCapabilitySource, OrganizationUserReadSource>();
         services.AddScoped<IPendingItemSource, OrganizationUserPendingItems>();
         services.AddScoped<IAssistantActionSource, OrganizationUserActionSource>();
         services.AddScoped<IOrganizationUserService, OrganizationUserService>();
