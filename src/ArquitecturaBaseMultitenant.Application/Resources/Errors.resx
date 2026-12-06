@@ -223,5 +223,11 @@
   <data name="Platform.AccountRecovery.PhoneMethodInUse" xml:space="preserve"><value>Ese número ya es de otra cuenta.</value></data>
   <data name="Title.PayloadTooLarge" xml:space="preserve"><value>Archivo demasiado grande</value></data>
   <data name="Capabilities.Capability.NotAvailable" xml:space="preserve"><value>Esa consulta no está disponible.</value></data>
+  <data name="Reports.Query.UnknownDataset" xml:space="preserve"><value>Ese reporte no existe.</value></data>
+  <data name="Reports.Query.UnknownDimension" xml:space="preserve"><value>El reporte pide un dato que no tiene.</value></data>
+  <data name="Reports.Query.OperatorNotAllowed" xml:space="preserve"><value>El reporte usa un dato de una forma que no se puede.</value></data>
+  <data name="Reports.Query.InvalidValue" xml:space="preserve"><value>El reporte tiene un valor que no es válido.</value></data>
+  <data name="Reports.Query.MixedCurrencies" xml:space="preserve"><value>Para sumar montos, el reporte tiene que agrupar o filtrar por su moneda.</value></data>
+  <data name="Reports.Query.TooComplex" xml:space="preserve"><value>El reporte pide demasiadas cosas a la vez. Simplificalo.</value></data>
   <data name="Reports.Query.Timeout" xml:space="preserve"><value>La consulta tardó demasiado. Probá con un filtro más acotado.</value></data>
 </root>

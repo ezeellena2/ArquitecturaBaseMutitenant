@@ -223,5 +223,11 @@
   <data name="Platform.AccountRecovery.PhoneMethodInUse" xml:space="preserve"><value>That number belongs to another account.</value></data>
   <data name="Title.PayloadTooLarge" xml:space="preserve"><value>Payload too large</value></data>
   <data name="Capabilities.Capability.NotAvailable" xml:space="preserve"><value>That query is unavailable.</value></data>
+  <data name="Reports.Query.UnknownDataset" xml:space="preserve"><value>That report does not exist.</value></data>
+  <data name="Reports.Query.UnknownDimension" xml:space="preserve"><value>The report asks for a field it does not have.</value></data>
+  <data name="Reports.Query.OperatorNotAllowed" xml:space="preserve"><value>The report uses a field in a way that is not allowed.</value></data>
+  <data name="Reports.Query.InvalidValue" xml:space="preserve"><value>The report has a value that is not valid.</value></data>
+  <data name="Reports.Query.MixedCurrencies" xml:space="preserve"><value>To add up amounts, the report has to group or filter by their currency.</value></data>
+  <data name="Reports.Query.TooComplex" xml:space="preserve"><value>The report asks for too much at once. Simplify it.</value></data>
   <data name="Reports.Query.Timeout" xml:space="preserve"><value>The query took too long. Try a narrower filter.</value></data>
 </root>
