@@ -5,8 +5,10 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
+using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 /// <summary>
 /// E16 (B5, precisión 9): los valores de los datos de una persona se van con su membresía, en la UoW de quien la termina: sacarla de
-/// la organización, revocar la última invitación de quien no entró (con cuenta o sin ella) y la baja de la cuenta. El borrado queda
+/// la organización, revocar la última invitación de quien no entró (con cuenta o sin ella, también la que revoca la baja de su
+/// cuenta) y la baja de la cuenta. El borrado queda
 /// en la auditoría y espera a quien guarda los valores de esa persona; sin el módulo, el núcleo termina la membresía sin tocarlos.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
@@ -134,6 +137,34 @@ public sealed class FormsMembershipEndTests(ApiFactory factory)
         using var removed = await removing;
         Assert.True(removed.StatusCode == HttpStatusCode.NoContent, await removed.Content.ReadAsStringAsync(Ct));
         Assert.False(await HasValuesAsync(tenantId, ana));
+    }
+
+    // La invitación es de antes de la cuenta: su miembro no está atado a ella. La baja revoca la invitación a su correo y termina
+    // esa membresía como al revocar desde Usuarios: sin cuenta, se quita, y sus valores se van con ella.
+    [Fact]
+    public async Task Deleting_the_account_of_who_was_invited_before_having_one_clears_the_values_of_that_invitation()
+    {
+        var (owner, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Baja de una invitada");
+        using var client = owner;
+        var email = Email.Create($"invitada-{Guid.NewGuid():N}@example.test").Value;
+        var invited = await InviteAsync(client, tenantId, email.Value);
+        var other = await InviteAsync(client, tenantId, $"otra-{Guid.NewGuid():N}@example.test");
+        await SeedValuesAsync(tenantId, invited.MemberId);
+        await SeedValuesAsync(tenantId, other.MemberId);
+        using var invitedClient = FormsTestData.Client(factory);
+        var account = await AccountJourney.RegisterAsync(factory, invitedClient, Ct, email);
+
+        await RunInTenantAsync(tenantId, commit: true, (services, ct) => DeleteAccountAsync(services, tenantId, account.UserId, ct));
+
+        Assert.False(await HasValuesAsync(tenantId, invited.MemberId));
+        Assert.Equal(nameof(MemberStatus.Removed), await ScalarAsync(tenantId,
+            """SELECT "Status" FROM tenant."Members" WHERE "Id" = @id""", invited.MemberId));
+        Assert.Equal(nameof(InvitationStatus.Revoked), await ScalarAsync(tenantId,
+            """SELECT "Status" FROM tenant."Invitations" WHERE "Id" = @id""", invited.InvitationId));
+        // Otra invitada de la organización no se toca.
+        Assert.True(await HasValuesAsync(tenantId, other.MemberId));
+        Assert.Equal(nameof(MemberStatus.Invited), await ScalarAsync(tenantId,
+            """SELECT "Status" FROM tenant."Members" WHERE "Id" = @id""", other.MemberId));
     }
 
     [Fact]
