@@ -82,7 +82,7 @@ public sealed class FormCatalogPreviewBuilderTests
         var south = Guid.NewGuid();
         var zoneField = new FormCatalogField(Guid.NewGuid(), "zona", "Zona", FormCatalogFieldType.Catalog, zonesId, false, false, null, null,
             null, 0, true, FormCatalogFieldRole.Filter);
-        var zone = new FormPersonDataActiveRow(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, zonesId);
+        var zone = new FormPersonDataActiveRow(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, zonesId, "zona");
         harness.AddManualCatalog(zonesId, "Zonas",
         [
             new FormCatalogStoredItemRow(north, "N", "N", "Norte", null, null, 0, true),

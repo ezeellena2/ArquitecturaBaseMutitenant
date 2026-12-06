@@ -20,6 +20,107 @@
       "fields": []
     },
     {
+      "id": "formpersondata.create",
+      "version": 1,
+      "kind": "create",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formpersondata.manage"
+      },
+      "module": "forms",
+      "saveRoute": "POST api/organization/forms/person-data",
+      "confirmation": "dialog",
+      "screen": "personDataEditor",
+      "effect": "none",
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "maxLength": 80
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "required": true,
+          "maxLength": 40
+        },
+        {
+          "name": "type",
+          "type": "choice",
+          "required": true
+        },
+        {
+          "name": "catalog",
+          "type": "choice",
+          "required": false,
+          "dependsOn": "type"
+        }
+      ]
+    },
+    {
+      "id": "formpersondata.edit",
+      "version": 1,
+      "kind": "edit",
+      "requirement": {
+        "kind": "organization",
+        "permission": "formpersondata.manage"
+      },
+      "module": "forms",
+      "saveRoute": "PUT api/organization/forms/person-data/{id}",
+      "confirmation": "dialog",
+      "screen": "personDataEditor",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/forms/person-data"
+      },
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": false,
+          "maxLength": 80
+        },
+        {
+          "name": "type",
+          "type": "choice",
+          "required": false
+        },
+        {
+          "name": "catalog",
+          "type": "choice",
+          "required": false,
+          "dependsOn": "type"
+        },
+        {
+          "name": "isActive",
+          "type": "boolean",
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "formpersondata.values.edit",
+      "version": 1,
+      "kind": "edit",
+      "requirement": {
+        "kind": "organization",
+        "permission": "users.manage"
+      },
+      "module": "forms",
+      "saveRoute": "PUT api/organization/forms/person-data/members/{memberId}",
+      "confirmation": "page",
+      "screen": "memberData",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/forms/person-data/members/{memberId}"
+      },
+      "fieldsFromTarget": true,
+      "fields": []
+    },
+    {
       "id": "roles.create",
       "version": 1,
       "kind": "create",

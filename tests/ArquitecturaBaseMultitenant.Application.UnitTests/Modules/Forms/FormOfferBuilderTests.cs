@@ -423,8 +423,8 @@ public sealed class FormOfferBuilderTests
         var zones = new ZoneScenario();
         var dataField = zones.KindField with { Id = Guid.NewGuid(), Key = "nota", Role = FormCatalogFieldRole.Data };
         var removedField = zones.KindField with { Id = Guid.NewGuid(), Key = "viejo", IsActive = false };
-        var otherSourceData = new FormPersonDataActiveRow(Guid.NewGuid(), "Región", FormPersonDataType.Catalog, Guid.NewGuid());
-        var textData = new FormPersonDataActiveRow(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null);
+        var otherSourceData = new FormPersonDataActiveRow(Guid.NewGuid(), "Región", FormPersonDataType.Catalog, Guid.NewGuid(), "region");
+        var textData = new FormPersonDataActiveRow(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null, "legajo");
         zones.Harness.PersonData.AddRange([otherSourceData, textData]);
         zones.SetFields(zones.ZoneField, zones.KindField, zones.OwnField, dataField, removedField);
 
@@ -529,7 +529,7 @@ public sealed class FormOfferBuilderTests
         public ZoneScenario()
         {
             ZoneField = FilterField("zona", "Zona", FormCatalogFieldType.Catalog, ZonesId, 0);
-            ZoneData = new FormPersonDataActiveRow(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, ZonesId);
+            ZoneData = new FormPersonDataActiveRow(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, ZonesId, "zona");
             Harness.AddManualCatalog(ZonesId, "Zonas",
             [
                 new FormCatalogStoredItemRow(North, "N", "N", "Norte", null, null, 0, true),

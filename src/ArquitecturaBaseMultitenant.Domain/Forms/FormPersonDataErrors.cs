@@ -8,6 +8,9 @@ public static class FormPersonDataErrors
     public const string NotFoundCode = "Forms.PersonData.NotFound";
     /// <summary>El dato es de otra organización o no existe.</summary>
     public static readonly Error NotFound = Error.NotFound(NotFoundCode, "We couldn't find that data item.");
+    public const string AmbiguousCode = "Forms.PersonData.Ambiguous";
+    /// <summary>Varios datos parecidos al que nombra una acción del asistente: solo vuelve al modelo, nunca como HTTP.</summary>
+    public static readonly Error Ambiguous = Error.Validation(AmbiguousCode, "More than one data item matches.");
     public const string MemberNotFoundCode = "Forms.PersonData.MemberNotFound";
     /// <summary>La persona no es miembro de la organización.</summary>
     public static readonly Error MemberNotFound = Error.NotFound(MemberNotFoundCode, "That person isn't in the organization.");

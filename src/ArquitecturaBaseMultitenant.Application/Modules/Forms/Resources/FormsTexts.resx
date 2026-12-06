@@ -141,6 +141,24 @@
   <data name="Action.catalogoptions.edit@1.Field.options.detail" xml:space="preserve"><value>Detalle</value></data>
   <data name="Action.catalogoptions.edit@1.Field.options.active" xml:space="preserve"><value>Estado</value></data>
   <data name="Action.catalogoptions.edit@1.Field.options.value" xml:space="preserve"><value>Valor</value></data>
+  <data name="Action.formpersondata.create@1.Name" xml:space="preserve"><value>Nuevo dato de las personas</value></data>
+  <data name="Action.formpersondata.create@1.Description" xml:space="preserve"><value>Define un dato de las personas de la organización: su nombre, su clave, que no cambia después, y su tipo, un texto o una opción de un catálogo a mano activo. No carga los valores de nadie.</value></data>
+  <data name="Action.formpersondata.create@1.Field.name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Action.formpersondata.create@1.Field.code" xml:space="preserve"><value>Clave</value></data>
+  <data name="Action.formpersondata.create@1.Field.type" xml:space="preserve"><value>Tipo</value></data>
+  <data name="Action.formpersondata.create@1.Field.type.Text" xml:space="preserve"><value>Texto</value></data>
+  <data name="Action.formpersondata.create@1.Field.type.Catalog" xml:space="preserve"><value>De un catálogo</value></data>
+  <data name="Action.formpersondata.create@1.Field.catalog" xml:space="preserve"><value>Catálogo</value></data>
+  <data name="Action.formpersondata.edit@1.Name" xml:space="preserve"><value>Cambiar un dato de las personas</value></data>
+  <data name="Action.formpersondata.edit@1.Description" xml:space="preserve"><value>Cambia el nombre, el tipo, el catálogo o el estado de un dato de las personas; la clave no cambia. Cambiar el tipo o el catálogo de un dato que ya tiene valores los borra, y eso lo confirma la persona en la pantalla.</value></data>
+  <data name="Action.formpersondata.edit@1.Field.name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Action.formpersondata.edit@1.Field.type" xml:space="preserve"><value>Tipo</value></data>
+  <data name="Action.formpersondata.edit@1.Field.type.Text" xml:space="preserve"><value>Texto</value></data>
+  <data name="Action.formpersondata.edit@1.Field.type.Catalog" xml:space="preserve"><value>De un catálogo</value></data>
+  <data name="Action.formpersondata.edit@1.Field.catalog" xml:space="preserve"><value>Catálogo</value></data>
+  <data name="Action.formpersondata.edit@1.Field.isActive" xml:space="preserve"><value>Dato activo</value></data>
+  <data name="Action.formpersondata.values.edit@1.Name" xml:space="preserve"><value>Cargar los datos de una persona</value></data>
+  <data name="Action.formpersondata.values.edit@1.Description" xml:space="preserve"><value>Carga o cambia los datos de las personas de alguien de la organización. Cada campo es un dato activo, por su clave: uno de texto lleva el texto, y uno de un catálogo, el texto de una opción activa. Un texto vacío lo limpia, y lo que no se nombra queda como está.</value></data>
   <data name="Report.form_catalogs@1.Name" xml:space="preserve"><value>Catálogos</value></data>
   <data name="Report.form_catalogs@1.Column.status" xml:space="preserve"><value>Estado</value></data>
   <data name="Report.form_catalogs@1.Column.source" xml:space="preserve"><value>Origen</value></data>
@@ -148,6 +166,7 @@
   <data name="Report.form_catalogs@1.Column.count" xml:space="preserve"><value>Cantidad</value></data>
   <data name="Report.form_catalogs@1.Column.options" xml:space="preserve"><value>Opciones</value></data>
   <data name="Forms.PersonData.NotFound" xml:space="preserve"><value>No encontramos ese dato.</value></data>
+  <data name="Forms.PersonData.Ambiguous" xml:space="preserve"><value>Ese nombre coincide con más de un dato: decí cuál.</value></data>
   <data name="Forms.PersonData.MemberNotFound" xml:space="preserve"><value>Esa persona no es de la organización.</value></data>
   <data name="Forms.PersonData.TooMany" xml:space="preserve"><value>Llegó a 20 datos, el máximo de una organización.</value></data>
   <data name="Forms.PersonData.NameDuplicate" xml:space="preserve"><value>Ya hay un dato con ese nombre.</value></data>

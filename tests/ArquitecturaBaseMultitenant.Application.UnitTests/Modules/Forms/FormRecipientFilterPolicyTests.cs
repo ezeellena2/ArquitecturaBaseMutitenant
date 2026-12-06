@@ -37,9 +37,9 @@ public sealed class FormRecipientFilterPolicyTests
     private static readonly FormCatalogField Notes = Field("nota", "Nota", FormCatalogFieldType.Text) with { Role = FormCatalogFieldRole.Data };
     private static readonly FormCatalogField Removed = Field("rubro", "Rubro", FormCatalogFieldType.Text) with { IsActive = false };
 
-    private static readonly FormPersonDataActiveRow ZoneData = new(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, Zones);
-    private static readonly FormPersonDataActiveRow RegionData = new(Guid.NewGuid(), "Región", FormPersonDataType.Catalog, Guid.NewGuid());
-    private static readonly FormPersonDataActiveRow FileData = new(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null);
+    private static readonly FormPersonDataActiveRow ZoneData = new(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, Zones, "zona");
+    private static readonly FormPersonDataActiveRow RegionData = new(Guid.NewGuid(), "Región", FormPersonDataType.Catalog, Guid.NewGuid(), "region");
+    private static readonly FormPersonDataActiveRow FileData = new(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null, "legajo");
 
     [Theory]
     [InlineData("data-role")]

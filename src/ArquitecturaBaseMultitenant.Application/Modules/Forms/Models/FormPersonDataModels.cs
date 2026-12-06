@@ -122,10 +122,11 @@ public sealed record FormPersonDataValuesRow(Guid MemberId, string Name, IReadOn
 }
 
 /// <summary>
-/// Un dato activo de la organización con su fuente (E16): las columnas de la tabla de valores, la pestaña «Datos» y el dato que
-/// ordena la tabla. <see cref="CatalogId"/> es <c>null</c> en uno de texto.
+/// Un dato activo de la organización con su fuente (E16): las columnas de la tabla de valores, la pestaña «Datos», el dato que
+/// ordena la tabla y los campos de la acción del asistente que carga los datos de una persona, por su <see cref="Key"/>.
+/// <see cref="CatalogId"/> es <c>null</c> en uno de texto.
 /// </summary>
-public sealed record FormPersonDataActiveRow(Guid Id, string Name, FormPersonDataType Type, Guid? CatalogId)
+public sealed record FormPersonDataActiveRow(Guid Id, string Name, FormPersonDataType Type, Guid? CatalogId, string Key)
 {
     public override string ToString() => nameof(FormPersonDataActiveRow);
 }

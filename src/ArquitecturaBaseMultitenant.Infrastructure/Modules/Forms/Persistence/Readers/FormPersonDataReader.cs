@@ -122,7 +122,7 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
         return await context.Set<FormPersonDataDefinition>().AsNoTracking()
             .Where(data => data.TenantId == tenantId && data.IsActive)
             .OrderBy(data => data.Position).ThenBy(data => data.Id)
-            .Select(data => new FormPersonDataActiveRow(data.Id, data.Name, data.Type, data.CatalogId))
+            .Select(data => new FormPersonDataActiveRow(data.Id, data.Name, data.Type, data.CatalogId, data.Key))
             .ToListAsync(ct);
     }
 

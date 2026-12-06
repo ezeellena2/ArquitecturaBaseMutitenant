@@ -38,6 +38,7 @@ public static class FormsModule
         services.AddScoped<FormPersonDataValueEditor>();
         services.AddScoped<FormCatalogFileResolver>();
         services.AddScoped<IAssistantActionSource, FormCatalogActionSource>();
+        services.AddScoped<IAssistantActionSource, FormPersonDataActionSource>();
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();

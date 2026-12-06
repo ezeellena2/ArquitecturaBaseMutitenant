@@ -39,7 +39,8 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
     private const string Model = "assistant-action-battery";
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly IAssistantActionScenarioSource[] Scenarios = [new OrganizationUserActionScenarios(), new RoleActionScenarios(), new FormCatalogActionScenarios()];
+    private static readonly IAssistantActionScenarioSource[] Scenarios = [new OrganizationUserActionScenarios(), new RoleActionScenarios(), new FormCatalogActionScenarios(),
+        new FormPersonDataActionScenarios()];
 
     public static TheoryData<string> Actions() => [.. Scenarios.SelectMany(source => source.Actions)];
 

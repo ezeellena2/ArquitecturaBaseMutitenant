@@ -2,7 +2,6 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
@@ -36,21 +35,20 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 /// <item>La empresa y los roles se resuelven y se nombran solo con lo que piden sus listas en el diálogo de siempre
 /// (<c>companies.read</c> y <c>roles.read</c>), que <c>users.invite</c> y <c>users.manage</c> no traen: sin eso, como si no
 /// existieran.</item>
-/// <item>El destino es una persona de la organización por su nombre o su correo; con varias parecidas vuelve al modelo con
-/// <see cref="MemberErrors.AmbiguousCode"/>.</item>
+/// <item>El destino es una persona de la organización por su nombre o su correo (<see cref="MemberActionResolver"/>); con varias
+/// parecidas vuelve al modelo con <see cref="MemberErrors.AmbiguousCode"/>.</item>
 /// </list>
 /// Elegir por nombre, leer un elemento y aplicar las operaciones es de <see cref="AssistantActionInputs"/>, igual para todas las
 /// fuentes.
 /// </summary>
 internal sealed class OrganizationUserActionSource(
-    IOrganizationUserReader users,
+    MemberActionResolver members,
     CompanyActionResolver companies,
     RoleActionResolver roles,
     DelegationPermissionsResolver delegation,
     IEnumerable<IValidator<InviteOrganizationUserRequest>> inviteValidators,
     IEnumerable<IValidator<UpdateOrganizationUserRequest>> updateValidators,
-    ICurrentUser currentUser,
-    TimeProvider timeProvider) : IAssistantActionSource
+    ICurrentUser currentUser) : IAssistantActionSource
 {
     internal const string EmailField = "email";
     internal const string RolesField = "roles";
@@ -151,7 +149,7 @@ internal sealed class OrganizationUserActionSource(
         OrganizationUserRow? target = null;
         if (action.Target is not null)
         {
-            var found = await MatchTargetAsync(draft.Target, cancellationToken);
+            var found = await members.MatchAsync(draft.Target, cancellationToken);
             if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
             target = found.Value;
             if (!await CanActOnAsync(held, action, target, cancellationToken)) return Invalid(TargetPath, MemberErrors.HasMorePermissionsCode);
@@ -193,16 +191,7 @@ internal sealed class OrganizationUserActionSource(
         }
 
         if (errors.Count > 0) return new ValidationError(errors);
-        return new AssistantActionResolution(action, target?.MemberId, target?.Version, values)
-        {
-            SubjectUserIds = target?.UserId is { } userId ? [userId] : [],
-            SubjectLabels = target?.UserId is { } targetUser
-                ? new[] { target.DisplayName, target.Email?.DisplayValue }
-                    .Where(value => !string.IsNullOrWhiteSpace(value))
-                    .Select(value => new AssistantActionSubjectLabel(targetUser, value!))
-                    .ToArray()
-                : [],
-        };
+        return MemberActionResolver.WithSubject(new AssistantActionResolution(action, target?.MemberId, target?.Version, values), target);
     }
 
     // Sus campos son fijos: ninguna de sus acciones arma los campos desde su destino.
@@ -222,11 +211,9 @@ internal sealed class OrganizationUserActionSource(
         AssistantActionTargetView? target = null;
         if (action.Target is not null)
         {
-            if (resolution.TargetId is not { } memberId) return MemberErrors.NotFound;
-            var row = await users.FindByIdAsync(memberId, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
-            if (row is null) return MemberErrors.NotFound;
+            if (await members.FindAsync(resolution.TargetId, cancellationToken) is not { } row) return MemberErrors.NotFound;
             if (!await CanActOnAsync(held, action, row, cancellationToken)) return MemberErrors.HasMorePermissions;
-            target = new(row.MemberId, Label(row), row.Version, Detail(row));
+            target = MemberActionResolver.TargetOf(row, row.Version);
         }
 
         var views = new List<AssistantActionValueView>();
@@ -278,9 +265,7 @@ internal sealed class OrganizationUserActionSource(
         OrganizationUserRow? target = null;
         if (action.Target is not null)
         {
-            target = resolution.TargetId is { } memberId
-                ? await users.FindByIdAsync(memberId, timeProvider.GetUtcNow().UtcDateTime, cancellationToken)
-                : null;
+            target = await members.FindAsync(resolution.TargetId, cancellationToken);
             if (target is null) return Invalid(TargetPath, MemberErrors.NotFoundCode);
             if (!await CanActOnAsync(held, action, target, cancellationToken)) return Invalid(TargetPath, MemberErrors.HasMorePermissionsCode);
         }
@@ -365,27 +350,6 @@ internal sealed class OrganizationUserActionSource(
         context.Values.Add(new(input.Field, input.Value, JsonSerializer.SerializeToElement(resolved, AssistantActionInputs.Json), doubt));
     }
 
-    private async Task<Result<OrganizationUserRow>> MatchTargetAsync(string? text, CancellationToken cancellationToken)
-    {
-        if (!AssistantActionInputs.IsWritten(text)) return MemberErrors.NotFound;
-        var trimmed = text.Trim();
-        var page = await users.ListAsync(new ListOrganizationUsersRequest
-        {
-            Search = AssistantActionInputs.SearchOf(trimmed),
-            PageSize = AssistantActionLimits.Candidates,
-        }, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
-        var exact = page.Items.Where(row => AssistantActionInputs.Same(row.DisplayName, trimmed)
-            || (row.Email is { } email && string.Equals(email.Value, trimmed, StringComparison.OrdinalIgnoreCase))).ToArray();
-        var candidates = exact.Length > 0 ? exact : page.Items.Where(row => AssistantActionInputs.Contains(row.DisplayName, trimmed)).ToArray();
-        return candidates.Length switch
-        {
-            1 => candidates[0],
-            0 => MemberErrors.NotFound,
-            // Con varias personas parecidas no se elige una: el modelo pregunta a quién.
-            _ => MemberErrors.Ambiguous,
-        };
-    }
-
     // Actuar sobre alguien (0061): tener todo lo que le dan sus roles, en cada lugar. Sobre uno mismo, siempre; quitar a un
     // invitado es revocar su invitación, que no pide nada. Se leen solo los permisos de sus roles.
     private async Task<bool> CanActOnAsync(PermissionsByPlace held, AssistantActionDefinition action, OrganizationUserRow target,
@@ -433,12 +397,6 @@ internal sealed class OrganizationUserActionSource(
 
     // Un invitado, con la invitación vigente o vencida: lo que tiene guardado no vale hasta que acepte.
     private static bool IsInvited(OrganizationUserRow row) => row.State is OrganizationUserState.Invited or OrganizationUserState.Expired;
-
-    private static string Label(OrganizationUserRow row) =>
-        row.DisplayName.Length > 0 ? row.DisplayName : row.Email?.DisplayValue ?? row.Phone?.Value ?? string.Empty;
-
-    // Con nombre, el correo la distingue de otra con el mismo nombre; sin nombre, el correo ya es su nombre.
-    private static string? Detail(OrganizationUserRow row) => row.DisplayName.Length > 0 ? row.Email?.DisplayValue : null;
 
     private static ValidationError Invalid(string path, string code) => AssistantActionInputs.Invalid(path, code);
 

@@ -20,6 +20,7 @@ public enum AssistantRouteKey
     [JsonStringEnumMemberName("personal.account")] PersonalAccount,
     [JsonStringEnumMemberName("personal.organizations")] PersonalOrganizations,
     [JsonStringEnumMemberName("business.forms.catalogs")] BusinessFormCatalogs,
+    [JsonStringEnumMemberName("business.forms.persondata")] BusinessFormPersonData,
 }
 
 /// <summary>
@@ -34,6 +35,9 @@ public static class AssistantActionScreenRoutes
         AssistantActionScreen.UserDetail => AssistantRouteKey.BusinessUsers,
         AssistantActionScreen.RoleEditor or AssistantActionScreen.Roles => AssistantRouteKey.BusinessRoles,
         AssistantActionScreen.CatalogEditor => AssistantRouteKey.BusinessFormCatalogs,
+        AssistantActionScreen.PersonDataEditor => AssistantRouteKey.BusinessFormPersonData,
+        // La pestaña «Datos» está en la ficha de la persona, en Usuarios.
+        AssistantActionScreen.MemberData => AssistantRouteKey.BusinessUsers,
         _ => throw new ArgumentOutOfRangeException(nameof(screen), screen, "Pantalla sin traducción."),
     };
 }

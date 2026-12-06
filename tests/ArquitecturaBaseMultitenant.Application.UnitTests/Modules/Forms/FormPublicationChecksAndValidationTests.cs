@@ -425,7 +425,7 @@ public sealed class FormPublicationChecksAndValidationTests
         {
             ZoneField = new(Guid.CreateVersion7(), "zona", "Zona", FormCatalogFieldType.Catalog, ZonesId, false, false, null, null, null, 0,
                 true, FormCatalogFieldRole.Filter);
-            Zone = new FormPersonDataActiveRow(Guid.CreateVersion7(), "Zona", FormPersonDataType.Catalog, ZonesId);
+            Zone = new FormPersonDataActiveRow(Guid.CreateVersion7(), "Zona", FormPersonDataType.Catalog, ZonesId, "zona");
             Harness.PersonData.Add(Zone);
             var north = Guid.CreateVersion7();
             var south = Guid.CreateVersion7();

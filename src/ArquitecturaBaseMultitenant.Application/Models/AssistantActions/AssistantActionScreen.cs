@@ -16,4 +16,8 @@ public enum AssistantActionScreen
     Roles,
     /// <summary>El editor de un catálogo a mano, con sus opciones (Formularios).</summary>
     CatalogEditor,
+    /// <summary>El diálogo de un dato en «Datos de las personas»: uno nuevo o uno que ya existe (Formularios, E16).</summary>
+    PersonDataEditor,
+    /// <summary>La pestaña «Datos» de la ficha de una persona de la organización (Formularios, E16).</summary>
+    MemberData,
 }
