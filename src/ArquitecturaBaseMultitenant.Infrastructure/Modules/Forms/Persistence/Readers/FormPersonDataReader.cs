@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
@@ -178,6 +179,16 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
 
     public Task<bool> IsMemberAsync(Guid memberId, CancellationToken ct) =>
         OrganizationUserReader.ListedMembers(context, tenantContext.RequiredTenantId).AnyAsync(member => member.Id == memberId, ct);
+
+    public async Task<IReadOnlyDictionary<Guid, string>> FindRecipientValuesAsync(Guid userId, CancellationToken ct)
+    {
+        var tenantId = tenantContext.RequiredTenantId;
+        var row = await context.Set<FormPersonDataValues>().AsNoTracking()
+            .Where(values => values.TenantId == tenantId && context.Members.Any(member => member.TenantId == tenantId
+                && member.Id == values.MemberId && member.UserId == userId && member.Status == MemberStatus.Active))
+            .SingleOrDefaultAsync(ct);
+        return row?.ReadValues() ?? new Dictionary<Guid, string>();
+    }
 
     public Task<PagedResult<FormPersonDataChoiceRow>> ListChoicesAsync(Guid catalogId, ListFormPersonDataLookupsRequest request,
         CancellationToken ct)

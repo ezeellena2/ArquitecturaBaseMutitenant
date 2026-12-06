@@ -241,6 +241,33 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         return [.. rows.Select(row => row.ToStored())];
     }
 
+    // Filtra en la base, antes del tope: el GIN jsonb_path_ops de FieldValuesJson resuelve el @>, y del jsonb solo salen las claves
+    // pedidas, como en el lote sin filtro.
+    public async Task<IReadOnlyList<FormCatalogStoredItemRow>> ListMatchingActiveItemBatchAsync(Guid catalogId,
+        IReadOnlyCollection<string> fieldKeys, string match, int take, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(fieldKeys);
+        ArgumentException.ThrowIfNullOrWhiteSpace(match);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(take);
+        string[] keys = [.. fieldKeys.Where(key => !string.IsNullOrWhiteSpace(key)).Distinct(StringComparer.Ordinal)];
+        var tenantId = tenantContext.RequiredTenantId;
+        var rows = await context.Database.SqlQuery<ItemProjection>($"""
+            SELECT item."Id", item."Code", item."CodeNormalized", item."Text", item."Detail", item."DateValue", item."NumberValue",
+                item."Position", item."IsActive",
+                COALESCE((
+                    SELECT jsonb_object_agg(wanted.key, item."FieldValuesJson" -> wanted.key)
+                    FROM unnest({keys}::text[]) AS wanted(key)
+                    WHERE jsonb_exists(item."FieldValuesJson", wanted.key)
+                ), jsonb_build_object())::text AS "FieldValuesJson"
+            FROM tenant."FormCatalogItems" AS item
+            WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {catalogId} AND item."IsActive"
+                AND item."FieldValuesJson" @> {match}::jsonb
+            ORDER BY item."Position"
+            LIMIT {take}
+            """).ToListAsync(ct);
+        return [.. rows.Select(row => row.ToStored())];
+    }
+
     public async Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
         CancellationToken ct)
     {

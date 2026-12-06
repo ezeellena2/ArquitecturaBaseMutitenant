@@ -116,6 +116,17 @@ public sealed class WhatsAppFormSendServiceTests
         var offerRejected = await harness.Service.SendFormAsync(
             WhatsAppInbox.Internal, harness.InternalChat.Id, new SendWhatsAppFormRequest(defId, verId, null), Ct);
         Assert.Equal(FormOfferErrors.NoOptionsCode, offerRejected.Error.Code);
+        Assert.Null(offerRejected.Error.Metadata);
+
+        // A quien lo recibe le falta un dato (E16) -> el problema dice cuál, nunca las opciones.
+        harness.FormSource.Sendable = new StructuredSendableForm(
+            version,
+            new Dictionary<Guid, IReadOnlyList<StructuredOfferedOption>>(),
+            [new StructuredOfferProblem(fieldId, "Producto", FormOfferErrors.RecipientDataMissingCode, DataName: "Zona")]);
+        var dataMissing = await harness.Service.SendFormAsync(
+            WhatsAppInbox.Internal, harness.InternalChat.Id, new SendWhatsAppFormRequest(defId, verId, null), Ct);
+        Assert.Equal((FormOfferErrors.RecipientDataMissingCode, (object?)"Zona"),
+            (dataMissing.Error.Code, dataMissing.Error.Metadata![StructuredOfferProblem.DataNameKey]));
 
         // Oferta válida pero sin binding publicado en la WABA del número -> WhatsApp.Flow.NotPublishedForNumber
         harness.FormSource.Sendable = new StructuredSendableForm(

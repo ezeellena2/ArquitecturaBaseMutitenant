@@ -44,6 +44,7 @@ public static class FormsModule
         services.AddScoped<FormRecipientFilterPolicy>();
         services.AddScoped<FormDetailBuilder>();
         services.AddScoped<FormListBuilder>();
+        services.AddScoped<FormOfferFilterResolver>();
         services.AddScoped<FormOfferBuilder>();
         services.AddScoped<FormPreviewBuilder>();
         services.AddScoped<FormPublicationPolicy>();

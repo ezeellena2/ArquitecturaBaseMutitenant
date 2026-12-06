@@ -158,6 +158,9 @@ internal sealed class WhatsAppFormSendService(
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
 
+    // Con RecipientDataMissing, el dato que le falta a quien lo recibe va en el problema; las opciones, nunca.
     private static Error OfferProblemError(StructuredOfferProblem problem) =>
-        Error.Conflict(problem.Code, "The form offer cannot be sent.");
+        Error.Conflict(problem.Code, "The form offer cannot be sent.", problem.DataName is { } dataName
+            ? new Dictionary<string, object?> { [StructuredOfferProblem.DataNameKey] = dataName }
+            : null);
 }

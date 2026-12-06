@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Phones;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
@@ -24,7 +25,9 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Forms;
 /// El armado de la oferta de una pregunta «De un catálogo» (E14, B4, §6b.2 y §10): lee una fila más que el tope (<c>201</c> en
 /// «elegir una», <c>21</c> en «elegir varias») sin traer todo el catálogo, reporta los cinco problemas de <see cref="FormOfferErrors"/>,
 /// aplica la presentación del catálogo o la propia de la pregunta, corta nombres largos con <see cref="FormOptionTitle"/> poniendo el
-/// nombre completo primero en el detalle y respeta «Sin incluir a quien lo recibe».
+/// nombre completo primero en el detalle y respeta «Sin incluir a quien lo recibe». Con filtros por destinatario (E16, B8) filtra en la
+/// base antes del tope para el miembro real, y frena con el dato que falta, el filtro que dejó de funcionar o un cliente; la vista
+/// oficial usa solo los filtros fijos (176).
 /// </summary>
 public sealed class FormOfferBuilderTests
 {
@@ -363,6 +366,213 @@ public sealed class FormOfferBuilderTests
         Assert.Equal("VIP", withPermission[qContacts][0].Detail);
     }
 
+    [Fact]
+    public async Task Each_zone_gets_only_its_options_filtered_before_the_limit_for_the_real_member()
+    {
+        var zones = new ZoneScenario();
+        var question = zones.Question(new StructuredOptionFilter(zones.ZoneField.Id, zones.ZoneData.Id, null),
+            new StructuredOptionFilter(zones.KindField.Id, null, "Frío"));
+
+        var north = await zones.Harness.Builder.BuildAsync(Version(question), StructuredRecipient.Member(zones.NorthUser), "es-AR", Ct);
+        var south = await zones.Harness.Builder.BuildAsync(Version(question), StructuredRecipient.Member(zones.SouthUser), "es-AR", Ct);
+
+        Assert.True(north.CanSend);
+        Assert.Equal(["Frigorífico Norte"], north.Offers[question.FieldId].Select(option => option.Text));
+        Assert.Equal(["Frigorífico Sur", "Lácteos Sur"], south.Offers[question.FieldId].Select(option => option.Text));
+        // Se filtra en la base, antes del tope, con una fila más: nunca la lista entera ni el lote sin filtro.
+        Assert.Empty(zones.Harness.CatalogReader.BatchTakes);
+        Assert.All(zones.Harness.CatalogReader.MatchingTakes, read => Assert.Equal((zones.ProvidersId, FormLimits.MaxCatalogChoiceOptions + 1),
+            (read.CatalogId, read.Take)));
+        Assert.Equal([zones.NorthUser, zones.SouthUser], zones.Harness.PersonDataReads);
+    }
+
+    [Fact]
+    public async Task Without_the_data_or_with_an_option_of_another_source_the_operator_sees_the_reason_and_the_count_but_no_options()
+    {
+        var zones = new ZoneScenario();
+        var question = zones.Question(new StructuredOptionFilter(zones.ZoneField.Id, zones.ZoneData.Id, null));
+        var withoutData = Guid.NewGuid();
+        var otherSource = Guid.NewGuid();
+        zones.Harness.ValuesByUser[otherSource] = new() { [zones.ZoneData.Id] = Guid.NewGuid().ToString("D") };
+        var retired = Guid.NewGuid();
+        zones.Harness.ValuesByUser[retired] = new() { [zones.ZoneData.Id] = zones.RetiredZone.ToString("D") };
+
+        foreach (var user in new[] { withoutData, otherSource })
+        {
+            var result = await zones.Harness.Builder.BuildAsync(Version(question), StructuredRecipient.Member(user), "es-AR", Ct);
+            var problem = Assert.Single(result.Problems);
+            Assert.Equal(FormOfferErrors.RecipientDataMissingCode, problem.Code);
+            Assert.Equal("Zona", problem.DataName);
+            Assert.Null(problem.MaxOptions);
+            Assert.Equal((question.FieldId, 0), (Assert.Single(result.OptionCounts).FieldId, result.OptionCounts[0].Count));
+            Assert.Empty(result.Offers[question.FieldId]);
+            var error = result.FirstError()!;
+            Assert.Equal((FormOfferErrors.RecipientDataMissingCode, (object?)"Zona"), (error.Code, error.Metadata![FormOfferErrors.DataNameKey]));
+        }
+
+        Assert.Empty(zones.Harness.CatalogReader.MatchingTakes);
+
+        // Una opción dada de baja de la fuente actual se conserva y sigue filtrando.
+        var kept = await zones.Harness.Builder.BuildAsync(Version(question), StructuredRecipient.Member(retired), "es-AR", Ct);
+        Assert.Equal(["Depósito Este"], kept.Offers[question.FieldId].Select(option => option.Text));
+    }
+
+    [Fact]
+    public async Task A_broken_filter_stops_the_offer_and_never_sends_the_whole_list()
+    {
+        var zones = new ZoneScenario();
+        var dataField = zones.KindField with { Id = Guid.NewGuid(), Key = "nota", Role = FormCatalogFieldRole.Data };
+        var removedField = zones.KindField with { Id = Guid.NewGuid(), Key = "viejo", IsActive = false };
+        var otherSourceData = new FormPersonDataActiveRow(Guid.NewGuid(), "Región", FormPersonDataType.Catalog, Guid.NewGuid());
+        var textData = new FormPersonDataActiveRow(Guid.NewGuid(), "Legajo", FormPersonDataType.Text, null);
+        zones.Harness.PersonData.AddRange([otherSourceData, textData]);
+        zones.SetFields(zones.ZoneField, zones.KindField, zones.OwnField, dataField, removedField);
+
+        StructuredOptionFilter[] broken =
+        [
+            new(Guid.NewGuid(), null, "Frío"),                         // un campo que ya no está
+            new(dataField.Id, null, "Frío"),                           // un campo que dejó de ser «Filtro»
+            new(removedField.Id, null, "Frío"),                        // un campo quitado
+            new(zones.ZoneField.Id, Guid.NewGuid(), null),             // un dato dado de baja
+            new(zones.ZoneField.Id, otherSourceData.Id, null),         // un dato con otra fuente
+            new(zones.ZoneField.Id, textData.Id, null),                // un dato de texto
+            new(zones.KindField.Id, zones.ZoneData.Id, null),          // según quien lo recibe en un campo que no es de catálogo
+            new(zones.OwnField.Id, null, "quizás"),                    // un valor fijo que no es de su tipo
+            new(zones.ZoneField.Id, null, "no-es-una-opción"),
+        ];
+        foreach (var filter in broken)
+        {
+            var question = zones.Question(filter);
+            var result = await zones.Harness.Builder.BuildAsync(Version(question), StructuredRecipient.Member(zones.NorthUser), "es-AR", Ct);
+            Assert.Equal(FormOfferErrors.FilterUnavailableCode, Assert.Single(result.Problems).Code);
+            Assert.Empty(result.Offers[question.FieldId]);
+        }
+
+        Assert.Empty(zones.Harness.CatalogReader.BatchTakes);
+        Assert.Empty(zones.Harness.CatalogReader.MatchingTakes);
+    }
+
+    [Fact]
+    public async Task A_customer_gets_the_fixed_filters_but_not_a_question_that_depends_on_a_persons_data()
+    {
+        var zones = new ZoneScenario();
+        var customer = StructuredRecipient.Contact(Guid.NewGuid());
+        var fixedOnly = zones.Question(new StructuredOptionFilter(zones.KindField.Id, null, "Frío"),
+            new StructuredOptionFilter(zones.OwnField.Id, null, "true"));
+        var byRecipient = zones.Question(new StructuredOptionFilter(zones.ZoneField.Id, zones.ZoneData.Id, null));
+
+        var offered = await zones.Harness.Builder.BuildAsync(Version(fixedOnly), customer, "es-AR", Ct);
+        var refused = await zones.Harness.Builder.BuildAsync(Version(byRecipient), customer, "es-AR", Ct);
+
+        Assert.Equal(["Frigorífico Norte", "Frigorífico Sur"], offered.Offers[fixedOnly.FieldId].Select(option => option.Text));
+        Assert.Equal(FormOfferErrors.NotForCustomersCode, Assert.Single(refused.Problems).Code);
+        Assert.Equal(FormOfferErrors.NotForCustomers, refused.FirstError());
+        Assert.Empty(zones.Harness.PersonDataReads);
+    }
+
+    [Fact]
+    public async Task Filtered_options_over_the_limit_report_too_many_with_the_read_count_and_two_hundred_are_offered()
+    {
+        var zones = new ZoneScenario();
+        zones.SetNorthOptions(FormLimits.MaxCatalogChoiceOptions);
+        var choice = zones.Question(new StructuredOptionFilter(zones.ZoneField.Id, zones.ZoneData.Id, null));
+
+        var exact = await zones.Harness.Builder.BuildAsync(Version(choice), StructuredRecipient.Member(zones.NorthUser), "es-AR", Ct);
+        Assert.Equal(FormLimits.MaxCatalogChoiceOptions, exact.Offers[choice.FieldId].Count);
+
+        zones.SetNorthOptions(FormLimits.MaxCatalogChoiceOptions + 1);
+        var over = await zones.Harness.Builder.BuildAsync(Version(choice), StructuredRecipient.Member(zones.NorthUser), "es-AR", Ct);
+        var problem = Assert.Single(over.Problems);
+        Assert.Equal((FormOfferErrors.TooManyOptionsCode, (int?)FormLimits.MaxCatalogChoiceOptions), (problem.Code, problem.MaxOptions));
+        Assert.Equal(FormLimits.MaxCatalogChoiceOptions + 1, Assert.Single(over.OptionCounts).Count);
+        Assert.Empty(over.Offers[choice.FieldId]);
+    }
+
+    [Fact]
+    public async Task The_official_preview_uses_the_fixed_filters_and_not_the_ones_by_recipient()
+    {
+        var zones = new ZoneScenario();
+        var both = zones.Question(new StructuredOptionFilter(zones.ZoneField.Id, zones.ZoneData.Id, null),
+            new StructuredOptionFilter(zones.KindField.Id, null, "Frío"));
+        var byRecipientOnly = zones.Question(new StructuredOptionFilter(zones.ZoneField.Id, Guid.NewGuid(), null));
+        var brokenFixed = zones.Question(new StructuredOptionFilter(Guid.NewGuid(), null, "Frío"));
+
+        var samples = await zones.Harness.Builder.BuildPreviewSamplesAsync(Version(both, byRecipientOnly, brokenFixed), Guid.NewGuid(),
+            FormPreviewSampleAccess.Everything, "es-AR", Ct);
+
+        Assert.Equal(["Frigorífico Norte", "Frigorífico Sur", "Lácteos Sur"], samples[both.FieldId].Select(sample => sample.Text));
+        Assert.Equal(5, samples[byRecipientOnly.FieldId].Count);
+        Assert.Empty(samples[brokenFixed.FieldId]);
+        Assert.Empty(zones.Harness.PersonDataReads);
+        Assert.All(zones.Harness.CatalogReader.MatchingTakes, read => Assert.Equal(FormOfferBuilder.PreviewSampleLimit, read.Take));
+    }
+
+    /// <summary>
+    /// Proveedores con su zona (un campo «De un catálogo» de Zonas), su rubro y si es propio, todos «Filtro»; el dato «Zona» de las
+    /// personas toma sus opciones de Zonas, y hay una persona del norte y una del sur.
+    /// </summary>
+    private sealed class ZoneScenario
+    {
+        public OfferTestHarness Harness { get; } = new();
+        public Guid ZonesId { get; } = Guid.NewGuid();
+        public Guid ProvidersId { get; } = Guid.NewGuid();
+        public Guid North { get; } = Guid.NewGuid();
+        public Guid South { get; } = Guid.NewGuid();
+        public Guid RetiredZone { get; } = Guid.NewGuid();
+        public Guid NorthUser { get; } = Guid.NewGuid();
+        public Guid SouthUser { get; } = Guid.NewGuid();
+        public FormCatalogField ZoneField { get; }
+        public FormCatalogField KindField { get; } = FilterField("rubro", "Rubro", FormCatalogFieldType.Text, null, 1);
+        public FormCatalogField OwnField { get; } = FilterField("propio", "Propio", FormCatalogFieldType.YesNo, null, 2);
+        public FormPersonDataActiveRow ZoneData { get; }
+
+        public ZoneScenario()
+        {
+            ZoneField = FilterField("zona", "Zona", FormCatalogFieldType.Catalog, ZonesId, 0);
+            ZoneData = new FormPersonDataActiveRow(Guid.NewGuid(), "Zona", FormPersonDataType.Catalog, ZonesId);
+            Harness.AddManualCatalog(ZonesId, "Zonas",
+            [
+                new FormCatalogStoredItemRow(North, "N", "N", "Norte", null, null, 0, true),
+                new FormCatalogStoredItemRow(South, "S", "S", "Sur", null, null, 1, true),
+                new FormCatalogStoredItemRow(RetiredZone, "E", "E", "Este", null, null, 2, false),
+            ]);
+            Harness.AddManualCatalog(ProvidersId, "Proveedores",
+            [
+                Provider(0, "Frigorífico Norte", North, "Frío", true),
+                Provider(1, "Ferretería Norte", North, "Seco", false),
+                Provider(2, "Frigorífico Sur", South, "Frío", true),
+                Provider(3, "Lácteos Sur", South, "Frío", false),
+                Provider(4, "Depósito Este", RetiredZone, "Seco", false),
+            ], fields: [ZoneField, KindField, OwnField]);
+            Harness.PersonData.Add(ZoneData);
+            Harness.ValuesByUser[NorthUser] = new() { [ZoneData.Id] = North.ToString("D") };
+            Harness.ValuesByUser[SouthUser] = new() { [ZoneData.Id] = South.ToString("D") };
+        }
+
+        public StructuredFormQuestion Question(params StructuredOptionFilter[] filters) =>
+            CatalogChoice(Guid.NewGuid(), "Proveedor", ProvidersId, required: true) with { Filters = filters };
+
+        public void SetFields(params FormCatalogField[] fields) =>
+            Harness.CatalogReader.Presentations[ProvidersId] = new FormCatalogPresentationRow(FormCatalogField.ToJson(fields),
+                FormCatalogPresentation.Default.ToJson());
+
+        /// <summary>Deja exactamente <paramref name="count"/> proveedores del norte, todos «Frío», detrás de los demás.</summary>
+        public void SetNorthOptions(int count)
+        {
+            var items = Harness.CatalogReader.Items[ProvidersId];
+            items.RemoveAll(item => item.FieldValuesJson.Contains(North.ToString("D"), StringComparison.Ordinal));
+            var start = items.Max(item => item.Position) + 1;
+            items.AddRange(Enumerable.Range(0, count).Select(index => Provider(start + index, $"Norte {index + 1:000}", North, "Frío", true)));
+        }
+
+        private static FormCatalogField FilterField(string key, string name, FormCatalogFieldType type, Guid? source, int position) =>
+            new(Guid.NewGuid(), key, name, type, source, false, false, null, null, null, position, true, FormCatalogFieldRole.Filter);
+
+        private static FormCatalogStoredItemRow Provider(int position, string text, Guid zone, string kind, bool own) =>
+            new(Guid.NewGuid(), $"P{position}", $"P{position}", text, null, null, position, true,
+                $$"""{"zona": "{{zone:D}}", "rubro": "{{kind}}", "propio": {{(own ? "true" : "false")}}}""");
+    }
+
     private static StructuredFormVersion Version(params StructuredFormQuestion[] questions) =>
         new(Guid.NewGuid(), Guid.NewGuid(), 1, "VIS", "Visita", StructuredFormAudience.Both, "Enviar", questions, [], new string('a', 64));
 
@@ -382,6 +592,10 @@ public sealed class FormOfferBuilderTests
         public List<StructuredContact> Contacts { get; set; } = [];
         public bool ContactsChannelAvailable { get; set; } = true;
 
+        /// <summary>Los datos activos de las personas y los valores del miembro real de cada cuenta (E16).</summary>
+        public List<FormPersonDataActiveRow> PersonData { get; } = [];
+        public Dictionary<Guid, Dictionary<Guid, string>> ValuesByUser { get; } = [];
+
         public FormOfferBuilder Builder
         {
             get
@@ -395,9 +609,24 @@ public sealed class FormOfferBuilderTests
                 var directory = new FakeMemberDirectory(this);
                 var contactSource = new FakeContactSource(this);
                 var filtersPolicy = new FormCatalogFiltersPolicy(directory, contactSource, new NoPermissions(), new NoCurrentUser());
-                return new FormOfferBuilder(CatalogReader, presentations, filtersPolicy, values, directory, contactSource);
+                var personData = InterfaceStub.Of<IFormPersonDataReader>(new()
+                {
+                    [nameof(IFormPersonDataReader.ListActiveAsync)] = _ =>
+                        Task.FromResult<IReadOnlyList<FormPersonDataActiveRow>>([.. PersonData]),
+                    [nameof(IFormPersonDataReader.FindRecipientValuesAsync)] = args =>
+                    {
+                        PersonDataReads.Add((Guid)args[0]!);
+                        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+                            ValuesByUser.GetValueOrDefault((Guid)args[0]!) ?? new Dictionary<Guid, string>());
+                    },
+                });
+                return new FormOfferBuilder(CatalogReader, presentations, filtersPolicy, values, directory, contactSource,
+                    new FormOfferFilterResolver(CatalogReader, personData));
             }
         }
+
+        /// <summary>Las cuentas de las que se leyeron los valores del miembro real.</summary>
+        public List<Guid> PersonDataReads { get; } = [];
 
         public void AddManualCatalog(Guid id, string name, int totalActive, bool isActive = true)
         {
@@ -437,6 +666,9 @@ public sealed class FormOfferBuilderTests
         public List<(Guid CatalogId, int Take)> BatchTakes { get; } = [];
         public List<string[]> RequestedFieldKeys { get; } = [];
 
+        /// <summary>Los lotes filtrados en la base (E16): el catálogo, el objeto que tienen que contener sus campos y el tope.</summary>
+        public List<(Guid CatalogId, string Match, int Take)> MatchingTakes { get; } = [];
+
         public Task<FormCatalogStoredRow?> FindAsync(Guid catalogId, CancellationToken ct) =>
             Task.FromResult(Catalogs.GetValueOrDefault(catalogId));
 
@@ -447,11 +679,30 @@ public sealed class FormOfferBuilderTests
             IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct)
         {
             BatchTakes.Add((catalogId, take));
+            return Task.FromResult(ActiveBatch(Items.GetValueOrDefault(catalogId) ?? [], fieldKeys, afterPosition, take));
+        }
+
+        // Como FieldValuesJson @> match: cada clave del filtro está en los campos de la opción con el mismo valor JSON.
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListMatchingActiveItemBatchAsync(Guid catalogId,
+            IReadOnlyCollection<string> fieldKeys, string match, int take, CancellationToken ct)
+        {
+            MatchingTakes.Add((catalogId, match, take));
+            var wanted = FormCatalogItem.FieldValuesFromJson(match);
+            var matching = (Items.GetValueOrDefault(catalogId) ?? []).Where(item =>
+            {
+                var stored = FormCatalogItem.FieldValuesFromJson(item.FieldValuesJson);
+                return wanted.All(pair => stored.TryGetValue(pair.Key, out var value) && FormCatalogFieldValues.SameValue(value, pair.Value));
+            });
+            return Task.FromResult(ActiveBatch(matching, fieldKeys, afterPosition: null, take));
+        }
+
+        private IReadOnlyList<FormCatalogStoredItemRow> ActiveBatch(IEnumerable<FormCatalogStoredItemRow> items,
+            IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take)
+        {
             string[] keys = [.. fieldKeys];
             RequestedFieldKeys.Add(keys);
             var keySet = keys.ToHashSet(StringComparer.Ordinal);
-            var list = Items.GetValueOrDefault(catalogId) ?? [];
-            return Task.FromResult<IReadOnlyList<FormCatalogStoredItemRow>>([.. list
+            return [.. items
                 .Where(item => item.IsActive && (afterPosition is null || item.Position > afterPosition))
                 .OrderBy(item => item.Position).Take(take)
                 .Select(item => keySet.Count == 0
@@ -461,11 +712,14 @@ public sealed class FormOfferBuilderTests
                         FieldValuesJson = JsonSerializer.Serialize(FormCatalogItem.FieldValuesFromJson(item.FieldValuesJson)
                             .Where(entry => keySet.Contains(entry.Key))
                             .ToDictionary(entry => entry.Key, entry => entry.Value)),
-                    })]);
+                    })];
         }
 
+        // Las opciones de la fuente con esas identidades, activas y dadas de baja.
         public Task<IReadOnlyList<FormCatalogOptionRow>> ListOptionsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> optionIds, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<FormCatalogOptionRow>>([]);
+            Task.FromResult<IReadOnlyList<FormCatalogOptionRow>>([.. (Items.GetValueOrDefault(catalogId) ?? [])
+                .Where(item => optionIds.Contains(item.Id))
+                .Select(item => new FormCatalogOptionRow(item.Id, item.Code, item.CodeNormalized, item.Text, item.Position, item.IsActive))]);
         public Task<PagedResult<FormCatalogStoredRow>> ListAsync(ListFormCatalogsRequest request, bool contactsChannelAvailable, CancellationToken ct) => throw new NotSupportedException();
         public Task<FormCatalogFilterCountsResponse> CountFiltersAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<FormCatalogFieldsRow?> FindFieldsAsync(Guid catalogId, CancellationToken ct) => throw new NotSupportedException();

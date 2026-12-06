@@ -323,6 +323,7 @@ public sealed class FormCatalogActionSourceTests
         public Task<FormCatalogPresentationRow?> FindPresentationAsync(Guid catalogId, CancellationToken ct) =>
             Task.FromResult<FormCatalogPresentationRow?>(catalogId == _catalog.Id ? new(FormCatalogField.ToJson(fields ?? []), "{}") : null);
 
+        public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListMatchingActiveItemBatchAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys, string match, int take, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId,
             IReadOnlyCollection<string> fieldKeys, int? afterPosition, int take, CancellationToken ct) =>
             throw new NotSupportedException();

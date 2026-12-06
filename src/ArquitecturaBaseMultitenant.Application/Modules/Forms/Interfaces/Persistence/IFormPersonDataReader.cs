@@ -55,6 +55,12 @@ public interface IFormPersonDataReader
     Task<bool> IsMemberAsync(Guid memberId, CancellationToken ct);
 
     /// <summary>
+    /// Los valores del miembro real de quien recibe un formulario (B8): la membresía activa de esa cuenta en la organización, por la
+    /// identidad de cada dato. Vacío si la cuenta no es un miembro activo o no tiene valores.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> FindRecipientValuesAsync(Guid userId, CancellationToken ct);
+
+    /// <summary>
     /// Las opciones activas de la fuente de un dato, en su orden y con búsqueda por el texto: solo su identidad y su texto, sin el
     /// detalle ni los valores de sus campos, así no concede <c>formcatalogs.read</c>.
     /// </summary>

@@ -51,6 +51,14 @@ public interface IFormCatalogReader
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListActiveItemBatchAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys,
         int? afterPosition, int take, CancellationToken ct);
 
+    /// <summary>
+    /// Como <see cref="ListActiveItemBatchAsync"/> desde la primera, solo con las opciones cuyos campos contienen
+    /// <paramref name="match"/>, un objeto JSON de clave a valor (<c>FieldValuesJson @&gt;</c>, con su índice GIN): la oferta filtrada
+    /// por destinatario (E16), que filtra en la base antes del tope y lee una fila más, nunca el catálogo entero.
+    /// </summary>
+    Task<IReadOnlyList<FormCatalogStoredItemRow>> ListMatchingActiveItemBatchAsync(Guid catalogId, IReadOnlyCollection<string> fieldKeys,
+        string match, int take, CancellationToken ct);
+
     /// <summary>Las opciones del catálogo con esos ids, sin las de otro: lo que vuelve a leer una propuesta guardada (ADR 0068 §9).</summary>
     Task<IReadOnlyList<FormCatalogStoredItemRow>> ListItemsByIdsAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds, CancellationToken ct);
 

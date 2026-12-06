@@ -133,6 +133,9 @@ public sealed record StructuredOptionCount(Guid FieldId, string Label, int Count
 public sealed record StructuredOfferProblem(Guid? FieldId, string? Label, string Code, int? MinSelections = null, int? MaxOptions = null,
     string? DataName = null)
 {
+    /// <summary>La clave de <see cref="DataName"/> en el error del canal al mandar, la misma que lee la pantalla (<c>dataName</c>).</summary>
+    public const string DataNameKey = "dataName";
+
     public override string ToString() => nameof(StructuredOfferProblem);
 }
 

@@ -35,6 +35,9 @@ internal sealed record FormOfferBuildResult(
         FormOfferErrors.NoOptionsCode => FormOfferErrors.NoOptions,
         FormOfferErrors.CatalogUnavailableCode => FormOfferErrors.CatalogUnavailable,
         FormOfferErrors.PresentationInvalidCode => FormOfferErrors.PresentationInvalid,
+        FormOfferErrors.RecipientDataMissingCode => FormOfferErrors.RecipientDataMissing(Problems[0].DataName ?? string.Empty),
+        FormOfferErrors.FilterUnavailableCode => FormOfferErrors.FilterUnavailable,
+        FormOfferErrors.NotForCustomersCode => FormOfferErrors.NotForCustomers,
         _ => FormOfferErrors.CatalogUnavailable,
     };
 
@@ -57,7 +60,8 @@ internal sealed record FormPreviewSampleAccess(bool Catalogs, bool Contacts, boo
 /// Prepara la oferta dinámica de las preguntas «De un catálogo» para un destinatario (E14, §6b.2), leyendo a lo sumo una fila más que el
 /// tope (<c>201</c> en «elegir una», <c>21</c> en «elegir varias») para detectar desborde sin cargar el catálogo entero, y recortando los
 /// nombres largos con <see cref="FormOptionTitle"/>. En una página de varios formularios, cada catálogo se lee, se decide y se formatea
-/// una sola vez, aunque lo usen muchas preguntas.
+/// una sola vez, aunque lo usen muchas preguntas. Los filtros por destinatario de una pregunta (E16) los resuelve
+/// <see cref="FormOfferFilterResolver"/> para el miembro real, y filtran en la base antes del tope.
 /// </summary>
 internal sealed class FormOfferBuilder(
     IFormCatalogReader catalogReader,
@@ -65,7 +69,8 @@ internal sealed class FormOfferBuilder(
     FormCatalogFiltersPolicy filtersPolicy,
     FormCatalogFieldValuePolicy values,
     IMemberDirectoryReader memberDirectory,
-    IStructuredContactSource contacts)
+    IStructuredContactSource contacts,
+    FormOfferFilterResolver recipientFilters)
 {
     public const int PreviewSampleLimit = 20;
 
@@ -123,9 +128,16 @@ internal sealed class FormOfferBuilder(
                 continue;
             }
 
+            var filtered = await ResolveFiltersAsync(question, catalog, recipient, scope, ct);
+            if (filtered.ProblemCode is { } filterProblem)
+            {
+                built.Problem(question, 0, filterProblem, null, filtered.DataName);
+                continue;
+            }
+
             if (catalog.Source == FormCatalogSource.Manual)
             {
-                await BuildManualOfferAsync(question, catalog, maxOptions, scope, built, ct);
+                await BuildManualOfferAsync(question, catalog, maxOptions, filtered.Match, scope, built, ct);
                 continue;
             }
 
@@ -138,6 +150,7 @@ internal sealed class FormOfferBuilder(
     /// <summary>
     /// Las opciones de ejemplo en memoria para la vista oficial de una versión sellada (E14, §6.5 y B7): hasta 20 activas en orden por
     /// pregunta de catálogo, y en miembros y contactos la lista que vería quien consulta, con lo que <paramref name="access"/> le deja ver.
+    /// Con los filtros fijos de la pregunta y sin los según quien lo recibe (E16, 176); con un filtro fijo que dejó de funcionar, ninguna.
     /// </summary>
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<StructuredSampleOption>>> BuildPreviewSamplesAsync(
         StructuredFormVersion version,
@@ -173,17 +186,32 @@ internal sealed class FormOfferBuilder(
                 continue;
             }
 
-            samples[question.FieldId] = catalog.Source == FormCatalogSource.Manual
-                ? await BuildManualPreviewSamplesAsync(question, catalog, scope, ct)
-                : await BuildFilteredPreviewSamplesAsync(catalog, viewerUserId, access, ct);
+            var filtered = await ResolveFiltersAsync(question, catalog, recipient: null, scope, ct);
+            samples[question.FieldId] = filtered.ProblemCode is not null ? []
+                : catalog.Source == FormCatalogSource.Manual
+                    ? await BuildManualPreviewSamplesAsync(question, catalog, filtered.Match, scope, ct)
+                    : await BuildFilteredPreviewSamplesAsync(catalog, viewerUserId, access, ct);
         }
 
         return samples;
     }
 
+    /// <summary>
+    /// Los filtros por destinatario de la pregunta para <paramref name="recipient"/> o, sin él, para la vista oficial (176); solo un
+    /// catálogo a mano tiene campos que filtrar.
+    /// </summary>
+    private async Task<FormOfferFilterOutcome> ResolveFiltersAsync(StructuredFormQuestion question, FormCatalogStoredRow catalog,
+        StructuredRecipient? recipient, OfferScope scope, CancellationToken ct)
+    {
+        if (question.Filters is not { Count: > 0 }) return FormOfferFilterOutcome.Unfiltered;
+        var presentation = catalog.Source == FormCatalogSource.Manual ? await PresentationAsync(catalog.Id, scope, ct) : null;
+        return await recipientFilters.ResolveAsync(question, catalog.Id, presentation, recipient, scope.Filters, ct);
+    }
+
     private async Task<IReadOnlyList<StructuredSampleOption>> BuildManualPreviewSamplesAsync(
         StructuredFormQuestion question,
         FormCatalogStoredRow catalog,
+        string? match,
         OfferScope scope,
         CancellationToken ct)
     {
@@ -196,8 +224,7 @@ internal sealed class FormOfferBuilder(
             return [];
         }
 
-        string[] fieldKeys = [.. layout.Fields.Values.Select(field => field.Key).Distinct(StringComparer.Ordinal)];
-        var batch = await catalogReader.ListActiveItemBatchAsync(catalog.Id, fieldKeys, afterPosition: null, take: PreviewSampleLimit, ct);
+        var batch = await ReadActiveItemsAsync(catalog.Id, layout, match, PreviewSampleLimit, ct);
         if (batch.Count == 0) return [];
 
         var built = await presentations.BuildAsync(layout, batch, await CultureAsync(scope, ct), ct);
@@ -277,14 +304,15 @@ internal sealed class FormOfferBuilder(
         StructuredFormQuestion question,
         FormCatalogStoredRow catalog,
         int maxOptions,
+        string? match,
         OfferScope scope,
         OfferParts built,
         CancellationToken ct)
     {
-        var key = (catalog.Id, maxOptions, PresentationKey(question.Presentation));
+        var key = (catalog.Id, maxOptions, PresentationKey(question.Presentation), match ?? string.Empty);
         if (!scope.ManualReads.TryGetValue(key, out var read))
         {
-            read = await ReadManualAsync(question.Presentation, catalog, maxOptions, scope, ct);
+            read = await ReadManualAsync(question.Presentation, catalog, maxOptions, match, scope, ct);
             scope.ManualReads[key] = read;
         }
 
@@ -323,8 +351,12 @@ internal sealed class FormOfferBuilder(
         built.Offer(question, read.Options);
     }
 
+    /// <summary>
+    /// Las opciones activas hasta una más que el tope; con filtros, las que deja <paramref name="match"/>, filtradas en la base, y como
+    /// cantidad del desborde las leídas, porque no se cuentan todas.
+    /// </summary>
     private async Task<ManualRead> ReadManualAsync(StructuredOptionPresentation? ownPresentation, FormCatalogStoredRow catalog,
-        int maxOptions, OfferScope scope, CancellationToken ct)
+        int maxOptions, string? match, OfferScope scope, CancellationToken ct)
     {
         var storedPresentation = await PresentationAsync(catalog.Id, scope, ct);
         if (storedPresentation is null) return ManualRead.Failed(0, FormOfferErrors.CatalogUnavailableCode);
@@ -335,11 +367,20 @@ internal sealed class FormOfferBuilder(
             return ManualRead.Failed(catalog.ActiveItems, FormOfferErrors.PresentationInvalidCode);
         }
 
-        string[] fieldKeys = [.. layout.Fields.Values.Select(field => field.Key).Distinct(StringComparer.Ordinal)];
-        var batch = await catalogReader.ListActiveItemBatchAsync(catalog.Id, fieldKeys, afterPosition: null, take: maxOptions + 1, ct);
+        var batch = await ReadActiveItemsAsync(catalog.Id, layout, match, maxOptions + 1, ct);
         return batch.Count > maxOptions
-            ? ManualRead.Failed(catalog.ActiveItems, FormOfferErrors.TooManyOptionsCode)
+            ? ManualRead.Failed(match is null ? catalog.ActiveItems : batch.Count, FormOfferErrors.TooManyOptionsCode)
             : new ManualRead(layout, batch, null);
+    }
+
+    /// <summary>Las primeras <paramref name="take"/> opciones activas con solo las claves que usa la presentación, filtradas si hay filtros.</summary>
+    private async Task<IReadOnlyList<FormCatalogStoredItemRow>> ReadActiveItemsAsync(Guid catalogId, FormCatalogPresentationLayout layout,
+        string? match, int take, CancellationToken ct)
+    {
+        string[] fieldKeys = [.. layout.Fields.Values.Select(field => field.Key).Distinct(StringComparer.Ordinal)];
+        return match is null
+            ? await catalogReader.ListActiveItemBatchAsync(catalogId, fieldKeys, afterPosition: null, take, ct)
+            : await catalogReader.ListMatchingActiveItemBatchAsync(catalogId, fieldKeys, match, take, ct);
     }
 
     private static string PresentationKey(StructuredOptionPresentation? presentation) =>
@@ -476,23 +517,30 @@ internal sealed class FormOfferBuilder(
             Offers[question.FieldId] = options;
         }
 
-        /// <summary>Un impedimento de la pregunta; con <c>TooManyOptions</c> lleva el tope que pasó (200 o 20), que la pantalla muestra.</summary>
-        public void Problem(StructuredFormQuestion question, int count, string code, int? minSelections)
+        /// <summary>
+        /// Un impedimento de la pregunta; con <c>TooManyOptions</c> lleva el tope que pasó (200 o 20), que la pantalla muestra, y con
+        /// <c>RecipientDataMissing</c>, el nombre del dato que le falta a quien lo recibe. Nunca las opciones.
+        /// </summary>
+        public void Problem(StructuredFormQuestion question, int count, string code, int? minSelections, string? dataName = null)
         {
             var maxOptions = code == FormOfferErrors.TooManyOptionsCode ? MaxOptionsFor(question.Type) : (int?)null;
             OptionCounts.Add(new StructuredOptionCount(question.FieldId, question.Label, count));
-            Problems.Add(new StructuredOfferProblem(question.FieldId, question.Label, code, minSelections, maxOptions));
+            Problems.Add(new StructuredOfferProblem(question.FieldId, question.Label, code, minSelections, maxOptions, dataName));
             Offers[question.FieldId] = [];
         }
     }
 
-    /// <summary>Lo leído y armado una sola vez por llamada: presentaciones, cultura y listas por catálogo, tope y presentación.</summary>
+    /// <summary>
+    /// Lo leído y armado una sola vez por llamada: presentaciones, cultura, lo que leen los filtros por destinatario y listas por
+    /// catálogo, tope, presentación y filtro.
+    /// </summary>
     private sealed class OfferScope(string? cultureName)
     {
         public string? CultureName => cultureName;
         public DisplayFormatContext? Culture { get; set; }
         public Dictionary<Guid, FormCatalogPresentationRow?> Presentations { get; } = [];
-        public Dictionary<(Guid CatalogId, int MaxOptions, string Presentation), ManualRead> ManualReads { get; } = [];
+        public FormOfferFilterReads Filters { get; } = new();
+        public Dictionary<(Guid CatalogId, int MaxOptions, string Presentation, string Match), ManualRead> ManualReads { get; } = [];
         public Dictionary<(Guid CatalogId, int MaxOptions), FilteredRead> FilteredReads { get; } = [];
     }
 
