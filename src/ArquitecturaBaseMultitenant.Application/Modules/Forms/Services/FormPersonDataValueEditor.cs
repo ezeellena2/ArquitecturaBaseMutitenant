@@ -20,7 +20,8 @@ internal sealed class FormPersonDataValueEditor(IFormPersonDataRepository reposi
     IFormCatalogReader catalogs)
 {
     /// <summary>
-    /// Aplica el cambio con la versión leída: <c>null</c> si la persona todavía no tenía fila, y entonces la crea. Una persona que no
+    /// Aplica el cambio con la versión leída: <c>null</c> si la persona todavía no tenía fila, y entonces la crea si el cambio guarda
+    /// algún valor (sin valores no se escribe nada, y la versión que vuelve es la de una fila sin guardar). Una persona que no
     /// es de la organización es <see cref="FormPersonDataErrors.MemberNotFound"/>; un valor que no sirve,
     /// <see cref="FormPersonDataErrors.ValueInvalid"/> en cada dato.
     /// </summary>
@@ -39,14 +40,16 @@ internal sealed class FormPersonDataValueEditor(IFormPersonDataRepository reposi
 
         var normalized = await NormalizeAsync(delta, definitions, row?.ReadValues() ?? new Dictionary<Guid, string>(), ct);
         if (normalized.IsFailure) return normalized.Error;
-        if (row is null)
+        if (row is not null)
         {
-            row = FormPersonDataValues.Create(request.MemberId);
-            repository.AddValues(row);
+            row.Apply(normalized.Value);
+            return row;
         }
 
-        row.Apply(normalized.Value);
-        return row;
+        // Sin fila, una nueva se agrega solo si guarda algún valor: limpiar lo que no tiene no escribe ni audita una fila vacía.
+        var created = FormPersonDataValues.Create(request.MemberId);
+        if (created.Apply(normalized.Value)) repository.AddValues(created);
+        return created;
     }
 
     /// <summary>

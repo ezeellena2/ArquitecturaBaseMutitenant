@@ -53,6 +53,19 @@ public sealed class FormPersonDataValueEditorTests
     }
 
     [Fact]
+    public async Task A_first_save_that_keeps_nothing_neither_adds_an_empty_row_nor_audits_it()
+    {
+        var setup = new Setup();
+
+        var blank = await setup.SaveAsync(null, (setup.Branch.Id, "   "));
+        var cleared = await setup.SaveAsync(null, (setup.Zone.Id, null));
+        var empty = await setup.SaveAsync(null);
+
+        Assert.False(setup.Added);
+        Assert.All(new[] { blank, cleared, empty }, saved => Assert.Empty(saved.Value.ReadValues()));
+    }
+
+    [Fact]
     public async Task A_stored_option_that_was_deactivated_is_kept_without_reading_it_and_a_new_one_has_to_be_active()
     {
         var setup = new Setup();
