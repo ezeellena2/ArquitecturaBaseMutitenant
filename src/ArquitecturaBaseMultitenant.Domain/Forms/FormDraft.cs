@@ -21,6 +21,8 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
     public const int MaxMultiChoiceOptions = 20;
     public const int MaxNumberDecimals = 6;
     public const int MaxPresentationPlaces = 4 + FormCatalogField.MaxActive;
+    /// <summary>Filtros por destinatario de una pregunta: uno por campo con papel «Filtro» (E16).</summary>
+    public const int MaxRecipientFilters = FormCatalogField.MaxActive;
 
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -147,8 +149,31 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         var builtOptions = BuildOptions(index, input.Options ?? [], previous, reemitIdentity);
         if (builtOptions.IsFailure) return builtOptions.Error;
 
+        if (CheckRecipientFilters(index, input) is { } invalidFilter) return invalidFilter;
+        IReadOnlyList<FormRecipientFilter>? recipientFilters = input.RecipientFilters is { Count: > 0 } filters ? [.. filters] : null;
+
         return new FormDraftQuestion(fieldId, input.Type, label, help, input.Required, input.MaxLength, decimals,
-            minSelections, maxSelections, input.CatalogId, presentation, builtOptions.Value);
+            minSelections, maxSelections, input.CatalogId, presentation, builtOptions.Value, recipientFilters);
+    }
+
+    /// <summary>
+    /// Los filtros por destinatario ya decididos contra el catálogo y los datos (E16): solo en una pregunta de elegir de un catálogo,
+    /// hasta uno por campo. Sin filtros no se escribe la propiedad, así el borrador y el hash de antes de la E16 no cambian.
+    /// </summary>
+    private static Error? CheckRecipientFilters(int index, FormDraftQuestionInput input)
+    {
+        if (input.RecipientFilters is not { Count: > 0 } filters) return null;
+        if (input.Type is not (FormQuestionType.Choice or FormQuestionType.MultiChoice) || input.CatalogId is null)
+            return FormDraftErrors.RecipientFilterInvalid(index, 0);
+
+        var fields = new HashSet<Guid>();
+        for (var filterIndex = 0; filterIndex < filters.Count; filterIndex++)
+        {
+            if (filterIndex >= MaxRecipientFilters || filters[filterIndex] is not { } filter || !fields.Add(filter.FieldId))
+                return FormDraftErrors.RecipientFilterInvalid(index, filterIndex);
+        }
+
+        return null;
     }
 
     private static bool ShouldReemitFieldIdentity(FormDraftQuestionInput input, FormDraftQuestion? previous,
@@ -291,10 +316,14 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyList<FormDraftTitle>? Titles);
 }
 
-/// <summary>Una pregunta guardada en el borrador o sellada en una versión (E14, §3).</summary>
+/// <summary>
+/// Una pregunta guardada en el borrador o sellada en una versión (E14, §3). <see cref="RecipientFilters"/> son sus filtros por
+/// destinatario (E16), en el jsonb como <c>recipientFilters</c>; <c>null</c> sin filtros, que no se escribe.
+/// </summary>
 public sealed record FormDraftQuestion(Guid FieldId, FormQuestionType Type, string Label, string? Help, bool Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
-    FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoice> Options);
+    FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoice> Options,
+    IReadOnlyList<FormRecipientFilter>? RecipientFilters = null);
 
 /// <summary>Una opción propia de una pregunta de selección (E14, §3).</summary>
 public sealed record FormDraftChoice(Guid ChoiceId, string Label);
@@ -302,10 +331,14 @@ public sealed record FormDraftChoice(Guid ChoiceId, string Label);
 /// <summary>Un título de sección entre las preguntas: <see cref="Start"/> es cuántas preguntas van antes (E14, T24 y K1).</summary>
 public sealed record FormDraftTitle(Guid TitleId, string Text, int Start);
 
-/// <summary>Entrada al dominio para armar o editar una pregunta del borrador; una nueva llega con <see cref="FieldId"/> en <c>null</c>.</summary>
+/// <summary>
+/// Entrada al dominio para armar o editar una pregunta del borrador; una nueva llega con <see cref="FieldId"/> en <c>null</c>.
+/// <see cref="RecipientFilters"/> llegan ya decididos contra el catálogo y los datos de las personas (E16).
+/// </summary>
 public sealed record FormDraftQuestionInput(Guid? FieldId, FormQuestionType Type, string? Label, string? Help, bool Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
-    FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoiceInput>? Options);
+    FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoiceInput>? Options,
+    IReadOnlyList<FormRecipientFilter>? RecipientFilters = null);
 
 /// <summary>Entrada al dominio para una opción propia; una nueva llega con <see cref="ChoiceId"/> en <c>null</c>.</summary>
 public sealed record FormDraftChoiceInput(Guid? ChoiceId, string? Label);

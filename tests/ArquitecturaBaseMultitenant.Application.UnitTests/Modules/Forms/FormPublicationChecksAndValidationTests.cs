@@ -103,6 +103,43 @@ public sealed class FormPublicationChecksAndValidationTests
             changes.Select(change => (change.Kind, change.FieldId, change.Label)));
     }
 
+    /// <summary>
+    /// Lección 6 de la E16: los filtros van en la versión. Cambiar un filtro es una pregunta cambiada en «Qué se publica» y otro
+    /// contenido, una pregunta sin filtros es igual a una guardada antes de la E16, y la versión sellada y su forma estructurada
+    /// los conservan.
+    /// </summary>
+    [Fact]
+    public void Changing_a_recipient_filter_is_a_changed_question_and_the_sealed_version_keeps_the_filters()
+    {
+        var fieldId = Guid.CreateVersion7();
+        var catalogId = Guid.CreateVersion7();
+        var zone = Guid.CreateVersion7();
+        var center = FormRecipientFilter.Fixed(zone, Guid.CreateVersion7().ToString("D"));
+        var north = FormRecipientFilter.Fixed(zone, Guid.CreateVersion7().ToString("D"));
+        FormDraftQuestion Ask(params FormRecipientFilter[] filters) => new(fieldId, FormQuestionType.Choice, "Sucursal", null, true,
+            null, null, null, null, catalogId, null, [], filters.Length == 0 ? null : filters);
+        static FormDraft Draft(FormDraftQuestion question) => new(FormDraft.CurrentFormat, FormAudience.Both, "Enviar", [question], []);
+
+        Assert.Empty(FormPublicationPolicy.BuildChanges(Draft(Ask(center)), [Ask(center)]));
+        var beforeE16 = FormDraft.QuestionsFromJson(
+            $$"""[{"fieldId":"{{fieldId}}","type":"Choice","label":"Sucursal","required":true,"catalogId":"{{catalogId}}","options":[]}]""");
+        Assert.Empty(FormPublicationPolicy.BuildChanges(Draft(Ask()), beforeE16));
+        Assert.Equal([(FormPublicationChangeKind.Changed, fieldId)],
+            FormPublicationPolicy.BuildChanges(Draft(Ask(center)), [Ask()]).Select(change => (change.Kind, change.FieldId)));
+        Assert.Equal([(FormPublicationChangeKind.Changed, fieldId)],
+            FormPublicationPolicy.BuildChanges(Draft(Ask(north)), [Ask(center)]).Select(change => (change.Kind, change.FieldId)));
+        Assert.NotEqual(Draft(Ask(center)).ComputeContentHash("Pedido"), Draft(Ask(north)).ComputeContentHash("Pedido"));
+
+        var definition = FormDefinition.Create("Pedido", "PED", FormAudience.Both, "Enviar",
+            [new FormDraftQuestionInput(null, FormQuestionType.Choice, "Sucursal", null, true, null, null, null, null, catalogId, null,
+                null, [center])], []).Value;
+        var version = FormVersion.Seal(definition, 1, Guid.CreateVersion7(), NowUtc).Value;
+
+        Assert.Equal([center], Assert.Single(version.ReadQuestions()).RecipientFilters!);
+        Assert.Equal([new StructuredOptionFilter(zone, null, center.Value)],
+            Assert.Single(FormStructuredVersionBuilder.ToStructuredVersion(version, "PED").Questions).Filters!);
+    }
+
     [Fact]
     public async Task Check_draft_reports_incomplete_questions_options_and_titles_without_questions_below()
     {

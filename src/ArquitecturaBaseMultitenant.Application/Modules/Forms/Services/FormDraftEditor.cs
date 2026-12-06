@@ -16,7 +16,8 @@ internal sealed class FormDraftEditor(
     IFormCatalogRepository catalogRepository,
     IFormCatalogReader catalogReader,
     IPermissionService permissions,
-    ICurrentUser user)
+    ICurrentUser user,
+    FormRecipientFilterPolicy recipientFilters)
 {
     /// <summary>Los catálogos distintos que nombran las preguntas del pedido: se bloquean antes de leerlos.</summary>
     public static IReadOnlyList<Guid> CatalogIdsOf(IReadOnlyList<FormQuestionInput>? questions) =>
@@ -78,6 +79,14 @@ internal sealed class FormDraftEditor(
         return Result.Success();
     }
 
+    /// <summary>
+    /// Los filtros por destinatario de cada pregunta del pedido, decididos contra su catálogo y los datos de las personas (E16), en el
+    /// orden de las preguntas. Va después de <see cref="ValidateCatalogsAsync"/>, con los catálogos ya bloqueados.
+    /// </summary>
+    public Task<Result<IReadOnlyList<IReadOnlyList<FormRecipientFilter>?>>> DecideRecipientFiltersAsync(
+        IReadOnlyList<FormQuestionInput>? questions, FormAudience audience, FormDraft? currentDraft, CancellationToken ct) =>
+        recipientFilters.DecideAsync(questions, audience, currentDraft, ct);
+
     private Task<bool> CanReadCatalogsAsync(CancellationToken ct) => user.UserId is { } userId
         ? permissions.HasPermissionAsync(userId, Permissions.Forms.CatalogsRead, ct)
         : Task.FromResult(false);
@@ -90,8 +99,8 @@ internal sealed class FormDraftEditor(
             return FormDefinitionErrors.PrefixInvalid;
 
         var probe = FormDefinition.Create(request.Name, request.Prefix ?? FormDefinition.DefaultPrefixRoot,
-            request.Audience!.Value, request.SubmitLabel, ToDraftQuestions(request.Questions), ToDraftTitles(request.Titles));
-        return probe.IsFailure ? probe.Error : null;
+            request.Audience!.Value, request.SubmitLabel, ToDraftQuestions(request.Questions, recipientFilters: null), ToDraftTitles(request.Titles));
+        return probe.IsFailure ? probe.Error : FormRecipientFilterPolicy.CheckShape(request.Questions);
     }
 
     /// <summary>Comprueba fuera de la UoW el formato del prefijo y los topes puros de preguntas y opciones del borrador.</summary>
@@ -120,14 +129,15 @@ internal sealed class FormDraftEditor(
             }
         }
 
-        return null;
+        return FormRecipientFilterPolicy.CheckShape(questions);
     }
 
-    public Result<FormDefinition> Create(CreateFormRequest request, string prefix)
+    public Result<FormDefinition> Create(CreateFormRequest request, string prefix,
+        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?> recipientFilters)
     {
         ArgumentNullException.ThrowIfNull(request);
         var created = FormDefinition.Create(request.Name, prefix, request.Audience!.Value, request.SubmitLabel,
-            ToDraftQuestions(request.Questions), ToDraftTitles(request.Titles));
+            ToDraftQuestions(request.Questions, recipientFilters), ToDraftTitles(request.Titles));
         if (created.IsFailure) return created.Error;
 
         repository.Add(created.Value);
@@ -136,13 +146,13 @@ internal sealed class FormDraftEditor(
     }
 
     public Result<FormDraft> Save(FormDefinition definition, UpdateFormDraftRequest request, bool isPrefixLocked,
-        IReadOnlySet<Guid> publishedFieldIds)
+        IReadOnlySet<Guid> publishedFieldIds, IReadOnlyList<IReadOnlyList<FormRecipientFilter>?> recipientFilters)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(request);
 
         var saved = definition.SaveDraft(request.Name, request.Prefix!, request.Audience!.Value, request.SubmitLabel,
-            ToDraftQuestions(request.Questions), ToDraftTitles(request.Titles), isPrefixLocked, publishedFieldIds);
+            ToDraftQuestions(request.Questions, recipientFilters), ToDraftTitles(request.Titles), isPrefixLocked, publishedFieldIds);
         if (saved.IsFailure) return saved.Error;
 
         if (saved.Value.Changed) repository.MarkUpdated(definition);
@@ -151,7 +161,9 @@ internal sealed class FormDraftEditor(
         return saved.Value.Draft;
     }
 
-    public static IReadOnlyList<FormQuestionResponse> ToQuestionResponses(IReadOnlyList<FormDraftQuestion> questions) =>
+    /// <summary>Las preguntas del borrador como se leen, con los filtros de cada una y sus nombres (E16), si los tiene.</summary>
+    public static IReadOnlyList<FormQuestionResponse> ToQuestionResponses(IReadOnlyList<FormDraftQuestion> questions,
+        IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> recipientFilters) =>
         [.. questions.Select(question => new FormQuestionResponse(
             question.FieldId,
             question.Type,
@@ -164,13 +176,15 @@ internal sealed class FormDraftEditor(
             question.MaxSelections,
             question.CatalogId,
             question.Presentation is null ? null : new FormCatalogPresentationDetail(question.Presentation.Title, question.Presentation.Description),
-            [.. question.Options.Select(option => new FormChoiceResponse(option.ChoiceId, option.Label))]))];
+            [.. question.Options.Select(option => new FormChoiceResponse(option.ChoiceId, option.Label))],
+            recipientFilters.GetValueOrDefault(question.FieldId)))];
 
     public static IReadOnlyList<FormSectionTitleResponse> ToTitleResponses(IReadOnlyList<FormDraftTitle> titles) =>
         [.. titles.Select(title => new FormSectionTitleResponse(title.TitleId, title.Text, title.Start))];
 
-    private static IReadOnlyList<FormDraftQuestionInput> ToDraftQuestions(IReadOnlyList<FormQuestionInput>? questions) =>
-        questions is null ? [] : [.. questions.Select(question => new FormDraftQuestionInput(
+    private static IReadOnlyList<FormDraftQuestionInput> ToDraftQuestions(IReadOnlyList<FormQuestionInput>? questions,
+        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?>? recipientFilters) =>
+        questions is null ? [] : [.. questions.Select((question, index) => new FormDraftQuestionInput(
             question.FieldId,
             question.Type!.Value,
             question.Label,
@@ -182,7 +196,8 @@ internal sealed class FormDraftEditor(
             question.MaxSelections,
             question.CatalogId,
             question.Presentation is null ? null : new FormCatalogPresentation(question.Presentation.Title, question.Presentation.Description),
-            question.Options is null ? [] : [.. question.Options.Select(option => new FormDraftChoiceInput(option.ChoiceId, option.Label))]))];
+            question.Options is null ? [] : [.. question.Options.Select(option => new FormDraftChoiceInput(option.ChoiceId, option.Label))],
+            recipientFilters is not null && index < recipientFilters.Count ? recipientFilters[index] : null))];
 
     private static IReadOnlyList<FormDraftTitleInput> ToDraftTitles(IReadOnlyList<FormSectionTitleInput>? titles) =>
         titles is null ? [] : [.. titles.Select(title => new FormDraftTitleInput(title.TitleId, title.Text, title.Start!.Value))];

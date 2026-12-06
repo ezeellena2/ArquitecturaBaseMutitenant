@@ -41,6 +41,7 @@ public static class FormsModule
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();
+        services.AddScoped<FormRecipientFilterPolicy>();
         services.AddScoped<FormDetailBuilder>();
         services.AddScoped<FormListBuilder>();
         services.AddScoped<FormOfferBuilder>();

@@ -36,7 +36,17 @@ public sealed record StructuredQuestionChoice(Guid ChoiceId, string Label)
     public override string ToString() => nameof(StructuredQuestionChoice);
 }
 
-/// <summary>Una pregunta sellada dentro de una versión estructurada.</summary>
+/// <summary>
+/// Un filtro de las opciones dinámicas de una pregunta: el campo <see cref="FieldId"/> de cada opción es igual a
+/// <see cref="Value"/> (fijo) o, con <see cref="RecipientAttributeId"/>, al valor de ese atributo de quien lo recibe. Los filtros de
+/// una pregunta se unen con «y». Lo aplica quien arma las opciones; el canal no los usa.
+/// </summary>
+public sealed record StructuredOptionFilter(Guid FieldId, Guid? RecipientAttributeId, string? Value)
+{
+    public override string ToString() => nameof(StructuredOptionFilter);
+}
+
+/// <summary>Una pregunta sellada dentro de una versión estructurada; <see cref="Filters"/> filtran sus opciones dinámicas.</summary>
 public sealed record StructuredFormQuestion(
     Guid FieldId,
     StructuredQuestionType Type,
@@ -49,7 +59,8 @@ public sealed record StructuredFormQuestion(
     int? MaxSelections,
     Guid? CatalogId,
     StructuredOptionPresentation? Presentation,
-    IReadOnlyList<StructuredQuestionChoice> Options)
+    IReadOnlyList<StructuredQuestionChoice> Options,
+    IReadOnlyList<StructuredOptionFilter>? Filters = null)
 {
     public override string ToString() => nameof(StructuredFormQuestion);
 }

@@ -13,10 +13,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// Arma <see cref="FormDetailResponse"/> resolviendo en bloque nombres de autoría, permisos de quien consulta y disponibilidad de un
-/// número conectado en el canal estructurado (E14, B3).
+/// número conectado en el canal estructurado (E14, B3), y los nombres de los filtros por destinatario de las preguntas (E16).
 /// </summary>
 internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDisplayNameReader names,
-    IPermissionService permissions, ICurrentUser user)
+    IPermissionService permissions, ICurrentUser user, FormRecipientFilterPolicy recipientFilters)
 {
     public async Task<FormDetailResponse> BuildAsync(FormStoredDetailRow row, CancellationToken ct)
     {
@@ -44,6 +44,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             : ToPublicationResponse(row.Publication, resolvedNames.GetValueOrDefault(row.Publication.RequestedByUserId));
 
         var modifiedBy = row.ModifiedBy is { } modId ? resolvedNames.GetValueOrDefault(modId) : null;
+        var filters = await recipientFilters.DescribeAsync(draft.Questions, ct);
 
         return new FormDetailResponse(
             row.Id,
@@ -52,7 +53,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.PrefixLocked,
             row.Audience,
             draft.SubmitLabel,
-            FormDraftEditor.ToQuestionResponses(draft.Questions),
+            FormDraftEditor.ToQuestionResponses(draft.Questions, filters),
             FormDraftEditor.ToTitleResponses(draft.Titles),
             activeVersion,
             publication,
@@ -64,10 +65,16 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.Version);
     }
 
-    internal sealed record CreatedDetailContext(bool CanManage, bool CanPublish, bool HasConnectedNumber, string? CreatorDisplayName);
+    internal sealed record CreatedDetailContext(bool CanManage, bool CanPublish, bool HasConnectedNumber, string? CreatorDisplayName,
+        IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> RecipientFilters);
 
-    internal async Task<CreatedDetailContext> PrepareCreatedContextAsync(CancellationToken ct)
+    /// <summary>Los filtros por destinatario de las preguntas guardadas, con sus nombres, leídos dentro de la transacción (E16).</summary>
+    internal Task<IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>>> DescribeRecipientFiltersAsync(
+        IReadOnlyList<FormDraftQuestion> questions, CancellationToken ct) => recipientFilters.DescribeAsync(questions, ct);
+
+    internal async Task<CreatedDetailContext> PrepareCreatedContextAsync(FormDefinition definition, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(definition);
         var granted = user.UserId is { } me ? await permissions.GetOrganizationPermissionsAsync(me, ct) : [];
         var canManage = granted.Contains(Permissions.Forms.Manage, StringComparer.Ordinal);
         var canPublish = granted.Contains(Permissions.Forms.Publish, StringComparer.Ordinal);
@@ -79,7 +86,8 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             creatorName = resolved.GetValueOrDefault(actorId);
         }
 
-        return new CreatedDetailContext(canManage, canPublish, hasConnectedNumber, creatorName);
+        var filters = await recipientFilters.DescribeAsync(definition.ReadDraft().Questions, ct);
+        return new CreatedDetailContext(canManage, canPublish, hasConnectedNumber, creatorName, filters);
     }
 
     internal static FormDetailResponse BuildCreated(FormDefinition definition, CreatedDetailContext context, DateTime fallbackUtc)
@@ -97,7 +105,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             PrefixLocked: false,
             definition.Audience,
             draft.SubmitLabel,
-            FormDraftEditor.ToQuestionResponses(draft.Questions),
+            FormDraftEditor.ToQuestionResponses(draft.Questions, context.RecipientFilters),
             FormDraftEditor.ToTitleResponses(draft.Titles),
             ActiveVersion: null,
             Publication: null,

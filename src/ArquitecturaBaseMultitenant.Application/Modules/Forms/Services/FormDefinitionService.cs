@@ -100,7 +100,7 @@ internal sealed partial class FormDefinitionService(
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (FormDraftEditor.CheckBeforeUpdate(request) is { } invalidDraft) return invalidDraft;
 
-            Result<(FormDefinition Definition, FormDraft Draft)> saved;
+            Result<(FormDefinition Definition, FormDraft Draft, IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> Filters)> saved;
             try
             {
                 saved = await unitOfWork.ExecuteInTransactionAsync(ct => UpdateDraftCoreAsync(request, ct), CommitPolicy.OnSuccess,
@@ -112,12 +112,12 @@ internal sealed partial class FormDefinitionService(
             }
 
             if (saved.IsFailure) return saved.Error;
-            var (definition, draft) = saved.Value;
+            var (definition, draft, filters) = saved.Value;
             LogFormDraftSaved(logger, definition.Id);
 
             return new FormDraftUpdatedResponse(
                 definition.Version,
-                FormDraftEditor.ToQuestionResponses(draft.Questions),
+                FormDraftEditor.ToQuestionResponses(draft.Questions, filters),
                 FormDraftEditor.ToTitleResponses(draft.Titles));
         });
     }
@@ -141,15 +141,18 @@ internal sealed partial class FormDefinitionService(
         await repository.LockPrefixAsync(ct);
         var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, currentDraft: null, ct);
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
+        var filters = await draftEditor.DecideRecipientFiltersAsync(request.Questions, request.Audience!.Value, currentDraft: null, ct);
+        if (filters.IsFailure) return filters.Error;
         var prefix = await prefixResolver.ResolveForCreateAsync(request.Name, request.Prefix, ct);
         if (prefix.IsFailure) return prefix.Error;
-        var created = draftEditor.Create(request, prefix.Value);
+        var created = draftEditor.Create(request, prefix.Value, filters.Value);
         if (created.IsFailure) return created.Error;
-        var context = await details.PrepareCreatedContextAsync(ct);
+        var context = await details.PrepareCreatedContextAsync(created.Value, ct);
         return (created.Value, context);
     }
 
-    private async Task<Result<(FormDefinition Definition, FormDraft Draft)>> UpdateDraftCoreAsync(
+    private async Task<Result<(FormDefinition Definition, FormDraft Draft,
+        IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> Filters)>> UpdateDraftCoreAsync(
         UpdateFormDraftRequest request, CancellationToken ct)
     {
         // Primero el estado (como al publicar y al capturar), después catálogos y prefijo: una primera publicación que fija el
@@ -168,13 +171,18 @@ internal sealed partial class FormDefinitionService(
         var prefixCheck = await prefixResolver.ValidateChangeAsync(definition, request.Prefix, isPrefixLocked, ct);
         if (prefixCheck.IsFailure) return prefixCheck.Error;
 
-        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, definition.ReadDraft(), ct);
+        var currentDraft = definition.ReadDraft();
+        var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, currentDraft, ct);
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
+        var filters = await draftEditor.DecideRecipientFiltersAsync(request.Questions, request.Audience!.Value, currentDraft, ct);
+        if (filters.IsFailure) return filters.Error;
 
-        var saved = draftEditor.Save(definition, request, isPrefixLocked, publishedFieldIds);
+        var saved = draftEditor.Save(definition, request, isPrefixLocked, publishedFieldIds, filters.Value);
         if (saved.IsFailure) return saved.Error;
 
-        return (definition, saved.Value);
+        // Los nombres de los filtros salen de lo que se leyó con los catálogos bloqueados, como el resto de la respuesta.
+        var described = await details.DescribeRecipientFiltersAsync(saved.Value.Questions, ct);
+        return (definition, saved.Value, described);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Form definition {FormId} created.")]

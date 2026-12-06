@@ -95,5 +95,14 @@ internal static class FormStructuredVersionBuilder
             question.MaxSelections,
             question.CatalogId,
             question.Presentation is null ? null : new StructuredOptionPresentation(question.Presentation.Title, question.Presentation.Description),
-            [.. question.Options.Select(option => new StructuredQuestionChoice(option.ChoiceId, option.Label))]);
+            [.. question.Options.Select(option => new StructuredQuestionChoice(option.ChoiceId, option.Label))],
+            MapFilters(question.RecipientFilters));
+
+    /// <summary>Los filtros por destinatario de la pregunta (E16): el fijo con su valor y el según quien lo recibe con su dato.</summary>
+    private static IReadOnlyList<StructuredOptionFilter>? MapFilters(IReadOnlyList<FormRecipientFilter>? filters) =>
+        filters is not { Count: > 0 }
+            ? null
+            : [.. filters.Select(filter => new StructuredOptionFilter(filter.FieldId,
+                filter.Mode == FormRecipientFilterMode.Recipient ? filter.PersonDataId : null,
+                filter.Mode == FormRecipientFilterMode.Fixed ? filter.Value : null))];
 }
