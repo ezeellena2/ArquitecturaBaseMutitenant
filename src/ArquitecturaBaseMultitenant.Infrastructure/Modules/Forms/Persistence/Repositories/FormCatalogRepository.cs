@@ -11,11 +11,14 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// <summary>Prepara la escritura de los catálogos y sus opciones; el guardado ocurre en la UoW del caso de uso.</summary>
 internal sealed class FormCatalogRepository(ApplicationDbContext context, ITenantContext tenantContext) : IFormCatalogRepository
 {
+    /// <summary>El bloqueo de un catálogo: lo toman también quien define un dato de las personas con esa fuente (E16).</summary>
+    internal static string LockKey(Guid tenantId, Guid catalogId) => AdvisoryLockKeys.For(tenantId, "forms-catalog", catalogId);
+
     public Task LockAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalogIds);
         var tenantId = RequireTenant();
-        return context.AcquireAdvisoryLocksAsync(catalogIds.Select(catalogId => AdvisoryLockKeys.For(tenantId, "forms-catalog", catalogId)), ct);
+        return context.AcquireAdvisoryLocksAsync(catalogIds.Select(catalogId => LockKey(tenantId, catalogId)), ct);
     }
 
     public async Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct)
@@ -148,6 +151,13 @@ internal sealed class FormCatalogRepository(ApplicationDbContext context, ITenan
                     WHERE "TenantId" = {tenantId} AND "Id" <> {catalogId} AND "FieldsJson" @> {probe}::jsonb) AS "Value"
                 """)
             .SingleAsync(ct);
+    }
+
+    public Task<bool> IsPersonDataSourceAsync(Guid catalogId, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        return context.Set<FormPersonDataDefinition>().AsNoTracking()
+            .AnyAsync(data => data.TenantId == tenantId && data.CatalogId == catalogId && data.IsActive, ct);
     }
 
     // Primero los campos activos de otros catálogos que toman sus valores de este (FieldsJson @>, sin índice); después, una sola

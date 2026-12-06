@@ -33,6 +33,8 @@ public static class FormsModule
         services.AddScoped<FormCatalogPresentationBuilder>();
         services.AddScoped<FormCatalogResponseBuilder>();
         services.AddScoped<IFormCatalogImportService, FormCatalogImportService>();
+        services.AddScoped<IFormPersonDataService, FormPersonDataService>();
+        services.AddScoped<FormPersonDataEditor>();
         services.AddScoped<FormCatalogFileResolver>();
         services.AddScoped<IAssistantActionSource, FormCatalogActionSource>();
         services.AddScoped<IFormDefinitionService, FormDefinitionService>();

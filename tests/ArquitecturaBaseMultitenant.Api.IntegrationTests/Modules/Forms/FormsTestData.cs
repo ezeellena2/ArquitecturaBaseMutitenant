@@ -89,23 +89,27 @@ internal static class FormsTestData
         var client = Client(factory);
         var account = await AccountJourney.RegisterAsync(factory, client, Ct);
         var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, account.UserId, Ct);
-        if (permissions.Length > 0)
-        {
-            using var scope = factory.Services.CreateScope();
-            var services = scope.ServiceProvider;
-            using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
-            var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
-            {
-                var role = Role.Create("Rol " + Guid.NewGuid().ToString("N")[..8], null, RoleScope.Organization, null, permissions).Value;
-                var db = services.GetRequiredService<ApplicationDbContext>();
-                db.Add(role);
-                db.Add(RoleAssignment.Assign(memberId, role.Id, role.Scope, null, null).Value);
-                return Task.FromResult(Result.Success());
-            }, CommitPolicy.OnSuccess, Ct);
-            Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
-        }
+        await GrantAsync(factory, tenantId, memberId, permissions);
         await AccountJourney.AuthorizeAsync(client, "business", Ct, tenantId);
         return client;
+    }
+
+    /// <summary>Le da al miembro un rol nuevo con exactamente esos permisos; sin ninguno, no hace nada.</summary>
+    internal static async Task GrantAsync(ApiFactory factory, Guid tenantId, Guid memberId, params string[] permissions)
+    {
+        if (permissions.Length == 0) return;
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var role = Role.Create("Rol " + Guid.NewGuid().ToString("N")[..8], null, RoleScope.Organization, null, permissions).Value;
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            db.Add(role);
+            db.Add(RoleAssignment.Assign(memberId, role.Id, role.Scope, null, null).Value);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
     }
 
     /// <summary>

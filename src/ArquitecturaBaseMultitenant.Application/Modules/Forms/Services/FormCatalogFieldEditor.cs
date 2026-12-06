@@ -300,9 +300,9 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
     }
 
     /// <summary>
-    /// Dar de baja un catálogo que es la fuente de campos activos de otros catálogos es <see cref="FormCatalogErrors.SourceInUse"/>:
-    /// se corrige quitando esos campos y no pone el editor en conflicto (lección 2). Uno que ya estaba dado de baja no se mira, así
-    /// se puede seguir guardando.
+    /// Dar de baja un catálogo que es la fuente de campos activos de otros catálogos o, desde la E16, de datos activos de las
+    /// personas es <see cref="FormCatalogErrors.SourceInUse"/>: se corrige quitando esos campos o dando de baja esos datos, y no pone
+    /// el editor en conflicto (lección 2). Uno que ya estaba dado de baja no se mira, así se puede seguir guardando.
     /// </summary>
     /// <param name="catalog">El catálogo, ya bloqueado, con el estado que tenía guardado.</param>
     /// <param name="ct">El token del pedido.</param>
@@ -310,7 +310,9 @@ internal sealed class FormCatalogFieldEditor(IFormCatalogRepository repository, 
     {
         ArgumentNullException.ThrowIfNull(catalog);
         if (!catalog.IsActive || catalog.Source != FormCatalogSource.Manual) return Result.Success();
-        return await repository.IsFieldSourceAsync(catalog.Id, ct) ? FormCatalogErrors.SourceInUse : Result.Success();
+        return await repository.IsFieldSourceAsync(catalog.Id, ct) || await repository.IsPersonDataSourceAsync(catalog.Id, ct)
+            ? FormCatalogErrors.SourceInUse
+            : Result.Success();
     }
 }
 

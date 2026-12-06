@@ -72,6 +72,12 @@ public interface IFormCatalogRepository
     Task<bool> IsFieldSourceAsync(Guid catalogId, CancellationToken ct);
 
     /// <summary>
+    /// Si algún dato activo de las personas de la organización toma sus opciones de <paramref name="catalogId"/> (E16): también
+    /// frena darlo de baja. Va bajo el bloqueo del catálogo, que toma quien define un dato con esa fuente.
+    /// </summary>
+    Task<bool> IsPersonDataSourceAsync(Guid catalogId, CancellationToken ct);
+
+    /// <summary>
     /// De <paramref name="itemIds"/>, las opciones del catálogo que alguna opción de otro catálogo, activa o dada de baja, tiene como
     /// valor de un campo activo (E13): <c>FieldValuesJson @&gt;</c>, con el índice GIN. Va bajo el bloqueo del catálogo, que también
     /// toma quien guarda un valor que la nombra, porque bloquea las fuentes de sus campos.
