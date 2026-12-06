@@ -199,6 +199,29 @@ public sealed partial class FormsContractExamplesTests(ApiFactory factory)
         await GetAsync("Opciones con un tamaño de página que no existe", WithId + "/items", $"{Root}/{catalogId}/items?pageSize=7");
         await GetAsync("Opciones de un catálogo que no está", WithId + "/items", $"{Root}/{Guid.NewGuid()}/items");
 
+        // «Como si lo recibiera» y el máximo por persona de una pregunta, con sus filtros sin guardar (E16).
+        const string OfferPreviews = WithId + "/offer-previews";
+        const string OfferMaximums = WithId + "/offer-maximums";
+        var noValue = new[] { new { fieldId = Guid.NewGuid(), mode = "fixed" } };
+        await PostAsync("Como si lo recibiera", OfferPreviews, $"{Root}/{catalogId}/offer-previews",
+            new { sampleMemberId = memberId, multiple = false, filters = Array.Empty<object>() });
+        await PostAsync("Como si lo recibiera en un catálogo que no está", OfferPreviews, $"{Root}/{Guid.NewGuid()}/offer-previews",
+            new { filters = Array.Empty<object>() });
+        await PostAsync("Como si lo recibiera con una persona de ejemplo que no está", OfferPreviews, $"{Root}/{catalogId}/offer-previews",
+            new { sampleMemberId = Guid.NewGuid(), filters = Array.Empty<object>() });
+        await PostAsync("Como si lo recibiera con un filtro fijo sin valor", OfferPreviews, $"{Root}/{catalogId}/offer-previews",
+            new { sampleMemberId = memberId, filters = noValue });
+        await PostAsync("Como si lo recibiera con una presentación vacía", OfferPreviews, $"{Root}/{catalogId}/offer-previews",
+            new { sampleMemberId = memberId, presentation = new { title = Array.Empty<string>(), description = Array.Empty<string>() } });
+        await PostAsync("Máximo por persona", OfferMaximums, $"{Root}/{catalogId}/offer-maximums",
+            new { multiple = false, filters = Array.Empty<object>() });
+        await PostAsync("Máximo por persona de un catálogo que no está", OfferMaximums, $"{Root}/{Guid.NewGuid()}/offer-maximums",
+            new { filters = Array.Empty<object>() });
+        await PostAsync("Máximo por persona con un filtro fijo sin valor", OfferMaximums, $"{Root}/{catalogId}/offer-maximums",
+            new { filters = noValue });
+        await PostAsync("Máximo por persona con más de 20 filtros", OfferMaximums, $"{Root}/{catalogId}/offer-maximums",
+            new { filters = Enumerable.Range(0, FormRecipientFilterLimits.MaxFilters + 1).Select(_ => new { fieldId = Guid.NewGuid(), mode = "fixed", value = "Norte" }) });
+
         // Guardar todo junto.
         var saved = await PutAsync("Guardar", catalogId, new
         {

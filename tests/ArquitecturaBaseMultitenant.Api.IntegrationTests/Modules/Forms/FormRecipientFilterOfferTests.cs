@@ -262,7 +262,20 @@ public sealed class FormRecipientFilterOfferTests(ApiFactory factory)
             // Un filtro sin forma: el error en su lugar, antes de leer nada.
             await AssertProblemAsync(client, providers.Id, route, new { multiple = false, filters = new[] { new { fieldId = providers.Fields[1].Id, mode = "fixed" } } },
                 HttpStatusCode.BadRequest, FormDraftErrors.RecipientFilterInvalidCode, "filters.0");
+            // Más filtros que campos puede tener un catálogo: el tope del contrato, antes de leer nada.
+            await AssertProblemAsync(client, providers.Id, route, new { filters = Enumerable.Range(0, FormRecipientFilterLimits.MaxFilters + 1)
+                .Select(_ => new { fieldId = Guid.NewGuid(), mode = "fixed", value = "Frío" }) }, HttpStatusCode.BadRequest, "Validation.Failed", "filters");
         }
+
+        // Una presentación que no arma ninguna opción: el error en «presentation», con el texto del módulo en la cultura del pedido.
+        using var presentation = await client.PostAsJsonAsync($"{FormsTestData.Catalogs}/{providers.Id:D}/offer-previews",
+            new { sampleMemberId = north, filters = byZone, presentation = new { title = Array.Empty<string>(), description = Array.Empty<string>() } }, Ct);
+        var problem = await presentation.Content.ReadAsStringAsync(Ct);
+        Assert.True(presentation.StatusCode == HttpStatusCode.BadRequest, problem);
+        using var invalid = JsonDocument.Parse(problem);
+        Assert.Equal("Validation.Failed", invalid.RootElement.GetProperty("code").GetString());
+        Assert.Equal("Revisá qué va en el título y en la descripción.",
+            invalid.RootElement.GetProperty("errors").GetProperty("presentation")[0].GetString());
     }
 
     private static StructuredFormQuestion Question(FormCatalogResponse catalog, params StructuredOptionFilter[] filters) =>

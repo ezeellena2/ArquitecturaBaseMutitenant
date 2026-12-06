@@ -33,7 +33,9 @@ public sealed class FormsContractExamplesCoverageTests
         ["Forms.PersonData.InUse"] = "E16 B3: dato en uso por un formulario (501 en K1)",
         ["Forms.PersonData.ValueRemovalNotConfirmed"] = "E16 B3: cambio de tipo con valores sin confirmar (501 en K1)",
         ["Forms.PersonData.ValueInvalid"] = "E16 B4: valor que no sirve (501 en K1)",
-        ["Forms.Draft.RecipientFilterInvalid"] = "E16 B7/B9: filtro por destinatario que no sirve (K1 publica el código)",
+        ["POST /api/organization/forms 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
+        ["PUT /api/organization/forms/{id}/draft 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
+        ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["Forms.Draft.RecipientFilterForCustomers"] = "E16 B7: filtro según quien lo recibe en un formulario solo para clientes (K1 publica el código)",
         ["GET /api/organization/forms/person-data 200"] = "E16 B3/B12: listado de datos (501 en K1)",
         ["GET /api/organization/forms/person-data 400 Validation.Failed"] = "E16 B3/B12: validación del listado de datos (501 en K1)",
@@ -54,13 +56,6 @@ public sealed class FormsContractExamplesCoverageTests
         ["PUT /api/organization/forms/person-data/members/{memberId} 200"] = "E16 B4/B12: guardar los valores de una persona (501 en K1)",
         ["PUT /api/organization/forms/person-data/members/{memberId} 400 Validation.Failed"] = "E16 B4/B12: validación de los valores de una persona (501 en K1)",
         ["PUT /api/organization/forms/person-data/members/{memberId} 409 General.ConcurrencyConflict"] = "E16 B4/B12: versión vieja de los valores (501 en K1)",
-        ["POST /api/organization/forms/catalogs/{id}/offer-previews 200"] = "E16 B9: «Como si lo recibiera» (501 en K1)",
-        ["POST /api/organization/forms/catalogs/{id}/offer-previews 400 Validation.Failed"] = "E16 B9: validación de «Como si lo recibiera» (501 en K1)",
-        ["POST /api/organization/forms/catalogs/{id}/offer-previews 404 Forms.Catalog.NotFound"] = "E16 B9: «Como si lo recibiera» de un catálogo ajeno (501 en K1)",
-        ["POST /api/organization/forms/catalogs/{id}/offer-previews 400 Forms.Catalog.SampleMemberNotFound"] = "E16 B9: persona de ejemplo de otra organización (501 en K1)",
-        ["POST /api/organization/forms/catalogs/{id}/offer-maximums 200"] = "E16 B9: máximo por persona (501 en K1)",
-        ["POST /api/organization/forms/catalogs/{id}/offer-maximums 400 Validation.Failed"] = "E16 B9: validación del máximo por persona (501 en K1)",
-        ["POST /api/organization/forms/catalogs/{id}/offer-maximums 404 Forms.Catalog.NotFound"] = "E16 B9: máximo por persona de un catálogo ajeno (501 en K1)",
     };
 
     [Fact]

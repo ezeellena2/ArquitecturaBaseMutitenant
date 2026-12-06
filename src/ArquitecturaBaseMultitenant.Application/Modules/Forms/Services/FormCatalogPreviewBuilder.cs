@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
-using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using CatalogCondition = ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogCondition;
@@ -54,8 +54,7 @@ internal sealed class FormCatalogPreviewBuilder(IMemberDirectoryReader members, 
         var preview = await offers.PreviewForSampleAsync(Question(catalog.Id, request.Multiple, decided.Value, request.Presentation), catalog,
             sampleValues, ct);
         if (preview is null)
-            return FieldErrors.Validation("presentation",
-                ErrorTexts.Find(FormCatalogErrors.PresentationInvalidCode) ?? FormCatalogErrors.PresentationInvalid.Description);
+            return FieldErrors.Validation("presentation", FormsTexts.Get(FormCatalogErrors.PresentationInvalidCode));
         if (preview.Outcome.ProblemCode == FormOfferErrors.RecipientDataMissingCode)
             return new FormCatalogOfferPreviewResponse(FormCatalogOfferPreviewStatus.RecipientDataMissing, 0, [], preview.Outcome.DataName);
         if (preview.Outcome.ProblemCode is not null) return Unavailable;
