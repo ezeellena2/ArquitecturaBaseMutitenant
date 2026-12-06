@@ -72,19 +72,42 @@ public sealed class FormPersonDataDefinition : Entity, ITenantOwned, IAuditable,
     /// el servicio comprueba que ningún formulario lo use y que se confirmó borrar sus valores. <paramref name="organization"/> son
     /// todos los datos de la organización, como en <see cref="Create"/>, y puede incluir a este.
     /// </summary>
-    public Result Change(string name, FormPersonDataType type, Guid? catalogId, IReadOnlyCollection<FormPersonDataDefinition> organization)
+    public Result Change(string name, FormPersonDataType type, Guid? catalogId, IReadOnlyCollection<FormPersonDataDefinition> organization) =>
+        Update(name, type, catalogId, IsActive, organization);
+
+    /// <summary>
+    /// Las reglas de <see cref="Update"/> sin cambiar nada: el tope de activos si vuelve a estar activo
+    /// (<see cref="FormPersonDataErrors.TooMany"/>), la fuente según el tipo y el nombre que no repite el de otro dato. El servicio
+    /// las decide antes de leer lo demás y de escribir (guardado.md: bloqueos, lecturas, reglas y escrituras).
+    /// </summary>
+    public Result CheckUpdate(string name, FormPersonDataType type, Guid? catalogId, bool isActive,
+        IReadOnlyCollection<FormPersonDataDefinition> organization)
     {
         ArgumentNullException.ThrowIfNull(organization);
-        var trimmedName = TrimName(name);
+        if (isActive && !IsActive && organization.Count(other => other.IsActive && other.Id != Id) >= MaxActive)
+            return FormPersonDataErrors.TooMany;
         if (!IsValidSource(type, catalogId)) return FormPersonDataErrors.SourceInvalid;
-        var nameNormalized = IdentifierNormalizer.NormalizeKey(trimmedName);
-        if (organization.Any(other => other.Id != Id && string.Equals(other.NameNormalized, nameNormalized, StringComparison.Ordinal)))
-            return FormPersonDataErrors.NameDuplicate;
+        var nameNormalized = IdentifierNormalizer.NormalizeKey(TrimName(name));
+        return organization.Any(other => other.Id != Id && string.Equals(other.NameNormalized, nameNormalized, StringComparison.Ordinal))
+            ? FormPersonDataErrors.NameDuplicate
+            : Result.Success();
+    }
 
-        Name = trimmedName;
-        NameNormalized = nameNormalized;
+    /// <summary>
+    /// Cambia el nombre, el tipo, el catálogo y el estado de una vez, o nada si alguna regla de <see cref="CheckUpdate"/> no se
+    /// cumple. Dar de baja no tiene tope; reactivar, sí.
+    /// </summary>
+    public Result Update(string name, FormPersonDataType type, Guid? catalogId, bool isActive,
+        IReadOnlyCollection<FormPersonDataDefinition> organization)
+    {
+        var allowed = CheckUpdate(name, type, catalogId, isActive, organization);
+        if (allowed.IsFailure) return allowed;
+
+        Name = TrimName(name);
+        NameNormalized = IdentifierNormalizer.NormalizeKey(Name);
         Type = type;
         CatalogId = catalogId;
+        IsActive = isActive;
         return Result.Success();
     }
 
@@ -95,14 +118,8 @@ public sealed class FormPersonDataDefinition : Entity, ITenantOwned, IAuditable,
 
     /// <summary>Vuelve a ocupar un lugar entre los activos: con <see cref="MaxActive"/> ya activos, no entra.</summary>
     /// <param name="organization">Todos los datos de la organización, como en <see cref="Create"/>; puede incluir a este.</param>
-    public Result Reactivate(IReadOnlyCollection<FormPersonDataDefinition> organization)
-    {
-        ArgumentNullException.ThrowIfNull(organization);
-        if (IsActive) return Result.Success();
-        if (organization.Count(other => other.IsActive && other.Id != Id) >= MaxActive) return FormPersonDataErrors.TooMany;
-        IsActive = true;
-        return Result.Success();
-    }
+    public Result Reactivate(IReadOnlyCollection<FormPersonDataDefinition> organization) =>
+        IsActive ? Result.Success() : Update(Name, Type, CatalogId, isActive: true, organization);
 
     private static string TrimName(string name)
     {

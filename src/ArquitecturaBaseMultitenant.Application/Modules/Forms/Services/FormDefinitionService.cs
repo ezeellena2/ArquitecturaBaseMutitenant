@@ -137,7 +137,7 @@ internal sealed partial class FormDefinitionService(
     private async Task<Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)>> CreateCoreAsync(
         CreateFormRequest request, CancellationToken ct)
     {
-        await draftEditor.LockCatalogsAsync(request.Questions, ct);
+        await draftEditor.LockReferencesAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
         var catalogsCheck = await draftEditor.ValidateCatalogsAsync(request.Questions, currentDraft: null, ct);
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
@@ -155,10 +155,10 @@ internal sealed partial class FormDefinitionService(
         IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> Filters)>> UpdateDraftCoreAsync(
         UpdateFormDraftRequest request, CancellationToken ct)
     {
-        // Primero el estado (como al publicar y al capturar), después catálogos y prefijo: una primera publicación que fija el
-        // prefijo espera a este guardado o este guardado la ve fijada.
+        // Primero el estado (como al publicar y al capturar), después los datos de los filtros, los catálogos y el prefijo: una
+        // primera publicación que fija el prefijo espera a este guardado o este guardado la ve fijada.
         var state = await repository.LockStateAsync(request.FormId, ct);
-        await draftEditor.LockCatalogsAsync(request.Questions, ct);
+        await draftEditor.LockReferencesAsync(request.Questions, ct);
         await repository.LockPrefixAsync(ct);
         var definition = await repository.GetByIdAsync(request.FormId, request.Version!.Value, ct);
         if (definition is null) return FormDefinitionErrors.NotFound;

@@ -51,7 +51,8 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
     }
 
     // La clave del jsonb es la identidad del dato como la escribe FormPersonDataValues (Guid "D"); sin índice para "?", pero
-    // acotado a las filas de la organización, una por persona.
+    // acotado a las filas de la organización, una por persona. FOR UPDATE toma el bloqueo de cada fila (en la fila, no en la tabla
+    // de bloqueos): quien la guarda o la borra en paralelo espera, y la que cambió antes se lee con su versión nueva.
     public async Task<IReadOnlyList<FormPersonDataValues>> ListValuesWithAsync(Guid personDataId, CancellationToken ct)
     {
         var tenantId = RequireTenant();
@@ -59,6 +60,7 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
         return await context.Set<FormPersonDataValues>().FromSql($"""
                 SELECT *, xmin FROM tenant."FormPersonDataValues"
                 WHERE "TenantId" = {tenantId} AND ("Values" -> {key}) IS NOT NULL
+                FOR UPDATE
                 """)
             .ToListAsync(ct);
     }
@@ -74,10 +76,15 @@ internal sealed class FormPersonDataRepository(ApplicationDbContext context, ITe
     // la persona, en la suya, después (precisión 6).
     public async Task LockForValuesAsync(IReadOnlyCollection<Guid> personDataIds, Guid memberId, CancellationToken ct)
     {
+        await LockDataAsync(personDataIds, ct);
+        await context.AcquireAdvisoryLocksAsync([MemberLockKey(RequireTenant(), memberId)], ct);
+    }
+
+    public Task LockDataAsync(IReadOnlyCollection<Guid> personDataIds, CancellationToken ct)
+    {
         ArgumentNullException.ThrowIfNull(personDataIds);
         var tenantId = RequireTenant();
-        await context.AcquireAdvisoryLocksAsync(personDataIds.Select(dataId => DataLockKey(tenantId, dataId)), ct);
-        await context.AcquireAdvisoryLocksAsync([MemberLockKey(tenantId, memberId)], ct);
+        return context.AcquireAdvisoryLocksAsync(personDataIds.Select(dataId => DataLockKey(tenantId, dataId)), ct);
     }
 
     public Task LockSourcesAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)

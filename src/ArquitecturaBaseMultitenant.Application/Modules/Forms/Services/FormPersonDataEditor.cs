@@ -50,16 +50,13 @@ internal sealed class FormPersonDataEditor(IFormPersonDataRepository repository,
         if (data is null) return FormPersonDataErrors.NotFound;
         if (data.Version != request.Version) throw new ConcurrencyConflictException("The data item changed since it was read.");
 
+        // Lecturas y reglas, sin tocar el dato: primero las del dominio, después el uso, la fuente y los valores que se borran.
         var organization = await repository.ListAllAsync(ct);
-        var changesSource = data.ChangesSource(type, request.CatalogId);
-        var deactivates = data.IsActive && !isActive;
-        if (isActive)
-        {
-            var reactivated = data.Reactivate(organization);
-            if (reactivated.IsFailure) return reactivated.Error;
-        }
+        var allowed = data.CheckUpdate(request.Name!, type, request.CatalogId, isActive, organization);
+        if (allowed.IsFailure) return allowed.Error;
 
-        if (changesSource || deactivates)
+        var changesSource = data.ChangesSource(type, request.CatalogId);
+        if (changesSource || (data.IsActive && !isActive))
         {
             var usages = await reader.ListUsagesAsync(data.Id, FormCatalogLimits.MaxFieldUsages, ct);
             if (usages.Count > 0) return FormPersonDataErrors.InUse(canReadForms ? [.. usages.Select(row => row.Usage)] : null);
@@ -71,15 +68,19 @@ internal sealed class FormPersonDataEditor(IFormPersonDataRepository repository,
             if (usable.IsFailure) return usable.Error;
         }
 
-        var changed = data.Change(request.Name!, type, request.CatalogId, organization);
-        if (changed.IsFailure) return changed.Error;
-        if (changesSource)
-        {
-            var removed = await RemoveValuesAsync(data.Id, request.ConfirmValueRemoval == true, ct);
-            if (removed.IsFailure) return removed.Error;
-        }
+        // Sin confirmación, cuántas personas tienen el dato frena con ese número exacto, leído bajo el bloqueo del dato que también
+        // toma quien carga valores. Confirmado, se leen las filas que lo tienen con su bloqueo de fila: quien guarda otro dato de
+        // esas personas en paralelo espera, y ninguna fila cambia entre leerla y escribirla.
+        IReadOnlyList<FormPersonDataValues> withValue = [];
+        if (changesSource && request.ConfirmValueRemoval == true) withValue = await repository.ListValuesWithAsync(data.Id, ct);
+        else if (changesSource && await reader.CountValuesAsync(data.Id, ct) is > 0 and var count)
+            return FormPersonDataErrors.ValueRemovalNotConfirmed(count);
 
-        if (!isActive) data.Deactivate();
+        // Escrituras, con todas las reglas ya decididas: el dato y, si se confirmó, el valor de cada persona, que deja los demás.
+        var updated = data.Update(request.Name!, type, request.CatalogId, isActive, organization);
+        if (updated.IsFailure) return updated.Error;
+        var cleared = new Dictionary<Guid, string?> { [data.Id] = null };
+        foreach (var values in withValue) values.Apply(cleared);
         return data;
     }
 
@@ -93,22 +94,5 @@ internal sealed class FormPersonDataEditor(IFormPersonDataRepository repository,
         if (source is not { } catalogId) return Result.Success();
         var found = await catalogs.ListFieldSourcesAsync([catalogId], ct);
         return found is [{ Source: FormCatalogSource.Manual, IsActive: true }] ? Result.Success() : FormPersonDataErrors.SourceInvalid;
-    }
-
-    /// <summary>
-    /// Sin confirmación, cuántas personas tienen el dato frena el guardado con ese número exacto, leído bajo el bloqueo del dato que
-    /// también toma quien carga valores. Confirmado, borra el valor de cada una y deja los demás datos de su fila.
-    /// </summary>
-    private async Task<Result> RemoveValuesAsync(Guid personDataId, bool confirmed, CancellationToken ct)
-    {
-        if (!confirmed)
-        {
-            var count = await reader.CountValuesAsync(personDataId, ct);
-            return count == 0 ? Result.Success() : FormPersonDataErrors.ValueRemovalNotConfirmed(count);
-        }
-
-        var cleared = new Dictionary<Guid, string?> { [personDataId] = null };
-        foreach (var values in await repository.ListValuesWithAsync(personDataId, ct)) values.Apply(cleared);
-        return Result.Success();
     }
 }

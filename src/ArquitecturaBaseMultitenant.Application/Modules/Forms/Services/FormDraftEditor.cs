@@ -15,6 +15,7 @@ internal sealed class FormDraftEditor(
     IFormDefinitionRepository repository,
     IFormCatalogRepository catalogRepository,
     IFormCatalogReader catalogReader,
+    IFormPersonDataRepository personData,
     IPermissionService permissions,
     ICurrentUser user,
     FormRecipientFilterPolicy recipientFilters)
@@ -24,16 +25,25 @@ internal sealed class FormDraftEditor(
         [.. (questions ?? []).Select(question => question?.CatalogId).OfType<Guid>().Where(id => id != Guid.Empty).Distinct()];
 
     /// <summary>
-    /// Toma el bloqueo de cada catálogo referenciado en las preguntas del pedido y, si alguna lleva un filtro fijo, también el de las
-    /// fuentes de sus campos (E16, 129): la opción que nombra no se borra mientras se guarda, como la que elige una respuesta.
+    /// Toma, en el orden de la precisión 6 (E16), el bloqueo de los datos de las personas que nombran los filtros según quien lo
+    /// recibe, el mismo que toma quien los define: nadie le cambia el tipo o la fuente a uno, ni lo da de baja, mientras el borrador lo
+    /// valida y lo guarda. Después, el de cada catálogo referenciado en las preguntas del pedido y, si alguna lleva un filtro fijo,
+    /// también el de las fuentes de sus campos (129): la opción que nombra no se borra mientras se guarda, como la que elige una
+    /// respuesta.
     /// </summary>
-    public Task LockCatalogsAsync(IReadOnlyList<FormQuestionInput>? questions, CancellationToken ct)
+    public async Task LockReferencesAsync(IReadOnlyList<FormQuestionInput>? questions, CancellationToken ct)
     {
         var ids = CatalogIdsOf(questions);
-        if (ids.Count == 0) return Task.CompletedTask;
-        var namesOptions = (questions ?? []).Any(question => question?.RecipientFilters?.Any(filter =>
-            filter?.Mode == FormRecipientFilterMode.Fixed) == true);
-        return namesOptions ? catalogRepository.LockAllWithSourcesAsync(ids, ct) : catalogRepository.LockAsync(ids, ct);
+        if (ids.Count == 0) return;
+        var filters = (questions ?? []).SelectMany(question => question?.RecipientFilters ?? []).OfType<FormRecipientFilterInput>()
+            .ToArray();
+        Guid[] dataIds = [.. filters.Where(filter => filter.Mode == FormRecipientFilterMode.Recipient)
+            .Select(filter => filter.PersonDataId).OfType<Guid>().Where(id => id != Guid.Empty).Distinct()];
+        if (dataIds.Length > 0) await personData.LockDataAsync(dataIds, ct);
+        if (filters.Any(filter => filter.Mode == FormRecipientFilterMode.Fixed))
+            await catalogRepository.LockAllWithSourcesAsync(ids, ct);
+        else
+            await catalogRepository.LockAsync(ids, ct);
     }
 
     /// <summary>

@@ -613,6 +613,65 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
         Assert.True(problem.GetProperty("errors").TryGetProperty("questions.0.recipientFilters.0", out _));
     }
 
+    /// <summary>
+    /// E16, precisión 6, con dos actores: guardar un filtro según quien lo recibe espera el bloqueo de su dato, el mismo que toma quien
+    /// le cambia la fuente o lo da de baja, antes que el de los catálogos. Si lo dio de baja mientras tanto, el borrador no queda
+    /// filtrando por un dato que ya no sirve: el que llega segundo ve el cambio.
+    /// </summary>
+    [Fact]
+    public async Task Saving_a_recipient_filter_waits_for_the_data_lock_and_rejects_the_data_deactivated_meanwhile()
+    {
+        var (ownerClient, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Filtro según quien lo recibe");
+        using var owner = ownerClient;
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var clients = await FormsTestData.CreateManualAsync(factory, tenantId, "Clientes",
+            [new FormCatalogFieldInput(null, "f1", "zona", "Zona", FormCatalogFieldType.Catalog, zones.Id, false, false, null, null, null,
+                FormCatalogFieldRole.Filter)],
+            [("C1", "Acme")]);
+        var zone = await CatalogPersonDataAsync(tenantId, ownerId, "Zona", zones.Id);
+
+        var key = FormPersonDataRepository.DataLockKey(tenantId, zone.Id);
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, key);
+        Task<HttpResponseMessage> saving;
+        await using (connection)
+        await using (transaction)
+        {
+            saving = PostIdempotentAsync(owner, FormsRoot, new
+            {
+                name = "Visitas",
+                audience = "Employees",
+                submitLabel = "Enviar",
+                questions = new object[]
+                {
+                    new
+                    {
+                        type = "Choice", label = "Cliente", required = true, catalogId = clients.Id,
+                        recipientFilters = new[] { new { fieldId = clients.Fields[0].Id, mode = "recipient", personDataId = zone.Id } },
+                    },
+                },
+            });
+            await FormsTestData.WaitForLockWaitersAsync(factory, key, 1);
+            Assert.False(saving.IsCompleted, "El guardado espera a quien cambia el dato del filtro.");
+            await using (var deactivate = new NpgsqlCommand("""
+                SELECT set_config('app.tenant_id', @tenant, true);
+                UPDATE tenant."FormPersonDataDefinitions" SET "IsActive" = false WHERE "Id" = @id;
+                """, connection, transaction))
+            {
+                deactivate.Parameters.AddWithValue("tenant", tenantId.ToString());
+                deactivate.Parameters.AddWithValue("id", zone.Id);
+                await deactivate.ExecuteNonQueryAsync(Ct);
+            }
+
+            await transaction.CommitAsync(Ct);
+        }
+
+        using var saved = await saving;
+        Assert.Equal(HttpStatusCode.BadRequest, saved.StatusCode);
+        var problem = await saved.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal(FormDraftErrors.RecipientFilterInvalidCode, problem.GetProperty("code").GetString());
+        Assert.True(problem.GetProperty("errors").TryGetProperty("questions.0.recipientFilters.0", out _));
+    }
+
     [Fact]
     public async Task Used_by_endpoint_paginates_into_second_page_searches_sorts_and_returns_404_for_foreign_catalog()
     {

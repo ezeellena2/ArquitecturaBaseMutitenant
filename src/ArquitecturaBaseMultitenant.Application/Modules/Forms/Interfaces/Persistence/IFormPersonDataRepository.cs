@@ -25,7 +25,11 @@ public interface IFormPersonDataRepository
     /// </summary>
     Task<FormPersonDataDefinition?> GetByIdAsync(Guid personDataId, uint expectedVersion, CancellationToken ct);
 
-    /// <summary>Las filas de valores de las personas que tienen el dato, seguidas: para borrarlo al cambiar su tipo o su fuente.</summary>
+    /// <summary>
+    /// Las filas de valores de las personas que tienen el dato, seguidas y con su bloqueo de fila (<c>FOR UPDATE</c>): para borrarlo
+    /// al cambiar su tipo o su fuente sin un 409 si otra persona guarda otro dato de una de ellas en paralelo, que espera y después ve
+    /// la versión nueva.
+    /// </summary>
     Task<IReadOnlyList<FormPersonDataValues>> ListValuesWithAsync(Guid personDataId, CancellationToken ct);
 
     void Add(FormPersonDataDefinition definition);
@@ -36,6 +40,13 @@ public interface IFormPersonDataRepository
     /// persona van de a uno, y nadie carga un valor mientras su dato cambia de tipo o de fuente.
     /// </summary>
     Task LockForValuesAsync(IReadOnlyCollection<Guid> personDataIds, Guid memberId, CancellationToken ct);
+
+    /// <summary>
+    /// Guardar el borrador de un formulario (B7): toma el bloqueo de los datos que nombran sus filtros según quien lo recibe, el mismo
+    /// que toma quien los define, antes de los catálogos de sus preguntas (precisión 6). Así nadie le cambia el tipo o la fuente a uno
+    /// de esos datos, ni lo da de baja, mientras el borrador lo valida y lo guarda: el que llega segundo ve el uso o el cambio.
+    /// </summary>
+    Task LockDataAsync(IReadOnlyCollection<Guid> personDataIds, CancellationToken ct);
 
     /// <summary>
     /// El bloqueo de las fuentes de los valores de catálogo, el de cada catálogo, que también toma quien lo guarda: va después del de

@@ -184,7 +184,11 @@ internal static class FormsTestData
     /// Espera a que un pedido quede esperando una fila de <c>tenant."FormDefinitionStates"</c> que tiene otra transacción: así una
     /// prueba sabe en qué orden toma sus locks.
     /// </summary>
-    internal static async Task WaitForFormStateWaiterAsync(ApiFactory factory)
+    internal static Task WaitForFormStateWaiterAsync(ApiFactory factory) =>
+        WaitForRowWaiterAsync(factory, "tenant.\"FormDefinitionStates\"");
+
+    /// <summary>Espera a que un pedido quede esperando una fila de <paramref name="table"/> que tiene otra transacción.</summary>
+    internal static async Task WaitForRowWaiterAsync(ApiFactory factory, string table)
     {
         await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
         await connection.OpenAsync(Ct);
@@ -196,8 +200,9 @@ internal static class FormsTestData
                 SELECT count(*) FROM pg_locks waiting
                 WHERE NOT waiting.granted AND waiting.locktype = 'transactionid'
                 AND EXISTS (SELECT 1 FROM pg_locks row_lock WHERE row_lock.pid = waiting.pid AND row_lock.locktype = 'tuple'
-                    AND row_lock.relation = 'tenant."FormDefinitionStates"'::regclass)
+                    AND row_lock.relation = to_regclass(@table))
                 """, connection);
+            command.Parameters.AddWithValue("table", table);
             if ((long)(await command.ExecuteScalarAsync(deadline.Token))! > 0) return;
             await Task.Delay(50, deadline.Token);
         }

@@ -183,6 +183,46 @@ public sealed partial class FormPersonDataTests(ApiFactory factory)
         Assert.Equal("{}", await ValuesOfAsync(tenantId, beto));
     }
 
+    // Con dos actores: mientras el borrado confirmado de «Zona» corre, otra persona guarda «Rubro» de Ana y todavía no confirmó. El
+    // borrado espera la fila de Ana, la lee con lo que se guardó y termina sin un 409; los dos cambios quedan.
+    [Fact]
+    public async Task Confirming_the_removal_waits_for_whoever_saves_another_value_of_a_person_and_keeps_it()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Borrado y otra carga");
+        owner.Dispose();
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"));
+        var zone = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Zona"), Ct)));
+        var area = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Rubro"), Ct)));
+        var (_, ana) = await MemberAsync(tenantId);
+        await InsertValuesAsync(tenantId, ana, new Dictionary<Guid, string> { [zone.Id] = "Centro", [area.Id] = "Frío" });
+
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        Task<Result<VersionResponse>> removing;
+        await using (var transaction = await connection.BeginTransactionAsync(Ct))
+        {
+            await using (var save = new NpgsqlCommand("""
+                SELECT set_config('app.tenant_id', @tenant, true);
+                UPDATE tenant."FormPersonDataValues" SET "Values" = jsonb_set("Values", ARRAY[@area], '"Calor"') WHERE "MemberId" = @member;
+                """, connection, transaction))
+            {
+                save.Parameters.AddWithValue("tenant", tenantId.ToString());
+                save.Parameters.AddWithValue("area", area.Id.ToString("D"));
+                save.Parameters.AddWithValue("member", ana);
+                await save.ExecuteNonQueryAsync(Ct);
+            }
+
+            removing = RunAsync(tenantId, ownerId, service => service.UpdateAsync(
+                Update(zone, type: FormPersonDataType.Catalog, catalogId: zones.Id) with { ConfirmValueRemoval = true }, Ct));
+            await FormsTestData.WaitForRowWaiterAsync(factory, "tenant.\"FormPersonDataValues\"");
+            Assert.False(removing.IsCompleted, "El borrado espera la fila que otra persona está guardando.");
+            await transaction.CommitAsync(Ct);
+        }
+
+        Value(await removing);
+        Assert.Equal($$"""{"{{area.Id:D}}": "Calor"}""", await ValuesOfAsync(tenantId, ana));
+    }
+
     [Fact]
     public async Task The_source_of_an_active_data_item_is_not_deactivated_and_a_deactivated_source_is_not_chosen()
     {
