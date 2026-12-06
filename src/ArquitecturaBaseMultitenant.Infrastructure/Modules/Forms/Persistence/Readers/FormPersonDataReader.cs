@@ -197,7 +197,7 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
     public Task<bool> IsMemberAsync(Guid memberId, CancellationToken ct) =>
         OrganizationUserReader.ListedMembers(context, tenantContext.RequiredTenantId).AnyAsync(member => member.Id == memberId, ct);
 
-    public async Task<IReadOnlyDictionary<Guid, string>> FindRecipientValuesAsync(Guid userId, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, string>> ListRecipientValuesAsync(Guid userId, CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
         var row = await context.Set<FormPersonDataValues>().AsNoTracking()
@@ -207,7 +207,7 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
         return row?.ReadValues() ?? new Dictionary<Guid, string>();
     }
 
-    public async Task<IReadOnlyDictionary<Guid, string>> FindMemberValuesAsync(Guid memberId, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, string>> ListMemberValuesAsync(Guid memberId, CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
         var row = await context.Set<FormPersonDataValues>().AsNoTracking()
@@ -219,7 +219,7 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
     // RoleReader), la opción que cada una tiene en cada dato si es de la fuente del dato (activa o dada de baja, como al mandar), las
     // combinaciones completas sin repetir, y las opciones agrupadas por los valores de esos campos con los filtros fijos. La más
     // grande gana; el empate, por sus identidades, para que dé siempre la misma.
-    public async Task<FormOfferOptionCount> CountOfferOptionsAsync(FormOfferOptionCountQuery query, CancellationToken ct)
+    public async Task<FormOfferOptionCounts> CountOfferOptionsAsync(FormOfferOptionCountQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         var tenantId = tenantContext.RequiredTenantId;
@@ -232,7 +232,7 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
                 WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {query.CatalogId} AND item."IsActive"
                     AND item."FieldValuesJson" @> {match}::jsonb
                 """).SingleAsync(ct);
-            return new FormOfferOptionCount(total, null, new Dictionary<Guid, int>());
+            return new FormOfferOptionCounts(total, null, new Dictionary<Guid, int>());
         }
 
         string[] keys = [.. query.RecipientFields.Select(field => field.FieldKey)];
@@ -300,30 +300,28 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
             GROUP BY h.data_id
             """).ToListAsync(ct);
         var best = rows.FirstOrDefault(row => row.Kind == 0);
-        return new FormOfferOptionCount(best?.Count ?? 0, best?.Label,
+        return new FormOfferOptionCounts(best?.Count ?? 0, best?.Label,
             rows.Where(row => row.Kind == 1 && row.PersonDataId is not null).ToDictionary(row => row.PersonDataId!.Value, row => row.Count));
     }
 
-    // Un par {"dato": "opción"} por cada dato de ese catálogo y cada opción, que el GIN de Values resuelve con @>: la clave es la
-    // identidad del dato y el valor, la de la opción, las dos como las escribe FormPersonDataValues (Guid "D").
+    // Una sola pasada por las filas de la organización, la misma con una opción o con quinientas: el valor de cada dato de ese
+    // catálogo (la clave es la identidad del dato y el valor, la de la opción, las dos como las escribe FormPersonDataValues, Guid "D")
+    // se cruza por igualdad con las opciones pedidas, que PostgreSQL resuelve con un hash y no revisando las filas por cada una.
     public async Task<IReadOnlyList<Guid>> ListCatalogItemsHeldAsync(Guid catalogId, IReadOnlyCollection<Guid> itemIds,
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(itemIds);
         if (itemIds.Count == 0) return [];
         var tenantId = tenantContext.RequiredTenantId;
-        Guid[] wanted = [.. itemIds.Distinct()];
-        return await context.Database.SqlQuery<Guid>($"""
-            SELECT probe.item_id AS "Value"
-            FROM unnest({wanted}) AS probe(item_id)
-            WHERE EXISTS (
-                SELECT 1
-                FROM tenant."FormPersonDataDefinitions" AS d
-                INNER JOIN tenant."FormPersonDataValues" AS v ON v."TenantId" = d."TenantId"
-                    AND v."Values" @> jsonb_build_object(d."Id"::text, probe.item_id::text)
-                WHERE d."TenantId" = {tenantId} AND d."CatalogId" = {catalogId}
-            )
+        string[] wanted = [.. itemIds.Distinct().Select(itemId => itemId.ToString("D"))];
+        var held = await context.Database.SqlQuery<string>($"""
+            SELECT DISTINCT probe.item_id AS "Value"
+            FROM tenant."FormPersonDataDefinitions" AS d
+            INNER JOIN tenant."FormPersonDataValues" AS v ON v."TenantId" = d."TenantId"
+            INNER JOIN unnest({wanted}) AS probe(item_id) ON probe.item_id = v."Values" ->> d."Id"::text
+            WHERE d."TenantId" = {tenantId} AND d."CatalogId" = {catalogId}
             """).ToListAsync(ct);
+        return [.. held.Select(itemId => Guid.ParseExact(itemId, "D"))];
     }
 
     public Task<PagedResult<FormPersonDataChoiceRow>> ListChoicesAsync(Guid catalogId, ListFormPersonDataLookupsRequest request,
