@@ -4,9 +4,9 @@
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0–K1 | Pendiente |
-| Back | B1–B13 | Pendiente |
-| Front | F1–F7 | Pendiente |
+| Contrato | K0–K1 | Hecha |
+| Back | B1–B13 | Hecha |
+| Front | F1–F7 | Pendiente: F7, que esperaba a B13 (ya en `main`); le falta leer `code` en vez de `dataKey` y sumar `business.forms.persondata` a `assistantLinks.ts` y `stream.ts` |
 
 ## Forma de trabajo
 
@@ -185,6 +185,17 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - **`role` y `recipientFilters` son opcionales en las respuestas** (ausente es `Data` y sin filtros); `warnings[]` es obligatorio en `publication-checks`, y `dataName` de `offerProblems`, opcional. El filtro que se manda es `{fieldId, mode, personDataId?, value?}`, con `value` de hasta 300, y el que se lee suma `fieldName`, `personDataName` y `valueLabel`.
 - **`RecipientFilterInvalid` y `RecipientFilterForCustomers`** se declaran también en `POST /forms` y en `POST /{id}/publications`; en las dos rutas de la oferta, `RecipientFilterInvalid` va en `filters.{j}`.
 - **`SourceInUse` dice también los datos:** «Lo usan campos de otros catálogos o datos de las personas. Quitalos antes de darlo de baja.»
+
+**Back (B1–B13), lo que cambió para quien sigue:**
+- **Ninguna forma nueva en `openapi.json`** salvo el enum `AssistantRouteKey`, que suma `business.forms.persondata` (B13). B9 y B12 sacaron el 501 de las once rutas.
+- **`POST /person-data` responde 201 con `Location` en `/person-data/{id}`**, la ruta del `PUT` (B12). `GET /person-data/options` lista los datos activos de catálogo (B12).
+- **Con filtros, `TooManyOptions` informa las filas leídas (tope + 1)**, no el total; el 409 `RecipientDataMissing` al mandar trae `dataName` (B8).
+- **`offer-previews`:** un filtro roto da 200 `FilterUnavailable`; uno sin forma, 400 `RecipientFilterInvalid` en `filters.{j}`; más de 20 filtros, 400 `Validation.Failed` en `filters`; la presentación rota, 400 en `presentation` con el texto del módulo. En `offer-maximums`, todo filtro que no sirve es 400 (B9).
+- **Publicar:** `CatalogTooLarge` con fijos trae en `length` la cantidad exacta; `NoOptionsForRecipients` sale también con solo fijos (B10). `ItemInUse` suma `forms` y `people` (B11).
+- **Acciones del asistente:** `formpersondata.create@1` (`name`, `code`, `type`, `catalog`), `formpersondata.edit@1` (`name`, `type`, `catalog`, `isActive`; `target.label` es el nombre) y `formpersondata.values.edit@1` (un campo por dato; `target.id` es el miembro y `version` 0 sin fila). La clave se llama `code` porque `AssistantActionDeclarationTests` prohíbe `key`. Código interno `Forms.PersonData.Ambiguous` (B13).
+- **Núcleo:** `IMembershipEndParticipant.OnEndedAsync(MembershipEndContext)`, que avisan `OrganizationUserAccessRemover.NotifyEndedAsync` y `MembershipDeletionParticipant` (B5).
+
+**Front (F1–F7):** `userDetailTabs` con `assistantActions` y `PageTab.keepMounted` en el núcleo; el front manda `role` en cada campo y `recipientFilters` en el borrador, con el valor fijo como lo escribe la persona (F3–F5, F7).
 
 ## Para decidir
 
