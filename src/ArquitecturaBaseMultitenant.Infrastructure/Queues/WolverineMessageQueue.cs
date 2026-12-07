@@ -1,0 +1,109 @@
+using ArquitecturaBaseMultitenant.Application.Configuration.Background;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.Extensions.Options;
+using Wolverine;
+using Wolverine.EntityFrameworkCore;
+using Wolverine.Runtime;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
+
+/// <summary>
+/// Implementación transaccional de <see cref="IMessageQueue"/> alistada en el <see cref="ApplicationDbContext"/> y la
+/// transacción activa de <see cref="UnitOfWork"/> (ADR 0076 §3). Cada <c>TransactionId</c> usa su propio
+/// <see cref="DbContextOutbox"/> para que un rollback descarte tanto la fila como cualquier sobre pendiente en memoria,
+/// y el despacho posterior al commit corre en <see cref="IAfterCommit"/> con un token propio con plazo.
+/// </summary>
+internal sealed class WolverineMessageQueue(
+    ApplicationDbContext dbContext,
+    IAfterCommit afterCommit,
+    IWolverineRuntime runtime,
+    IOptions<QueueOptions> options) : IMessageQueue
+{
+    private Guid? _enrolledTransactionId;
+    private DbContextOutbox? _activeOutbox;
+
+    internal bool SuppressPostCommitFlushForTesting { get; set; }
+
+    public async Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
+        where TMessage : class, IQueuedMessage
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var outbox = EnsureEnrolled();
+        await outbox.SendAsync(message);
+    }
+
+    public async Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
+        where TMessage : class, IQueuedMessage
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var outbox = EnsureEnrolled();
+        if (delay == TimeSpan.Zero)
+        {
+            await outbox.SendAsync(message);
+            return;
+        }
+
+        await outbox.SendAsync(message, new DeliveryOptions { ScheduleDelay = delay });
+    }
+
+    private DbContextOutbox EnsureEnrolled()
+    {
+        var currentTransaction = dbContext.Database.CurrentTransaction
+            ?? throw new InvalidOperationException(
+                "IMessageQueue.SendAsync requires an active UnitOfWork transaction.");
+
+        if (_activeOutbox is not null && _enrolledTransactionId == currentTransaction.TransactionId)
+        {
+            return _activeOutbox;
+        }
+
+        var outbox = new DbContextOutbox(runtime, []);
+        outbox.Enroll(dbContext);
+        _activeOutbox = outbox;
+        _enrolledTransactionId = currentTransaction.TransactionId;
+
+        var transactionId = currentTransaction.TransactionId;
+        var flushTimeout = TimeSpan.FromSeconds(options.Value.PostCommitFlushTimeoutSeconds);
+
+        afterCommit.Add(async _ =>
+        {
+            if (_enrolledTransactionId == transactionId)
+            {
+                _activeOutbox = null;
+                _enrolledTransactionId = null;
+            }
+
+            if (SuppressPostCommitFlushForTesting)
+            {
+                return;
+            }
+
+            using var flushCts = new CancellationTokenSource(flushTimeout);
+            await outbox.FlushOutgoingMessagesAsync().WaitAsync(flushCts.Token);
+        });
+
+        return outbox;
+    }
+}
+
+/// <summary>
+/// Marcador pasivo registrado únicamente cuando Wolverine no corre (<c>GetDocument.Insider</c> o sin cadena de conexión)
+/// para conservar la validación del contenedor de DI al exportar contratos.
+/// </summary>
+internal sealed class DisabledMessageQueue : IMessageQueue
+{
+    public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
+        where TMessage : class, IQueuedMessage =>
+        throw new InvalidOperationException("IMessageQueue is not available without a configured database connection.");
+
+    public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
+        where TMessage : class, IQueuedMessage =>
+        throw new InvalidOperationException("IMessageQueue is not available without a configured database connection.");
+}

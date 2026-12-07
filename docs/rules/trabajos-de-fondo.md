@@ -19,15 +19,15 @@
 
 ## Copiá de
 - `Application/Interfaces/Integrations/Messaging/IMessageQueue.cs` y `Application/Models/Messaging/QueuedMessageDefinition.cs` (E17).
-- `Infrastructure/Persistence/DatabaseConnections.cs` (E17), `Infrastructure/BackgroundJobs/TenantJobRunner.cs` (E5), `Infrastructure/Queues/QueuesRegistration.cs` y `Infrastructure/Persistence/Migrations/20261207185900_MessagingSchema.cs` (E17).
+- `Infrastructure/Persistence/DatabaseConnections.cs` (E17), `Infrastructure/BackgroundJobs/TenantJobRunner.cs` (E5), `Infrastructure/Queues/QueuesRegistration.cs`, `Infrastructure/Queues/WolverineMessageQueue.cs` y `Infrastructure/Persistence/Migrations/20261207185900_MessagingSchema.cs` (E17).
 - `Infrastructure/Scheduling/HangfireSchemaInstaller.cs`, `Infrastructure/Scheduling/SchedulingRegistration.cs`, `Infrastructure/Scheduling/ScheduledJobDispatcher.cs`, `Infrastructure/Scheduling/SkipWhenRunningAttribute.cs` y `Infrastructure/Scheduling/ScheduledJobRegistration.cs` (E17).
 - `Api/Authentication/OpsDashboardGate.cs` y `Api/Hosting/OpsDashboardExtensions.cs` (E17).
 
 ## Lo verifica
-- `PeriodicWorkerArchitectureTests` (E0), `ApplicationPackagesTests` (E0)
+- `PeriodicWorkerArchitectureTests` (E0), `ApplicationPackagesTests` (E0), `TransactionBoundaryTests` (E0), `UnitOfWorkTests` (E2)
 - `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0), `ConnectionBudgetTests` (E17, KAN-436)
 - `BackgroundSchemaGrantsTests` (E17, KAN-436), `RuntimeRoleTests` (E0), `ScheduledJobClusterTests` (E17, KAN-436)
-- `OpsDashboardTests` (E17, KAN-437), `MessagingSchemaDriftTests` (E17, KAN-439), `MessagingCodegenTests` (E17, KAN-439), `MetricTagsTests` (E9)
+- `OpsDashboardTests` (E17, KAN-437), `MessagingSchemaDriftTests` (E17, KAN-439), `MessagingCodegenTests` (E17, KAN-439), `MetricTagsTests` (E9), `MessageQueueOutboxTests` (E17, KAN-439)
 
 ## Detalle
 [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) · [concurrencia](concurrencia.md) · [guardado](guardado.md) · [multitenancy](multitenancy.md)

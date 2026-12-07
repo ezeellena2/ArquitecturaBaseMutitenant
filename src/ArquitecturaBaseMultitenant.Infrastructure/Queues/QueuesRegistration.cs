@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using JasperFx;
 using JasperFx.CodeGeneration;
@@ -39,8 +40,11 @@ public static class QueuesRegistration
         if (Assembly.GetEntryAssembly()?.GetName().Name is OpenApiExporterEntryAssembly
             || !DatabaseConnections.IsConfigured(configuration))
         {
+            services.AddScoped<IMessageQueue, DisabledMessageQueue>();
             return services;
         }
+
+        services.AddScoped<IMessageQueue, WolverineMessageQueue>();
 
         var queueOptions = ReadOptions<QueueOptions>(configuration, QueueOptions.SectionName);
         var poolOptions = ReadOptions<DatabasePoolOptions>(configuration, DatabasePoolOptions.SectionName);
