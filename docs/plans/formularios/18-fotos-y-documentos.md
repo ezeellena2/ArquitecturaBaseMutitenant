@@ -1,6 +1,6 @@
 # E18 · Fotos y documentos (spec)
 
-**Estado:** pendiente · spec de la etapa 18 del bloque (decisiones 34, 48 y 78), con el [formato](plantilla.md) de las etapas. Corresponde a la etapa 2B de ArquitecturaBase, cerrada con Meta y Azure reales, más los archivos del chat, que allá no existen. Contrastada con el código el 2026-12-07, en su [plan](../2026-11-08-etapa-18-fotos-y-documentos.md), que suma B16 (300).
+**Estado:** pendiente · spec de la etapa 18 del bloque (decisiones 34, 48 y 78), con el [formato](plantilla.md) de las etapas. Corresponde a la etapa 2B de ArquitecturaBase, cerrada con Meta y Azure reales, más los archivos del chat, que allá no existen. Contrastada con el código el 2026-12-07, en su [plan](../2026-11-08-etapa-18-fotos-y-documentos.md), que suma B16 (300). **Rediseñada el 2026-12-07** sobre la pieza de archivos del núcleo ([0075](../../decisions/0075-archivos-en-el-nucleo.md)), y espera la base de mensajería y trabajos programados, con Wolverine y Hangfire (310; ver Requisitos previos).
 
 **Partes.** Esta spec no entra en un solo archivo, así que sigue en otro, con las mismas secciones. Lo que no está en la tabla está acá.
 
@@ -18,8 +18,9 @@ Antes de empezar, en este orden:
 
    | Ficha | Por qué acá |
    | --- | --- |
+   | [archivos](../../rules/archivos.md) y [0075](../../decisions/0075-archivos-en-el-nucleo.md) | un archivo vive solo en `StoredFiles`: cada módulo declara su uso, entra por un solo camino, guarda el vínculo y libera |
    | [guardado](../../rules/guardado.md) | subir y bajar van fuera de la UoW; confirmar, después del commit |
-   | [concurrencia](../../rules/concurrencia.md) | la Configuración de Formularios, con su revisión y el 409 (270) |
+   | [concurrencia](../../rules/concurrencia.md) | la Configuración de Formularios, con su revisión y el 409 (270), y la red de seguridad, una vez entre copias |
    | [modulos](../../rules/modulos.md) | Forms y WhatsApp, por puertos neutrales |
    | [idempotencia](../../rules/idempotencia.md) | adjuntar es un archivo: modo durable |
    | [persistencia-ef](../../rules/persistencia-ef.md) y [multitenancy](../../rules/multitenancy.md) | las tablas nuevas, y las claves de los archivos sin organización |
@@ -49,13 +50,19 @@ Antes de empezar, en este orden:
 
 **Responder con archivos:**
 - WhatsApp baja cada archivo de la API de medios con el token de la organización, solo por HTTPS, desde hosts de Meta y sin redirecciones;
-- verifica hash, tamaño y tipo real, con las dimensiones antes de decodificar, y arma la miniatura de una foto;
-- guarda en `IFileStore`, y le pasa a Forms las claves en la captura. Forms confirma los archivos junto con la respuesta. **Nada queda a medias:** si algo falla, no hay respuesta ni número;
-- tiene 90 s por captura y aguanta un día de caída de Meta (H11 de ArquitecturaBase): reintenta con esperas que crecen, desde 30 s y el doble cada vez, hasta una hora, y abandona solo con cinco fallas y el día cumplido. Igual lo que llega al chat con un archivo. Si sigue fallando, o si no coinciden hash, tamaño o tipo, queda rechazada y visible, nombrando la pregunta, y se puede mandar de nuevo;
-- cada intento sube de nuevo: lo que no quedó confirmado se borra enseguida o lo limpia el worker;
+- pasa cada archivo por el camino de entrada de la pieza de archivos (abajo), que verifica hash, tamaño y tipo real, con las dimensiones antes de decodificar, lo guarda y arma la miniatura de una foto, sin tocar la base;
+- le pasa a Forms los archivos verificados en la captura. Forms los agrega a `StoredFiles` con su vínculo, en la misma transacción que la respuesta, y se confirman después del commit. **Nada queda a medias:** si algo falla, no hay respuesta ni número;
+- tiene 90 s por captura y aguanta un día de caída de Meta (H11 de ArquitecturaBase): reintenta con esperas que crecen, desde 30 s y el doble cada vez, hasta una hora, y abandona solo con cinco fallas y el día cumplido. La captura sigue en la cola de entrada de hoy, extendida; lo que llega al chat con un archivo, en un mensaje de Wolverine, con la misma política. Si sigue fallando, o si no coinciden hash, tamaño o tipo, queda rechazada y visible, nombrando la pregunta, y se puede mandar de nuevo;
+- cada intento sube de nuevo: lo que no quedó confirmado se borra enseguida o lo borra la red de seguridad de la pieza;
 - **la respuesta que Meta no entrega** (300): un estado `failed` 131052 del wamid de un mensaje entrante se guarda como recibo, y en la misma transacción del webhook la app le reenvía a la persona cada formulario abierto que pide un archivo, del mismo remitente, con «No me llegó tu respuesta al formulario «X». Completalo de nuevo, por favor.», si ese remitente todavía puede mandarlo y la ventana de 24 horas sigue abierta.
 
-**Verificar un archivo** es una pieza del núcleo, que usan los dos módulos:
+**La pieza de archivos** es del núcleo y la usan los dos módulos ([0075](../../decisions/0075-archivos-en-el-nucleo.md)):
+- **un solo registro:** cada archivo es una fila de `StoredFiles`, o de `PlatformStoredFiles` en Plataforma, con su clave, su miniatura, su nombre cifrado como el contenido del chat ([0065](../../decisions/0065-contenido-del-chat-cifrado.md)), su tipo, su tamaño, su SHA-256 y sus medidas. El módulo guarda solo el vínculo, con su `FileId`;
+- **cada uso se declara** con `IFileUseContributor`: sus tipos, de dónde sale su tope, si lleva miniatura y quién lo lee. Las respuestas de Formularios sellan el tope en la versión (270); el chat usa los topes de Meta para cada tipo;
+- **un solo camino de entrada,** fuera de la UoW: cuenta los bytes y corta en el tope, verifica el contenido, deja el lugar del antivirus, guarda en streaming y arma la miniatura. El dueño lo agrega en su transacción y se confirma después del commit;
+- **liberar es borrar:** quien quita el vínculo marca el archivo liberado y, en la misma transacción, encola su borrado por el outbox de Wolverine. El consumidor borra el original, la miniatura y la fila. Un trabajo recurrente de Hangfire, cada hora y una vez entre copias, es la red de seguridad: borra lo subido sin confirmar y vuelve a encolar lo liberado sin borrar.
+
+**Verificar un archivo:**
 - el tipo sale del contenido, nunca de la extensión ni de lo que declara Meta;
 - se reconocen JPEG, PNG y WebP; PDF; Word, Excel y PowerPoint, viejos y OOXML; texto plano, en UTF-8 válido y sin NUL, y los audios y videos de Meta. Cada uso admite los suyos: una pregunta de documento, los de la 133, y el chat, los de abajo;
 - **una foto se rechaza por su encabezado, antes de decodificar:** hasta 16.384 píxeles de lado y 32 Mi píxeles de área;
@@ -64,7 +71,7 @@ Antes de empezar, en este orden:
 - del proveedor no se confía en los tipos: el id de medio puede llegar como número, y se conserva como texto. Una opcional vacía llega omitida.
 
 **Ver los archivos de una respuesta:**
-- miniatura y original solo por la Api, con `formrecords.read` y pertenencia, con `no-store` y `nosniff`. El permiso se revisa antes y después de abrir el archivo. Perder el permiso cierra el visor;
+- miniatura y original solo por la Api, por la pieza del núcleo y desde las rutas de siempre del módulo, con `formrecords.read` y pertenencia, con `no-store` y `nosniff`. El permiso se revisa antes y después de abrir el archivo. Perder el permiso cierra el visor;
 - las fotos se ven en línea y el original se baja solo al abrir el visor. Los documentos siempre se descargan;
 - si falta el archivo guardado, 404. Las miniaturas se piden solo si están a la vista.
 
@@ -77,11 +84,13 @@ Antes de empezar, en este orden:
 - **el visor:** anterior, siguiente, tira de miniaturas y Descargar, y al pie la fecha de cada foto: la del mensaje en el chat y la de la respuesta en Formularios (O21 de ArquitecturaBase).
 
 **Los archivos del chat** (48), en todos los chats de atención, de una organización y de Plataforma:
-- **recibir:** las fotos, los audios, los documentos y los videos que llegan se bajan, se verifican igual y se ven y se descargan desde el chat. Es lo que la D7 de la E11 dejó para esta etapa. Un sticker o una ubicación siguen diciendo solo su tipo;
+- **recibir:** las fotos, los audios, los documentos y los videos que llegan se bajan, se verifican igual y se ven y se descargan desde el chat. Es lo que la D7 de la E11 dejó para esta etapa. Un audio o un video dicen su tipo y su tamaño, y la duración la da el reproductor al cargarlo (312). Un sticker o una ubicación siguen diciendo solo su tipo;
 - **un documento** se guarda si es de los que admite Meta: PDF, Word, Excel, PowerPoint o texto. Otro tipo queda como «Mandó un documento», sin descarga;
-- **mandar:** el operador adjunta una foto, un documento, un audio o un video desde el compositor, con los topes de Meta para cada tipo y un texto opcional. Se guarda, se sube a Meta y sale por la cola. Solo dentro de las 24 horas, como el texto libre; fuera, siguen las plantillas;
-- pide el mismo permiso que responder en esa bandeja. El archivo sigue la retención de los mensajes del chat (272): se purga con su mensaje;
+- **mandar:** el operador adjunta una foto, un documento, un audio o un video desde el compositor, con los topes de Meta para cada tipo y un texto opcional. Entra por el camino de la pieza, y la cola de salida de hoy lo sube a Meta y después lo manda. Solo dentro de las 24 horas, como el texto libre; fuera, siguen las plantillas;
+- pide el mismo permiso que responder en esa bandeja. El archivo sigue la retención de los mensajes del chat (272): la purga del mensaje libera su archivo, y la cola lo borra;
 - **no se confunde con un formulario:** los archivos de una respuesta siguen a la respuesta (23), no al chat.
+
+**La pieza de archivos no cambia pantallas ni contrato:** cambian los datos, los trabajos de fondo y las piezas por dentro. Aparte, Diseño ajusta `FRM-Config-Plat` sin «Sin permiso» (311), `WA-Chats-Adjuntos` y su teléfono con la duración del reproductor (312) y «Vos: Documento» en la lista de chats, y dibuja `FilesUnavailable` en `FRM-Publicar-18` y «No pudimos bajar la foto» en los tableros de adjuntos.
 
 ## Pantallas
 
@@ -127,11 +136,12 @@ Aprobados y publicados en el lienzo v152, con el armado de ArquitecturaBase (133
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 | --- | --- | --- |
-| [E10] | El adaptador de nube de `IFileStore` y de `IFileStoreMaintenance`. | En desarrollo alcanza `LocalFileStore`; las claves son del almacenamiento y opacas. |
+| [E10] | El adaptador de nube de `IFileStore` y de `IFileStoreMaintenance`. | En desarrollo alcanza `LocalFileStore`; las claves son del almacenamiento y opacas, y el diario anota el dueño, con una sola categoría para todos los usos. |
+| [Wolverine y Hangfire] | Cómo dejó la base un mensaje de Wolverine con su consumidor y su política de reintentos, el outbox en la UoW y un trabajo recurrente de Hangfire. | La E18 suma `DownloadChatMedia`, el borrado de archivos y la red de seguridad sobre esa base, sin `PeriodicWorker` nuevos ni columnas de turno o de reintento; la captura y la salida del chat siguen por donde van hoy. |
 | [E10] | Cómo se sabe que no hay almacenamiento. | La capacidad `form-files` se apaga sin adaptador configurado. |
 | [E14] | La fase de captura, la sesión, el presupuesto de 16 KiB y lo que guarda el mensaje entrante. | Se pueden sumar `Receiving` y el tope de 64 KiB con archivos, al publicar y al recibir, y la reserva de la cola, de 120 s, alcanza para los 90 s de una captura. |
 | [E15] | Los nombres de las piezas de lectura y de la forma de solo lectura de una respuesta. | Los de la columna «Archivos», y `lib/recordForm.ts` admite una zona al final, después de las del autor. |
-| [E11] | El mensaje `Media` del chat y el payload de `WhatsAppOutboundMessage`. | La entrada guarda el id de medio de Meta, que hoy descarta; el outbox lleva la clave del archivo. |
+| [E11] | El mensaje `Media` del chat y el payload de `WhatsAppOutboundMessage`. | La entrada guarda el id de medio de Meta, que hoy descarta; el mensaje de salida lleva el `FileId`. |
 | [Meta] | `PhotoPicker`, `DocumentPicker` y varias pantallas con `data`, sin endpoint. | Lo de la §14 de la E14, `${data.x}` llega a cada pantalla y `max-file-size-kb` admite de 1 a 25 MB. |
 | [Meta] | Los topes de cada tipo y `POST {número}/media`, contra la documentación vigente. | Foto 5 MB, audio y video 16 MB, documento 100 MB. |
 | Costuras | `ModuleLimitResolver` e `IModuleLimitContributor` ([0069](../../decisions/0069-modulos-y-suscripciones.md) §4): cada módulo declara sus topes y el resolvedor da el de cada organización. | El tamaño máximo de un archivo (`forms.maxFileMiB`) se declara en `FormsModuleLimitContributor`, que nace acá, y se lee por el resolvedor, nunca directo de la configuración de Plataforma; el valor de la organización se valida contra el tope que da. |
@@ -150,12 +160,13 @@ Cada punto lleva su test, escrito durante la etapa:
 
 - **Formatos de una pregunta:** sin CSV (Meta no lo admite), video ni comprimidos.
 - **Nada a medias:** si un archivo no baja, o no coincide, la respuesta queda rechazada y visible.
-- **Reintentos simples:** bajar de Meta y subir son operaciones que se pueden repetir, sin protocolo durable. Meta guarda los archivos hasta 20 días.
+- **Reintentos simples:** bajar de Meta y subir se pueden repetir, sin protocolo durable: la captura, con la cola de entrada de hoy, y lo que llega al chat, con la política de Wolverine, sin columnas propias de turno ni de reintento. Meta guarda los archivos hasta 20 días.
 - **Los archivos siguen a la respuesta,** sin plazo mientras exista la organización (23).
-- **Sin clave determinística:** el almacenamiento elige la clave, y el diario de `IFileStoreMaintenance` cierra lo que quedó sin confirmar.
+- **Sin clave determinística:** el almacenamiento elige la clave, y la red de seguridad, con el diario de `IFileStoreMaintenance`, cierra lo que quedó sin confirmar.
 - **Un solo archivo por mensaje** en el chat, como en Meta.
 - **Del traspaso 18:** la respuesta se lee como el formulario, con «Fotos y documentos» al final (266), y el tope por archivo sale de la Configuración de Formularios (270).
 - **Del traspaso 19:** la respuesta que Meta no entrega se vuelve a pedir (300).
+- **Del 2026-12-07:** un archivo vive solo en `StoredFiles` y cada módulo guarda su vínculo ([0075](../../decisions/0075-archivos-en-el-nucleo.md)), y la etapa nace sobre la base de Wolverine y Hangfire (310). Diseño ajusta los tableros de la 311 y la 312.
 
 ## Acciones del asistente
 
@@ -167,6 +178,8 @@ Cada punto lleva su test, escrito durante la etapa:
 - El antivirus, en la lista de lanzamiento: es requisito antes de producción.
 - La copia de «Mensajes» sigue diciendo el tipo, sin el archivo.
 - Video, comprimidos y CSV en una pregunta.
+- Los adjuntos del Asistente pasan a la pieza después, en el [backlog](../../backlog.md#de-la-pieza-de-archivos-adr-0075).
+- Subir directo a la nube con un enlace temporal y por partes, y el espacio usado por organización: quedan abiertos en la 0075.
 
 ## Cómo se cierra
 
@@ -180,13 +193,14 @@ La revisión, con su lista de control; el recorrido, en la prueba integral; y un
 ## Requisitos previos
 
 - La E17 cerrada.
+- **La base de mensajería y trabajos programados** (310): su ADR, Wolverine con despertar por `LISTEN/NOTIFY` y el outbox en la transacción de la UoW, y Hangfire sobre PostgreSQL, con su tablero `/ops/hangfire`. Los `PeriodicWorker` que ya existen siguen hasta la épica KAN-398, y la E18 no suma ninguno.
 - **De la E10:** el adaptador de nube de `IFileStore`. En desarrollo alcanza con `LocalFileStore`.
 
 ## En el multitenant
 
-- **Datos de la organización:** `FormRecordFiles`, `WhatsAppChatFiles` y `FormOrganizationSettings` son `ITenantOwned`, con RLS. Plataforma, en su esquema global, con `FormPlatformSettings`.
+- **Datos de la organización:** `StoredFiles`, `FormRecordFiles`, `WhatsAppChatFiles` y `FormOrganizationSettings` son `ITenantOwned`, con RLS. Plataforma, en su esquema global, con `PlatformStoredFiles`, `PlatformWhatsAppChatFiles` y `FormPlatformSettings`.
 - **Almacenamiento:** un solo contenedor privado, sin prefijo por organización: de quién es cada archivo lo dice su metadata.
-- **Workers:** la captura con archivos es la fase de la E14, sin `ExecutionActor`; la limpieza y los archivos del chat recorren las organizaciones con `TenantJobRunner`.
+- **Trabajos de fondo:** la captura con archivos es la fase de la E14, en la cola de entrada de hoy, sin `ExecutionActor`. `DownloadChatMedia` y el borrado entran a la organización del mensaje. La red de seguridad recorre por página y entra con `TenantJobRunner` solo a las organizaciones que tienen algo.
 - **Feature `forms`:** las rutas de los archivos de las respuestas la llevan. Las del chat son de WhatsApp: van sin ella y valen también en Plataforma.
 - **Permisos:** ninguno nuevo.
 - **WhatsApp (E11):** la API de medios se llama con el token de la WABA de la organización.

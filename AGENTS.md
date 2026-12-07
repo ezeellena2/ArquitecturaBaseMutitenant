@@ -33,6 +33,7 @@ Las decisiones están en [`docs/decisions/README.md`](docs/decisions/README.md) 
 | crear una entidad o una tabla | [persistencia-ef](docs/rules/persistencia-ef.md), [multitenancy](docs/rules/multitenancy.md), [auditoria](docs/rules/auditoria.md), [migracion](docs/guides/migracion.md) (dos versiones conviven) |
 | cachear un dato o cambiar uno cacheado | [cache](docs/rules/cache.md) (Redis con generaciones; nunca invalidar a mano) |
 | limitar pedidos o declarar la cuota de una ruta | [cuotas](docs/rules/cuotas.md) (doce perfiles cerrados; nunca un limitador por proceso) |
+| subir, guardar o mostrar un archivo | [archivos](docs/rules/archivos.md) (un solo registro en `StoredFiles`; el módulo guarda solo el vínculo, [ADR 0075](docs/decisions/0075-archivos-en-el-nucleo.md)) |
 | exponer una ruta | [api-http](docs/rules/api-http.md), [permisos](docs/rules/permisos.md) |
 | loguear | [logs](docs/rules/logs.md) |
 | tocar WhatsApp u otro módulo | [modulos](docs/rules/modulos.md); un mensaje nuevo por WhatsApp: [plantillas](docs/operations/whatsapp-plantillas.md); probarlo de punta a punta: [e2e-whatsapp](docs/guides/e2e-whatsapp.md) |

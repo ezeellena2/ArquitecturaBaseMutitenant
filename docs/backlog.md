@@ -392,3 +392,7 @@ Sobre una copia del corte, con `verificar-etapa.js`:
 - **Para probar a mano en la prueba integral del bloque:** Con Meta real, en la I1 de la etapa 10: borrar un borrador y un publicado sin respuestas, y comprobar en Meta que los Flows del publicado se deprecan.
 - **Para probar a mano en la prueba integral del bloque:** Con Meta real, en la I1 de la etapa 10: copiar un formulario con un catálogo y un filtro, publicar la copia y responderla desde un teléfono.
 - **Para probar a mano en la prueba integral del bloque:** WhatsApp real con la entrega de Meta Cloud: el runner termina con «Meta Cloud/delivered pendiente», así que la confirmación de entrega de Meta queda para probar a mano.
+
+## De la pieza de archivos (ADR 0075)
+
+- **Los adjuntos del Asistente pasan a la pieza común de archivos, después de la E18** ([0075](decisions/0075-archivos-en-el-nucleo.md)): `AssistantAttachment` y su par de Plataforma guardan solo el vínculo con el `FileId`, y se van `AssistantFileCleanup`, su limpieza y `AssistantFileResults`. Queda afuera de la E18 porque esa etapa ya cambia mucho y los adjuntos andan; hasta entonces, `StoredFileArchitectureTests` los tiene en su lista de excepción.
