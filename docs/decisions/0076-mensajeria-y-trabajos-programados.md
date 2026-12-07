@@ -1,0 +1,163 @@
+# ADR 0076 · Mensajería con Wolverine y trabajos programados con Hangfire
+
+**Estado:** aceptada el 2026-12-07. Es la decisión 310 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), que tomó el usuario ese día, puesta en reglas. La programa el [plan de la base](../plans/2026-12-07-base-wolverine-hangfire.md) antes de la E18, que nace sobre ella y sobre la [0075](0075-archivos-en-el-nucleo.md). Los 23 `PeriodicWorker` que ya existen se migran después, con la épica KAN-398. Mantiene la [0060](0060-dos-versiones-conviven.md) y la [0066](0066-lo-que-no-se-sabe-si-salio.md), y precisa la regla de [concurrencia](../rules/concurrencia.md) sobre los trabajos de fondo.
+
+## Contexto
+
+- Hoy cada trabajo de fondo es un `PeriodicWorker`, y ya hay 23. Cada uno consulta la base sin parar y, para correr una vez entre las copias, se arma su propia reserva: un lease, `FOR UPDATE SKIP LOCKED`, columnas de turno y de reintento o un lugar de `IExclusiveSlots`. La regla de concurrencia decía que `PeriodicWorker` sumaría el lease en la E10, pero eso no llegó a programarse.
+- La E18 necesitaba tres cosas más de ese estilo: bajar de Meta lo que llega al chat, con reintentos durante un día; borrar los archivos liberados, y una red de seguridad que corra cada hora. El usuario decidió (310) dejar de programar colas a mano: lo que dispara un hecho va en una cola con librería, y lo que corre por reloj, en un programador con librería.
+- La revisión de Antigravity (`.local/antigravity/revision/migracion-mensajeria-y-trabajos.md`, cuya §0 es la que manda) comparó las opciones y midió lo que cuesta cada una sobre PostgreSQL. Quartz quedó descartado. Ese informe fija los intervalos, el presupuesto de conexiones, las tablas fuera del modelo de EF y la seguridad del tablero.
+- La base corre con RLS forzado y dos roles: `mt_owner`, dueño de todo, y `mt_app`, el de ejecución, sin `CREATE` y sin ser dueño de nada. Además, en cada despliegue conviven dos versiones (0060).
+
+## Decisión
+
+### 1. Qué va a cada librería
+
+- **Lo que dispara un hecho va en un mensaje de Wolverine.** Quien lo causa lo encola en su misma unidad de trabajo (§3), y un consumidor lo procesa con su política de reintentos (§4). Ejemplos: borrar los archivos liberados o bajar de Meta un archivo del chat.
+- **Lo que corre por reloj va en un trabajo recurrente de Hangfire.** Corre una sola vez entre las copias y nunca se superpone consigo mismo (§5). Ejemplos: la red de seguridad de los archivos (0075 §7) o, con KAN-398, los vencimientos y las limpiezas.
+- **No se cruzan.** Lo que sale de un hecho no se encola en Hangfire (`BackgroundJob.Enqueue`), y lo recurrente no se arma con mensajes agendados de Wolverine.
+- **No nace ningún `PeriodicWorker`.** Los 23 de hoy quedan en una lista cerrada hasta que KAN-398 los migre.
+- **Lo que no cambia:**
+  - el outbox de los mensajes a personas (correo y WhatsApp, `OutboxMessage`) y su estado `Uncertain` (0066): KAN-398 decide si se mudan y cuándo;
+  - el SSE del Asistente.
+- **Las dos librerías corren en la misma Api.** No hay un proceso aparte: cada copia es servidor de Hangfire y nodo de Wolverine.
+
+### 2. Sus tablas, en esquemas propios y sin permisos de más
+
+- **Dos esquemas:** Wolverine guarda sus tablas en `messaging` y Hangfire, en `hangfire`. Los dos y todas sus tablas son de `mt_owner`.
+- **`mt_app` recibe permisos uno por uno:** `USAGE` en cada esquema, `SELECT`, `INSERT`, `UPDATE` y `DELETE` en cada tabla, y `USAGE`, `SELECT` y `UPDATE` en cada secuencia. No hay permisos por defecto (`pg_default_acl` sigue en 0).
+- **Ninguna de esas tablas entra al modelo de EF ni a `Schemas.All`.** No llevan RLS, porque un mensaje no guarda datos de nadie (§4).
+- **Cómo se crean:**
+  - **Wolverine:** su DDL se saca con la herramienta de la librería (`db-dump`) y va en una migración de EF, que corre como `mt_owner` con las demás. Wolverine arranca con `AutoCreate.None`. Un test compara la base con lo que la librería espera (`db-assert`), y así una versión nueva del paquete que cambie las tablas no pasa en silencio.
+  - **Hangfire:** su instalador (`PostgreSqlObjectsInstaller`) corre como `mt_owner` donde hoy corren las migraciones, en el arranque de Development y en el paso de migraciones del despliegue, y después aplica los permisos. Hangfire arranca con `PrepareSchemaIfNecessary = false`.
+
+### 3. El outbox, en la transacción de la unidad de trabajo
+
+- **Un solo puerto en Application:** `IMessageQueue.SendAsync(mensaje, ct)`. Se llama solo dentro de `ExecuteInTransactionAsync`; fuera de una transacción, lanza.
+- **Cómo funciona:** la implementación alista el outbox de Wolverine en la conexión y la transacción de la unidad de trabajo. El mensaje se guarda con el commit, o desaparece con el rollback.
+  - Después del commit, `IAfterCommit` lo despacha con un token propio, que no es el del pedido.
+  - Si la copia se cae antes, el agente de durabilidad lo recupera pasado `OutboxStaleTime` (1 min).
+  - Lo que quedó pendiente de una transacción revertida no sale con la siguiente.
+- **Prohibido:** `SaveChangesAndFlushMessagesAsync`, `[Transactional]`, `AutoApplyTransactions()` y `AddDbContextWithWolverineIntegration`. Este último mapea las tablas de Wolverine en EF.
+- La forma de guardar sigue siendo una sola ([guardado](../rules/guardado.md)): la unidad de trabajo guarda y confirma, y nadie más.
+
+### 4. El mensaje y su consumidor
+
+- **El mensaje** implementa `IQueuedMessage`, que tiene `Guid? TenantId`; el valor nulo es Plataforma.
+  - Lleva solo ids, enums, números, booleanos, fechas UTC y listas de ids. Nunca un texto, un nombre, un correo ni un teléfono: el sobre queda en `messaging` sin cifrar y sin RLS. El consumidor lee el resto de la base.
+  - Tiene una identidad estable, por ejemplo `files.delete-stored-files`. Esa identidad nunca cambia, aunque cambie la clase.
+- **El consumidor es un servicio de Application** que implementa `IQueuedMessageConsumer<TMensaje>`, con sus reglas, su unidad de trabajo y su `OperationLog`. Wolverine lo llama por un adaptador genérico de Infrastructure, y no se usa el descubrimiento por convención de Wolverine (`DisableConventionalDiscovery()`).
+- **Cada mensaje se declara una vez,** con su contribuidor: el tipo, la identidad, el consumidor, las esperas de sus reintentos y si necesita el anillo de claves.
+- **Un solo ejecutor corre a todos los consumidores.** Es la pieza que copia a `TenantJobRunner`:
+  - abre un scope propio y entra a la organización del mensaje con `ITenantScope.Enter` antes de abrir una conexión;
+  - si el mensaje necesita el anillo de claves y una `IKeyRingReadiness` dice que no, lo vuelve a agendar sin gastar un intento ([concurrencia](../rules/concurrencia.md), 0064 §11);
+  - si el consumidor devuelve un `Result` fallido, lo registra y lo da por terminado: no se reintenta lo que las reglas no permiten;
+  - si el consumidor lanza, registra la falla con `ExceptionLog` y relanza una excepción saneada, con el tipo de la falla y la identidad del mensaje. Wolverine guarda el mensaje de la excepción en sus tablas, y el de un proveedor puede traer datos de una persona;
+  - en el último intento, antes de que el mensaje vaya a la cola de muertos de Wolverine, llama al aviso de abandono del consumidor, que es optativo. Con él, la E18 marca `Failed`.
+- **Los reintentos son de Wolverine,** con las esperas que declara el mensaje. Por ejemplo, la 0075 §8 empieza en 30 s, duplica la espera cada vez, llega hasta una hora y suma hasta cumplir el día.
+- **La cola es una sola, `work`,** sobre el transporte PostgreSQL de Wolverine. El despertar es por `LISTEN/NOTIFY` (`EnableQueueNotifications()`), con una sola conexión que escucha en cada copia.
+
+### 5. El trabajo recurrente
+
+- **Cada trabajo es una clase de Infrastructure que implementa `IScheduledJob`.** Tiene un `Id` estable y un cron en UTC, y se registra con `AddScheduledJob<T>()`. Si recorre organizaciones, usa `TenantJobRunner`.
+- **Hangfire guarda siempre el mismo método:** `ScheduledJobDispatcher.RunAsync(id, ct)`. La clase del trabajo no queda guardada en sus tablas. Ese despachador no cambia de nombre nunca (0060).
+  - Si una copia recibe un id que no conoce, lo registra y lo saltea sin fallar. Pasa durante un despliegue, cuando una copia vieja recibe un trabajo nuevo, y así se cumple que un recurrente nuevo corra solo en las copias nuevas.
+- **Al arrancar, cada copia sincroniza el catálogo:** agrega o actualiza los trabajos declarados y borra con `RemoveIfExists` los que ya no están. Las copias viejas no vuelven a sincronizar, y una vuelta atrás vuelve a poner lo suyo.
+- **No se superpone:** el filtro propio `SkipWhenRunning` toma un lock distribuido de Hangfire, sin esperar, por cada id. Si el trabajo ya está corriendo, la vez nueva termina salteada, sin fallar. Reemplaza a `[DisableConcurrentExecution]`, que espera y ocupa un worker.
+- **Sin reintentos automáticos** (`AutomaticRetry` en 0): el reintento es la vez siguiente. Una falla se registra y se relanza saneada, como en §4.
+- **Hangfire tiene sus usos acotados:** no hay `BackgroundJob.Enqueue`, ni trabajos con argumentos propios, ni `[DisableConcurrentExecution]`.
+
+### 6. Los intervalos y las conexiones
+
+- **Wolverine:**
+  - el sondeo de respaldo de las colas, 30 s, porque lo normal es el aviso;
+  - lo agendado, 5 s por defecto (1 s solo donde se agendan esperas cortas);
+  - las métricas, la salud y los huérfanos, 60 s y 30 s.
+- **Hangfire:**
+  - 2 workers por copia;
+  - la cola, cada 30 s;
+  - lo agendado, cada 15 s;
+  - el latido, la cancelación y el plazo del servidor: 30 s, 30 s y 5 min;
+  - sin sondeo largo.
+- **Las conexiones,** por copia y con tope propio cada una, salen de una sola pieza que arma cada cadena:
+
+  | Uso | Tope |
+  | --- | --- |
+  | La app (EF y todo lo que hoy lee `appdb`) | 5 |
+  | Wolverine, con la conexión que escucha | 3 |
+  | Hangfire | 2 |
+  | La salud | 1 |
+  | **Total** | **11** |
+
+  Con `B1ms` (35 conexiones) entran tres copias como mucho. El número final lo fija la E10 B7 con el presupuesto de la nube.
+
+### 7. El tablero `/ops/hangfire`
+
+- **Dónde se monta:** en la Api, en `/ops/hangfire`. `/ops` entra a los prefijos del back y al proxy de Vite.
+- **Quién lo ve:**
+  - responde solo en el host exacto del origen público; en cualquier otro host, incluido un subdominio de una organización, da 404;
+  - pide la cookie de Plataforma y una sesión de Plataforma vigente (`FindValidSessionAsync`, como `OpenIdPrincipalFactory`), y el permiso `platform.audit.read`, que se lee en vivo en cada pedido;
+  - sin sesión, redirige a `/plataforma`; sin el permiso, da 404.
+- **Un `POST`** necesita el `Origin` del origen público, además de la antifalsificación.
+- **No pasa nada más:** la CSP no se abre, el tablero no gasta cuota y no muestra la cadena de conexión.
+- **Está en inglés,** porque es la herramienta de operación de la librería. Es una excepción, acotada, a la regla de textos.
+- **El tablero es de solo lectura** (decisión del usuario del 2026-12-07): no tiene «Trigger», «Requeue» ni «Delete». Sus acciones piden un segundo factor reciente y un `SecurityEvent`, y la cookie de Plataforma no tiene hoy cómo pedir ese factor fuera de una acción de la pantalla. Si alguna vez hace falta, va en una decisión aparte.
+
+### 8. Dos versiones conviven
+
+- **Un mensaje** se cambia solo agregando campos optativos, y su identidad nunca se reusa.
+- **Un tipo de mensaje nuevo que llega a una copia vieja** no se descarta. Un `IMissingHandler` lo vuelve a agendar cada 5 min, hasta una hora, y recién ahí va a la cola de muertos.
+- **Un trabajo recurrente nuevo** se agrega al arrancar la versión nueva, y las copias viejas lo saltean (§5).
+- **Las tablas de las librerías** cambian solo con una versión nueva del paquete, que pasa por la migración (Wolverine) o por el instalador (Hangfire). El test de §2 la frena si cambia algo sin migrar.
+
+### 9. Los paquetes y la telemetría
+
+- **Los paquetes:** WolverineFx, WolverineFx.Postgresql y WolverineFx.EntityFrameworkCore, la versión 6.67.1 o la última con al menos dos semanas; Hangfire.Core y Hangfire.AspNetCore 1.8.25, y Hangfire.PostgreSql 1.21.1.
+  - Van solo en Infrastructure y Api (`ApplicationPackagesTests`), con la versión en `Directory.Packages.props`.
+  - Las licencias: MIT para Wolverine y LGPLv3 para Hangfire, que se usa como biblioteca, sin modificarla.
+- **El código que genera Wolverine:**
+  - en Development y Testing es `TypeLoadMode.Dynamic`;
+  - en la imagen del despliegue es `Static`, con `codegen write` al armarla, en el paso de imagen de la E10;
+  - ese código no entra al repo.
+- **La telemetría:** el `AddSource` y el `AddMeter` de Wolverine van sin etiquetas de organización. No se usa nunca el `TenantId` del sobre de Wolverine (`MetricTagsTests`). Los logs de las dos librerías quedan en `Warning`.
+
+## Lo que deja abierto
+
+- Migrar los 23 `PeriodicWorker`, y decidir si el outbox de correo y WhatsApp y la entrada de WhatsApp pasan a Wolverine con avisos de drenaje. Es la épica KAN-398, incluida KAN-422.
+- El número final de conexiones y de copias, en la E10 B7.
+- Las acciones del tablero (§7), si alguna vez hacen falta.
+- Un vigía de la cola de muertos y de los trabajos que fallan: hasta KAN-398, las métricas de Wolverine y el tablero alcanzan.
+
+## Alternativas descartadas
+
+- **Quartz.NET:** no tiene tablero, y su clúster sobre PostgreSQL pide sus propias tablas y locks sin dar nada que Hangfire no dé (310).
+- **Seguir con `PeriodicWorker` y sumarle el lease:** es código propio que consulta sin parar y que cada caso nuevo vuelve a armar.
+- **Hangfire para todo, también lo que dispara un hecho:** no se alista en la transacción de EF. Un trabajo encolado antes del commit puede correr sobre datos que todavía no existen, y uno encolado después se pierde si la copia se cae.
+- **Wolverine para todo, también lo recurrente:** sus mensajes agendados no tienen catálogo, ni tablero, ni el «saltear si ya corre».
+- **`AddDbContextWithWolverineIntegration` y `SaveChangesAndFlushMessagesAsync`:** meten las tablas de la librería en el modelo y abren un segundo camino de guardado.
+- **Mapear las tablas en EF, o que las cree la librería al arrancar:** `mt_app` no puede crear nada, y el modelo quedaría atado a la versión del paquete.
+- **El tablero en el front o en un host aparte:** duplica la sesión de Plataforma o pide otra puerta. Montado en la Api, usa la cookie, la sesión y el permiso que ya existen.
+- **Las acciones del tablero en esta base:** no hay cómo pedir el segundo factor desde ahí (§7).
+
+## Consecuencias
+
+- **Lo de fondo que llega se programa igual en todos lados:** un mensaje, un contribuidor y un consumidor que es un servicio, o un `IScheduledJob`. No hay más columnas de turno o de reintento, ni reservas propias.
+- **La E18 nace sobre esto:** `DeleteStoredFiles`, `DownloadChatMedia`, el reenvío de la 300 y `StoredFileSafetyNetJob`.
+- **Hay dos esquemas más:** sus tablas no tienen RLS, y por eso lo que guardan tiene que ser solo ids (§4). La ficha `docs/rules/trabajos-de-fondo.md`, que crea el plan de la base, lo dice como regla, y un test lo controla.
+- **La Api gasta más conexiones por copia** y tiene un proceso más en cada arranque, el instalador de Hangfire. El presupuesto queda escrito.
+- **Los tests de integración** levantan Wolverine en cada fábrica; el servidor de Hangfire no corre en Testing, y sus tests arman sus propios servidores.
+
+## Verificación
+
+- `ConnectionBudgetTests`: los topes de §6.
+- `BackgroundSchemaGrantsTests`: el dueño, los permisos y que no haya permisos por defecto en `messaging` y `hangfire`.
+- `MessagingSchemaDriftTests`: la base contra lo que espera Wolverine.
+- `ScheduledJobClusterTests`: dos servidores corren cada trabajo una vez, el segundo se saltea y un id desconocido no falla.
+- `OpsDashboardTests`: el host, la sesión, el permiso, el 404, la redirección, que sea de solo lectura y el `Origin`.
+- `MessageQueueOutboxTests`: llega por el aviso, sin esperar el sondeo (los 200 ms se miden en la verificación), desaparece con el rollback y no sale con la transacción siguiente, y se recupera después de una caída.
+- `QueuedMessageRunnerTests`: la organización, el anillo de claves, el `Result`, el reintento, el abandono, lo saneado y el tipo desconocido.
+- `QueuedMessageShapeTests`: la forma del mensaje y que la identidad sea única.
+- `MessagingCodegenTests`: el código que genera Wolverine compila.
+- `BannedSymbols.txt`: lo prohibido de §3 y §5.
+- `PeriodicWorkerArchitectureTests`: la lista cerrada de 23.
+- Además, `ApplicationPackagesTests`, `TransactionBoundaryTests`, `MetricTagsTests`, `RuntimeRoleTests`, `SpaHostingTests` y `HealthCheckTests`.
