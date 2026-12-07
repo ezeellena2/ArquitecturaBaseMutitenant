@@ -1,6 +1,6 @@
 # E16 · Datos de las personas y filtros por destinatario (spec)
 
-**Estado:** cerrado · se cerró el 2026-12-06 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-16-datos-de-las-personas), y la prueba con Meta va en la I1 de la 10. Lo que vale hoy está en [Formularios](../../features/formularios.md#datos-de-las-personas-y-filtros-por-destinatario-e16) y, el fin de una membresía, en [Organizaciones](../../features/organizaciones.md#usuarios-e-invitaciones); su plan se retiró al cerrar y queda en la historia de git. Era la spec de la etapa 16 del bloque (decisiones 34, 78 y 105), con el [formato](plantilla.md) de las etapas. Es la segunda mitad de lo que ArquitecturaBase llama E2, entera: los datos de las personas y los filtros que los usan, juntos en una etapa, así nada queda sin quién lo use. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E15.
+**Estado:** cerrado · código listo y verificada el 2026-12-06 ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); la prueba con Meta va en la I1 de la 10, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-16-datos-de-las-personas). Lo que vale hoy está en [Formularios](../../features/formularios.md#datos-de-las-personas-y-filtros-por-destinatario-e16) y, el fin de una membresía, en [Organizaciones](../../features/organizaciones.md#usuarios-e-invitaciones); su plan se retiró al cerrar y queda en la historia de git. Era la spec de la etapa 16 del bloque (decisiones 34, 78 y 105), con el [formato](plantilla.md) de las etapas. Es la segunda mitad de lo que ArquitecturaBase llama E2, entera: los datos de las personas y los filtros que los usan, juntos en una etapa, así nada queda sin quién lo use. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E15.
 
 **Partes.** El contrato, los datos y lo que ya se pagó allá siguen en la [parte de datos y contrato](16-parte-datos-y-contrato.md); la guía por tarea, en la del [back](16-parte-guia-por-tarea.md) y la del [front](16-parte-guia-front.md); lo demás está acá.
 
@@ -195,7 +195,7 @@ Las tres de B13 ([0068](../../decisions/0068-acciones-del-asistente.md)): `formp
 
 ## Cómo se cierra
 
-Código listo el 2026-12-06, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Falta la verificación: el E2E real, el recorrido y la galería, con lo que dice la [sección del backlog](../../backlog.md#verificación-de-la-etapa-16-datos-de-las-personas). La **prueba real con Meta** queda pendiente hasta la I1 de la 10 (123), con el número de una organización de prueba:
+Código listo el 2026-12-06, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). La verificación, del 2026-12-06, está en la segunda tabla de abajo; lo que quedó, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-16-datos-de-las-personas). La **prueba real con Meta** queda pendiente hasta la I1 de la 10 (123), con el número de una organización de prueba:
 1. dos personas con distinta «Zona» reciben el mismo formulario, cada una con los proveedores de su zona;
 2. una persona sin «Zona» no lo recibe, y el operador ve el motivo;
 3. una persona que es miembro de dos organizaciones, con «Zona» en una sola, recibe según cada organización.
@@ -212,6 +212,17 @@ El recorrido suma: definir «Zona», cargarla en la ficha de dos personas, armar
 | Revisión | 11 revisores en paralelo (las reglas del back y del front, los tres cazadores, arquitectura, lo que no está en la spec y los riesgos de datos, permisos, efectos y aislamiento) y los tests enteros. En el back, 15 arreglados en 6 commits (`69f6e19e`, `220fd730`, `092fa361`, `7754072c`, `8ebb38cc` y `096e8c31`) y 11 descartados, 9 de ellos ajenos a la etapa: entre los arreglos, el borrador que bloquea los datos de sus filtros según quien lo recibe, las reglas de un dato decididas antes de escribir, el borrado confirmado de valores con `FOR UPDATE`, la baja de una cuenta que termina la membresía de quien fue invitada antes de tenerla y las opciones en uso buscadas en una sola pasada. En el front, 9 arreglados en 6 commits (`cec8f9a3`, `8d9bd729`, `0de5afe7`, `539165b2`, `fd6f58bb` y `5802b9df`) y 1 descartado, que era de antes |
 | Última revisión | 2 arreglados (front `6ed13901` y back `f56254cc`), nada al backlog |
 | Pregunta de producto | La resolvió la decisión 309 (back `ef4ef811` y front `0a92b745`, con su test de integración y el del front): «Como si lo recibiera» usa la persona de ejemplo solo para quien ya ve los datos de las personas; si no, llega la vista oficial |
+
+La verificación, del 2026-12-06, sobre una copia del corte:
+
+| Paso | Resultado |
+| --- | --- |
+| Build y contrato | verde (2 de 2) |
+| E2E real | 52 de 52 |
+| Galería | 155 pantallas al lado de su tablero |
+| Recorrido a 1440 | 7 de 7 |
+| Recorrido a 390 | 7 de 7 |
+| Quitar el módulo | no aplica |
 
 ### Lo que deja
 
