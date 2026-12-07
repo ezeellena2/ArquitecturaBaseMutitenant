@@ -29,9 +29,13 @@ public sealed record FormStoredVersionSnapshotRow(Guid Id, int Number, string Qu
     public override string ToString() => nameof(FormStoredVersionSnapshotRow);
 }
 
-/// <summary>Los datos persistidos que necesita <c>publication-checks</c> sin abrir transacción (E14, §6.3).</summary>
+/// <summary>
+/// Los datos persistidos que necesita <c>publication-checks</c> sin abrir transacción (E14, §6.3). <see cref="IsDeactivated"/> y
+/// <see cref="LastRecordNumber"/> salen de la fila de estado: sobre uno dado de baja publicar es reactivar, y la próxima respuesta
+/// sigue la numeración (E17).
+/// </summary>
 public sealed record FormPublicationCheckContextRow(Guid Id, string Name, string Prefix, string DraftJson, int LastVersionNumber,
-    Guid? OpenPublicationId, FormStoredVersionSnapshotRow? ActiveVersion)
+    Guid? OpenPublicationId, FormStoredVersionSnapshotRow? ActiveVersion, bool IsDeactivated, int LastRecordNumber)
 {
     public override string ToString() => nameof(FormPublicationCheckContextRow);
 }

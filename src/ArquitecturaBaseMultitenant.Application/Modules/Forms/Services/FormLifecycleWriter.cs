@@ -27,6 +27,12 @@ internal sealed class FormLifecycleWriter(
     internal const string DeactivatedAuditKey = "Deactivated";
 
     /// <summary>
+    /// La de la reactivación (<c>AuditSummary.FormDefinition.Reactivated</c>): la registra <see cref="FormVersionCreator"/> en la UoW
+    /// que activa la versión nueva de un formulario dado de baja.
+    /// </summary>
+    internal const string ReactivatedAuditKey = "Reactivated";
+
+    /// <summary>
     /// Da de baja el formulario: bloquea la fila de estado y, bajo ese bloqueo, rechaza una publicación abierta
     /// (<see cref="FormPublicationErrors.InProgress"/>), uno sin versión activa y uno ya dado de baja; dos a la vez, la segunda da
     /// <see cref="FormDefinitionErrors.AlreadyDeactivated"/>. Uno borrado responde <see cref="FormDefinitionErrors.NotFound"/>.

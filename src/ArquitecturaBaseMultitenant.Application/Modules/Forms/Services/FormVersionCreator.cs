@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -11,11 +13,13 @@ internal sealed record CreatedFormPublication(FormVersion Version, FormPublicati
 
 /// <summary>
 /// Sella una nueva <see cref="FormVersion"/> con su publicación inicial y su trabajo de descubrimiento, después de tomar los catálogos
-/// del borrador (E14, §6.4 y B5). Qué se puede publicar lo decide <see cref="FormPublicationPolicy"/>.
+/// del borrador (E14, §6.4 y B5), y activa la versión confirmada: sobre un formulario dado de baja es reactivarlo (E17). Qué se puede
+/// publicar lo decide <see cref="FormPublicationPolicy"/>.
 /// </summary>
 internal sealed class FormVersionCreator(
     IFormCatalogRepository catalogRepository,
-    IExecutionActorFactory actors)
+    IExecutionActorFactory actors,
+    IAuditLog auditLog)
 {
     public Task LockDraftCatalogsAsync(FormDraft draft, CancellationToken ct)
     {
@@ -42,5 +46,26 @@ internal sealed class FormVersionCreator(
         state.LockPrefix(nowUtc);
 
         return new CreatedFormPublication(sealedVersion.Value, publication, work);
+    }
+
+    /// <summary>
+    /// Activa la versión con <paramref name="activate"/> (la confirmación del canal o «Salió»), dentro de la UoW que tiene bloqueada la
+    /// fila de estado. Si el formulario estaba dado de baja, activarla lo reactiva: <see cref="FormDefinitionState.Activate"/> limpia
+    /// la baja y acá se registra la reactivación (E17). Lo que no activa («No salió») no registra nada y lo deja dado de baja.
+    /// </summary>
+    public Result Activate(FormDefinitionState state, Func<Result> activate)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(activate);
+
+        var wasDeactivated = state.IsDeactivated;
+        var activated = activate();
+        if (activated.IsSuccess && wasDeactivated && !state.IsDeactivated)
+        {
+            auditLog.Record(AuditAction.Updated, nameof(FormDefinition), state.DefinitionId,
+                new Dictionary<string, object?>(StringComparer.Ordinal) { [FormLifecycleWriter.ReactivatedAuditKey] = true });
+        }
+
+        return activated;
     }
 }

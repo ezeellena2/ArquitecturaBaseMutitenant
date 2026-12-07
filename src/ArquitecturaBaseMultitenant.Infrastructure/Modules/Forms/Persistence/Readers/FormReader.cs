@@ -428,7 +428,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 .SingleOrDefaultAsync(ct);
         }
 
-        return new FormPublicationCheckContextRow(row.Id, row.Name, row.Prefix, row.Draft, lastVersionNumber, openPublicationId, activeVersion);
+        return new FormPublicationCheckContextRow(row.Id, row.Name, row.Prefix, row.Draft, lastVersionNumber, openPublicationId, activeVersion,
+            row.DeactivatedAtUtc is not null, row.LastRecordNumber);
     }
 
     public Task<FormStoredPublicationRow?> FindPublicationAsync(Guid formId, Guid publicationId, CancellationToken ct) =>
@@ -705,7 +706,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
              state != null ? state.ActiveVersionId : null,
              state != null ? state.DeactivatedAtUtc : null,
              state != null ? state.DeactivatedByUserId : null,
-             state != null && state.LastRecordNumber > 0)).SingleOrDefaultAsync(ct);
+             state != null && state.LastRecordNumber > 0,
+             state != null ? state.LastRecordNumber : 0)).SingleOrDefaultAsync(ct);
 
     private IQueryable<FormStoredPublicationRow> QueryPublications(Guid tenantId, Guid formId, Guid? publicationId) =>
         from publication in context.Set<FormPublication>().AsNoTracking()
@@ -832,7 +834,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
 
     private sealed record FormHeaderAndStateProjection(Guid Id, string Name, string Prefix, FormAudience Audience, string Draft,
         DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId, DateTime? DeactivatedAtUtc,
-        Guid? DeactivatedByUserId, bool HasRecords);
+        Guid? DeactivatedByUserId, bool HasRecords, int LastRecordNumber);
 
     private sealed class FormSortRow
     {

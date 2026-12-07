@@ -18,7 +18,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// Comprobar y publicar un formulario en el canal estructurado, consultar su estado, resolver «Salió»/«No salió» y descartar una
-/// publicación sin confirmar (E14, §6.3, §6.4 y B5). Ninguna llamada al canal corre dentro de una UoW.
+/// publicación sin confirmar (E14, §6.3, §6.4 y B5). Ninguna llamada al canal corre dentro de una UoW. Publicar uno dado de baja es
+/// reactivarlo (E17): no hay <see cref="FormPublicationErrors.NothingToPublish"/>, y sigue dado de baja hasta que se activa la versión.
 /// </summary>
 internal sealed partial class FormPublicationService(
     IFormReader reader,
@@ -54,7 +55,9 @@ internal sealed partial class FormPublicationService(
                 && hasConnectedNumber
                 && await channel.HasAccountWithoutFlowAsync(context.ActiveVersion.Id, cancellationToken);
 
+            // Los Flows de uno dado de baja no se recuperan: reactivarlo publica una versión nueva aunque el borrador no cambie (E17).
             var hasContentToPublish = context.ActiveVersion is null
+                || context.IsDeactivated
                 || !string.Equals(draftCheck.ContentHash, context.ActiveVersion.ContentHash, StringComparison.Ordinal)
                 || hasAccountWithoutFlow;
 
@@ -72,8 +75,8 @@ internal sealed partial class FormPublicationService(
                 draftCheck.Issues,
                 draftCheck.Changes,
                 draftCheck.Warnings,
-                // La próxima respuesta (E17, K1): la arma B4.
-                NextRecordNumber: string.Empty);
+                // La numeración sigue también al reactivar: la próxima respuesta es la siguiente a la última emitida (E17).
+                FormRecord.FormatDisplayNumber(context.Prefix, context.LastRecordNumber + 1));
         });
 
     public Task<Result<FormPublicationAcceptedResponse>> CreateAsync(CreateFormPublicationRequest request, CancellationToken cancellationToken)
@@ -262,7 +265,8 @@ internal sealed partial class FormPublicationService(
         if (!channel.IsAvailable || !await channel.HasConnectedNumberAsync(ct))
             return FormPublicationErrors.ChannelUnavailable;
 
-        if (activeVersion is not null
+        if (!state.IsDeactivated
+            && activeVersion is not null
             && string.Equals(activeVersion.ContentHash, currentHash, StringComparison.Ordinal)
             && !await channel.HasAccountWithoutFlowAsync(activeVersion.Id, ct))
         {
@@ -366,7 +370,7 @@ internal sealed partial class FormPublicationService(
         {
             case StructuredPublicationState.Published:
                 {
-                    var activated = publication.PublishAndActivate(state, nowUtc);
+                    var activated = versionCreator.Activate(state, () => publication.PublishAndActivate(state, nowUtc));
                     if (activated.IsFailure) return activated.Error;
                     work?.Complete();
                     LogPublicationPublished(logger, publication.DefinitionId, publication.Id);
@@ -421,7 +425,7 @@ internal sealed partial class FormPublicationService(
 
         var work = await repository.GetWorkForUpdateAsync(publicationId, ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var resolved = publication.Resolve(published, state, userId, nowUtc);
+        var resolved = versionCreator.Activate(state, () => publication.Resolve(published, state, userId, nowUtc));
         if (resolved.IsFailure) return resolved;
 
         if (published) work?.Complete();

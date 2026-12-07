@@ -11,7 +11,9 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -927,6 +929,170 @@ public sealed class FormPublicationsTests(ApiFactory factory)
     }
 
     /// <summary>El actor con el que el worker entra a la publicación, armado desde su fila de trabajo como lo hace el descubrimiento.</summary>
+    [Fact]
+    public async Task Reactivating_publishes_an_unchanged_draft_stays_deactivated_until_confirmed_and_continues_the_numbering()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(6);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Reactivar");
+        using var http = client;
+        var (formId, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Relevamiento", "REL", 12,
+            clock.GetUtcNow().UtcDateTime.AddDays(-1));
+        await DeactivateAsync(http, formId);
+
+        // Sin cambios en el borrador NothingToPublish no aplica, porque los Flows viejos no se recuperan: publicar es reactivar.
+        var check = await CheckAsync(http, formId);
+        Assert.True(check.GetProperty("canPublish").GetBoolean());
+        Assert.Equal(2, check.GetProperty("nextVersionNumber").GetInt32());
+        Assert.Equal("REL-000013", check.GetProperty("nextRecordNumber").GetString());
+        var hash = check.GetProperty("contentHash").GetString()!;
+
+        // Si no sale, sigue dado de baja.
+        channel.NextPublish = _ => new(StructuredPublicationState.Failed, false, "Relevamiento · v2 · 0a0b0c0d",
+            "WhatsApp.Flow.AccountUnavailable", []);
+        var failedId = await PublishAsync(http, formId, hash);
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal("Failed", await PublicationStateAsync(http, formId, failedId));
+        await AssertDeactivatedAsync(http, tenantId, formId);
+
+        // Sin confirmar, sigue dado de baja, y «Descartar esta publicación» (225) lo deja así.
+        channel.NextPublish = _ => new(StructuredPublicationState.Uncertain, false, "Relevamiento · v3 · 1a1b1c1d",
+            "WhatsApp.Flow.Uncertain", []);
+        var unconfirmedId = await PublishAsync(http, formId, hash);
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal("Unconfirmed", await PublicationStateAsync(http, formId, unconfirmedId));
+        await AssertDeactivatedAsync(http, tenantId, formId);
+        using (var discarded = await http.PostAsync($"{Root}/{formId}/publications/{unconfirmedId}/discard", content: null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, discarded.StatusCode);
+        }
+
+        await AssertDeactivatedAsync(http, tenantId, formId);
+
+        // Con la versión confirmada se reactiva: la misma UoW que la activa limpia la baja y la audita, y la numeración sigue.
+        channel.NextPublish = _ => new(StructuredPublicationState.Published, false, "Relevamiento · v4 · 2a2b2c2d", null, []);
+        var publishedId = await PublishAsync(http, formId, hash);
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal("Published", await PublicationStateAsync(http, formId, publishedId));
+        await AssertReactivatedAsync(http, tenantId, formId, ownerId, activeVersionNumber: 4, lastRecordNumber: 12);
+
+        var after = await CheckAsync(http, formId);
+        Assert.False(after.GetProperty("canPublish").GetBoolean());
+        Assert.Equal("REL-000013", after.GetProperty("nextRecordNumber").GetString());
+        using var nothing = await PostPublicationAsync(http, formId, hash);
+        Assert.Equal(FormPublicationErrors.NothingToPublishCode, (await ReadJsonAsync(nothing)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Salio_confirms_a_reactivation_and_no_salio_keeps_the_form_deactivated()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(8);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Reactivar con Salió");
+        using var http = client;
+        var (formId, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Visitas", "VIS", 3,
+            clock.GetUtcNow().UtcDateTime.AddDays(-1));
+        await DeactivateAsync(http, formId);
+        var hash = (await CheckAsync(http, formId)).GetProperty("contentHash").GetString()!;
+        channel.NextPublish = _ => new(StructuredPublicationState.Uncertain, RequiresReview: true, "Visitas · v2 · 3a3b3c3d",
+            "WhatsApp.Flow.Uncertain", []);
+
+        // «No salió» la deja dada de baja.
+        var notPublishedId = await PublishAsync(http, formId, hash);
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal("NeedsReview", await PublicationStateAsync(http, formId, notPublishedId));
+        await AssertDeactivatedAsync(http, tenantId, formId);
+        using (var no = await http.PostAsJsonAsync($"{Root}/{formId}/publications/{notPublishedId}/resolution",
+            new { outcome = "NotPublished" }, Ct))
+        {
+            Assert.Equal("Failed", (await ReadJsonAsync(no)).GetProperty("state").GetString());
+        }
+
+        await AssertDeactivatedAsync(http, tenantId, formId);
+
+        // «Salió» también la confirma: activa la versión, limpia la baja y registra la reactivación.
+        var publishedId = await PublishAsync(http, formId, hash);
+        await RunWorkerIterationAsync(host.Services);
+        Assert.Equal("NeedsReview", await PublicationStateAsync(http, formId, publishedId));
+        await AssertDeactivatedAsync(http, tenantId, formId);
+        using (var yes = await http.PostAsJsonAsync($"{Root}/{formId}/publications/{publishedId}/resolution",
+            new { outcome = "Published" }, Ct))
+        {
+            Assert.Equal("Published", (await ReadJsonAsync(yes)).GetProperty("state").GetString());
+        }
+
+        await AssertReactivatedAsync(http, tenantId, formId, ownerId, activeVersionNumber: 3, lastRecordNumber: 3);
+        Assert.Equal("VIS-000004", (await CheckAsync(http, formId)).GetProperty("nextRecordNumber").GetString());
+    }
+
+    private static async Task DeactivateAsync(HttpClient client, Guid formId)
+    {
+        using var response = await client.PostAsync($"{Root}/{formId}/deactivation", content: null, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private static async Task<Guid> PublishAsync(HttpClient client, Guid formId, string contentHash)
+    {
+        using var accepted = await PostPublicationAsync(client, formId, contentHash);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        return (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+    }
+
+    private static async Task<string?> PublicationStateAsync(HttpClient client, Guid formId, Guid publicationId) =>
+        (await client.GetFromJsonAsync<JsonElement>($"{Root}/{formId}/publications/{publicationId}", Ct)).GetProperty("state").GetString();
+
+    private async Task AssertDeactivatedAsync(HttpClient client, Guid tenantId, Guid formId)
+    {
+        var detail = await client.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(JsonValueKind.Object, detail.GetProperty("deactivated").ValueKind);
+        Assert.Equal(1, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+        Assert.NotNull((await FormStateAsync(tenantId, formId)).DeactivatedAtUtc);
+        Assert.DoesNotContain(FormLifecycleWriter.ReactivatedAuditKey, (await LifecycleAuditsAsync(tenantId, formId)).Select(audit => audit.Key));
+    }
+
+    private async Task AssertReactivatedAsync(HttpClient client, Guid tenantId, Guid formId, Guid ownerId, int activeVersionNumber,
+        int lastRecordNumber)
+    {
+        var detail = await client.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("deactivated").ValueKind);
+        Assert.Equal(activeVersionNumber, detail.GetProperty("activeVersion").GetProperty("number").GetInt32());
+
+        var state = await FormStateAsync(tenantId, formId);
+        Assert.Null(state.DeactivatedAtUtc);
+        Assert.Null(state.DeactivatedByUserId);
+        Assert.Equal(lastRecordNumber, state.LastRecordNumber);
+
+        var audits = await LifecycleAuditsAsync(tenantId, formId);
+        Assert.Equal([FormLifecycleWriter.DeactivatedAuditKey, FormLifecycleWriter.ReactivatedAuditKey],
+            audits.Select(audit => audit.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(ownerId, audits.Single(audit => audit.Key == FormLifecycleWriter.ReactivatedAuditKey).ActorId);
+    }
+
+    private async Task<FormDefinitionState> FormStateAsync(Guid tenantId, Guid formId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<FormDefinitionState>().AsNoTracking()
+            .SingleAsync(row => row.DefinitionId == formId, Ct);
+    }
+
+    // La baja y la reactivación las registra el servicio, con una sola clave, que es la variante del resumen de auditoría.
+    private async Task<(string Key, Guid? ActorId)[]> LifecycleAuditsAsync(Guid tenantId, Guid formId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var entries = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AuditEntry>().AsNoTracking()
+            .Where(row => row.EntityType == nameof(FormDefinition) && row.EntityId == formId && row.Action == AuditAction.Updated)
+            .ToListAsync(Ct);
+        return [.. entries.Select(entry =>
+        {
+            using var changes = JsonDocument.Parse(entry.Changes);
+            return (Assert.Single(changes.RootElement.EnumerateObject()).Name, entry.ActorId);
+        })];
+    }
+
     private async Task<ExecutionActor> PublicationActorAsync(Guid tenantId, Guid publicationId)
     {
         await using var scope = factory.Services.CreateAsyncScope();
