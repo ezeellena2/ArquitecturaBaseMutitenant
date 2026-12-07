@@ -122,6 +122,9 @@ public sealed class FormRecordRespondentResolverTests
 
     private sealed class Accounts : IUserDisplayNameReader
     {
+        public Task<IReadOnlyDictionary<Guid, string>> FindLabelsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+            FindAsync(userIds, cancellationToken);
+
         public List<IReadOnlyCollection<Guid>> Requests { get; } = [];
 
         public Task<IReadOnlyDictionary<Guid, string>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)

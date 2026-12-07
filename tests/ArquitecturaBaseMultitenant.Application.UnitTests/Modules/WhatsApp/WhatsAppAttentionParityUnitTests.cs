@@ -219,6 +219,9 @@ public sealed class WhatsAppAttentionParityUnitTests
     {
         public Task<IReadOnlyDictionary<Guid, string>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct) =>
             Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+
+        public Task<IReadOnlyDictionary<Guid, string>> FindLabelsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+            FindAsync(userIds, cancellationToken);
     }
 
     private sealed class EmptyOperatorsDisplay : IPlatformOperatorDisplayReader

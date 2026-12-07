@@ -81,7 +81,7 @@ internal sealed class MemberDatasetSource(ApplicationDbContext context, ITenantC
             .ToDictionaryAsync(role => role.Id, role => Application.Resources.RoleTexts.Name(role.Name), cancellationToken),
         "company" => await context.Companies.AsNoTracking().Where(company => company.TenantId == tenantContext.RequiredTenantId && ids.Contains(company.Id))
             .ToDictionaryAsync(company => company.Id, company => company.Name, cancellationToken),
-        "person" => await people.FindAsync(ids, cancellationToken),
+        "person" => await people.FindLabelsAsync(ids, cancellationToken),
         _ => null,
     };
 

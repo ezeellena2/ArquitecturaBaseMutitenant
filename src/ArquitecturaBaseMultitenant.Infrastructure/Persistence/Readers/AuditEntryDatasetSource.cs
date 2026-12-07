@@ -64,7 +64,7 @@ internal sealed class AuditEntryDatasetSource(ApplicationDbContext context, ITen
     }
 
     protected override async Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,
-        CancellationToken cancellationToken) => dimension == "actor" ? await people.FindAsync(ids, cancellationToken) : null;
+        CancellationToken cancellationToken) => dimension == "actor" ? await people.FindLabelsAsync(ids, cancellationToken) : null;
 
     /// <summary>Una entrada de auditoría, sin sus cambios.</summary>
     internal sealed class Row

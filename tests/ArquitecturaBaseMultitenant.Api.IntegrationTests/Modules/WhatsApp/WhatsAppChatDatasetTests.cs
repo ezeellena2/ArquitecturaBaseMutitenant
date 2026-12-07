@@ -50,9 +50,10 @@ public sealed class WhatsAppChatDatasetTests(ApiFactory factory)
         Assert.Equal([owner], byAssignee.SubjectUserIds);
         Assert.Single(byAssignee.Rows, row => row[0] is Guid id && id == owner && (decimal)row[1]! == 2m);
 
-        // Para una persona, quien atiende se ve por su nombre y nunca por su id.
+        // Para una persona, quien atiende se ve por su nombre y nunca por su id; el dueño de la fixture no tiene nombre,
+        // así que se ve por su correo a medias y no como una fila vacía.
         var named = await RunAsync(factory, own, Query("whatsapp_chats", [], ["assignee"]), named: true);
-        Assert.DoesNotContain(named.Rows, row => row[0] is Guid);
+        Assert.Single(named.Rows, row => row[0] is string label && label.Contains("***@", StringComparison.Ordinal) && (decimal)row[1]! == 2m);
     }
 
     private async Task<Guid> ChannelAsync(Guid tenantId)

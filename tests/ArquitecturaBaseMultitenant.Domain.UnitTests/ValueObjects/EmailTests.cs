@@ -170,4 +170,13 @@ public sealed class EmailTests
     {
         Assert.Equal(Email.Create("ANA@example.com").Value, Email.Create("ana@example.com").Value);
     }
+
+    [Theory]
+    [InlineData("juana.perez@acme.com", "ju***@acme.com")]
+    [InlineData("a@acme.com", "a***@acme.com")]
+    [InlineData("juan@xn--and-6ma2c.com.ar", "ju***@ñandú.com.ar")]
+    public void The_masked_value_keeps_two_letters_and_the_readable_domain(string value, string expected)
+    {
+        Assert.Equal(expected, Email.Create(value).Value.MaskedDisplayValue);
+    }
 }

@@ -562,6 +562,9 @@ public sealed class WhatsAppFormSendServiceTests
 
     private sealed class FakeNameReader : IUserDisplayNameReader
     {
+        public Task<IReadOnlyDictionary<Guid, string>> FindLabelsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+            FindAsync(userIds, cancellationToken);
+
         public Dictionary<Guid, string> Map { get; } = [];
 
         public Task<IReadOnlyDictionary<Guid, string>> FindAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>

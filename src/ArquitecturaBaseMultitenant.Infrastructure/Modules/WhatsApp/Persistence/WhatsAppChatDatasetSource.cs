@@ -75,7 +75,7 @@ internal sealed class WhatsAppChatDatasetSource(ApplicationDbContext context, IT
         "team" => await context.Set<WhatsAppTeam>().AsNoTracking()
             .Where(team => team.TenantId == tenantContext.RequiredTenantId && ids.Contains(team.Id))
             .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken),
-        "assignee" => await people.FindAsync(ids, cancellationToken),
+        "assignee" => await people.FindLabelsAsync(ids, cancellationToken),
         _ => null,
     };
 

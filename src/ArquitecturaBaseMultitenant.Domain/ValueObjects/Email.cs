@@ -24,6 +24,19 @@ public sealed class Email : ValueObject
     /// <summary>Valor en Unicode legible para mostrar, con el dominio IDN decodificado.</summary>
     public string DisplayValue { get; }
 
+    /// <summary>
+    /// El correo a medias para nombrar a una persona sin nombre en algo que se descarga, como un reporte:
+    /// las dos primeras letras y el dominio («ju***@acme.com»).
+    /// </summary>
+    public string MaskedDisplayValue
+    {
+        get
+        {
+            var at = DisplayValue.IndexOf('@', StringComparison.Ordinal);
+            return DisplayValue[..Math.Min(2, at)] + "***" + DisplayValue[at..];
+        }
+    }
+
     public static Result<Email> Create(string? value)
     {
         if (value is null)
