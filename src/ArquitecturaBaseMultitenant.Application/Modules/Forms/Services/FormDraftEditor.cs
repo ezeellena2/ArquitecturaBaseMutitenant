@@ -9,7 +9,8 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
-/// Crea una definición de formulario con su fila de estado y aplica la edición del borrador dentro de la UoW del servicio (E14, B3 y B4).
+/// Crea una definición de formulario con su fila de estado y su prefijo, y aplica la edición del borrador y del prefijo dentro de la
+/// UoW del servicio (E14, B3 y B4).
 /// </summary>
 internal sealed class FormDraftEditor(
     IFormDefinitionRepository repository,
@@ -18,7 +19,8 @@ internal sealed class FormDraftEditor(
     IFormPersonDataRepository personData,
     IPermissionService permissions,
     ICurrentUser user,
-    FormRecipientFilterPolicy recipientFilters)
+    FormRecipientFilterPolicy recipientFilters,
+    FormPrefixResolver prefixes)
 {
     /// <summary>Los catálogos distintos que nombran las preguntas del pedido: se bloquean antes de leerlos.</summary>
     public static IReadOnlyList<Guid> CatalogIdsOf(IReadOnlyList<FormQuestionInput>? questions) =>
@@ -148,11 +150,21 @@ internal sealed class FormDraftEditor(
         return FormRecipientFilterPolicy.CheckShape(questions);
     }
 
-    public Result<FormDefinition> Create(CreateFormRequest request, string prefix,
-        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?> recipientFilters)
+    /// <summary>
+    /// Antes de los catálogos, como siempre: el prefijo fijado no cambia, y uno nuevo tiene que estar libre en la organización,
+    /// contando los borrados.
+    /// </summary>
+    public Task<Result> ValidatePrefixChangeAsync(FormDefinition definition, string? requestedPrefix, bool isPrefixLocked,
+        CancellationToken ct) => prefixes.ValidateChangeAsync(definition, requestedPrefix, isPrefixLocked, ct);
+
+    /// <summary>Con el prefijo pedido, si está libre, o sin él con el que se propone desde el nombre (E14, §4).</summary>
+    public async Task<Result<FormDefinition>> CreateAsync(CreateFormRequest request,
+        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?> recipientFilters, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var created = FormDefinition.Create(request.Name, prefix, request.Audience!.Value, request.SubmitLabel,
+        var prefix = await prefixes.ResolveForCreateAsync(request.Name, request.Prefix, ct);
+        if (prefix.IsFailure) return prefix.Error;
+        var created = FormDefinition.Create(request.Name, prefix.Value, request.Audience!.Value, request.SubmitLabel,
             ToDraftQuestions(request.Questions, recipientFilters), ToDraftTitles(request.Titles));
         if (created.IsFailure) return created.Error;
 

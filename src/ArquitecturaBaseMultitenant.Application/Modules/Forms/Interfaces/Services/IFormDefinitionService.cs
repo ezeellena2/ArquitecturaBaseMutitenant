@@ -34,4 +34,16 @@ public interface IFormDefinitionService
     /// curso. Conserva sus versiones y deja el prefijo reservado; un formulario borrado responde <c>Forms.Definition.NotFound</c>.
     /// </summary>
     Task<Result> DeleteAsync(DeleteFormRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Lo que se propone para copiarlo (E17): «&lt;nombre&gt; (copia)» en la cultura del pedido, cortado con «…» para entrar en 80, y el
+    /// primer prefijo libre desde el del original, contando los borrados.
+    /// </summary>
+    Task<Result<FormCopyProposalResponse>> ProposeCopyAsync(Guid formId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Copia el formulario (E17): uno nuevo en borrador con el borrador idéntico al del original, sin versiones, publicaciones ni
+    /// respuestas; también de uno dado de baja. Un prefijo ocupado, también por uno borrado, da <c>Forms.Definition.PrefixTaken</c>.
+    /// </summary>
+    Task<Result<FormDetailResponse>> CopyAsync(CopyFormRequest request, CancellationToken cancellationToken);
 }

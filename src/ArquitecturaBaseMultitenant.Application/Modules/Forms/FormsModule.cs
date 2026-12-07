@@ -46,6 +46,7 @@ public static class FormsModule
         services.AddScoped<FormDetailBuilder>();
         services.AddScoped<FormListBuilder>();
         services.AddScoped<FormLifecycleWriter>();
+        services.AddScoped<FormDefinitionCopyCreator>();
         services.AddScoped<FormOfferFilterResolver>();
         services.AddScoped<FormOfferBuilder>();
         services.AddScoped<FormPreviewBuilder>();

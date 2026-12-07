@@ -44,15 +44,33 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
         var built = FormDraft.Build(current: null, audience, submitLabel, questions, titles, publishedFieldIds: null);
         if (built.IsFailure) return built.Error;
 
-        var draftJson = built.Value.ToJson();
+        return New(cleanName, prefix, audience, built.Value);
+    }
+
+    /// <summary>
+    /// La copia de un formulario (E17): nace en borrador con el borrador del original tal cual, con sus identidades (un
+    /// <c>FieldId</c> vale solo dentro de su formulario), sus catálogos, su presentación, sus filtros por destinatario, sus títulos,
+    /// para quién es y su botón. No exige que esté completo: eso se comprueba al publicar.
+    /// </summary>
+    public static Result<FormDefinition> CreateCopy(string? name, string prefix, FormDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var cleanName = CleanName(name);
+        if (!IsValidPrefix(prefix)) return FormDefinitionErrors.PrefixInvalid;
+        return New(cleanName, prefix, draft.Audience, draft);
+    }
+
+    private static FormDefinition New(string name, string prefix, FormAudience audience, FormDraft draft)
+    {
+        var draftJson = draft.ToJson();
         return new FormDefinition
         {
-            Name = cleanName,
+            Name = name,
             Prefix = prefix,
             Audience = audience,
             Draft = draftJson,
             _readDraftJson = draftJson,
-            _readDraft = built.Value,
+            _readDraft = draft,
         };
     }
 
@@ -136,8 +154,22 @@ public sealed class FormDefinition : Entity, ITenantOwned, IAuditable, IVersione
     public static string SuggestPrefix(string? name, IReadOnlySet<string>? taken = null)
     {
         var root = PrefixRoot(name);
-        if (taken is null || !taken.Contains(root)) return root;
+        return taken is null || !taken.Contains(root) ? root : NumberedPrefix(root, taken);
+    }
 
+    /// <summary>
+    /// El prefijo que se propone para una copia (E17): el primero libre desde el del original, con un número (<c>VIS2</c>,
+    /// <c>VIS3</c>…); <paramref name="taken"/> trae también los de los borrados, que siguen reservados.
+    /// </summary>
+    public static string SuggestCopyPrefix(string originalPrefix, IReadOnlySet<string> taken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(originalPrefix);
+        ArgumentNullException.ThrowIfNull(taken);
+        return NumberedPrefix(originalPrefix, taken);
+    }
+
+    private static string NumberedPrefix(string root, IReadOnlySet<string> taken)
+    {
         for (var number = 2; ; number++)
         {
             var suffix = FormCatalogValueText.Number(number);

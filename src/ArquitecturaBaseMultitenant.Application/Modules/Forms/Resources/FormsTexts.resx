@@ -136,6 +136,7 @@
   <data name="RecordExport.Respondent.Unknown" xml:space="preserve"><value>Persona sin información</value></data>
   <data name="RecordExport.Respondent.Customer" xml:space="preserve"><value>Cliente</value></data>
   <data name="RecordExport.Channel.whatsapp" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Copy.Name" xml:space="preserve"><value>{0} (copia)</value></data>
   <data name="RecordExport.NotAsked" xml:space="preserve"><value>—</value></data>
   <data name="Action.catalogoptions.edit@1.Name" xml:space="preserve"><value>Cambiar las opciones de un catálogo</value></data>
   <data name="Action.catalogoptions.edit@1.Description" xml:space="preserve"><value>Suma, cambia o quita opciones de un catálogo a mano. Cada opción guardada se nombra por su código o su texto, y lo que no se nombra queda como está. No cambia el orden ni importa un archivo.</value></data>

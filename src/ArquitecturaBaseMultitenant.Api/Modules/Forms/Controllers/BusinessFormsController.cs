@@ -18,9 +18,9 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 
 /// <summary>
 /// Los formularios de la organización (E14): el listado, el alta y el borrador (B3), comprobar y publicar en WhatsApp, consultar o
-/// resolver una publicación (B5) y abrir la vista oficial (B7). El ciclo de vida (E17): dar de baja ya está conectada (B3); borrar y
-/// copiar responden 501 hasta que su tarea los conecte con su servicio. Un formulario ajeno o con <c>forms</c> apagada responde 404, igual que uno
-/// inexistente.
+/// resolver una publicación (B5) y abrir la vista oficial (B7). El ciclo de vida (E17): dar de baja (B3), borrar (B5) y copiar (B6) ya
+/// están conectadas; lo que muestran los diálogos responde 501 hasta que B12 lo conecte con su servicio. Un formulario ajeno o con
+/// <c>forms</c> apagada responde 404, igual que uno inexistente.
 /// </summary>
 [ApiController]
 [Route("api/organization/forms")]
@@ -274,7 +274,8 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult GetCopyProposal([FromRoute] Guid id) => Pending();
+    public async Task<IActionResult> GetCopyProposal([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        (await forms.ProposeCopyAsync(id, cancellationToken)).ToActionResult(this);
 
     /// <summary>Copiar (E17): un formulario nuevo en borrador con el borrador idéntico al del original.</summary>
     [HttpPost("{id:guid}/copies")]
@@ -289,7 +290,9 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(422)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult Copy([FromRoute] Guid id, [FromBody] CopyFormHttpRequest request) => Pending();
+    public async Task<IActionResult> Copy([FromRoute] Guid id, [FromBody] CopyFormHttpRequest request, CancellationToken cancellationToken) =>
+        (await forms.CopyAsync(new CopyFormRequest(id, request.Name, request.Prefix), cancellationToken))
+        .ToCreatedResult(this, nameof(Get), copied => new { id = copied.Id });
 
     private static IReadOnlyList<FormQuestionInput>? ToQuestions(IReadOnlyList<FormQuestionHttpInput>? questions) =>
         questions is null ? null : [.. questions.Select(question => question is null ? null! : new FormQuestionInput(

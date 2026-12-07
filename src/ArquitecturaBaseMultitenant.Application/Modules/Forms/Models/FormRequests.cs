@@ -90,6 +90,12 @@ public sealed record ResolveFormPublicationRequest(Guid FormId, Guid Publication
 /// <summary>Borrar un formulario (E17) con la <see cref="Version"/> del borrador que se leyó: otra da <c>General.ConcurrencyConflict</c>.</summary>
 public sealed record DeleteFormRequest(Guid FormId, uint? Version);
 
+/// <summary>Copiar un formulario (E17) con el nombre y el prefijo de la copia, que se pueden cambiar sobre los propuestos.</summary>
+public sealed record CopyFormRequest(Guid FormId, string? Name, string? Prefix)
+{
+    public override string ToString() => nameof(CopyFormRequest);
+}
+
 /// <summary>El listado paginado «Lo usan» de un catálogo (E14, §5): orden por <c>name</c>.</summary>
 public sealed record CatalogUsedByRequest : PagedRequest
 {

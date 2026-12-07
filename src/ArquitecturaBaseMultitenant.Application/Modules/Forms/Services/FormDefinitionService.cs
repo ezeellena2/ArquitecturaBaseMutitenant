@@ -15,17 +15,18 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// Diseño de formularios de la organización (E14, B3): listado, resumen, detalle, alta con prefijo propuesto y edición del borrador con
-/// concurrencia optimista (<c>xmin</c>) aislada del estado operativo (<see cref="FormDefinitionState"/>), y su ciclo de vida (E17).
+/// concurrencia optimista (<c>xmin</c>) aislada del estado operativo (<see cref="FormDefinitionState"/>), y su ciclo de vida: dar de
+/// baja, borrar y copiar (E17).
 /// </summary>
 internal sealed partial class FormDefinitionService(
     IFormReader reader,
     IFormDefinitionRepository repository,
-    FormPrefixResolver prefixResolver,
     FormDraftEditor draftEditor,
     FormDetailBuilder details,
     FormPreviewBuilder previewBuilder,
     FormListBuilder lists,
     FormLifecycleWriter lifecycle,
+    FormDefinitionCopyCreator copies,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -72,17 +73,7 @@ internal sealed partial class FormDefinitionService(
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (FormDraftEditor.CheckBeforeCreate(request) is { } invalidDraft) return invalidDraft;
 
-            Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)> saved;
-            try
-            {
-                saved = await unitOfWork.ExecuteInTransactionAsync(ct => CreateCoreAsync(request, ct), CommitPolicy.OnSuccess,
-                    cancellationToken);
-            }
-            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == FormsUniqueKeys.FormPrefix)
-            {
-                return FormDefinitionErrors.PrefixTaken;
-            }
-
+            var saved = await SaveClaimingPrefixAsync(ct => CreateCoreAsync(request, ct), cancellationToken);
             if (saved.IsFailure) return saved.Error;
             var (definition, context) = saved.Value;
             LogFormCreated(logger, definition.Id);
@@ -100,17 +91,7 @@ internal sealed partial class FormDefinitionService(
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (FormDraftEditor.CheckBeforeUpdate(request) is { } invalidDraft) return invalidDraft;
 
-            Result<(FormDefinition Definition, FormDraft Draft, IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> Filters)> saved;
-            try
-            {
-                saved = await unitOfWork.ExecuteInTransactionAsync(ct => UpdateDraftCoreAsync(request, ct), CommitPolicy.OnSuccess,
-                    cancellationToken);
-            }
-            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == FormsUniqueKeys.FormPrefix)
-            {
-                return FormDefinitionErrors.PrefixTaken;
-            }
-
+            var saved = await SaveClaimingPrefixAsync(ct => UpdateDraftCoreAsync(request, ct), cancellationToken);
             if (saved.IsFailure) return saved.Error;
             var (definition, draft, filters) = saved.Value;
             LogFormDraftSaved(logger, definition.Id);
@@ -162,6 +143,47 @@ internal sealed partial class FormDefinitionService(
         });
     }
 
+    public Task<Result<FormCopyProposalResponse>> ProposeCopyAsync(Guid formId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "ProposeFormCopy", () => copies.ProposeAsync(formId, cancellationToken));
+
+    public Task<Result<FormDetailResponse>> CopyAsync(CopyFormRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync<FormDetailResponse>(logger, clock, "CopyForm", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+            if (!FormDefinition.IsValidPrefix(request.Prefix)) return FormDefinitionErrors.PrefixInvalid;
+
+            var saved = await SaveClaimingPrefixAsync(ct => CopyCoreAsync(request, ct), cancellationToken);
+            if (saved.IsFailure) return saved.Error;
+            var (definition, context) = saved.Value;
+            LogFormCopied(logger, request.FormId, definition.Id);
+            return FormDetailBuilder.BuildCreated(definition, context, clock.GetUtcNow().UtcDateTime);
+        });
+    }
+
+    // Alta, copia y borrador en una UoW cada uno: el choque del índice único del prefijo (dos a la vez con el mismo) es PrefixTaken.
+    private async Task<Result<T>> SaveClaimingPrefixAsync<T>(Func<CancellationToken, Task<Result<T>>> work,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await unitOfWork.ExecuteInTransactionAsync(work, CommitPolicy.OnSuccess, cancellationToken);
+        }
+        catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == FormsUniqueKeys.FormPrefix)
+        {
+            return FormDefinitionErrors.PrefixTaken;
+        }
+    }
+
+    private async Task<Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)>> CopyCoreAsync(
+        CopyFormRequest request, CancellationToken ct)
+    {
+        var copied = await copies.CopyAsync(request, ct);
+        if (copied.IsFailure) return copied.Error;
+        return (copied.Value, await details.PrepareCreatedContextAsync(copied.Value, ct));
+    }
+
     private async Task<Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)>> CreateCoreAsync(
         CreateFormRequest request, CancellationToken ct)
     {
@@ -171,9 +193,7 @@ internal sealed partial class FormDefinitionService(
         if (catalogsCheck.IsFailure) return catalogsCheck.Error;
         var filters = await draftEditor.DecideRecipientFiltersAsync(request.Questions, request.Audience!.Value, currentDraft: null, ct);
         if (filters.IsFailure) return filters.Error;
-        var prefix = await prefixResolver.ResolveForCreateAsync(request.Name, request.Prefix, ct);
-        if (prefix.IsFailure) return prefix.Error;
-        var created = draftEditor.Create(request, prefix.Value, filters.Value);
+        var created = await draftEditor.CreateAsync(request, filters.Value, ct);
         if (created.IsFailure) return created.Error;
         var context = await details.PrepareCreatedContextAsync(created.Value, ct);
         return (created.Value, context);
@@ -196,7 +216,7 @@ internal sealed partial class FormDefinitionService(
         var isPrefixLocked = state?.IsPrefixLocked == true;
         var publishedFieldIds = await reader.ListPublishedFieldIdsAsync(request.FormId, ct);
 
-        var prefixCheck = await prefixResolver.ValidateChangeAsync(definition, request.Prefix, isPrefixLocked, ct);
+        var prefixCheck = await draftEditor.ValidatePrefixChangeAsync(definition, request.Prefix, isPrefixLocked, ct);
         if (prefixCheck.IsFailure) return prefixCheck.Error;
 
         var currentDraft = definition.ReadDraft();
@@ -224,4 +244,7 @@ internal sealed partial class FormDefinitionService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Form definition {FormId} deleted.")]
     private static partial void LogFormDeleted(ILogger logger, Guid formId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Form definition {FormId} copied as {CopyId}.")]
+    private static partial void LogFormCopied(ILogger logger, Guid formId, Guid copyId);
 }

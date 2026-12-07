@@ -136,6 +136,7 @@
   <data name="RecordExport.Respondent.Unknown" xml:space="preserve"><value>Person without information</value></data>
   <data name="RecordExport.Respondent.Customer" xml:space="preserve"><value>Customer</value></data>
   <data name="RecordExport.Channel.whatsapp" xml:space="preserve"><value>WhatsApp</value></data>
+  <data name="Copy.Name" xml:space="preserve"><value>{0} (copy)</value></data>
   <data name="RecordExport.NotAsked" xml:space="preserve"><value>—</value></data>
   <data name="Action.catalogoptions.edit@1.Name" xml:space="preserve"><value>Change a catalog&#x27;s options</value></data>
   <data name="Action.catalogoptions.edit@1.Description" xml:space="preserve"><value>Adds, changes or removes options of a manual catalog. Each saved option is named by its code or its text, and anything not named stays as it is. It doesn&#x27;t change the order or import a file.</value></data>

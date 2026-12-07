@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Security.Claims;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -12,6 +13,7 @@ using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -155,6 +157,56 @@ internal static class FormsTestData
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
         return (formId, fieldId, recordIds);
+    }
+
+    /// <summary>
+    /// Publica el borrador de un formulario como su versión siguiente, activa, como lo deja «Publicar» cuando el canal confirma, y le
+    /// carga <paramref name="records"/> respuestas de esa cuenta, numeradas desde la que sigue y un minuto entre cada una, con los
+    /// valores que arma <paramref name="values"/> para cada respuesta y las preguntas de la versión (E17: una copia publicada con las
+    /// mismas identidades que su original).
+    /// </summary>
+    internal static async Task<Guid[]> PublishWithRecordsAsync(ApiFactory factory, Guid tenantId, Guid formId, Guid respondentUserId,
+        int records, DateTime startUtc, Func<Guid, IReadOnlyList<FormDraftQuestion>, IEnumerable<FormRecordValue>> values)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var recordIds = new Guid[records];
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var definition = await db.Set<FormDefinition>().AsNoTracking().SingleAsync(row => row.Id == formId, ct);
+            var state = await db.Set<FormDefinitionState>().SingleAsync(row => row.DefinitionId == formId, ct);
+            var number = (await db.Set<FormVersion>().Where(row => row.DefinitionId == formId).MaxAsync(row => (int?)row.Number, ct) ?? 0) + 1;
+            state.LockPrefix(startUtc);
+            var version = FormVersion.Seal(definition, number, respondentUserId, startUtc.AddHours(-1)).Value;
+            var publication = FormPublication.Create(formId, version.Id, respondentUserId, startUtc.AddHours(-1));
+            Assert.True(publication.BeginPreparing().IsSuccess);
+            Assert.True(publication.PublishAndActivate(state, startUtc.AddHours(-1)).IsSuccess);
+            db.AddRange(version, publication);
+            var questions = FormDraft.QuestionsFromJson(version.QuestionsJson);
+            for (var index = 0; index < records; index++)
+            {
+                var submittedAtUtc = startUtc.AddMinutes(index);
+                var record = FormRecord.CreateMember(formId, version.Id, state.IssueNextNumber(), $"whatsapp:{Guid.CreateVersion7():D}",
+                    "whatsapp", respondentUserId, [], submittedAtUtc, submittedAtUtc);
+                db.Add(record);
+                db.AddRange(values(record.Id, questions));
+                recordIds[index] = record.Id;
+            }
+
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+        return recordIds;
+    }
+
+    /// <summary>Un <c>POST</c> que crea, con su <c>Idempotency-Key</c>: una nueva, o la que se repite para reintentar.</summary>
+    internal static async Task<HttpResponseMessage> PostIdempotentAsync(HttpClient client, string url, object body, Guid? key = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", (key ?? Guid.NewGuid()).ToString("D"));
+        return await client.SendAsync(request, Ct);
     }
 
     /// <summary>
