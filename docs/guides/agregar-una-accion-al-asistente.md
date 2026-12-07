@@ -2,7 +2,7 @@
 
 Sirve para que la IA pueda preparar crear, editar o eliminar algo de un área, y que la persona lo confirme en la pantalla de siempre. La regla y su porqué están en la [ADR 0068](../decisions/0068-acciones-del-asistente.md); leé también [Asistente](../features/asistente.md), [permisos](../rules/permisos.md), [capas y flujo](../rules/capas-y-flujo.md) y [tests](../rules/tests.md).
 
-La mecánica (el puerto, el registro, las tres piezas de IA, la tarjeta y la batería genérica) se programa en la etapa «Acciones del asistente», antes de la E12. Esta receta vale desde entonces. Para una lectura sin escribir, seguí [agregar una herramienta](agregar-una-herramienta-al-asistente.md).
+La mecánica (el puerto, el registro, las tres piezas de IA, la tarjeta y la batería genérica) se programa en la etapa «Acciones del asistente», antes de la E12. Esta receta vale desde entonces. Para una lectura sin escribir, seguí [agregar una lectura](agregar-una-herramienta-al-asistente.md), que declara una `IReadCapabilitySource` del catálogo de capacidades (KAN-335).
 
 ## Antes de empezar
 
