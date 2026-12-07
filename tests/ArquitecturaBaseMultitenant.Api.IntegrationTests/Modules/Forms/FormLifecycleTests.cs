@@ -31,7 +31,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// versiones ya no se usan, y una publicación abierta suspende la respuesta de su formulario.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class FormLifecycleTests(ApiFactory factory)
+public sealed partial class FormLifecycleTests(ApiFactory factory)
 {
     private static readonly DateTime StartUtc = new(2026, 12, 6, 9, 0, 0, DateTimeKind.Utc);
 
