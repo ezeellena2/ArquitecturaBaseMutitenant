@@ -99,6 +99,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── Validation/
 │   │   ├── Configuration/
 │   │   │   ├── Auth/
+│   │   │   ├── Background/  pools de conexiones, cola de Wolverine y trabajos de Hangfire (ADR 0076)
 │   │   │   ├── Invitations/
 │   │   │   ├── Messaging/
 │   │   │   └── Security/  cuotas de arranque, vidas de sesión, idempotencia y bajas (E9)
@@ -317,9 +318,11 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Seed/
 │   │   │   │   └── ReferenceData/  cinco JSON de salida versionados; no se editan a mano
 │   │   ├── Phones/
+│   │   ├── Queues/  Wolverine: la cola work, el outbox en la unidad de trabajo y el ejecutor de consumidores (ADR 0076)
 │   │   ├── ReferenceData/
 │   │   ├── Reports/  el motor de reportes: consulta base, agrupación y tope en SQL
 │   │   ├── RequestContext/
+│   │   ├── Scheduling/  Hangfire: trabajos recurrentes, su catálogo y el lock que evita superponerlos (ADR 0076)
 │   │   ├── Security/
 │   │   ├── Spreadsheets/  lectura de planillas importadas (E12)
 │   │   ├── StructuredData/  contactos sin canal instalado (TryAdd)

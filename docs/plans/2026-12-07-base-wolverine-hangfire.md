@@ -214,6 +214,8 @@ Las tareas van en orden: B1 primero, y después las dos ramas (B2 → B3 → B4 
      - `DurabilityMode.Solo` en `Testing` y `Balanced` en lo demás.
    - **Dónde corre:** no corre con `GetDocument.Insider`; el export de `openapi.json` sigue sin conexiones. `ApiFactory` ya no borra el servicio de Wolverine, así cada fábrica lo levanta.
    - **La migración `<fecha>_MessagingSchema.cs`:** el DDL que da `db-dump` de la versión fijada, como SQL, más los `GRANT` a `mt_app` de la 0076 §2. Anota la excepción de la 0060 que no hace falta, porque solo agrega.
+     - Las 11 tablas `wolverine_*` son las de la librería, con las columnas que fija `db-dump`: la spec no las repite y `MessagingSchemaDriftTests` las controla. Se suma `expires`, con su índice, en la cola de muertos, para que venza a los `Queues:DeadLetterRetentionDays`.
+     - El Down se niega si queda un sobre, y `MessagingSchemaMigrationTests` lo prueba de ida y vuelta.
    - **La telemetría:** `AddSource` y `AddMeter` de Wolverine en `ServiceDefaults/Extensions.cs`, sin etiquetas de organización. Los logs de `Wolverine` y `Hangfire`, en `Warning`.
    - Copia: la migración `20260929172034_IdentityRlsAndGrants.cs`, para los `GRANT` en SQL.
    - Tests:
@@ -333,7 +335,7 @@ Corre sobre una copia del corte, mientras se programa la E18 (`verificar-etapa.j
 - **El contrato:** `openapi.json` sin cambios.
 - **El E2E real:** el de hoy sigue en verde, con Wolverine levantado en `Testing`.
 - **El tablero,** con la app levantada en Development y en el Chrome del usuario (lo hace el agente):
-  - un operador con `platform.audit.read` entra a `http://localhost:5173/ops/hangfire` y ve «Servers» con su copia y «Recurring jobs» vacío;
+  - un operador con `platform.audit.read` entra a `https://localtest.me:5174/ops/hangfire` (el host exacto del origen público; en otro host da 404) y ve «Servers» con su copia y «Recurring jobs» vacío;
   - una cuenta de empresa va a `/plataforma`;
   - un operador sin el permiso ve el 404.
 - **En reposo, 10 minutos** con `pg_stat_statements`:

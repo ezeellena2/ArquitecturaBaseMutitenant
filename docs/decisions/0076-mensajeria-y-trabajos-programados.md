@@ -38,6 +38,7 @@
   - Después del commit, `IAfterCommit` lo despacha con un token propio, que no es el del pedido.
   - Si la copia se cae antes, el agente de durabilidad lo recupera pasado `OutboxStaleTime` (1 min).
   - Lo que quedó pendiente de una transacción revertida no sale con la siguiente.
+- **Solo para su organización:** desde una organización, `SendAsync` acepta mensajes de ella o de Plataforma; uno con otro `TenantId` lanza. Plataforma encola para una organización solo dentro de `ITenantScope.Enter` (regla 5 de `AGENTS.md`).
 - **Prohibido:** `SaveChangesAndFlushMessagesAsync`, `[Transactional]`, `AutoApplyTransactions()` y `AddDbContextWithWolverineIntegration`. Este último mapea las tablas de Wolverine en EF.
 - La forma de guardar sigue siendo una sola ([guardado](../rules/guardado.md)): la unidad de trabajo guarda y confirma, y nadie más.
 
@@ -55,6 +56,8 @@
   - si el consumidor lanza, registra la falla con `ExceptionLog` y relanza una excepción saneada, con el tipo de la falla y la identidad del mensaje. Wolverine guarda el mensaje de la excepción en sus tablas, y el de un proveedor puede traer datos de una persona;
   - en el último intento, antes de que el mensaje vaya a la cola de muertos de Wolverine, llama al aviso de abandono del consumidor, que es optativo. Con él, la E18 marca `Failed`.
 - **Los reintentos son de Wolverine,** con las esperas que declara el mensaje. Por ejemplo, la 0075 §8 empieza en 30 s, duplica la espera cada vez, llega hasta una hora y suma hasta cumplir el día.
+- **La entrega es «al menos una vez»:** si la copia se cae después del commit del consumidor y antes de que Wolverine marque el sobre, el mensaje vuelve a correr. El consumidor es idempotente: mira el estado antes de actuar. Un efecto externo que no se sabe si salió (0066) se registra y devuelve un `Result` fallido, sin relanzar.
+- **La cola de muertos vence** a los 14 días (`Queues:DeadLetterRetentionDays`): el agente de durabilidad de Wolverine borra lo vencido, con la columna `expires` y su índice en la migración.
 - **La cola es una sola, `work`,** sobre el transporte PostgreSQL de Wolverine. El despertar es por `LISTEN/NOTIFY` (`EnableQueueNotifications()`), con una sola conexión que escucha en cada copia.
 
 ### 5. El trabajo recurrente
@@ -63,7 +66,10 @@
 - **Hangfire guarda siempre el mismo método:** `ScheduledJobDispatcher.RunAsync(id, ct)`. La clase del trabajo no queda guardada en sus tablas. Ese despachador no cambia de nombre nunca (0060).
   - Si una copia recibe un id que no conoce, lo registra y lo saltea sin fallar. Pasa durante un despliegue, cuando una copia vieja recibe un trabajo nuevo, y así se cumple que un recurrente nuevo corra solo en las copias nuevas.
 - **Al arrancar, cada copia sincroniza el catálogo:** agrega o actualiza los trabajos declarados y borra con `RemoveIfExists` los que ya no están. Las copias viejas no vuelven a sincronizar, y una vuelta atrás vuelve a poner lo suyo.
-- **No se superpone:** el filtro propio `SkipWhenRunning` toma un lock distribuido de Hangfire, sin esperar, por cada id. Si el trabajo ya está corriendo, la vez nueva termina salteada, sin fallar. Reemplaza a `[DisableConcurrentExecution]`, que espera y ocupa un worker.
+- **No se superpone:** el filtro propio `SkipWhenRunning` toma, sin esperar, un advisory lock de sesión de PostgreSQL por cada id (`ScheduledJobLocks`), en una conexión propia sin pool. Si el trabajo ya está corriendo, la vez nueva termina salteada, sin fallar. Reemplaza a `[DisableConcurrentExecution]`, que espera y ocupa un worker.
+  - **No usa el lock distribuido de Hangfire:** vence a los 10 min si nadie lo renueva, y otra copia entraba con la corrida larga todavía viva; además ocupa una conexión del pool de Hangfire mientras dura, y con los 2 workers corriendo, el pool quedaba sin lugar para el latido y la cola.
+  - El advisory lock dura lo que dure la corrida y se suelta solo si la copia se cae, porque se corta la conexión.
+  - Hangfire corre con `UseSlidingInvisibilityTimeout`: sin eso, una corrida de más de 30 min vuelve a la cola y otro worker la toma.
 - **Sin reintentos automáticos** (`AutomaticRetry` en 0): el reintento es la vez siguiente. Una falla se registra y se relanza saneada, como en §4.
 - **Hangfire tiene sus usos acotados:** no hay `BackgroundJob.Enqueue`, ni trabajos con argumentos propios, ni `[DisableConcurrentExecution]`.
 
@@ -83,13 +89,15 @@
 
   | Uso | Tope |
   | --- | --- |
-  | La app (EF y todo lo que hoy lee `appdb`) | 5 |
+  | La app (EF y todo lo que hoy lee `appdb`) | 100 |
   | Wolverine, con la conexión que escucha | 3 |
   | Hangfire | 2 |
   | La salud | 1 |
-  | **Total** | **11** |
+  | Los locks de los trabajos recurrentes, sin pool (§5) | uno por worker de Hangfire |
+  | **Total con pool** | **106** |
 
-  Con `B1ms` (35 conexiones) entran tres copias como mucho. El número final lo fija la E10 B7 con el presupuesto de la nube.
+  - **La app queda en 100,** el valor por defecto de Npgsql. Un pedido que carga la caché en su propio scope dentro de una transacción toma una segunda conexión; con 5, veinte pedidos a la vez se trababan hasta el plazo de Npgsql (`WhatsAppWebhookConcurrencyTests`).
+  - Un tope no es un uso: cada pool abre lo que necesita. El número final de conexiones y de copias lo fija la E10 B7 con el presupuesto de la nube.
 
 ### 7. El tablero `/ops/hangfire`
 
@@ -149,13 +157,14 @@
 
 ## Verificación
 
-- `ConnectionBudgetTests`: los topes de §6.
+- `ConnectionBudgetTests`: los topes de §6, la conexión sin pool de los locks y que cada opción se registre una vez.
 - `BackgroundSchemaGrantsTests`: el dueño, los permisos y que no haya permisos por defecto en `messaging` y `hangfire`.
 - `MessagingSchemaDriftTests`: la base contra lo que espera Wolverine.
-- `ScheduledJobClusterTests`: dos servidores corren cada trabajo una vez, el segundo se saltea y un id desconocido no falla.
+- `MessagingSchemaMigrationTests`: la migración de `messaging` va y vuelve, y su Down se niega con un sobre guardado.
+- `ScheduledJobClusterTests`: dos servidores corren cada trabajo una vez, el segundo se saltea y un id desconocido no falla; una corrida más larga que el lock de Hangfire sigue salteando la siguiente, y las corridas de todos los workers no ocupan el pool de Hangfire.
 - `OpsDashboardTests`: el host, la sesión, el permiso, el 404, la redirección, que sea de solo lectura y el `Origin`.
 - `MessageQueueOutboxTests`: llega por el aviso, sin esperar el sondeo (los 200 ms se miden en la verificación), desaparece con el rollback y no sale con la transacción siguiente, y se recupera después de una caída.
-- `QueuedMessageRunnerTests`: la organización, el anillo de claves, el `Result`, el reintento, el abandono, lo saneado y el tipo desconocido.
+- `QueuedMessageRunnerTests`: la organización, el anillo de claves, el `Result`, el reintento, el abandono, lo saneado, el vencimiento de la cola de muertos, el tipo desconocido y que no se encole para otra organización.
 - `QueuedMessageShapeTests`: la forma del mensaje y que la identidad sea única.
 - `MessagingCodegenTests`: el código que genera Wolverine compila.
 - `BannedSymbols.txt`: lo prohibido de §3 y §5.
