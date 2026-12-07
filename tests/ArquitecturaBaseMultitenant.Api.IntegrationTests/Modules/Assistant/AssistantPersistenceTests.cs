@@ -370,7 +370,7 @@ public sealed class AssistantPersistenceTests(ApiFactory factory)
         await admin.OpenAsync(AssistantTestData.Ct);
         await using var policies = new NpgsqlCommand("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='tenant' AND c.relname LIKE 'Assistant%' AND c.relrowsecurity AND c.relforcerowsecurity", admin);
         // La actividad técnica conserva el mismo aislamiento privado que la conversación, la falla de la clave propia (B13), el
-        // de su configuración, y la propuesta de las acciones (ADR 0068 §8), el de su mensaje.
-        Assert.Equal(13L, await policies.ExecuteScalarAsync(AssistantTestData.Ct));
+        // de su configuración, y la propuesta de las acciones (ADR 0068 §8) y el reporte guardado (ADR 0074, pilar 2), el de su mensaje.
+        Assert.Equal(14L, await policies.ExecuteScalarAsync(AssistantTestData.Ct));
     }
 }
