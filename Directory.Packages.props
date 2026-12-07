@@ -69,6 +69,9 @@
     <PackageVersion Include="OpenIddict.Validation.ServerIntegration" Version="7.7.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.12" />
     <PackageVersion Include="libphonenumber-csharp" Version="9.0.39" />
+    <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
   </ItemGroup>
 
   <ItemGroup Label="Api">
@@ -84,5 +87,7 @@
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
     <!-- ASP.NET Core: GHSA-r955-8q5j-3h83, GHSA-7hqp-7c5m-4vq6 y GHSA-c399-9853-6jmj. -->
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.13" />
+    <!-- Hangfire.Core: GHSA-5crp-9r3c-p9vr. -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 </Project>

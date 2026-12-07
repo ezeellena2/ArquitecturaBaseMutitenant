@@ -40,5 +40,6 @@ public sealed class RuntimeRoleValidatorTests
         Assert.Equal(["privileged_role_membership"], RuntimeRoleValidator.FindViolations(valid with { IsPrivilegedRoleMember = true }));
         Assert.Equal(["schema_create"], RuntimeRoleValidator.FindViolations(valid with { HasSchemaCreate = true }));
         Assert.Equal(["relation_owner"], RuntimeRoleValidator.FindViolations(valid with { OwnsApplicationRelation = true }));
+        Assert.Equal(["background_schema_grants"], RuntimeRoleValidator.FindViolations(valid with { MissingBackgroundSchemaGrants = true }));
     }
 }

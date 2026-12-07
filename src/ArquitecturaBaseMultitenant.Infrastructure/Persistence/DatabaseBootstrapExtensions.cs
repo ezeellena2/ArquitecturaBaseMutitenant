@@ -73,6 +73,7 @@ public static class DatabaseBootstrapExtensions
             await context.Database.MigrateAsync(cancellationToken);
         }
 
+        await Scheduling.HangfireSchemaInstaller.InstallAsync(adminConnectionString, cancellationToken);
         await SeedReferenceDataAsync(adminConnectionString, cancellationToken);
         await RuntimeRoleValidator.ValidateAsync(runtimeConnectionString, cancellationToken);
     }

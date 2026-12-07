@@ -2,9 +2,11 @@ using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Rls;
 
-/// <summary>Falla al arrancar si la conexión operativa puede saltear RLS o usa otra collation.</summary>
+/// <summary>Falla al arrancar si la conexión operativa puede saltear RLS, usa otra collation o carece de los esquemas de fondo.</summary>
 public static class RuntimeRoleValidator
 {
+    private static readonly string[] RequiredBackgroundSchemas = [Scheduling.HangfireSchemaInstaller.SchemaName];
+
     public static async Task ValidateAsync(string connectionString, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -20,14 +22,36 @@ public static class RuntimeRoleValidator
                              AND (granted.rolsuper OR granted.rolbypassrls)
                              AND pg_has_role(r.oid, granted.oid, 'MEMBER')),
                    EXISTS (SELECT 1 FROM pg_namespace n
-                           WHERE n.nspname IN ('platform', 'identity', 'tenant', 'public_site', 'engagement')
+                           WHERE n.nspname IN ('platform', 'identity', 'tenant', 'public_site', 'engagement', 'hangfire', 'messaging')
                              AND has_schema_privilege(n.oid, 'CREATE')),
                    EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                           WHERE n.nspname IN ('platform', 'identity', 'tenant', 'public_site', 'engagement')
-                             AND c.relowner = r.oid)
+                           WHERE n.nspname IN ('platform', 'identity', 'tenant', 'public_site', 'engagement', 'hangfire', 'messaging')
+                             AND c.relowner = r.oid),
+                   EXISTS (SELECT 1
+                           FROM unnest(@backgroundSchemas) AS s(name)
+                           LEFT JOIN pg_namespace n ON n.nspname = s.name
+                           WHERE n.oid IS NULL
+                              OR NOT has_schema_privilege(r.oid, n.oid, 'USAGE')
+                              OR NOT EXISTS (
+                                  SELECT 1 FROM pg_class c
+                                  WHERE c.relnamespace = n.oid AND c.relkind IN ('r', 'p'))
+                              OR EXISTS (
+                                  SELECT 1 FROM pg_class c
+                                  WHERE c.relnamespace = n.oid AND c.relkind IN ('r', 'p')
+                                    AND (NOT has_table_privilege(r.oid, c.oid, 'SELECT')
+                                      OR NOT has_table_privilege(r.oid, c.oid, 'INSERT')
+                                      OR NOT has_table_privilege(r.oid, c.oid, 'UPDATE')
+                                      OR NOT has_table_privilege(r.oid, c.oid, 'DELETE')))
+                              OR EXISTS (
+                                  SELECT 1 FROM pg_class c
+                                  WHERE c.relnamespace = n.oid AND c.relkind = 'S'
+                                    AND (NOT has_sequence_privilege(r.oid, c.oid, 'USAGE')
+                                      OR NOT has_sequence_privilege(r.oid, c.oid, 'SELECT')
+                                      OR NOT has_sequence_privilege(r.oid, c.oid, 'UPDATE'))))
             FROM pg_roles r CROSS JOIN pg_database d
             WHERE r.rolname = current_user AND d.datname = current_database()
             """, connection);
+        command.Parameters.AddWithValue("backgroundSchemas", RequiredBackgroundSchemas);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         if (!await reader.ReadAsync(cancellationToken))
@@ -47,7 +71,8 @@ public static class RuntimeRoleValidator
             IsOwnerMember: reader.GetBoolean(8),
             IsPrivilegedRoleMember: reader.GetBoolean(9),
             HasSchemaCreate: reader.GetBoolean(10),
-            OwnsApplicationRelation: reader.GetBoolean(11));
+            OwnsApplicationRelation: reader.GetBoolean(11),
+            MissingBackgroundSchemaGrants: reader.GetBoolean(12));
 
         var violations = FindViolations(inspection);
         if (violations.Count > 0)
@@ -70,7 +95,8 @@ public static class RuntimeRoleValidator
         bool IsOwnerMember,
         bool IsPrivilegedRoleMember,
         bool HasSchemaCreate,
-        bool OwnsApplicationRelation);
+        bool OwnsApplicationRelation,
+        bool MissingBackgroundSchemaGrants = false);
 
     internal static IReadOnlyList<string> FindViolations(RoleInspection inspection)
     {
@@ -89,6 +115,7 @@ public static class RuntimeRoleValidator
         if (inspection.IsPrivilegedRoleMember) violations.Add("privileged_role_membership");
         if (inspection.HasSchemaCreate) violations.Add("schema_create");
         if (inspection.OwnsApplicationRelation) violations.Add("relation_owner");
+        if (inspection.MissingBackgroundSchemaGrants) violations.Add("background_schema_grants");
 
         return violations;
     }

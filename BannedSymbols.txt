@@ -15,3 +15,8 @@ M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw
 M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);SQL armado a mano (ADR 0068): usá ExecuteSqlAsync con un string interpolado, que EF pasa como parámetros
 M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Threading.CancellationToken);SQL armado a mano (ADR 0068): usá ExecuteSqlAsync con un string interpolado, que EF pasa como parámetros
 M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQueryRaw``1(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);SQL armado a mano (ADR 0068): usá SqlQuery con un string interpolado, que EF pasa como parámetros
+T:Hangfire.RecurringJob;Usá IRecurringJobManager desde DI y ScheduledJobCatalogSync (ADR 0076 §5, docs/rules/trabajos-de-fondo.md)
+T:Hangfire.BackgroundJob;Prohibido encolar por Hangfire o usar su API estática: lo que dispara un hecho va por IMessageQueue en Wolverine (ADR 0076 §1 y §5)
+P:Hangfire.JobStorage.Current;Resolvé JobStorage desde DI para aislar cada host y fábrica de pruebas (ADR 0076 §5)
+T:Hangfire.GlobalJobFilters;Los filtros van como atributos de ScheduledJobDispatcher, nunca globales estáticos (ADR 0076 §5)
+T:Hangfire.DisableConcurrentExecutionAttribute;Ocupa un worker esperando el lock: usá SkipWhenRunningAttribute (ADR 0076 §5)
