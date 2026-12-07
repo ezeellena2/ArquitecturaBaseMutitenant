@@ -95,7 +95,7 @@ Un formulario borrado responde `Forms.Definition.NotFound`. Copiar usa `PrefixTa
 
 ### K1 · Publicar el contrato
 
-El Back publica con 501 lo de esta sección y genera `docs/contracts/openapi.json`; el Front corre `npm run contracts` y no escribe tipos a mano. Los ejemplos reales salen en B12.
+El Back publica con 501 lo de esta sección y genera `docs/contracts/openapi.json`; declara también los dos puertos, `FilterRetiredAsync` y `GetRetirementAsync`, con `StructuredRetirementState` y sus apagados en vacío, así B5 y B9 no esperan a B12 ni a B7 (B5 prueba «con envíos» con un doble hasta B12); el Front corre `npm run contracts` y no escribe tipos a mano. Los ejemplos reales salen en B12.
 
 **Texto para el chat del Contrato**
 
