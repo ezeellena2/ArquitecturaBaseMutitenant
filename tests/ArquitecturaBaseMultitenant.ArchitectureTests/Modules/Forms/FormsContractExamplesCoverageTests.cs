@@ -27,27 +27,6 @@ public sealed class FormsContractExamplesCoverageTests
         ["PUT /api/organization/forms/{id}/draft 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["Forms.Draft.RecipientFilterForCustomers"] = "E16 B7: filtro según quien lo recibe en un formulario solo para clientes (K1 publica el código)",
-        // El ciclo de vida (E17): K1 publica las rutas con 501; B12 graba sus ejemplos de una corrida real y los saca de acá.
-        ["Forms.Definition.AlreadyDeactivated"] = "E17 B3/B12: dar de baja uno ya dado de baja (501 en K1)",
-        ["Forms.Definition.NotPublished"] = "E17 B3/B12: dar de baja uno sin versión activa (501 en K1)",
-        ["Forms.Definition.HasRecords"] = "E17 B5/B12: borrar uno con respuestas (501 en K1)",
-        ["Forms.Definition.HasOpenSends"] = "E17 B5/B12: borrar uno con envíos abiertos (501 en K1)",
-        ["GET /api/organization/forms/{id}/lifecycle 200"] = "E17 B12: lo que muestran los diálogos (501 en K1)",
-        ["GET /api/organization/forms/{id}/lifecycle 404 Forms.Definition.NotFound"] = "E17 B12: lifecycle de un formulario inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/deactivation 200"] = "E17 B3/B12: dar de baja (501 en K1)",
-        ["POST /api/organization/forms/{id}/deactivation 404 Forms.Definition.NotFound"] = "E17 B3/B12: dar de baja uno inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/deactivation 409 Forms.Publication.InProgress"] = "E17 B3/B12: dar de baja con una publicación abierta (501 en K1)",
-        ["DELETE /api/organization/forms/{id} 400 Validation.Failed"] = "E17 B5/B12: borrar sin version (501 en K1)",
-        ["DELETE /api/organization/forms/{id} 404 Forms.Definition.NotFound"] = "E17 B5/B12: borrar uno inexistente (501 en K1)",
-        ["DELETE /api/organization/forms/{id} 409 Forms.Publication.InProgress"] = "E17 B5/B12: borrar con una publicación abierta (501 en K1)",
-        ["DELETE /api/organization/forms/{id} 409 General.ConcurrencyConflict"] = "E17 B5/B12: borrar con otra version (501 en K1)",
-        ["GET /api/organization/forms/{id}/copy-proposal 200"] = "E17 B6/B12: propuesta de copia (501 en K1)",
-        ["GET /api/organization/forms/{id}/copy-proposal 404 Forms.Definition.NotFound"] = "E17 B6/B12: propuesta de copia de uno inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/copies 201"] = "E17 B6/B12: copiar (501 en K1)",
-        ["POST /api/organization/forms/{id}/copies 400 Validation.Failed"] = "E17 B6/B12: validación al copiar (501 en K1)",
-        ["POST /api/organization/forms/{id}/copies 400 Forms.Definition.PrefixInvalid"] = "E17 B6/B12: prefijo inválido al copiar (501 en K1)",
-        ["POST /api/organization/forms/{id}/copies 404 Forms.Definition.NotFound"] = "E17 B6/B12: copiar uno inexistente (501 en K1)",
-        ["POST /api/organization/forms/{id}/copies 409 Forms.Definition.PrefixTaken"] = "E17 B6/B12: prefijo ocupado al copiar (501 en K1)",
     };
 
     [Fact]

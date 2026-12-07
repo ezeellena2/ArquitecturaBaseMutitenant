@@ -3737,7 +3737,7 @@
         "issues": [],
         "changes": [],
         "warnings": [],
-        "nextRecordNumber": ""
+        "nextRecordNumber": "VIS-000001"
       }
     },
     {
@@ -6508,6 +6508,559 @@
         "detail": "Llegó a 20 datos, el máximo de una organización.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.PersonData.TooMany"
+      }
+    },
+    {
+      "name": "Dar de baja un formulario",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/deactivation",
+      "status": 200,
+      "body": {
+        "deactivatedAtUtc": "2026-11-27T12:00:00Z"
+      }
+    },
+    {
+      "name": "Dar de baja uno ya dado de baja",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/deactivation",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario ya está dado de baja.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.AlreadyDeactivated"
+      }
+    },
+    {
+      "name": "Dar de baja un formulario que no está",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/deactivation",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Dar de baja un borrador que nunca se publicó",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/deactivation",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Este formulario no tiene una versión publicada.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotPublished"
+      }
+    },
+    {
+      "name": "Dar de baja uno con una publicación en curso",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/deactivation",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya hay una publicación en curso.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.InProgress",
+        "publicationId": "00000000-0000-4000-8000-000000000049"
+      }
+    },
+    {
+      "name": "Lo que muestran los diálogos de uno con envíos abiertos",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/lifecycle",
+      "status": 200,
+      "body": {
+        "openSends": 2,
+        "lastExpiresAtUtc": "2026-11-27T12:00:00Z",
+        "recordCount": 2,
+        "retirement": null
+      }
+    },
+    {
+      "name": "Lo que muestran los diálogos de uno dado de baja con el retiro Pending",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/lifecycle",
+      "status": 200,
+      "body": {
+        "openSends": 1,
+        "lastExpiresAtUtc": "2026-11-27T12:00:00Z",
+        "recordCount": 0,
+        "retirement": {
+          "state": "Pending",
+          "deprecatedAtUtc": null
+        }
+      }
+    },
+    {
+      "name": "Lo que muestran los diálogos de uno dado de baja con el retiro Uncertain",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/lifecycle",
+      "status": 200,
+      "body": {
+        "openSends": 0,
+        "lastExpiresAtUtc": null,
+        "recordCount": 0,
+        "retirement": {
+          "state": "Uncertain",
+          "deprecatedAtUtc": null
+        }
+      }
+    },
+    {
+      "name": "Lo que muestran los diálogos de uno dado de baja con el retiro Deprecated",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/lifecycle",
+      "status": 200,
+      "body": {
+        "openSends": 0,
+        "lastExpiresAtUtc": null,
+        "recordCount": 0,
+        "retirement": {
+          "state": "Deprecated",
+          "deprecatedAtUtc": "2026-11-27T12:00:00Z"
+        }
+      }
+    },
+    {
+      "name": "Lo que muestran los diálogos de uno dado de baja con el retiro NeedsAttention",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/lifecycle",
+      "status": 200,
+      "body": {
+        "openSends": 0,
+        "lastExpiresAtUtc": null,
+        "recordCount": 0,
+        "retirement": {
+          "state": "NeedsAttention",
+          "deprecatedAtUtc": null
+        }
+      }
+    },
+    {
+      "name": "Lo que muestran los diálogos de un formulario que no está",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/lifecycle",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Formularios dados de baja con su retiro",
+      "method": "GET",
+      "path": "/api/organization/forms",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000050",
+            "name": "Control de heladeras",
+            "prefix": "HEL",
+            "audience": "Both",
+            "status": "Published",
+            "questionCount": 1,
+            "updatedAtUtc": "2026-11-27T12:00:00Z",
+            "activeVersionNumber": 1,
+            "publishedAtUtc": "2026-11-27T12:00:00Z",
+            "publication": {
+              "state": "Published",
+              "versionNumber": 1
+            },
+            "recordCount": 0,
+            "lastRecord": null,
+            "deactivatedAtUtc": "2026-11-27T12:00:00Z",
+            "hasRecords": false,
+            "openSends": 0,
+            "retirement": {
+              "state": "Uncertain",
+              "deprecatedAtUtc": null
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000051",
+            "name": "Encuesta de verano",
+            "prefix": "VER",
+            "audience": "Both",
+            "status": "Published",
+            "questionCount": 1,
+            "updatedAtUtc": "2026-11-27T12:00:00Z",
+            "activeVersionNumber": 1,
+            "publishedAtUtc": "2026-11-27T12:00:00Z",
+            "publication": {
+              "state": "Published",
+              "versionNumber": 1
+            },
+            "recordCount": 0,
+            "lastRecord": null,
+            "deactivatedAtUtc": "2026-11-27T12:00:00Z",
+            "hasRecords": false,
+            "openSends": 1,
+            "retirement": {
+              "state": "Pending",
+              "deprecatedAtUtc": null
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000052",
+            "name": "Pedido de muestras",
+            "prefix": "MUE",
+            "audience": "Both",
+            "status": "Published",
+            "questionCount": 1,
+            "updatedAtUtc": "2026-11-27T12:00:00Z",
+            "activeVersionNumber": 1,
+            "publishedAtUtc": "2026-11-27T12:00:00Z",
+            "publication": {
+              "state": "Published",
+              "versionNumber": 1
+            },
+            "recordCount": 0,
+            "lastRecord": null,
+            "deactivatedAtUtc": "2026-11-27T12:00:00Z",
+            "hasRecords": false,
+            "openSends": 0,
+            "retirement": {
+              "state": "NeedsAttention",
+              "deprecatedAtUtc": null
+            }
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000053",
+            "name": "Relevamiento 2025",
+            "prefix": "REL",
+            "audience": "Both",
+            "status": "Published",
+            "questionCount": 1,
+            "updatedAtUtc": "2026-11-27T12:00:00Z",
+            "activeVersionNumber": 1,
+            "publishedAtUtc": "2026-11-27T12:00:00Z",
+            "publication": {
+              "state": "Published",
+              "versionNumber": 1
+            },
+            "recordCount": 0,
+            "lastRecord": null,
+            "deactivatedAtUtc": "2026-11-27T12:00:00Z",
+            "hasRecords": false,
+            "openSends": 0,
+            "retirement": {
+              "state": "Deprecated",
+              "deprecatedAtUtc": "2026-11-27T12:00:00Z"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "totalCount": 4,
+        "totalPages": 1,
+        "hasPrevious": false,
+        "hasNext": false
+      }
+    },
+    {
+      "name": "Un formulario dado de baja ya retirado de WhatsApp",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}",
+      "status": 200,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000053",
+        "name": "Relevamiento 2025",
+        "prefix": "REL",
+        "prefixLocked": true,
+        "audience": "Both",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000054",
+            "type": "ShortText",
+            "label": "Nombre",
+            "help": null,
+            "required": false,
+            "maxLength": 80,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          }
+        ],
+        "titles": [],
+        "activeVersion": {
+          "id": "00000000-0000-4000-8000-000000000055",
+          "number": 1,
+          "publishedAtUtc": "2026-11-27T12:00:00Z"
+        },
+        "publication": {
+          "id": "00000000-0000-4000-8000-000000000056",
+          "state": "Published",
+          "versionNumber": 1,
+          "flowName": null,
+          "errorCode": null,
+          "issues": null,
+          "requestedBy": "Laura Ríos"
+        },
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": true,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": null,
+        "version": 20,
+        "deactivated": {
+          "byName": "Laura Ríos",
+          "atUtc": "2026-11-27T12:00:00Z"
+        },
+        "hasRecords": false,
+        "retirement": {
+          "state": "Deprecated",
+          "deprecatedAtUtc": "2026-11-27T12:00:00Z"
+        }
+      }
+    },
+    {
+      "name": "Borrar sin la version",
+      "method": "DELETE",
+      "path": "/api/organization/forms/{id}",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "version": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Borrar un formulario que no está",
+      "method": "DELETE",
+      "path": "/api/organization/forms/{id}",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Borrar con otra version",
+      "method": "DELETE",
+      "path": "/api/organization/forms/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Borrar uno con una publicación en curso",
+      "method": "DELETE",
+      "path": "/api/organization/forms/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Ya hay una publicación en curso.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Publication.InProgress",
+        "publicationId": "00000000-0000-4000-8000-000000000049"
+      }
+    },
+    {
+      "name": "Borrar uno con respuestas",
+      "method": "DELETE",
+      "path": "/api/organization/forms/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Tiene respuestas y no se puede borrar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.HasRecords"
+      }
+    },
+    {
+      "name": "Borrar uno con envíos abiertos",
+      "method": "DELETE",
+      "path": "/api/organization/forms/{id}",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Tiene envíos abiertos y no se puede borrar.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.HasOpenSends"
+      }
+    },
+    {
+      "name": "La propuesta para copiar un formulario",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/copy-proposal",
+      "status": 200,
+      "body": {
+        "name": "Recorrido de góndola (copia)",
+        "prefix": "GON2"
+      }
+    },
+    {
+      "name": "La propuesta para copiar un formulario que no está",
+      "method": "GET",
+      "path": "/api/organization/forms/{id}/copy-proposal",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Copiar un formulario",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/copies",
+      "status": 201,
+      "body": {
+        "id": "00000000-0000-4000-8000-000000000057",
+        "name": "Recorrido de góndola (copia)",
+        "prefix": "GON2",
+        "prefixLocked": false,
+        "audience": "Both",
+        "submitLabel": "Enviar",
+        "questions": [
+          {
+            "fieldId": "00000000-0000-4000-8000-000000000058",
+            "type": "ShortText",
+            "label": "Nombre",
+            "help": null,
+            "required": false,
+            "maxLength": 80,
+            "decimals": null,
+            "minSelections": null,
+            "maxSelections": null,
+            "catalogId": null,
+            "presentation": null,
+            "options": [],
+            "recipientFilters": null
+          }
+        ],
+        "titles": [],
+        "activeVersion": null,
+        "publication": null,
+        "canManage": true,
+        "canPublish": true,
+        "hasConnectedNumber": true,
+        "modifiedAtUtc": "2026-11-27T12:00:00Z",
+        "modifiedBy": "Laura Ríos",
+        "version": 21,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null
+      }
+    },
+    {
+      "name": "Copiar sin nombre",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/copies",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "Revisá los campos marcados.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Validation.Failed",
+        "errors": {
+          "name": [
+            "Este campo es obligatorio."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copiar con un prefijo que no sirve",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/copies",
+      "status": 400,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+        "title": "Datos inválidos",
+        "status": 400,
+        "detail": "De 1 a 12 mayúsculas o números, primero una letra.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixInvalid",
+        "errors": {
+          "prefix": [
+            "De 1 a 12 mayúsculas o números, primero una letra."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copiar con un prefijo ocupado",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/copies",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otro formulario ya usa ese prefijo.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.PrefixTaken",
+        "errors": {
+          "prefix": [
+            "Otro formulario ya usa ese prefijo."
+          ]
+        }
+      }
+    },
+    {
+      "name": "Copiar un formulario que no está",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/copies",
+      "status": 404,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+        "title": "No encontrado",
+        "status": 404,
+        "detail": "No encontramos el formulario.",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
+        "code": "Forms.Definition.NotFound"
       }
     }
   ]
