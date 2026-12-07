@@ -145,6 +145,7 @@ Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyColle
 | `Forms.Definition.NotPublished` | Conflict | dar de baja uno sin versión activa |
 | `Forms.Definition.HasRecords` | Conflict | borrar uno con respuestas |
 | `Forms.Definition.HasOpenSends` | Conflict | borrar con envíos abiertos o respuestas en proceso |
+| `Forms.Definition.Ambiguous` | Validation | el asistente nombra un formulario que se parece a más de uno, en `forms.deactivate@1` o `forms.remove@1`: vuelve al modelo, nunca como respuesta HTTP (como `Forms.Catalog.Ambiguous`) |
 
 `Forms.Publication.InProgress` vale también para dar de baja y borrar. En copiar valen los de la E14: `Forms.Definition.PrefixTaken` y `PrefixInvalid`. Borrar con otra versión da `General.ConcurrencyConflict`, y un formulario borrado responde `Forms.Definition.NotFound`.
 

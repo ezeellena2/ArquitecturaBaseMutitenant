@@ -195,6 +195,7 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - **Puerto:** `StructuredRetirementState.State` es `StructuredDeprecationState?`: `null` mientras la versión no se marcó retirada (la activa con envíos abiertos, que B5 también pide). Una versión sin Flow no aparece. `FormStructuredSource.FilterRetiredAsync` y `WhatsAppStructuredFormChannel.GetRetirementAsync` devuelven vacío hasta B7 y B12.
 - **Lo que llenan los carriles:** `hasRecords`, `deactivatedAtUtc`, `deactivated` y `filter-counts.deactivated` salen en `false`, `null` y `0` hasta B3, `nextRecordNumber` en `""` hasta B4, y `openSends` y `retirement` en `null` hasta B12; los ejemplos de `examples/forms.json` llevan esos valores hasta que B12 los vuelva a grabar.
 
+**B13 (2026-12-07):** `Forms.Definition.Ambiguous` (Validation), cuando el asistente nombra un formulario que se parece a más de uno; vuelve al modelo, como `Forms.Catalog.Ambiguous`, y suma su fila a los errores de la spec.
 
 ## Para decidir
 
