@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// <summary>
 /// E17 · B12: los ejemplos del ciclo de vida, al final de la corrida para no cambiar los ids de los de antes. Lo que muestran los
 /// diálogos de uno disponible con envíos abiertos y de uno dado de baja en cada estado del retiro, la lista y el detalle de los dados de
-/// baja con su retiro, dar de baja, borrar y copiar, cada uno con sus errores.
+/// baja con su retiro, dar de baja, borrar, copiar y reactivar, cada uno con sus errores.
 /// </summary>
 public sealed partial class FormsContractExamplesTests
 {
@@ -131,6 +131,20 @@ public sealed partial class FormsContractExamplesTests
             new { name = "Recorrido de góndola 3", prefix = "GON" }, idempotent: true);
         await PostAsync("Copiar un formulario que no está", CopiesPath, $"{FormsRoot}/{missing}/copies",
             new { name = "Recorrido de góndola 3", prefix = "GON3" }, idempotent: true);
+
+        // Reactivar (revisión de la E17): el chequeo de uno dado de baja dice reactivates; publicarlo sin reactivate es un conflicto, y
+        // con reactivate se acepta.
+        const string ChecksPath = FormWithId + "/publication-checks";
+        const string PublicationsPath = FormWithId + "/publications";
+        var deactivated = retired[StructuredDeprecationState.Deprecated];
+        var reactivationHash = (await PostEmptyAsync(null, ChecksPath, $"{FormsRoot}/{deactivated}/publication-checks"))
+            .GetProperty("contentHash").GetString()!;
+        _recorder.Replace(reactivationHash, "5e0f3c1a9b7d2e4f6a8c0b1d3e5f7a9c1b3d5f7e9a0c2e4f6b8d0a1c3e5f7b9d");
+        await PostEmptyAsync("Comprobar qué se publica de uno dado de baja", ChecksPath, $"{FormsRoot}/{deactivated}/publication-checks");
+        await PostAsync("Publicar uno dado de baja sin saber que reactiva", PublicationsPath, $"{FormsRoot}/{deactivated}/publications",
+            new { contentHash = reactivationHash }, idempotent: true);
+        await PostAsync("Reactivar un formulario dado de baja", PublicationsPath, $"{FormsRoot}/{deactivated}/publications",
+            new { contentHash = reactivationHash, reactivate = true }, idempotent: true);
     }
 
     private async Task<JsonElement> FormDetailAsync(Guid formId)

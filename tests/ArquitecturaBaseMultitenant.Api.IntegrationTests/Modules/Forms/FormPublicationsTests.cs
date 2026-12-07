@@ -951,7 +951,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         // Si no sale, sigue dado de baja.
         channel.NextPublish = _ => new(StructuredPublicationState.Failed, false, "Relevamiento · v2 · 0a0b0c0d",
             "WhatsApp.Flow.AccountUnavailable", []);
-        var failedId = await PublishAsync(http, formId, hash);
+        var failedId = await ReactivateAsync(http, formId, hash);
         await RunWorkerIterationAsync(host.Services);
         Assert.Equal("Failed", await PublicationStateAsync(http, formId, failedId));
         await AssertDeactivatedAsync(http, tenantId, formId);
@@ -959,7 +959,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         // Sin confirmar, sigue dado de baja, y «Descartar esta publicación» (225) lo deja así.
         channel.NextPublish = _ => new(StructuredPublicationState.Uncertain, false, "Relevamiento · v3 · 1a1b1c1d",
             "WhatsApp.Flow.Uncertain", []);
-        var unconfirmedId = await PublishAsync(http, formId, hash);
+        var unconfirmedId = await ReactivateAsync(http, formId, hash);
         await RunWorkerIterationAsync(host.Services);
         Assert.Equal("Unconfirmed", await PublicationStateAsync(http, formId, unconfirmedId));
         await AssertDeactivatedAsync(http, tenantId, formId);
@@ -972,7 +972,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
 
         // Con la versión confirmada se reactiva: la misma UoW que la activa limpia la baja y la audita, y la numeración sigue.
         channel.NextPublish = _ => new(StructuredPublicationState.Published, false, "Relevamiento · v4 · 2a2b2c2d", null, []);
-        var publishedId = await PublishAsync(http, formId, hash);
+        var publishedId = await ReactivateAsync(http, formId, hash);
         await RunWorkerIterationAsync(host.Services);
         Assert.Equal("Published", await PublicationStateAsync(http, formId, publishedId));
         await AssertReactivatedAsync(http, tenantId, formId, ownerId, activeVersionNumber: 4, lastRecordNumber: 12);
@@ -1000,7 +1000,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             "WhatsApp.Flow.Uncertain", []);
 
         // «No salió» la deja dada de baja.
-        var notPublishedId = await PublishAsync(http, formId, hash);
+        var notPublishedId = await ReactivateAsync(http, formId, hash);
         await RunWorkerIterationAsync(host.Services);
         Assert.Equal("NeedsReview", await PublicationStateAsync(http, formId, notPublishedId));
         await AssertDeactivatedAsync(http, tenantId, formId);
@@ -1013,7 +1013,7 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         await AssertDeactivatedAsync(http, tenantId, formId);
 
         // «Salió» también la confirma: activa la versión, limpia la baja y registra la reactivación.
-        var publishedId = await PublishAsync(http, formId, hash);
+        var publishedId = await ReactivateAsync(http, formId, hash);
         await RunWorkerIterationAsync(host.Services);
         Assert.Equal("NeedsReview", await PublicationStateAsync(http, formId, publishedId));
         await AssertDeactivatedAsync(http, tenantId, formId);
@@ -1027,17 +1027,90 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         Assert.Equal("VIS-000004", (await CheckAsync(http, formId)).GetProperty("nextRecordNumber").GetString());
     }
 
+    /// <summary>
+    /// Revisión de la E17 (decisión del usuario del 2026-12-07): Beto tiene abierto el diálogo de un formulario activo y Ana lo da de
+    /// baja. Publicar sin saber que reactiva es un conflicto y no deshace la baja; el chequeo dice que reactiva, y con eso se reactiva.
+    /// Al revés también: pedir reactivar uno que alguien ya reactivó es un conflicto.
+    /// </summary>
+    [Fact]
+    public async Task Publishing_without_knowing_it_reactivates_is_a_conflict_and_keeps_the_deactivation()
+    {
+        var channel = new FakeFormChannel();
+        var clock = await StartClockAsync(10);
+        using var host = CreateHost(channel, clock);
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Baja con el editor abierto");
+        using var beto = client;
+        var (formId, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Visita a cliente", "VIS", 2,
+            clock.GetUtcNow().UtcDateTime.AddDays(-1));
+
+        // Beto abre el diálogo con el formulario activo: publicar no reactiva.
+        var opened = await CheckAsync(beto, formId);
+        Assert.False(opened.GetProperty("reactivates").GetBoolean());
+        var hash = opened.GetProperty("contentHash").GetString()!;
+
+        // Ana lo da de baja desde la lista; el editor de Beto no se entera.
+        using (var ana = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.Publish))
+        {
+            await DeactivateAsync(ana, formId);
+        }
+
+        // Sin el campo o con false, y también con una clave que después se repite: 409 común, sigue de baja y no se crea nada.
+        var key = Guid.NewGuid().ToString("D");
+        foreach (var (reactivate, idempotencyKey) in new (bool?, string?)[] { (null, null), (false, key) })
+        {
+            using var conflict = await PostPublicationAsync(beto, formId, hash, idempotencyKey, reactivate);
+            Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+            Assert.Equal("General.ConcurrencyConflict", (await ReadJsonAsync(conflict)).GetProperty("code").GetString());
+        }
+
+        Assert.Equal((1, 1), await VersionsAndPublicationsAsync(tenantId, formId));
+        await AssertDeactivatedAsync(beto, tenantId, formId);
+
+        // La pantalla recarga y el chequeo dice que reactiva; con eso se reactiva, también con la misma clave, que el 409 no guardó.
+        var reloaded = await CheckAsync(beto, formId);
+        Assert.True(reloaded.GetProperty("reactivates").GetBoolean());
+        Assert.True(reloaded.GetProperty("canPublish").GetBoolean());
+        channel.NextPublish = _ => new(StructuredPublicationState.Published, false, "Visita a cliente · v2 · 4a4b4c4d", null, []);
+        using (var accepted = await PostPublicationAsync(beto, formId, hash, key, reactivate: true))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        }
+
+        await RunWorkerIterationAsync(host.Services);
+        await AssertReactivatedAsync(beto, tenantId, formId, ownerId, activeVersionNumber: 2, lastRecordNumber: 2);
+
+        // Ya activo: el chequeo dice que no reactiva, y pedir reactivarlo es un conflicto, antes que NothingToPublish.
+        Assert.False((await CheckAsync(beto, formId)).GetProperty("reactivates").GetBoolean());
+        using (var stale = await PostPublicationAsync(beto, formId, hash, reactivate: true))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+            Assert.Equal("General.ConcurrencyConflict", (await ReadJsonAsync(stale)).GetProperty("code").GetString());
+        }
+
+        Assert.Equal((2, 2), await VersionsAndPublicationsAsync(tenantId, formId));
+    }
+
     private static async Task DeactivateAsync(HttpClient client, Guid formId)
     {
         using var response = await client.PostAsync($"{Root}/{formId}/deactivation", content: null, Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    private static async Task<Guid> PublishAsync(HttpClient client, Guid formId, string contentHash)
+    /// <summary>Publicar un formulario dado de baja sabiendo que lo reactiva (<c>reactivate: true</c>), como lo manda «Reactivar».</summary>
+    private static async Task<Guid> ReactivateAsync(HttpClient client, Guid formId, string contentHash)
     {
-        using var accepted = await PostPublicationAsync(client, formId, contentHash);
+        using var accepted = await PostPublicationAsync(client, formId, contentHash, reactivate: true);
         Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
         return (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+    }
+
+    private async Task<(int Versions, int Publications)> VersionsAndPublicationsAsync(Guid tenantId, Guid formId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return (await db.Set<FormVersion>().CountAsync(row => row.DefinitionId == formId, Ct),
+            await db.Set<FormPublication>().CountAsync(row => row.DefinitionId == formId, Ct));
     }
 
     private static async Task<string?> PublicationStateAsync(HttpClient client, Guid formId, Guid publicationId) =>
@@ -1234,12 +1307,15 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         return await ReadJsonAsync(response);
     }
 
+    /// <summary>Sin <paramref name="reactivate"/>, el cuerpo no lleva el campo, como un cliente de antes de la revisión de la E17.</summary>
     private static async Task<HttpResponseMessage> PostPublicationAsync(HttpClient client, Guid formId, string contentHash,
-        string? idempotencyKey = null)
+        string? idempotencyKey = null, bool? reactivate = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"{Root}/{formId}/publications")
         {
-            Content = JsonContent.Create(new { contentHash }),
+            Content = reactivate is { } value
+                ? JsonContent.Create(new { contentHash, reactivate = value })
+                : JsonContent.Create(new { contentHash }),
         };
         request.Headers.Add("Idempotency-Key", idempotencyKey ?? Guid.NewGuid().ToString("D"));
         return await client.SendAsync(request, Ct);

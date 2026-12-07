@@ -211,6 +211,8 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 **Revisión:** sin cambios HTTP; una respuesta capturada mientras se borra el formulario vuelve con `Forms.Definition.NotFound`. Internos: `IWhatsAppChannelReader.ListAccountNumbersAsync(wabaId)`, `WhatsAppFlowDeprecationCheck.Draft`, `WhatsAppFlowDeprecationWork.ConfirmedPublished`, `StructuredRetirementRules.Combine`, `StoredInstant.Truncate` y `WhatsAppFlowBinding.MayBePublishedInMeta`; `MaxDeprecationAttempts` pasa a propiedad estática. `Forms.Definition.Ambiguous` está en «Acciones del asistente» de la spec 17.
 
+**Revisión (decisión del usuario del 2026-12-07):** `publication-checks` suma `reactivates` y `publications` suma `reactivate`; si no coincide con la baja, 409 `General.ConcurrencyConflict`.
+
 ## Para decidir
 
 Nada.

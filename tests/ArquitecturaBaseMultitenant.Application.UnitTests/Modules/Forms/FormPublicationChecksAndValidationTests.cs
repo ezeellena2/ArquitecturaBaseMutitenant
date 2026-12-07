@@ -368,9 +368,9 @@ public sealed class FormPublicationChecksAndValidationTests
     public async Task Validators_and_options_reject_invalid_inputs()
     {
         var createValidator = new CreateFormPublicationRequestValidator();
-        Assert.False((await createValidator.ValidateAsync(new CreateFormPublicationRequest(Guid.NewGuid(), ""), Ct)).IsValid);
-        Assert.False((await createValidator.ValidateAsync(new CreateFormPublicationRequest(Guid.NewGuid(), new string('a', 65)), Ct)).IsValid);
-        Assert.True((await createValidator.ValidateAsync(new CreateFormPublicationRequest(Guid.NewGuid(), new string('a', 64)), Ct)).IsValid);
+        Assert.False((await createValidator.ValidateAsync(new CreateFormPublicationRequest(Guid.NewGuid(), "", null), Ct)).IsValid);
+        Assert.False((await createValidator.ValidateAsync(new CreateFormPublicationRequest(Guid.NewGuid(), new string('a', 65), null), Ct)).IsValid);
+        Assert.True((await createValidator.ValidateAsync(new CreateFormPublicationRequest(Guid.NewGuid(), new string('a', 64), null), Ct)).IsValid);
 
         var resolveValidator = new ResolveFormPublicationRequestValidator();
         Assert.False((await resolveValidator.ValidateAsync(new ResolveFormPublicationRequest(Guid.NewGuid(), Guid.NewGuid(), null), Ct)).IsValid);

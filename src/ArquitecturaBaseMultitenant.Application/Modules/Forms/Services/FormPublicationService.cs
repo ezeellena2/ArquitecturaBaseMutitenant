@@ -76,7 +76,9 @@ internal sealed partial class FormPublicationService(
                 draftCheck.Changes,
                 draftCheck.Warnings,
                 // La numeración sigue también al reactivar: la próxima respuesta es la siguiente a la última emitida (E17).
-                FormRecord.FormatDisplayNumber(context.Prefix, context.LastRecordNumber + 1));
+                FormRecord.FormatDisplayNumber(context.Prefix, context.LastRecordNumber + 1),
+                // Publicar uno dado de baja lo reactiva: el diálogo lo dice y lo devuelve en reactivate (revisión de la E17).
+                context.IsDeactivated);
         });
 
     public Task<Result<FormPublicationAcceptedResponse>> CreateAsync(CreateFormPublicationRequest request, CancellationToken cancellationToken)
@@ -238,6 +240,12 @@ internal sealed partial class FormPublicationService(
     {
         var state = await repository.LockStateAsync(request.FormId, ct);
         if (state is null) return FormDefinitionErrors.NotFound;
+
+        // Publicar uno dado de baja lo reactiva, y solo vale si quien publica lo sabe (revisión de la E17): una baja o una reactivación
+        // de otro desde el chequeo, que no cambia el xmin del borrador (T7), es un conflicto. Va primero, bajo la fila de estado: las
+        // demás reglas se calcularían sobre un estado que la pantalla no vio, y al recargar el chequeo nuevo las vuelve a decir.
+        if ((request.Reactivate == true) != state.IsDeactivated)
+            throw new ConcurrencyConflictException("The form was deactivated or reactivated since its publication was checked.");
 
         var definition = await repository.GetDefinitionSnapshotAsync(request.FormId, ct);
         if (definition is null) return FormDefinitionErrors.NotFound;

@@ -152,7 +152,7 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     public async Task<IActionResult> CreatePublication([FromRoute] Guid id, [FromBody] CreateFormPublicationHttpRequest request,
         CancellationToken cancellationToken)
     {
-        var created = await publications.CreateAsync(new CreateFormPublicationRequest(id, request.ContentHash), cancellationToken);
+        var created = await publications.CreateAsync(new CreateFormPublicationRequest(id, request.ContentHash, request.Reactivate), cancellationToken);
         return created.IsSuccess
             ? AcceptedAtAction(nameof(GetPublication), new { id, publicationId = created.Value.PublicationId }, created.Value)
             : created.ToActionResult(this);

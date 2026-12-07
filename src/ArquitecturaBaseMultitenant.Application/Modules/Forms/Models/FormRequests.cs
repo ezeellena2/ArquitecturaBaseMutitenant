@@ -81,8 +81,12 @@ public sealed record FormSectionTitleInput(Guid? TitleId, string? Text, int? Sta
     public override string ToString() => nameof(FormSectionTitleInput);
 }
 
-/// <summary>Iniciar una publicación con el <see cref="ContentHash"/> comprobado en el diálogo (E14, T8).</summary>
-public sealed record CreateFormPublicationRequest(Guid FormId, string? ContentHash);
+/// <summary>
+/// Iniciar una publicación con el <see cref="ContentHash"/> comprobado en el diálogo (E14, T8). <see cref="Reactivate"/> es <c>true</c>
+/// si quien publica sabe que reactiva uno dado de baja (el chequeo dijo <c>reactivates</c>); ausente vale <c>false</c>, y si no coincide
+/// con la baja, <c>General.ConcurrencyConflict</c> (revisión de la E17).
+/// </summary>
+public sealed record CreateFormPublicationRequest(Guid FormId, string? ContentHash, bool? Reactivate);
 
 /// <summary>Resolver manualmente una publicación en <c>NeedsReview</c> («Salió» o «No salió», E14, decisión 175).</summary>
 public sealed record ResolveFormPublicationRequest(Guid FormId, Guid PublicationId, FormPublicationResolutionOutcome? Outcome);

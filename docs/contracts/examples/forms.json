@@ -3737,7 +3737,8 @@
         "issues": [],
         "changes": [],
         "warnings": [],
-        "nextRecordNumber": "VIS-000001"
+        "nextRecordNumber": "VIS-000001",
+        "reactivates": false
       }
     },
     {
@@ -7061,6 +7062,48 @@
         "detail": "No encontramos el formulario.",
         "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         "code": "Forms.Definition.NotFound"
+      }
+    },
+    {
+      "name": "Comprobar qué se publica de uno dado de baja",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publication-checks",
+      "status": 200,
+      "body": {
+        "contentHash": "5e0f3c1a9b7d2e4f6a8c0b1d3e5f7a9c1b3d5f7e9a0c2e4f6b8d0a1c3e5f7b9d",
+        "canPublish": true,
+        "nextVersionNumber": 2,
+        "hasConnectedNumber": true,
+        "hasAccountWithoutFlow": false,
+        "issues": [],
+        "changes": [],
+        "warnings": [],
+        "nextRecordNumber": "REL-000001",
+        "reactivates": true
+      }
+    },
+    {
+      "name": "Publicar uno dado de baja sin saber que reactiva",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 409,
+      "body": {
+        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+        "title": "Conflicto",
+        "status": 409,
+        "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+        "code": "General.ConcurrencyConflict",
+        "traceId": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+      }
+    },
+    {
+      "name": "Reactivar un formulario dado de baja",
+      "method": "POST",
+      "path": "/api/organization/forms/{id}/publications",
+      "status": 202,
+      "body": {
+        "publicationId": "00000000-0000-4000-8000-000000000059",
+        "state": "Accepted"
       }
     }
   ]

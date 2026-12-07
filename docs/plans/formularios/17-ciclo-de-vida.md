@@ -35,7 +35,7 @@ Antes de empezar, en este orden:
 - **un solo filtro de disponibilidad** deja de ofrecer los dados de baja y los borrados. Hoy lo usa el envío desde el chat, y toda etapa que ofrezca formularios usa el mismo;
 - no borra nada, y se puede seguir editando el borrador.
 
-**Reactivar** es la publicación de siempre con el borrador actual: versión nueva y Flows nuevos. Usa las rutas de publicar, y `NothingToPublish` no aplica, porque los Flows viejos no se pueden recuperar. Sigue dado de baja hasta que se confirma la versión nueva, y si falla, sigue dado de baja; mientras tanto, la etiqueta dice el estado de la publicación, como en la E14 (175). La numeración continúa. Pide `forms.publish`.
+**Reactivar** es la publicación de siempre con el borrador actual: versión nueva y Flows nuevos. Usa las rutas de publicar, y `NothingToPublish` no aplica, porque los Flows viejos no se pueden recuperar. Sigue dado de baja hasta que se confirma la versión nueva, y si falla, sigue dado de baja; mientras tanto, la etiqueta dice el estado de la publicación, como en la E14 (175). La numeración continúa. Pide `forms.publish`. Publicar desde un editor abierto antes de la baja no la deshace sin querer: el chequeo dice que reactiva y el servidor responde 409 si quien publica no lo sabe (decisión del usuario del 2026-12-07).
 
 **Borrar:**
 - dice «Borrar» en el ⋮, «¿Borrar «…»?» en el diálogo y «Borramos «…».» en el aviso. Nunca «Eliminar»;
@@ -123,7 +123,7 @@ Son rutas de `/api/organization/forms`, con `[Access(Access.Business)]` y `[Feat
 | `GET /` y `GET /filter-counts` | `status` suma `deactivated`, y `all` son los activos; `filter-counts` suma `deactivated`, para el resumen («4 activos · 1 dado de baja»). `sort=status` pone los dados de baja al final (264). Cada fila suma `deactivatedAtUtc?` y `hasRecords` (`LastRecordNumber > 0`); una publicada o dada de baja, `openSends`, para el motivo de «Borrar», y una dada de baja, `retirement?` |
 | `GET /overview` | suma `status` (`active`, `deactivated`), y cada fila, `deactivatedAtUtc?` |
 | `GET /{id}` | suma `deactivated?{byName, atUtc}`, `hasRecords` y `retirement?` |
-| `POST /{id}/publication-checks` y `POST /{id}/publications` | sobre un dado de baja, `NothingToPublish` no aplica. Publicar sobre un dado de baja es reactivar. `publication-checks` suma `nextRecordNumber`, la próxima respuesta |
+| `POST /{id}/publication-checks` y `POST /{id}/publications` | sobre un dado de baja, `NothingToPublish` no aplica. Publicar sobre un dado de baja es reactivar. `publication-checks` suma `nextRecordNumber`, la próxima respuesta, y `reactivates`; `publications` suma `reactivate` (409 `General.ConcurrencyConflict` si no coincide) |
 | `GET /{id}/publications/{publicationId}` | sin cambios: reactivar se sigue igual |
 
 **Puertos** (en `Application/Interfaces/Integrations/StructuredData/`):
