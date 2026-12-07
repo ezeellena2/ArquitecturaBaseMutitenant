@@ -1,7 +1,6 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -16,8 +15,10 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 /// que ningún otro archivo de <c>src/</c> salvo el arranque de <c>Program.cs</c> lea <c>appdb</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class ConnectionBudgetTests(ApiFactory factory)
+public sealed partial class ConnectionBudgetTests(ApiFactory factory)
 {
+    static partial void VerifyFormsPool(IServiceProvider scopedProvider);
+
     [Fact]
     public async Task Effective_connection_pools_follow_adr_0076_budget_across_all_usages()
     {
@@ -52,8 +53,7 @@ public sealed class ConnectionBudgetTests(ApiFactory factory)
         var idempotency = factory.Services.GetRequiredService<IIdempotencyStore>();
         Assert.Equal(5, new NpgsqlConnectionStringBuilder(ExtractConnectionString(idempotency)).MaxPoolSize);
 
-        var formWorkLease = scope.ServiceProvider.GetRequiredService<IFormWorkLease>();
-        Assert.Equal(5, new NpgsqlConnectionStringBuilder(ExtractConnectionString(formWorkLease)).MaxPoolSize);
+        VerifyFormsPool(scope.ServiceProvider);
     }
 
     [Fact]

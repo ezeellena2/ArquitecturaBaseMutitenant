@@ -1,0 +1,354 @@
+using System.Diagnostics;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
+using Hangfire;
+using Hangfire.Common;
+using Hangfire.PostgreSql;
+using Hangfire.PostgreSql.Factories;
+using Hangfire.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
+
+/// <summary>
+/// ADR 0076 §5 y §8 (B3): comprueba con dos <see cref="BackgroundJobServer"/> reales sobre la misma base PostgreSQL
+/// que cada disparo recurrente corre una sola vez, que una segunda vez concurrente se saltea con <c>Canceled</c> sin
+/// fallar ni bloquear workers, que un id desconocido en una copia vieja no falla, que <see cref="ScheduledJobCatalogSync"/>
+/// sincroniza en UTC y elimina trabajos retirados, y que una excepción de proveedor queda saneada en <c>hangfire</c>.
+/// </summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class ScheduledJobClusterTests(ApiFactory factory)
+{
+    private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(15);
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public void Duplicate_or_malformed_job_ids_fail_at_startup()
+    {
+        var duplicateServices = new ServiceCollection();
+        duplicateServices.AddScheduledJob<OnceProbeJob>();
+        Assert.Throws<InvalidOperationException>(() => duplicateServices.AddScheduledJob<DuplicateIdProbeJob>());
+
+        var malformedServices = new ServiceCollection();
+        Assert.Throws<ArgumentException>(() => malformedServices.AddScheduledJob<MalformedIdProbeJob>());
+    }
+
+    [Fact]
+    public async Task Two_servers_run_each_occurrence_once_and_skip_overlapping_runs()
+    {
+        var state = new ClusterProbeState();
+        await using var nodeA = BuildClusterNode(state, includeObsolete: false);
+        await using var nodeB = BuildClusterNode(state, includeObsolete: false);
+
+        await nodeA.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+
+        using var serverA = StartServer(nodeA.Services, "node-a");
+        using var serverB = StartServer(nodeB.Services, "node-b");
+
+        var manager = (IRecurringJobManagerV2)nodeA.Services.GetRequiredService<IRecurringJobManager>();
+
+        // Caso 1: un disparo corre una sola vez entre los dos servidores.
+        var singleJobId = manager.TriggerJob(OnceProbeJob.Id);
+        var singleState = await WaitForTerminalStateAsync(nodeA.Storage, singleJobId, Ct);
+        Assert.Equal("Succeeded", singleState);
+        Assert.Equal(1, state.OnceExecutions);
+
+        // Caso 2: mientras una corrida está en curso, una segunda vez se saltea con Canceled (Deleted) sin esperar ni fallar.
+        var firstBlockingId = manager.TriggerJob(BlockingProbeJob.Id);
+        await state.BlockingEntered.Task.WaitAsync(WaitTimeout, Ct);
+
+        var secondBlockingId = manager.TriggerJob(BlockingProbeJob.Id);
+        var skippedState = await WaitForTerminalStateAsync(nodeA.Storage, secondBlockingId, Ct);
+        Assert.Equal("Deleted", skippedState);
+        Assert.Equal(1, state.BlockingExecutions);
+        Assert.Equal(1, state.MaxConcurrentBlocking);
+
+        state.ReleaseBlocking.TrySetResult();
+        var firstState = await WaitForTerminalStateAsync(nodeA.Storage, firstBlockingId, Ct);
+        Assert.Equal("Succeeded", firstState);
+        Assert.Equal(1, state.BlockingExecutions);
+    }
+
+    [Fact]
+    public async Task Unknown_job_id_is_skipped_without_failing_and_catalog_sync_removes_undeclared_jobs()
+    {
+        var state = new ClusterProbeState();
+        await using var oldNode = BuildClusterNode(state, includeObsolete: true);
+        await using var newNode = BuildClusterNode(state, includeObsolete: false);
+
+        // La versión anterior sincronizó dos trabajos en UTC, guardando siempre ScheduledJobDispatcher.RunAsync.
+        await oldNode.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        using (var connection = oldNode.Storage.GetConnection())
+        {
+            var recurring = connection.GetRecurringJobs();
+            Assert.Contains(recurring, job => job.Id == OnceProbeJob.Id
+                && job.TimeZoneId == TimeZoneInfo.Utc.Id
+                && job.Job?.Type == typeof(ScheduledJobDispatcher)
+                && job.Job.Method.Name == nameof(ScheduledJobDispatcher.RunAsync));
+            Assert.Contains(recurring, job => job.Id == ObsoleteProbeJob.Id);
+        }
+
+        // Al arrancar la nueva versión sin ObsoleteProbeJob, la sincronización lo borra con RemoveIfExists.
+        await newNode.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+        using (var connection = newNode.Storage.GetConnection())
+        {
+            var ids = connection.GetRecurringJobs().Select(job => job.Id).ToArray();
+            Assert.Contains(OnceProbeJob.Id, ids);
+            Assert.DoesNotContain(ObsoleteProbeJob.Id, ids);
+        }
+
+        // Si durante el despliegue una copia recibe un id que no conoce, lo registra y termina sin fallar.
+        using var server = StartServer(newNode.Services, "node-rolling");
+        var client = newNode.Services.GetRequiredService<IBackgroundJobClient>();
+        var unknownBackgroundId = client.Create(
+            Job.FromExpression<ScheduledJobDispatcher>(d => d.RunAsync("future.new-release-job", CancellationToken.None)),
+            new Hangfire.States.EnqueuedState());
+
+        var terminal = await WaitForTerminalStateAsync(newNode.Storage, unknownBackgroundId, Ct);
+        Assert.Equal("Succeeded", terminal);
+    }
+
+    [Fact]
+    public async Task Failing_job_persists_sanitized_exception_without_original_message_or_automatic_retries()
+    {
+        const string sensitiveEmail = "secreto-cliente@example.test";
+        const string sensitivePhone = "+5491166667777";
+        const string sensitiveToken = "meta-bearer-secret-998877";
+
+        var state = new ClusterProbeState
+        {
+            FailureMessage = $"Provider rejected {sensitiveEmail} phone={sensitivePhone} token={sensitiveToken}",
+        };
+        await using var node = BuildClusterNode(state, includeObsolete: false);
+        await node.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+
+        using var server = StartServer(node.Services, "node-fail");
+        var manager = (IRecurringJobManagerV2)node.Services.GetRequiredService<IRecurringJobManager>();
+        var failingJobId = manager.TriggerJob(FailingProbeJob.Id);
+
+        var terminal = await WaitForTerminalStateAsync(node.Storage, failingJobId, Ct);
+        Assert.Equal("Failed", terminal);
+        Assert.Equal(1, state.FailingExecutions);
+
+        await using var admin = new NpgsqlConnection(factory.AdminConnectionString);
+        await admin.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            SELECT coalesce(string_agg(s.data::text || ' ' || coalesce(s.reason, ''), ' '), '')
+            FROM hangfire.state s
+            WHERE s.jobid = @jobId
+            """, admin);
+        command.Parameters.AddWithValue("jobId", long.Parse(failingJobId, System.Globalization.CultureInfo.InvariantCulture));
+        var storedPayload = (string)(await command.ExecuteScalarAsync(Ct))!;
+
+        Assert.Contains(nameof(ScheduledJobFailedException), storedPayload, StringComparison.Ordinal);
+        Assert.Contains(FailingProbeJob.Id, storedPayload, StringComparison.Ordinal);
+        Assert.Contains(nameof(HttpRequestException), storedPayload, StringComparison.Ordinal);
+        Assert.DoesNotContain(sensitiveEmail, storedPayload, StringComparison.Ordinal);
+        Assert.DoesNotContain(sensitivePhone, storedPayload, StringComparison.Ordinal);
+        Assert.DoesNotContain(sensitiveToken, storedPayload, StringComparison.Ordinal);
+    }
+
+    private ClusterNode BuildClusterNode(ClusterProbeState state, bool includeObsolete)
+    {
+        SchedulingRegistration.EnsureSerializerConfigured();
+
+        var storageOptions = new PostgreSqlStorageOptions
+        {
+            SchemaName = HangfireSchemaInstaller.SchemaName,
+            PrepareSchemaIfNecessary = false,
+            QueuePollInterval = TimeSpan.FromMilliseconds(150),
+            EnableLongPolling = false,
+        };
+        var connectionString = new NpgsqlConnectionStringBuilder(factory.RuntimeConnectionString)
+        {
+            Pooling = true,
+            MinPoolSize = 0,
+            MaxPoolSize = 2,
+            ApplicationName = $"hf-cluster-{Guid.NewGuid():N}",
+        }.ConnectionString;
+        var storage = new PostgreSqlStorage(new NpgsqlConnectionFactory(connectionString, storageOptions), storageOptions);
+
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
+        services.AddSingleton(state);
+        services.AddHangfire(static _ => { });
+        services.AddSingleton<JobStorage>(storage);
+        services.AddScheduledJobInfrastructure();
+        services.AddSingleton<ScheduledJobCatalogSync>();
+        services.AddScheduledJob<OnceProbeJob>();
+        services.AddScheduledJob<BlockingProbeJob>();
+        services.AddScheduledJob<FailingProbeJob>();
+        if (includeObsolete)
+        {
+            services.AddScheduledJob<ObsoleteProbeJob>();
+        }
+
+        return new ClusterNode(services.BuildServiceProvider(), storage);
+    }
+
+    private static BackgroundJobServer StartServer(IServiceProvider services, string serverName)
+    {
+        var storage = services.GetRequiredService<JobStorage>();
+        var activator = services.GetRequiredService<JobActivator>();
+        var options = new BackgroundJobServerOptions
+        {
+            ServerName = $"{serverName}-{Guid.NewGuid():N}",
+            WorkerCount = 2,
+            Activator = activator,
+            SchedulePollingInterval = TimeSpan.FromMilliseconds(200),
+            HeartbeatInterval = TimeSpan.FromSeconds(30),
+            CancellationCheckInterval = TimeSpan.FromSeconds(30),
+            ServerTimeout = TimeSpan.FromMinutes(5),
+        };
+        return new BackgroundJobServer(options, storage);
+    }
+
+    private static async Task<string> WaitForTerminalStateAsync(JobStorage storage, string backgroundJobId, CancellationToken ct)
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed < WaitTimeout)
+        {
+            using (var connection = storage.GetConnection())
+            {
+                var data = connection.GetJobData(backgroundJobId);
+                if (data?.State is "Succeeded" or "Failed" or "Deleted")
+                {
+                    return data.State;
+                }
+            }
+
+            await Task.Delay(75, ct);
+        }
+
+        throw new TimeoutException($"Background job {backgroundJobId} did not reach a terminal state within {WaitTimeout}.");
+    }
+
+    private sealed class ClusterNode(ServiceProvider provider, PostgreSqlStorage storage) : IAsyncDisposable
+    {
+        public IServiceProvider Services => provider;
+
+        public JobStorage Storage => storage;
+
+        public ValueTask DisposeAsync() => provider.DisposeAsync();
+    }
+
+    private sealed class ClusterProbeState
+    {
+        private int _onceExecutions;
+        private int _blockingExecutions;
+        private int _currentBlocking;
+        private int _maxConcurrentBlocking;
+        private int _failingExecutions;
+
+        public int OnceExecutions => Volatile.Read(ref _onceExecutions);
+
+        public int BlockingExecutions => Volatile.Read(ref _blockingExecutions);
+
+        public int MaxConcurrentBlocking => Volatile.Read(ref _maxConcurrentBlocking);
+
+        public int FailingExecutions => Volatile.Read(ref _failingExecutions);
+
+        public string FailureMessage { get; init; } = "sensitive failure";
+
+        public TaskCompletionSource BlockingEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource ReleaseBlocking { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void RecordOnce() => Interlocked.Increment(ref _onceExecutions);
+
+        public void RecordFailure() => Interlocked.Increment(ref _failingExecutions);
+
+        public async Task RunBlockingAsync(CancellationToken ct)
+        {
+            Interlocked.Increment(ref _blockingExecutions);
+            var active = Interlocked.Increment(ref _currentBlocking);
+            UpdateMax(active);
+            try
+            {
+                BlockingEntered.TrySetResult();
+                await ReleaseBlocking.Task.WaitAsync(ct);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _currentBlocking);
+            }
+        }
+
+        private void UpdateMax(int active)
+        {
+            while (true)
+            {
+                var current = Volatile.Read(ref _maxConcurrentBlocking);
+                if (active <= current || Interlocked.CompareExchange(ref _maxConcurrentBlocking, active, current) == current)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    private sealed class OnceProbeJob(ClusterProbeState state) : IScheduledJob
+    {
+        public static string Id => "test.cluster-once";
+
+        public static string Cron => "0 3 * * *";
+
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            state.RecordOnce();
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class BlockingProbeJob(ClusterProbeState state) : IScheduledJob
+    {
+        public static string Id => "test.cluster-blocking";
+
+        public static string Cron => "0 4 * * *";
+
+        public Task RunAsync(CancellationToken cancellationToken) => state.RunBlockingAsync(cancellationToken);
+    }
+
+    private sealed class FailingProbeJob(ClusterProbeState state) : IScheduledJob
+    {
+        public static string Id => "test.cluster-failing";
+
+        public static string Cron => "0 5 * * *";
+
+        public Task RunAsync(CancellationToken cancellationToken)
+        {
+            state.RecordFailure();
+            throw new HttpRequestException(state.FailureMessage);
+        }
+    }
+
+    private sealed class ObsoleteProbeJob : IScheduledJob
+    {
+        public static string Id => "test.cluster-obsolete";
+
+        public static string Cron => "0 6 * * *";
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class DuplicateIdProbeJob : IScheduledJob
+    {
+        public static string Id => OnceProbeJob.Id;
+
+        public static string Cron => "0 7 * * *";
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class MalformedIdProbeJob : IScheduledJob
+    {
+        public static string Id => "Invalid_Job_Id";
+
+        public static string Cron => "0 8 * * *";
+
+        public Task RunAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}

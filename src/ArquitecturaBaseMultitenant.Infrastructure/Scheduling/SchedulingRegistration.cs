@@ -28,6 +28,7 @@ internal static class SchedulingRegistration
         if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider"
             || !DatabaseConnections.IsConfigured(configuration))
         {
+            services.AddScheduledJobInfrastructure();
             return services;
         }
 
@@ -45,8 +46,12 @@ internal static class SchedulingRegistration
             return CreateStorage(connections.Jobs, options);
         }));
 
+        services.AddScheduledJobInfrastructure();
+        services.TryAddSingleton<ScheduledJobCatalogSync>();
+
         if (!environment.IsEnvironment("Testing"))
         {
+            services.AddHostedService(provider => provider.GetRequiredService<ScheduledJobCatalogSync>());
             services.AddHangfireServer((provider, serverOptions) =>
                 ConfigureServer(provider.GetRequiredService<IOptions<ScheduledJobOptions>>().Value, serverOptions));
         }
