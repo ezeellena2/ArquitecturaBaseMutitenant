@@ -30,7 +30,10 @@ public static class ReportTexts
         if (groupBy.Count == 0) return name;
         var columns = string.Join(ResourceManager.GetString("Report.Title.And", culture) ?? " / ",
             groupBy.Select(key => Column(dataset, key, culture).ToLower(culture)));
-        return string.Format(culture, ResourceManager.GetString("Report.Title.By", culture) ?? "{0} ({1})", name, columns);
+        // Sin string.Format: los textos no llevan números ni fechas, y el formato a mano solo va en DisplayFormatter.
+        return (ResourceManager.GetString("Report.Title.By", culture) ?? "{0} ({1})")
+            .Replace("{1}", columns, StringComparison.Ordinal)
+            .Replace("{0}", name, StringComparison.Ordinal);
     }
 
     /// <summary>El nombre de una columna en <paramref name="culture"/>; su clave si no tiene texto.</summary>
