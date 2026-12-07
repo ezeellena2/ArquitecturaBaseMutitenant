@@ -181,6 +181,14 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 
 ## Cambios al contrato
 
+**K0 (2026-12-06):** los nombres de la lista están todos en el código. Lo que no dice la lista, para K1 y los carriles:
+
+- **Dónde viven:** `UniqueKeys.FormPrefix` y `FormPublicationOpen`, en `A/Modules/Forms/Interfaces/Persistence/UniqueKeys.cs` (alias `FormsUniqueKeys`); `Forms.Publication.InProgress` y `NothingToPublish`, en `FormPublicationErrors`. `FormsContractContributor` está partido en tres: las rutas del formulario y sus errores van en `FormsContractContributor.Forms.cs`. Los textos de `forms.manage` y `forms.publish` son `PermissionDescription.*` en `A/Resources/Permissions{,.en}.resx`, no en `FormsTexts`.
+- **Activar:** la línea 367 (`PublishAndActivate`) y la 422 (`Resolve`, que llama a `PublishAndActivate` en `FormPublication.cs:172`) pasan las dos por `CompleteActivation` y `FormDefinitionState.Activate`.
+- **Front:** `src/modules/forms/pages/` (`FormsPage`, `FormPage`, `FormEditorPage`), `lib/formTabs.ts` y `components/` (`PublicationBand`, `PublishDialog`); `SendFormDialog.tsx`, en `src/modules/whatsapp/chats/components/`.
+- **Falta para B13 y F6:** `AssistantActionScreen` no tiene la pantalla del formulario ni `AssistantRouteKey` la ruta `business.forms`. B13 suma la pantalla (el formulario, donde se abren la baja y el borrado), `AssistantRouteKey.BusinessForms` (`business.forms`) y su traducción en `RouteOf`; F6, después de `npm run contracts`, suma `business.forms` al `z.enum` de `src/modules/assistant/api/stream.ts` y a `src/modules/assistant/lib/assistantLinks.ts` (`/org/formularios`, `forms.read`, `module: true`).
+- **Consultas de valores:** las de la E14 a la E16 (`FormRecordQueryFilters`, `FormRecordReader.Facets` y `.Dashboard`) cruzan cada valor con su respuesta (`RecordId`), que ya es del formulario: copiar no las mezcla.
+
 
 ## Para decidir
 
