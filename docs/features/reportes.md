@@ -13,7 +13,21 @@ Reportes armados por el Asistente sobre datasets declarados por cada área (KAN-
 - **Autorización:** `CapabilityInvoker` autoriza cada dataset con `definition.ToCapability()`, antes y después de ejecutar, igual para el Asistente, la descarga y el MCP. Un dataset con dimensión de empresa mide los permisos en cada empresa.
 - **El turno ve pocas filas:** al modelo van como mucho 50 filas agregadas (`AssistantTechnicalLimits.ReportRows`). La herramienta `report` y la lista precargada `report_datasets` están en la ficha del [Asistente](asistente.md#lecturas-y-reportes-kan-335).
 - **El reporte del mensaje** se guarda en `tenant."AssistantReports"`: dataset, versión, la consulta en JSON y los `SubjectUserIds`, **nunca filas ni nombres**. Uno por mensaje, borrado en cascada con él. `GET reports/{reportId}` y `POST reports/{reportId}/export` (`xlsx` o `csv`) lo vuelven a correr con los permisos de ese momento; si ya no se puede, responde `Assistant.Report.Unavailable` con su motivo.
-- **La descarga** reusa `TabularSpreadsheet` y el formato de P12 ([estándares](../architecture/estandares.md)): CSV con `;` y BOM, XLSX con la cultura de la cuenta, nombre `<dataset>-<fecha>.xlsx` y hasta 10.000 filas (`AssistantTechnicalLimits.ReportExportRows`); más es `Assistant.Report.TooManyRows`, que pide filtrar.
+- **La descarga** reusa `TabularSpreadsheet` y el formato de P12 ([estándares](../architecture/estandares.md)): CSV con `;` y BOM, XLSX con la cultura de la cuenta, nombre `<dataset>-<fecha>.xlsx` y hasta 10.000 filas (`AssistantTechnicalLimits.ReportExportRows`); más es `Assistant.Report.TooManyRows`, que pide filtrar, y el motor no lee las filas que pasarían el tope.
+- **Las personas de la corrida de ahora:** la tarjeta y la descarga revisan las bajas de los `SubjectUserIds` guardados antes de correr, y después las de las personas que proyecta la corrida (las que el turno no vio, más allá de sus 50 filas o nuevas); si alguna pidió la baja, el reporte queda «ya no disponible» con el motivo `subject`.
+
+## Errores
+
+| Código | Cuándo |
+|---|---|
+| `Capabilities.Capability.NotAvailable` | quien llama perdió el acceso, el permiso o el módulo de la capacidad; el Asistente lo muestra como dataset desconocido y la tarjeta como «ya no disponible» |
+| `Reports.Query.UnknownDataset` | el dataset o su versión no existe, o no está disponible para quien pregunta |
+| `Reports.Query.UnknownDimension` | un filtro, una agrupación, una métrica o un orden nombra una clave que el dataset no tiene |
+| `Reports.Query.OperatorNotAllowed` | el operador no está permitido para esa dimensión |
+| `Reports.Query.InvalidValue` | un valor de filtro no es del tipo de la dimensión o la consulta está mal armada |
+| `Reports.Query.MixedCurrencies` | un `sum`, `avg`, `min` o `max` sobre montos sin agrupar ni filtrar por la moneda |
+| `Reports.Query.TooComplex` | la consulta pasa los topes de `ReportQueryLimits` |
+| `Reports.Query.Timeout` | la consulta pasó el `statement_timeout` de 5 s: corta el turno con ese código, y la tarjeta y la descarga responden 503; se pide filtrar más |
 
 ## Los datasets
 

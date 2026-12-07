@@ -129,7 +129,7 @@ public interface ICapabilityReadOnlyScope     // el IAssistantReadOnlyScope de h
   - si el dataset ya no está, la persona perdió el permiso o el módulo está apagado: 409 `Assistant.Report.Unavailable` con su `reason`;
   - pasar el tope de D4 da 409 `Assistant.Report.TooManyRows` con `maxRows`;
   - 429 y 503 como el resto del Asistente.
-- **Errores del motor** (`Reports.Query.*`): `UnknownDataset`, `UnknownDimension`, `OperatorNotAllowed`, `InvalidValue`, `MixedCurrencies`, `TooComplex` y `Timeout` (el `statement_timeout`). Todos vuelven al modelo como rechazo, salvo `Timeout`, que corta el turno con un error que la persona entiende.
+- **Errores del motor** (`Reports.Query.*`): `Reports.Query.UnknownDataset`, `Reports.Query.UnknownDimension`, `Reports.Query.OperatorNotAllowed`, `Reports.Query.InvalidValue`, `Reports.Query.MixedCurrencies`, `Reports.Query.TooComplex` y `Reports.Query.Timeout` (el `statement_timeout`). Todos vuelven al modelo como rechazo, salvo `Timeout`, que corta el turno con un error que la persona entiende.
 - **Textos:** el nombre y las columnas de cada dataset van en `Reports.resx` y `Reports.en.resx` del área (los de un módulo, en los del módulo, y se van con él, como KAN-218). Las claves son `Report.<dataset>@<v>.Name` y `.Column.<key>`.
 
 ### Los cuatro datasets (D1)

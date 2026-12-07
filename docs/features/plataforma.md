@@ -1,6 +1,6 @@
 # Plataforma
 
-**Revisado:** 2026-12-04
+**Revisado:** 2026-12-06
 
 Administración global con access=platform, separada de Business. Los [operadores exclusivos](../decisions/0042-operadores-de-plataforma.md) tienen permisos individuales y no entran a organizaciones.
 
@@ -39,6 +39,8 @@ En el teléfono, el manifiesto declara Organizaciones, Cuentas y Recuperaciones 
 La migración histórica `PlatformOperatorPermissions` renombra la tabla anterior y convierte cada rol en los permisos que concedía: Owner en las nueve claves núcleo y Support en `platform.tenants.read`, `platform.accounts.read`, `platform.recoveries.manage` y `platform.audit.read`. Conserva las filas, su xmin, la FK y los permisos del runtime; un rol desconocido hace fallar la migración. Su Down tiene pérdida: solo el catálogo completo de esa migración vuelve a Owner y el resto pasa a Support. El seed técnico preserva una asignación existente; asigna el catálogo completo al crear el primer operador nuevo y sólo `LegacyBootstrap` al reparar un indicador legado sin fila, dentro de la transacción y el lock global del seed. 
 
 El upgrade del Asistente `20261010214712_PlatformOperatorAssistantPermissions`, autorizado por el usuario el 10/10, agrega sólo `platform.assistant.use`, `platform.assistant.configure` y `platform.assistant.read` faltantes a asignaciones que ya conceden `platform.operators.manage`, sin modificar estados ni las demás asignaciones. Conserva el orden previo y los otros tokens. Deja un evento System por fila modificada, con motivo y diff técnico de los agregados en la misma transacción. Se migra antes del tráfico; el reader sin caché consulta el permiso vigente. Down no quita permisos ni evidencia, porque no puede identificar grants previos/manuales; no promete compatibilidad con un binario viejo. Up repetido y Down→Up conservan datos sin duplicar la evidencia. Después se siguen editando individualmente: seed/reinicio no reponen una revocación, y `CannotModifySelf`/`LastManager` permanecen vigentes ([Asistente](asistente.md)).
+
+Lo que el Asistente (y después el MCP) lee de Plataforma son capacidades del catálogo ([ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md)): `PlatformOrganizationReadSource`, `PlatformAccountReadSource`, `PlatformRecoveryReadSource` y `PlatformSecurityReadSource`, en `Application/Services/Platform/`, declaran cada lectura con el permiso de Plataforma de su pantalla y la ejecutan con el servicio de su controller; las autoriza `CapabilityInvoker`, no el canal.
 
 `POST /api/platform/operators/invitations`, `PUT` y `DELETE /api/platform/accounts/{id}/operator` requieren `platform.operators.manage` e Idempotency-Key (ADR 0042). Invitar recibe el correo y los permisos: si el correo ya es de una cuenta responde 409 «Ese correo ya tiene una cuenta. Un operador no puede tener perfiles de persona.» (exclusividad de la ADR 0042), y si es de una invitación de operador sin aceptar, vigente o vencida, 409 `Platform.Operator.InvitationExists` «Ese correo ya tiene una invitación. Reenviala desde la lista.» (lienzo v99); si no, crea la identidad exclusiva con la invitación pendiente (cuenta operadora, correo verificado como principal y permisos, sin Personal), registra `PlatformOperatorInvited` con el diff de claves y sin el correo, y responde 201 con `id` y `expiresAtUtc`.
 

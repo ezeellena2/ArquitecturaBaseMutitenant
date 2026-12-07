@@ -288,7 +288,7 @@ Las herramientas de lectura salen del catálogo de capacidades ([ADR 0074](../de
 ## Lo verifica
 
 - Domain: `AssistantStateTests`, `AssistantConversationActivityTests`, `AssistantSnapshotRetentionTests`, `AssistantSystemRoleTests` y `AssistantTurnOfferedActionsTests`.
-- Application: `AssistantToolCatalogTests`, `AssistantActionCatalogTests` (el registro y las tres herramientas), `AssistantCostTests`, `AssistantSnapshotPrivacyTests`, `AssistantSettingsTests` y `AssistantBudgetEmailRendererTests` (los seis correos del tope).
+- Application: `ReadCapabilityCatalogTests` (las lecturas del catálogo y sus herramientas), `AssistantActionCatalogTests` (el registro y las tres herramientas), `AssistantCostTests`, `AssistantSnapshotPrivacyTests`, `AssistantSettingsTests` y `AssistantBudgetEmailRendererTests` (los seis correos del tope).
 - API (Docker/Testcontainers): `AssistantActionTurnTests` (el sello, su versión y lo que va al proveedor), `AssistantConversationIsolationTests`, `AssistantDurableAuthorizationTests`, `AssistantAuthorizationTests`, `AssistantAnthropicTransportTests`, `AssistantBudgetOutboxTests`, `AssistantPersonalMonthlyBudgetTests` (KAN-49) y `AssistantDeletedSubjectSavedConversationTests` (KAN-51).
 - Arquitectura: `AssistantApprovedContractTests`, `AssistantQualityContractTests`, `InstalledAssistantPersistenceModelTests` y `CapabilityArchitectureTests` (las fuentes del catálogo).
 - Acciones (etapa «Acciones del asistente»): los tests de arquitectura de las acciones, sin Docker, y la batería genérica, una teoría por acción registrada. Sus nombres están en la [0068](../decisions/0068-acciones-del-asistente.md).

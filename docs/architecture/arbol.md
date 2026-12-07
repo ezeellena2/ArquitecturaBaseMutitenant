@@ -105,6 +105,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Interfaces/
 │   │   │   ├── Integrations/
 │   │   │   │   ├── Caching/
+│   │   │   │   ├── Capabilities/  el catálogo de capacidades y el motor de reportes (0074)
 │   │   │   │   ├── Dns/
 │   │   │   │   ├── Engagement/
 │   │   │   │   ├── Features/
@@ -129,6 +130,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── AssistantActions/  las acciones declaradas por cada área (0068)
 │   │   │   ├── Auditing/
 │   │   │   ├── Auth/
+│   │   │   ├── Capabilities/  capacidades, datasets y consultas de reporte (0074)
 │   │   │   ├── Common/
 │   │   │   ├── Companies/
 │   │   │   ├── Engagement/
@@ -159,6 +161,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Modules/  módulos quitables: el núcleo no los referencia (test)
 │   │   │   ├── Assistant/
 │   │   │   │   ├── Actions/  el registro de las acciones, sus tres herramientas y la calificación (0068)
+│   │   │   │   ├── Capabilities/  las lecturas propias del Asistente (ayuda, interacciones, uso)
 │   │   │   │   ├── Configuration/
 │   │   │   │   ├── Interfaces/
 │   │   │   │   │   ├── Integrations/
@@ -167,10 +170,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   ├── Models/
 │   │   │   │   ├── Resources/
 │   │   │   │   ├── Services/
-│   │   │   │   ├── Tools/
-│   │   │   │   │   ├── Business/
-│   │   │   │   │   ├── Personal/
-│   │   │   │   │   └── Platform/
+│   │   │   │   ├── Tools/  la herramienta de cada lectura del catálogo y las consultas rápidas
 │   │   │   │   └── Validation/
 │   │   │   ├── Forms/
 │   │   │   │   ├── Catalogs/  las fuentes definidas en el código, como Miembros (E12)
@@ -197,6 +197,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Services/  servicios internal sealed partial; helpers sin IUnitOfWork
 │   │   │   ├── Auditing/
 │   │   │   ├── Auth/
+│   │   │   ├── Capabilities/  el invocador único y la política de los reportes (0074)
 │   │   │   ├── Companies/
 │   │   │   ├── Features/  los topes de los módulos (0069)
 │   │   │   ├── Home/
@@ -217,6 +218,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   └── Validation/  un *RequestValidator (internal sealed) por request que lo necesite
 │   │       ├── Auditing/
 │   │       ├── Auth/
+│   │       ├── Capabilities/
 │   │       ├── Companies/
 │   │       ├── Identity/
 │   │       ├── Invitations/
@@ -233,6 +235,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Authentication/
 │   │   ├── Authorization/
 │   │   │   └── Role.cs  agregado de referencia
+│   │   ├── Capabilities/  los errores del catálogo y Reports.Query.* (0074)
 │   │   ├── Common/
 │   │   ├── Companies/
 │   │   ├── Features/
@@ -253,6 +256,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   ├── ArquitecturaBaseMultitenant.Infrastructure/
 │   │   ├── BackgroundJobs/
 │   │   ├── Caching/
+│   │   ├── Capabilities/  el alcance de solo lectura de las capacidades, con statement_timeout
 │   │   ├── Features/
 │   │   ├── Files/  almacenamiento privado local y journal de compensación
 │   │   ├── Idempotency/
@@ -314,6 +318,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   └── ReferenceData/  cinco JSON de salida versionados; no se editan a mano
 │   │   ├── Phones/
 │   │   ├── ReferenceData/
+│   │   ├── Reports/  el motor de reportes: consulta base, agrupación y tope en SQL
 │   │   ├── RequestContext/
 │   │   ├── Security/
 │   │   ├── Spreadsheets/  lectura de planillas importadas (E12)
@@ -363,6 +368,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── WhatsAppBrowser/
 │   │   └── Time/
 │   ├── ArquitecturaBaseMultitenant.Application.UnitTests/
+│   │   ├── Capabilities/  la validación de las consultas de reporte y el registro del núcleo
 │   │   ├── Common/
 │   │   ├── Features/  si un módulo está prendido en una organización (TenantFeatureRow)
 │   │   ├── Formatting/  Versiones para URLs y validadores HTTP
