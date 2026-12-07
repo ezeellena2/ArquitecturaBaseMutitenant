@@ -27,6 +27,7 @@ public static class AssistantModule
         services.AddScoped<AssistantProposalWriter>();
         services.AddScoped<AssistantReportBuilder>();
         services.AddScoped<AssistantReportAvailabilityPolicy>();
+        services.AddScoped<AssistantReportTitleBuilder>();
         services.AddScoped<AssistantToolResultWriter>();
         services.AddScoped<AssistantReportSheetBuilder>();
         services.AddScoped<IAssistantRetentionService, AssistantRetentionService>();

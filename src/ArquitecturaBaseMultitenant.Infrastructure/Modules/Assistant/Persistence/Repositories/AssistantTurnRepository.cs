@@ -1,6 +1,8 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -11,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 
 internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerable<AssistantTurnStore> stores,
-    IAssistantAttachmentRepository attachments, ITenantContext tenant) : IAssistantTurnRepository
+    IAssistantAttachmentRepository attachments, ITenantContext tenant, AssistantReportTitleBuilder reportTitles) : IAssistantTurnRepository
 {
     private AssistantTurnStore Store(Access access) => stores.Single(store => store.Handles(access));
     private async Task<T?> ReloadAsync<T>(T? row, CancellationToken ct) where T : class
@@ -87,7 +89,8 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         return row;
     }
     public async Task<IReadOnlyList<AssistantHistoryMessageRow>> ListHistoryPrivacyAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct) => await Store(access).ListHistoryPrivacyAsync(owner, access, conversationId, ct);
-    public async Task<IReadOnlyList<AssistantMessageResponse>> ListMessagesAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct, IReadOnlyList<Guid>? messageIds = null)
+    public async Task<IReadOnlyList<AssistantMessageResponse>> ListMessagesAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct, IReadOnlyList<Guid>? messageIds = null,
+        CultureInfo? culture = null)
     {
         var store = Store(access);
         var rows = await store.ListMessagesAsync(owner, access, conversationId, messageIds, ct);
@@ -96,7 +99,7 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         var proposals = access == Access.Platform ? new Dictionary<Guid, AssistantMessageProposalResponse>()
             : await AssistantMessageProposalQuery.ListAsync(db, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], ct);
         var reports = access == Access.Platform ? new Dictionary<Guid, AssistantMessageReportResponse>()
-            : await AssistantMessageReportQuery.ListAsync(db, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], ct);
+            : await AssistantMessageReportQuery.ListAsync(db, reportTitles, culture ?? CultureInfo.CurrentUICulture, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], ct);
         return rows.Select(row => new AssistantMessageResponse(row.Id, Enum.Parse<AssistantMessageRole>(row.Role), row.Text ?? string.Empty,
             Enum.Parse<AssistantMessageStatus>(row.Status.ToString()), row.CreatedAtUtc, row.Version, [], [], null) with
         {

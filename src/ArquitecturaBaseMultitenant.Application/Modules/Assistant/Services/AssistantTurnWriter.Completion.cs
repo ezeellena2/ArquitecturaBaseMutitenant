@@ -64,7 +64,8 @@ internal sealed partial class AssistantTurnWriter
         }
         await turns.CheckpointMessageAsync(Owner, Access, turn, null, status, ct);
         turn.Finish(status);
-        var messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.AssistantMessageId]);
+        var messages = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.AssistantMessageId],
+            System.Globalization.CultureInfo.GetCultureInfo(work.Culture));
         var message = messages.Single(row => row.Id == turn.AssistantMessageId) with { Status = Enum.Parse<AssistantMessageStatus>(status), Version = 0 };
         var operation = await finance.GetOperationAsync(Binding, id, ct) ?? throw new InvalidOperationException("The admitted operation is missing.");
         var calls = await finance.ListCallsAsync(id, ct);

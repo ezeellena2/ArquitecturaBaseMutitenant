@@ -64,10 +64,12 @@ public sealed class AssistantReportTests
         Assert.Equal(1, tool.GetProperty("totalRows").GetInt32());
         var reportId = tool.GetProperty("reportId").GetGuid();
         Assert.Contains(reportId.ToString("D"), done.Data.ToString(), StringComparison.OrdinalIgnoreCase);
+        // El mensaje dice el nombre del reporte, para que la tarjeta lo muestre mientras carga o si falla la lectura.
+        Assert.Equal("Miembros por estado", done.Data.GetProperty("message").GetProperty("report").GetProperty("title").GetString());
 
         var history = (await session.HistoryAsync(conversation.Id, Ct))!;
         var answer = Assert.Single(history.Messages.Items, message => message.Report is not null);
-        Assert.Equal(new AssistantMessageReportResponse(reportId, "members", 1), answer.Report);
+        Assert.Equal(new AssistantMessageReportResponse(reportId, "members", 1, "Miembros por estado"), answer.Report);
 
         // La tarjeta: la consulta corre de nuevo, con los nombres de las columnas en la cultura de la cuenta.
         var card = (await session.Client.GetFromJsonAsync<AssistantReportResponse>(session.Path + $"/reports/{reportId:D}",

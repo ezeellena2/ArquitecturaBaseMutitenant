@@ -1,8 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -10,7 +12,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 
-internal sealed class AssistantConversationReader(ApplicationDbContext context, ITenantContext tenant) : IAssistantConversationReader
+internal sealed class AssistantConversationReader(ApplicationDbContext context, ITenantContext tenant, AssistantReportTitleBuilder reportTitles)
+    : IAssistantConversationReader
 {
     // 0064 §6: una conversación con un mensaje que esta versión no sabe leer (AssistantKnownMessages) sale sin título ni
     // mensajes, su GET y su exportación son 409, no recibe un turno y se puede borrar.
@@ -105,7 +108,7 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         var proposalOf = access == Access.Platform ? new Dictionary<Guid, AssistantMessageProposalResponse>()
             : await AssistantMessageProposalQuery.ListAsync(context, tenantId, conversationId, ids, ct);
         var reportOf = access == Access.Platform ? new Dictionary<Guid, AssistantMessageReportResponse>()
-            : await AssistantMessageReportQuery.ListAsync(context, tenantId, conversationId, ids, ct);
+            : await AssistantMessageReportQuery.ListAsync(context, reportTitles, CultureInfo.CurrentUICulture, tenantId, conversationId, ids, ct);
         return new CursorResult<AssistantMessageResponse>([.. page.Items.Select(value => new AssistantMessageResponse(value.Id,
             Enum.Parse<AssistantMessageRole>(value.Role), value.Text ?? "", Enum.Parse<AssistantMessageStatus>(value.Status.ToString()), value.CreatedAtUtc, value.Version,
             attachments.GetValueOrDefault(value.Id) ?? [], value.LinksJson is null ? [] : JsonSerializer.Deserialize<AssistantLinkResponse[]>(value.LinksJson)!,

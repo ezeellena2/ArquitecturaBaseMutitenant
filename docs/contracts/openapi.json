@@ -119186,9 +119186,15 @@
             "minimum": 0,
             "type": "integer",
             "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "description": "Lo que el mensaje del historial y del SSE dice de su reporte; lo demás lo calcula el GET del reporte."
+        "description": "Lo que el mensaje del historial y del SSE dice de su reporte, con su nombre para que la tarjeta lo muestre mientras carga o si\nfalla la lectura (sin el dataset, `null`); lo demás lo calcula el GET del reporte."
       },
       "AssistantMessageResponse": {
         "required": [

@@ -15,8 +15,11 @@ public sealed record AssistantReportResponse(Guid Id, string Dataset, int Versio
 /// <summary>Una columna de la tarjeta: su clave, su tipo y su nombre en la cultura de quien pide.</summary>
 public sealed record AssistantReportColumnResponse(string Key, ReportColumnType Type, string Label);
 
-/// <summary>Lo que el mensaje del historial y del SSE dice de su reporte; lo demás lo calcula el GET del reporte.</summary>
-public sealed record AssistantMessageReportResponse(Guid Id, string Dataset, int Version);
+/// <summary>
+/// Lo que el mensaje del historial y del SSE dice de su reporte, con su nombre para que la tarjeta lo muestre mientras carga o si
+/// falla la lectura (sin el dataset, <c>null</c>); lo demás lo calcula el GET del reporte.
+/// </summary>
+public sealed record AssistantMessageReportResponse(Guid Id, string Dataset, int Version, string? Title);
 
 /// <summary>Por qué un reporte ya no está disponible: el dataset ya no está, el módulo está apagado, sin el permiso o una persona dada de baja.</summary>
 public enum AssistantReportUnavailableReason

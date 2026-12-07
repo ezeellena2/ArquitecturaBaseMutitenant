@@ -7,7 +7,6 @@ using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -83,8 +82,8 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
         AssistantReportUnavailableReason reason) => new(report.Id, report.Dataset, report.DatasetVersion,
         definition is null ? null : Title(definition, report), [], [], 0, reason);
 
-    private static string Title(ReportDatasetDefinition definition, AssistantReport report) => ReportTexts.Title(definition,
-        [.. AssistantReportBuilder.Restore(report).GroupBy.Select(group => group.Dimension)], CultureInfo.CurrentUICulture);
+    private static string Title(ReportDatasetDefinition definition, AssistantReport report) =>
+        AssistantReportTitleBuilder.Title(definition, report, CultureInfo.CurrentUICulture);
 
     private static string Wire(AssistantReportUnavailableReason reason) => reason switch
     {
