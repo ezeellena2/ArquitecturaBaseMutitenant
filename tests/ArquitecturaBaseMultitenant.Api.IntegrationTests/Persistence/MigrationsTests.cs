@@ -106,6 +106,44 @@ public sealed class MigrationsTests
         Assert.Contains("RAISE EXCEPTION", down, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Form_lifecycle_migration_adds_its_columns_and_its_down_refuses_to_lose_a_deactivation_deletion_or_deprecation()
+    {
+        using var context = CreateContext();
+        var migrations = context.Database.GetMigrations().ToArray();
+        var target = Assert.Single(migrations, name => name.EndsWith("_FormLifecycle", StringComparison.Ordinal));
+        var previous = migrations[Array.IndexOf(migrations, target) - 1];
+        var migrator = context.GetService<IMigrator>();
+
+        var up = migrator.GenerateScript(fromMigration: previous, toMigration: target);
+        Assert.Contains("SET LOCAL lock_timeout = '5s';", up, StringComparison.Ordinal);
+        Assert.Contains("ALTER TABLE tenant.\"FormDefinitions\" ADD \"IsDeleted\" boolean NOT NULL DEFAULT FALSE;", up, StringComparison.Ordinal);
+        Assert.Contains("ALTER TABLE tenant.\"FormDefinitionStates\" ADD \"DeactivatedByUserId\" uuid;", up, StringComparison.Ordinal);
+        Assert.Contains("ALTER TABLE tenant.\"WhatsAppFlowBindings\" ADD \"DeprecationFence\" bigint NOT NULL DEFAULT 0;", up, StringComparison.Ordinal);
+        // El índice único del prefijo no se filtra: un borrado lo deja reservado.
+        Assert.DoesNotContain("IX_FormDefinitions_TenantId_Prefix", up, StringComparison.Ordinal);
+
+        // Hacia atrás: la guarda va antes de cualquier DDL, mira entre NO FORCE y FORCE y se niega con datos que la imagen anterior no
+        // representa.
+        var down = migrator.GenerateScript(fromMigration: target, toMigration: previous);
+        var guard = down.IndexOf("RAISE EXCEPTION", StringComparison.Ordinal);
+        var timeout = down.IndexOf("SET LOCAL lock_timeout = '5s';", StringComparison.Ordinal);
+        Assert.True(timeout >= 0 && timeout < guard);
+        Assert.True(guard >= 0 && guard < down.IndexOf("DROP COLUMN", StringComparison.Ordinal));
+        Assert.Contains("ALTER TABLE tenant.\"FormDefinitionStates\" NO FORCE ROW LEVEL SECURITY;", down, StringComparison.Ordinal);
+        Assert.Contains("WHERE \"IsDeleted\"", down, StringComparison.Ordinal);
+        Assert.Contains("WHERE \"DeactivatedAtUtc\" IS NOT NULL", down, StringComparison.Ordinal);
+        Assert.Contains("WHERE \"DeprecationState\" IS NOT NULL OR \"DeprecationInFlight\"", down, StringComparison.Ordinal);
+        Assert.True(down.IndexOf("ALTER TABLE tenant.\"FormDefinitions\" FORCE ROW LEVEL SECURITY;", StringComparison.Ordinal) > guard);
+
+        // El índice parcial del worker va aparte, con CONCURRENTLY, sobre lo publicado sin deprecar.
+        var index = Assert.Single(migrations, name => name.EndsWith("_FormLifecycleDeprecationIndex", StringComparison.Ordinal));
+        Assert.True(Array.IndexOf(migrations, index) > Array.IndexOf(migrations, target));
+        var indexUp = migrator.GenerateScript(fromMigration: target, toMigration: index);
+        Assert.Contains("CREATE INDEX CONCURRENTLY \"IX_WhatsAppFlowBindings_DeprecationDue\" ON tenant.\"WhatsAppFlowBindings\" (\"TenantId\", \"DeprecationNextCheckAtUtc\") WHERE \"State\" = 'Published' AND \"DeprecatedAtUtc\" IS NULL;",
+            indexUp, StringComparison.Ordinal);
+    }
+
     private static ApplicationDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()

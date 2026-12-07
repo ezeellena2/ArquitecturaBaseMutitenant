@@ -39,6 +39,8 @@
   <data name="AuditSummary.FormPersonDataValues.Created" xml:space="preserve"><value>Added a person's data</value></data>
   <data name="AuditSummary.FormPersonDataValues.Updated" xml:space="preserve"><value>Changed a person's data</value></data>
   <data name="AuditSummary.FormPersonDataValues.Deleted" xml:space="preserve"><value>Deleted a person's data</value></data>
+  <data name="AuditSummary.FormDefinition.Deactivated" xml:space="preserve"><value>Deactivated the form {0}</value></data>
+  <data name="AuditSummary.FormDefinition.Reactivated" xml:space="preserve"><value>Reactivated the form {0}</value></data>
   <data name="Location.Organization" xml:space="preserve"><value>Entire organization</value></data>
   <data name="Entity.Member" xml:space="preserve"><value>a user</value></data>
   <data name="Entity.Invitation" xml:space="preserve"><value>an invitation</value></data>

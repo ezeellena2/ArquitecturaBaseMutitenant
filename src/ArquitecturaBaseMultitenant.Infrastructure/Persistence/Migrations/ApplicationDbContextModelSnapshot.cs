@@ -2554,9 +2554,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Draft")
                         .IsRequired()
                         .HasColumnType("jsonb");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -2604,6 +2613,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ActiveVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeactivatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DeactivatedByUserId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("LastRecordNumber")
@@ -5651,6 +5666,28 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DeprecatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DeprecationFailureCount")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("DeprecationFence")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("DeprecationInFlight")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("DeprecationLeaseExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeprecationNextCheckAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeprecationState")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<string>("ErrorCode")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
@@ -5711,6 +5748,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_WhatsAppFlowBindings_MetaFlowId")
                         .HasFilter("\"MetaFlowId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "DeprecationNextCheckAtUtc")
+                        .HasDatabaseName("IX_WhatsAppFlowBindings_DeprecationDue")
+                        .HasFilter("\"State\" = 'Published' AND \"DeprecatedAtUtc\" IS NULL");
 
                     b.HasIndex("TenantId", "PublicationId");
 

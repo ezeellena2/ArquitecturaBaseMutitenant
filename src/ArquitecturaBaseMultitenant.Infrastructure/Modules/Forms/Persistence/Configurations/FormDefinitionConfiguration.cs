@@ -9,7 +9,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.C
 
 /// <summary>
 /// Un formulario de la organización y su borrador editable (E14, §3). La búsqueda sin acentos por <c>Name</c> usa el índice GIN
-/// trigram <c>IX_FormDefinitions_Search_Name</c>, creado en SQL por la migración <c>FormDefinitions</c>.
+/// trigram <c>IX_FormDefinitions_Search_Name</c>, creado en SQL por la migración <c>FormDefinitions</c>. Borrarlo es lógico (E17): el
+/// filtro <c>SoftDelete</c> lo saca de las lecturas, y el índice único del prefijo no se filtra, así su prefijo queda reservado.
 /// </summary>
 internal sealed class FormDefinitionConfiguration : IEntityTypeConfiguration<FormDefinition>
 {

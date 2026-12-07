@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Configurations;
 
 /// <summary>
-/// La fila de estado operativo de un formulario (E14, §3 y T7): versión activa, bloqueo del prefijo y numeración correlativa, sin
-/// <c>IVersioned</c> ni auditoría para no invalidar la edición del borrador.
+/// La fila de estado operativo de un formulario (E14, §3 y T7): versión activa, bloqueo del prefijo, numeración correlativa y la baja
+/// (E17), sin <c>IVersioned</c> ni auditoría para no invalidar la edición del borrador. La baja la audita el servicio con <c>IAuditLog</c>.
 /// </summary>
 internal sealed class FormDefinitionStateConfiguration : IEntityTypeConfiguration<FormDefinitionState>
 {
@@ -16,6 +16,7 @@ internal sealed class FormDefinitionStateConfiguration : IEntityTypeConfiguratio
         builder.ToTable("FormDefinitionStates", Schemas.Tenant);
         builder.HasKey(state => new { state.TenantId, state.DefinitionId });
         builder.Ignore(state => state.IsPrefixLocked);
+        builder.Ignore(state => state.IsDeactivated);
         builder.HasOne<Domain.Tenancy.Tenant>().WithMany().HasForeignKey(state => state.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<FormDefinition>().WithMany().HasForeignKey(state => new { state.TenantId, state.DefinitionId })

@@ -130,11 +130,13 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             row.Version);
     }
 
+    // El prefijo de un formulario borrado sigue reservado (E17): las dos lecturas del prefijo ven también los borrados, como el
+    // índice único, que no se filtra.
     public Task<bool> PrefixExistsAsync(string prefix, Guid? excludedFormId, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
         var tenantId = tenantContext.RequiredTenantId;
-        return context.Set<FormDefinition>().AsNoTracking()
+        return context.Set<FormDefinition>().IgnoreQueryFilters(["SoftDelete"]).AsNoTracking()
             .AnyAsync(form => form.TenantId == tenantId && form.Prefix == prefix
                 && (excludedFormId == null || form.Id != excludedFormId), ct);
     }
@@ -142,7 +144,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     public async Task<IReadOnlySet<string>> ListPrefixesAsync(CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
-        var prefixes = await context.Set<FormDefinition>().AsNoTracking()
+        var prefixes = await context.Set<FormDefinition>().IgnoreQueryFilters(["SoftDelete"]).AsNoTracking()
             .Where(form => form.TenantId == tenantId)
             .Select(form => form.Prefix)
             .ToListAsync(ct);

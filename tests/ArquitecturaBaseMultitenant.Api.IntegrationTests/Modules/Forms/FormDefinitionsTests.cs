@@ -431,6 +431,31 @@ public sealed class FormDefinitionsTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_deleted_form_leaves_the_reads_but_keeps_its_prefix_reserved()
+    {
+        var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Prefijo de un borrado");
+        using var client = ownerClient;
+        var deleted = await CreateFormAsync(client, "Visita", 1);
+        var kept = await CreateFormAsync(client, "Control", 1);
+        await SoftDeleteAsync(tenantId, deleted);
+
+        // E17 (B1): el borrado lógico lo saca de la lista, de los conteos y del detalle.
+        var page = await client.GetFromJsonAsync<JsonElement>(Root, Ct);
+        Assert.Equal([kept], IdsOf(page));
+        var counts = await client.GetFromJsonAsync<JsonElement>(Root + "/filter-counts", Ct);
+        Assert.Equal(1, counts.GetProperty("all").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Root}/{deleted}", Ct)).StatusCode);
+
+        // Su prefijo sigue ocupado: pedido a mano es PrefixTaken, y el propuesto lo saltea.
+        using var taken = await PostCreateAsync(client, new { name = "Otra visita", prefix = "VIS", audience = "Employees" });
+        Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
+        Assert.Equal(FormDefinitionErrors.PrefixTakenCode, (await taken.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        using var suggested = await PostCreateAsync(client, new { name = "Visita", audience = "Employees" });
+        Assert.Equal(HttpStatusCode.Created, suggested.StatusCode);
+        Assert.Equal("VIS2", (await suggested.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("prefix").GetString());
+    }
+
+    [Fact]
     public async Task Linking_a_question_to_a_catalog_needs_formcatalogs_read_but_keeping_an_existing_link_does_not()
     {
         var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Vínculo con catálogo");
@@ -569,6 +594,32 @@ public sealed class FormDefinitionsTests(ApiFactory factory)
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+    }
+
+    // Hasta que B6 sume el borrado, el test borra como lo hará el servicio: Remove y el interceptor lo vuelve una marca.
+    private async Task SoftDeleteAsync(Guid tenantId, Guid formId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            db.Remove(await db.Set<FormDefinition>().SingleAsync(row => row.TenantId == tenantId && row.Id == formId, token));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Code : null);
+
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var setTenant = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenantId:D}', false);", connection);
+        await setTenant.ExecuteNonQueryAsync(Ct);
+        await using var command = new NpgsqlCommand(
+            """SELECT "IsDeleted" AND "DeletedAtUtc" IS NOT NULL FROM tenant."FormDefinitions" WHERE "TenantId" = @tenantId AND "Id" = @id""",
+            connection);
+        command.Parameters.AddWithValue("tenantId", tenantId);
+        command.Parameters.AddWithValue("id", formId);
+        Assert.True((bool)(await command.ExecuteScalarAsync(Ct))!);
     }
 
     private async Task SimulateSecondOpenPublicationAsync(Guid tenantId, Guid formId, Guid actorUserId)

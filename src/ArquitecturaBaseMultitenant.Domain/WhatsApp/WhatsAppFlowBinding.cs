@@ -23,6 +23,18 @@ public enum WhatsAppFlowBindingState
     Failed,
 }
 
+/// <summary>
+/// Estado de la deprecación en Meta del Flow de un binding cuya versión ya no se usa (E17, §Datos). Null mientras la versión no se marcó
+/// retirada; «Sin confirmar» se consulta por id antes de repetir, y después del cuarto rechazo queda «No se pudo».
+/// </summary>
+public enum WhatsAppFlowDeprecationState
+{
+    Pending,
+    Uncertain,
+    Deprecated,
+    NeedsAttention,
+}
+
 /// <summary>Límites publicados por Meta para el perfil estático con datos iniciales de WhatsApp Flows (E14, §14).</summary>
 public static class WhatsAppFlowLimits
 {
@@ -81,6 +93,16 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
     public DateTime? PublishedAtUtc { get; private set; }
+
+    // La deprecación del Flow en Meta (E17, §Datos): la reserva con su número de turno, el aviso de que una llamada está en curso
+    // (se commitea antes de llamar a Meta), la próxima revisión y los rechazos, que esperan 5, 15 y 30 minutos.
+    public WhatsAppFlowDeprecationState? DeprecationState { get; private set; }
+    public bool DeprecationInFlight { get; private set; }
+    public long DeprecationFence { get; private set; }
+    public DateTime? DeprecationLeaseExpiresAtUtc { get; private set; }
+    public DateTime? DeprecationNextCheckAtUtc { get; private set; }
+    public DateTime? DeprecatedAtUtc { get; private set; }
+    public int DeprecationFailureCount { get; private set; }
 
     public static WhatsAppFlowBinding Create(
         Guid publicationId,
