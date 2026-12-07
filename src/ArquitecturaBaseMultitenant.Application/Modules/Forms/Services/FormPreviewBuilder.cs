@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -19,7 +20,8 @@ internal sealed class FormPreviewBuilder(
     FormOfferBuilder offerBuilder,
     IStructuredFormChannel channel,
     FormCatalogFiltersPolicy filtersPolicy,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    IFormMetaCallQuotaService metaCallQuota)
 {
     public async Task<Result<StructuredFormVersion>> LoadPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct)
     {
@@ -34,6 +36,10 @@ internal sealed class FormPreviewBuilder(
     public async Task<Result<FormPreviewLinkResponse>> RequestPreviewAsync(StructuredFormVersion version, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(version);
+
+        // Pedir la vista a Meta gasta del cupo de llamadas de la organización, como publicar (E14, §6.5).
+        var admitted = await metaCallQuota.AdmitAsync(ct);
+        if (admitted.IsFailure) return admitted.Error;
 
         var access = await filtersPolicy.DecidePreviewSampleAccessAsync(ct);
         var culture = CultureInfo.CurrentUICulture.Name is { Length: > 0 } current ? current : "es";

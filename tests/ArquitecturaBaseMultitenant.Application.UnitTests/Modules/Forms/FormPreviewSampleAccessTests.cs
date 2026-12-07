@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -72,7 +73,8 @@ public sealed class FormPreviewSampleAccessTests
                     new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc))));
             },
         });
-        var builder = new FormPreviewBuilder(InterfaceStub.Of<IFormReader>([]), harness.Builder, channel, policy, currentUser);
+        var quota = InterfaceStub.Of<IFormMetaCallQuotaService>(new() { ["AdmitAsync"] = _ => Task.FromResult(Result.Success()) });
+        var builder = new FormPreviewBuilder(InterfaceStub.Of<IFormReader>([]), harness.Builder, channel, policy, currentUser, quota);
 
         // 1. Con formcatalogs.read, sin ver clientes ni users.read ni formcatalogs.manage: el catálogo manual sí, las personas no.
         Assert.True((await builder.RequestPreviewAsync(version, Ct)).IsSuccess);

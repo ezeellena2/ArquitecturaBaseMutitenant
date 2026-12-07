@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
@@ -5,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -18,7 +22,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// <summary>
 /// E17 · B2: el único filtro de disponibilidad. <see cref="FormAvailabilityPolicy"/> en memoria y
 /// <see cref="FormAvailabilityQueryFilters"/> en SQL dicen lo mismo, y el envío desde el chat no ofrece ni encuentra un formulario
-/// dado de baja ni uno borrado; el de otra organización tampoco aparece.
+/// dado de baja ni uno borrado; el de otra organización tampoco aparece. B3: dar de baja escribe solo la fila de estado, bajo su
+/// bloqueo: guarda quién y cuándo, lo audita, frena con una publicación abierta, sin versión activa o ya dado de baja, y quien edita
+/// el borrador guarda sin 409.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormLifecycleTests(ApiFactory factory)
@@ -57,6 +63,151 @@ public sealed class FormLifecycleTests(ApiFactory factory)
         Assert.Equal(inMemory, inSql);
         Assert.Equal([active], inSql);
         await AssertOnlyTheActiveIsSendableAsync(tenantId, active, [deactivated, deleted]);
+    }
+
+    [Fact]
+    public async Task Deactivating_keeps_the_active_version_says_who_and_when_audits_it_and_a_second_time_is_already_deactivated()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Dar de baja");
+        var (formId, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Visitas", "VIS", 2, StartUtc);
+
+        using var deactivated = await client.PostAsync($"{FormsTestData.Forms}/{formId}/deactivation", content: null, Ct);
+        var body = await ReadAsync(deactivated, HttpStatusCode.OK);
+        var atUtc = body.GetProperty("deactivatedAtUtc").GetDateTimeOffset();
+
+        using var detail = await client.GetAsync($"{FormsTestData.Forms}/{formId}", Ct);
+        var form = await ReadAsync(detail, HttpStatusCode.OK);
+        var by = form.GetProperty("deactivated");
+        Assert.False(string.IsNullOrWhiteSpace(by.GetProperty("byName").GetString()));
+        Assert.Equal(atUtc, by.GetProperty("atUtc").GetDateTimeOffset());
+        Assert.True(form.GetProperty("hasRecords").GetBoolean());
+        Assert.Equal(1, form.GetProperty("activeVersion").GetProperty("number").GetInt32());
+
+        // El alta la audita el interceptor; la baja, el servicio, porque la fila de estado no se audita sola.
+        var entry = Assert.Single(await ReadInTenantAsync(tenantId, db => db.Set<AuditEntry>().AsNoTracking()
+            .Where(row => row.EntityType == nameof(FormDefinition) && row.EntityId == formId && row.Action != AuditAction.Created)
+            .ToListAsync(Ct)));
+        Assert.Equal(AuditAction.Updated, entry.Action);
+        Assert.Equal(ownerId, entry.ActorId);
+        using (var changes = JsonDocument.Parse(entry.Changes))
+        {
+            Assert.Equal([FormLifecycleWriter.DeactivatedAuditKey], changes.RootElement.EnumerateObject().Select(field => field.Name));
+        }
+
+        using var again = await client.PostAsync($"{FormsTestData.Forms}/{formId}/deactivation", content: null, Ct);
+        Assert.Equal(FormDefinitionErrors.AlreadyDeactivatedCode, (await ReadAsync(again, HttpStatusCode.Conflict)).GetProperty("code").GetString());
+        var state = await StateAsync(tenantId, formId);
+        Assert.Equal(atUtc.UtcDateTime, state.DeactivatedAtUtc);
+        Assert.Equal(ownerId, state.DeactivatedByUserId);
+        Assert.Equal(2, state.LastRecordNumber);
+    }
+
+    [Fact]
+    public async Task An_open_publication_a_draft_or_a_deleted_form_is_not_deactivated()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Baja frenada");
+        var (publishing, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Publicando", "PUB", 0, StartUtc);
+        var openId = await OpenPublicationAsync(tenantId, publishing, ownerId);
+        var draft = await SeedDraftAsync(tenantId, "Borrador", "BRR");
+        var (deleted, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Borrado", "BOR", 0, StartUtc);
+        await DeleteAsync(tenantId, deleted);
+
+        using var open = await client.PostAsync($"{FormsTestData.Forms}/{publishing}/deactivation", content: null, Ct);
+        var problem = await ReadAsync(open, HttpStatusCode.Conflict);
+        Assert.Equal(FormPublicationErrors.InProgressCode, problem.GetProperty("code").GetString());
+        Assert.Equal(openId, problem.GetProperty(FormPublicationErrors.PublicationIdKey).GetGuid());
+        using var notPublished = await client.PostAsync($"{FormsTestData.Forms}/{draft}/deactivation", content: null, Ct);
+        Assert.Equal(FormDefinitionErrors.NotPublishedCode, (await ReadAsync(notPublished, HttpStatusCode.Conflict)).GetProperty("code").GetString());
+        using var gone = await client.PostAsync($"{FormsTestData.Forms}/{deleted}/deactivation", content: null, Ct);
+        Assert.Equal(FormDefinitionErrors.NotFoundCode, (await ReadAsync(gone, HttpStatusCode.NotFound)).GetProperty("code").GetString());
+
+        foreach (var formId in new[] { publishing, draft, deleted }) Assert.Null((await StateAsync(tenantId, formId)).DeactivatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Two_deactivations_at_once_wait_for_the_state_row_and_the_second_is_already_deactivated()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Baja doble");
+        var (formId, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Doble", "DOB", 0, StartUtc);
+
+        var (connection, transaction) = await FormsTestData.HoldFormStateAsync(factory, tenantId, formId);
+        Task<HttpResponseMessage> first, second;
+        await using (connection)
+        await using (transaction)
+        {
+            first = client.PostAsync($"{FormsTestData.Forms}/{formId}/deactivation", content: null, Ct);
+            second = client.PostAsync($"{FormsTestData.Forms}/{formId}/deactivation", content: null, Ct);
+            await FormsTestData.WaitForFormStateWaiterAsync(factory);
+            await transaction.RollbackAsync(Ct);
+        }
+
+        using var one = await first;
+        using var other = await second;
+        var outcomes = new[] { one, other }.Select(response => response.StatusCode).Order().ToArray();
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], outcomes);
+        var loser = one.StatusCode == HttpStatusCode.Conflict ? one : other;
+        Assert.Equal(FormDefinitionErrors.AlreadyDeactivatedCode, (await ReadAsync(loser, HttpStatusCode.Conflict)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Whoever_edits_the_draft_saves_after_a_deactivation_without_a_409()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Baja y borrador");
+        var (formId, fieldId, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Editado", "EDI", 0, StartUtc);
+        using var read = await client.GetAsync($"{FormsTestData.Forms}/{formId}", Ct);
+        var version = (await ReadAsync(read, HttpStatusCode.OK)).GetProperty("version").GetUInt32();
+
+        using var deactivated = await client.PostAsync($"{FormsTestData.Forms}/{formId}/deactivation", content: null, Ct);
+        await ReadAsync(deactivated, HttpStatusCode.OK);
+
+        using var saved = await client.PutAsJsonAsync($"{FormsTestData.Forms}/{formId}/draft", new
+        {
+            name = "Editado después de la baja",
+            prefix = "EDI",
+            audience = "Both",
+            submitLabel = "Enviar",
+            questions = new object[] { new { fieldId, type = "ShortText", label = "Nombre completo", required = false, maxLength = 80 } },
+            titles = Array.Empty<object>(),
+            version,
+        }, Ct);
+        Assert.NotEqual(version, (await ReadAsync(saved, HttpStatusCode.OK)).GetProperty("version").GetUInt32());
+        Assert.NotNull((await StateAsync(tenantId, formId)).DeactivatedAtUtc);
+    }
+
+    private static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected)
+    {
+        var text = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == expected, $"{(int)response.StatusCode} {text}");
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private Task<FormDefinitionState> StateAsync(Guid tenantId, Guid formId) =>
+        ReadInTenantAsync(tenantId, db => db.Set<FormDefinitionState>().AsNoTracking().SingleAsync(row => row.DefinitionId == formId, Ct));
+
+    private async Task<T> ReadInTenantAsync<T>(Guid tenantId, Func<ApplicationDbContext, Task<T>> read)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        return await read(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+    }
+
+    // Una publicación pedida y sin terminar (Pending) de la versión 2, como la deja «Publicar» hasta que el canal contesta.
+    private async Task<Guid> OpenPublicationAsync(Guid tenantId, Guid formId, Guid ownerId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var publicationId = Guid.Empty;
+        await SaveAsync(services, async db =>
+        {
+            var definition = await db.Set<FormDefinition>().AsNoTracking().SingleAsync(row => row.Id == formId, Ct);
+            var version = FormVersion.Seal(definition, 2, ownerId, StartUtc).Value;
+            var publication = FormPublication.Create(formId, version.Id, ownerId, StartUtc);
+            db.AddRange(version, publication);
+            publicationId = publication.Id;
+        });
+        return publicationId;
     }
 
     // El envío desde el chat, con la organización como la deja el canal: la lista y la búsqueda por id solo ven el activo.

@@ -14,12 +14,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 internal sealed class FormReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormReader
 {
     // Los órdenes por las respuestas (E15, precisión 3) salen del estado y de la última respuesta: sin respuestas, la clave es null y
-    // la regla común la deja al final en los dos sentidos. La cantidad es LastRecordNumber, porque las respuestas no se borran.
+    // la regla común la deja al final en los dos sentidos. La cantidad es LastRecordNumber, porque las respuestas no se borran. El
+    // estado ordena por su lugar en el circuito: los dados de baja, después de los activos (E17, 264).
     private static readonly SortMap<FormSortRow> Sort = new()
     {
         ["name"] = form => form.Name,
         ["questionCount"] = form => form.QuestionCount,
-        ["status"] = form => form.Status,
+        ["status"] = form => form.StatusRank,
         ["updatedAtUtc"] = form => form.UpdatedAtUtc,
         [FormListSortFields.RecordCount] = form => form.LastRecordNumber,
         [FormListSortFields.LastRecordNumber] = form => form.LastRecordNumber,
@@ -90,9 +91,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 latestPublications.GetValueOrDefault(row.Id),
                 row.LastRecordNumber ?? 0,
                 LastRecordOf(row),
-                // El ciclo de vida (E17, K1): B3 lee la baja y si tiene respuestas, y B12 los envíos abiertos y el retiro.
-                DeactivatedAtUtc: null,
-                HasRecords: false,
+                // El ciclo de vida (E17): la baja y si tiene respuestas salen de la fila de estado; B12 suma los envíos abiertos y el retiro.
+                AsUtc(row.DeactivatedAtUtc),
+                HasRecords: row.LastRecordNumber is not null,
                 OpenSends: null,
                 Retirement: null);
         });
@@ -101,19 +102,28 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     public async Task<PagedResult<FormOverviewResponse>> ListOverviewAsync(ListFormOverviewRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var page = await ListRows(tenantContext.RequiredTenantId, request.Search, status: null, overview: true)
+        // overview solo ve lo publicado: Active son los publicados que siguen activos, y Deactivated, los dados de baja (E17).
+        var status = request.Status == FormOverviewStatusFilter.Deactivated ? FormStatusFilter.Deactivated : FormStatusFilter.Published;
+        var page = await ListRows(tenantContext.RequiredTenantId, request.Search, status, overview: true)
             .ApplySort(SortDescriptor.Parse(request.Sort), OverviewSort, DefaultSort, row => row.Id)
             .ToPagedResultAsync(request, ct);
         return page.Map(row => new FormOverviewResponse(row.Id, row.ActiveName!, row.Prefix, row.LastRecordNumber ?? 0,
-            LastRecordOf(row)));
+            LastRecordOf(row), AsUtc(row.DeactivatedAtUtc)));
     }
 
+    // Los activos y los dados de baja (E17), en una sola consulta agrupada por la baja de la fila de estado; lo borrado no cuenta.
     public async Task<FormFilterCountsResponse> CountFiltersAsync(CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
-        var total = await context.Set<FormDefinition>().AsNoTracking()
-            .CountAsync(form => form.TenantId == tenantId, ct);
-        return new FormFilterCountsResponse(total, Deactivated: 0);
+        var counts = await (from form in context.Set<FormDefinition>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                            join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                                on form.Id equals state.DefinitionId into stateGroup
+                            from state in stateGroup.DefaultIfEmpty()
+                            group form by state != null && state.DeactivatedAtUtc != null into byDeactivation
+                            select new { Deactivated = byDeactivation.Key, Count = byDeactivation.Count() }).ToListAsync(ct);
+        return new FormFilterCountsResponse(
+            counts.Where(row => !row.Deactivated).Sum(row => row.Count),
+            counts.Where(row => row.Deactivated).Sum(row => row.Count));
     }
 
     public async Task<FormStoredDetailRow?> FindAsync(Guid formId, CancellationToken ct)
@@ -142,7 +152,10 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             latestPublication,
             AsUtc(row.ModifiedAtUtc),
             row.ModifiedBy,
-            row.Version);
+            row.Version,
+            AsUtc(row.DeactivatedAtUtc),
+            row.DeactivatedByUserId,
+            row.HasRecords);
     }
 
     // El prefijo de un formulario borrado sigue reservado (E17): las dos lecturas del prefijo ven también los borrados, como el
@@ -592,6 +605,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                        Prefix = form.Prefix,
                        Audience = form.Audience,
                        Status = state != null && state.ActiveVersionId != null ? FormStatus.Published : FormStatus.Draft,
+                       StatusRank = state != null && state.DeactivatedAtUtc != null ? 2
+                           : state != null && state.ActiveVersionId != null ? 0 : 1,
+                       DeactivatedAtUtc = state != null ? state.DeactivatedAtUtc : null,
                        QuestionCount = counts.QuestionCount,
                        UpdatedAtUtc = form.ModifiedAtUtc ?? form.CreatedAtUtc,
                        ActiveVersionId = state != null ? state.ActiveVersionId : null,
@@ -600,12 +616,14 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                        LastRecordAtUtc = last != null ? (DateTime?)last.SubmittedAtUtc : null,
                    };
 
-        if (overview) return rows.Where(row => row.ActiveName != null);
+        // «Todos» son los activos: publicados y borradores; los dados de baja tienen su propio filtro (E17).
+        if (overview) rows = rows.Where(row => row.ActiveName != null);
         return status switch
         {
-            FormStatusFilter.Published => rows.Where(row => row.ActiveVersionId != null),
-            FormStatusFilter.Drafts => rows.Where(row => row.ActiveVersionId == null),
-            _ => rows,
+            FormStatusFilter.Published => rows.Where(row => row.DeactivatedAtUtc == null && row.ActiveVersionId != null),
+            FormStatusFilter.Drafts => rows.Where(row => row.DeactivatedAtUtc == null && row.ActiveVersionId == null),
+            FormStatusFilter.Deactivated => rows.Where(row => row.DeactivatedAtUtc != null),
+            _ => rows.Where(row => row.DeactivatedAtUtc == null),
         };
     }
 
@@ -684,7 +702,10 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
              form.ModifiedBy ?? form.CreatedBy,
              form.Version,
              state != null && state.PrefixLockedAtUtc != null,
-             state != null ? state.ActiveVersionId : null)).SingleOrDefaultAsync(ct);
+             state != null ? state.ActiveVersionId : null,
+             state != null ? state.DeactivatedAtUtc : null,
+             state != null ? state.DeactivatedByUserId : null,
+             state != null && state.LastRecordNumber > 0)).SingleOrDefaultAsync(ct);
 
     private IQueryable<FormStoredPublicationRow> QueryPublications(Guid tenantId, Guid formId, Guid? publicationId) =>
         from publication in context.Set<FormPublication>().AsNoTracking()
@@ -703,6 +724,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             publication.RequestedByUserId);
 
     private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private static DateTime? AsUtc(DateTime? value) => value is { } utc ? AsUtc(utc) : null;
 
     public async Task<FormStoredRecordSnapshotRow?> FindRecordBySourceKeyAsync(string sourceKey, CancellationToken ct)
     {
@@ -808,7 +831,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     }
 
     private sealed record FormHeaderAndStateProjection(Guid Id, string Name, string Prefix, FormAudience Audience, string Draft,
-        DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId);
+        DateTime ModifiedAtUtc, Guid? ModifiedBy, uint Version, bool PrefixLocked, Guid? ActiveVersionId, DateTime? DeactivatedAtUtc,
+        Guid? DeactivatedByUserId, bool HasRecords);
 
     private sealed class FormSortRow
     {
@@ -818,6 +842,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         public string Prefix { get; init; } = string.Empty;
         public FormAudience Audience { get; init; }
         public FormStatus Status { get; init; }
+        public int StatusRank { get; init; }
+        public DateTime? DeactivatedAtUtc { get; init; }
         public int QuestionCount { get; init; }
         public DateTime UpdatedAtUtc { get; init; }
         public Guid? ActiveVersionId { get; init; }

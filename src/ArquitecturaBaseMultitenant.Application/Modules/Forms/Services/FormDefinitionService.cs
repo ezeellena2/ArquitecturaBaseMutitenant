@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// Diseño de formularios de la organización (E14, B3): listado, resumen, detalle, alta con prefijo propuesto y edición del borrador con
-/// concurrencia optimista (<c>xmin</c>) aislada del estado operativo (<see cref="FormDefinitionState"/>).
+/// concurrencia optimista (<c>xmin</c>) aislada del estado operativo (<see cref="FormDefinitionState"/>), y su ciclo de vida (E17).
 /// </summary>
 internal sealed partial class FormDefinitionService(
     IFormReader reader,
@@ -25,7 +25,7 @@ internal sealed partial class FormDefinitionService(
     FormDetailBuilder details,
     FormPreviewBuilder previewBuilder,
     FormListBuilder lists,
-    IFormMetaCallQuotaService metaCallQuota,
+    FormLifecycleWriter lifecycle,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -127,11 +127,19 @@ internal sealed partial class FormDefinitionService(
         {
             var version = await previewBuilder.LoadPublishedVersionAsync(formId, versionId, cancellationToken);
             if (version.IsFailure) return version.Error;
-
-            var admitted = await metaCallQuota.AdmitAsync(cancellationToken);
-            if (admitted.IsFailure) return admitted.Error;
-
             return await previewBuilder.RequestPreviewAsync(version.Value, cancellationToken);
+        });
+
+    public Task<Result<FormDeactivationResponse>> DeactivateAsync(Guid formId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<FormDeactivationResponse>(logger, clock, "DeactivateForm", async () =>
+        {
+            // Una sola UoW, bajo el bloqueo de la fila de estado (E17, T7): no escribe la del borrador ni le cambia el xmin a quien edita.
+            var deactivated = await unitOfWork.ExecuteInTransactionAsync(ct => lifecycle.DeactivateAsync(formId, ct),
+                CommitPolicy.OnSuccess, cancellationToken);
+            if (deactivated.IsFailure) return deactivated.Error;
+
+            LogFormDeactivated(logger, formId);
+            return deactivated.Value;
         });
 
     private async Task<Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)>> CreateCoreAsync(
@@ -190,4 +198,7 @@ internal sealed partial class FormDefinitionService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Form definition {FormId} draft saved.")]
     private static partial void LogFormDraftSaved(ILogger logger, Guid formId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Form definition {FormId} deactivated.")]
+    private static partial void LogFormDeactivated(ILogger logger, Guid formId);
 }

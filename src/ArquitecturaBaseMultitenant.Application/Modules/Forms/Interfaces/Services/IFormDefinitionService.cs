@@ -22,4 +22,10 @@ public interface IFormDefinitionService
     Task<Result<FormDraftUpdatedResponse>> UpdateDraftAsync(UpdateFormDraftRequest request, CancellationToken cancellationToken);
 
     Task<Result<FormPreviewLinkResponse>> GetPreviewAsync(Guid formId, Guid versionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Da de baja el formulario (E17): guarda quién y cuándo en la fila de estado y deja de ofrecerlo. Conserva la versión activa, la
+    /// numeración y los envíos abiertos; no lleva <c>version</c>, porque lo protege el estado bajo su bloqueo.
+    /// </summary>
+    Task<Result<FormDeactivationResponse>> DeactivateAsync(Guid formId, CancellationToken cancellationToken);
 }

@@ -3,11 +3,12 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 /// <summary>
-/// Los datos persistidos de un formulario para armar <see cref="FormDetailResponse"/> sin exponer entidades de EF en Application.
+/// Los datos persistidos de un formulario para armar <see cref="FormDetailResponse"/> sin exponer entidades de EF en Application. De
+/// la fila de estado (E17): la baja, quién la hizo y si tiene respuestas (<c>LastRecordNumber &gt; 0</c>).
 /// </summary>
 public sealed record FormStoredDetailRow(Guid Id, string Name, string Prefix, bool PrefixLocked, FormAudience Audience,
     string DraftJson, FormStoredActiveVersionRow? ActiveVersion, FormStoredPublicationRow? Publication, DateTime ModifiedAtUtc,
-    Guid? ModifiedBy, uint Version)
+    Guid? ModifiedBy, uint Version, DateTime? DeactivatedAtUtc, Guid? DeactivatedByUserId, bool HasRecords)
 {
     public override string ToString() => nameof(FormStoredDetailRow);
 }

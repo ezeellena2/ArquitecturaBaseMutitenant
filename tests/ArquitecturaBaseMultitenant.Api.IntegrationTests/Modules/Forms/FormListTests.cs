@@ -21,7 +21,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// E15 · B10 (79, 264 y precisión 3): la lista «Formularios» suma, con <c>formrecords.read</c>, la cantidad de respuestas (de
 /// <c>LastRecordNumber</c>) y la última (la de ese número), y quien ve respuestas sin <c>forms.read</c> lee <c>GET /overview</c>: solo
 /// los publicados, con el nombre de su versión activa y nunca el del borrador. Los tres órdenes nuevos dejan a los formularios sin
-/// respuestas al final en los dos sentidos, y una página se lee con las mismas consultas, tenga una fila o varias.
+/// respuestas al final en los dos sentidos, y una página se lee con las mismas consultas, tenga una fila o varias. E17 · B3: «Todos»
+/// son los activos, los dados de baja tienen su filtro y su conteo, cada fila dice su baja y si tiene respuestas, y overview suma el
+/// estado.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormListTests(ApiFactory factory)
@@ -108,6 +110,49 @@ public sealed class FormListTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.BadRequest, unsorted.StatusCode);
         using var designList = await viewer.GetAsync(FormsTestData.Forms, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, designList.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_deactivated_form_leaves_the_active_ones_and_has_its_own_filter_count_and_overview_status()
+    {
+        var world = await SeedAsync("Dados de baja");
+        using var deactivated = await world.Client.PostAsync($"{FormsTestData.Forms}/{world.Beta}/deactivation", content: null, Ct);
+        Assert.Equal(HttpStatusCode.OK, deactivated.StatusCode);
+
+        var active = await ListAsync(world.Client, "");
+        Assert.Equal(["Delta", "Gamma", "Zeta borrador"], Names(active));
+        Assert.Equal(Names(active), Names(await ListAsync(world.Client, "&status=All")));
+        Assert.True(Item(active, world.Alfa).GetProperty("hasRecords").GetBoolean());
+        Assert.False(Item(active, world.Gamma).GetProperty("hasRecords").GetBoolean());
+        Assert.False(Item(active, world.Delta).GetProperty("hasRecords").GetBoolean());
+        Assert.All(active.GetProperty("items").EnumerateArray(), item => Assert.True(IsNull(item, "deactivatedAtUtc")));
+        Assert.Equal(["Gamma", "Zeta borrador"], Names(await ListAsync(world.Client, "&status=Published")));
+        Assert.Equal(["Delta"], Names(await ListAsync(world.Client, "&status=Drafts")));
+        // Por estado, los publicados antes que los borradores, como siempre; los dados de baja no se mezclan con los activos.
+        Assert.Equal("Delta", Names(await ListAsync(world.Client, "&sort=status"))[^1]);
+        Assert.Equal("Delta", Names(await ListAsync(world.Client, "&sort=-status"))[0]);
+
+        var gone = await ListAsync(world.Client, "&status=Deactivated&sort=status");
+        Assert.Equal(["Beta"], Names(gone));
+        var beta = Item(gone, world.Beta);
+        Assert.Equal("Published", beta.GetProperty("status").GetString());
+        Assert.False(IsNull(beta, "deactivatedAtUtc"));
+        Assert.True(beta.GetProperty("hasRecords").GetBoolean());
+        Assert.Equal(1, beta.GetProperty("recordCount").GetInt32());
+
+        var counts = await GetPageAsync(world.Client, $"{FormsTestData.Forms}/filter-counts");
+        Assert.Equal(3, counts.GetProperty("all").GetInt32());
+        Assert.Equal(1, counts.GetProperty("deactivated").GetInt32());
+
+        var viewer = await FormsTestData.MemberAsync(factory, world.TenantId, Permissions.Forms.RecordsRead);
+        var published = await OverviewAsync(viewer, "");
+        Assert.Equal(["Alfa", "Gamma"], Names(published));
+        Assert.Equal(Names(published), Names(await OverviewAsync(viewer, "&status=Active")));
+        Assert.True(IsNull(Item(published, world.Alfa), "deactivatedAtUtc"));
+        var overviewGone = await OverviewAsync(viewer, "&status=Deactivated&sort=-recordCount");
+        Assert.Equal(["Beta"], Names(overviewGone));
+        Assert.False(IsNull(Item(overviewGone, world.Beta), "deactivatedAtUtc"));
+        Assert.Empty(Names(await OverviewAsync(viewer, "&status=Deactivated&search=Gamma")));
     }
 
     [Fact]

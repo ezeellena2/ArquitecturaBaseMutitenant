@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Structured
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -26,6 +27,7 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
         var actorIds = new HashSet<Guid>();
         if (row.ModifiedBy is { } modifierId) actorIds.Add(modifierId);
         if (row.Publication?.RequestedByUserId is { } requesterId) actorIds.Add(requesterId);
+        if (row.DeactivatedByUserId is { } deactivatorId) actorIds.Add(deactivatorId);
         var resolvedNames = actorIds.Count == 0
             ? new Dictionary<Guid, string>()
             : await names.FindAsync([.. actorIds], ct);
@@ -63,11 +65,21 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.ModifiedAtUtc,
             modifiedBy,
             row.Version,
-            // El ciclo de vida (E17, K1): B3 lee la baja y si tiene respuestas, y B12 el retiro.
-            Deactivated: null,
-            HasRecords: false,
+            // El ciclo de vida (E17): la baja y si tiene respuestas salen de la fila de estado; B12 suma el retiro.
+            DeactivatedOf(row, resolvedNames),
+            row.HasRecords,
             Retirement: null);
     }
+
+    // Quién lo dio de baja va en una frase (175): sin el nombre de la persona, «Persona sin información», como la planilla.
+    private static FormDeactivatedResponse? DeactivatedOf(FormStoredDetailRow row, IReadOnlyDictionary<Guid, string> resolvedNames) =>
+        row.DeactivatedAtUtc is not { } atUtc
+            ? null
+            : new FormDeactivatedResponse(
+                row.DeactivatedByUserId is { } byId && resolvedNames.GetValueOrDefault(byId) is { Length: > 0 } name
+                    ? name
+                    : FormsTexts.Get("RecordExport.Respondent.Unknown"),
+                atUtc);
 
     internal sealed record CreatedDetailContext(bool CanManage, bool CanPublish, bool HasConnectedNumber, string? CreatorDisplayName,
         IReadOnlyDictionary<Guid, IReadOnlyList<FormRecipientFilterResponse>> RecipientFilters);

@@ -18,8 +18,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 
 /// <summary>
 /// Los formularios de la organización (E14): el listado, el alta y el borrador (B3), comprobar y publicar en WhatsApp, consultar o
-/// resolver una publicación (B5) y abrir la vista oficial (B7). El ciclo de vida (E17): dar de baja, borrar y copiar responden 501
-/// hasta que su tarea los conecte con su servicio. Un formulario ajeno o con <c>forms</c> apagada responde 404, igual que uno
+/// resolver una publicación (B5) y abrir la vista oficial (B7). El ciclo de vida (E17): dar de baja ya está conectada (B3); borrar y
+/// copiar responden 501 hasta que su tarea los conecte con su servicio. Un formulario ajeno o con <c>forms</c> apagada responde 404, igual que uno
 /// inexistente.
 /// </summary>
 [ApiController]
@@ -248,7 +248,8 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult Deactivate([FromRoute] Guid id) => Pending();
+    public async Task<IActionResult> Deactivate([FromRoute] Guid id, CancellationToken cancellationToken) =>
+        (await forms.DeactivateAsync(id, cancellationToken)).ToActionResult(this);
 
     /// <summary>Borrar (E17): con la version del formulario; sin respuestas, envíos abiertos ni publicación en curso.</summary>
     [HttpDelete("{id:guid}")]
