@@ -1,13 +1,13 @@
 using Hangfire.Common;
 using Hangfire.Server;
-using Hangfire.Storage;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 
 /// <summary>
-/// Toma sin espera el lock distribuido <c>scheduled-job:&lt;id&gt;</c> en Hangfire antes de correr un trabajo recurrente.
-/// Si otra ejecución del mismo id sigue en curso en cualquier copia, marca <see cref="PerformingContext.Canceled"/> para
-/// saltearla sin fallar ni bloquear el worker (ADR 0076 §5).
+/// Toma sin espera el lock <c>scheduled-job:&lt;id&gt;</c> de <see cref="ScheduledJobLocks"/> antes de correr un trabajo
+/// recurrente. Si otra ejecución del mismo id sigue en curso en cualquier copia, marca <see cref="PerformingContext.Canceled"/>
+/// para saltearla sin fallar ni bloquear el worker (ADR 0076 §5). No usa el lock distribuido de Hangfire, que vence a los
+/// 10 minutos sin renovarse y ocupa una conexión de su pool mientras dura el trabajo.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class SkipWhenRunningAttribute : JobFilterAttribute, IServerFilter
@@ -26,15 +26,18 @@ public sealed class SkipWhenRunningAttribute : JobFilterAttribute, IServerFilter
             throw new InvalidOperationException("SkipWhenRunningAttribute requires the scheduled job id as the first argument.");
         }
 
-        try
+        if (context.Storage is not ScheduledJobStorage storage)
         {
-            var handle = context.Connection.AcquireDistributedLock($"scheduled-job:{jobId}", TimeSpan.Zero);
+            throw new InvalidOperationException("SkipWhenRunningAttribute requires the ScheduledJobStorage of SchedulingRegistration.");
+        }
+
+        if (storage.Locks.TryAcquire(jobId) is { } handle)
+        {
             context.Items[LockHandleKey] = handle;
+            return;
         }
-        catch (DistributedLockTimeoutException)
-        {
-            context.Canceled = true;
-        }
+
+        context.Canceled = true;
     }
 
     public void OnPerformed(PerformedContext context)

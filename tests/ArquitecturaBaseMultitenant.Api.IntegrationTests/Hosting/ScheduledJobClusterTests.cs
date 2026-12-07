@@ -4,7 +4,6 @@ using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Hangfire;
 using Hangfire.Common;
 using Hangfire.PostgreSql;
-using Hangfire.PostgreSql.Factories;
 using Hangfire.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -70,6 +69,61 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         var firstState = await WaitForTerminalStateAsync(nodeA.Storage, firstBlockingId, Ct);
         Assert.Equal("Succeeded", firstState);
         Assert.Equal(1, state.BlockingExecutions);
+    }
+
+    [Fact]
+    public async Task A_run_longer_than_the_hangfire_lock_timeout_still_skips_the_next_occurrence()
+    {
+        // El lock distribuido de Hangfire vence (DistributedLockTimeout, 10 min por defecto; 1 s acá) sin renovarse, y quien
+        // llega lo borra por viejo: el lock de cada trabajo no puede depender de él, sino durar lo que dure la corrida.
+        var state = new ClusterProbeState();
+        await using var nodeA = BuildClusterNode(state, includeObsolete: false, hangfireLockTimeout: TimeSpan.FromSeconds(1));
+        await using var nodeB = BuildClusterNode(state, includeObsolete: false, hangfireLockTimeout: TimeSpan.FromSeconds(1));
+        await nodeA.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+
+        using var serverA = StartServer(nodeA.Services, "node-a");
+        using var serverB = StartServer(nodeB.Services, "node-b");
+        var manager = (IRecurringJobManagerV2)nodeA.Services.GetRequiredService<IRecurringJobManager>();
+
+        var firstBlockingId = manager.TriggerJob(BlockingProbeJob.Id);
+        await state.BlockingEntered.Task.WaitAsync(WaitTimeout, Ct);
+        await Task.Delay(TimeSpan.FromSeconds(2.5), Ct);
+
+        var secondBlockingId = manager.TriggerJob(BlockingProbeJob.Id);
+        var skippedState = await WaitForTerminalStateAsync(nodeA.Storage, secondBlockingId, Ct);
+        Assert.Equal("Deleted", skippedState);
+        Assert.Equal(1, state.BlockingExecutions);
+        Assert.Equal(1, state.MaxConcurrentBlocking);
+
+        state.ReleaseBlocking.TrySetResult();
+        Assert.Equal("Succeeded", await WaitForTerminalStateAsync(nodeA.Storage, firstBlockingId, Ct));
+    }
+
+    [Fact]
+    public async Task Running_jobs_on_every_worker_do_not_hold_the_connections_of_the_hangfire_pool()
+    {
+        // Dos trabajos largos, uno por worker, con un pool de Hangfire de dos conexiones: ninguno puede quedarse con una
+        // mientras corre, porque el tablero, el latido y el programador de esa copia las siguen usando.
+        var state = new ClusterProbeState();
+        await using var node = BuildClusterNode(state, includeObsolete: false, poolTimeoutSeconds: 10);
+        await node.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
+
+        using var server = StartServer(node.Services, "node-busy");
+        var manager = (IRecurringJobManagerV2)node.Services.GetRequiredService<IRecurringJobManager>();
+
+        var blockingId = manager.TriggerJob(BlockingProbeJob.Id);
+        var secondBlockingId = manager.TriggerJob(SecondBlockingProbeJob.Id);
+        await state.BlockingEntered.Task.WaitAsync(WaitTimeout, Ct);
+        await state.SecondBlockingEntered.Task.WaitAsync(WaitTimeout, Ct);
+
+        var watch = Stopwatch.StartNew();
+        var statistics = node.Storage.GetMonitoringApi().GetStatistics();
+        Assert.Equal(2, statistics.Processing);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"The dashboard waited {watch.Elapsed} for a connection.");
+
+        state.ReleaseBlocking.TrySetResult();
+        Assert.Equal("Succeeded", await WaitForTerminalStateAsync(node.Storage, blockingId, Ct));
+        Assert.Equal("Succeeded", await WaitForTerminalStateAsync(node.Storage, secondBlockingId, Ct));
     }
 
     [Fact]
@@ -151,7 +205,11 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         Assert.DoesNotContain(sensitiveToken, storedPayload, StringComparison.Ordinal);
     }
 
-    private ClusterNode BuildClusterNode(ClusterProbeState state, bool includeObsolete)
+    private ClusterNode BuildClusterNode(
+        ClusterProbeState state,
+        bool includeObsolete,
+        TimeSpan? hangfireLockTimeout = null,
+        int poolTimeoutSeconds = 15)
     {
         SchedulingRegistration.EnsureSerializerConfigured();
 
@@ -161,15 +219,23 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
             PrepareSchemaIfNecessary = false,
             QueuePollInterval = TimeSpan.FromMilliseconds(150),
             EnableLongPolling = false,
+            UseSlidingInvisibilityTimeout = true,
+            DistributedLockTimeout = hangfireLockTimeout ?? TimeSpan.FromMinutes(10),
         };
         var connectionString = new NpgsqlConnectionStringBuilder(factory.RuntimeConnectionString)
         {
             Pooling = true,
             MinPoolSize = 0,
             MaxPoolSize = 2,
+            Timeout = poolTimeoutSeconds,
             ApplicationName = $"hf-cluster-{Guid.NewGuid():N}",
         }.ConnectionString;
-        var storage = new PostgreSqlStorage(new NpgsqlConnectionFactory(connectionString, storageOptions), storageOptions);
+        var locksConnectionString = new NpgsqlConnectionStringBuilder(factory.RuntimeConnectionString)
+        {
+            Pooling = false,
+            ApplicationName = $"hf-cluster-locks-{Guid.NewGuid():N}",
+        }.ConnectionString;
+        var storage = SchedulingRegistration.CreateStorage(connectionString, locksConnectionString, storageOptions);
 
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
@@ -180,6 +246,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         services.AddSingleton<ScheduledJobCatalogSync>();
         services.AddScheduledJob<OnceProbeJob>();
         services.AddScheduledJob<BlockingProbeJob>();
+        services.AddScheduledJob<SecondBlockingProbeJob>();
         services.AddScheduledJob<FailingProbeJob>();
         if (includeObsolete)
         {
@@ -189,14 +256,14 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         return new ClusterNode(services.BuildServiceProvider(), storage);
     }
 
-    private static BackgroundJobServer StartServer(IServiceProvider services, string serverName)
+    private static BackgroundJobServer StartServer(IServiceProvider services, string serverName, int workerCount = 2)
     {
         var storage = services.GetRequiredService<JobStorage>();
         var activator = services.GetRequiredService<JobActivator>();
         var options = new BackgroundJobServerOptions
         {
             ServerName = $"{serverName}-{Guid.NewGuid():N}",
-            WorkerCount = 2,
+            WorkerCount = workerCount,
             Activator = activator,
             SchedulePollingInterval = TimeSpan.FromMilliseconds(200),
             HeartbeatInterval = TimeSpan.FromSeconds(30),
@@ -257,6 +324,14 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
 
         public TaskCompletionSource ReleaseBlocking { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        public TaskCompletionSource SecondBlockingEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task RunSecondBlockingAsync(CancellationToken ct)
+        {
+            SecondBlockingEntered.TrySetResult();
+            await ReleaseBlocking.Task.WaitAsync(ct);
+        }
+
         public void RecordOnce() => Interlocked.Increment(ref _onceExecutions);
 
         public void RecordFailure() => Interlocked.Increment(ref _failingExecutions);
@@ -310,6 +385,15 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         public static string Cron => "0 4 * * *";
 
         public Task RunAsync(CancellationToken cancellationToken) => state.RunBlockingAsync(cancellationToken);
+    }
+
+    private sealed class SecondBlockingProbeJob(ClusterProbeState state) : IScheduledJob
+    {
+        public static string Id => "test.cluster-second-blocking";
+
+        public static string Cron => "0 9 * * *";
+
+        public Task RunAsync(CancellationToken cancellationToken) => state.RunSecondBlockingAsync(cancellationToken);
     }
 
     private sealed class FailingProbeJob(ClusterProbeState state) : IScheduledJob

@@ -34,16 +34,12 @@ internal static class SchedulingRegistration
 
         EnsureSerializerConfigured();
 
-        services.AddOptions<ScheduledJobOptions>()
-            .Bind(configuration.GetSection(ScheduledJobOptions.SectionName))
-            .ValidateDataAnnotations();
-
         services.AddHangfire(static _ => { });
         services.Replace(ServiceDescriptor.Singleton<JobStorage>(provider =>
         {
             var connections = provider.GetRequiredService<DatabaseConnections>();
             var options = provider.GetRequiredService<IOptions<ScheduledJobOptions>>().Value;
-            return CreateStorage(connections.Jobs, options);
+            return CreateStorage(connections, options);
         }));
 
         services.AddScheduledJobInfrastructure();
@@ -59,17 +55,30 @@ internal static class SchedulingRegistration
         return services;
     }
 
-    internal static PostgreSqlStorage CreateStorage(string connectionString, ScheduledJobOptions options)
+    internal static ScheduledJobStorage CreateStorage(DatabaseConnections connections, ScheduledJobOptions options)
     {
+        ArgumentNullException.ThrowIfNull(connections);
+        ArgumentNullException.ThrowIfNull(options);
+        // La invisibilidad deslizante renueva la vez tomada mientras corre: sin ella, a los 30 minutos otro worker vuelve a
+        // tomar la misma vez y la corre de nuevo, aunque la primera siga.
         var storageOptions = new PostgreSqlStorageOptions
         {
             SchemaName = HangfireSchemaInstaller.SchemaName,
             PrepareSchemaIfNecessary = false,
             QueuePollInterval = TimeSpan.FromSeconds(options.QueuePollSeconds),
             EnableLongPolling = false,
+            UseSlidingInvisibilityTimeout = true,
         };
-        return new PostgreSqlStorage(new NpgsqlConnectionFactory(connectionString, storageOptions), storageOptions);
+        return CreateStorage(connections.Jobs, connections.JobLocks, storageOptions);
     }
+
+    /// <summary>El almacenamiento sobre el pool de Hangfire, con los locks de los trabajos en conexiones propias sin pool.</summary>
+    internal static ScheduledJobStorage CreateStorage(
+        string jobsConnectionString,
+        string jobLocksConnectionString,
+        PostgreSqlStorageOptions storageOptions) =>
+        new(new NpgsqlConnectionFactory(jobsConnectionString, storageOptions), storageOptions,
+            new ScheduledJobLocks(jobLocksConnectionString));
 
     internal static void ConfigureServer(ScheduledJobOptions options, BackgroundJobServerOptions serverOptions)
     {

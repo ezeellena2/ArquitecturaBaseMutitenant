@@ -87,9 +87,7 @@ internal static class PersistenceRegistration
         services.AddScoped<LoginInvitationScope>();
         services.AddScoped<IAuditLog, AuditLog>();
 
-        services.AddOptions<DatabasePoolOptions>()
-            .Bind(configuration.GetSection(DatabasePoolOptions.SectionName))
-            .ValidateDataAnnotations();
+        // DatabasePoolOptions se inscribe una sola vez, con su validación al arrancar, en el DependencyInjection de Application.
         services.TryAddSingleton(provider => DatabaseConnections.FromConfiguration(
             provider.GetService<IConfiguration>() ?? configuration,
             provider.GetRequiredService<IOptions<DatabasePoolOptions>>().Value));

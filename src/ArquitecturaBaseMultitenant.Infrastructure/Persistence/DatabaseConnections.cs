@@ -5,10 +5,11 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
 /// <summary>
-/// Arma las cuatro cadenas de conexión PostgreSQL por copia con sus topes propios de pool (ADR 0076 §6):
+/// Arma las cadenas de conexión PostgreSQL por copia con sus topes propios de pool (ADR 0076 §6):
 /// <see cref="App"/> (EF, idempotencia, barrera de formularios y outbox), <see cref="Messaging"/> (Wolverine),
-/// <see cref="Jobs"/> (Hangfire) y <see cref="Health"/> (<c>/health</c>). Es la única pieza fuera del arranque de
-/// <c>Program.cs</c> que lee <c>ConnectionStrings:appdb</c>.
+/// <see cref="Jobs"/> (Hangfire) y <see cref="Health"/> (<c>/health</c>), más <see cref="JobLocks"/>, sin pool, para el lock
+/// de cada trabajo recurrente mientras corre (a lo sumo una por worker de Hangfire). Es la única pieza fuera del arranque
+/// de <c>Program.cs</c> que lee <c>ConnectionStrings:appdb</c>.
 /// </summary>
 public sealed class DatabaseConnections
 {
@@ -19,6 +20,7 @@ public sealed class DatabaseConnections
     private readonly string? _messaging;
     private readonly string? _jobs;
     private readonly string? _health;
+    private readonly string? _jobLocks;
 
     private DatabaseConnections(string? rawConnectionString, DatabasePoolOptions pools)
     {
@@ -33,6 +35,7 @@ public sealed class DatabaseConnections
         _messaging = BuildPoolConnection(rawConnectionString, "messaging", pools.Messaging);
         _jobs = BuildPoolConnection(rawConnectionString, "jobs", pools.Jobs);
         _health = BuildPoolConnection(rawConnectionString, "health", pools.Health);
+        _jobLocks = BuildUnpooledConnection(rawConnectionString, "job-locks");
     }
 
     public bool HasConnection => _app is not null;
@@ -44,6 +47,9 @@ public sealed class DatabaseConnections
     public string Jobs => _jobs ?? throw new InvalidOperationException(MissingMessage);
 
     public string Health => _health ?? throw new InvalidOperationException(MissingMessage);
+
+    /// <summary>Sin pool: cerrar la conexión suelta el advisory lock de sesión que tomó (<c>ScheduledJobLocks</c>).</summary>
+    public string JobLocks => _jobLocks ?? throw new InvalidOperationException(MissingMessage);
 
     public static bool IsConfigured(IConfiguration configuration)
     {
@@ -68,9 +74,20 @@ public sealed class DatabaseConnections
             MinPoolSize = 0,
             MaxPoolSize = maxPoolSize,
         };
+        return Named(builder, poolKey);
+    }
+
+    private static string BuildUnpooledConnection(string rawConnectionString, string usageKey)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(rawConnectionString) { Pooling = false };
+        return Named(builder, usageKey);
+    }
+
+    private static string Named(NpgsqlConnectionStringBuilder builder, string usageKey)
+    {
         builder.ApplicationName = string.IsNullOrWhiteSpace(builder.ApplicationName)
-            ? $"mt-{poolKey}"
-            : $"{builder.ApplicationName}:{poolKey}";
+            ? $"mt-{usageKey}"
+            : $"{builder.ApplicationName}:{usageKey}";
 
         return builder.ConnectionString;
     }

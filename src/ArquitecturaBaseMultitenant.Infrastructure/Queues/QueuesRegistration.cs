@@ -52,9 +52,12 @@ public static class QueuesRegistration
         services.AddScoped<IMessageQueue, WolverineMessageQueue>();
         services.AddWolverineExtension<QueuedMessageContributorsExtension>();
 
+        // Wolverine se configura antes de que exista el contenedor, así que lee aquí las mismas secciones que Application
+        // inscribe y valida al arrancar; las cadenas que arma quedan como el único DatabaseConnections de DI.
         var queueOptions = ReadOptions<QueueOptions>(configuration, QueueOptions.SectionName);
         var poolOptions = ReadOptions<DatabasePoolOptions>(configuration, DatabasePoolOptions.SectionName);
         var connections = DatabaseConnections.FromConfiguration(configuration, poolOptions);
+        services.Replace(ServiceDescriptor.Singleton(connections));
 
         if (queueOptions.TypeLoadMode == QueueCodeGenerationMode.Dynamic)
         {
