@@ -6,6 +6,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
 
 /// <summary>
 /// Sin un canal externo instalado, permite diseñar borradores y rechaza las operaciones de publicación y vista previa como no disponibles.
+/// Sin canal no hay envíos abiertos ni Flows que retirar: el retiro es una lista vacía.
 /// </summary>
 internal sealed class DisabledStructuredFormChannel : IStructuredFormChannel
 {
@@ -58,5 +59,12 @@ internal sealed class DisabledStructuredFormChannel : IStructuredFormChannel
         ArgumentNullException.ThrowIfNull(request);
         ct.ThrowIfCancellationRequested();
         return Task.FromResult(Result.Failure<StructuredPreview>(UnavailableError));
+    }
+
+    public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(versionIds);
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyList<StructuredRetirementState>>([]);
     }
 }

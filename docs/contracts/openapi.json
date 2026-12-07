@@ -38541,7 +38541,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Columnas y subcolumnas selladas de la planilla de respuestas en orden activo y retiradas, versiones publicadas y etiquetas de textos largos (E15, precisión 1).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Columnas y subcolumnas selladas de la planilla de respuestas en orden activo y retiradas, versiones publicadas y etiquetas de textos largos (E15, precisión 1).",
         "parameters": [
           {
             "name": "id",
@@ -38843,7 +38843,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Planilla paginada de respuestas con filtros privados y orden en el cuerpo JSON, sin escribir nada (E15, precisiones 2, 5, 6 y 8).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Planilla paginada de respuestas con filtros privados y orden en el cuerpo JSON, sin escribir nada (E15, precisiones 2, 5, 6 y 8).",
         "parameters": [
           {
             "name": "id",
@@ -39241,7 +39241,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Conteos y primeras 20 opciones de cada dimensión visible de filtro, ignorando en cada una su propio filtro (E15, precisión 7).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Conteos y primeras 20 opciones de cada dimensión visible de filtro, ignorando en cada una su propio filtro (E15, precisión 7).",
         "parameters": [
           {
             "name": "id",
@@ -39639,7 +39639,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Página buscable de opciones de una dimensión de faceta de respuestas (E15, precisión 7).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Página buscable de opciones de una dimensión de faceta de respuestas (E15, precisión 7).",
         "parameters": [
           {
             "name": "id",
@@ -40037,7 +40037,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Detalle de la respuesta con la forma de la versión en que se cargó, quién la mandó y, con permiso de su bandeja, conversationId y conversationInbox (E15, 266 y precisión 10).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Detalle de la respuesta con la forma de la versión en que se cargó, quién la mandó y, con permiso de su bandeja, conversationId y conversationInbox (E15, 266 y precisión 10).",
         "parameters": [
           {
             "name": "id",
@@ -40375,7 +40375,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Respuesta anterior, siguiente y posición bajo los filtros y el orden activos, en una consulta (E15, precisión 4).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Respuesta anterior, siguiente y posición bajo los filtros y el orden activos, en una consulta (E15, precisión 4).",
         "parameters": [
           {
             "name": "id",
@@ -40809,7 +40809,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. XLSX de hasta 10.000 respuestas con los filtros y el orden activos, en el carril de barrera Records (E15, precisión 9).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. XLSX de hasta 10.000 respuestas con los filtros y el orden activos, en el carril de barrera Records (E15, precisión 9).",
         "parameters": [
           {
             "name": "id",
@@ -41368,7 +41368,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Tablero de respuestas agrupado en SQL en la zona horaria de quien consulta, hasta 366 períodos (E15, precisión 9).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Tablero de respuestas agrupado en SQL en la zona horaria de quien consulta, hasta 366 períodos (E15, precisión 9).",
         "parameters": [
           {
             "name": "id",
@@ -41766,7 +41766,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Ajustes personales del tablero (tarjetas ocultas y qué cuenta cada una) para quien consulta.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Ajustes personales del tablero (tarjetas ocultas y qué cuenta cada una) para quien consulta.",
         "parameters": [
           {
             "name": "id",
@@ -42066,7 +42066,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Reemplaza los ajustes personales del tablero por formulario sin versión (hasta 100 claves entre hiddenCards y countBy).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Reemplaza los ajustes personales del tablero por formulario sin versión (hasta 100 claves entre hiddenCards y countBy).",
         "parameters": [
           {
             "name": "id",
@@ -42457,7 +42457,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Listado paginado (10 por defecto; 20, 50 o 100) con search, status (All, Published o Drafts) y sort por name, questionCount, status, updatedAtUtc, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido (264); recordCount y lastRecord son null sin formrecords.read.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Listado paginado (10 por defecto; 20, 50 o 100) con search, status (All, los activos; Published, Drafts o Deactivated, E17) y sort por name, questionCount, status, updatedAtUtc, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido (264); sort=status pone los dados de baja al final. recordCount y lastRecord son null sin formrecords.read. Cada fila suma deactivatedAtUtc, hasRecords (LastRecordNumber > 0), openSends en una publicada o dada de baja (null en un borrador) y retirement en una dada de baja (E17).",
         "parameters": [
           {
             "name": "Page",
@@ -42842,7 +42842,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Alta con el primer borrador y Location; sin prefix, el servidor propone uno libre a partir del nombre.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Alta con el primer borrador y Location; sin prefix, el servidor propone uno libre a partir del nombre.",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -43657,7 +43657,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Listado paginado de formularios publicados para quien tiene formrecords.read sin forms.read (E15, 79): devuelve el nombre de la versión activa y sort por name, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Listado paginado de formularios publicados para quien tiene formrecords.read sin forms.read (E15, 79): devuelve el nombre de la versión activa y sort por name, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido. status es Active por omisión o Deactivated, y cada fila suma deactivatedAtUtc (E17).",
         "parameters": [
           {
             "name": "Page",
@@ -43693,6 +43693,13 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/FormOverviewStatusFilter"
             }
           }
         ],
@@ -43998,7 +44005,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Solo {all}: el total que dice el resumen del listado (262).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. {all, deactivated}: los activos y los dados de baja que dice el resumen del listado (262, E17).",
         "responses": {
           "200": {
             "description": "OK",
@@ -44301,7 +44308,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17).",
         "parameters": [
           {
             "name": "id",
@@ -44635,6 +44642,526 @@
           "forms.read"
         ],
         "x-module-gate": "feature:forms"
+      },
+      "delete": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "Borrar (E17): con la version del formulario; sin respuestas, envíos abiertos ni publicación en curso.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Borrar (E17) con ?version=: sin respuestas (HasRecords), sin envíos abiertos (HasOpenSends) ni publicación en curso. El borrado es lógico y el prefijo queda reservado; después el formulario responde Forms.Definition.NotFound.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Revisá los campos marcados."
+                        ]
+                      }
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Check the highlighted fields."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el formulario.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the form.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; General.ConcurrencyConflict; Forms.Definition.HasRecords; Forms.Definition.HasOpenSends; Forms.Publication.InProgress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.ConcurrencyConflict.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Otra persona cambió esto. Revisá la versión más reciente antes de guardar."
+                        ]
+                      }
+                    }
+                  },
+                  "General.ConcurrencyConflict.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Someone else changed this. Review the latest version before saving.",
+                      "code": "General.ConcurrencyConflict",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "version": [
+                          "Someone else changed this. Review the latest version before saving."
+                        ]
+                      }
+                    }
+                  },
+                  "Forms.Definition.HasRecords.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Tiene respuestas y no se puede borrar.",
+                      "code": "Forms.Definition.HasRecords",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.HasRecords.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "It has responses and can't be deleted.",
+                      "code": "Forms.Definition.HasRecords",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.HasOpenSends.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Tiene envíos abiertos y no se puede borrar.",
+                      "code": "Forms.Definition.HasOpenSends",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.HasOpenSends.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "It has open sends and can't be deleted.",
+                      "code": "Forms.Definition.HasOpenSends",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Publication.InProgress.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Ya hay una publicación en curso.",
+                      "code": "Forms.Publication.InProgress",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Publication.InProgress.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "A publication is in progress.",
+                      "code": "Forms.Publication.InProgress",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": "version",
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 409,
+            "code": "General.ConcurrencyConflict",
+            "field": "version",
+            "es": "Otra persona cambió esto. Revisá la versión más reciente antes de guardar.",
+            "en": "Someone else changed this. Review the latest version before saving."
+          },
+          {
+            "status": 404,
+            "code": "Forms.Definition.NotFound",
+            "field": null,
+            "es": "No encontramos el formulario.",
+            "en": "We couldn't find the form."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Definition.HasRecords",
+            "field": null,
+            "es": "Tiene respuestas y no se puede borrar.",
+            "en": "It has responses and can't be deleted."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Definition.HasOpenSends",
+            "field": null,
+            "es": "Tiene envíos abiertos y no se puede borrar.",
+            "en": "It has open sends and can't be deleted."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Publication.InProgress",
+            "field": null,
+            "es": "Ya hay una publicación en curso.",
+            "en": "A publication is in progress."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "forms.manage"
+        ],
+        "x-module-gate": "feature:forms"
       }
     },
     "/api/organization/forms/{id}/draft": {
@@ -44642,7 +45169,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden. Una pregunta «De un catálogo» puede traer recipientFilters (E16): {fieldId, mode, personDataId?, value?}, con mode fixed o recipient; al leerla vuelven con fieldName, personDataName y valueLabel.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden. Una pregunta «De un catálogo» puede traer recipientFilters (E16): {fieldId, mode, personDataId?, value?}, con mode fixed o recipient; al leerla vuelven con fieldName, personDataName y valueLabel.",
         "parameters": [
           {
             "name": "id",
@@ -45463,7 +45990,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues, changes y warnings (E16): MaxOptionsPerRecipient (solo si pasa el límite) y NoOptionsForRecipients (si da cero, 157) con max y maxLabel, PeopleWithoutData con people y dataName, y NotForCustomers. Un cambio de filtro cuenta como una pregunta cambiada en changes.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues, changes y warnings (E16): MaxOptionsPerRecipient (solo si pasa el límite) y NoOptionsForRecipients (si da cero, 157) con max y maxLabel, PeopleWithoutData con people y dataName, y NotForCustomers. Un cambio de filtro cuenta como una pregunta cambiada en changes. nextRecordNumber es la próxima respuesta, armada como displayNumber (E17), y sobre un formulario dado de baja no hay NothingToPublish: publicarlo es reactivarlo.",
         "parameters": [
           {
             "name": "id",
@@ -45804,7 +46331,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Acepta la publicación (202) con el contentHash comprobado y Idempotency-Key; la misma clave devuelve la misma publicación («Repetir el mismo intento»).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Acepta la publicación (202) con el contentHash comprobado y Idempotency-Key; la misma clave devuelve la misma publicación («Repetir el mismo intento»). Sobre un formulario dado de baja, reactiva: sella una versión nueva aunque el borrador no cambie, y sigue de baja hasta que la versión se activa (E17).",
         "parameters": [
           {
             "name": "id",
@@ -46716,7 +47243,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Estado actual de una publicación en WhatsApp.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Estado actual de una publicación en WhatsApp.",
         "parameters": [
           {
             "name": "id",
@@ -47093,7 +47620,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. «Consultar publicación»: le pregunta el estado a Meta sin repetir un POST ni pedir Idempotency-Key.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. «Consultar publicación»: le pregunta el estado a Meta sin repetir un POST ni pedir Idempotency-Key.",
         "parameters": [
           {
             "name": "id",
@@ -47499,7 +48026,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. «Salió» o «No salió» sobre una publicación en NeedsReview (175); lo protege el estado, sin version ni Idempotency-Key.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. «Salió» o «No salió» sobre una publicación en NeedsReview (175); lo protege el estado, sin version ni Idempotency-Key.",
         "parameters": [
           {
             "name": "id",
@@ -47974,7 +48501,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. «Descartar esta publicación» sobre una en Unconfirmed (225); lo protege el estado, sin version ni Idempotency-Key.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. «Descartar esta publicación» sobre una en Unconfirmed (225); lo protege el estado, sin version ni Idempotency-Key.",
         "parameters": [
           {
             "name": "id",
@@ -48390,7 +48917,7 @@
         "tags": [
           "Forms"
         ],
-        "description": "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Enlace interactivo temporal de la vista oficial de Meta (176), con Cache-Control: no-store.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Enlace interactivo temporal de la vista oficial de Meta (176), con Cache-Control: no-store.",
         "parameters": [
           {
             "name": "id",
@@ -48839,6 +49366,1716 @@
           "forms.read"
         ],
         "x-module-gate": "feature:forms"
+      }
+    },
+    "/api/organization/forms/{id}/lifecycle": {
+      "get": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (E17).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (E17): openSends (sesiones vigentes y respuestas recibidas a tiempo sin capturar), lastExpiresAtUtc (el vencimiento más lejano), recordCount (null sin formrecords.read) y retirement {state: Pending, Uncertain, Deprecated o NeedsAttention, deprecatedAtUtc}, solo de un dado de baja que tuvo un Flow.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormLifecycleResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el formulario.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the form.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 404,
+            "code": "Forms.Definition.NotFound",
+            "field": null,
+            "es": "No encontramos el formulario.",
+            "en": "We couldn't find the form."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "forms.read"
+        ],
+        "x-module-gate": "feature:forms"
+      }
+    },
+    "/api/organization/forms/{id}/deactivation": {
+      "post": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "Dar de baja (E17): sin cuerpo, sin version ni Idempotency-Key; lo protege el estado.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Dar de baja (E17): sin cuerpo, sin version ni Idempotency-Key; lo protege el estado, y dos a la vez dan AlreadyDeactivated. Deja de ofrecerse en WhatsApp y los envíos abiertos se siguen recibiendo. Devuelve {deactivatedAtUtc}.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDeactivationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el formulario.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the form.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Forms.Definition.AlreadyDeactivated; Forms.Definition.NotPublished; Forms.Publication.InProgress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Forms.Definition.AlreadyDeactivated.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Este formulario ya está dado de baja.",
+                      "code": "Forms.Definition.AlreadyDeactivated",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.AlreadyDeactivated.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "This form is already deactivated.",
+                      "code": "Forms.Definition.AlreadyDeactivated",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotPublished.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Este formulario no tiene una versión publicada.",
+                      "code": "Forms.Definition.NotPublished",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotPublished.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "This form has no published version.",
+                      "code": "Forms.Definition.NotPublished",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Publication.InProgress.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Ya hay una publicación en curso.",
+                      "code": "Forms.Publication.InProgress",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Publication.InProgress.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "A publication is in progress.",
+                      "code": "Forms.Publication.InProgress",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 404,
+            "code": "Forms.Definition.NotFound",
+            "field": null,
+            "es": "No encontramos el formulario.",
+            "en": "We couldn't find the form."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Definition.AlreadyDeactivated",
+            "field": null,
+            "es": "Este formulario ya está dado de baja.",
+            "en": "This form is already deactivated."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Definition.NotPublished",
+            "field": null,
+            "es": "Este formulario no tiene una versión publicada.",
+            "en": "This form has no published version."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Publication.InProgress",
+            "field": null,
+            "es": "Ya hay una publicación en curso.",
+            "en": "A publication is in progress."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "forms.publish"
+        ],
+        "x-module-gate": "feature:forms"
+      }
+    },
+    "/api/organization/forms/{id}/copy-proposal": {
+      "get": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "El nombre y el prefijo que se proponen para copiar el formulario (E17).",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Propone copiar (E17): name es «<nombre> (copia)» en la cultura del pedido, cortado con «…» para entrar en 80, y prefix el primer prefijo libre desde el original (VIS2, VIS3…), contando los borrados.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormCopyProposalResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el formulario.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the form.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 404,
+            "code": "Forms.Definition.NotFound",
+            "field": null,
+            "es": "No encontramos el formulario.",
+            "en": "We couldn't find the form."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "forms.manage"
+        ],
+        "x-module-gate": "feature:forms"
+      }
+    },
+    "/api/organization/forms/{id}/copies": {
+      "post": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "Copiar (E17): un formulario nuevo en borrador con el borrador idéntico al del original.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Copiar (E17) con {name, prefix} e Idempotency-Key: un formulario nuevo en borrador con el borrador idéntico al del original (identidades, catálogos, presentación, filtros por destinatario, títulos, para quién es y botón), sin versiones, publicaciones ni respuestas. Devuelve 201 con el detalle y Location.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID por operación. Reusar la misma key y cuerpo para reintentar; otra key representa otra operación.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyFormHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyFormHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyFormHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Validation.Failed; Request.IdempotencyKeyRequired; Forms.Definition.PrefixInvalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Validation.Failed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Revisá los campos marcados.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Validation.Failed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "Check the highlighted fields.",
+                      "code": "Validation.Failed",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.IdempotencyKeyRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Falta la clave para identificar esta solicitud.",
+                      "code": "Request.IdempotencyKeyRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.IdempotencyKeyRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "A key identifying this request is required.",
+                      "code": "Request.IdempotencyKeyRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.PrefixInvalid.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "De 1 a 12 mayúsculas o números, primero una letra.",
+                      "code": "Forms.Definition.PrefixInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "prefix": [
+                          "De 1 a 12 mayúsculas o números, primero una letra."
+                        ]
+                      }
+                    }
+                  },
+                  "Forms.Definition.PrefixInvalid.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "1 to 12 capital letters or digits, a letter first.",
+                      "code": "Forms.Definition.PrefixInvalid",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "prefix": [
+                          "1 to 12 capital letters or digits, a letter first."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized; Http.Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Unauthorized.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 401,
+                      "detail": "Tenés que iniciar sesión para continuar.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Unauthorized.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 401,
+                      "detail": "You need to sign in to continue.",
+                      "code": "Http.Unauthorized",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Http.Forbidden; Legal.AcceptanceRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.Forbidden.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "No tenés permiso para realizar esta acción.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.Forbidden.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "You don't have permission to perform this action.",
+                      "code": "Http.Forbidden",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Aceptá los términos vigentes para continuar.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Legal.AcceptanceRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Accept the current terms to continue.",
+                      "code": "Legal.AcceptanceRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Http.NotFound; Forms.Definition.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Http.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos lo que buscás.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Http.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find what you're looking for.",
+                      "code": "Http.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos el formulario.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "We couldn't find the form.",
+                      "code": "Forms.Definition.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Request.InProgress; Forms.Definition.PrefixTaken",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.InProgress.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La solicitud todavía se está procesando.",
+                      "code": "Request.InProgress",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.InProgress.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The request is still being processed.",
+                      "code": "Request.InProgress",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Forms.Definition.PrefixTaken.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Otro formulario ya usa ese prefijo.",
+                      "code": "Forms.Definition.PrefixTaken",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "prefix": [
+                          "Otro formulario ya usa ese prefijo."
+                        ]
+                      }
+                    }
+                  },
+                  "Forms.Definition.PrefixTaken.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "Another form already uses this prefix.",
+                      "code": "Forms.Definition.PrefixTaken",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "prefix": [
+                          "Another form already uses this prefix."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity; Request.IdempotencyKeyReused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.IdempotencyKeyReused.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 422,
+                      "detail": "Esta clave ya se usó para otra solicitud.",
+                      "code": "Request.IdempotencyKeyReused",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.IdempotencyKeyReused.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 422,
+                      "detail": "This key was already used for another request.",
+                      "code": "Request.IdempotencyKeyReused",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error; General.Unexpected",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Unexpected.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 500,
+                      "detail": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Unexpected.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 500,
+                      "detail": "An unexpected error occurred. If the problem persists, report the trace id.",
+                      "code": "General.Unexpected",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Not Implemented; General.Contract.NotImplemented",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "General.Contract.NotImplemented.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 501,
+                      "detail": "Esta función todavía está en preparación.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "General.Contract.NotImplemented.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 501,
+                      "detail": "This feature is still being prepared.",
+                      "code": "General.Contract.NotImplemented",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 401,
+            "code": "Http.Unauthorized",
+            "field": null,
+            "es": "Tenés que iniciar sesión para continuar.",
+            "en": "You need to sign in to continue."
+          },
+          {
+            "status": 403,
+            "code": "Http.Forbidden",
+            "field": null,
+            "es": "No tenés permiso para realizar esta acción.",
+            "en": "You don't have permission to perform this action."
+          },
+          {
+            "status": 403,
+            "code": "Legal.AcceptanceRequired",
+            "field": null,
+            "es": "Aceptá los términos vigentes para continuar.",
+            "en": "Accept the current terms to continue."
+          },
+          {
+            "status": 404,
+            "code": "Http.NotFound",
+            "field": null,
+            "es": "No encontramos lo que buscás.",
+            "en": "We couldn't find what you're looking for."
+          },
+          {
+            "status": 500,
+            "code": "General.Unexpected",
+            "field": null,
+            "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
+            "en": "An unexpected error occurred. If the problem persists, report the trace id."
+          },
+          {
+            "status": 501,
+            "code": "General.Contract.NotImplemented",
+            "field": null,
+            "es": "Esta función todavía está en preparación.",
+            "en": "This feature is still being prepared."
+          },
+          {
+            "status": 400,
+            "code": "Validation.Failed",
+            "field": null,
+            "es": "Revisá los campos marcados.",
+            "en": "Check the highlighted fields."
+          },
+          {
+            "status": 400,
+            "code": "Request.IdempotencyKeyRequired",
+            "field": null,
+            "es": "Falta la clave para identificar esta solicitud.",
+            "en": "A key identifying this request is required."
+          },
+          {
+            "status": 422,
+            "code": "Request.IdempotencyKeyReused",
+            "field": null,
+            "es": "Esta clave ya se usó para otra solicitud.",
+            "en": "This key was already used for another request."
+          },
+          {
+            "status": 409,
+            "code": "Request.InProgress",
+            "field": null,
+            "es": "La solicitud todavía se está procesando.",
+            "en": "The request is still being processed."
+          },
+          {
+            "status": 404,
+            "code": "Forms.Definition.NotFound",
+            "field": null,
+            "es": "No encontramos el formulario.",
+            "en": "We couldn't find the form."
+          },
+          {
+            "status": 400,
+            "code": "Forms.Definition.PrefixInvalid",
+            "field": "prefix",
+            "es": "De 1 a 12 mayúsculas o números, primero una letra.",
+            "en": "1 to 12 capital letters or digits, a letter first."
+          },
+          {
+            "status": 409,
+            "code": "Forms.Definition.PrefixTaken",
+            "field": "prefix",
+            "es": "Otro formulario ya usa ese prefijo.",
+            "en": "Another form already uses this prefix."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "business",
+        "x-permissions": [
+          "forms.manage"
+        ],
+        "x-module-gate": "feature:forms",
+        "x-idempotency-mode": "BufferedJson"
       }
     },
     "/api/organization/assistant/proposals/{proposalId}": {
@@ -119679,6 +121916,27 @@
         "type": "string",
         "description": "Indica si la plataforma admite nuevas cuentas personales. La regla de registro consulta este valor antes\nde crear una cuenta."
       },
+      "CopyFormHttpRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prefix": {
+            "maxLength": 12,
+            "pattern": "^[A-Z][A-Z0-9]{0,11}$",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Copiar un formulario (E17): el nombre y el prefijo de la copia, que nace en borrador con el borrador idéntico al del original y\nsin versiones, publicaciones ni respuestas. `GET …/{id}/copy-proposal` propone los dos."
+      },
       "CountryReferenceHttpResponse": {
         "required": [
           "code",
@@ -122460,6 +124718,22 @@
         },
         "description": "Una opción propia de una pregunta de selección, con la identidad emitida por el servidor."
       },
+      "FormCopyProposalResponse": {
+        "required": [
+          "name",
+          "prefix"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          }
+        },
+        "description": "La propuesta para copiar un formulario (`GET …/{id}/copy-proposal`, E17): «&lt;nombre&gt; (copia)» en la cultura del pedido,\ncortado para entrar en 80, y el primer prefijo libre desde el original, contando los borrados."
+      },
       "FormDashboardBreakdownRowResponse": {
         "required": [
           "label",
@@ -122767,6 +125041,36 @@
         },
         "description": "Un período del gráfico de una pregunta numérica con el total como texto decimal canónico."
       },
+      "FormDeactivatedResponse": {
+        "required": [
+          "byName",
+          "atUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "byName": {
+            "type": "string"
+          },
+          "atUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Quién dio de baja un formulario y cuándo, en su detalle (E17); sin dato de la persona, «Persona sin información»."
+      },
+      "FormDeactivationResponse": {
+        "required": [
+          "deactivatedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "deactivatedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Lo que devuelve dar de baja un formulario (`POST …/{id}/deactivation`, E17): cuándo quedó dado de baja."
+      },
       "FormDetailResponse": {
         "required": [
           "id",
@@ -122781,7 +125085,8 @@
           "canPublish",
           "hasConnectedNumber",
           "modifiedAtUtc",
-          "version"
+          "version",
+          "hasRecords"
         ],
         "type": "object",
         "properties": {
@@ -122860,9 +125165,32 @@
           "version": {
             "type": "integer",
             "format": "uint32"
+          },
+          "deactivated": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormDeactivatedResponse"
+              }
+            ]
+          },
+          "hasRecords": {
+            "type": "boolean"
+          },
+          "retirement": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormRetirementResponse"
+              }
+            ]
           }
         },
-        "description": "El detalle de un formulario (E14, §5): su borrador actual, si el prefijo ya quedó fijo, la versión activa, la última publicación,\npermisos de quien consulta, si hay un número de WhatsApp conectado y quién guardó el borrador por última vez."
+        "description": "El detalle de un formulario (E14, §5): su borrador actual, si el prefijo ya quedó fijo, la versión activa, la última publicación,\npermisos de quien consulta, si hay un número de WhatsApp conectado y quién guardó el borrador por última vez. El ciclo de vida\n(E17): quién lo dio de baja y cuándo, si tiene respuestas (`LastRecordNumber &gt; 0`) y, dado de baja, el retiro de WhatsApp."
       },
       "FormDraftUpdatedResponse": {
         "required": [
@@ -122895,16 +125223,21 @@
       },
       "FormFilterCountsResponse": {
         "required": [
-          "all"
+          "all",
+          "deactivated"
         ],
         "type": "object",
         "properties": {
           "all": {
             "type": "integer",
             "format": "int32"
+          },
+          "deactivated": {
+            "type": "integer",
+            "format": "int32"
           }
         },
-        "description": "Solo el total del resumen del listado («4 formularios», E14, decisión 262)."
+        "description": "El resumen del listado (E14, decisión 262): int FormFilterCountsResponse.All, los activos, y int FormFilterCountsResponse.Deactivated, los dados de baja\n(«4 activos · 1 dado de baja», E17)."
       },
       "FormLastRecordSummaryResponse": {
         "required": [
@@ -122927,6 +125260,43 @@
           }
         },
         "description": "La última respuesta recibida de un formulario (`Number = LastRecordNumber`, E15, precisión 3)."
+      },
+      "FormLifecycleResponse": {
+        "required": [
+          "openSends"
+        ],
+        "type": "object",
+        "properties": {
+          "openSends": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastExpiresAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "recordCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "retirement": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormRetirementResponse"
+              }
+            ]
+          }
+        },
+        "description": "Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (`GET …/{id}/lifecycle`, E17): los envíos\nabiertos y el vencimiento más lejano, las respuestas (`null` sin `formrecords.read`) y el retiro de WhatsApp."
       },
       "FormMemberPersonDataResponse": {
         "required": [
@@ -122991,9 +125361,27 @@
                 "$ref": "#/components/schemas/FormLastRecordSummaryResponse"
               }
             ]
+          },
+          "deactivatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
-        "description": "Una fila de `GET /api/organization/forms/overview` para quien tiene `formrecords.read` sin `forms.read` (E15, 79):\nsolo formularios publicados, con el nombre de su versión activa."
+        "description": "Una fila de `GET /api/organization/forms/overview` para quien tiene `formrecords.read` sin `forms.read` (E15, 79):\nsolo formularios publicados, con el nombre de su versión activa. DateTime? FormOverviewResponse.DeactivatedAtUtc, si está dado de baja (E17)."
+      },
+      "FormOverviewStatusFilter": {
+        "enum": [
+          "Active",
+          "Deactivated",
+          null
+        ],
+        "type": [
+          "null",
+          "string"
+        ]
       },
       "FormPersonDataCatalogRow": {
         "required": [
@@ -124818,6 +127206,35 @@
         "type": "string",
         "description": "Quién respondió un formulario (E14, §3 y T15): un miembro de la organización o un cliente de la bandeja Clientes."
       },
+      "FormRetirementResponse": {
+        "required": [
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/FormRetirementState"
+          },
+          "deprecatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "El retiro de WhatsApp de un formulario dado de baja (E17): su estado y, ya retirado, cuándo. Es `null` en un formulario\nactivo o que nunca tuvo un Flow."
+      },
+      "FormRetirementState": {
+        "enum": [
+          "Pending",
+          "Uncertain",
+          "Deprecated",
+          "NeedsAttention"
+        ],
+        "type": "string",
+        "description": "En qué va el retiro de WhatsApp de un formulario dado de baja (E17), sobre todas sus versiones con Flow: prima\nFormRetirementState.NeedsAttention, después FormRetirementState.Uncertain y después FormRetirementState.Pending."
+      },
       "FormSectionTitleHttpInput": {
         "type": "object",
         "properties": {
@@ -124880,6 +127297,7 @@
           "All",
           "Published",
           "Drafts",
+          "Deactivated",
           null
         ],
         "type": [
@@ -124912,7 +127330,8 @@
           "audience",
           "status",
           "questionCount",
-          "updatedAtUtc"
+          "updatedAtUtc",
+          "hasRecords"
         ],
         "type": "object",
         "properties": {
@@ -124980,9 +127399,36 @@
                 "$ref": "#/components/schemas/FormLastRecordSummaryResponse"
               }
             ]
+          },
+          "deactivatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "hasRecords": {
+            "type": "boolean"
+          },
+          "openSends": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "retirement": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormRetirementResponse"
+              }
+            ]
           }
         },
-        "description": "Una fila del listado «Formularios» (E14 y E15, decisión 79), con las preguntas del borrador, el último cambio, la versión activa,\nel resumen de la última publicación y, con `formrecords.read`, la cantidad de respuestas y la última recibida."
+        "description": "Una fila del listado «Formularios» (E14 y E15, decisión 79), con las preguntas del borrador, el último cambio, la versión activa,\nel resumen de la última publicación y, con `formrecords.read`, la cantidad de respuestas y la última recibida. El ciclo de vida\n(E17): DateTime? FormSummaryResponse.DeactivatedAtUtc si está dado de baja, bool FormSummaryResponse.HasRecords (`LastRecordNumber &gt; 0`), los envíos\nabiertos de uno publicado o dado de baja (`null` en un borrador) y el retiro de WhatsApp de uno dado de baja."
       },
       "GoogleChallengeResponse": {
         "required": [
@@ -131041,7 +133487,8 @@
           "hasAccountWithoutFlow",
           "issues",
           "changes",
-          "warnings"
+          "warnings",
+          "nextRecordNumber"
         ],
         "type": "object",
         "properties": {
@@ -131081,9 +133528,12 @@
             "items": {
               "$ref": "#/components/schemas/FormPublicationWarningResponse"
             }
+          },
+          "nextRecordNumber": {
+            "type": "string"
           }
         },
-        "description": "Lo que muestra el diálogo «Publicar en WhatsApp» (E14, §5 y T25): no escribe nada y devuelve el string PublicationCheckResponse.ContentHash del\nborrador guardado que luego exige `POST …/publications` (T8). IReadOnlyList&lt;FormPublicationWarningResponse&gt; PublicationCheckResponse.Warnings son los avisos de los filtros por\ndestinatario (E16), que no frenan."
+        "description": "Lo que muestra el diálogo «Publicar en WhatsApp» (E14, §5 y T25): no escribe nada y devuelve el string PublicationCheckResponse.ContentHash del\nborrador guardado que luego exige `POST …/publications` (T8). IReadOnlyList&lt;FormPublicationWarningResponse&gt; PublicationCheckResponse.Warnings son los avisos de los filtros por\ndestinatario (E16), que no frenan. string PublicationCheckResponse.NextRecordNumber es la próxima respuesta, armada como su número visible\n(`REL-000013`): al reactivar un formulario dado de baja, la numeración sigue (E17)."
       },
       "PublicPageHttpResponse": {
         "required": [

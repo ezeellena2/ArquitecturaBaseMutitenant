@@ -59,6 +59,10 @@
   <data name="Forms.Definition.PrefixTaken" xml:space="preserve"><value>Otro formulario ya usa ese prefijo.</value></data>
   <data name="Forms.Definition.PrefixLocked" xml:space="preserve"><value>El prefijo queda fijo al publicar.</value></data>
   <data name="Forms.Definition.PrefixInvalid" xml:space="preserve"><value>De 1 a 12 mayúsculas o números, primero una letra.</value></data>
+  <data name="Forms.Definition.AlreadyDeactivated" xml:space="preserve"><value>Este formulario ya está dado de baja.</value></data>
+  <data name="Forms.Definition.NotPublished" xml:space="preserve"><value>Este formulario no tiene una versión publicada.</value></data>
+  <data name="Forms.Definition.HasRecords" xml:space="preserve"><value>Tiene respuestas y no se puede borrar.</value></data>
+  <data name="Forms.Definition.HasOpenSends" xml:space="preserve"><value>Tiene envíos abiertos y no se puede borrar.</value></data>
   <data name="Forms.Draft.QuestionInvalid" xml:space="preserve"><value>Revisá esta pregunta.</value></data>
   <data name="Forms.Draft.TooManyQuestions" xml:space="preserve"><value>Hasta 40 preguntas.</value></data>
   <data name="Forms.Draft.TooManyOptions" xml:space="preserve"><value>Hasta 50 opciones; 20 si se eligen varias.</value></data>

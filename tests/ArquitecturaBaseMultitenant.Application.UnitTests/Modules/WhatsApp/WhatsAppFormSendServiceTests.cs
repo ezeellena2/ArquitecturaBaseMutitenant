@@ -407,6 +407,9 @@ public sealed class WhatsAppFormSendServiceTests
             FindSendableCalls++;
             return Task.FromResult(Sendable);
         }
+
+        public Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
     }
 
     private sealed class FakeBindingReader : IWhatsAppFlowBindingReader

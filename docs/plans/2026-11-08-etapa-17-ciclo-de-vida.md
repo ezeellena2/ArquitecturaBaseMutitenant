@@ -189,6 +189,12 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - **Falta para B13 y F6:** `AssistantActionScreen` no tiene la pantalla del formulario ni `AssistantRouteKey` la ruta `business.forms`. B13 suma la pantalla (el formulario, donde se abren la baja y el borrado), `AssistantRouteKey.BusinessForms` (`business.forms`) y su traducción en `RouteOf`; F6, después de `npm run contracts`, suma `business.forms` al `z.enum` de `src/modules/assistant/api/stream.ts` y a `src/modules/assistant/lib/assistantLinks.ts` (`/org/formularios`, `forms.read`, `module: true`).
 - **Consultas de valores:** las de la E14 a la E16 (`FormRecordQueryFilters`, `FormRecordReader.Facets` y `.Dashboard`) cruzan cada valor con su respuesta (`RecordId`), que ya es del formulario: copiar no las mezcla.
 
+**K1 (2026-12-06):** el contrato quedó publicado con 501 en las cinco rutas nuevas. Lo que suma a la lista:
+
+- **Nombres:** `FormLifecycleResponse`, `FormRetirementResponse` con `FormRetirementState` (el enum HTTP, aparte del del puerto), `FormDeactivationResponse` (`{deactivatedAtUtc}`), `FormDeactivatedResponse` (`{byName, atUtc}`, en el detalle), `FormCopyProposalResponse` y `CopyFormHttpRequest`, en `A/Modules/Forms/Models/FormLifecycleModels.cs`; el filtro de `overview` es `FormOverviewStatusFilter` (`Active` o `Deactivated`), con su `IsInEnum` en el validador.
+- **Puerto:** `StructuredRetirementState.State` es `StructuredDeprecationState?`: `null` mientras la versión no se marcó retirada (la activa con envíos abiertos, que B5 también pide). Una versión sin Flow no aparece. `FormStructuredSource.FilterRetiredAsync` y `WhatsAppStructuredFormChannel.GetRetirementAsync` devuelven vacío hasta B7 y B12.
+- **Lo que llenan los carriles:** `hasRecords`, `deactivatedAtUtc`, `deactivated` y `filter-counts.deactivated` salen en `false`, `null` y `0` hasta B3, `nextRecordNumber` en `""` hasta B4, y `openSends` y `retirement` en `null` hasta B12; los ejemplos de `examples/forms.json` llevan esos valores hasta que B12 los vuelva a grabar.
+
 
 ## Para decidir
 

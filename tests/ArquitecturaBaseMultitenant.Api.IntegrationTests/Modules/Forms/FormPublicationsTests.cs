@@ -1148,5 +1148,8 @@ public sealed class FormPublicationsTests(ApiFactory factory)
                 request.Samples)!;
             return Task.FromResult(Result.Success(new StructuredPreview(url, new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc))));
         }
+
+        public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<StructuredRetirementState>>([]);
     }
 }

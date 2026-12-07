@@ -33,6 +33,10 @@ public sealed class DisabledStructuredDataPortsTests
 
         var sendable = await source.FindSendableAsync(recipient, Guid.NewGuid(), Guid.NewGuid(), ct);
         Assert.Null(sendable);
+
+        // Sin el módulo, ninguna versión está retirada y el canal no depreca nada (E17).
+        var retired = await source.FilterRetiredAsync([Guid.NewGuid(), Guid.NewGuid()], ct);
+        Assert.Empty(retired);
     }
 
     [Fact]
@@ -75,6 +79,10 @@ public sealed class DisabledStructuredDataPortsTests
             ct);
         Assert.True(preview.IsFailure);
         Assert.Equal(ErrorType.ServiceUnavailable, preview.Error.Type);
+
+        // Sin canal no hay envíos abiertos ni Flows que retirar (E17).
+        var retirement = await channel.GetRetirementAsync([version.VersionId, Guid.NewGuid()], ct);
+        Assert.Empty(retirement);
     }
 
     [Fact]
@@ -128,6 +136,8 @@ public sealed class DisabledStructuredDataPortsTests
         Assert.Throws<ArgumentNullException>(() => formChannel.Check(null!));
         await Assert.ThrowsAsync<ArgumentNullException>(() => formChannel.PublishAsync(null!, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>(() => formChannel.GetPreviewAsync(null!, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => formSource.FilterRetiredAsync(null!, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => formChannel.GetRetirementAsync(null!, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>(() => recordSink.CaptureAsync(null!, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>(() => recordSource.ReadAsync(null!, "es-AR", CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => recordSource.ReadAsync([], " ", CancellationToken.None));
@@ -136,6 +146,8 @@ public sealed class DisabledStructuredDataPortsTests
         await cts.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formSource.IsAvailableAsync(cts.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formChannel.HasConnectedNumberAsync(cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formSource.FilterRetiredAsync([], cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => formChannel.GetRetirementAsync([], cts.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             recordSink.CaptureAsync(
                 new StructuredRecordCapture("wamid.1", Guid.NewGuid(), Guid.NewGuid(),
@@ -261,6 +273,9 @@ public sealed class DisabledStructuredDataPortsTests
 
         public Task<StructuredSendableForm?> FindSendableAsync(StructuredRecipient recipient, Guid definitionId, Guid versionId, CancellationToken ct) =>
             Task.FromResult<StructuredSendableForm?>(null);
+
+        public Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
     }
 
     private sealed record PageProbe : PagedRequest;

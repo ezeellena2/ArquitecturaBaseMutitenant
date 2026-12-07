@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -17,8 +18,9 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms.Controllers;
 
 /// <summary>
 /// Los formularios de la organización (E14): el listado, el alta y el borrador (B3), comprobar y publicar en WhatsApp, consultar o
-/// resolver una publicación (B5) y abrir la vista oficial (B7). Un formulario ajeno o con <c>forms</c> apagada responde 404, igual
-/// que uno inexistente.
+/// resolver una publicación (B5) y abrir la vista oficial (B7). El ciclo de vida (E17): dar de baja, borrar y copiar responden 501
+/// hasta que su tarea los conecte con su servicio. Un formulario ajeno o con <c>forms</c> apagada responde 404, igual que uno
+/// inexistente.
 /// </summary>
 [ApiController]
 [Route("api/organization/forms")]
@@ -61,6 +63,7 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
             PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
             Sort = query.Sort,
             Search = query.Search,
+            Status = query.Status,
         }, cancellationToken)).ToActionResult(this);
 
     [HttpGet("filter-counts")]
@@ -224,6 +227,68 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
         CancellationToken cancellationToken) =>
         (await forms.GetPreviewAsync(id, versionId, cancellationToken)).ToActionResult(this);
 
+    /// <summary>Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (E17).</summary>
+    [HttpGet("{id:guid}/lifecycle")]
+    [HasPermission(Permissions.Forms.Read)]
+    [ProducesResponseType<FormLifecycleResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetLifecycle([FromRoute] Guid id) => Pending();
+
+    /// <summary>Dar de baja (E17): sin cuerpo, sin version ni Idempotency-Key; lo protege el estado.</summary>
+    [HttpPost("{id:guid}/deactivation")]
+    [HasPermission(Permissions.Forms.Publish)]
+    [ProducesResponseType<FormDeactivationResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult Deactivate([FromRoute] Guid id) => Pending();
+
+    /// <summary>Borrar (E17): con la version del formulario; sin respuestas, envíos abiertos ni publicación en curso.</summary>
+    [HttpDelete("{id:guid}")]
+    [HasPermission(Permissions.Forms.Manage)]
+    [ProducesResponseType(204)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult Remove([FromRoute] Guid id, [FromQuery] uint? version) => Pending();
+
+    /// <summary>El nombre y el prefijo que se proponen para copiar el formulario (E17).</summary>
+    [HttpGet("{id:guid}/copy-proposal")]
+    [HasPermission(Permissions.Forms.Manage)]
+    [ProducesResponseType<FormCopyProposalResponse>(200)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetCopyProposal([FromRoute] Guid id) => Pending();
+
+    /// <summary>Copiar (E17): un formulario nuevo en borrador con el borrador idéntico al del original.</summary>
+    [HttpPost("{id:guid}/copies")]
+    [Idempotent]
+    [HasPermission(Permissions.Forms.Manage)]
+    [ProducesResponseType<FormDetailResponse>(201)]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(422)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult Copy([FromRoute] Guid id, [FromBody] CopyFormHttpRequest request) => Pending();
+
     private static IReadOnlyList<FormQuestionInput>? ToQuestions(IReadOnlyList<FormQuestionHttpInput>? questions) =>
         questions is null ? null : [.. questions.Select(question => question is null ? null! : new FormQuestionInput(
             question.FieldId,
@@ -242,4 +307,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
 
     private static IReadOnlyList<FormSectionTitleInput>? ToTitles(IReadOnlyList<FormSectionTitleHttpInput>? titles) =>
         titles is null ? null : [.. titles.Select(title => title is null ? null! : new FormSectionTitleInput(title.TitleId, title.Text, title.Start))];
+
+    private IActionResult Pending() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
 }

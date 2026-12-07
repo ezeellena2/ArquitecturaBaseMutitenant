@@ -86,6 +86,13 @@ internal sealed class FormStructuredSource(
         return built.ToSendableForm(version);
     }
 
+    /// <summary>Contrato de la E17 (K1): hasta que B7 lea las versiones que ya no se usan, ninguna está retirada.</summary>
+    public Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(versionIds);
+        return Task.FromResult<IReadOnlyList<Guid>>([]);
+    }
+
     private async Task<bool> CanRecipientAnswerAsync(StructuredRecipient recipient, CancellationToken ct)
     {
         if (!await IsAvailableAsync(ct)) return false;

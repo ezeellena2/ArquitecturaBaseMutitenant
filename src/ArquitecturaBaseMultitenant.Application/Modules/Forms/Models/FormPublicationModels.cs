@@ -7,11 +7,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 /// <summary>
 /// Lo que muestra el diálogo «Publicar en WhatsApp» (E14, §5 y T25): no escribe nada y devuelve el <see cref="ContentHash"/> del
 /// borrador guardado que luego exige <c>POST …/publications</c> (T8). <see cref="Warnings"/> son los avisos de los filtros por
-/// destinatario (E16), que no frenan.
+/// destinatario (E16), que no frenan. <see cref="NextRecordNumber"/> es la próxima respuesta, armada como su número visible
+/// (<c>REL-000013</c>): al reactivar un formulario dado de baja, la numeración sigue (E17).
 /// </summary>
 public sealed record PublicationCheckResponse(string ContentHash, bool CanPublish, int NextVersionNumber, bool HasConnectedNumber,
     bool HasAccountWithoutFlow, IReadOnlyList<FormPublicationIssueResponse> Issues,
-    IReadOnlyList<FormPublicationChangeResponse> Changes, IReadOnlyList<FormPublicationWarningResponse> Warnings)
+    IReadOnlyList<FormPublicationChangeResponse> Changes, IReadOnlyList<FormPublicationWarningResponse> Warnings,
+    string NextRecordNumber)
 {
     public override string ToString() => nameof(PublicationCheckResponse);
 }

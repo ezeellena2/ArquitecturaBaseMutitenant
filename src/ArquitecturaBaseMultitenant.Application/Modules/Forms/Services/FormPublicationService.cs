@@ -71,7 +71,9 @@ internal sealed partial class FormPublicationService(
                 hasAccountWithoutFlow,
                 draftCheck.Issues,
                 draftCheck.Changes,
-                draftCheck.Warnings);
+                draftCheck.Warnings,
+                // La próxima respuesta (E17, K1): la arma B4.
+                NextRecordNumber: string.Empty);
         });
 
     public Task<Result<FormPublicationAcceptedResponse>> CreateAsync(CreateFormPublicationRequest request, CancellationToken cancellationToken)

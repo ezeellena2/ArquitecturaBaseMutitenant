@@ -50,6 +50,21 @@ public sealed class FormDefinitionValidationAndPrefixTests
     }
 
     [Fact]
+    public async Task List_and_overview_validators_accept_deactivated_and_overview_rejects_an_unknown_status()
+    {
+        Assert.Null(await RequestValidator.ValidateAsync(
+            new ListFormsRequest { Status = FormStatusFilter.Deactivated }, [new ListFormsRequestValidator()], Ct));
+        Assert.Null(await RequestValidator.ValidateAsync(
+            new ListFormOverviewRequest { Status = FormOverviewStatusFilter.Deactivated }, [new ListFormOverviewRequestValidator()], Ct));
+
+        var invalid = await RequestValidator.ValidateAsync(
+            new ListFormOverviewRequest { Status = (FormOverviewStatusFilter)99 }, [new ListFormOverviewRequestValidator()], Ct);
+
+        Assert.NotNull(invalid);
+        Assert.Equal(["status"], invalid.Errors.Keys);
+    }
+
+    [Fact]
     public async Task Create_and_update_validators_require_header_fields_and_enforce_text_limits()
     {
         var createFailure = await RequestValidator.ValidateAsync(

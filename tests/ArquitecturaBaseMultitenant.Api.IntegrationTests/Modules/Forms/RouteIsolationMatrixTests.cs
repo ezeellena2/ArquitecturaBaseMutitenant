@@ -66,6 +66,12 @@ public sealed partial class RouteIsolationMatrixTests
             $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/resolution",
             $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/discard",
             $"GET {DefinitionsRoot}/{{id:guid}}/versions/{{versionid:guid}}/preview",
+            // El ciclo de vida (E17): 501 hasta que B12 conecte las rutas con su servicio.
+            $"GET {DefinitionsRoot}/{{id:guid}}/lifecycle",
+            $"POST {DefinitionsRoot}/{{id:guid}}/deactivation",
+            $"DELETE {DefinitionsRoot}/{{id:guid}}",
+            $"GET {DefinitionsRoot}/{{id:guid}}/copy-proposal",
+            $"POST {DefinitionsRoot}/{{id:guid}}/copies",
         })
             cases[pending] = Shared(FormsPending);
 

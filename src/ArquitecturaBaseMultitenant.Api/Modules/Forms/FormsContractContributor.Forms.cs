@@ -26,6 +26,7 @@ internal sealed partial class FormsContractContributor
     {
         if (Property(schemas, "CreateFormHttpRequest", "prefix") is { } createPrefix) createPrefix.Pattern = PrefixPattern;
         if (Property(schemas, "UpdateFormDraftHttpRequest", "prefix") is { } updatePrefix) updatePrefix.Pattern = PrefixPattern;
+        if (Property(schemas, "CopyFormHttpRequest", "prefix") is { } copyPrefix) copyPrefix.Pattern = PrefixPattern;
         if (schemas.TryGetValue("FormRecordChoiceFieldResponse", out var choiceField) && choiceField is OpenApiSchema choiceFieldSchema
             && choiceFieldSchema.Properties is not null)
         {
@@ -85,7 +86,7 @@ internal sealed partial class FormsContractContributor
             {
                 var idempotent = IsFormsIdempotent(path, method);
                 HttpContractDocumentation.Describe(document, path, method,
-                    "Formularios y respuestas de la organización (E14 y E15). La organización sale del token; un formulario o respuesta ajenos o con forms apagada responden 404. "
+                    "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. "
                     + (IsRecordsPath(path) ? "" : "Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. ")
                     + FormDescription(path, method),
                     FormErrors(path, method), idempotent: idempotent, authenticated: true);
@@ -164,9 +165,10 @@ internal sealed partial class FormsContractContributor
         path == FormsPrefix || path.StartsWith(FormsPrefix + "/", StringComparison.Ordinal)
             && !path.StartsWith(Prefix, StringComparison.Ordinal) && !IsPersonDataPath(path);
 
-    /// <summary>Solo los POST con 201 o 202 llevan Idempotency-Key; las búsquedas y lecturas de respuestas (E15) y publication-checks/check/resolution/discard responden 200 y no la llevan.</summary>
+    /// <summary>Solo los POST con 201 o 202 llevan Idempotency-Key (el alta, publicar y copiar, E17); las búsquedas y lecturas de respuestas (E15), publication-checks/check/resolution/discard y dar de baja (E17) responden 200 y no la llevan.</summary>
     private static bool IsFormsIdempotent(string path, HttpMethod method) =>
-        method == HttpMethod.Post && (path == FormsPrefix || path.EndsWith("/publications", StringComparison.Ordinal));
+        method == HttpMethod.Post && (path == FormsPrefix || path.EndsWith("/publications", StringComparison.Ordinal)
+            || path.EndsWith("/copies", StringComparison.Ordinal));
 
     private static string FormPermission(string path, HttpMethod method) =>
         path.EndsWith("/records/export", StringComparison.Ordinal)
@@ -176,12 +178,16 @@ internal sealed partial class FormsContractContributor
                 || path.EndsWith("/dashboard-settings", StringComparison.Ordinal)
                 ? FormsPermissions.RecordsRead
                 : path == FormsPrefix && method == HttpMethod.Post || path.EndsWith("/draft", StringComparison.Ordinal)
+                    || method == HttpMethod.Delete
+                    || path.EndsWith("/copy-proposal", StringComparison.Ordinal)
+                    || path.EndsWith("/copies", StringComparison.Ordinal)
                     ? FormsPermissions.Manage
                     : path.EndsWith("/publication-checks", StringComparison.Ordinal)
                         || path.EndsWith("/publications", StringComparison.Ordinal) && method == HttpMethod.Post
                         || path.EndsWith("/check", StringComparison.Ordinal)
                         || path.EndsWith("/resolution", StringComparison.Ordinal)
                         || path.EndsWith("/discard", StringComparison.Ordinal)
+                        || path.EndsWith("/deactivation", StringComparison.Ordinal)
                         ? FormsPermissions.Publish
                         : FormsPermissions.Read;
 
@@ -216,15 +222,19 @@ internal sealed partial class FormsContractContributor
         var recordExport = path.EndsWith("/records/export", StringComparison.Ordinal);
         var recordDashboard = path.EndsWith("/records/dashboard", StringComparison.Ordinal);
         var updateDashboardSettings = path.EndsWith("/dashboard-settings", StringComparison.Ordinal) && method == HttpMethod.Put;
+        var deactivate = path.EndsWith("/deactivation", StringComparison.Ordinal);
+        var remove = method == HttpMethod.Delete;
+        var copy = path.EndsWith("/copies", StringComparison.Ordinal);
         var filteredRecords = recordSearch || recordFacets || recordFacetOptions || recordNavigation || recordExport || recordDashboard;
         var withId = path.Contains("{id}", StringComparison.Ordinal);
 
-        if (list || overview || create || updateDraft || createPublication || resolvePublication || filteredRecords || updateDashboardSettings)
+        if (list || overview || create || updateDraft || createPublication || resolvePublication || filteredRecords || updateDashboardSettings || copy)
             errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
+        if (remove) errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed", "version"));
         if (IsFormsIdempotent(path, method))
             errors.AddRange([HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"),
                 HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"), HttpContractDocumentation.CoreError(409, "Request.InProgress")]);
-        if (updateDraft) errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
+        if (updateDraft || remove) errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
         if (withId) Add(404, FormDefinitionErrors.NotFoundCode);
         if (create || updateDraft)
         {
@@ -271,6 +281,23 @@ internal sealed partial class FormsContractContributor
             Add(503, FormRecordExportErrors.TimedOutCode);
         }
         if (updateDashboardSettings) Add(400, FormDashboardErrors.SettingsInvalidCode, "hiddenCards");
+        if (deactivate)
+        {
+            Add(409, FormDefinitionErrors.AlreadyDeactivatedCode);
+            Add(409, FormDefinitionErrors.NotPublishedCode);
+            Add(409, FormPublicationErrors.InProgressCode);
+        }
+        if (remove)
+        {
+            Add(409, FormDefinitionErrors.HasRecordsCode);
+            Add(409, FormDefinitionErrors.HasOpenSendsCode);
+            Add(409, FormPublicationErrors.InProgressCode);
+        }
+        if (copy)
+        {
+            Add(400, FormDefinitionErrors.PrefixInvalidCode, "prefix");
+            Add(409, FormDefinitionErrors.PrefixTakenCode, "prefix");
+        }
         return errors;
     }
 
@@ -282,14 +309,14 @@ internal sealed partial class FormsContractContributor
     private static string FormDescription(string path, HttpMethod method)
     {
         if (path == FormsPrefix) return method == HttpMethod.Get
-            ? "Listado paginado (10 por defecto; 20, 50 o 100) con search, status (All, Published o Drafts) y sort por name, questionCount, status, updatedAtUtc, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido (264); recordCount y lastRecord son null sin formrecords.read."
+            ? "Listado paginado (10 por defecto; 20, 50 o 100) con search, status (All, los activos; Published, Drafts o Deactivated, E17) y sort por name, questionCount, status, updatedAtUtc, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido (264); sort=status pone los dados de baja al final. recordCount y lastRecord son null sin formrecords.read. Cada fila suma deactivatedAtUtc, hasRecords (LastRecordNumber > 0), openSends en una publicada o dada de baja (null en un borrador) y retirement en una dada de baja (E17)."
             : "Alta con el primer borrador y Location; sin prefix, el servidor propone uno libre a partir del nombre.";
         if (path == FormsPrefix + "/overview")
-            return "Listado paginado de formularios publicados para quien tiene formrecords.read sin forms.read (E15, 79): devuelve el nombre de la versión activa y sort por name, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido.";
-        if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "Solo {all}: el total que dice el resumen del listado (262).";
+            return "Listado paginado de formularios publicados para quien tiene formrecords.read sin forms.read (E15, 79): devuelve el nombre de la versión activa y sort por name, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido. status es Active por omisión o Deactivated, y cada fila suma deactivatedAtUtc (E17).";
+        if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "{all, deactivated}: los activos y los dados de baja que dice el resumen del listado (262, E17).";
         if (path.EndsWith("/draft", StringComparison.Ordinal)) return "Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden. Una pregunta «De un catálogo» puede traer recipientFilters (E16): {fieldId, mode, personDataId?, value?}, con mode fixed o recipient; al leerla vuelven con fieldName, personDataName y valueLabel.";
-        if (path.EndsWith("/publication-checks", StringComparison.Ordinal)) return "Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues, changes y warnings (E16): MaxOptionsPerRecipient (solo si pasa el límite) y NoOptionsForRecipients (si da cero, 157) con max y maxLabel, PeopleWithoutData con people y dataName, y NotForCustomers. Un cambio de filtro cuenta como una pregunta cambiada en changes.";
-        if (path.EndsWith("/publications", StringComparison.Ordinal)) return "Acepta la publicación (202) con el contentHash comprobado y Idempotency-Key; la misma clave devuelve la misma publicación («Repetir el mismo intento»).";
+        if (path.EndsWith("/publication-checks", StringComparison.Ordinal)) return "Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues, changes y warnings (E16): MaxOptionsPerRecipient (solo si pasa el límite) y NoOptionsForRecipients (si da cero, 157) con max y maxLabel, PeopleWithoutData con people y dataName, y NotForCustomers. Un cambio de filtro cuenta como una pregunta cambiada en changes. nextRecordNumber es la próxima respuesta, armada como displayNumber (E17), y sobre un formulario dado de baja no hay NothingToPublish: publicarlo es reactivarlo.";
+        if (path.EndsWith("/publications", StringComparison.Ordinal)) return "Acepta la publicación (202) con el contentHash comprobado y Idempotency-Key; la misma clave devuelve la misma publicación («Repetir el mismo intento»). Sobre un formulario dado de baja, reactiva: sella una versión nueva aunque el borrador no cambie, y sigue de baja hasta que la versión se activa (E17).";
         if (path.EndsWith("/publications/{publicationId}", StringComparison.Ordinal)) return "Estado actual de una publicación en WhatsApp.";
         if (path.EndsWith("/check", StringComparison.Ordinal)) return "«Consultar publicación»: le pregunta el estado a Meta sin repetir un POST ni pedir Idempotency-Key.";
         if (path.EndsWith("/resolution", StringComparison.Ordinal)) return "«Salió» o «No salió» sobre una publicación en NeedsReview (175); lo protege el estado, sin version ni Idempotency-Key.";
@@ -306,6 +333,11 @@ internal sealed partial class FormsContractContributor
         if (path.EndsWith("/dashboard-settings", StringComparison.Ordinal)) return method == HttpMethod.Get
             ? "Ajustes personales del tablero (tarjetas ocultas y qué cuenta cada una) para quien consulta."
             : "Reemplaza los ajustes personales del tablero por formulario sin versión (hasta 100 claves entre hiddenCards y countBy).";
-        return "Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta.";
+        if (path.EndsWith("/lifecycle", StringComparison.Ordinal)) return "Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (E17): openSends (sesiones vigentes y respuestas recibidas a tiempo sin capturar), lastExpiresAtUtc (el vencimiento más lejano), recordCount (null sin formrecords.read) y retirement {state: Pending, Uncertain, Deprecated o NeedsAttention, deprecatedAtUtc}, solo de un dado de baja que tuvo un Flow.";
+        if (path.EndsWith("/deactivation", StringComparison.Ordinal)) return "Dar de baja (E17): sin cuerpo, sin version ni Idempotency-Key; lo protege el estado, y dos a la vez dan AlreadyDeactivated. Deja de ofrecerse en WhatsApp y los envíos abiertos se siguen recibiendo. Devuelve {deactivatedAtUtc}.";
+        if (path.EndsWith("/copy-proposal", StringComparison.Ordinal)) return "Propone copiar (E17): name es «<nombre> (copia)» en la cultura del pedido, cortado con «…» para entrar en 80, y prefix el primer prefijo libre desde el original (VIS2, VIS3…), contando los borrados.";
+        if (path.EndsWith("/copies", StringComparison.Ordinal)) return "Copiar (E17) con {name, prefix} e Idempotency-Key: un formulario nuevo en borrador con el borrador idéntico al del original (identidades, catálogos, presentación, filtros por destinatario, títulos, para quién es y botón), sin versiones, publicaciones ni respuestas. Devuelve 201 con el detalle y Location.";
+        if (method == HttpMethod.Delete) return "Borrar (E17) con ?version=: sin respuestas (HasRecords), sin envíos abiertos (HasOpenSends) ni publicación en curso. El borrado es lógico y el prefijo queda reservado; después el formulario responde Forms.Definition.NotFound.";
+        return "Detalle del formulario con su borrador, su versión activa, la última publicación y los permisos de quien consulta. Suma deactivated {byName, atUtc} si está dado de baja, hasRecords y retirement (E17).";
     }
 }

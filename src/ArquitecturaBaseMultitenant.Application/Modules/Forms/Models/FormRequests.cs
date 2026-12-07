@@ -22,6 +22,9 @@ public sealed record ListFormsRequest : PagedRequest
 public sealed record ListFormOverviewRequest : PagedRequest
 {
     public static readonly IReadOnlyCollection<string> SortableFields = ["name", .. FormListSortFields.Records];
+
+    /// <summary>Los activos (<c>null</c> o <see cref="FormOverviewStatusFilter.Active"/>) o los dados de baja (E17).</summary>
+    public FormOverviewStatusFilter? Status { get; init; }
 }
 
 /// <summary>

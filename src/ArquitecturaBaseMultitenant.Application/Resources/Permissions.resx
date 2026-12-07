@@ -88,9 +88,9 @@
   <data name="Permission.forms.read" xml:space="preserve"><value>Ver formularios</value></data>
   <data name="PermissionDescription.forms.read" xml:space="preserve"><value>Ver la lista «Formularios» y cada formulario, sin cambiarlo.</value></data>
   <data name="Permission.forms.manage" xml:space="preserve"><value>Diseñar formularios</value></data>
-  <data name="PermissionDescription.forms.manage" xml:space="preserve"><value>Crear y editar formularios en la pestaña «Diseño».</value></data>
+  <data name="PermissionDescription.forms.manage" xml:space="preserve"><value>Crear y editar formularios en la pestaña «Diseño», copiarlos y borrarlos.</value></data>
   <data name="Permission.forms.publish" xml:space="preserve"><value>Publicar formularios</value></data>
-  <data name="PermissionDescription.forms.publish" xml:space="preserve"><value>Publicar un formulario en WhatsApp.</value></data>
+  <data name="PermissionDescription.forms.publish" xml:space="preserve"><value>Publicar un formulario en WhatsApp, darlo de baja y reactivarlo.</value></data>
   <data name="Area.formrecords" xml:space="preserve"><value>Respuestas</value></data>
   <data name="Permission.formrecords.create" xml:space="preserve"><value>Responder formularios</value></data>
   <data name="PermissionDescription.formrecords.create" xml:space="preserve"><value>Completar formularios por WhatsApp.</value></data>

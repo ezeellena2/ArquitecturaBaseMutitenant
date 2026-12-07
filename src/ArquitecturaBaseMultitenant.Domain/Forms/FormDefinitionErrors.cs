@@ -17,6 +17,19 @@ public static class FormDefinitionErrors
     public const string PrefixInvalidCode = "Forms.Definition.PrefixInvalid";
     public static readonly Error PrefixInvalid = Field(PrefixInvalidCode, "1 to 12 capital letters or digits, a letter first.", "prefix", ErrorType.Validation);
 
+    // El ciclo de vida (E17): dar de baja y borrar.
+    public const string AlreadyDeactivatedCode = "Forms.Definition.AlreadyDeactivated";
+    public static readonly Error AlreadyDeactivated = Error.Conflict(AlreadyDeactivatedCode, "This form is already deactivated.");
+
+    public const string NotPublishedCode = "Forms.Definition.NotPublished";
+    public static readonly Error NotPublished = Error.Conflict(NotPublishedCode, "This form has no published version.");
+
+    public const string HasRecordsCode = "Forms.Definition.HasRecords";
+    public static readonly Error HasRecords = Error.Conflict(HasRecordsCode, "It has responses and can't be deleted.");
+
+    public const string HasOpenSendsCode = "Forms.Definition.HasOpenSends";
+    public static readonly Error HasOpenSends = Error.Conflict(HasOpenSendsCode, "It has open sends and can't be deleted.");
+
     private static ValidationError Field(string code, string description, string field, ErrorType type) =>
         new(code, description, new Dictionary<string, string[]> { [field] = [code] }, type);
 }

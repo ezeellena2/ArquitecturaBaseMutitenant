@@ -24,4 +24,9 @@ public interface IStructuredFormChannel
     Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct);
 
     Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// Los envíos abiertos y el retiro de cada versión pedida que tiene un Flow en el canal (E17). Se lee fuera de toda transacción.
+    /// </summary>
+    Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
 }

@@ -142,6 +142,13 @@ internal sealed class WhatsAppStructuredFormChannel(
     public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct) =>
         publicationService.ResolveAsync(publicationId, published, ct);
 
+    /// <summary>Contrato de la E17 (K1): hasta que B12 lea las sesiones y los bindings, ninguna versión tiene envíos ni retiro.</summary>
+    public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(versionIds);
+        return Task.FromResult<IReadOnlyList<StructuredRetirementState>>([]);
+    }
+
     public async Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);

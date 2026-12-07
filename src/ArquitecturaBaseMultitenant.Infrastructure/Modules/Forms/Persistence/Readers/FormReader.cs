@@ -74,7 +74,12 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 active?.PublishedAtUtc,
                 latestPublications.GetValueOrDefault(row.Id),
                 row.LastRecordNumber ?? 0,
-                LastRecordOf(row));
+                LastRecordOf(row),
+                // El ciclo de vida (E17, K1): B3 lee la baja y si tiene respuestas, y B12 los envíos abiertos y el retiro.
+                DeactivatedAtUtc: null,
+                HasRecords: false,
+                OpenSends: null,
+                Retirement: null);
         });
     }
 
@@ -93,7 +98,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         var tenantId = tenantContext.RequiredTenantId;
         var total = await context.Set<FormDefinition>().AsNoTracking()
             .CountAsync(form => form.TenantId == tenantId, ct);
-        return new FormFilterCountsResponse(total);
+        return new FormFilterCountsResponse(total, Deactivated: 0);
     }
 
     public async Task<FormStoredDetailRow?> FindAsync(Guid formId, CancellationToken ct)

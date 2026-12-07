@@ -2930,7 +2930,10 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
-        "version": 13
+        "version": 13,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null
       }
     },
     {
@@ -2954,7 +2957,10 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
-        "version": 14
+        "version": 14,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null
       }
     },
     {
@@ -2976,7 +2982,11 @@
             "publishedAtUtc": null,
             "publication": null,
             "recordCount": 0,
-            "lastRecord": null
+            "lastRecord": null,
+            "deactivatedAtUtc": null,
+            "hasRecords": false,
+            "openSends": null,
+            "retirement": null
           },
           {
             "id": "00000000-0000-4000-8000-000000000021",
@@ -2990,7 +3000,11 @@
             "publishedAtUtc": null,
             "publication": null,
             "recordCount": 0,
-            "lastRecord": null
+            "lastRecord": null,
+            "deactivatedAtUtc": null,
+            "hasRecords": false,
+            "openSends": null,
+            "retirement": null
           }
         ],
         "page": 1,
@@ -3026,7 +3040,8 @@
       "path": "/api/organization/forms/filter-counts",
       "status": 200,
       "body": {
-        "all": 2
+        "all": 2,
+        "deactivated": 0
       }
     },
     {
@@ -3100,7 +3115,10 @@
         "hasConnectedNumber": true,
         "modifiedAtUtc": "2026-11-27T12:00:00Z",
         "modifiedBy": null,
-        "version": 13
+        "version": 13,
+        "deactivated": null,
+        "hasRecords": false,
+        "retirement": null
       }
     },
     {
@@ -3718,7 +3736,8 @@
         "hasAccountWithoutFlow": false,
         "issues": [],
         "changes": [],
-        "warnings": []
+        "warnings": [],
+        "nextRecordNumber": ""
       }
     },
     {
@@ -4289,7 +4308,8 @@
               "id": "00000000-0000-4000-8000-000000000035",
               "displayNumber": "VIS-000003",
               "submittedAtUtc": "2026-11-27T12:00:00Z"
-            }
+            },
+            "deactivatedAtUtc": null
           }
         ],
         "page": 1,

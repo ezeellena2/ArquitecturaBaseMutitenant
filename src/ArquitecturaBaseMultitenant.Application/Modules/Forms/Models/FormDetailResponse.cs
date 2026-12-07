@@ -4,12 +4,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 /// <summary>
 /// El detalle de un formulario (E14, §5): su borrador actual, si el prefijo ya quedó fijo, la versión activa, la última publicación,
-/// permisos de quien consulta, si hay un número de WhatsApp conectado y quién guardó el borrador por última vez.
+/// permisos de quien consulta, si hay un número de WhatsApp conectado y quién guardó el borrador por última vez. El ciclo de vida
+/// (E17): quién lo dio de baja y cuándo, si tiene respuestas (<c>LastRecordNumber &gt; 0</c>) y, dado de baja, el retiro de WhatsApp.
 /// </summary>
 public sealed record FormDetailResponse(Guid Id, string Name, string Prefix, bool PrefixLocked, FormAudience Audience,
     string SubmitLabel, IReadOnlyList<FormQuestionResponse> Questions, IReadOnlyList<FormSectionTitleResponse> Titles,
     FormActiveVersionResponse? ActiveVersion, FormPublicationResponse? Publication, bool CanManage, bool CanPublish,
-    bool HasConnectedNumber, DateTime ModifiedAtUtc, string? ModifiedBy, uint Version)
+    bool HasConnectedNumber, DateTime ModifiedAtUtc, string? ModifiedBy, uint Version,
+    FormDeactivatedResponse? Deactivated, bool HasRecords, FormRetirementResponse? Retirement)
 {
     public override string ToString() => nameof(FormDetailResponse);
 }

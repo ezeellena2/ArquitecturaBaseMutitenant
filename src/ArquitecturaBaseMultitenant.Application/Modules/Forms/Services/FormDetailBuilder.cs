@@ -62,7 +62,11 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             hasConnectedNumber,
             row.ModifiedAtUtc,
             modifiedBy,
-            row.Version);
+            row.Version,
+            // El ciclo de vida (E17, K1): B3 lee la baja y si tiene respuestas, y B12 el retiro.
+            Deactivated: null,
+            HasRecords: false,
+            Retirement: null);
     }
 
     internal sealed record CreatedDetailContext(bool CanManage, bool CanPublish, bool HasConnectedNumber, string? CreatorDisplayName,
@@ -114,7 +118,10 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             context.HasConnectedNumber,
             DateTime.SpecifyKind(updatedAt, DateTimeKind.Utc),
             modifiedBy,
-            definition.Version);
+            definition.Version,
+            Deactivated: null,
+            HasRecords: false,
+            Retirement: null);
     }
 
     public async Task<FormPublicationResponse> BuildPublicationAsync(FormStoredPublicationRow row, CancellationToken ct)

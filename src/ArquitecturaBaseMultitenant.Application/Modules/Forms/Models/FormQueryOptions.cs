@@ -7,12 +7,25 @@ public enum FormStatus
     Draft,
 }
 
-/// <summary>El filtro de estado del listado «Formularios» (E14, §5).</summary>
+/// <summary>
+/// El filtro de estado del listado «Formularios» (E14, §5): <see cref="All"/> son los activos, publicados o en borrador, y
+/// <see cref="Deactivated"/>, los dados de baja (E17).
+/// </summary>
 public enum FormStatusFilter
 {
     All,
     Published,
     Drafts,
+    Deactivated,
+}
+
+/// <summary>
+/// El filtro de estado de <c>GET /api/organization/forms/overview</c> (E17): los activos por omisión, o los dados de baja.
+/// </summary>
+public enum FormOverviewStatusFilter
+{
+    Active,
+    Deactivated,
 }
 
 /// <summary>Qué cambió en una pregunta del borrador respecto de la versión activa (E14, §5).</summary>

@@ -59,6 +59,10 @@
   <data name="Forms.Definition.PrefixTaken" xml:space="preserve"><value>Another form already uses this prefix.</value></data>
   <data name="Forms.Definition.PrefixLocked" xml:space="preserve"><value>The prefix is fixed once published.</value></data>
   <data name="Forms.Definition.PrefixInvalid" xml:space="preserve"><value>1 to 12 capital letters or digits, a letter first.</value></data>
+  <data name="Forms.Definition.AlreadyDeactivated" xml:space="preserve"><value>This form is already deactivated.</value></data>
+  <data name="Forms.Definition.NotPublished" xml:space="preserve"><value>This form has no published version.</value></data>
+  <data name="Forms.Definition.HasRecords" xml:space="preserve"><value>It has responses and can&#x27;t be deleted.</value></data>
+  <data name="Forms.Definition.HasOpenSends" xml:space="preserve"><value>It has open sends and can&#x27;t be deleted.</value></data>
   <data name="Forms.Draft.QuestionInvalid" xml:space="preserve"><value>Check this question.</value></data>
   <data name="Forms.Draft.TooManyQuestions" xml:space="preserve"><value>Up to 40 questions.</value></data>
   <data name="Forms.Draft.TooManyOptions" xml:space="preserve"><value>Up to 50 options; 20 for several.</value></data>

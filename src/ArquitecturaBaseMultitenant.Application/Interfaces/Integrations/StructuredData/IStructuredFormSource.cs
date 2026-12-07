@@ -14,4 +14,11 @@ public interface IStructuredFormSource
     Task<PagedResult<StructuredFormChoice>> ListSendableAsync(StructuredRecipient recipient, PagedRequest page, CancellationToken ct);
 
     Task<StructuredSendableForm?> FindSendableAsync(StructuredRecipient recipient, Guid definitionId, Guid versionId, CancellationToken ct);
+
+    /// <summary>
+    /// De las versiones pedidas, las que ya no se usan y el canal puede retirar (E17): las reemplazadas, la de una publicación
+    /// fallida y todas las de una definición dada de baja o borrada; nunca la activa ni nada de una definición con una publicación
+    /// abierta. Se lee fuera de toda transacción.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
 }
