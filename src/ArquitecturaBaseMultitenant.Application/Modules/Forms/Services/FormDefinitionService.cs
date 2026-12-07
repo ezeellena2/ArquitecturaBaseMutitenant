@@ -142,6 +142,26 @@ internal sealed partial class FormDefinitionService(
             return deactivated.Value;
         });
 
+    public Task<Result> DeleteAsync(DeleteFormRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return OperationLog.RunAsync(logger, clock, "DeleteForm", async () =>
+        {
+            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
+
+            // Lo del canal se lee antes y fuera de la UoW; lo de Forms se comprueba bajo el bloqueo de la fila de estado.
+            var openSends = await lifecycle.CheckNoOpenSendsAsync(request.FormId, cancellationToken);
+            if (openSends.IsFailure) return openSends;
+
+            var deleted = await unitOfWork.ExecuteInTransactionAsync(ct => lifecycle.DeleteAsync(request.FormId, request.Version!.Value, ct),
+                CommitPolicy.OnSuccess, cancellationToken);
+            if (deleted.IsFailure) return deleted;
+
+            LogFormDeleted(logger, request.FormId);
+            return Result.Success();
+        });
+    }
+
     private async Task<Result<(FormDefinition Definition, FormDetailBuilder.CreatedDetailContext Context)>> CreateCoreAsync(
         CreateFormRequest request, CancellationToken ct)
     {
@@ -201,4 +221,7 @@ internal sealed partial class FormDefinitionService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Form definition {FormId} deactivated.")]
     private static partial void LogFormDeactivated(ILogger logger, Guid formId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Form definition {FormId} deleted.")]
+    private static partial void LogFormDeleted(ILogger logger, Guid formId);
 }

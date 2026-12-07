@@ -851,6 +851,153 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
         await AssertIndexedAndBoundedAsync(tenantId, recordReads, maxRows: 10, "comprobar FormRecordValues con índice");
     }
 
+    /// <summary>
+    /// E17 · B5: un formulario borrado sale de <c>usedByCount</c> (la lista, el detalle y su orden, que da la advertencia al dar de baja
+    /// el catálogo) y de «Lo usan»; uno dado de baja sigue contando.
+    /// </summary>
+    [Fact]
+    public async Task A_deleted_form_leaves_the_usage_count_and_used_by_while_a_deactivated_one_still_counts()
+    {
+        var usage = await DeletedAndDeactivatedUsersAsync("Uso borrado");
+        using var owner = usage.Owner;
+
+        var list = await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}?sort=-usedByCount", Ct);
+        Assert.Equal((usage.Clients.Id, 1), (list.GetProperty("items")[0].GetProperty("id").GetGuid(),
+            list.GetProperty("items")[0].GetProperty("usedByCount").GetInt32()));
+        var detail = await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}/{usage.Clients.Id}", Ct);
+        Assert.Equal(1, detail.GetProperty("usedByCount").GetInt32());
+        var usedBy = await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}/{usage.Clients.Id}/used-by", Ct);
+        Assert.Equal([usage.DeactivatedId], usedBy.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("formId").GetGuid()));
+    }
+
+    /// <summary>
+    /// E17 · B5: un formulario borrado sale de <c>usedIn</c> (por la presentación y por un filtro) y no frena quitar un campo
+    /// (<c>Forms.Catalog.FieldInUse</c>); uno dado de baja sí.
+    /// </summary>
+    [Fact]
+    public async Task A_deleted_form_leaves_used_in_and_does_not_hold_a_field_while_a_deactivated_one_does()
+    {
+        var usage = await DeletedAndDeactivatedUsersAsync("Campo borrado");
+        using var owner = usage.Owner;
+        var (cuitId, zoneId, noteId) = (usage.Clients.Fields[0].Id, usage.Clients.Fields[1].Id, usage.Clients.Fields[2].Id);
+
+        var fields = (await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}/{usage.Clients.Id}", Ct)).GetProperty("fields");
+        IEnumerable<Guid> FormsOf(int index) => fields[index].GetProperty("usedIn").EnumerateArray()
+            .Select(used => used.GetProperty("formId").GetGuid()).Distinct();
+        Assert.False(fields[0].GetProperty("inUse").GetBoolean());
+        Assert.Empty(FormsOf(0));
+        Assert.Equal([usage.DeactivatedId], FormsOf(1));
+        Assert.Equal([usage.DeactivatedId], FormsOf(2));
+
+        object Cuit() => new { id = cuitId, key = "cuit", name = "CUIT", type = "Text", required = false, unique = false };
+        object Zone() => new
+        {
+            id = zoneId, key = "zona", name = "Zona", type = "Catalog", sourceCatalogId = usage.Zones.Id, role = "Filter",
+            required = false, unique = false,
+        };
+        object Note() => new { id = noteId, key = "nota", name = "Nota", type = "Text", required = false, unique = false };
+        object Body(params object[] kept) => new { name = usage.Clients.Name, isActive = true, version = usage.Clients.Version, fields = kept };
+
+        using (var held = await owner.PutAsJsonAsync($"{CatalogsRoot}/{usage.Clients.Id}", Body(Cuit(), Zone()), Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, held.StatusCode);
+            var problem = await held.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal(FormCatalogErrors.FieldInUseCode, problem.GetProperty("code").GetString());
+            Assert.All(problem.GetProperty("forms").EnumerateArray(),
+                used => Assert.Equal(usage.DeactivatedId, used.GetProperty("formId").GetGuid()));
+        }
+
+        using var removed = await owner.PutAsJsonAsync($"{CatalogsRoot}/{usage.Clients.Id}", Body(Zone(), Note()), Ct);
+        Assert.True(removed.StatusCode == HttpStatusCode.OK, await removed.Content.ReadAsStringAsync(Ct));
+    }
+
+    /// <summary>
+    /// E17 · B5: la opción que nombra el filtro fijo de un formulario borrado se borra; la de uno dado de baja sigue en uso
+    /// (<c>Forms.Catalog.ItemInUse</c> con <c>uses: forms</c>).
+    /// </summary>
+    [Fact]
+    public async Task A_deleted_form_does_not_hold_a_catalog_option_while_a_deactivated_one_does()
+    {
+        var usage = await DeletedAndDeactivatedUsersAsync("Opción borrada");
+        using var owner = usage.Owner;
+
+        using (var held = await owner.PutAsJsonAsync($"{CatalogsRoot}/{usage.Zones.Id}", new
+        {
+            name = usage.Zones.Name, isActive = true, version = usage.Zones.Version, deleteItems = new[] { usage.NorthId },
+        }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, held.StatusCode);
+            var problem = await held.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.Equal(FormCatalogErrors.ItemInUseCode, problem.GetProperty("code").GetString());
+            Assert.Equal([FormCatalogErrors.UsedByForms], problem.GetProperty("uses").EnumerateArray().Select(use => use.GetString()!));
+        }
+
+        using var removed = await owner.PutAsJsonAsync($"{CatalogsRoot}/{usage.Zones.Id}", new
+        {
+            name = usage.Zones.Name, isActive = true, version = usage.Zones.Version, deleteItems = new[] { usage.SouthId },
+        }, Ct);
+        Assert.True(removed.StatusCode == HttpStatusCode.OK, await removed.Content.ReadAsStringAsync(Ct));
+    }
+
+    private sealed record DeletedUsage(HttpClient Owner, FormCatalogResponse Zones, FormCatalogResponse Clients, Guid NorthId,
+        Guid SouthId, Guid DeactivatedId);
+
+    // Dos formularios publicados que usan «Clientes» en el borrador y en la versión activa, con su presentación y un filtro fijo de
+    // «Zonas»: «De baja» con «Nota» y «Norte», dado de baja por su ruta, y «Borrado» con «CUIT» y «Sur», borrado por la suya.
+    private async Task<DeletedUsage> DeletedAndDeactivatedUsersAsync(string name)
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, name);
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var items = (await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}/{zones.Id}/items", Ct)).GetProperty("items");
+        var (northId, southId) = (items[0].GetProperty("id").GetGuid(), items[1].GetProperty("id").GetGuid());
+        var clients = await FormsTestData.CreateManualAsync(factory, tenantId, "Clientes",
+            [
+                new FormCatalogFieldInput(null, "f1", "cuit", "CUIT", FormCatalogFieldType.Text, null, false, false, null, null, null),
+                new FormCatalogFieldInput(null, "f2", "zona", "Zona", FormCatalogFieldType.Catalog, zones.Id, false, false, null, null, null,
+                    FormCatalogFieldRole.Filter),
+                new FormCatalogFieldInput(null, "f3", "nota", "Nota", FormCatalogFieldType.Text, null, false, false, null, null, null),
+            ],
+            [("C1", "Acme")]);
+
+        async Task<Guid> PublishedAsync(string formName, Guid presentationFieldId, Guid zoneItemId)
+        {
+            using var created = await PostIdempotentAsync(owner, FormsRoot, new
+            {
+                name = formName,
+                audience = "Employees",
+                submitLabel = "Enviar",
+                questions = new object[]
+                {
+                    new
+                    {
+                        type = "Choice", label = "Cliente", required = true, catalogId = clients.Id,
+                        presentation = new { title = new[] { "text" }, description = new[] { "field:" + presentationFieldId.ToString("D") } },
+                        recipientFilters = new[] { new { fieldId = clients.Fields[1].Id, mode = "fixed", value = zoneItemId.ToString("D") } },
+                    },
+                },
+            });
+            Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+            var formId = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+            await SealPublishedVersionAsync(tenantId, ownerId, formId, activate: true);
+            return formId;
+        }
+
+        var deactivated = await PublishedAsync("De baja", clients.Fields[2].Id, northId);
+        var deleted = await PublishedAsync("Borrado", clients.Fields[0].Id, southId);
+        using (var deactivation = await owner.PostAsync($"{FormsRoot}/{deactivated}/deactivation", content: null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, deactivation.StatusCode);
+        }
+
+        var version = (await owner.GetFromJsonAsync<JsonElement>($"{FormsRoot}/{deleted}", Ct)).GetProperty("version").GetUInt32();
+        using (var deletion = await owner.DeleteAsync($"{FormsRoot}/{deleted}?version={version}", Ct))
+        {
+            Assert.True(deletion.StatusCode == HttpStatusCode.NoContent, await deletion.Content.ReadAsStringAsync(Ct));
+        }
+
+        return new DeletedUsage(owner, zones, clients, northId, southId, deactivated);
+    }
+
     private async Task AnalyzeTablesAsync()
     {
         await using var connection = new NpgsqlConnection(factory.AdminConnectionString);

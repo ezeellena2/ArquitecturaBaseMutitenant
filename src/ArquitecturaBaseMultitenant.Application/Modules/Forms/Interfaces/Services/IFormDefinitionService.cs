@@ -28,4 +28,10 @@ public interface IFormDefinitionService
     /// numeración y los envíos abiertos; no lleva <c>version</c>, porque lo protege el estado bajo su bloqueo.
     /// </summary>
     Task<Result<FormDeactivationResponse>> DeactivateAsync(Guid formId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Borra el formulario (E17), lógico: solo sin respuestas, sin envíos abiertos ni respuestas en proceso y sin una publicación en
+    /// curso. Conserva sus versiones y deja el prefijo reservado; un formulario borrado responde <c>Forms.Definition.NotFound</c>.
+    /// </summary>
+    Task<Result> DeleteAsync(DeleteFormRequest request, CancellationToken cancellationToken);
 }

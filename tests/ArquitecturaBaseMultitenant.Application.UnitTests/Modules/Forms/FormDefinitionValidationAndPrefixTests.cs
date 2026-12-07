@@ -273,6 +273,8 @@ public sealed class FormDefinitionValidationAndPrefixTests
         public Task<IReadOnlySet<string>> ListPrefixesAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlySet<string>>(_prefixes);
 
+        public Task<IReadOnlyList<Guid>> ListVersionIdsAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct) =>
             Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
 

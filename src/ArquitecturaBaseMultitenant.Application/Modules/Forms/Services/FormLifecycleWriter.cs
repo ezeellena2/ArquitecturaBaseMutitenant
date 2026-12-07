@@ -1,4 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -11,11 +13,14 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// El ciclo de vida de un formulario dentro de la UoW de <see cref="FormDefinitionService"/> (E17): darlo de baja escribe solo la fila
-/// de estado, bajo su bloqueo, como publicar y capturar, así quien edita el borrador no recibe un 409 falso (T7).
+/// de estado, bajo su bloqueo, como publicar y capturar, así quien edita el borrador no recibe un 409 falso (T7). Borrarlo lee antes,
+/// fuera de la UoW, los envíos abiertos del canal, y comprueba lo de Forms bajo el mismo bloqueo.
 /// </summary>
 internal sealed class FormLifecycleWriter(
     IFormPublicationRepository publications,
+    IFormDefinitionRepository definitions,
     IFormReader reader,
+    IStructuredFormChannel channel,
     IAuditLog auditLog,
     ICurrentUser currentUser,
     TimeProvider clock)
@@ -55,5 +60,41 @@ internal sealed class FormLifecycleWriter(
         auditLog.Record(AuditAction.Updated, nameof(FormDefinition), formId,
             new Dictionary<string, object?>(StringComparer.Ordinal) { [DeactivatedAuditKey] = true });
         return new FormDeactivationResponse(nowUtc);
+    }
+
+    /// <summary>
+    /// Antes de la UoW de borrar y fuera de toda transacción (ningún módulo llama al otro adentro de la suya): los envíos abiertos y
+    /// las respuestas en proceso de cualquiera de sus versiones dan <see cref="FormDefinitionErrors.HasOpenSends"/>. Un borrador, sin
+    /// versiones, no le pregunta al canal. Un envío que se cruza con el borrado llega después a un formulario que ya no existe, y su
+    /// respuesta queda rechazada con <see cref="FormDefinitionErrors.NotFound"/>, a la vista en el chat.
+    /// </summary>
+    public async Task<Result> CheckNoOpenSendsAsync(Guid formId, CancellationToken ct)
+    {
+        var versionIds = await reader.ListVersionIdsAsync(formId, ct);
+        if (versionIds.Count == 0) return Result.Success();
+        var retirement = await channel.GetRetirementAsync(versionIds, ct);
+        return retirement.Any(version => version.OpenSends > 0) ? FormDefinitionErrors.HasOpenSends : Result.Success();
+    }
+
+    /// <summary>
+    /// Borra el formulario bajo el bloqueo de la fila de estado, el mismo que toman guardar el borrador, publicar y capturar: otra
+    /// <paramref name="version"/> da <c>General.ConcurrencyConflict</c>; con respuestas, <see cref="FormDefinitionErrors.HasRecords"/>,
+    /// y con una publicación abierta, <see cref="FormPublicationErrors.InProgress"/>. El <c>Remove</c> lo vuelve lógico el interceptor;
+    /// la fila de estado, las versiones y el prefijo se conservan, y lo borrado sale de toda lectura por el filtro <c>SoftDelete</c>.
+    /// </summary>
+    public async Task<Result> DeleteAsync(Guid formId, uint version, CancellationToken ct)
+    {
+        // El bloqueo sin seguimiento: con la fila de estado en el contexto, el Remove la borraría en cascada, porque el interceptor
+        // vuelve lógico solo lo ISoftDeletable.
+        var state = await definitions.LockStateAsync(formId, ct);
+        if (state is null) return FormDefinitionErrors.NotFound;
+        var definition = await definitions.GetByIdAsync(formId, version, ct);
+        if (definition is null) return FormDefinitionErrors.NotFound;
+        if (definition.Version != version) throw new ConcurrencyConflictException("The form draft changed since it was read.");
+        if (state.LastRecordNumber > 0) return FormDefinitionErrors.HasRecords;
+        if (await publications.FindOpenIdAsync(formId, ct) is { } openId) return FormPublicationErrors.InProgress(openId);
+
+        definitions.Remove(definition);
+        return Result.Success();
     }
 }

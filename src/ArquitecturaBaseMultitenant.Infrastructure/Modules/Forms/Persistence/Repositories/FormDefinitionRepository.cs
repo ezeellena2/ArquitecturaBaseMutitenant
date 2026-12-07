@@ -60,6 +60,13 @@ internal sealed class FormDefinitionRepository(ApplicationDbContext context, ITe
         context.Entry(definition).State = EntityState.Modified;
     }
 
+    public void Remove(FormDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        _ = RequireTenant();
+        context.Set<FormDefinition>().Remove(definition);
+    }
+
     public void Touch(FormDefinition definition)
     {
         ArgumentNullException.ThrowIfNull(definition);

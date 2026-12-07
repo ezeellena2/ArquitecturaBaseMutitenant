@@ -21,6 +21,9 @@ public interface IFormDefinitionRepository
 
     void MarkUpdated(FormDefinition definition);
 
+    /// <summary>Borra la definición; el interceptor lo vuelve lógico (E17, <c>ISoftDeletable</c>) y conserva su fila de estado.</summary>
+    void Remove(FormDefinition definition);
+
     /// <summary>Escribe únicamente <c>ModifiedAtUtc</c> (y <c>ModifiedBy</c>) para comparar <c>xmin</c> sin auditar cambios (concurrencia.md).</summary>
     void Touch(FormDefinition definition);
 }

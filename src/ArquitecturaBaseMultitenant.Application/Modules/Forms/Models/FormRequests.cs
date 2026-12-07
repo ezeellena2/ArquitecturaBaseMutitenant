@@ -87,6 +87,9 @@ public sealed record CreateFormPublicationRequest(Guid FormId, string? ContentHa
 /// <summary>Resolver manualmente una publicación en <c>NeedsReview</c> («Salió» o «No salió», E14, decisión 175).</summary>
 public sealed record ResolveFormPublicationRequest(Guid FormId, Guid PublicationId, FormPublicationResolutionOutcome? Outcome);
 
+/// <summary>Borrar un formulario (E17) con la <see cref="Version"/> del borrador que se leyó: otra da <c>General.ConcurrencyConflict</c>.</summary>
+public sealed record DeleteFormRequest(Guid FormId, uint? Version);
+
 /// <summary>El listado paginado «Lo usan» de un catálogo (E14, §5): orden por <c>name</c>.</summary>
 public sealed record CatalogUsedByRequest : PagedRequest
 {

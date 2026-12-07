@@ -276,11 +276,12 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         var graph = new FakeGraph();
         var flowClient = new PublishingFakeFlowClient();
         var cloud = new CapturingCloudHandler();
-        await using var host = CreateHost(factory, graph, flowClient, logs: null, cloud);
+        var crossing = new RetirementCrossing();
+        await using var host = CreateHost(factory, graph, flowClient, logs: null, cloud, crossing: crossing);
 
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         using var ownerClient = WhatsAppAttentionJourney.Client(host);
-        var (owner, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerClient, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerClient, Ct);
         await FormsTestData.EnableAsync(factory, tenantId);
 
         var phoneId = WhatsAppAttentionJourney.NewNumberId();
@@ -297,19 +298,28 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         await ReceiveTextAndDrainAsync(host, anonymous, phoneId, customerPhone, "Hola");
         var chatId = await FindChatIdAsync(ownerClient, CustomersInbox, customerPhone);
 
-        // Los dos se mandan mientras están disponibles; después uno se da de baja y el otro se borra (B3 y B5 los harán por su ruta).
+        // La visita se manda y después se da de baja, por su ruta.
         var (visitSessionId, visitToken) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, chatId, visitId, visitVersionId);
-        var (surveySessionId, surveyToken) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, chatId, surveyId, surveyVersionId);
-        await using (var scope = host.Services.CreateAsyncScope())
+        using (var deactivated = await ownerClient.PostAsync($"{FormsTestData.Forms}/{visitId}/deactivation", content: null, Ct))
         {
-            using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime;
-            Assert.Equal(1, await db.Set<FormDefinitionState>().Where(s => s.DefinitionId == visitId).ExecuteUpdateAsync(update => update
-                .SetProperty(s => s.DeactivatedAtUtc, nowUtc).SetProperty(s => s.DeactivatedByUserId, owner.UserId), Ct));
-            Assert.Equal(1, await db.Set<FormDefinition>().Where(f => f.Id == surveyId).ExecuteUpdateAsync(update => update
-                .SetProperty(f => f.IsDeleted, true).SetProperty(f => f.DeletedAtUtc, nowUtc).SetProperty(f => f.DeletedBy, owner.UserId), Ct));
+            Assert.Equal(HttpStatusCode.OK, deactivated.StatusCode);
         }
+
+        // El relevamiento se manda cruzado con su borrado (B5): el envío sale después de que borrar leyó los envíos abiertos del canal
+        // y antes de su transacción, así que borrar no lo ve y el formulario se borra igual.
+        (Guid SessionId, string FlowToken) survey = default;
+        crossing.SendOnNextRead(async () => survey = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox,
+            chatId, surveyId, surveyVersionId));
+        using (var read = await ownerClient.GetAsync($"{FormsTestData.Forms}/{surveyId}", Ct))
+        {
+            var version = (await WhatsAppAttentionJourney.JsonAsync(read, Ct)).GetProperty("version").GetUInt32();
+            using var deleted = await ownerClient.DeleteAsync($"{FormsTestData.Forms}/{surveyId}?version={version}", Ct);
+            Assert.True(deleted.StatusCode == HttpStatusCode.NoContent, await deleted.Content.ReadAsStringAsync(Ct));
+        }
+
+        var (surveySessionId, surveyToken) = survey;
+        Assert.NotEqual(Guid.Empty, surveySessionId);
+        Assert.NotNull(surveyToken);
 
         // Ya no se puede mandar ninguno de los dos desde el chat.
         foreach (var (formId, versionId) in new[] { (visitId, visitVersionId), (surveyId, surveyVersionId) })
@@ -698,7 +708,8 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         CapturedLogs? logs = null,
         CapturingCloudHandler? cloud = null,
         AdvancingTimeProvider? clock = null,
-        ControllableSinkGate? sinkGate = null) =>
+        ControllableSinkGate? sinkGate = null,
+        RetirementCrossing? crossing = null) =>
         WhatsAppAttentionJourney.Host(targetFactory, graph, logs, new Dictionary<string, string>
         {
             ["Forms:PublicationWorkerEnabled"] = "false",
@@ -734,8 +745,72 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
                             return new DelegatingSink(inner, sinkGate);
                         });
                     }
+
+                    if (crossing is not null)
+                    {
+                        var channel = services.Last(d => d.ServiceType == typeof(IStructuredFormChannel));
+                        services.RemoveAll<IStructuredFormChannel>();
+                        services.AddScoped<IStructuredFormChannel>(sp => new CrossingFormChannel(channel.ImplementationType is { } implType
+                            ? (IStructuredFormChannel)ActivatorUtilities.CreateInstance(sp, implType)
+                            : throw new InvalidOperationException("Missing IStructuredFormChannel registration."), crossing));
+                    }
                 });
             });
+
+    /// <summary>Un envío que entra entre la lectura de los envíos abiertos de borrar y su transacción (E17, B5).</summary>
+    private sealed class RetirementCrossing
+    {
+        private Func<Task>? _send;
+
+        public void SendOnNextRead(Func<Task> send) => _send = send;
+
+        public Func<Task>? Take() => Interlocked.Exchange(ref _send, null);
+    }
+
+    /// <summary>
+    /// El canal de verdad, con el envío cruzado después de leer los envíos abiertos: lo que devuelve es lo que leyó antes del envío.
+    /// El envío corre sin el contexto del pedido de borrar, como otro pedido.
+    /// </summary>
+    private sealed class CrossingFormChannel(IStructuredFormChannel inner, RetirementCrossing crossing) : IStructuredFormChannel
+    {
+        public bool IsAvailable => inner.IsAvailable;
+
+        public Task<bool> HasConnectedNumberAsync(CancellationToken ct) => inner.HasConnectedNumberAsync(ct);
+
+        public Task<bool> HasAccountWithoutFlowAsync(Guid versionId, CancellationToken ct) => inner.HasAccountWithoutFlowAsync(versionId, ct);
+
+        public StructuredFormCheck Check(StructuredFormVersion version) => inner.Check(version);
+
+        public Task<StructuredPublicationResult> PublishAsync(StructuredPublicationRequest request, CancellationToken ct) =>
+            inner.PublishAsync(request, ct);
+
+        public Task<StructuredPublicationResult> GetPublicationAsync(Guid publicationId, CancellationToken ct) =>
+            inner.GetPublicationAsync(publicationId, ct);
+
+        public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct) =>
+            inner.ResolvePublicationAsync(publicationId, published, ct);
+
+        public Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct) =>
+            inner.GetPreviewAsync(request, ct);
+
+        public async Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds,
+            CancellationToken ct)
+        {
+            var read = await inner.GetRetirementAsync(versionIds, ct);
+            if (crossing.Take() is { } send)
+            {
+                Task sent;
+                using (ExecutionContext.SuppressFlow())
+                {
+                    sent = Task.Run(send, ct);
+                }
+
+                await sent;
+            }
+
+            return read;
+        }
+    }
 
     private static async Task<(Guid FormId, Guid VersionId, IReadOnlyList<WhatsAppFlowFieldEntry> FieldMap)> CreateAndPublishRichFormAsync(
         HttpClient client,

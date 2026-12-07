@@ -451,7 +451,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
                         CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
                             THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END
                     ) AS q
-                    WHERE d."TenantId" = {tenantId} AND (q ->> 'catalogId') IS NOT NULL
+                    WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted" AND (q ->> 'catalogId') IS NOT NULL
                     UNION
                     SELECT
                         CASE WHEN btrim(q ->> 'catalogId') ~* {UuidPattern} THEN btrim(q ->> 'catalogId')::uuid ELSE NULL END AS catalog_id,
@@ -465,7 +465,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
                         CASE WHEN jsonb_typeof(v."Questions") = 'array'
                             THEN v."Questions" ELSE '[]'::jsonb END
                     ) AS q
-                    WHERE d."TenantId" = {tenantId} AND (q ->> 'catalogId') IS NOT NULL
+                    WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted" AND (q ->> 'catalogId') IS NOT NULL
                 ) AS u
                 WHERE u.catalog_id IS NOT NULL
                 GROUP BY u.catalog_id

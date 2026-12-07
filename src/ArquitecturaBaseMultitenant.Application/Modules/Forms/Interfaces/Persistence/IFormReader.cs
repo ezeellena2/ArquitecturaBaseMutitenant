@@ -25,7 +25,13 @@ public interface IFormReader
 
     Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct);
 
-    /// <summary>Cuántos formularios distintos usan cada catálogo (en su borrador o en su versión activa, E14, §5).</summary>
+    /// <summary>Todas las versiones selladas del formulario, para preguntarle al canal por sus envíos abiertos antes de borrarlo (E17).</summary>
+    Task<IReadOnlyList<Guid>> ListVersionIdsAsync(Guid formId, CancellationToken ct);
+
+    /// <summary>
+    /// Cuántos formularios distintos usan cada catálogo (en su borrador o en su versión activa, E14, §5). Los usos de esta lectura y de
+    /// las de abajo no cuentan un formulario borrado (E17), y sí uno dado de baja.
+    /// </summary>
     Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct);
 
     /// <summary>Los formularios que usan <paramref name="catalogId"/> en su borrador o en su versión activa, paginados (E14, §5).</summary>

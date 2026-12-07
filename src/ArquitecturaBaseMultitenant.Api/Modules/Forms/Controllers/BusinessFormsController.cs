@@ -262,7 +262,8 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(409)]
     [ProducesProblem(500)]
     [ProducesProblem(501)]
-    public IActionResult Remove([FromRoute] Guid id, [FromQuery] uint? version) => Pending();
+    public async Task<IActionResult> Remove([FromRoute] Guid id, [FromQuery] uint? version, CancellationToken cancellationToken) =>
+        (await forms.DeleteAsync(new DeleteFormRequest(id, version), cancellationToken)).ToActionResult(this);
 
     /// <summary>El nombre y el prefijo que se proponen para copiar el formulario (E17).</summary>
     [HttpGet("{id:guid}/copy-proposal")]

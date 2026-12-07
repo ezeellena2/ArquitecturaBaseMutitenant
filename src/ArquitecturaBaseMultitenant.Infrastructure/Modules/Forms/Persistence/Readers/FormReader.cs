@@ -191,6 +191,19 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         return ids.ToHashSet();
     }
 
+    public async Task<IReadOnlyList<Guid>> ListVersionIdsAsync(Guid formId, CancellationToken ct)
+    {
+        // Por la definición: uno borrado o inexistente no tiene versiones que preguntarle al canal.
+        var tenantId = tenantContext.RequiredTenantId;
+        return await (from form in context.Set<FormDefinition>().AsNoTracking()
+                      where form.TenantId == tenantId && form.Id == formId
+                      join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                          on form.Id equals version.DefinitionId
+                      select version.Id).ToListAsync(ct);
+    }
+
+    // Los usos que siguen (cuántos lo usan, «Lo usan», campos, opciones y filtros) leen en SQL crudo, que no ve el filtro SoftDelete:
+    // cada uno excluye a mano lo borrado (E17). Uno dado de baja sigue contando.
     public async Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(catalogIds);
@@ -206,7 +219,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
                         THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END
                 ) AS q
-                WHERE d."TenantId" = {tenantId} AND lower(btrim(q ->> 'catalogId')) = ANY({wanted}::text[])
+                WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted" AND lower(btrim(q ->> 'catalogId')) = ANY({wanted}::text[])
                 UNION
                 SELECT lower(btrim(q ->> 'catalogId')) AS catalog_id, d."Id" AS form_id
                 FROM tenant."FormDefinitions" AS d
@@ -218,7 +231,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     CASE WHEN jsonb_typeof(v."Questions") = 'array'
                         THEN v."Questions" ELSE '[]'::jsonb END
                 ) AS q
-                WHERE d."TenantId" = {tenantId} AND lower(btrim(q ->> 'catalogId')) = ANY({wanted}::text[])
+                WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted" AND lower(btrim(q ->> 'catalogId')) = ANY({wanted}::text[])
             ) AS used
             GROUP BY used.catalog_id
             """).ToListAsync(ct);
@@ -323,7 +336,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     WHERE d."TenantId" = {tenantId} AND lower(btrim(q ->> 'catalogId')) = {catalogText}
                       AND ({everyField} OR lower(btrim(f ->> 'fieldId')) = ANY({wanted}::text[]))
                 ) AS used
-                INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = {tenantId} AND d."Id" = used.form_id
+                INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = {tenantId} AND d."Id" = used.form_id AND NOT d."IsDeleted"
             ) AS ranked
             WHERE ranked.n <= {maxPerField}
             ORDER BY ranked.catalog_field_id, ranked.n
@@ -369,7 +382,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END) AS q
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(q -> 'recipientFilters') = 'array'
                     THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
-                WHERE d."TenantId" = {tenantId} AND lower(f ->> 'mode') = 'fixed'
+                WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted" AND lower(f ->> 'mode') = 'fixed'
                   AND lower(btrim(f ->> 'value')) = ANY({wanted}::text[])
                 UNION
                 SELECT lower(btrim(q ->> 'catalogId')), lower(btrim(f ->> 'fieldId')), lower(btrim(f ->> 'value'))
@@ -380,7 +393,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                     THEN v."Questions" ELSE '[]'::jsonb END) AS q
                 CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(q -> 'recipientFilters') = 'array'
                     THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
-                WHERE d."TenantId" = {tenantId} AND lower(f ->> 'mode') = 'fixed'
+                WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted" AND lower(f ->> 'mode') = 'fixed'
                   AND lower(btrim(f ->> 'value')) = ANY({wanted}::text[])
             ) AS used
             INNER JOIN tenant."FormCatalogs" AS c ON c."TenantId" = {tenantId} AND c."Id"::text = used.question_catalog
@@ -520,7 +533,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         return context.Database.SqlQuery<Guid>($"""
             SELECT d."Id" AS "Value"
             FROM tenant."FormDefinitions" AS d
-            WHERE d."TenantId" = {tenantId}
+            WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted"
               AND EXISTS (
                   SELECT 1
                   FROM jsonb_array_elements(
@@ -536,7 +549,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 ON s."TenantId" = d."TenantId" AND s."DefinitionId" = d."Id"
             INNER JOIN tenant."FormVersions" AS v
                 ON v."TenantId" = s."TenantId" AND v."Id" = s."ActiveVersionId"
-            WHERE d."TenantId" = {tenantId}
+            WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted"
               AND EXISTS (
                   SELECT 1
                   FROM jsonb_array_elements(

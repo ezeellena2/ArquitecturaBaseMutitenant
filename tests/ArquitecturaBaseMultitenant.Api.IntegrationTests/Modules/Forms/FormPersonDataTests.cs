@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -127,6 +129,56 @@ public sealed partial class FormPersonDataTests(ApiFactory factory)
 
         // El nombre sí cambia en uso.
         Value(await RunAsync(tenantId, ownerId, service => service.UpdateAsync(Update(zone, name: "Zona de venta"), Ct)));
+    }
+
+    /// <summary>
+    /// E17 · B5: un formulario borrado sale de «Lo usan» de un dato y no frena darlo de baja (<c>Forms.PersonData.InUse</c>), ni por el
+    /// borrador ni por la versión activa; uno dado de baja sigue contando.
+    /// </summary>
+    [Fact]
+    public async Task A_deleted_form_leaves_used_by_and_does_not_hold_a_data_item_while_a_deactivated_one_does()
+    {
+        var (owner, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Dato y borrado");
+        using var client = owner;
+        var startUtc = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        var zone = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Zona"), Ct)));
+        var area = Value(await RunAsync(tenantId, ownerId, service => service.CreateAsync(Text("Área"), Ct)));
+        var (deactivated, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "De baja", "BAJ", 0, startUtc);
+        var (deleted, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Borrado", "BOR", 0, startUtc);
+
+        // «De baja» filtra con la zona en el borrador; «Borrado», con la zona y el área en el borrador y en la versión activa.
+        await AdminExecuteAsync(tenantId, """
+            UPDATE tenant."FormDefinitions" SET "Draft" = jsonb_set("Draft", '{questions,0,recipientFilters}', @filters::jsonb)
+            WHERE "Id" = @form
+            """, ("filters", Filters(zone.Id)), ("form", deactivated));
+        await AdminExecuteAsync(tenantId, """
+            UPDATE tenant."FormDefinitions" SET "Draft" = jsonb_set("Draft", '{questions,0,recipientFilters}', @filters::jsonb)
+            WHERE "Id" = @form;
+            UPDATE tenant."FormVersions" SET "Questions" = jsonb_set("Questions", '{0,recipientFilters}', @filters::jsonb)
+            WHERE "DefinitionId" = @form;
+            """, ("filters", $"[{Filters(zone.Id)[1..^1]}, {Filters(area.Id)[1..^1]}]"), ("form", deleted));
+
+        using (var deactivation = await client.PostAsync($"{FormsTestData.Forms}/{deactivated}/deactivation", content: null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, deactivation.StatusCode);
+        }
+
+        var version = (await client.GetFromJsonAsync<JsonElement>($"{FormsTestData.Forms}/{deleted}", Ct)).GetProperty("version").GetUInt32();
+        using (var deletion = await client.DeleteAsync($"{FormsTestData.Forms}/{deleted}?version={version}", Ct))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deletion.StatusCode);
+        }
+
+        var listed = Value(await RunAsync(tenantId, ownerId, service => service.ListAsync(new ListFormPersonDataRequest(), Ct))).Items
+            .ToDictionary(row => row.Id);
+        Assert.Equal(1, listed[zone.Id].UsedByCount);
+        Assert.Equal(["De baja"], listed[zone.Id].UsedBy!);
+        Assert.Equal(0, listed[area.Id].UsedByCount);
+        Assert.Empty(listed[area.Id].UsedBy!);
+
+        var usages = Forms(await RunAsync(tenantId, ownerId, service => service.UpdateAsync(Update(zone, isActive: false), Ct)));
+        Assert.Equal([deactivated], usages!.Select(usage => usage.FormId).Distinct());
+        Value(await RunAsync(tenantId, ownerId, service => service.UpdateAsync(Update(area, isActive: false), Ct)));
     }
 
     [Fact]

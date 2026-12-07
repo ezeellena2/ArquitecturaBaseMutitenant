@@ -463,7 +463,7 @@ internal sealed class FormPersonDataReader(ApplicationDbContext context, ITenant
                 THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
             WHERE d."TenantId" = {tenantId} AND lower(btrim(f ->> 'personDataId')) = ANY({wanted}::text[])
         ) AS used
-        INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = {tenantId} AND d."Id" = used.form_id
+        INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = {tenantId} AND d."Id" = used.form_id AND NOT d."IsDeleted"
         """);
 
     // Una fila por persona: la clave del jsonb es la identidad del dato como la escribe FormPersonDataValues (Guid "D").

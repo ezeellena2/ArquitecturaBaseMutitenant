@@ -14,8 +14,10 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
@@ -24,7 +26,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// <see cref="FormAvailabilityQueryFilters"/> en SQL dicen lo mismo, y el envío desde el chat no ofrece ni encuentra un formulario
 /// dado de baja ni uno borrado; el de otra organización tampoco aparece. B3: dar de baja escribe solo la fila de estado, bajo su
 /// bloqueo: guarda quién y cuándo, lo audita, frena con una publicación abierta, sin versión activa o ya dado de baja, y quien edita
-/// el borrador guarda sin 409.
+/// el borrador guarda sin 409. B5: borrar es lógico, con la version del borrador, y solo sin respuestas, sin envíos abiertos (que
+/// dice el canal, leído antes de la UoW) y sin una publicación en curso; conserva las versiones.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormLifecycleTests(ApiFactory factory)
@@ -172,6 +175,141 @@ public sealed class FormLifecycleTests(ApiFactory factory)
         }, Ct);
         Assert.NotEqual(version, (await ReadAsync(saved, HttpStatusCode.OK)).GetProperty("version").GetUInt32());
         Assert.NotNull((await StateAsync(tenantId, formId)).DeactivatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Deleting_a_draft_and_a_published_form_without_responses_hides_them_and_keeps_their_versions()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Borrar");
+        var draft = await SeedDraftAsync(tenantId, "Borrador", "BRR");
+        var (published, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Publicado", "PUB", 0, StartUtc);
+        var (kept, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Queda", "QUE", 0, StartUtc);
+
+        foreach (var formId in new[] { draft, published })
+        {
+            using var deleted = await DeleteFormAsync(client, formId, await VersionOfAsync(client, formId));
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+
+            using var gone = await client.GetAsync($"{FormsTestData.Forms}/{formId}", Ct);
+            Assert.Equal(FormDefinitionErrors.NotFoundCode, (await ReadAsync(gone, HttpStatusCode.NotFound)).GetProperty("code").GetString());
+            using var again = await DeleteFormAsync(client, formId, 1);
+            Assert.Equal(FormDefinitionErrors.NotFoundCode, (await ReadAsync(again, HttpStatusCode.NotFound)).GetProperty("code").GetString());
+        }
+
+        using var list = await client.GetAsync(FormsTestData.Forms, Ct);
+        Assert.Equal([kept], (await ReadAsync(list, HttpStatusCode.OK)).GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetGuid()));
+
+        // Es lógico: la fila queda marcada con quién y cuándo, y las versiones y la fila de estado se conservan.
+        var rows = await ReadInTenantAsync(tenantId, db => db.Set<FormDefinition>().IgnoreQueryFilters(["SoftDelete"]).AsNoTracking()
+            .Where(row => row.Id == draft || row.Id == published).ToListAsync(Ct));
+        Assert.All(rows, row => Assert.True(row.IsDeleted && row.DeletedBy == ownerId && row.DeletedAtUtc is not null));
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(1, await ReadInTenantAsync(tenantId, db => db.Set<FormVersion>().CountAsync(row => row.DefinitionId == published, Ct)));
+        Assert.NotNull(await StateAsync(tenantId, published));
+    }
+
+    [Fact]
+    public async Task Deleting_is_refused_with_responses_an_open_publication_another_version_or_no_version()
+    {
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Borrar frenado");
+        var (answered, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Con respuestas", "RES", 1, StartUtc);
+        var (publishing, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Publicando", "PUB", 0, StartUtc);
+        var openId = await OpenPublicationAsync(tenantId, publishing, ownerId);
+        var draft = await SeedDraftAsync(tenantId, "Borrador", "BRR");
+
+        using (var withRecords = await DeleteFormAsync(client, answered, await VersionOfAsync(client, answered)))
+        {
+            Assert.Equal(FormDefinitionErrors.HasRecordsCode, (await ReadAsync(withRecords, HttpStatusCode.Conflict)).GetProperty("code").GetString());
+        }
+
+        using (var open = await DeleteFormAsync(client, publishing, await VersionOfAsync(client, publishing)))
+        {
+            var problem = await ReadAsync(open, HttpStatusCode.Conflict);
+            Assert.Equal(FormPublicationErrors.InProgressCode, problem.GetProperty("code").GetString());
+            Assert.Equal(openId, problem.GetProperty(FormPublicationErrors.PublicationIdKey).GetGuid());
+        }
+
+        using (var stale = await DeleteFormAsync(client, draft, await VersionOfAsync(client, draft) + 1))
+        {
+            Assert.Equal("General.ConcurrencyConflict", (await ReadAsync(stale, HttpStatusCode.Conflict)).GetProperty("code").GetString());
+        }
+
+        using (var noVersion = await client.DeleteAsync($"{FormsTestData.Forms}/{draft}", Ct))
+        {
+            Assert.True((await ReadAsync(noVersion, HttpStatusCode.BadRequest)).GetProperty("errors").TryGetProperty("version", out _));
+        }
+
+        foreach (var formId in new[] { answered, publishing, draft })
+        {
+            using var still = await client.GetAsync($"{FormsTestData.Forms}/{formId}", Ct);
+            await ReadAsync(still, HttpStatusCode.OK);
+        }
+    }
+
+    [Fact]
+    public async Task Open_sends_of_any_version_said_by_the_channel_before_the_transaction_refuse_the_deletion()
+    {
+        var channel = new FormPublicationsTests.FakeFormChannel();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IStructuredFormChannel>();
+            services.AddScoped<IStructuredFormChannel>(_ => channel);
+        }));
+        var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Borrar con envíos");
+        var (formId, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Con envíos", "ENV", 0, StartUtc);
+        var activeId = await ActiveVersionIdAsync(tenantId, formId);
+        await SealVersionAsync(tenantId, formId, ownerId, 2);
+        var versionIds = await ReadInTenantAsync(tenantId, db => db.Set<FormVersion>().Where(row => row.DefinitionId == formId)
+            .Select(row => row.Id).ToListAsync(Ct));
+        var draft = await SeedDraftAsync(tenantId, "Borrador", "BRR");
+
+        // El canal recibe todas las versiones, y un envío abierto de una sola alcanza para frenar.
+        channel.NextRetirement = ids => [.. ids.Select(id => new StructuredRetirementState(id, id == activeId ? 1 : 0,
+            id == activeId ? StartUtc.AddDays(1) : null, State: null, DeprecatedAtUtc: null))];
+        using (var refused = await DeleteFormAsync(client, formId, await VersionOfAsync(client, formId)))
+        {
+            Assert.Equal(FormDefinitionErrors.HasOpenSendsCode, (await ReadAsync(refused, HttpStatusCode.Conflict)).GetProperty("code").GetString());
+        }
+
+        Assert.True(channel.RetirementCalls.TryDequeue(out var asked));
+        Assert.Equal(versionIds.Order(), asked.Order());
+
+        // Sin envíos abiertos se borra; un borrador, sin versiones, no le pregunta al canal.
+        channel.NextRetirement = ids => [.. ids.Select(id => new StructuredRetirementState(id, 0, null, null, null))];
+        using (var deleted = await DeleteFormAsync(client, formId, await VersionOfAsync(client, formId)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        using (var deletedDraft = await DeleteFormAsync(client, draft, await VersionOfAsync(client, draft)))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deletedDraft.StatusCode);
+        }
+
+        Assert.Single(channel.RetirementCalls);
+    }
+
+    private static Task<HttpResponseMessage> DeleteFormAsync(HttpClient client, Guid formId, uint version) =>
+        client.DeleteAsync($"{FormsTestData.Forms}/{formId}?version={version}", Ct);
+
+    private static async Task<uint> VersionOfAsync(HttpClient client, Guid formId)
+    {
+        using var detail = await client.GetAsync($"{FormsTestData.Forms}/{formId}", Ct);
+        return (await ReadAsync(detail, HttpStatusCode.OK)).GetProperty("version").GetUInt32();
+    }
+
+    // Una versión sellada sin publicación abierta, como la deja una publicación que no salió.
+    private async Task SealVersionAsync(Guid tenantId, Guid formId, Guid ownerId, int number)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await SaveAsync(services, async db =>
+        {
+            var definition = await db.Set<FormDefinition>().AsNoTracking().SingleAsync(row => row.Id == formId, Ct);
+            db.Add(FormVersion.Seal(definition, number, ownerId, StartUtc).Value);
+        });
     }
 
     private static async Task<JsonElement> ReadAsync(HttpResponseMessage response, HttpStatusCode expected)

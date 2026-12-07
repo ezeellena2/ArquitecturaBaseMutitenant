@@ -1315,7 +1315,15 @@ public sealed class FormPublicationsTests(ApiFactory factory)
             return Task.FromResult(Result.Success(new StructuredPreview(url, new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc))));
         }
 
-        public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<StructuredRetirementState>>([]);
+        /// <summary>Lo que dice el canal de cada versión (E17): sin cambiarlo, ninguna tiene envíos ni retiro.</summary>
+        public Func<IReadOnlyCollection<Guid>, IReadOnlyList<StructuredRetirementState>> NextRetirement { get; set; } = _ => [];
+
+        public ConcurrentQueue<Guid[]> RetirementCalls { get; } = new();
+
+        public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+        {
+            RetirementCalls.Enqueue([.. versionIds]);
+            return Task.FromResult(NextRetirement(versionIds));
+        }
     }
 }
