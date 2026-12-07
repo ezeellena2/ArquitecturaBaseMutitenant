@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
@@ -180,6 +179,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // `dotnet test` se queda sin memoria al armar la salida. Los tests que miran el SQL usan sus interceptores.
         builder.UseSetting("Logging:Console:LogLevel:Microsoft.EntityFrameworkCore.Database.Command", "Warning");
         builder.UseSetting("Files:RootPath", Path.Combine(_pickupDirectory, "private-files"));
+        builder.UseSetting("Queues:TypeLoadMode", "Dynamic");
         builder.UseSetting("Authentication:Clients:Web:RedirectUris:0", "https://localhost:5174/auth/callback");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:0", "https://localhost:5174/");
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:1", "https://localhost:5174/invitacion");
@@ -196,11 +196,35 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 options.SigningCredentials.Add(new SigningCredentials(ImportRsaKey(TokenSigningKey.Value),
                     SecurityAlgorithms.RsaSha256));
             }));
-        if (!BackgroundJobs) builder.ConfigureTestServices(services => services.RemoveAll<IHostedService>());
+        if (!BackgroundJobs)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                for (var index = services.Count - 1; index >= 0; index--)
+                {
+                    if (services[index].ServiceType == typeof(IHostedService) && !IsWolverineHostedService(services[index]))
+                    {
+                        services.RemoveAt(index);
+                    }
+                }
+            });
+        }
         if (_external is null)
             builder.ConfigureTestServices(services =>
                 services.AddControllers().ConfigureApplicationPartManager(parts =>
                     parts.ApplicationParts.Add(new TestControllerApplicationPart())));
+    }
+
+    private static bool IsWolverineHostedService(ServiceDescriptor descriptor)
+    {
+        var type = descriptor.ImplementationType
+            ?? descriptor.ImplementationInstance?.GetType()
+            ?? descriptor.ImplementationFactory?.Method.ReturnType
+            ?? descriptor.ImplementationFactory?.Method.DeclaringType;
+        var ns = type?.Namespace;
+        return ns is not null
+            && (ns.StartsWith("Wolverine", StringComparison.Ordinal)
+                || ns.StartsWith("JasperFx", StringComparison.Ordinal));
     }
 
     private static RSAParameters CreateRsaKey()

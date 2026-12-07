@@ -30,6 +30,10 @@
     <PackageReference Include="Hangfire.Core" />
     <PackageReference Include="Hangfire.AspNetCore" />
     <PackageReference Include="Hangfire.PostgreSql" />
+    <PackageReference Include="WolverineFx" />
+    <PackageReference Include="WolverineFx.Postgresql" />
+    <PackageReference Include="WolverineFx.EntityFrameworkCore" />
+    <PackageReference Include="JasperFx.RuntimeCompiler" />
     <!-- El cliente de WhatsApp reemplaza la resiliencia estándar de ServiceDefaults por una que no reintenta los POST. -->
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
   </ItemGroup>

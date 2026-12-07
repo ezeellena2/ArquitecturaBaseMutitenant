@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Features;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Reports;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using ArquitecturaBaseMultitenant.Infrastructure.Time;
@@ -90,6 +91,7 @@ public static class DependencyInjection
         services.AddEmail(configuration, environment);
         services.AddBackgroundJobs();
         services.AddScheduling(configuration, environment);
+        services.AddQueues(configuration, environment);
         services.AddStructuredData();
         // ADR 0074: las lecturas, los reportes y las fuentes de cualquier canal corren en un alcance propio y READ ONLY.
         services.AddScoped<Application.Interfaces.Integrations.Capabilities.ICapabilityReadOnlyScope, Capabilities.CapabilityReadOnlyScope>();

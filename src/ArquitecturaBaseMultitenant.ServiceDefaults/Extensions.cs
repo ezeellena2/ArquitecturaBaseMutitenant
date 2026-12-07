@@ -77,11 +77,14 @@ public static class Extensions
                     // Aciertos, misses, lecturas directas y caídas de la caché compartida (ADR 0052).
                     .AddMeter("ArquitecturaBaseMultitenant.Cache")
                     // Enviados y descartados de la cola, por canal (ADR 0066).
-                    .AddMeter("ArquitecturaBaseMultitenant.Messaging");
+                    .AddMeter("ArquitecturaBaseMultitenant.Messaging")
+                    // Mensajería interna sobre PostgreSQL, sin etiquetas de organización (ADR 0076 §9).
+                    .AddMeter("Wolverine:ArquitecturaBaseMultitenant");
             })
             .WithTracing(tracing =>
             {
                 tracing.AddSource(builder.Environment.ApplicationName)
+                    .AddSource("Wolverine")
                     .AddAspNetCoreInstrumentation(options =>
                         options.Filter = context =>
                             !context.Request.Path.StartsWithSegments(HealthEndpointPath)

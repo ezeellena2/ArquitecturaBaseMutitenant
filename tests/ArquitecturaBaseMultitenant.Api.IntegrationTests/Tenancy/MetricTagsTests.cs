@@ -16,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 [Collection(ApiTestGroup.Name)]
 public sealed class MetricTagsTests(ApiFactory factory)
 {
-    private static readonly string[] WatchedMeters = ["ArquitecturaBaseMultitenant", "Microsoft.AspNetCore", "System.Net.Http"];
+    private static readonly string[] WatchedMeters = ["ArquitecturaBaseMultitenant", "Wolverine", "Microsoft.AspNetCore", "System.Net.Http"];
 
     /// <summary>
     /// Lo que una etiqueta no puede nombrar. La persona se controla por su id y su correo en los valores: ASP.NET Core

@@ -19,6 +19,8 @@
     <PackageReference Include="OpenIddict.Validation.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
     <PackageReference Include="Hangfire.AspNetCore" />
+    <PackageReference Include="WolverineFx" />
+    <PackageReference Include="JasperFx.RuntimeCompiler" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

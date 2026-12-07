@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Rls;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,7 @@ public sealed class BackgroundSchemaGrantsTests(ApiFactory factory)
 {
     [Theory]
     [InlineData(HangfireSchemaInstaller.SchemaName)]
+    [InlineData(QueuesRegistration.SchemaName)]
     public async Task Background_schema_is_owned_by_mt_owner_grants_only_dml_to_mt_app_and_stays_outside_ef(string schema)
     {
         var ct = TestContext.Current.CancellationToken;

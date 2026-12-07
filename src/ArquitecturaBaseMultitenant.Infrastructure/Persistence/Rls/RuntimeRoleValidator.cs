@@ -5,7 +5,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Rls;
 /// <summary>Falla al arrancar si la conexión operativa puede saltear RLS, usa otra collation o carece de los esquemas de fondo.</summary>
 public static class RuntimeRoleValidator
 {
-    private static readonly string[] RequiredBackgroundSchemas = [Scheduling.HangfireSchemaInstaller.SchemaName];
+    private static readonly string[] RequiredBackgroundSchemas =
+    [
+        Scheduling.HangfireSchemaInstaller.SchemaName,
+        Queues.QueuesRegistration.SchemaName,
+    ];
 
     public static async Task ValidateAsync(string connectionString, CancellationToken cancellationToken)
     {
