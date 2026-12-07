@@ -30,4 +30,6 @@
   <data name="Report.audit_entries@1.Value.actor_kind.User" xml:space="preserve"><value>Persona</value></data>
   <data name="Report.audit_entries@1.Value.actor_kind.PlatformOperator" xml:space="preserve"><value>Operador de Plataforma</value></data>
   <data name="Report.audit_entries@1.Value.actor_kind.System" xml:space="preserve"><value>Sistema</value></data>
+  <data name="Report.Title.By" xml:space="preserve"><value>{0} por {1}</value></data>
+  <data name="Report.Title.And" xml:space="preserve"><value> y </value></data>
 </root>

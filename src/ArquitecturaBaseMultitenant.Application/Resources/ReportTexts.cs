@@ -20,6 +20,19 @@ public static class ReportTexts
     /// </summary>
     public static string Name(ReportDatasetDefinition dataset, CultureInfo culture) => Find(dataset, "Name", culture) ?? dataset.Id;
 
+    /// <summary>
+    /// El nombre de un reporte: el del dataset y, si agrupa, por qué columnas («Chats de WhatsApp por Equipo y Esperando respuesta»).
+    /// </summary>
+    public static string Title(ReportDatasetDefinition dataset, IReadOnlyList<string> groupBy, CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(groupBy);
+        var name = Name(dataset, culture);
+        if (groupBy.Count == 0) return name;
+        var columns = string.Join(ResourceManager.GetString("Report.Title.And", culture) ?? " / ",
+            groupBy.Select(key => Column(dataset, key, culture).ToLower(culture)));
+        return string.Format(culture, ResourceManager.GetString("Report.Title.By", culture) ?? "{0} ({1})", name, columns);
+    }
+
     /// <summary>El nombre de una columna en <paramref name="culture"/>; su clave si no tiene texto.</summary>
     public static string Column(ReportDatasetDefinition dataset, string key, CultureInfo culture) => Find(dataset, "Column." + key, culture) ?? key;
 

@@ -41,7 +41,7 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
                     : result.Error;
             if (await availability.LostSubjectAsync(report, result.Value, ct)) return Unavailable(report, definition, AssistantReportUnavailableReason.Subject);
             var rows = result.Value.Rows.Select(row => (IReadOnlyList<JsonElement>)[.. row.Select(value => JsonSerializer.SerializeToElement(value, RowJson))]);
-            return new AssistantReportResponse(report.Id, report.Dataset, report.DatasetVersion, ReportTexts.Name(definition, CultureInfo.CurrentUICulture),
+            return new AssistantReportResponse(report.Id, report.Dataset, report.DatasetVersion, Title(definition, report),
                 AssistantReportBuilder.Columns(definition, result.Value, CultureInfo.CurrentUICulture), [.. rows], result.Value.TotalRows, null);
         });
 
@@ -81,7 +81,10 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
 
     private static AssistantReportResponse Unavailable(AssistantReport report, ReportDatasetDefinition? definition,
         AssistantReportUnavailableReason reason) => new(report.Id, report.Dataset, report.DatasetVersion,
-        definition is null ? null : ReportTexts.Name(definition, CultureInfo.CurrentUICulture), [], [], 0, reason);
+        definition is null ? null : Title(definition, report), [], [], 0, reason);
+
+    private static string Title(ReportDatasetDefinition definition, AssistantReport report) => ReportTexts.Title(definition,
+        [.. AssistantReportBuilder.Restore(report).GroupBy.Select(group => group.Dimension)], CultureInfo.CurrentUICulture);
 
     private static string Wire(AssistantReportUnavailableReason reason) => reason switch
     {

@@ -75,6 +75,8 @@ public sealed class AssistantReportTests
         Assert.Null(card.Unavailable);
         Assert.Equal(["status", "count"], card.Columns.Select(column => column.Key));
         Assert.Equal("Estado", card.Columns[0].Label);
+        // El nombre del reporte: el del dataset y por qué agrupa.
+        Assert.Equal("Miembros por estado", card.Title);
         Assert.Equal(1, card.TotalRows);
         // El enum va tal cual a la tarjeta (el front lo traduce); en la planilla, con su texto.
         Assert.Equal("Active", Assert.Single(card.Rows)[0].GetString());
