@@ -20,6 +20,7 @@ using ArquitecturaBaseMultitenant.Application.Services.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArquitecturaBaseMultitenant.Application;
 
@@ -57,6 +58,9 @@ public static class DependencyInjection
         services.AddScoped<ModuleLimitResolver>();
         // ADR 0074, pilar 2: la consulta de un reporte se valida contra los datasets registrados, igual en todos los canales.
         services.AddScoped<Services.Capabilities.ReportQueryPolicy>();
+        // ADR 0074: el único invocador de las capacidades es del núcleo; cada canal reemplaza el ICapabilityCaller que no deja nada.
+        services.AddScoped<Services.Capabilities.CapabilityInvoker>();
+        services.TryAddScoped<Interfaces.Integrations.Capabilities.ICapabilityCaller, Services.Capabilities.NoCapabilityCaller>();
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
         services.AddScoped<IRequestValidator, RequestValidator>();
         services.AddSecurityOptions();

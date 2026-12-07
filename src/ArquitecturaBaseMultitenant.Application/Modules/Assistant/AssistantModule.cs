@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 
@@ -61,9 +62,8 @@ public static class AssistantModule
         services.AddScoped<AssistantSettingsBuilder>();
         services.AddScoped<AssistantSessionPolicy>();
         services.AddScoped<AssistantAccessPolicy>();
-        // ADR 0074: la persona del chat es quien llama a las capacidades; el invocador es el mismo que usa el MCP.
-        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities.ICapabilityCaller, AssistantCapabilityCaller>();
-        services.AddScoped<ArquitecturaBaseMultitenant.Application.Services.Capabilities.CapabilityInvoker>();
+        // ADR 0074: la persona del chat es quien llama a las capacidades; el invocador es el del núcleo, el mismo que usa el MCP.
+        services.Replace(ServiceDescriptor.Scoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities.ICapabilityCaller, AssistantCapabilityCaller>());
         services.AddScoped<AssistantHelpAvailabilityPolicy>();
         services.AddScoped<AssistantInteractionsBuilder>();
         services.AddScoped<AssistantToolResolver>();
