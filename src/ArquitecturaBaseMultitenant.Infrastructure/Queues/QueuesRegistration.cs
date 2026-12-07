@@ -8,6 +8,7 @@ using JasperFx.CodeGeneration;
 using JasperFx.RuntimeCompiler;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Wolverine;
 using Wolverine.Postgresql;
@@ -37,6 +38,8 @@ public static class QueuesRegistration
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
 
+        services.TryAddSingleton<QueuedMessageCatalog>();
+
         if (Assembly.GetEntryAssembly()?.GetName().Name is OpenApiExporterEntryAssembly
             || !DatabaseConnections.IsConfigured(configuration))
         {
@@ -44,7 +47,10 @@ public static class QueuesRegistration
             return services;
         }
 
+        services.TryAddSingleton<QueuedMessageRunner>();
+        services.AddSingleton<IMissingHandler, QueuedMessageMissingHandler>();
         services.AddScoped<IMessageQueue, WolverineMessageQueue>();
+        services.AddWolverineExtension<QueuedMessageContributorsExtension>();
 
         var queueOptions = ReadOptions<QueueOptions>(configuration, QueueOptions.SectionName);
         var poolOptions = ReadOptions<DatabasePoolOptions>(configuration, DatabasePoolOptions.SectionName);

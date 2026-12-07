@@ -1,37 +1,33 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using JasperFx.RuntimeCompiler;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Wolverine;
-using Wolverine.Attributes;
-using Wolverine.Postgresql;
 using Wolverine.Runtime;
 using Wolverine.Runtime.Handlers;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
 /// <summary>
-/// ADR 0076 §4 y §9 (B5, KAN-439): comprueba que Wolverine no descubra por convención clases existentes terminadas en
-/// <c>Handler</c>, y que el código C# generado para todos los adaptadores registrados (incluido un adaptador genérico
-/// cerrado con <see cref="WolverineHandlerAttribute"/>) compile sin errores en un host dedicado.
+/// ADR 0076 §4 y §9 (B5 y B7, KAN-439): comprueba que Wolverine no descubra por convención clases existentes terminadas
+/// en <c>Handler</c>, y que el código C# generado para todos los <see cref="QueuedMessageConsumerAdapter{TMessage}"/>
+/// aportados por <see cref="IQueuedMessageContributor"/> compile sin errores en un host dedicado.
 /// </summary>
-[Collection(ApiTestGroup.Name)]
-public sealed class MessagingCodegenTests(ApiFactory factory)
+public sealed class MessagingCodegenTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
     public void Wolverine_compiles_all_registered_adapters_without_conventional_handler_leakage()
     {
         using var codegenHost = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
-                services.ConfigureWolverine(opts =>
-                {
-                    opts.RegisterMessageType(typeof(CodegenProbeMessage), "probe.codegen-check");
-                    opts.PublishMessage<CodegenProbeMessage>().ToPostgresqlQueue(QueuesRegistration.WorkQueueName);
-                    opts.Discovery.IncludeType(typeof(CodegenProbeAdapter<>).MakeGenericType(typeof(CodegenProbeMessage)));
-                })));
+            {
+                services.AddSingleton<IQueuedMessageContributor, CodegenProbeContributor>();
+                services.AddScoped<IQueuedMessageConsumer<CodegenProbeMessage>, CodegenProbeConsumer>();
+            }));
 
         var graph = codegenHost.Services.GetRequiredService<HandlerGraph>();
         Assert.NotNull(graph.ChainFor<CodegenProbeMessage>());
@@ -52,16 +48,20 @@ public sealed class MessagingCodegenTests(ApiFactory factory)
 
     public sealed record CodegenProbeMessage(Guid? TenantId, Guid ItemId) : IQueuedMessage;
 
-    [WolverineHandler]
-    public sealed class CodegenProbeAdapter<TMessage>
-        where TMessage : class, IQueuedMessage
+    public sealed class CodegenProbeContributor : IQueuedMessageContributor
     {
-        public Task HandleAsync(TMessage message, IMessageContext context, CancellationToken cancellationToken)
-        {
-            _ = message;
-            _ = context;
-            _ = cancellationToken;
-            return Task.CompletedTask;
-        }
+        public IEnumerable<QueuedMessageDefinition> Messages =>
+        [
+            QueuedMessageDefinition.For<CodegenProbeMessage>(
+                "probe.codegen-check",
+                [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5)],
+                requiresKeyRing: true),
+        ];
+    }
+
+    public sealed class CodegenProbeConsumer : IQueuedMessageConsumer<CodegenProbeMessage>
+    {
+        public Task<Result> ConsumeAsync(CodegenProbeMessage message, CancellationToken ct) =>
+            Task.FromResult(Result.Success());
     }
 }

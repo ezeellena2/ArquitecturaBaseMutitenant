@@ -22,8 +22,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 /// como cualquier pendiente en memoria ante otra transacción en el mismo scope, y recupere por el agente de durabilidad
 /// un sobre confirmado cuyo despacho posterior al commit no llegó a correr.
 /// </summary>
-[Collection(ApiTestGroup.Name)]
-public sealed class MessageQueueOutboxTests(ApiFactory factory)
+public sealed class MessageQueueOutboxTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static readonly TimeSpan FastDeliveryDeadline = TimeSpan.FromSeconds(2);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -58,13 +57,14 @@ public sealed class MessageQueueOutboxTests(ApiFactory factory)
 
         var immediateId = Guid.NewGuid();
         var waiter = tracker.WaitForAsync(immediateId);
-        var stopwatch = Stopwatch.StartNew();
+        Stopwatch stopwatch;
 
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
             var queue = scope.ServiceProvider.GetRequiredService<IMessageQueue>();
 
+            stopwatch = Stopwatch.StartNew();
             var result = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 await queue.SendAsync(new OutboxProbeMessage(null, immediateId), ct);

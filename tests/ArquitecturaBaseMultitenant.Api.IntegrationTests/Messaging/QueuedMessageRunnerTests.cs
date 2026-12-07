@@ -1,0 +1,511 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Wolverine;
+using Wolverine.Runtime.Serialization;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
+
+/// <summary>
+/// ADR 0076 §4 y §8 (B7, KAN-439): comprueba de punta a punta <c>QueuedMessageRunner</c>,
+/// <c>QueuedMessageConsumerAdapter&lt;T&gt;</c> y <c>QueuedMessageMissingHandler</c> sobre PostgreSQL real:
+/// aislamiento RLS por organización y alcance de Plataforma con <c>TenantId</c> nulo, postergación por
+/// <see cref="IKeyRingReadiness"/> sin gastar intentos, cierre sin reintento ante <see cref="Result"/> fallido,
+/// reintentos con esperas declaradas + <c>GiveUpAsync</c> una sola vez en scope propio + excepción saneada en la cola
+/// de muertos sin datos personales, y reagendado + muerte controlada de tipos desconocidos.
+/// </summary>
+public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private static readonly TimeSpan WaitDeadline = TimeSpan.FromSeconds(15);
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Tenant_message_sees_only_its_organization_under_rls_and_null_tenant_runs_as_platform()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var widgetA = await InsertWidgetAsync(tenantA, "widget-a");
+        _ = await InsertWidgetAsync(tenantB, "widget-b");
+
+        var state = new RunnerProbeState();
+        await using var host = CreateRunnerHost(state);
+
+        var orgCaseId = Guid.NewGuid();
+        var platformCaseId = Guid.NewGuid();
+        var orgWaiter = state.WaitRlsAsync(orgCaseId);
+        var platformWaiter = state.WaitRlsAsync(platformCaseId);
+
+        await EnqueueAsync(host.Services, new RlsProbeMessage(tenantA, orgCaseId));
+        await EnqueueAsync(host.Services, new RlsProbeMessage(null, platformCaseId));
+
+        var orgObservation = await orgWaiter.WaitAsync(WaitDeadline, Ct);
+        var platformObservation = await platformWaiter.WaitAsync(WaitDeadline, Ct);
+
+        Assert.Equal(tenantA, orgObservation.BoundTenantId);
+        Assert.Equal([widgetA], orgObservation.VisibleWidgetIds);
+
+        Assert.Null(platformObservation.BoundTenantId);
+        Assert.Empty(platformObservation.VisibleWidgetIds);
+    }
+
+    [Fact]
+    public async Task Unready_key_ring_reschedules_without_burning_attempts_and_executes_when_ring_matches()
+    {
+        var keyRing = new SwitchableKeyRing(initial: false);
+        var state = new RunnerProbeState();
+        await using var host = CreateRunnerHost(
+            state,
+            extraKeyRing: keyRing,
+            scheduledPollSeconds: 1,
+            keyRingRetrySeconds: 1);
+
+        var probeId = Guid.NewGuid();
+        var completed = state.WaitKeyRingCompletedAsync(probeId);
+
+        await EnqueueAsync(host.Services, new KeyRingProbeMessage(null, probeId));
+
+        // Espera dos postergaciones reales del anillo sin tocar al consumidor.
+        await keyRing.WaitForChecksAsync(2, WaitDeadline, Ct);
+        Assert.Equal(0, state.KeyRingConsumeCalls(probeId));
+
+        // Cuando el anillo pasa a coincidir, el consumidor falla en su 1.er intento real y triunfa en el 2.º:
+        // demuestra que las postergaciones del anillo no consumieron el único reintento declarado.
+        keyRing.SetMatches(true);
+
+        await completed.WaitAsync(WaitDeadline, Ct);
+        Assert.Equal(2, state.KeyRingConsumeCalls(probeId));
+    }
+
+    [Fact]
+    public async Task Failed_business_result_finishes_without_retrying_or_calling_give_up()
+    {
+        var state = new RunnerProbeState();
+        await using var host = CreateRunnerHost(state, scheduledPollSeconds: 1);
+
+        var probeId = Guid.NewGuid();
+        var handled = state.WaitBusinessFailureAsync(probeId);
+
+        await EnqueueAsync(host.Services, new BusinessFailureProbeMessage(null, probeId));
+        await handled.WaitAsync(WaitDeadline, Ct);
+
+        await Task.Delay(500, Ct);
+        Assert.Equal(1, state.BusinessFailureCalls(probeId));
+        Assert.Equal(0, state.BusinessFailureGiveUps(probeId));
+    }
+
+    [Fact]
+    public async Task Exception_retries_calls_give_up_once_in_its_own_tenant_scope_and_sanitizes_dead_letter()
+    {
+        var tenantId = Guid.NewGuid();
+        var widgetId = await InsertWidgetAsync(tenantId, "widget-giveup");
+
+        var state = new RunnerProbeState();
+        await using var host = CreateRunnerHost(state, scheduledPollSeconds: 1);
+
+        var probeId = Guid.NewGuid();
+        var giveUpWaiter = state.WaitGiveUpAsync(probeId);
+
+        await EnqueueAsync(host.Services, new ThrowingProbeMessage(tenantId, probeId));
+
+        var giveUp = await giveUpWaiter.WaitAsync(WaitDeadline, Ct);
+
+        // 1 intento inicial + 2 reintentos cortos = 3 ejecuciones y 1 solo GiveUpAsync en un scope distinto con RLS activo.
+        Assert.Equal(3, state.ThrowingConsumeCalls(probeId));
+        Assert.Equal(1, state.ThrowingGiveUpCalls(probeId));
+        Assert.True(giveUp.RanInDistinctScope);
+        Assert.Equal(tenantId, giveUp.BoundTenantId);
+        Assert.Equal([widgetId], giveUp.VisibleWidgetIds);
+
+        var deadLetter = await WaitForDeadLetterAsync(RunnerProbeContributor.ThrowingIdentity, Ct);
+        Assert.Contains("QueuedMessageFailedException", deadLetter.ExceptionType, StringComparison.Ordinal);
+        Assert.Contains(RunnerProbeContributor.ThrowingIdentity, deadLetter.ExceptionMessage, StringComparison.Ordinal);
+        Assert.Contains(nameof(InvalidOperationException), deadLetter.ExceptionMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("juan.perez@example.test", deadLetter.ExceptionMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("+5491155551234", deadLetter.ExceptionMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Secreto Proveedor", deadLetter.ExceptionMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Unknown_message_type_is_rescheduled_first_and_moves_to_dead_letter_after_max_age()
+    {
+        const string unknownType = "future.unknown-v2-message";
+        var state = new RunnerProbeState();
+        await using var host = CreateRunnerHost(
+            state,
+            fallbackPollSeconds: 1,
+            scheduledPollSeconds: 1,
+            unknownRetrySeconds: 1,
+            unknownMaxAgeSeconds: 2);
+
+        var envelope = new Envelope
+        {
+            Id = Guid.NewGuid(),
+            MessageType = unknownType,
+            Data = Encoding.UTF8.GetBytes("{}"),
+            ContentType = "application/json",
+            Destination = new Uri($"postgresql://{QueuesRegistration.WorkQueueName}/"),
+            SentAt = host.Services.GetRequiredService<TimeProvider>().GetUtcNow(),
+        };
+
+        await using (var connection = new NpgsqlConnection(factory.RuntimeConnectionString))
+        {
+            await connection.OpenAsync(Ct);
+            await using var command = new NpgsqlCommand("""
+                INSERT INTO messaging.wolverine_queue_work (id, body, message_type)
+                VALUES (@id, @body, @messageType);
+                SELECT pg_notify('wolverine_queue_wakeup', 'work');
+                """, connection);
+            command.Parameters.AddWithValue("id", envelope.Id);
+            command.Parameters.AddWithValue("body", EnvelopeSerializer.Serialize(envelope));
+            command.Parameters.AddWithValue("messageType", unknownType);
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        // Primero se reagenda en wolverine_queue_work_scheduled sin ir directo a muertos; superada la antigüedad máxima (2 s),
+        // pasa a wolverine_dead_letters saneado como UnknownMessageType.
+        var deadLetter = await WaitForDeadLetterAsync(unknownType, Ct);
+        Assert.Contains("QueuedMessageFailedException", deadLetter.ExceptionType, StringComparison.Ordinal);
+        Assert.Contains(unknownType, deadLetter.ExceptionMessage, StringComparison.Ordinal);
+        Assert.Contains("UnknownMessageType", deadLetter.ExceptionMessage, StringComparison.Ordinal);
+        Assert.True(deadLetter.ElapsedBeforeDeadLetter >= TimeSpan.FromSeconds(1.2));
+    }
+
+    private WebApplicationFactory<Program> CreateRunnerHost(
+        RunnerProbeState state,
+        SwitchableKeyRing? extraKeyRing = null,
+        int fallbackPollSeconds = 30,
+        int scheduledPollSeconds = 1,
+        int keyRingRetrySeconds = 30,
+        int unknownRetrySeconds = 300,
+        int unknownMaxAgeSeconds = 3600) =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Queues:FallbackPollSeconds", fallbackPollSeconds.ToString(CultureInfo.InvariantCulture));
+            builder.UseSetting("Queues:ScheduledPollSeconds", scheduledPollSeconds.ToString(CultureInfo.InvariantCulture));
+            builder.UseSetting("Queues:KeyRingRetrySeconds", keyRingRetrySeconds.ToString(CultureInfo.InvariantCulture));
+            builder.UseSetting("Queues:UnknownMessageRetrySeconds", unknownRetrySeconds.ToString(CultureInfo.InvariantCulture));
+            builder.UseSetting("Queues:UnknownMessageMaxAgeSeconds", unknownMaxAgeSeconds.ToString(CultureInfo.InvariantCulture));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(state);
+                services.AddSingleton<IQueuedMessageContributor, RunnerProbeContributor>();
+                services.AddScoped<IQueuedMessageConsumer<RlsProbeMessage>, RlsProbeConsumer>();
+                services.AddScoped<IQueuedMessageConsumer<KeyRingProbeMessage>, KeyRingProbeConsumer>();
+                services.AddScoped<IQueuedMessageConsumer<BusinessFailureProbeMessage>, BusinessFailureProbeConsumer>();
+                services.AddScoped<IQueuedMessageConsumer<ThrowingProbeMessage>, ThrowingProbeConsumer>();
+                services.AddScoped<ScopeIdentityMarker>();
+                if (extraKeyRing is not null)
+                {
+                    services.AddSingleton<IKeyRingReadiness>(extraKeyRing);
+                }
+            });
+        });
+
+    private static async Task EnqueueAsync<TMessage>(IServiceProvider services, TMessage message)
+        where TMessage : class, IQueuedMessage
+    {
+        await using var scope = services.CreateAsyncScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var queue = scope.ServiceProvider.GetRequiredService<IMessageQueue>();
+
+        var result = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await queue.SendAsync(message, ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    private async Task<Guid> InsertWidgetAsync(Guid tenantId, string name)
+    {
+        var id = Guid.CreateVersion7();
+        await using var connection = await RuntimeRoleConnection.OpenAsync(
+            factory.RuntimeConnectionString,
+            tenantId,
+            Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO tenant."Widgets" ("TenantId", "Id", "Name", "CreatedAtUtc", "IsDeleted")
+            VALUES (@tenantId, @id, @name, @createdAtUtc, false)
+            """, connection, transaction);
+        command.Parameters.AddWithValue("tenantId", tenantId);
+        command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("name", name);
+        command.Parameters.AddWithValue("createdAtUtc", new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc));
+        await command.ExecuteNonQueryAsync(Ct);
+        await transaction.CommitAsync(Ct);
+        return id;
+    }
+
+    private async Task<(string ExceptionType, string ExceptionMessage, TimeSpan ElapsedBeforeDeadLetter)> WaitForDeadLetterAsync(
+        string messageType,
+        CancellationToken cancellationToken)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        var deadline = started.Elapsed + WaitDeadline;
+        await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
+        await connection.OpenAsync(cancellationToken);
+
+        while (started.Elapsed < deadline)
+        {
+            await using var command = new NpgsqlCommand("""
+                SELECT coalesce(exception_type, ''), coalesce(exception_message, '')
+                FROM messaging.wolverine_dead_letters
+                WHERE message_type = @messageType
+                ORDER BY failed_at DESC NULLS LAST
+                LIMIT 1
+                """, connection);
+            command.Parameters.AddWithValue("messageType", messageType);
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            if (await reader.ReadAsync(cancellationToken))
+            {
+                return (reader.GetString(0), reader.GetString(1), started.Elapsed);
+            }
+
+            await reader.CloseAsync();
+            await Task.Delay(100, cancellationToken);
+        }
+
+        throw new TimeoutException($"No llegó ningún sobre '{messageType}' a messaging.wolverine_dead_letters dentro del plazo.");
+    }
+
+    public sealed record RlsProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
+
+    public sealed record KeyRingProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
+
+    public sealed record BusinessFailureProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
+
+    public sealed record ThrowingProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
+
+    public sealed class RunnerProbeContributor : IQueuedMessageContributor
+    {
+        public const string RlsIdentity = "probe.rls-scope";
+        public const string KeyRingIdentity = "probe.keyring-defer";
+        public const string BusinessFailureIdentity = "probe.business-failure";
+        public const string ThrowingIdentity = "probe.throwing-giveup";
+
+        public IEnumerable<QueuedMessageDefinition> Messages
+        {
+            get
+            {
+                yield return QueuedMessageDefinition.For<RlsProbeMessage>(RlsIdentity, []);
+                yield return QueuedMessageDefinition.For<KeyRingProbeMessage>(
+                    KeyRingIdentity,
+                    [TimeSpan.FromMilliseconds(150)],
+                    requiresKeyRing: true);
+                yield return QueuedMessageDefinition.For<BusinessFailureProbeMessage>(
+                    BusinessFailureIdentity,
+                    [TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(150)]);
+                yield return QueuedMessageDefinition.For<ThrowingProbeMessage>(
+                    ThrowingIdentity,
+                    [TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(150)]);
+            }
+        }
+    }
+
+    public sealed class ScopeIdentityMarker
+    {
+        public Guid ScopeId { get; } = Guid.NewGuid();
+    }
+
+    public sealed record RlsObservation(Guid? BoundTenantId, Guid[] VisibleWidgetIds);
+
+    public sealed record GiveUpObservation(bool RanInDistinctScope, Guid? BoundTenantId, Guid[] VisibleWidgetIds);
+
+    public sealed class RlsProbeConsumer(
+        ApplicationDbContext dbContext,
+        ITenantContext tenantContext,
+        RunnerProbeState state) : IQueuedMessageConsumer<RlsProbeMessage>
+    {
+        public async Task<Result> ConsumeAsync(RlsProbeMessage message, CancellationToken ct)
+        {
+            var widgets = await dbContext.Database
+                .SqlQuery<Guid>($"SELECT \"Id\" AS \"Value\" FROM tenant.\"Widgets\" ORDER BY \"Id\"")
+                .ToArrayAsync(ct);
+            state.CompleteRls(message.ProbeId, new RlsObservation(tenantContext.TenantId, widgets));
+            return Result.Success();
+        }
+    }
+
+    public sealed class KeyRingProbeConsumer(RunnerProbeState state) : IQueuedMessageConsumer<KeyRingProbeMessage>
+    {
+        public Task<Result> ConsumeAsync(KeyRingProbeMessage message, CancellationToken ct)
+        {
+            var callNumber = state.IncrementKeyRingConsume(message.ProbeId);
+            if (callNumber == 1)
+            {
+                throw new InvalidOperationException("First real attempt fails to verify retry budget remained intact.");
+            }
+
+            state.CompleteKeyRing(message.ProbeId);
+            return Task.FromResult(Result.Success());
+        }
+    }
+
+    public sealed class BusinessFailureProbeConsumer(RunnerProbeState state) : IQueuedMessageConsumer<BusinessFailureProbeMessage>
+    {
+        public Task<Result> ConsumeAsync(BusinessFailureProbeMessage message, CancellationToken ct)
+        {
+            state.RecordBusinessFailure(message.ProbeId);
+            return Task.FromResult(Result.Failure(Error.Conflict("Probe.RuleDenied", "Rule denied.")));
+        }
+
+        public Task GiveUpAsync(BusinessFailureProbeMessage message, CancellationToken ct)
+        {
+            state.RecordBusinessFailureGiveUp(message.ProbeId);
+            return Task.CompletedTask;
+        }
+    }
+
+    public sealed class ThrowingProbeConsumer(
+        ApplicationDbContext dbContext,
+        ITenantContext tenantContext,
+        ScopeIdentityMarker scopeMarker,
+        RunnerProbeState state) : IQueuedMessageConsumer<ThrowingProbeMessage>
+    {
+        public Task<Result> ConsumeAsync(ThrowingProbeMessage message, CancellationToken ct)
+        {
+            state.RecordThrowingConsume(message.ProbeId, scopeMarker.ScopeId);
+            throw new InvalidOperationException(
+                "Secreto Proveedor de juan.perez@example.test / +5491155551234 rechazado.");
+        }
+
+        public async Task GiveUpAsync(ThrowingProbeMessage message, CancellationToken ct)
+        {
+            var visibleWidgets = await dbContext.Database
+                .SqlQuery<Guid>($"SELECT \"Id\" AS \"Value\" FROM tenant.\"Widgets\" ORDER BY \"Id\"")
+                .ToArrayAsync(ct);
+            state.RecordThrowingGiveUp(message.ProbeId, scopeMarker.ScopeId, tenantContext.TenantId, visibleWidgets);
+        }
+    }
+
+    public sealed class SwitchableKeyRing(bool initial) : IKeyRingReadiness
+    {
+        private volatile bool _matches = initial;
+        private int _checks;
+        private readonly ConcurrentDictionary<int, TaskCompletionSource> _checkWaiters = new();
+
+        public void SetMatches(bool value) => _matches = value;
+
+        public Task<bool> MatchesAsync(CancellationToken cancellationToken)
+        {
+            var count = Interlocked.Increment(ref _checks);
+            foreach (var (threshold, waiter) in _checkWaiters)
+            {
+                if (count >= threshold)
+                {
+                    waiter.TrySetResult();
+                }
+            }
+
+            return Task.FromResult(_matches);
+        }
+
+        public Task WaitForChecksAsync(int minimumChecks, TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            if (Volatile.Read(ref _checks) >= minimumChecks)
+            {
+                return Task.CompletedTask;
+            }
+
+            var waiter = _checkWaiters.GetOrAdd(
+                minimumChecks,
+                static _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            if (Volatile.Read(ref _checks) >= minimumChecks)
+            {
+                waiter.TrySetResult();
+            }
+
+            return waiter.Task.WaitAsync(timeout, cancellationToken);
+        }
+    }
+
+    public sealed class RunnerProbeState
+    {
+        private readonly ConcurrentDictionary<Guid, TaskCompletionSource<RlsObservation>> _rls = new();
+        private readonly ConcurrentDictionary<Guid, int> _keyRingCalls = new();
+        private readonly ConcurrentDictionary<Guid, TaskCompletionSource> _keyRingDone = new();
+        private readonly ConcurrentDictionary<Guid, int> _businessCalls = new();
+        private readonly ConcurrentDictionary<Guid, int> _businessGiveUps = new();
+        private readonly ConcurrentDictionary<Guid, TaskCompletionSource> _businessDone = new();
+        private readonly ConcurrentDictionary<Guid, ConcurrentBag<Guid>> _throwingConsumeScopes = new();
+        private readonly ConcurrentDictionary<Guid, int> _throwingCalls = new();
+        private readonly ConcurrentDictionary<Guid, int> _throwingGiveUps = new();
+        private readonly ConcurrentDictionary<Guid, TaskCompletionSource<GiveUpObservation>> _giveUpDone = new();
+
+        public Task<RlsObservation> WaitRlsAsync(Guid probeId) =>
+            _rls.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+        public void CompleteRls(Guid probeId, RlsObservation observation) =>
+            _rls.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously))
+                .TrySetResult(observation);
+
+        public int IncrementKeyRingConsume(Guid probeId) =>
+            _keyRingCalls.AddOrUpdate(probeId, 1, static (_, count) => count + 1);
+
+        public int KeyRingConsumeCalls(Guid probeId) =>
+            _keyRingCalls.GetValueOrDefault(probeId);
+
+        public Task WaitKeyRingCompletedAsync(Guid probeId) =>
+            _keyRingDone.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+        public void CompleteKeyRing(Guid probeId) =>
+            _keyRingDone.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously))
+                .TrySetResult();
+
+        public void RecordBusinessFailure(Guid probeId)
+        {
+            _businessCalls.AddOrUpdate(probeId, 1, static (_, count) => count + 1);
+            _businessDone.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously))
+                .TrySetResult();
+        }
+
+        public void RecordBusinessFailureGiveUp(Guid probeId) =>
+            _businessGiveUps.AddOrUpdate(probeId, 1, static (_, count) => count + 1);
+
+        public int BusinessFailureCalls(Guid probeId) => _businessCalls.GetValueOrDefault(probeId);
+
+        public int BusinessFailureGiveUps(Guid probeId) => _businessGiveUps.GetValueOrDefault(probeId);
+
+        public Task WaitBusinessFailureAsync(Guid probeId) =>
+            _businessDone.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+        public void RecordThrowingConsume(Guid probeId, Guid scopeId)
+        {
+            _throwingCalls.AddOrUpdate(probeId, 1, static (_, count) => count + 1);
+            _throwingConsumeScopes.GetOrAdd(probeId, static _ => []).Add(scopeId);
+        }
+
+        public void RecordThrowingGiveUp(Guid probeId, Guid giveUpScopeId, Guid? tenantId, Guid[] visibleWidgets)
+        {
+            _throwingGiveUps.AddOrUpdate(probeId, 1, static (_, count) => count + 1);
+            var consumeScopes = _throwingConsumeScopes.GetOrAdd(probeId, static _ => []);
+            var distinct = !consumeScopes.Contains(giveUpScopeId);
+            _giveUpDone.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously))
+                .TrySetResult(new GiveUpObservation(distinct, tenantId, visibleWidgets));
+        }
+
+        public int ThrowingConsumeCalls(Guid probeId) => _throwingCalls.GetValueOrDefault(probeId);
+
+        public int ThrowingGiveUpCalls(Guid probeId) => _throwingGiveUps.GetValueOrDefault(probeId);
+
+        public Task<GiveUpObservation> WaitGiveUpAsync(Guid probeId) =>
+            _giveUpDone.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    }
+}
