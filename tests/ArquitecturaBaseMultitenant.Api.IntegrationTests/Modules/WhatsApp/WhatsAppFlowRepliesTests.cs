@@ -1137,6 +1137,12 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
 
         public Task<WhatsAppFlowPreviewResult> GetPreviewAsync(string metaFlowId, string token, CancellationToken ct) =>
             Task.FromResult(new WhatsAppFlowPreviewResult(WhatsAppFlowHttpOutcome.Uncertain));
+
+        public Task<WhatsAppFlowDeprecationOutcome> DeprecateAsync(string wabaId, string metaFlowId, string flowName, string token,
+            CancellationToken ct) => Task.FromResult(WhatsAppFlowDeprecationOutcome.Uncertain);
+
+        public Task<WhatsAppFlowDeprecationCheck> CheckDeprecationAsync(string wabaId, string metaFlowId, string flowName, string token,
+            CancellationToken ct) => Task.FromResult(WhatsAppFlowDeprecationCheck.Uncertain);
     }
 
     private sealed class CapturingCloudHandler : HttpMessageHandler

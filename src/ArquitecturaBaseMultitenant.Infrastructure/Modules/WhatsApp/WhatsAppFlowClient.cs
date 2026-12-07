@@ -26,6 +26,8 @@ internal sealed class WhatsAppFlowClient(
 {
     public const string AssetClientName = "WhatsAppFlowAsset";
     private const int MissingPaymentMethodCode = 141006;
+    private const string VerifyFields = "id,name,status,validation_errors,whatsapp_business_account,health_status";
+    private const string DeprecationFields = "id,name,status,whatsapp_business_account";
 
     public async Task<WhatsAppFlowAccountCheckResult> CheckWabaPhonesAsync(string wabaId, string token, CancellationToken ct)
     {
@@ -136,42 +138,30 @@ internal sealed class WhatsAppFlowClient(
         ArgumentException.ThrowIfNullOrWhiteSpace(metaFlowId);
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
 
-        var response = await SendGraphAsync(HttpMethod.Get,
-            Uri.EscapeDataString(metaFlowId) + "?fields=id,name,status,validation_errors,whatsapp_business_account,health_status",
-            token, content: null, ct);
-        if (response.ValidationPointers.Count > 0)
+        var read = await ReadRemoteFlowAsync(metaFlowId, token, VerifyFields, ct);
+        if (read.ValidationPointers.Count > 0)
         {
-            response.Document?.Dispose();
-            return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.ValidationFailed, ValidationPointers: response.ValidationPointers,
+            return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.ValidationFailed, ValidationPointers: read.ValidationPointers,
                 ErrorCode: WhatsAppErrors.FlowValidationFailedCode);
         }
 
-        if (response.Outcome != WhatsAppFlowHttpOutcome.Success || response.Document is null)
+        if (read.Flow is not { } flow)
         {
-            return new WhatsAppFlowVerifyResult(response.Outcome, ErrorCode: response.ErrorCode);
+            return new WhatsAppFlowVerifyResult(read.Outcome, ErrorCode: read.ErrorCode);
         }
 
-        string? status;
-        using (var document = response.Document)
+        if (flow.OwnerWabaId is { Length: > 0 } ownerWaba && !string.Equals(ownerWaba, wabaId, StringComparison.Ordinal))
         {
-            var root = document.RootElement;
-            if (WhatsAppMetaJson.TryProperty(root, "whatsapp_business_account", out var wabaObj)
-                && WhatsAppMetaJson.Text(wabaObj, "id") is { Length: > 0 } ownerWaba
-                && !string.Equals(ownerWaba, wabaId, StringComparison.Ordinal))
-            {
-                return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Mismatch);
-            }
-
-            if (WhatsAppMetaJson.TryProperty(root, "health_status", out var health) && HasMissingPaymentError(health))
-            {
-                return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.DefinitiveFailure,
-                    ErrorCode: WhatsAppErrors.FlowAccountUnavailableCode);
-            }
-
-            status = WhatsAppMetaJson.Text(root, "status")?.ToUpperInvariant();
+            return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Mismatch);
         }
 
-        switch (status)
+        if (flow.MissingPayment)
+        {
+            return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.DefinitiveFailure,
+                ErrorCode: WhatsAppErrors.FlowAccountUnavailableCode);
+        }
+
+        switch (flow.Status)
         {
             case "PUBLISHED":
                 {
@@ -233,6 +223,73 @@ internal sealed class WhatsAppFlowClient(
         }
 
         return new WhatsAppFlowPreviewResult(WhatsAppFlowHttpOutcome.Success, previewUrl, expiresAtUtc);
+    }
+
+    public async Task<WhatsAppFlowDeprecationOutcome> DeprecateAsync(string wabaId, string metaFlowId, string flowName, string token,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wabaId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(metaFlowId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(flowName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+
+        var response = await SendGraphAsync(HttpMethod.Post,
+            Uri.EscapeDataString(metaFlowId) + "/deprecate", token, content: null, ct);
+        using (var document = response.Document)
+        {
+            switch (response.Outcome)
+            {
+                case WhatsAppFlowHttpOutcome.Uncertain:
+                    return WhatsAppFlowDeprecationOutcome.Uncertain;
+
+                case WhatsAppFlowHttpOutcome.Success:
+                    // Solo un 2xx con success es definitivo. Sin esa confirmación pudo haber surtido efecto y una consulta inmediata puede
+                    // ver todavía el estado viejo: queda sin confirmar, y se consulta antes de repetir.
+                    return document is not null
+                        && WhatsAppMetaJson.TryProperty(document.RootElement, "success", out var acknowledged)
+                        && acknowledged.ValueKind == JsonValueKind.True
+                            ? WhatsAppFlowDeprecationOutcome.Deprecated
+                            : WhatsAppFlowDeprecationOutcome.Uncertain;
+            }
+        }
+
+        // Lección 1 (R1021a #1): un 4xx no se lee como «sin efecto» ni se repite a ciegas. Se consulta el Flow por id, nombre y WABA:
+        // si ya está deprecado es éxito; otro estado, otro Flow o una consulta rechazada es un rechazo.
+        return await CheckDeprecationAsync(wabaId, metaFlowId, flowName, token, ct) switch
+        {
+            WhatsAppFlowDeprecationCheck.Deprecated => WhatsAppFlowDeprecationOutcome.Deprecated,
+            WhatsAppFlowDeprecationCheck.Uncertain => WhatsAppFlowDeprecationOutcome.Uncertain,
+            _ => WhatsAppFlowDeprecationOutcome.Rejected,
+        };
+    }
+
+    public async Task<WhatsAppFlowDeprecationCheck> CheckDeprecationAsync(string wabaId, string metaFlowId, string flowName, string token,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wabaId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(metaFlowId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(flowName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+
+        var read = await ReadRemoteFlowAsync(metaFlowId, token, DeprecationFields, ct);
+        if (read.Outcome == WhatsAppFlowHttpOutcome.Uncertain) return WhatsAppFlowDeprecationCheck.Uncertain;
+        if (read.Flow is not { } flow) return WhatsAppFlowDeprecationCheck.Other;
+
+        // Solo cuenta el Flow del binding: el mismo id, el mismo nombre técnico y la misma WABA. El token no entra en la identidad.
+        if (!string.Equals(flow.Id, metaFlowId, StringComparison.Ordinal)
+            || !string.Equals(flow.Name, flowName, StringComparison.Ordinal)
+            || !string.Equals(flow.OwnerWabaId, wabaId, StringComparison.Ordinal))
+        {
+            return WhatsAppFlowDeprecationCheck.Other;
+        }
+
+        return flow.Status switch
+        {
+            "PUBLISHED" => WhatsAppFlowDeprecationCheck.Published,
+            "DEPRECATED" => WhatsAppFlowDeprecationCheck.Deprecated,
+            null => WhatsAppFlowDeprecationCheck.Uncertain,
+            _ => WhatsAppFlowDeprecationCheck.Other,
+        };
     }
 
     internal static bool TryParseMetaInstantUtc(string? raw, out DateTime instantUtc)
@@ -371,6 +428,29 @@ internal sealed class WhatsAppFlowClient(
 
         uri = parsed;
         return true;
+    }
+
+    /// <summary>
+    /// La lectura del estado de un Flow (<c>GET /{flow-id}?fields=…</c>), una sola para la verificación de la publicación (E14) y la
+    /// consulta antes de deprecar (E17, B10): devuelve el id, el nombre, la WABA dueña y el estado, sin el texto de Meta.
+    /// </summary>
+    private async Task<RemoteFlowRead> ReadRemoteFlowAsync(string metaFlowId, string token, string fields, CancellationToken ct)
+    {
+        var response = await SendGraphAsync(HttpMethod.Get, Uri.EscapeDataString(metaFlowId) + "?fields=" + fields, token, content: null, ct);
+        using var document = response.Document;
+        if (response.Outcome != WhatsAppFlowHttpOutcome.Success || document is null)
+        {
+            return new RemoteFlowRead(response.Outcome, response.ValidationPointers, response.ErrorCode, Flow: null);
+        }
+
+        var root = document.RootElement;
+        var flow = new RemoteFlow(
+            WhatsAppMetaJson.Text(root, "id"),
+            WhatsAppMetaJson.Text(root, "name"),
+            WhatsAppMetaJson.TryProperty(root, "whatsapp_business_account", out var owner) ? WhatsAppMetaJson.Text(owner, "id") : null,
+            WhatsAppMetaJson.Text(root, "status")?.ToUpperInvariant(),
+            WhatsAppMetaJson.TryProperty(root, "health_status", out var health) && HasMissingPaymentError(health));
+        return new RemoteFlowRead(WhatsAppFlowHttpOutcome.Success, [], null, flow);
     }
 
     private async Task<GraphCallResult> SendGraphAsync(
@@ -519,4 +599,12 @@ internal sealed class WhatsAppFlowClient(
         JsonDocument? Document,
         IReadOnlyList<string> ValidationPointers,
         string? ErrorCode);
+
+    private sealed record RemoteFlow(string? Id, string? Name, string? OwnerWabaId, string? Status, bool MissingPayment);
+
+    private sealed record RemoteFlowRead(
+        WhatsAppFlowHttpOutcome Outcome,
+        IReadOnlyList<string> ValidationPointers,
+        string? ErrorCode,
+        RemoteFlow? Flow);
 }

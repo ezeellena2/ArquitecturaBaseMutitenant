@@ -87,6 +87,18 @@ public sealed record WhatsAppFlowVerifyResult(
     IReadOnlyList<string>? ValidationPointers = null,
     string? ErrorCode = null);
 
+/// <summary>
+/// Lo que dice Meta del Flow de un binding al consultarlo por id, nombre técnico y WABA (E17, B10): antes de repetir una deprecación sin
+/// confirmar y después de cualquier 4xx al deprecar. <see cref="Other"/> es otro estado, otro Flow o una consulta rechazada.
+/// </summary>
+public enum WhatsAppFlowDeprecationCheck
+{
+    Published,
+    Deprecated,
+    Other,
+    Uncertain,
+}
+
 public sealed record WhatsAppFlowPreviewResult(
     WhatsAppFlowHttpOutcome Outcome,
     string? PreviewUrl = null,

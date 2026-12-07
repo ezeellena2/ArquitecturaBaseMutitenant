@@ -309,6 +309,167 @@ public sealed class WhatsAppFlowClientTests
         Assert.Equal(WhatsAppFlowHttpOutcome.Uncertain, timedOut.Outcome);
     }
 
+    private const string FlowName = "Visita · v1 · ab63a1f9";
+    private const string DeprecatePath = "/v26.0/998877/deprecate";
+    private const string StatePath = "/v26.0/998877?fields=id,name,status,whatsapp_business_account";
+
+    [Fact]
+    public async Task DeprecateAsync_takes_a_2xx_with_success_as_definitive_and_posts_once_without_querying()
+    {
+        var requests = new List<string>();
+        var client = CreateClient((req, _) =>
+        {
+            requests.Add(req.Method.Method + " " + req.RequestUri!.PathAndQuery);
+            Assert.Equal("Bearer", req.Headers.Authorization?.Scheme);
+            Assert.Equal("tok", req.Headers.Authorization?.Parameter);
+            return Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"success":true}"""));
+        });
+
+        var outcome = await client.DeprecateAsync("waba-1", "998877", FlowName, "tok", Ct);
+
+        Assert.Equal(WhatsAppFlowDeprecationOutcome.Deprecated, outcome);
+        Assert.Equal(["POST " + DeprecatePath], requests);
+    }
+
+    [Theory]
+    [InlineData("5xx")]
+    [InlineData("429")]
+    [InlineData("timeout")]
+    [InlineData("2xx-ilegible")]
+    [InlineData("4xx-ilegible")]
+    [InlineData("2xx-sin-success")]
+    public async Task DeprecateAsync_leaves_a_5xx_429_timeout_unreadable_body_or_unacknowledged_2xx_uncertain_without_repeating(string reply)
+    {
+        var requests = new List<string>();
+        var client = CreateClient((req, _) =>
+        {
+            requests.Add(req.Method.Method + " " + req.RequestUri!.PathAndQuery);
+            return reply switch
+            {
+                "5xx" => Task.FromResult(JsonResponse(HttpStatusCode.ServiceUnavailable, "unavailable")),
+                "429" => Task.FromResult(JsonResponse(HttpStatusCode.TooManyRequests, """{"error":{"code":4}}""")),
+                "timeout" => throw new TaskCanceledException("Simulated HTTP timeout"),
+                "2xx-ilegible" => Task.FromResult(JsonResponse(HttpStatusCode.OK, "<html>ok</html>")),
+                "4xx-ilegible" => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, "<html>bad</html>")),
+                _ => Task.FromResult(JsonResponse(HttpStatusCode.OK, """{"success":false}""")),
+            };
+        });
+
+        var outcome = await client.DeprecateAsync("waba-1", "998877", FlowName, "tok", Ct);
+
+        Assert.Equal(WhatsAppFlowDeprecationOutcome.Uncertain, outcome);
+        Assert.Equal(["POST " + DeprecatePath], requests);
+    }
+
+    [Theory]
+    [InlineData("DEPRECATED", "998877", FlowName, "waba-1", WhatsAppFlowDeprecationOutcome.Deprecated)]
+    [InlineData("PUBLISHED", "998877", FlowName, "waba-1", WhatsAppFlowDeprecationOutcome.Rejected)]
+    [InlineData("DRAFT", "998877", FlowName, "waba-1", WhatsAppFlowDeprecationOutcome.Rejected)]
+    [InlineData("BLOCKED", "998877", FlowName, "waba-1", WhatsAppFlowDeprecationOutcome.Rejected)]
+    [InlineData("DEPRECATED", "998877", FlowName, "waba-otra", WhatsAppFlowDeprecationOutcome.Rejected)]
+    [InlineData("DEPRECATED", "998877", "Otro · v1 · 00000000", "waba-1", WhatsAppFlowDeprecationOutcome.Rejected)]
+    [InlineData("DEPRECATED", "111222", FlowName, "waba-1", WhatsAppFlowDeprecationOutcome.Rejected)]
+    public async Task DeprecateAsync_queries_the_flow_by_id_name_and_waba_after_a_4xx_and_never_repeats_the_post(string status,
+        string remoteId, string remoteName, string remoteWaba, WhatsAppFlowDeprecationOutcome expected)
+    {
+        // Lección 1 (R1021a #1): un 4xx no se lee como «sin efecto» ni se repite; se consulta una vez y se clasifica. «Ya deprecado» es éxito.
+        var requests = new List<string>();
+        var client = CreateClient((req, _) =>
+        {
+            requests.Add(req.Method.Method + " " + req.RequestUri!.PathAndQuery);
+            return Task.FromResult(req.Method == HttpMethod.Post
+                ? JsonResponse(HttpStatusCode.BadRequest, """{"error":{"message":"Texto interno de Meta","code":100}}""")
+                : JsonResponse(HttpStatusCode.OK,
+                    $$$"""{"id":"{{{remoteId}}}","name":"{{{remoteName}}}","status":"{{{status}}}","whatsapp_business_account":{"id":"{{{remoteWaba}}}"}}"""));
+        });
+
+        var outcome = await client.DeprecateAsync("waba-1", "998877", FlowName, "tok", Ct);
+
+        Assert.Equal(expected, outcome);
+        Assert.Equal(["POST " + DeprecatePath, "GET " + StatePath], requests);
+    }
+
+    [Theory]
+    [InlineData("5xx", WhatsAppFlowDeprecationOutcome.Uncertain)]
+    [InlineData("timeout", WhatsAppFlowDeprecationOutcome.Uncertain)]
+    [InlineData("sin-estado", WhatsAppFlowDeprecationOutcome.Uncertain)]
+    [InlineData("404", WhatsAppFlowDeprecationOutcome.Rejected)]
+    public async Task DeprecateAsync_after_a_4xx_is_uncertain_when_the_query_is_and_rejected_when_meta_refuses_it(string queryReply,
+        WhatsAppFlowDeprecationOutcome expected)
+    {
+        var requests = new List<string>();
+        var client = CreateClient((req, _) =>
+        {
+            requests.Add(req.Method.Method + " " + req.RequestUri!.PathAndQuery);
+            if (req.Method == HttpMethod.Post)
+                return Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":100}}"""));
+            return queryReply switch
+            {
+                "5xx" => Task.FromResult(JsonResponse(HttpStatusCode.InternalServerError, "error")),
+                "timeout" => throw new TaskCanceledException("Simulated HTTP timeout"),
+                "sin-estado" => Task.FromResult(JsonResponse(HttpStatusCode.OK,
+                    $$$"""{"id":"998877","name":"{{{FlowName}}}","whatsapp_business_account":{"id":"waba-1"}}""")),
+                _ => Task.FromResult(JsonResponse(HttpStatusCode.NotFound, """{"error":{"code":100}}""")),
+            };
+        });
+
+        var outcome = await client.DeprecateAsync("waba-1", "998877", FlowName, "tok", Ct);
+
+        Assert.Equal(expected, outcome);
+        Assert.Equal(["POST " + DeprecatePath, "GET " + StatePath], requests);
+    }
+
+    [Theory]
+    [InlineData("PUBLISHED", WhatsAppFlowDeprecationCheck.Published)]
+    [InlineData("DEPRECATED", WhatsAppFlowDeprecationCheck.Deprecated)]
+    [InlineData("deprecated", WhatsAppFlowDeprecationCheck.Deprecated)]
+    [InlineData("DRAFT", WhatsAppFlowDeprecationCheck.Other)]
+    [InlineData("THROTTLED", WhatsAppFlowDeprecationCheck.Other)]
+    [InlineData("BLOCKED", WhatsAppFlowDeprecationCheck.Other)]
+    public async Task CheckDeprecationAsync_reads_the_status_of_the_flow_with_that_id_name_and_waba(string status,
+        WhatsAppFlowDeprecationCheck expected)
+    {
+        var requests = new List<string>();
+        var client = CreateClient((req, _) =>
+        {
+            requests.Add(req.Method.Method + " " + req.RequestUri!.PathAndQuery);
+            return Task.FromResult(JsonResponse(HttpStatusCode.OK,
+                $$$"""{"id":"998877","name":"{{{FlowName}}}","status":"{{{status}}}","whatsapp_business_account":{"id":"waba-1"}}"""));
+        });
+
+        var check = await client.CheckDeprecationAsync("waba-1", "998877", FlowName, "tok", Ct);
+
+        Assert.Equal(expected, check);
+        Assert.Equal(["GET " + StatePath], requests);
+    }
+
+    [Theory]
+    [InlineData("5xx", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData("429", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData("timeout", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData("ilegible", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData("limite-meta", WhatsAppFlowDeprecationCheck.Uncertain)]
+    [InlineData("sin-waba", WhatsAppFlowDeprecationCheck.Other)]
+    [InlineData("4xx", WhatsAppFlowDeprecationCheck.Other)]
+    public async Task CheckDeprecationAsync_is_uncertain_on_5xx_429_timeout_or_unreadable_body_and_other_for_another_flow_or_a_refusal(
+        string reply, WhatsAppFlowDeprecationCheck expected)
+    {
+        var client = CreateClient((_, _) => reply switch
+        {
+            "5xx" => Task.FromResult(JsonResponse(HttpStatusCode.BadGateway, "bad gateway")),
+            "429" => Task.FromResult(JsonResponse(HttpStatusCode.TooManyRequests, """{"error":{"code":4}}""")),
+            "timeout" => throw new TaskCanceledException("Simulated HTTP timeout"),
+            "ilegible" => Task.FromResult(JsonResponse(HttpStatusCode.OK, "{\"id\":")),
+            "limite-meta" => Task.FromResult(JsonResponse(HttpStatusCode.BadRequest, """{"error":{"code":80007}}""")),
+            "sin-waba" => Task.FromResult(JsonResponse(HttpStatusCode.OK, $$"""{"id":"998877","name":"{{FlowName}}","status":"DEPRECATED"}""")),
+            _ => Task.FromResult(JsonResponse(HttpStatusCode.Forbidden, """{"error":{"code":10}}""")),
+        });
+
+        var check = await client.CheckDeprecationAsync("waba-1", "998877", FlowName, "tok", Ct);
+
+        Assert.Equal(expected, check);
+    }
+
     private static WhatsAppFlowClient CreateClient(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> graphHandler,
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? assetHandler = null)

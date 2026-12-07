@@ -156,7 +156,43 @@ public sealed class FakeWhatsAppFlowClient : IWhatsAppFlowClient
         return Task.FromResult(new WhatsAppFlowPreviewResult(WhatsAppFlowHttpOutcome.Success, url, expiresAtUtc));
     }
 
-    private sealed record SimulatedFlow(string WabaId, string FlowName, string? AssetSha256, bool Published)
+    public Task<WhatsAppFlowDeprecationOutcome> DeprecateAsync(string wabaId, string metaFlowId, string flowName, string token,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var check = Inspect(wabaId, metaFlowId, flowName, token);
+        if (check == WhatsAppFlowDeprecationCheck.Published)
+        {
+            _flows[metaFlowId] = _flows[metaFlowId] with { Deprecated = true };
+        }
+
+        return Task.FromResult(check is WhatsAppFlowDeprecationCheck.Published or WhatsAppFlowDeprecationCheck.Deprecated
+            ? WhatsAppFlowDeprecationOutcome.Deprecated
+            : WhatsAppFlowDeprecationOutcome.Rejected);
+    }
+
+    public Task<WhatsAppFlowDeprecationCheck> CheckDeprecationAsync(string wabaId, string metaFlowId, string flowName, string token,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Inspect(wabaId, metaFlowId, flowName, token));
+    }
+
+    private WhatsAppFlowDeprecationCheck Inspect(string wabaId, string metaFlowId, string flowName, string token)
+    {
+        if (string.IsNullOrWhiteSpace(metaFlowId) || string.IsNullOrWhiteSpace(token)
+            || !_flows.TryGetValue(metaFlowId, out var existing)
+            || !string.Equals(existing.WabaId, wabaId, StringComparison.Ordinal)
+            || !string.Equals(existing.FlowName, flowName, StringComparison.Ordinal))
+        {
+            return WhatsAppFlowDeprecationCheck.Other;
+        }
+
+        if (existing.Deprecated) return WhatsAppFlowDeprecationCheck.Deprecated;
+        return existing.Published ? WhatsAppFlowDeprecationCheck.Published : WhatsAppFlowDeprecationCheck.Other;
+    }
+
+    private sealed record SimulatedFlow(string WabaId, string FlowName, string? AssetSha256, bool Published, bool Deprecated = false)
     {
         public override string ToString() => nameof(SimulatedFlow);
     }

@@ -370,6 +370,10 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             throw new NotSupportedException();
         public Task<WhatsAppFlowVerifyResult> VerifyAsync(string wabaId, string metaFlowId, string token, CancellationToken ct) =>
             Task.FromResult(new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Published, AssetSha256: expectedHash));
+        public Task<WhatsAppFlowDeprecationOutcome> DeprecateAsync(string wabaId, string metaFlowId, string flowName, string token, CancellationToken ct) =>
+            throw new NotSupportedException();
+        public Task<WhatsAppFlowDeprecationCheck> CheckDeprecationAsync(string wabaId, string metaFlowId, string flowName, string token, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public async Task<WhatsAppFlowPreviewResult> GetPreviewAsync(string metaFlowId, string token, CancellationToken ct)
         {
