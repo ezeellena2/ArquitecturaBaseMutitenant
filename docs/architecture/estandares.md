@@ -49,6 +49,7 @@
 | P10 | **Diseño adaptable (teléfono)** | toda pantalla funciona a 390, 768 y 1440 px (cortes de Tailwind `md` = 768 y `lg` = 1024, sin cortes propios); en el teléfono la tabla muestra solo las columnas `mobile` (`primary` y `status`, más el ⋮), nunca tarjetas ni dos datos apilados en una celda, y el resto se ve al entrar a la fila; filtros debajo del buscador; diálogos como hojas desde abajo; menú lateral que se abre con ☰ por encima del contenido; al editar, "Cancelar" y "Guardar cambios" en una barra fija abajo | Tailwind (ya está) | responsive |
 | P11 | **Archivos y adjuntos** | un archivo vive solo en `StoredFiles` (E18): cada módulo declara su uso y guarda solo el vínculo; un solo camino de entrada con el tope contado al leer, el tipo verificado por el contenido (no por la extensión) y la miniatura; claves opacas en un solo contenedor privado, sin prefijo por organización (E10); la Api entrega el archivo con el permiso de su uso, nunca una URL firmada ni pública (la 0012 de ArquitecturaBase); el dueño libera y la cola borra | `IFileStore` (Azure Blob en la E10) · SkiaSharp y OpenMcdf | [archivos](../rules/archivos.md) |
 | P12 | **Exportar a Excel y CSV** | CSV con `;` y BOM (lo que abre bien Excel en es-AR), XLSX con los formatos de la cultura y `DisplayFormatter`, nombre `<recurso>-<fecha>.xlsx` y límite de filas (10.000 en la descarga de reportes, KAN-335). El PDF y la generación en segundo plano, cuando el producto los necesite | ClosedXML (MIT), detrás de `TabularSpreadsheet` | capas-y-flujo (`TabularSpreadsheet`) · [reportes](../features/reportes.md) |
+| P19 | **Mensajes y trabajos programados** | Lo que dispara un hecho es un `IQueuedMessage` de Wolverine que se encola en la misma transacción que el cambio y se consume con `ITenantScope.Enter`; lo que corre por reloj es un `IScheduledJob` de Hangfire que corre una vez entre copias sin superponerse, con un advisory lock propio. Ningún `PeriodicWorker` nuevo; esquemas `messaging` y `hangfire` con pools separados; tablero `/ops/hangfire` de solo lectura para Plataforma | WolverineFx · Hangfire (base de la E18) | [trabajos-de-fondo](../rules/trabajos-de-fondo.md) · [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) |
 
 ## 2. Adoptados de los propuestos: etapa y decisión
 
@@ -68,6 +69,7 @@ P1 a P10 se adoptaron el 2026-09-27. Su fila está en el §1; acá, la etapa en 
 | P10 | **Sí, en E1** (front, punto 8: `DataTable` con columnas `mobile`, `FilterBar`, `Dialog` como hoja y `columns-mobile.test.ts`) y en E7 (el B2C se dibuja primero a 390 px). Los tableros del teléfono (M-*, a 390 px) ya están en el lienzo | 0029 |
 | P11 | **Sí, en la E18** (2026-12-07): una sola pieza del núcleo para todos los usos, sobre la base de Wolverine y Hangfire (310) | 0075 |
 | P12 | **Sí, en KAN-335** (2026-12-06): CSV y XLSX en la descarga de reportes; el PDF y el segundo plano quedan para cuando el producto los necesite | 0074 |
+| P19 | **Sí, en la base de mensajería y trabajos programados** (código listo el 2026-12-07): Wolverine para los mensajes y Hangfire para los trabajos recurrentes; los 23 `PeriodicWorker` se migran con KAN-398 | 0076 |
 
 ## 3. Propuestos: se suman **cuando el producto los necesite** (quedan escritos para que nadie invente otro)
 
@@ -81,7 +83,6 @@ Un P# sale de esta tabla cuando se adopta: pasa al §1 con el mismo número.
 | P16 | **Cotizaciones y conversión de moneda** | tipo de cambio con fecha y fuente guardadas junto al importe convertido; nunca convertir en el front | API del BCRA |
 | P17 | **Unidades de medida** | kg, litros, km: guardado en unidad base y mostrado con `Intl` `style: "unit"` | `UnitsNet` si hay conversiones |
 | P18 | **Notificaciones dentro de la app y tiempo real** | campana con avisos, marcados como leídos, y avisos en vivo | SignalR |
-| P19 | **Tareas programadas** | tareas recurrentes por tenant (resúmenes, vencimientos), con reintentos y registro | el `TenantJobRunner` propio; desde la base de la E18, Hangfire (310) |
 | P20 | **Búsqueda global** | `Ctrl+K` para ir a cualquier pantalla o entidad | `cmdk` (lo usa shadcn) |
 | P21 | **Deshacer** | "Deshacer" en el aviso después de una acción destructiva simple, en lugar de otro diálogo de confirmación | `sonner` (ya está) |
 | P22 | **Identificadores legibles** | número correlativo por tenant (`#1024`) para lo que la gente nombra en voz alta (pedidos, comprobantes), además del Guid | propio (secuencia por tenant) |

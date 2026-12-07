@@ -358,3 +358,22 @@ Cuando entre la E18, las preguntas de Foto y Documento llegan a `form_submission
 ## De la pieza de archivos (ADR 0075)
 
 - **Los adjuntos del Asistente pasan a la pieza común de archivos, después de la E18** ([0075](decisions/0075-archivos-en-el-nucleo.md)): `AssistantAttachment` y su par de Plataforma guardan solo el vínculo con el `FileId`, y se van `AssistantFileCleanup`, su limpieza y `AssistantFileResults`. Queda afuera de la E18 porque esa etapa ya cambia mucho y los adjuntos andan; hasta entonces, `StoredFileArchitectureTests` los tiene en su lista de excepción.
+
+## Verificación de la etapa 2026-12-07-base-wolverine-hangfire
+
+Corre sobre una copia del corte, mientras se programa la E18 (`verificar-etapa.js`). No hay pantallas nuevas, así que no hay galería ni pasos de recorrido.
+
+- **El contrato:** `openapi.json` sin cambios.
+- **El E2E real:** el de hoy sigue en verde, con Wolverine levantado en `Testing`.
+- **El tablero,** con la app levantada en Development y en el Chrome del usuario (lo hace el agente):
+  - un operador con `platform.audit.read` entra a `https://localtest.me:5174/ops/hangfire` (el host exacto del origen público; en otro host da 404) y ve «Servers» con su copia y «Recurring jobs» vacío;
+  - una cuenta de empresa va a `/plataforma`;
+  - un operador sin el permiso ve el 404.
+- **En reposo, 10 minutos** con `pg_stat_statements`:
+  - las consultas por minuto de `messaging` y de `hangfire` se anotan en la tabla del cierre de la [ADR 0076](decisions/0076-mensajeria-y-trabajos-programados.md#el-código-listo-de-la-base), sin umbral, porque lo fija la E10 B7;
+  - un mensaje de test llega en menos de 200 ms desde el commit.
+- **Dos copias de verdad** van en la I1 de la E10, con el despliegue: acá las cubren `ScheduledJobClusterTests` y el modo `Solo` de los tests.
+
+## Para después de la etapa 2026-12-07-base-wolverine-hangfire
+
+- **`ScheduledJobClusterTests` puede salir intermitente con la PC cargada.** `A_run_longer_than_the_hangfire_lock_timeout_still_skips_the_next_occurrence` falló una vez por tiempo (el segundo disparo no llegó a un estado terminal en 15 s) y arrastró a `Running_jobs_on_every_worker...`, porque el lock seguía tomado (Deleted en lugar de Succeeded); sola, la clase pasa entera. Usa esperas fijas (2,5 s de demora y 15 s para el estado terminal) y deja tomado el trabajo bloqueante si falla antes de soltarlo. Dónde: `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Hosting/ScheduledJobClusterTests.cs` (líneas 74-100 y `WaitForTerminalStateAsync`): soltar `ReleaseBlocking` en un `finally` o en el `Dispose` del nodo, y llevar la espera a `WaitTimeout`.

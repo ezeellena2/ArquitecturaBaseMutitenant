@@ -246,3 +246,60 @@ DisplayFormatter recibe cultura y zona explícitas. El [catálogo común de form
 ## 20. Reglas de datos que se aplican solas
 
 Las convenciones de JSON, EF y MVC aplican las [fichas](../rules/README.md). El inventario transversal está en [estándares](estandares.md). Una feature usa sus piezas existentes y copia Roles; no duplica validación, normalización, formatos ni guardado ([duplicacion](../rules/duplicacion.md)).
+
+## 21. Trabajos de fondo
+
+Lo que dispara un hecho es un mensaje de Wolverine que sale con el commit, y lo que corre por reloj es un trabajo recurrente de Hangfire que corre una vez entre copias ([trabajos-de-fondo](../rules/trabajos-de-fondo.md), [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md)). Las dos librerías viven solo en Infrastructure y Api; Application ve los puertos de `Interfaces/Integrations/Messaging/`. No nace ningún `PeriodicWorker` nuevo: los 23 de hoy se migran con KAN-398.
+
+**Un mensaje.** El mensaje lleva solo ids, enums, números, `bool` y fechas UTC; se declara una vez, con una identidad estable que nunca se reusa, y lo consume un servicio de Application:
+
+```csharp
+public sealed record DeleteStoredFiles(Guid? TenantId, IReadOnlyList<Guid> FileIds) : IQueuedMessage;
+
+public sealed class FilesMessageContributor : IQueuedMessageContributor
+{
+    public IEnumerable<QueuedMessageDefinition> Messages =>
+    [
+        QueuedMessageDefinition.For<DeleteStoredFiles>(
+            "files.delete-stored",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(10), TimeSpan.FromHours(2))),
+    ];
+}
+
+// Dentro de ExecuteInTransactionAsync: el sobre se guarda con el commit o desaparece con el rollback.
+await messageQueue.SendAsync(new DeleteStoredFiles(tenantId, fileIds), ct);
+
+// El consumidor: ya corre dentro de ITenantScope.Enter(message.TenantId), con su OperationLog y su IUnitOfWork.
+public Task<Result> ConsumeAsync(DeleteStoredFiles message, CancellationToken ct) => ...;
+```
+
+El consumidor se registra como `IQueuedMessageConsumer<DeleteStoredFiles>` y el contributor como `IQueuedMessageContributor`. Wolverine solo ve el adaptador genérico de Infrastructure (`Queues/QueuedMessageConsumerAdapter.cs`), y el ejecutor (`Queues/QueuedMessageRunner.cs`) abre el scope, entra a la organización, no reintenta un `Result` fallido y guarda la falla saneada. El mismo mensaje puede llegar dos veces: el consumidor comprueba si ya lo hizo.
+
+**Un trabajo.** Vive en Infrastructure, con id `<área>.<qué>` y un cron en UTC, y se registra con `AddScheduledJob<T>()`; si recorre organizaciones, usa `TenantJobRunner`:
+
+```csharp
+public sealed class StoredFileSafetyNetJob(TenantJobRunner runner) : IScheduledJob
+{
+    public static string Id => "files.safety-net";
+    public static string Cron => "15 3 * * *";
+
+    public Task RunAsync(CancellationToken ct) =>
+        runner.RunActiveBusinessesAsync((services, token) => ..., ct);
+}
+
+services.AddScheduledJob<StoredFileSafetyNetJob>();
+```
+
+Hangfire guarda siempre la misma llamada, `ScheduledJobDispatcher.RunAsync(id, ct)`, sin reintentos y con `[SkipWhenRunning]`, que toma un advisory lock por id en una conexión sin pool y lo suelta al terminar o si la copia se cae. Al arrancar, el catálogo se sincroniza, y un id que una copia vieja no conoce se saltea.
+
+**El presupuesto de conexiones** sale de `DatabaseConnections`, que arma una cadena por uso con su `ApplicationName` y su tope (`Database:Pools`):
+
+| Uso | Tope por copia |
+| --- | --- |
+| La app (EF y todo lo que lee `appdb`) | 100 |
+| Wolverine (`messaging`), con la conexión que escucha | 3 |
+| Hangfire (`hangfire`) | 2 |
+| La salud | 1 |
+| Los locks de los recurrentes, sin pool | uno por worker de Hangfire |
+
+El número final de conexiones y de copias lo fija la E10 B7. Los esquemas `messaging` y `hangfire` quedan fuera del modelo de EF, son de `mt_owner` y `mt_app` tiene solo DML; el tablero de Hangfire se describe en el [manual de operación](../operations/runbook.md#el-tablero-de-trabajos-opshangfire).

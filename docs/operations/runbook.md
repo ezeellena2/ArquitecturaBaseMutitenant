@@ -49,6 +49,18 @@ Outbox, exportaciones y baja usan trabajos durables con lease; no se solucionan 
 
 La exportación personal prepara JSON de cuenta, Personal y su lado compartido; envía sólo correo y exige la misma cuenta para descargar. Vence a las 48 h desde que queda lista, incluso con correo demorado. Pedido de baja revoca las exportaciones; los participantes dejan eliminación durable, el worker borra objetos y confirma. Un borrado cloud fallido conserva su trabajo para reintentar. El vencimiento/baja bloquea descargar aunque el objeto siga pendiente de purga física. Los huérfanos del almacenamiento se verifican contra referencias antes de borrarlos. No alterar la gracia de baja, los plazos de módulos o la auditoría para resolver falta de espacio.
 
+## El tablero de trabajos (`/ops/hangfire`)
+
+Es el tablero de Hangfire, en inglés y de solo lectura ([ADR 0076 §7](../decisions/0076-mensajeria-y-trabajos-programados.md)): muestra los trabajos recurrentes, sus corridas y fallas y las copias que los atienden, pero no dispara, reencola ni borra nada.
+
+- **Cómo se entra:** con una cuenta de operador que tenga `platform.audit.read`, se ingresa a `/plataforma` y después se abre `https://<origen público>/ops/hangfire` (en desarrollo, `https://localtest.me:5174/ops/hangfire`). Responde solo en el host exacto del origen público; desde un subdominio de una organización, otro host o un operador sin el permiso da 404, y sin sesión de Plataforma redirige a `/plataforma`. El permiso se lee en cada pedido: quitarlo corta el acceso enseguida.
+- **Qué mirar:**
+  - «Servers»: una fila por copia viva; una copia que dejó de latir sale sola a los 5 minutos (`ScheduledJobs:ServerTimeoutSeconds`);
+  - «Recurring jobs»: cada `IScheduledJob` registrado, con su cron en UTC y su última corrida. Hoy está vacío: los 23 `PeriodicWorker` se mudan con KAN-398;
+  - «Failed»: una corrida fallida no se reintenta y la vez siguiente vuelve a correr. El detalle muestra el tipo de la falla saneada, sin el texto original; el error completo se busca en los logs por `traceId`;
+  - «Deleted» en una corrida programada quiere decir que la vez anterior seguía corriendo y esta se salteó (`[SkipWhenRunning]`), no una falla.
+- **Los mensajes de Wolverine** no están en este tablero: viven en `messaging` y se miran por la telemetría (`Wolverine:ArquitecturaBaseMultitenant`) y por la cola de muertos, `messaging.wolverine_dead_letters`, que vence a los `Queues:DeadLetterRetentionDays` (14). Un mensaje que agotó sus reintentos no se reprocesa a mano con SQL: se corrige el consumidor, y la cola de muertos queda para el diagnóstico.
+
 ## WhatsApp en producción (E10)
 
 Desde la 10, producción tiene WhatsApp (P8 del [plan de la 10](../plans/2026-10-16-etapa-10-despliegue.md)): el número real de la plataforma y el alta embebida para que cada organización conecte el suyo. No se cambia código de WhatsApp: son configuración, secretos y verificación.

@@ -1,6 +1,6 @@
 # ADR 0076 · Mensajería con Wolverine y trabajos programados con Hangfire
 
-**Estado:** aceptada el 2026-12-07. Es la decisión 310 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), que tomó el usuario ese día, puesta en reglas. La programa el [plan de la base](../plans/2026-12-07-base-wolverine-hangfire.md) antes de la E18, que nace sobre ella y sobre la [0075](0075-archivos-en-el-nucleo.md). Los 23 `PeriodicWorker` que ya existen se migran después, con la épica KAN-398. Precisa, sin cambiarlas, la [0060](0060-dos-versiones-conviven.md) (§8) y la [0066](0066-lo-que-no-se-sabe-si-salio.md) (su punto 8), y precisa la regla de [concurrencia](../rules/concurrencia.md) sobre los trabajos de fondo.
+**Estado:** aceptada el 2026-12-07. Es la decisión 310 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), que tomó el usuario ese día, puesta en reglas. La programó la base de mensajería y trabajos programados (KAN-436 a KAN-439), con el código listo el 2026-12-07 ([abajo](#el-código-listo-de-la-base)), antes de la E18, que nace sobre ella y sobre la [0075](0075-archivos-en-el-nucleo.md). Los 23 `PeriodicWorker` que ya existen se migran después, con la épica KAN-398. Precisa, sin cambiarlas, la [0060](0060-dos-versiones-conviven.md) (§8) y la [0066](0066-lo-que-no-se-sabe-si-salio.md) (su punto 8), y precisa la regla de [concurrencia](../rules/concurrencia.md) sobre los trabajos de fondo.
 
 ## Contexto
 
@@ -170,3 +170,28 @@
 - `BannedSymbols.txt`: lo prohibido de §3 y §5.
 - `PeriodicWorkerArchitectureTests`: la lista cerrada de 23.
 - Además, `ApplicationPackagesTests`, `TransactionBoundaryTests`, `MetricTagsTests`, `RuntimeRoleTests`, `SpaHostingTests` y `HealthCheckTests`.
+
+## El código listo de la base
+
+**Estado:** cerrado · se cerró el 2026-12-07 con el código listo; falta la verificación (el contrato, el E2E, el tablero y las consultas en reposo), que está en el [backlog](../backlog.md#verificación-de-la-etapa-2026-12-07-base-wolverine-hangfire). El plan se retiró: los commits llevan `Tarea: 2026-12-07-base-wolverine-hangfire/<id>`.
+
+| Paso | Resultado |
+| --- | --- |
+| Back: `dotnet build` | 0 errores, 0 advertencias |
+| Back: `dotnet test` con Docker | 6073 de 6079: 2 de arquitectura y 4 de integración en rojo, que fueron a los arreglos; los de concurrencia agotaban el pool de 5 de la app, que pasó a 100 |
+| Front: build, lint, tests y `contracts:check` | en verde; 4947 tests y 332 ejemplos del contrato |
+| Detectores | `realinear-docs` y `estado-docs` en 0 al cerrar; `conformidad` usa ahora la clave con fecha |
+| Revisión | 10 revisores y los tests enteros: 24 hallazgos; en el back, 18 arreglados y 3 descartados de 23, y en el front, 1 descartado; la última revisión arregló 1 y dejó 1 en el backlog |
+
+**Cambios al contrato de la revisión** (HTTP sin cambios, `openapi.json` igual):
+- `Database:Pools:App` pasa de 5 a 100 (1 a 200), y se suma `Queues:DeadLetterRetentionDays`, 14 (1 a 90).
+- `DatabaseConnections.JobLocks`: una cadena sin pool, `mt-job-locks`, para los advisory locks de los recurrentes, a lo sumo una conexión por worker de Hangfire.
+- `IMessageQueue.SendAsync` lanza `InvalidOperationException` si el mensaje es de otra organización que la del scope.
+- `IPublicOrigin.IsSameOrigin(string?)`, método por defecto; `TenantJobRunner.RunInScopeAsync(Guid?, ...)` y su versión con resultado, públicos.
+- La migración `20261207185900_MessagingSchema` suma `wolverine_dead_letters.expires` y su índice `idx_wolverine_dead_letters_expires`.
+- Del contrato (K0 y B2): Wolverine 6.65.1 con `JasperFx.RuntimeCompiler` 5.1.0, porque la 6.67.1 no tenía dos semanas; la sobrecarga `SendAsync(message, delay, ct)`; `Newtonsoft.Json` 13.0.4 fijado por seguridad.
+
+**Lo que deja:**
+- **E18:** los puertos de `Interfaces/Integrations/Messaging/`, `QueuedMessageDefinition` con `DoublingDelays` e `IScheduledJob` con `AddScheduledJob<T>()`, para `DeleteStoredFiles`, `DownloadChatMedia`, el reenvío de la 300 y `StoredFileSafetyNetJob`.
+- **KAN-398:** migrar los 23 `PeriodicWorker` y decidir el outbox de correo y WhatsApp y la entrada de WhatsApp (KAN-422).
+- **E10:** `codegen write` en el paso de imagen, el instalador de Hangfire y la migración de `messaging` en el de migraciones, y el número final de conexiones y de copias (B7).
