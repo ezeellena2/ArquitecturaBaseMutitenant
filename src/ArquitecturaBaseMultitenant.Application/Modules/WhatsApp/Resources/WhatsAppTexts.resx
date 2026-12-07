@@ -615,6 +615,9 @@
   <data name="WhatsApp.Chat.FormUnavailable" xml:space="preserve">
     <value>Ya no se puede mandar.</value>
   </data>
+  <data name="WhatsApp.FlowBinding.StaleFence" xml:space="preserve">
+    <value>El turno para deprecar el Flow ya no está vigente.</value>
+  </data>
   <data name="WhatsApp.Chat.SendPending" xml:space="preserve">
     <value>Hay un envío en curso.</value>
   </data>
