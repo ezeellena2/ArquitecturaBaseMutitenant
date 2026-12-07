@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -51,16 +52,19 @@ internal sealed partial class QueuedMessageMissingHandler(
 
     private static DateTimeOffset ResolveFirstSeenUtc(Envelope envelope, DateTimeOffset now)
     {
+        // La cabecera guarda milisegundos Unix con el formateador técnico invariante: es un valor de transporte, no texto para leer.
         if (envelope.TryGetHeader(FirstSeenHeaderKey, out var rawHeader)
-            && DateTimeOffset.TryParse(rawHeader, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsedHeader))
+            && long.TryParse(rawHeader, NumberStyles.Integer, CultureInfo.InvariantCulture, out var firstSeenUnixMs)
+            && firstSeenUnixMs >= 0
+            && firstSeenUnixMs <= now.ToUnixTimeMilliseconds())
         {
-            return parsedHeader;
+            return DateTimeOffset.FromUnixTimeMilliseconds(firstSeenUnixMs);
         }
 
         var firstSeen = envelope.SentAt != default && envelope.SentAt <= now
             ? envelope.SentAt
             : now;
-        envelope.Headers[FirstSeenHeaderKey] = firstSeen.ToString("O", CultureInfo.InvariantCulture);
+        envelope.Headers[FirstSeenHeaderKey] = VersionWireFormatter.Format(firstSeen.ToUnixTimeMilliseconds());
         return firstSeen;
     }
 
