@@ -13,7 +13,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// <summary>
 /// Expone al canal de atención los formularios con versión activa para un destinatario y resuelve su oferta dinámica (E14, §6.6, §6b.2 y §7):
 /// con <c>forms</c> apagada informa <c>false</c>; a un empleado le exige cuenta activa y <c>formrecords.create</c>; al operador le entrega
-/// únicamente conteos y problemas, nunca los nombres de las opciones.
+/// únicamente conteos y problemas, nunca los nombres de las opciones. La lista y la búsqueda por id pasan por el filtro de
+/// disponibilidad (E17, B2, <see cref="FormAvailabilityPolicy"/>), que el reader aplica en SQL: un dado de baja o un borrado no se
+/// ofrecen ni se mandan, y un envío abierto se sigue respondiendo.
 /// </summary>
 internal sealed class FormStructuredSource(
     IFeatureService features,

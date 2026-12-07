@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -38,6 +39,20 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     {
         ["name"] = form => form.Name,
     };
+
+    // Lo que el envío desde el chat lee de un formulario disponible (E17, B2): el de la lista y el de la búsqueda por id.
+    private static readonly Expression<Func<FormAvailabilityQueryFilters.FormAvailableRow, FormStoredPublishedVersionRow>>
+        AvailableVersionRow = row => new FormStoredPublishedVersionRow(
+            row.Form.Id,
+            row.Version.Id,
+            row.Version.Number,
+            row.Form.Prefix,
+            row.Version.Name,
+            row.Version.Audience,
+            row.Version.SubmitLabel,
+            row.Version.QuestionsJson,
+            row.Version.TitlesJson,
+            row.Version.ContentHash);
 
     private static readonly SortDescriptor DefaultSort = new("name", Descending: false);
 
@@ -460,31 +475,12 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         ArgumentNullException.ThrowIfNull(page);
         if (audiences.Count == 0) return PagedResult.Empty<FormStoredPublishedVersionRow>(page);
 
-        var tenantId = tenantContext.RequiredTenantId;
         FormAudience[] allowed = [.. audiences.Distinct()];
-        var definitions = context.Set<FormDefinition>().AsNoTracking()
-            .Where(form => form.TenantId == tenantId)
-            .ApplySearch(page.Search, form => form.Name);
-
-        return await (from form in definitions
-                      join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                          on form.Id equals state.DefinitionId
-                      where state.ActiveVersionId != null
-                      join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                          on state.ActiveVersionId equals version.Id
-                      where allowed.Contains(version.Audience)
-                      orderby form.Name, form.Id
-                      select new FormStoredPublishedVersionRow(
-                          form.Id,
-                          version.Id,
-                          version.Number,
-                          form.Prefix,
-                          version.Name,
-                          version.Audience,
-                          version.SubmitLabel,
-                          version.QuestionsJson,
-                          version.TitlesJson,
-                          version.ContentHash))
+        return await FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
+            .Where(row => allowed.Contains(row.Version.Audience))
+            .ApplySearch(page.Search, row => row.Form.Name)
+            .OrderBy(row => row.Form.Name).ThenBy(row => row.Form.Id)
+            .Select(AvailableVersionRow)
             .ToPagedResultAsync(page, ct);
     }
 
@@ -497,27 +493,11 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             return Task.FromResult<FormStoredPublishedVersionRow?>(null);
         }
 
-        var tenantId = tenantContext.RequiredTenantId;
         FormAudience[] allowed = [.. audiences.Distinct()];
-        return (from form in context.Set<FormDefinition>().AsNoTracking()
-                where form.TenantId == tenantId && form.Id == formId
-                join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                    on form.Id equals state.DefinitionId
-                where state.ActiveVersionId == versionId
-                join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                    on state.ActiveVersionId equals version.Id
-                where allowed.Contains(version.Audience)
-                select new FormStoredPublishedVersionRow(
-                    form.Id,
-                    version.Id,
-                    version.Number,
-                    form.Prefix,
-                    version.Name,
-                    version.Audience,
-                    version.SubmitLabel,
-                    version.QuestionsJson,
-                    version.TitlesJson,
-                    version.ContentHash)).SingleOrDefaultAsync(ct);
+        return FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
+            .Where(row => row.Form.Id == formId && row.Version.Id == versionId && allowed.Contains(row.Version.Audience))
+            .Select(AvailableVersionRow)
+            .SingleOrDefaultAsync(ct);
     }
 
     private IQueryable<Guid> FormsUsingCatalog(Guid tenantId, Guid catalogId)

@@ -1,0 +1,35 @@
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
+
+/// <summary>
+/// El filtro de disponibilidad en SQL (E17, B2), el par de <c>FormAvailabilityPolicy</c>, que decide lo mismo en memoria: cada
+/// formulario de la organización con su versión activa, si la tiene y no está dado de baja. Lo borrado lo saca el filtro
+/// <c>SoftDelete</c> de <see cref="FormDefinition"/>. Es privado de los readers del módulo, porque Application no expone
+/// expresiones, como <see cref="FormRecordQueryFilters"/>; lo usa el envío desde el chat
+/// (<c>ListActiveVersionsForAudienceAsync</c> y <c>FindActiveVersionForAudienceAsync</c>) y toda etapa que ofrezca formularios.
+/// </summary>
+internal static class FormAvailabilityQueryFilters
+{
+    /// <summary>Los formularios disponibles de la organización, cada uno con su versión activa, sin seguimiento.</summary>
+    public static IQueryable<FormAvailableRow> Available(ApplicationDbContext context, Guid tenantId)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return from form in context.Set<FormDefinition>().AsNoTracking().Where(row => row.TenantId == tenantId)
+               join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                   on form.Id equals state.DefinitionId
+               where state.ActiveVersionId != null && state.DeactivatedAtUtc == null
+               join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                   on state.ActiveVersionId equals version.Id
+               select new FormAvailableRow { Form = form, Version = version };
+    }
+
+    /// <summary>Un formulario disponible con su versión activa; con inicializadores, así EF compone encima filtros y órdenes.</summary>
+    internal sealed class FormAvailableRow
+    {
+        public FormDefinition Form { get; init; } = null!;
+        public FormVersion Version { get; init; } = null!;
+    }
+}

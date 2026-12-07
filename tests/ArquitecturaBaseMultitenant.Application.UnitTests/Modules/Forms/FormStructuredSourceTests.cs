@@ -27,6 +27,29 @@ public sealed class FormStructuredSourceTests
     };
 
     [Fact]
+    public void The_availability_policy_offers_only_a_form_with_an_active_version_and_without_deactivation()
+    {
+        var nowUtc = new DateTime(2026, 12, 6, 9, 0, 0, DateTimeKind.Utc);
+        var userId = Guid.NewGuid();
+        var definition = FormDefinition.Create("Visita", "VIS", FormAudience.Both, "Enviar",
+            [new FormDraftQuestionInput(null, FormQuestionType.ShortText, "Nombre", Help: null, Required: false, 80, null, null, null,
+                CatalogId: null, Presentation: null, [])], []).Value;
+        var state = FormDefinitionState.Create(definition.Id);
+        Assert.False(FormAvailabilityPolicy.IsAvailable(state));
+
+        var version = FormVersion.Seal(definition, 1, userId, nowUtc).Value;
+        var publication = FormPublication.Create(definition.Id, version.Id, userId, nowUtc);
+        Assert.True(publication.BeginPreparing().IsSuccess);
+        Assert.True(publication.PublishAndActivate(state, nowUtc).IsSuccess);
+        Assert.True(FormAvailabilityPolicy.IsAvailable(state));
+
+        Assert.True(state.Deactivate(userId, nowUtc.AddHours(1)).IsSuccess);
+        Assert.False(FormAvailabilityPolicy.IsAvailable(state));
+        Assert.False(FormAvailabilityPolicy.IsAvailable(null, nowUtc));
+        Assert.False(FormAvailabilityPolicy.IsAvailable(null, null));
+    }
+
+    [Fact]
     public async Task Filters_by_feature_audience_and_member_permission_and_returns_counts_without_option_names()
     {
         var offerHarness = new FormOfferBuilderTests.OfferTestHarness();

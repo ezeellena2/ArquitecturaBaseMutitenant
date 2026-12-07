@@ -271,6 +271,81 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task An_open_send_of_a_deactivated_form_is_saved_with_its_number_and_one_of_a_deleted_form_is_rejected_as_not_found()
+    {
+        var graph = new FakeGraph();
+        var flowClient = new PublishingFakeFlowClient();
+        var cloud = new CapturingCloudHandler();
+        await using var host = CreateHost(factory, graph, flowClient, logs: null, cloud);
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        using var ownerClient = WhatsAppAttentionJourney.Client(host);
+        var (owner, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerClient, Ct);
+        await FormsTestData.EnableAsync(factory, tenantId);
+
+        var phoneId = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(ownerClient, phoneId, Ct))
+        {
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        }
+
+        var (visitId, visitVersionId, visitFields) = await CreateAndPublishRichFormAsync(ownerClient, host.Services, tenantId, catalogId: null);
+        var (surveyId, surveyVersionId, surveyFields) = await CreateAndPublishRichFormAsync(ownerClient, host.Services, tenantId,
+            catalogId: null, "Relevamiento", "REL");
+
+        var customerPhone = WhatsAppAttentionJourney.NewPhone();
+        await ReceiveTextAndDrainAsync(host, anonymous, phoneId, customerPhone, "Hola");
+        var chatId = await FindChatIdAsync(ownerClient, CustomersInbox, customerPhone);
+
+        // Los dos se mandan mientras están disponibles; después uno se da de baja y el otro se borra (B3 y B5 los harán por su ruta).
+        var (visitSessionId, visitToken) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, chatId, visitId, visitVersionId);
+        var (surveySessionId, surveyToken) = await SendFormAndExtractTokenAsync(ownerClient, host.Services, cloud, CustomersInbox, chatId, surveyId, surveyVersionId);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime;
+            Assert.Equal(1, await db.Set<FormDefinitionState>().Where(s => s.DefinitionId == visitId).ExecuteUpdateAsync(update => update
+                .SetProperty(s => s.DeactivatedAtUtc, nowUtc).SetProperty(s => s.DeactivatedByUserId, owner.UserId), Ct));
+            Assert.Equal(1, await db.Set<FormDefinition>().Where(f => f.Id == surveyId).ExecuteUpdateAsync(update => update
+                .SetProperty(f => f.IsDeleted, true).SetProperty(f => f.DeletedAtUtc, nowUtc).SetProperty(f => f.DeletedBy, owner.UserId), Ct));
+        }
+
+        // Ya no se puede mandar ninguno de los dos desde el chat.
+        foreach (var (formId, versionId) in new[] { (visitId, visitVersionId), (surveyId, surveyVersionId) })
+        {
+            using var refused = await WhatsAppAttentionJourney.PostAsync(ownerClient, $"{CustomersInbox}/conversations/{chatId}/forms",
+                new { definitionId = formId, versionId, text = (string?)null }, Ct);
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.Equal(WhatsAppErrors.ChatFormUnavailableCode,
+                (await WhatsAppAttentionJourney.JsonAsync(refused, Ct)).GetProperty("code").GetString());
+        }
+
+        string ReplyJson(IReadOnlyList<WhatsAppFlowFieldEntry> fields, string token) => JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["flow_token"] = token,
+            [fields.Single(f => f.Type == StructuredQuestionType.ShortText).Key] = "Lote 7",
+            [fields.Single(f => f.Type == StructuredQuestionType.Number).Key] = "12",
+        });
+
+        // El envío abierto del dado de baja se responde hasta vencer, y la respuesta se guarda con su número.
+        await SendNfmReplyWebhookAsync(host, anonymous, phoneId, customerPhone, "wamid.nfm." + Guid.NewGuid().ToString("N"),
+            ReplyJson(visitFields, visitToken));
+        var visitSession = await ReadSessionAsync(host.Services, tenantId, visitSessionId);
+        Assert.Equal(WhatsAppFlowSessionState.Completed, visitSession.State);
+        Assert.Equal("VIS-000001", visitSession.RecordNumber);
+
+        // El del borrado queda Rejected y a la vista, porque el formulario ya no existe.
+        await SendNfmReplyWebhookAsync(host, anonymous, phoneId, customerPhone, "wamid.nfm." + Guid.NewGuid().ToString("N"),
+            ReplyJson(surveyFields, surveyToken));
+        var surveySession = await ReadSessionAsync(host.Services, tenantId, surveySessionId);
+        Assert.Equal(WhatsAppFlowSessionState.Rejected, surveySession.State);
+        Assert.Equal(FormDefinitionErrors.NotFoundCode, surveySession.ErrorCode);
+        Assert.Null(surveySession.RecordId);
+        Assert.NotNull(surveySession.ResponseMessageId);
+    }
+
+    [Fact]
     public async Task Technical_failures_follow_30_90_210_450_930_schedule_without_blocking_other_messages_and_unknown_profile_waits_24h()
     {
         var clock = new AdvancingTimeProvider(TimeProvider.System.GetUtcNow());
@@ -666,7 +741,9 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         HttpClient client,
         IServiceProvider hostServices,
         Guid tenantId,
-        Guid? catalogId)
+        Guid? catalogId,
+        string name = "Visita técnica",
+        string prefix = "VIS")
     {
         var questions = new List<object>
         {
@@ -682,8 +759,8 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         {
             Content = JsonContent.Create(new
             {
-                name = "Visita técnica",
-                prefix = "VIS",
+                name,
+                prefix,
                 audience = "Both",
                 submitLabel = "Enviar",
                 questions,

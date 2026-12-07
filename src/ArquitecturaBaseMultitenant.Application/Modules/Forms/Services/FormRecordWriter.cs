@@ -56,10 +56,11 @@ internal sealed class FormRecordWriter(
             return FormRecordErrors.InvalidResponse;
         }
 
+        // La versión existe pero el formulario no: se borró con este envío abierto (E17, B2). Uno dado de baja sí llega y se guarda.
         var definition = await records.GetDefinitionAsync(version.DefinitionId, ct);
         if (definition is null)
         {
-            return FormRecordErrors.InvalidResponse;
+            return FormDefinitionErrors.NotFound;
         }
 
         var respondentCheck = await RevalidateRespondentAsync(capture.Respondent, version.Audience, ct);

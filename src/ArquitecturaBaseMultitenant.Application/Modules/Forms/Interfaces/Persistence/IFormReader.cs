@@ -64,11 +64,18 @@ public interface IFormReader
     /// <summary>La versión sellada <paramref name="versionId"/> de <paramref name="formId"/> si quedó publicada (E14, B7).</summary>
     Task<FormStoredPublishedVersionRow?> FindPublishedVersionAsync(Guid formId, Guid versionId, CancellationToken ct);
 
-    /// <summary>Las versiones activas de la organización dirigidas a <paramref name="audiences"/>, paginadas y filtradas por nombre (E14, B8).</summary>
+    /// <summary>
+    /// Las versiones activas de los formularios disponibles de la organización dirigidas a <paramref name="audiences"/>, paginadas y
+    /// filtradas por nombre (E14, B8). Pasan por el filtro de disponibilidad (E17, B2, <c>FormAvailabilityPolicy</c>): ni un dado de
+    /// baja ni un borrado.
+    /// </summary>
     Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
         IReadOnlyCollection<Domain.Forms.FormAudience> audiences, PagedRequest page, CancellationToken ct);
 
-    /// <summary>La versión <paramref name="versionId"/> de <paramref name="formId"/> si sigue siendo la activa y admite <paramref name="audiences"/> (E14, B8).</summary>
+    /// <summary>
+    /// La versión <paramref name="versionId"/> de <paramref name="formId"/> si sigue siendo la activa, admite
+    /// <paramref name="audiences"/> y el formulario pasa el filtro de disponibilidad (E14, B8, y E17, B2).
+    /// </summary>
     Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
         Guid formId, Guid versionId, IReadOnlyCollection<Domain.Forms.FormAudience> audiences, CancellationToken ct);
 
