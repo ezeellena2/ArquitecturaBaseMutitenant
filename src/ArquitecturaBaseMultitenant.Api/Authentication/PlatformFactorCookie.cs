@@ -64,7 +64,6 @@ public sealed class PlatformFactorCookie(IHttpContextAccessor accessor, IDataPro
     private bool IsMainHost(HttpRequest request) => publicOrigin.Value is not { } origin
         || !request.Host.Host.EndsWith("." + origin.Host, StringComparison.OrdinalIgnoreCase);
 
-    private bool HasPublicOrigin(HttpRequest request) => publicOrigin.Value is not { } origin
-        || Uri.TryCreate(request.Headers.Origin.ToString(), UriKind.Absolute, out var sent)
-            && Uri.Compare(sent, origin, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
+    private bool HasPublicOrigin(HttpRequest request) => publicOrigin.Value is null
+        || publicOrigin.IsSameOrigin(request.Headers.Origin.ToString());
 }

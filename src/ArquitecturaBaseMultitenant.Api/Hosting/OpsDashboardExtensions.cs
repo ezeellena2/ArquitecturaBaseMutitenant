@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.Authentication;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using Hangfire;
 
 namespace ArquitecturaBaseMultitenant.Api.Hosting;
@@ -24,7 +25,7 @@ internal static class OpsDashboardExtensions
             Authorization = [],
             AsyncAuthorization = [new OpsDashboardAuthorizationFilter()],
             IsReadOnlyFunc = static _ => true,
-            AppPath = "/plataforma",
+            AppPath = ReturnUrls.PlatformPath,
             DisplayStorageConnectionString = false,
             IgnoreAntiforgeryToken = false,
         };

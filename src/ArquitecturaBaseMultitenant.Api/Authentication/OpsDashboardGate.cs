@@ -3,6 +3,7 @@ using System.Security.Claims;
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using Hangfire.Dashboard;
 using Microsoft.AspNetCore.Authentication;
@@ -49,7 +50,7 @@ public sealed class OpsDashboardGate(RequestDelegate next)
             || !Guid.TryParse(session.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out var userId)
             || (await platformSessions.FindValidSessionAsync(userId, browserSessionId, context.RequestAborted)).IsFailure)
         {
-            context.Response.Redirect("/plataforma", permanent: false);
+            context.Response.Redirect(ReturnUrls.PlatformPath, permanent: false);
             return;
         }
 
@@ -61,7 +62,7 @@ public sealed class OpsDashboardGate(RequestDelegate next)
 
         if (!HttpMethods.IsGet(context.Request.Method)
             && !HttpMethods.IsHead(context.Request.Method)
-            && !HasPublicOrigin(context.Request, origin))
+            && !publicOrigin.IsSameOrigin(context.Request.Headers.Origin.ToString()))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
@@ -70,10 +71,6 @@ public sealed class OpsDashboardGate(RequestDelegate next)
         context.Items[ApprovedItemKey] = true;
         await next(context);
     }
-
-    private static bool HasPublicOrigin(HttpRequest request, Uri origin) =>
-        Uri.TryCreate(request.Headers.Origin.ToString(), UriKind.Absolute, out var sent)
-        && Uri.Compare(sent, origin, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
 }
 
 /// <summary>
