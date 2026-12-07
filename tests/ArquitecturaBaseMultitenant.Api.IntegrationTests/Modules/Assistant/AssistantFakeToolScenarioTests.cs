@@ -3,8 +3,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.AI;
@@ -144,6 +146,36 @@ public sealed class AssistantFakeToolScenarioTests
                 new ChatOptions { Tools = [other] }, ct)) { }
         });
         Assert.Equal(0, metrics.ToolCycles);
+    }
+
+    /// <summary>
+    /// El turno suma listas precargadas como resultados de herramientas: las acciones, los datasets (13658e19) y las que vengan.
+    /// Ninguna es una respuesta del escenario: con cualquiera de ellas, <c>[E2E:tool]</c> llama a <c>org_users</c> y
+    /// <c>[E2E:action]</c> a <c>propose_action</c>, como esperan el E2E y el recorrido (verificación de la etapa 16).
+    /// </summary>
+    [Theory]
+    [InlineData("[E2E:tool] Consulta de usuarios", "org_users")]
+    [InlineData(FakeChatClient.ActionMarker + " {\"action\":\"users.invite@1\",\"values\":[]}", AssistantActionTools.ProposeKey)]
+    public async Task Scenario_calls_its_tool_whatever_the_turn_preloaded(string text, string expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var metrics = new AssistantFakeChatMetrics();
+        using var client = new FakeChatClient(metrics, TimeProvider.System);
+        var tools = new[] { "org_users", AssistantActionTools.ProposeKey }
+            .Select(name => (AITool)AIFunctionFactory.CreateDeclaration(name, name, JsonSerializer.SerializeToElement(new { type = "object" })))
+            .ToList();
+        List<ChatMessage> messages = [new(ChatRole.User, text)];
+        foreach (var preload in new[] { AssistantActionTools.PreloadCallId, AssistantReportBuilder.PreloadCallId, "otra-lista-que-se-sume" })
+        {
+            messages.Add(new(ChatRole.Assistant, [new FunctionCallContent(preload, preload)]));
+            messages.Add(new(ChatRole.Tool, [new FunctionResultContent(preload, "{}")]));
+        }
+        var calls = new List<FunctionCallContent>();
+        await foreach (var update in client.GetStreamingResponseAsync(messages, new ChatOptions { Tools = tools }, ct))
+            calls.AddRange(update.Contents.OfType<FunctionCallContent>());
+
+        Assert.Equal(expected, Assert.Single(calls).Name);
+        Assert.Equal(1, metrics.ToolCycles);
     }
 
     private sealed class FakeClients(AssistantFakeChatMetrics metrics, TimeProvider clock) : IChatClientFactory

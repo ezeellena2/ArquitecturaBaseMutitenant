@@ -3,7 +3,6 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -33,8 +32,10 @@ internal sealed class FakeChatClient(AssistantFakeChatMetrics metrics, TimeProvi
         metrics.Call();
         var input = messages.ToArray();
         var scenario = input.LastOrDefault(row => row.Role == ChatRole.User)?.Text ?? string.Empty;
+        // Solo cuentan las respuestas a sus propias llamadas: las listas que precarga el turno (las acciones, los datasets y las
+        // que se sumen) también llegan como resultados de herramientas y no lo sacan del escenario.
         var toolResults = input.SelectMany(row => row.Contents).OfType<FunctionResultContent>()
-            .Where(row => row.CallId is not (AssistantActionTools.PreloadCallId or AssistantReportBuilder.PreloadCallId)).ToArray();
+            .Where(row => row.CallId is ProposeCallId or ReadOnlyCallId).ToArray();
         // La hora del pedido va en otro texto del mismo mensaje (0064 §9): la propuesta se lee solo de lo que escribió la persona.
         var written = input.LastOrDefault(row => row.Role == ChatRole.User)?.Contents.OfType<TextContent>().FirstOrDefault()?.Text ?? string.Empty;
         if (ActionScenario(written) is { } proposal)
@@ -66,7 +67,7 @@ internal sealed class FakeChatClient(AssistantFakeChatMetrics metrics, TimeProvi
             yield return new ChatResponseUpdate
             {
                 Role = ChatRole.Assistant,
-                Contents = [new FunctionCallContent("e2e-read-only", tool.Name, new Dictionary<string, object?> { ["page"] = 1, ["pageSize"] = 20 })],
+                Contents = [new FunctionCallContent(ReadOnlyCallId, tool.Name, new Dictionary<string, object?> { ["page"] = 1, ["pageSize"] = 20 })],
             };
             yield return new ChatResponseUpdate { Contents = [new UsageContent(new UsageDetails { InputTokenCount = 3, OutputTokenCount = 2, TotalTokenCount = 5 })], FinishReason = ChatFinishReason.ToolCalls };
             yield break;
@@ -79,6 +80,7 @@ internal sealed class FakeChatClient(AssistantFakeChatMetrics metrics, TimeProvi
     }
     internal const string ActionMarker = "[E2E:action]";
     private const string ProposeCallId = "e2e-propose";
+    private const string ReadOnlyCallId = "e2e-read-only";
 
     /// <summary>
     /// El escenario de una acción (I1 de las acciones): <c>[E2E:action]</c> seguido de la propuesta como la escribe el modelo,
