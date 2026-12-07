@@ -164,6 +164,66 @@ public sealed class FormStructuredSourceTests
         Assert.Equal(4, tooFew.MinSelections);
     }
 
+    [Fact]
+    public async Task The_replaced_the_failed_and_every_version_of_a_deactivated_or_deleted_form_are_retired_but_never_the_active_one()
+    {
+        var deactivatedAtUtc = new DateTime(2026, 12, 6, 9, 0, 0, DateTimeKind.Utc);
+        Guid active = Guid.NewGuid(), replaced = Guid.NewGuid(), failed = Guid.NewGuid(), neverActivated = Guid.NewGuid();
+        Guid deactivated = Guid.NewGuid(), deactivatedOld = Guid.NewGuid(), deleted = Guid.NewGuid(), foreign = Guid.NewGuid();
+        var reader = new FakeFormReader();
+        reader.Usages.AddRange(
+        [
+            // En uso: la activa de un formulario activo; la anterior, reemplazada, y la de una publicación que no salió.
+            new FormVersionUsageRow(active, active, null, IsDeleted: false, HasOpenPublication: false),
+            new FormVersionUsageRow(replaced, active, null, IsDeleted: false, HasOpenPublication: false),
+            new FormVersionUsageRow(failed, active, null, IsDeleted: false, HasOpenPublication: false),
+            // La primera publicación de un formulario no salió: quedó sin versión activa.
+            new FormVersionUsageRow(neverActivated, null, null, IsDeleted: false, HasOpenPublication: false),
+            // Dado de baja: todas, también la que sigue siendo su versión activa.
+            new FormVersionUsageRow(deactivated, deactivated, deactivatedAtUtc, IsDeleted: false, HasOpenPublication: false),
+            new FormVersionUsageRow(deactivatedOld, deactivated, deactivatedAtUtc, IsDeleted: false, HasOpenPublication: false),
+            // Borrado: todas, aunque la fila de estado conserve su versión activa.
+            new FormVersionUsageRow(deleted, deleted, null, IsDeleted: true, HasOpenPublication: false),
+        ]);
+        var source = new FormStructuredSource(new FakeFeatureService { Enabled = true }, reader, new FormOfferBuilderTests.OfferTestHarness().Builder,
+            new FakePermissions(), new FakeUsers(), new FakeCultures());
+
+        var retired = await source.FilterRetiredAsync(
+            [active, replaced, failed, neverActivated, deactivated, deactivatedOld, deleted, foreign, replaced], Ct);
+
+        Assert.Equal(new[] { replaced, failed, neverActivated, deactivated, deactivatedOld, deleted }.Order(), retired.Order());
+        Assert.Equal(1, reader.UsageReads);
+        Assert.Empty(await source.FilterRetiredAsync([], Ct));
+        Assert.Equal(1, reader.UsageReads);
+    }
+
+    [Fact]
+    public async Task An_open_publication_suspends_the_answer_for_every_version_of_its_form()
+    {
+        var deactivatedAtUtc = new DateTime(2026, 12, 6, 9, 0, 0, DateTimeKind.Utc);
+        Guid active = Guid.NewGuid(), replaced = Guid.NewGuid(), publishing = Guid.NewGuid();
+        Guid deactivated = Guid.NewGuid(), reactivating = Guid.NewGuid(), otherReplaced = Guid.NewGuid();
+        var reader = new FakeFormReader();
+        reader.Usages.AddRange(
+        [
+            // Publicando la versión 3: si falla, la 2 sigue en uso, y si sale, la 2 pasa a reemplazada en la próxima vuelta.
+            new FormVersionUsageRow(active, active, null, IsDeleted: false, HasOpenPublication: true),
+            new FormVersionUsageRow(replaced, active, null, IsDeleted: false, HasOpenPublication: true),
+            new FormVersionUsageRow(publishing, active, null, IsDeleted: false, HasOpenPublication: true),
+            // Reactivando uno dado de baja.
+            new FormVersionUsageRow(deactivated, deactivated, deactivatedAtUtc, IsDeleted: false, HasOpenPublication: true),
+            new FormVersionUsageRow(reactivating, deactivated, deactivatedAtUtc, IsDeleted: false, HasOpenPublication: true),
+            // Otro formulario, sin publicación abierta, no se suspende.
+            new FormVersionUsageRow(otherReplaced, Guid.NewGuid(), null, IsDeleted: false, HasOpenPublication: false),
+        ]);
+        var source = new FormStructuredSource(new FakeFeatureService { Enabled = true }, reader, new FormOfferBuilderTests.OfferTestHarness().Builder,
+            new FakePermissions(), new FakeUsers(), new FakeCultures());
+
+        var retired = await source.FilterRetiredAsync([active, replaced, publishing, deactivated, reactivating, otherReplaced], Ct);
+
+        Assert.Equal([otherReplaced], retired);
+    }
+
     private sealed class FakeFeatureService : IFeatureService
     {
         public bool Enabled { get; set; }
@@ -195,6 +255,16 @@ public sealed class FormStructuredSourceTests
         public Task<bool> PrefixExistsAsync(string prefix, Guid? excludedFormId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlySet<string>> ListPrefixesAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListVersionIdsAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
+
+        // Lo que la base dice de cada versión de la organización; un id que no está acá es ajeno o no existe.
+        public List<FormVersionUsageRow> Usages { get; } = [];
+        public int UsageReads { get; private set; }
+
+        public Task<IReadOnlyList<FormVersionUsageRow>> ListVersionUsagesAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+        {
+            UsageReads++;
+            return Task.FromResult<IReadOnlyList<FormVersionUsageRow>>([.. Usages.Where(usage => versionIds.Contains(usage.VersionId))]);
+        }
 
         public Task<IReadOnlySet<Guid>> ListPublishedFieldIdsAsync(Guid formId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct) => throw new NotSupportedException();

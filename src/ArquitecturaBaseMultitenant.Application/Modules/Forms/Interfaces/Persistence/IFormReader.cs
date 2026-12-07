@@ -29,6 +29,12 @@ public interface IFormReader
     Task<IReadOnlyList<Guid>> ListVersionIdsAsync(Guid formId, CancellationToken ct);
 
     /// <summary>
+    /// De las versiones pedidas que son de la organización activa, lo que dice si cada una se sigue usando (E17, B7), en una sola
+    /// consulta. Lee también las de un formulario borrado; un id ajeno o inexistente no aparece.
+    /// </summary>
+    Task<IReadOnlyList<FormVersionUsageRow>> ListVersionUsagesAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
+
+    /// <summary>
     /// Cuántos formularios distintos usan cada catálogo (en su borrador o en su versión activa, E14, §5). Los usos de esta lectura y de
     /// las de abajo no cuentan un formulario borrado (E17), y sí uno dado de baja.
     /// </summary>

@@ -27,7 +27,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// dado de baja ni uno borrado; el de otra organización tampoco aparece. B3: dar de baja escribe solo la fila de estado, bajo su
 /// bloqueo: guarda quién y cuándo, lo audita, frena con una publicación abierta, sin versión activa o ya dado de baja, y quien edita
 /// el borrador guarda sin 409. B5: borrar es lógico, con la version del borrador, y solo sin respuestas, sin envíos abiertos (que
-/// dice el canal, leído antes de la UoW) y sin una publicación en curso; conserva las versiones.
+/// dice el canal, leído antes de la UoW) y sin una publicación en curso; conserva las versiones. B7: Forms le dice al canal qué
+/// versiones ya no se usan, y una publicación abierta suspende la respuesta de su formulario.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormLifecycleTests(ApiFactory factory)
@@ -290,6 +291,42 @@ public sealed class FormLifecycleTests(ApiFactory factory)
         Assert.Single(channel.RetirementCalls);
     }
 
+    [Fact]
+    public async Task The_replaced_the_failed_and_every_version_of_a_deactivated_or_deleted_form_are_retired_and_an_open_publication_suspends_its_form()
+    {
+        var (_, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Versiones retiradas");
+        // La 1, reemplazada por la 2, que es la activa; la 3, de una publicación que no salió.
+        var (replaced, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Reemplazado", "REE", 0, StartUtc);
+        await FormsTestData.PublishWithRecordsAsync(factory, tenantId, replaced, ownerId, 0, StartUtc, (_, _) => []);
+        await FailedVersionAsync(tenantId, replaced, ownerId, 3);
+        var (deactivated, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "De baja", "DBJ", 0, StartUtc);
+        await DeactivateAsync(tenantId, deactivated, ownerId);
+        var (deleted, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Borrado", "BRD", 0, StartUtc);
+        await DeleteAsync(tenantId, deleted);
+        // Publicando la 3 de uno con la 1 reemplazada: nada de ese formulario se retira hasta que termine.
+        var (publishing, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, tenantId, ownerId, "Publicando", "PUB", 0, StartUtc);
+        await FormsTestData.PublishWithRecordsAsync(factory, tenantId, publishing, ownerId, 0, StartUtc, (_, _) => []);
+        await OpenPublicationAsync(tenantId, publishing, ownerId, number: 3);
+
+        var (_, otherTenantId, otherOwnerId) = await FormsTestData.BusinessAsync(factory, "Versiones ajenas");
+        var (foreign, _, _) = await FormsTestData.SeedPublishedFormAsync(factory, otherTenantId, otherOwnerId, "Ajeno", "AJN", 0, StartUtc);
+        await DeactivateAsync(otherTenantId, foreign, otherOwnerId);
+
+        var versions = await VersionsByNumberAsync(tenantId, [replaced, deactivated, deleted, publishing]);
+        Assert.Equal(8, versions.Count);
+        var foreignVersion = Assert.Single(await VersionsByNumberAsync(otherTenantId, [foreign])).Value;
+
+        // Como lo pregunta el canal, por organización y fuera de toda transacción; un id ajeno o inexistente no está retirado.
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var retired = await services.GetRequiredService<IStructuredFormSource>()
+            .FilterRetiredAsync([.. versions.Values, foreignVersion, Guid.NewGuid()], Ct);
+
+        Guid[] expected = [versions[(replaced, 1)], versions[(replaced, 3)], versions[(deactivated, 1)], versions[(deleted, 1)]];
+        Assert.Equal(expected.Order(), retired.Order());
+    }
+
     private static Task<HttpResponseMessage> DeleteFormAsync(HttpClient client, Guid formId, uint version) =>
         client.DeleteAsync($"{FormsTestData.Forms}/{formId}?version={version}", Ct);
 
@@ -330,8 +367,32 @@ public sealed class FormLifecycleTests(ApiFactory factory)
         return await read(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
     }
 
-    // Una publicación pedida y sin terminar (Pending) de la versión 2, como la deja «Publicar» hasta que el canal contesta.
-    private async Task<Guid> OpenPublicationAsync(Guid tenantId, Guid formId, Guid ownerId)
+    // Una versión sellada cuya publicación no salió (Failed), como la deja un rechazo del canal o «Descartar esta publicación».
+    private async Task FailedVersionAsync(Guid tenantId, Guid formId, Guid ownerId, int number)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        await SaveAsync(services, async db =>
+        {
+            var definition = await db.Set<FormDefinition>().AsNoTracking().SingleAsync(row => row.Id == formId, Ct);
+            var version = FormVersion.Seal(definition, number, ownerId, StartUtc).Value;
+            var publication = FormPublication.Create(formId, version.Id, ownerId, StartUtc);
+            Assert.True(publication.BeginPreparing().IsSuccess);
+            Assert.True(publication.Fail("Meta.Rejected", issuesJson: null, StartUtc).IsSuccess);
+            db.AddRange(version, publication);
+        });
+    }
+
+    // Las versiones selladas de esos formularios por su número, también las de uno borrado.
+    private Task<Dictionary<(Guid FormId, int Number), Guid>> VersionsByNumberAsync(Guid tenantId, Guid[] formIds) =>
+        ReadInTenantAsync(tenantId, db => db.Set<FormVersion>().AsNoTracking()
+            .Where(row => formIds.Contains(row.DefinitionId))
+            .ToDictionaryAsync(row => (row.DefinitionId, row.Number), row => row.Id, Ct));
+
+    // Una publicación pedida y sin terminar (Pending) de la versión 2, o de la que se pida, como la deja «Publicar» hasta que el canal
+    // contesta.
+    private async Task<Guid> OpenPublicationAsync(Guid tenantId, Guid formId, Guid ownerId, int number = 2)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -340,7 +401,7 @@ public sealed class FormLifecycleTests(ApiFactory factory)
         await SaveAsync(services, async db =>
         {
             var definition = await db.Set<FormDefinition>().AsNoTracking().SingleAsync(row => row.Id == formId, Ct);
-            var version = FormVersion.Seal(definition, 2, ownerId, StartUtc).Value;
+            var version = FormVersion.Seal(definition, number, ownerId, StartUtc).Value;
             var publication = FormPublication.Create(formId, version.Id, ownerId, StartUtc);
             db.AddRange(version, publication);
             publicationId = publication.Id;

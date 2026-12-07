@@ -40,6 +40,16 @@ public sealed record FormPublicationCheckContextRow(Guid Id, string Name, string
     public override string ToString() => nameof(FormPublicationCheckContextRow);
 }
 
+/// <summary>
+/// Lo que dice si una versión sellada todavía se usa (E17, B7): la versión activa y la baja de su formulario, si se borró y si tiene
+/// una publicación abierta. Lo lee el canal, para retirar los Flows de las que ya no se usan.
+/// </summary>
+public sealed record FormVersionUsageRow(Guid VersionId, Guid? ActiveVersionId, DateTime? DeactivatedAtUtc, bool IsDeleted,
+    bool HasOpenPublication)
+{
+    public override string ToString() => nameof(FormVersionUsageRow);
+}
+
 /// <summary>Una publicación fallida para avisar en la campana a quien tiene <c>forms.publish</c> (E14, B5).</summary>
 public sealed record FormFailedPublicationRow(Guid PublicationId, Guid FormId, string FormName, int VersionNumber, DateTime FailedAtUtc)
 {

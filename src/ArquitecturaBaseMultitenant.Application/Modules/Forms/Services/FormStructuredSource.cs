@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Structured
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -88,12 +89,27 @@ internal sealed class FormStructuredSource(
         return built.ToSendableForm(version);
     }
 
-    /// <summary>Contrato de la E17 (K1): hasta que B7 lea las versiones que ya no se usan, ninguna está retirada.</summary>
-    public Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+    /// <summary>
+    /// Las versiones que ya no se usan (E17, B7), para que el canal retire sus Flows: en uso queda solo la activa de un formulario
+    /// disponible (<see cref="FormAvailabilityPolicy"/>), así que salen las reemplazadas, las de una publicación <c>Failed</c> y todas
+    /// las de uno dado de baja o borrado. Una publicación abierta suspende la respuesta de todo su formulario: si falla, la activa
+    /// sigue en uso, y si sale, la anterior pasa a reemplazada en la próxima consulta. Un id ajeno o inexistente no está retirado. No
+    /// mira la funcionalidad <c>forms</c>: apagarla no vuelve a usar ninguna versión.
+    /// </summary>
+    public async Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(versionIds);
-        return Task.FromResult<IReadOnlyList<Guid>>([]);
+        if (versionIds.Count == 0) return [];
+
+        var usages = await forms.ListVersionUsagesAsync(versionIds, ct);
+        return [.. usages.Where(IsRetired).Select(usage => usage.VersionId)];
     }
+
+    private static bool IsRetired(FormVersionUsageRow usage) =>
+        !usage.HasOpenPublication
+        && (usage.IsDeleted
+            || !FormAvailabilityPolicy.IsAvailable(usage.ActiveVersionId, usage.DeactivatedAtUtc)
+            || usage.ActiveVersionId != usage.VersionId);
 
     private async Task<bool> CanRecipientAnswerAsync(StructuredRecipient recipient, CancellationToken ct)
     {

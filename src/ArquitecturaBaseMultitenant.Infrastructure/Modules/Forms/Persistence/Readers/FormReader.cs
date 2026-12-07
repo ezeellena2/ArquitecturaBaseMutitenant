@@ -202,6 +202,33 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                       select version.Id).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormVersionUsageRow>> ListVersionUsagesAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(versionIds);
+        Guid[] ids = [.. versionIds.Distinct()];
+        if (ids.Length == 0) return [];
+
+        // Sin el filtro SoftDelete: todas las versiones de uno borrado ya no se usan. La publicación abierta usa el índice único parcial.
+        var tenantId = tenantContext.RequiredTenantId;
+        return await (from version in context.Set<FormVersion>().AsNoTracking()
+                      where version.TenantId == tenantId && ids.Contains(version.Id)
+                      join form in context.Set<FormDefinition>().IgnoreQueryFilters(["SoftDelete"]).AsNoTracking()
+                              .Where(row => row.TenantId == tenantId)
+                          on version.DefinitionId equals form.Id
+                      join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                          on form.Id equals state.DefinitionId
+                      select new FormVersionUsageRow(
+                          version.Id,
+                          state.ActiveVersionId,
+                          state.DeactivatedAtUtc,
+                          form.IsDeleted,
+                          context.Set<FormPublication>().Any(publication => publication.TenantId == tenantId
+                              && publication.DefinitionId == form.Id
+                              && publication.State != FormPublicationState.Published
+                              && publication.State != FormPublicationState.Failed)))
+            .ToListAsync(ct);
+    }
+
     // Los usos que siguen (cuántos lo usan, «Lo usan», campos, opciones y filtros) leen en SQL crudo, que no ve el filtro SoftDelete:
     // cada uno excluye a mano lo borrado (E17). Uno dado de baja sigue contando.
     public async Task<IReadOnlyDictionary<Guid, int>> ListCatalogUsageCountsAsync(IReadOnlyCollection<Guid> catalogIds, CancellationToken ct)
