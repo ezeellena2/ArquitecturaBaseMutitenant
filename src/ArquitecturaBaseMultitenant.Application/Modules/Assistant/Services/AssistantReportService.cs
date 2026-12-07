@@ -34,7 +34,7 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
             var report = found.Value;
             var (definition, reason) = await availability.CheckAsync(report, ct);
             if (definition is null || reason is not null) return Unavailable(report, definition, reason ?? AssistantReportUnavailableReason.Dataset);
-            var result = await RunAsync(definition, report, AssistantTechnicalLimits.QuickRows, false, ct);
+            var result = await RunAsync(definition, report, new ReportRun(AssistantTechnicalLimits.QuickRows, Named: true), ct);
             if (result.IsFailure)
                 return result.Error.Code == CapabilityErrors.NotAvailableCode
                     ? Unavailable(report, definition, AssistantReportUnavailableReason.Permission)
@@ -53,7 +53,7 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
             var report = found.Value;
             var (definition, reason) = await availability.CheckAsync(report, ct);
             if (definition is null || reason is not null) return AssistantErrors.ReportUnavailable(Wire(reason ?? AssistantReportUnavailableReason.Dataset));
-            var result = await RunAsync(definition, report, AssistantTechnicalLimits.ReportExportRows, true, ct);
+            var result = await RunAsync(definition, report, new ReportRun(AssistantTechnicalLimits.ReportExportRows, WholeOnly: true, Named: true), ct);
             if (result.IsFailure)
                 return result.Error.Code == CapabilityErrors.NotAvailableCode
                     ? AssistantErrors.ReportUnavailable(Wire(AssistantReportUnavailableReason.Permission))
@@ -75,10 +75,9 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
         return report is null ? AssistantErrors.ReportNotFound : report;
     }
 
-    private Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, AssistantReport report, int maxRows, bool wholeOnly,
-        CancellationToken ct) =>
+    private Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, AssistantReport report, ReportRun run, CancellationToken ct) =>
         readOnly.RunAsync<AssistantReportBuilder, Result<ReportResult>>(
-            (inner, c) => inner.RunAsync(definition, AssistantReportBuilder.Restore(report), maxRows, wholeOnly, c), ct);
+            (inner, c) => inner.RunAsync(definition, AssistantReportBuilder.Restore(report), run, c), ct);
 
     private static AssistantReportResponse Unavailable(AssistantReport report, ReportDatasetDefinition? definition,
         AssistantReportUnavailableReason reason) => new(report.Id, report.Dataset, report.DatasetVersion,

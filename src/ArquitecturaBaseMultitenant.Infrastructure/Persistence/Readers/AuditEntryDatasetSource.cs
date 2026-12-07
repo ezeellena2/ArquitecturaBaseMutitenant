@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -15,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 /// «Quién» es solo una persona de la organización, como en la pantalla: el operador de Plataforma y el sistema quedan vacíos y se
 /// distinguen por el tipo de actor.
 /// </summary>
-internal sealed class AuditEntryDatasetSource(ApplicationDbContext context, ITenantContext tenantContext)
+internal sealed class AuditEntryDatasetSource(ApplicationDbContext context, ITenantContext tenantContext, IUserDisplayNameReader people)
     : ReportDatasetQuery<AuditEntryDatasetSource.Row>, IReportDatasetSource
 {
     internal static readonly ReportDatasetDefinition AuditEntries = new()
@@ -61,6 +62,9 @@ internal sealed class AuditEntryDatasetSource(ApplicationDbContext context, ITen
             OccurredAtUtc = entry.OccurredAtUtc,
         });
     }
+
+    protected override async Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) => dimension == "actor" ? await people.FindAsync(ids, cancellationToken) : null;
 
     /// <summary>Una entrada de auditoría, sin sus cambios.</summary>
     internal sealed class Row

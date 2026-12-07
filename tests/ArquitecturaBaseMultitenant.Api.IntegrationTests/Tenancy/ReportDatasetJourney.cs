@@ -40,12 +40,12 @@ internal static class ReportDatasetJourney
         new(dataset, 1, filters, [.. groupBy.Select(key => new ReportGrouping(key))],
             [.. (metrics.Length == 0 ? ["count"] : metrics).Select(key => new ReportMetricSelection(key))], []);
 
-    internal static async Task<ReportResult> RunAsync(ApiFactory factory, Guid tenantId, ReportQuery query)
+    internal static async Task<ReportResult> RunAsync(ApiFactory factory, Guid tenantId, ReportQuery query, bool named = false)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
-        var result = await services.GetRequiredService<IReportExecutor>().RunAsync(query, 50, false, Ct);
+        var result = await services.GetRequiredService<IReportExecutor>().RunAsync(query, new ReportRun(50, Named: named), Ct);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         return result.Value;
     }

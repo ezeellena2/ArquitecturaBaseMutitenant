@@ -11,6 +11,9 @@
   <data name="Report.members@1.Column.company" xml:space="preserve"><value>Empresa</value></data>
   <data name="Report.members@1.Column.person" xml:space="preserve"><value>Persona</value></data>
   <data name="Report.members@1.Column.count" xml:space="preserve"><value>Cantidad</value></data>
+  <data name="Report.members@1.Value.status.Invited" xml:space="preserve"><value>Invitación pendiente</value></data>
+  <data name="Report.members@1.Value.status.Active" xml:space="preserve"><value>Activo</value></data>
+  <data name="Report.members@1.Value.status.Inactive" xml:space="preserve"><value>De baja</value></data>
   <data name="Report.audit_entries@1.Name" xml:space="preserve"><value>Auditoría</value></data>
   <data name="Report.audit_entries@1.Column.action" xml:space="preserve"><value>Acción</value></data>
   <data name="Report.audit_entries@1.Column.entity_type" xml:space="preserve"><value>Tipo de registro</value></data>
@@ -19,4 +22,12 @@
   <data name="Report.audit_entries@1.Column.occurred_at" xml:space="preserve"><value>Fecha</value></data>
   <data name="Report.audit_entries@1.Column.count" xml:space="preserve"><value>Cantidad</value></data>
   <data name="Report.audit_entries@1.Column.actors" xml:space="preserve"><value>Personas distintas</value></data>
+  <data name="Report.audit_entries@1.Value.action.Created" xml:space="preserve"><value>Alta</value></data>
+  <data name="Report.audit_entries@1.Value.action.Updated" xml:space="preserve"><value>Cambio</value></data>
+  <data name="Report.audit_entries@1.Value.action.Deleted" xml:space="preserve"><value>Baja</value></data>
+  <data name="Report.audit_entries@1.Value.action.Restored" xml:space="preserve"><value>Restauración</value></data>
+  <data name="Report.audit_entries@1.Value.action.Custom" xml:space="preserve"><value>Otra acción</value></data>
+  <data name="Report.audit_entries@1.Value.actor_kind.User" xml:space="preserve"><value>Persona</value></data>
+  <data name="Report.audit_entries@1.Value.actor_kind.PlatformOperator" xml:space="preserve"><value>Operador de Plataforma</value></data>
+  <data name="Report.audit_entries@1.Value.actor_kind.System" xml:space="preserve"><value>Sistema</value></data>
 </root>

@@ -37,13 +37,37 @@ internal abstract class ReportDatasetQuery<TRow> : IReportDatasetQuery where TRo
     /// <summary>Declara un campo con su tipo, para escribir <see cref="Fields"/> sin perderlo.</summary>
     protected static LambdaExpression Field<TValue>(Expression<Func<TRow, TValue>> field) => field;
 
-    Task<Result<ReportResult>> IReportDatasetQuery.RunAsync(ReportPlan plan, CancellationToken cancellationToken) =>
-        SemanticReportExecutor.RunAsync(Query(), Fields, plan, cancellationToken);
+    /// <summary>
+    /// El nombre de cada uuid de <paramref name="dimension"/> que se puede mostrar a una persona (el equipo, el rol, la empresa o
+    /// la persona), en la cultura del pedido; <c>null</c> si esa dimensión no nombra nada. Un id sin nombre queda vacío.
+    /// </summary>
+    protected virtual Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) => Task.FromResult<IReadOnlyDictionary<Guid, string>?>(null);
+
+    async Task<Result<ReportResult>> IReportDatasetQuery.RunAsync(ReportPlan plan, CancellationToken cancellationToken)
+    {
+        var result = await SemanticReportExecutor.RunAsync(Query(), Fields, plan, cancellationToken);
+        return result.IsFailure || !plan.Named ? result : await NameAsync(plan, result.Value, cancellationToken);
+    }
+
+    // Las columnas agrupadas van primero, en el orden de groupBy: cada uuid que nombra algo se cambia por su nombre.
+    private async Task<ReportResult> NameAsync(ReportPlan plan, ReportResult result, CancellationToken ct)
+    {
+        var rows = result.Rows.Select(row => row.ToArray()).ToArray();
+        for (var index = 0; index < plan.Query.GroupBy.Count; index++)
+        {
+            var ids = rows.Select(row => row[index]).OfType<Guid>().Distinct().ToArray();
+            if (ids.Length == 0 || await NamesAsync(plan.Query.GroupBy[index].Dimension, ids, ct) is not { } names) continue;
+            foreach (var row in rows)
+                if (row[index] is Guid id) row[index] = names.TryGetValue(id, out var name) ? name : null;
+        }
+        return result with { Rows = [.. rows.Select(row => (IReadOnlyList<object?>)row)] };
+    }
 }
 
 /// <summary>
 /// Una consulta ya validada contra su dataset, con la zona de la organización y el tope de filas; con <paramref name="WholeOnly"/>,
-/// pasar el tope no trae ninguna fila.
+/// pasar el tope no trae ninguna fila, y con <paramref name="Named"/> cada uuid agrupado vuelve con su nombre (<see cref="ReportRun"/>).
 /// </summary>
 internal sealed record ReportPlan(ReportDatasetDefinition Dataset, ReportQuery Query, string TimeZoneId, int MaxRows,
-    Func<DateOnly, (DateTime StartUtc, DateTime EndUtc)> DayRangeUtc, bool WholeOnly = false);
+    Func<DateOnly, (DateTime StartUtc, DateTime EndUtc)> DayRangeUtc, bool WholeOnly = false, bool Named = false);

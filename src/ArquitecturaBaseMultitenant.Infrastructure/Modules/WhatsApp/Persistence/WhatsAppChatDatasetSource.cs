@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
@@ -16,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 /// El dataset <c>whatsapp_chats@1</c> (ADR 0074, pilar 2) del módulo WhatsApp: los chats de las dos bandejas de la organización,
 /// uno por fila. Cruza las bandejas, así que pide los permisos de las dos. Se va con el módulo, con sus textos.
 /// </summary>
-internal sealed class WhatsAppChatDatasetSource(ApplicationDbContext context, ITenantContext tenantContext)
+internal sealed class WhatsAppChatDatasetSource(ApplicationDbContext context, ITenantContext tenantContext, IUserDisplayNameReader people)
     : ReportDatasetQuery<WhatsAppChatDatasetSource.Row>, IReportDatasetSource
 {
     internal static readonly ReportDatasetDefinition Chats = new()
@@ -67,6 +68,16 @@ internal sealed class WhatsAppChatDatasetSource(ApplicationDbContext context, IT
             LastMessageAtUtc = chat.LastMessageAtUtc,
         });
     }
+
+    protected override async Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) => dimension switch
+    {
+        "team" => await context.Set<WhatsAppTeam>().AsNoTracking()
+            .Where(team => team.TenantId == tenantContext.RequiredTenantId && ids.Contains(team.Id))
+            .ToDictionaryAsync(team => team.Id, team => team.Name, cancellationToken),
+        "assignee" => await people.FindAsync(ids, cancellationToken),
+        _ => null,
+    };
 
     /// <summary>Un chat, sin el contacto ni los mensajes.</summary>
     internal sealed class Row

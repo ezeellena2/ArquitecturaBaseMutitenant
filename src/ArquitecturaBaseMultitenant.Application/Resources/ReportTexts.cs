@@ -23,6 +23,10 @@ public static class ReportTexts
     /// <summary>El nombre de una columna en <paramref name="culture"/>; su clave si no tiene texto.</summary>
     public static string Column(ReportDatasetDefinition dataset, string key, CultureInfo culture) => Find(dataset, "Column." + key, culture) ?? key;
 
+    /// <summary>El texto de un valor de una columna enum (<c>.Value.&lt;columna&gt;.&lt;valor&gt;</c>); el valor tal cual si no tiene.</summary>
+    public static string Value(ReportDatasetDefinition dataset, string key, string value, CultureInfo culture) =>
+        Find(dataset, $"Value.{key}.{value}", culture) ?? value;
+
     private static string? Find(ReportDatasetDefinition dataset, string suffix, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(dataset);

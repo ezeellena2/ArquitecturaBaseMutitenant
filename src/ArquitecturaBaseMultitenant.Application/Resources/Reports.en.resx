@@ -11,6 +11,9 @@
   <data name="Report.members@1.Column.company" xml:space="preserve"><value>Company</value></data>
   <data name="Report.members@1.Column.person" xml:space="preserve"><value>Person</value></data>
   <data name="Report.members@1.Column.count" xml:space="preserve"><value>Count</value></data>
+  <data name="Report.members@1.Value.status.Invited" xml:space="preserve"><value>Invitation pending</value></data>
+  <data name="Report.members@1.Value.status.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Report.members@1.Value.status.Inactive" xml:space="preserve"><value>Deactivated</value></data>
   <data name="Report.audit_entries@1.Name" xml:space="preserve"><value>Audit log</value></data>
   <data name="Report.audit_entries@1.Column.action" xml:space="preserve"><value>Action</value></data>
   <data name="Report.audit_entries@1.Column.entity_type" xml:space="preserve"><value>Record type</value></data>
@@ -19,4 +22,12 @@
   <data name="Report.audit_entries@1.Column.occurred_at" xml:space="preserve"><value>Date</value></data>
   <data name="Report.audit_entries@1.Column.count" xml:space="preserve"><value>Count</value></data>
   <data name="Report.audit_entries@1.Column.actors" xml:space="preserve"><value>Distinct people</value></data>
+  <data name="Report.audit_entries@1.Value.action.Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Report.audit_entries@1.Value.action.Updated" xml:space="preserve"><value>Changed</value></data>
+  <data name="Report.audit_entries@1.Value.action.Deleted" xml:space="preserve"><value>Deleted</value></data>
+  <data name="Report.audit_entries@1.Value.action.Restored" xml:space="preserve"><value>Restored</value></data>
+  <data name="Report.audit_entries@1.Value.action.Custom" xml:space="preserve"><value>Other action</value></data>
+  <data name="Report.audit_entries@1.Value.actor_kind.User" xml:space="preserve"><value>Person</value></data>
+  <data name="Report.audit_entries@1.Value.actor_kind.PlatformOperator" xml:space="preserve"><value>Platform operator</value></data>
+  <data name="Report.audit_entries@1.Value.actor_kind.System" xml:space="preserve"><value>System</value></data>
 </root>

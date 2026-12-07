@@ -44,6 +44,13 @@ public sealed class ReportDatasetTests(ApiFactory factory)
         Assert.Equal(3, byPerson.TotalRows);
         Assert.All(byPerson.Rows, row => Assert.Equal("Active", row[0]));
         Assert.Equal(new[] { owner, first, second }.Order(), byPerson.SubjectUserIds.Order());
+
+        // Para una persona (la tarjeta y la planilla), cada uuid agrupado vuelve con su nombre; los sujetos siguen siendo ids.
+        var named = await RunAsync(factory, own, Query("members", [], ["person"]), named: true);
+        Assert.Contains(named.Rows, row => (string?)row[0] == "Ana Reporte");
+        Assert.Contains(named.Rows, row => (string?)row[0] == "Beto Reporte");
+        Assert.DoesNotContain(named.Rows, row => row[0] is Guid);
+        Assert.Equal(new[] { owner, first, second }.Order(), named.SubjectUserIds.Order());
     }
 
     [Fact]

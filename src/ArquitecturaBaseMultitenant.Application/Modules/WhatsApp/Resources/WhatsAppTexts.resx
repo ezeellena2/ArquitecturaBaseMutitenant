@@ -686,4 +686,6 @@
   <data name="Report.whatsapp_chats@1.Column.started_at" xml:space="preserve"><value>Inicio</value></data>
   <data name="Report.whatsapp_chats@1.Column.last_message_at" xml:space="preserve"><value>Último mensaje</value></data>
   <data name="Report.whatsapp_chats@1.Column.count" xml:space="preserve"><value>Cantidad</value></data>
+  <data name="Report.whatsapp_chats@1.Value.inbox.Customers" xml:space="preserve"><value>Clientes</value></data>
+  <data name="Report.whatsapp_chats@1.Value.inbox.Internal" xml:space="preserve"><value>Internos</value></data>
 </root>

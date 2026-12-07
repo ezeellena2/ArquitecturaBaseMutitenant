@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -16,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 /// invitaciones que ya no están pendientes), una fila por cada rol asignado, con la empresa de esa asignación (vacía si el rol
 /// es de toda la organización). «Cantidad» cuenta miembros distintos, así quien tiene dos roles no cuenta dos veces.
 /// </summary>
-internal sealed class MemberDatasetSource(ApplicationDbContext context, ITenantContext tenantContext)
+internal sealed class MemberDatasetSource(ApplicationDbContext context, ITenantContext tenantContext, IUserDisplayNameReader people)
     : ReportDatasetQuery<MemberDatasetSource.Row>, IReportDatasetSource
 {
     internal static readonly ReportDatasetDefinition Members = new()
@@ -71,6 +72,18 @@ internal sealed class MemberDatasetSource(ApplicationDbContext context, ITenantC
                    CompanyId = assignment == null ? null : assignment.CompanyId,
                };
     }
+
+    // El rol de sistema con su nombre en el idioma de quien mira («Dueño»); los propios, como los eligió la organización.
+    protected override async Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) => dimension switch
+    {
+        "role" => await context.Roles.AsNoTracking().Where(role => role.TenantId == tenantContext.RequiredTenantId && ids.Contains(role.Id))
+            .ToDictionaryAsync(role => role.Id, role => Application.Resources.RoleTexts.Name(role.Name), cancellationToken),
+        "company" => await context.Companies.AsNoTracking().Where(company => company.TenantId == tenantContext.RequiredTenantId && ids.Contains(company.Id))
+            .ToDictionaryAsync(company => company.Id, company => company.Name, cancellationToken),
+        "person" => await people.FindAsync(ids, cancellationToken),
+        _ => null,
+    };
 
     /// <summary>Un miembro con uno de sus roles.</summary>
     internal sealed class Row

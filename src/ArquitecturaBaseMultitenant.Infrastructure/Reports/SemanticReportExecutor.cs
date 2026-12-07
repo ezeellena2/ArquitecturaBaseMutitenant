@@ -20,9 +20,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Reports;
 internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, IEnumerable<IReportDatasetQuery> queries,
     ApplicationDbContext context, ITenantSettingsReader settings, ITimeZoneService zones) : IReportExecutor
 {
-    public async Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, bool wholeOnly, CancellationToken cancellationToken)
+    public async Task<Result<ReportResult>> RunAsync(ReportQuery query, ReportRun run, CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRows);
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(run.MaxRows);
         var checkedQuery = policy.Check(query);
         if (checkedQuery.IsFailure) return checkedQuery.Error;
         var dataset = checkedQuery.Value;
@@ -31,11 +32,11 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
         if (!await CompaniesAreOwnAsync(dataset, query, cancellationToken)) return CompanyErrors.NotFound;
 
         var timeZoneId = (await settings.FindCurrentAsync(cancellationToken))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
-        return await source.RunAsync(new ReportPlan(dataset, query, timeZoneId, maxRows, day =>
+        return await source.RunAsync(new ReportPlan(dataset, query, timeZoneId, run.MaxRows, day =>
         {
             var range = zones.GetDayRangeUtc(day, timeZoneId);
             return (range.StartUtc, range.EndUtc);
-        }, wholeOnly), cancellationToken);
+        }, run.WholeOnly, run.Named), cancellationToken);
     }
 
     // La empresa que nombra un filtro (igual o en la lista) tiene que ser de la organización: una ajena es NotFound, no cero filas.

@@ -27,15 +27,20 @@ internal sealed class AssistantReportSheetBuilder(IAssistantReportSpreadsheet sh
     {
         var timeZoneId = (await settings.FindCurrentAsync(ct))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
         var headers = report.Columns.Select(column => ReportTexts.Column(definition, column.Key, CultureInfo.CurrentUICulture)).ToArray();
+        // Un enum, con su texto en la cultura de quien descarga («Clientes», no «Customers»).
+        var rows = report.Rows.Select(row => row.Select((value, index) =>
+            report.Columns[index].Type == ReportColumnType.Enum && value is string raw
+                ? ReportTexts.Value(definition, report.Columns[index].Key, raw, CultureInfo.CurrentUICulture)
+                : value).ToArray()).ToArray();
         var today = DateOnly.FromDateTime(zones.ConvertToLocal(clock.GetUtcNow().UtcDateTime, timeZoneId));
         var name = definition.Key + "-" + VersionWireFormatter.FormatIsoDate(today);
         if (format == AssistantReportExportFormat.Csv)
         {
             var culture = await formatter.CreateForCurrentCultureAsync(timeZoneId, ct);
-            var text = report.Rows.Select(row => (IReadOnlyList<string>)[.. row.Select(value => Text(value, culture))]).ToArray();
+            var text = rows.Select(row => (IReadOnlyList<string>)[.. row.Select(value => Text(value, culture))]).ToArray();
             return new AssistantFileResponse(new MemoryStream(sheets.WriteCsv(headers, text)), CsvMediaType, name + ".csv");
         }
-        var cells = report.Rows.Select(row => (IReadOnlyList<AssistantReportCell>)[.. row.Select(value => Cell(value, timeZoneId))]).ToArray();
+        var cells = rows.Select(row => (IReadOnlyList<AssistantReportCell>)[.. row.Select(value => Cell(value, timeZoneId))]).ToArray();
         var content = await sheets.WriteXlsxAsync(SheetName(ReportTexts.Name(definition, CultureInfo.CurrentUICulture), definition.Key), headers, cells, ct);
         return new AssistantFileResponse(new MemoryStream(content), XlsxMediaType, name + ".xlsx");
     }

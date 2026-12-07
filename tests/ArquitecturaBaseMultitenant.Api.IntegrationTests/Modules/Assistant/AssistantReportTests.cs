@@ -1,3 +1,6 @@
+using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -73,7 +76,14 @@ public sealed class AssistantReportTests
         Assert.Equal(["status", "count"], card.Columns.Select(column => column.Key));
         Assert.Equal("Estado", card.Columns[0].Label);
         Assert.Equal(1, card.TotalRows);
+        // El enum va tal cual a la tarjeta (el front lo traduce); en la planilla, con su texto.
         Assert.Equal("Active", Assert.Single(card.Rows)[0].GetString());
+
+        // Un uuid agrupado se ve con el nombre de lo que identifica, nunca el id: el rol de sistema, en el idioma de quien mira.
+        var byRole = await SeedAsync(session, conversation.Id, "members", [], groupBy: "role");
+        var roles = (await session.Client.GetFromJsonAsync<AssistantReportResponse>(session.Path + $"/reports/{byRole:D}",
+            AssistantTurnTestSession.Json, Ct))!;
+        Assert.Equal(RoleTexts.NameIn(SystemRoles.TenantAdmin, CultureInfo.GetCultureInfo("es")), Assert.Single(roles.Rows)[0].GetString());
 
         // La descarga, en las dos planillas, con todas las filas.
         using (var csv = await ExportAsync(session, reportId, "csv"))
@@ -82,7 +92,7 @@ public sealed class AssistantReportTests
             Assert.Equal("text/csv", csv.Content.Headers.ContentType?.MediaType);
             var bytes = await csv.Content.ReadAsByteArrayAsync(Ct);
             Assert.Equal(Encoding.UTF8.GetPreamble(), bytes[..3]);
-            Assert.StartsWith("Estado;Cantidad\r\nActive;1\r\n", Encoding.UTF8.GetString(bytes[3..]), StringComparison.Ordinal);
+            Assert.StartsWith("Estado;Cantidad\r\nActivo;1\r\n", Encoding.UTF8.GetString(bytes[3..]), StringComparison.Ordinal);
         }
         using (var xlsx = await ExportAsync(session, reportId, "xlsx"))
         {
@@ -91,7 +101,7 @@ public sealed class AssistantReportTests
             using var workbook = new XLWorkbook(new MemoryStream(await xlsx.Content.ReadAsByteArrayAsync(Ct)));
             var sheet = workbook.Worksheet(1);
             Assert.Equal("Estado", sheet.Cell(1, 1).GetString());
-            Assert.Equal("Active", sheet.Cell(2, 1).GetString());
+            Assert.Equal("Activo", sheet.Cell(2, 1).GetString());
             Assert.Equal(1m, sheet.Cell(2, 2).GetValue<decimal>());
         }
 
@@ -145,14 +155,14 @@ public sealed class AssistantReportTests
 
     /// <summary>Un reporte guardado en un mensaje nuevo de la conversación, como lo deja un turno.</summary>
     private static async Task<Guid> SeedAsync(AssistantTurnTestSession session, Guid conversationId, string dataset, Guid[] subjects,
-        Guid? owner = null)
+        Guid? owner = null, string groupBy = "status")
     {
         using var scope = session.Host.Services.CreateScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(session.TenantId!.Value);
         var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var message = AssistantMessage.Create(conversationId, "Assistant", "Complete", "Reporte de prueba", nowUtc);
-        var query = JsonSerializer.Serialize(new ReportQuery(dataset, 1, [], [new ReportGrouping("status")], [new ReportMetricSelection("count")], []),
+        var query = JsonSerializer.Serialize(new ReportQuery(dataset, 1, [], [new ReportGrouping(groupBy)], [new ReportMetricSelection("count")], []),
             AssistantTurnJson.Options);
         var report = AssistantReport.Create(Guid.CreateVersion7(), conversationId, message.Id, owner ?? session.Account.UserId, dataset, 1, query,
             subjects, nowUtc);
@@ -193,14 +203,14 @@ public sealed class AssistantReportTests
 
     private sealed class ManyRowsExecutor(IReportExecutor real) : IReportExecutor
     {
-        public Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, bool wholeOnly, CancellationToken cancellationToken) =>
+        public Task<Result<ReportResult>> RunAsync(ReportQuery query, ReportRun run, CancellationToken cancellationToken) =>
             query.Dataset switch
             {
                 ManyDataset => Task.FromResult(Result.Success(new ReportResult(Columns,
-                    [.. Enumerable.Range(0, maxRows).Select(index => (IReadOnlyList<object?>)[$"S{index}", 1L])], maxRows + 1, true, []))),
+                    [.. Enumerable.Range(0, run.MaxRows).Select(index => (IReadOnlyList<object?>)[$"S{index}", 1L])], run.MaxRows + 1, true, []))),
                 // Una cuenta que no existe cuenta como baja.
                 LateSubjectDataset => Task.FromResult(Result.Success(new ReportResult(Columns, [["Active", 1L]], 1, false, [Guid.NewGuid()]))),
-                _ => real.RunAsync(query, maxRows, wholeOnly, cancellationToken),
+                _ => real.RunAsync(query, run, cancellationToken),
             };
 
         private static readonly ReportColumn[] Columns =

@@ -131,7 +131,7 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         var context = services.GetRequiredService<ApplicationDbContext>();
         var executor = ActivatorUtilities.CreateInstance<SemanticReportExecutor>(services, new ReportQueryPolicy([new CompanySource()]),
             new IReportDatasetQuery[] { new CompanyQuery(context) }, new ZoneSettings(tenantId));
-        return await executor.RunAsync(query, maxRows, wholeOnly, Ct);
+        return await executor.RunAsync(query, new ReportRun(maxRows, wholeOnly), Ct);
     }
 
     private async Task<(Guid Own, Guid Other)> TwoOrganizationsAsync(string name)
