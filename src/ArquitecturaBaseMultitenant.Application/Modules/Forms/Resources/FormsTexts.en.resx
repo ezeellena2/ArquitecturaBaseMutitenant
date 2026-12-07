@@ -63,6 +63,7 @@
   <data name="Forms.Definition.NotPublished" xml:space="preserve"><value>This form has no published version.</value></data>
   <data name="Forms.Definition.HasRecords" xml:space="preserve"><value>It has responses and can&#x27;t be deleted.</value></data>
   <data name="Forms.Definition.HasOpenSends" xml:space="preserve"><value>It has open sends and can&#x27;t be deleted.</value></data>
+  <data name="Forms.Definition.Ambiguous" xml:space="preserve"><value>That name matches more than one form: say which one.</value></data>
   <data name="Forms.Draft.QuestionInvalid" xml:space="preserve"><value>Check this question.</value></data>
   <data name="Forms.Draft.TooManyQuestions" xml:space="preserve"><value>Up to 40 questions.</value></data>
   <data name="Forms.Draft.TooManyOptions" xml:space="preserve"><value>Up to 50 options; 20 for several.</value></data>
@@ -164,6 +165,10 @@
   <data name="Action.formpersondata.edit@1.Field.isActive" xml:space="preserve"><value>Active item</value></data>
   <data name="Action.formpersondata.values.edit@1.Name" xml:space="preserve"><value>Load a person&#x27;s data</value></data>
   <data name="Action.formpersondata.values.edit@1.Description" xml:space="preserve"><value>Loads or changes the person data of someone in the organization. Each field is an active data item, by its key: a text one takes the text, and a catalog one, the text of an active option. An empty text clears it, and anything not named stays as it is.</value></data>
+  <data name="Action.forms.deactivate@1.Name" xml:space="preserve"><value>Deactivate a form</value></data>
+  <data name="Action.forms.deactivate@1.Description" xml:space="preserve"><value>Deactivates a published form: it stops being offered and sent on WhatsApp, and its responses are kept. A draft or an already deactivated form isn&#x27;t deactivated. Reactivating it is publishing it again, from the form.</value></data>
+  <data name="Action.forms.remove@1.Name" xml:space="preserve"><value>Delete a form</value></data>
+  <data name="Action.forms.remove@1.Description" xml:space="preserve"><value>Deletes a form without responses, whether draft, published or deactivated: it leaves the list, can&#x27;t be used again and its prefix stays reserved. A form with responses or open sends isn&#x27;t deleted. If it was ever published, its Flows are deprecated on WhatsApp.</value></data>
   <data name="Report.form_catalogs@1.Name" xml:space="preserve"><value>Catalogs</value></data>
   <data name="Report.form_catalogs@1.Column.status" xml:space="preserve"><value>Status</value></data>
   <data name="Report.form_catalogs@1.Column.source" xml:space="preserve"><value>Source</value></data>

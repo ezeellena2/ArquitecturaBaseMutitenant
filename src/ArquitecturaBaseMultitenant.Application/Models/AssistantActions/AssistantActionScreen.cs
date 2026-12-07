@@ -20,4 +20,6 @@ public enum AssistantActionScreen
     PersonDataEditor,
     /// <summary>La pestaña «Datos» de la ficha de una persona de la organización (Formularios, E16).</summary>
     MemberData,
+    /// <summary>Los formularios: la lista y el formulario, con sus diálogos de dar de baja y de borrar (Formularios, E17).</summary>
+    Forms,
 }

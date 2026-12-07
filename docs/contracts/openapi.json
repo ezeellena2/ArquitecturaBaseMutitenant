@@ -120332,7 +120332,8 @@
           "personal.account",
           "personal.organizations",
           "business.forms.catalogs",
-          "business.forms.persondata"
+          "business.forms.persondata",
+          "business.forms"
         ],
         "type": "string"
       },

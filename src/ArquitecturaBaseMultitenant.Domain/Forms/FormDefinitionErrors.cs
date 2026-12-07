@@ -27,6 +27,10 @@ public static class FormDefinitionErrors
     public const string HasRecordsCode = "Forms.Definition.HasRecords";
     public static readonly Error HasRecords = Error.Conflict(HasRecordsCode, "It has responses and can't be deleted.");
 
+    public const string AmbiguousCode = "Forms.Definition.Ambiguous";
+    /// <summary>Más de un formulario se parece al nombre que escribió el asistente: vuelve al modelo, nunca como respuesta HTTP.</summary>
+    public static readonly Error Ambiguous = Error.Validation(AmbiguousCode, "More than one form matches.");
+
     public const string HasOpenSendsCode = "Forms.Definition.HasOpenSends";
     public static readonly Error HasOpenSends = Error.Conflict(HasOpenSendsCode, "It has open sends and can't be deleted.");
 

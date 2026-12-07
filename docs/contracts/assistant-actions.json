@@ -121,6 +121,44 @@
       "fields": []
     },
     {
+      "id": "forms.deactivate",
+      "version": 1,
+      "kind": "other",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.publish"
+      },
+      "module": "forms",
+      "saveRoute": "POST api/organization/forms/{id}/deactivation",
+      "confirmation": "dialog",
+      "screen": "forms",
+      "effect": "changesWhatsApp",
+      "target": {
+        "readRoute": "GET api/organization/forms/{id}"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
+      "id": "forms.remove",
+      "version": 1,
+      "kind": "remove",
+      "requirement": {
+        "kind": "organization",
+        "permission": "forms.manage"
+      },
+      "module": "forms",
+      "saveRoute": "DELETE api/organization/forms/{id}",
+      "confirmation": "removeConfirmation",
+      "screen": "forms",
+      "effect": "changesWhatsApp",
+      "target": {
+        "readRoute": "GET api/organization/forms/{id}"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
       "id": "roles.create",
       "version": 1,
       "kind": "create",

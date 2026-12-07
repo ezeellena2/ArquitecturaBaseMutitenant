@@ -67,6 +67,8 @@ public enum AssistantActionEffect
     None,
     /// <summary>Guardar le manda un mensaje a alguien, como una invitación o un aviso por correo.</summary>
     SendsMessage,
+    /// <summary>Guardar cambia lo publicado en WhatsApp, como dejar de ofrecer un formulario y deprecar sus Flows en Meta.</summary>
+    ChangesWhatsApp,
 }
 
 /// <summary>La lectura de la pantalla que encuentra el registro de una acción que edita o elimina.</summary>

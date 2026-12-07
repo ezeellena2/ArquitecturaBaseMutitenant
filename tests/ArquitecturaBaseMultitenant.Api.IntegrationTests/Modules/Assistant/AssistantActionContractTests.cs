@@ -40,7 +40,7 @@ public sealed class AssistantActionContractTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static readonly IAssistantActionScenarioSource[] Scenarios = [new OrganizationUserActionScenarios(), new RoleActionScenarios(), new FormCatalogActionScenarios(),
-        new FormPersonDataActionScenarios()];
+        new FormPersonDataActionScenarios(), new FormDefinitionActionScenarios()];
 
     public static TheoryData<string> Actions() => [.. Scenarios.SelectMany(source => source.Actions)];
 

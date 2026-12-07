@@ -63,6 +63,7 @@
   <data name="Forms.Definition.NotPublished" xml:space="preserve"><value>Este formulario no tiene una versión publicada.</value></data>
   <data name="Forms.Definition.HasRecords" xml:space="preserve"><value>Tiene respuestas y no se puede borrar.</value></data>
   <data name="Forms.Definition.HasOpenSends" xml:space="preserve"><value>Tiene envíos abiertos y no se puede borrar.</value></data>
+  <data name="Forms.Definition.Ambiguous" xml:space="preserve"><value>Ese nombre coincide con más de un formulario: decí cuál.</value></data>
   <data name="Forms.Draft.QuestionInvalid" xml:space="preserve"><value>Revisá esta pregunta.</value></data>
   <data name="Forms.Draft.TooManyQuestions" xml:space="preserve"><value>Hasta 40 preguntas.</value></data>
   <data name="Forms.Draft.TooManyOptions" xml:space="preserve"><value>Hasta 50 opciones; 20 si se eligen varias.</value></data>
@@ -164,6 +165,10 @@
   <data name="Action.formpersondata.edit@1.Field.isActive" xml:space="preserve"><value>Dato activo</value></data>
   <data name="Action.formpersondata.values.edit@1.Name" xml:space="preserve"><value>Cargar los datos de una persona</value></data>
   <data name="Action.formpersondata.values.edit@1.Description" xml:space="preserve"><value>Carga o cambia los datos de las personas de alguien de la organización. Cada campo es un dato activo, por su clave: uno de texto lleva el texto, y uno de un catálogo, el texto de una opción activa. Un texto vacío lo limpia, y lo que no se nombra queda como está.</value></data>
+  <data name="Action.forms.deactivate@1.Name" xml:space="preserve"><value>Dar de baja un formulario</value></data>
+  <data name="Action.forms.deactivate@1.Description" xml:space="preserve"><value>Da de baja un formulario publicado: deja de ofrecerse y de mandarse por WhatsApp, y sus respuestas se conservan. Uno en borrador o ya dado de baja no se da de baja. Reactivarlo es publicarlo de nuevo, desde el formulario.</value></data>
+  <data name="Action.forms.remove@1.Name" xml:space="preserve"><value>Borrar un formulario</value></data>
+  <data name="Action.forms.remove@1.Description" xml:space="preserve"><value>Borra un formulario sin respuestas, en borrador, publicado o dado de baja: deja de aparecer en la lista, no se puede volver a usar y su prefijo queda reservado. Uno con respuestas o con envíos abiertos no se borra. Si llegó a publicarse, sus Flows se deprecan en WhatsApp.</value></data>
   <data name="Report.form_catalogs@1.Name" xml:space="preserve"><value>Catálogos</value></data>
   <data name="Report.form_catalogs@1.Column.status" xml:space="preserve"><value>Estado</value></data>
   <data name="Report.form_catalogs@1.Column.source" xml:space="preserve"><value>Origen</value></data>

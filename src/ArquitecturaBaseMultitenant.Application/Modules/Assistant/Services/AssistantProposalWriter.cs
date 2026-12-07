@@ -77,6 +77,10 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
                 if (view.Response.UnavailableReason != AssistantProposalUnavailableReason.Target) return AssistantErrors.ProposalNotApplied;
                 proposal.MarkApplied(null, Now);
                 return Result.Success();
+            // Dar de baja (otra, sin cuerpo con versión): la fuente deja de resolver el destino cuando ya no se le aplica.
+            case AssistantActionKind.Other when view.Response.UnavailableReason == AssistantProposalUnavailableReason.Target:
+                proposal.MarkApplied(null, Now);
+                return Result.Success();
             case AssistantActionKind.Edit or AssistantActionKind.Other:
                 if (request.Version is not { } version || view.Review?.Target?.Version != version || version == proposal.BaseVersion)
                     return AssistantErrors.ProposalNotApplied;

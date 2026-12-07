@@ -44,7 +44,8 @@ internal sealed class AssistantProposalService(IAssistantProposalRepository prop
             if (view.IsFailure) return view.Error;
             var shown = view.Value.Response;
             // Al quitar o dar de baja, que el destino ya no se resuelva es la prueba de que se guardó.
-            var removed = view.Value.Action?.Kind == ArquitecturaBaseMultitenant.Application.Models.AssistantActions.AssistantActionKind.Remove
+            var removed = view.Value.Action?.Kind is ArquitecturaBaseMultitenant.Application.Models.AssistantActions.AssistantActionKind.Remove
+                    or ArquitecturaBaseMultitenant.Application.Models.AssistantActions.AssistantActionKind.Other
                 && shown.UnavailableReason == AssistantProposalUnavailableReason.Target;
             if (shown.State is not (AssistantProposalState.New or AssistantProposalState.Applied) && !removed) return Unavailable(shown);
             var applied = await unitOfWork.ExecuteInTransactionAsync(c => writer.ApplyAsync(proposalId, request, view.Value, c), CommitPolicy.OnSuccess, ct);

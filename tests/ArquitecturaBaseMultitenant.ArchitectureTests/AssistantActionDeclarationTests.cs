@@ -483,6 +483,8 @@ public sealed partial class AssistantActionDeclarationTests
 
     static partial void ContributeWhatsAppNotDeclarable(List<NotDeclarableRoute> routes);
 
+    static partial void ContributeFormsNotDeclarable(List<NotDeclarableRoute> routes);
+
     // Lo que no se declara como acción (0068 §4), además de lo anónimo, lo que pide una prueba reciente del segundo factor y
     // lo que recibe una clave en el cuerpo. Cada módulo suma sus rutas.
     private static List<NotDeclarableRoute> NotDeclarableRoutes()
@@ -501,6 +503,7 @@ public sealed partial class AssistantActionDeclarationTests
         ];
         ContributeAssistantNotDeclarable(routes);
         ContributeWhatsAppNotDeclarable(routes);
+        ContributeFormsNotDeclarable(routes);
         return routes;
     }
 
