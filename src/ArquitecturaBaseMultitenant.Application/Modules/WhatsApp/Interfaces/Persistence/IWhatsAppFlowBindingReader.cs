@@ -13,7 +13,17 @@ public interface IWhatsAppFlowBindingReader
 
     Task<IReadOnlySet<Guid>> ListPublishedVersionIdsAsync(IReadOnlyCollection<Guid> versionIds, string wabaId, CancellationToken ct);
 
+    /// <summary>
+    /// El vínculo publicado y sin marcar para deprecar de la versión en esa WABA, con bloqueo compartido, para mandar una sesión: así la
+    /// reserva de la deprecación, que lo bloquea para comprobar que no queden sesiones, ve la que se está creando (E17, B9).
+    /// </summary>
     Task<WhatsAppFlowBindingRow?> FindPublishedAsync(Guid versionId, string wabaId, CancellationToken ct);
+
+    /// <summary>
+    /// Hasta <paramref name="limit"/> vínculos publicados, sin marcar para deprecar y con la mirada vencida (o nunca mirados), para
+    /// preguntarle a Forms si su versión ya no se usa (E17, B9).
+    /// </summary>
+    Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit, CancellationToken ct);
 
     Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct);
 }

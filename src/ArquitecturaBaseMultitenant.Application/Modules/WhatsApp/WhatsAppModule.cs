@@ -41,6 +41,7 @@ public static class WhatsAppModule
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredRecordOriginSource,
             WhatsAppStructuredRecordOriginSource>();
         services.AddScoped<IWhatsAppFlowPublicationService, WhatsAppFlowPublicationService>();
+        services.AddScoped<IWhatsAppFlowDeprecationService, WhatsAppFlowDeprecationService>();
         services.AddScoped<IInvitationChannel, WhatsAppInvitationChannel>();
         services.AddScoped<IAccountNoticeChannel, WhatsAppAccountNoticeChannel>();
         services.AddScoped<IOutboxDeliveryObserver, WhatsAppDeliveryObserver>();

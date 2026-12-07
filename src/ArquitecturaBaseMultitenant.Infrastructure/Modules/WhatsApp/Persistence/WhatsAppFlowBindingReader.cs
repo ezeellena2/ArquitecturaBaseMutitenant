@@ -66,12 +66,36 @@ internal sealed class WhatsAppFlowBindingReader(
         }
 
         var tenantId = tenantContext.RequiredTenantId;
-        return Project(context.Set<WhatsAppFlowBinding>().AsNoTracking()
-            .Where(row => row.TenantId == tenantId
-                && row.VersionId == versionId
-                && row.WabaId == wabaId
-                && row.State == WhatsAppFlowBindingState.Published))
+        // FOR SHARE: la reserva de la deprecación toma el binding FOR UPDATE para comprobar que no queden sesiones; así espera a la que
+        // se está mandando, y si ya lo marcó, esta lectura lo ve marcado y no manda.
+        return Project(context.Set<WhatsAppFlowBinding>().FromSqlInterpolated($"""
+                SELECT * FROM tenant."WhatsAppFlowBindings"
+                WHERE "TenantId" = {tenantId} AND "VersionId" = {versionId} AND "WabaId" = {wabaId}
+                  AND "State" = 'Published' AND "DeprecationState" IS NULL
+                FOR SHARE
+                """).AsNoTracking())
             .SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit,
+        CancellationToken ct)
+    {
+        if (limit <= 0) return [];
+        var tenantId = tenantContext.RequiredTenantId;
+        // Repite las condiciones del índice parcial IX_WhatsAppFlowBindings_DeprecationDue (publicado y sin deprecar) para que lo use.
+        return await context.Set<WhatsAppFlowBinding>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId
+                && row.State == WhatsAppFlowBindingState.Published
+                && row.DeprecatedAtUtc == null
+                && row.DeprecationState == null
+                && row.MetaFlowId != null
+                && (row.DeprecationNextCheckAtUtc == null || row.DeprecationNextCheckAtUtc <= nowUtc))
+            .OrderBy(row => row.DeprecationNextCheckAtUtc != null)
+            .ThenBy(row => row.DeprecationNextCheckAtUtc)
+            .ThenBy(row => row.Id)
+            .Take(limit)
+            .Select(row => new WhatsAppFlowRetirementCheckRow(row.Id, row.VersionId))
+            .ToListAsync(ct);
     }
 
     public Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct)
