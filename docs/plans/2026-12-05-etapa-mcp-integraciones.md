@@ -141,9 +141,9 @@ Tres familias de herramientas y una fija:
 
 Lista cerrada. Lo que difiera se anota en «Cambios al contrato» antes de programar.
 
-1. **KAN-335 mergeado,** con el catálogo neutral en `Application/Interfaces/Integrations/Capabilities/`. Los nombres los acordaron las dos sesiones el 2026-12-05 y los aprueba el usuario en el plan de KAN-335 (`2026-12-05-etapa-catalogo-y-reportes.md`):
+1. **KAN-335 mergeado,** con el catálogo neutral en `Application/Interfaces/Integrations/Capabilities/`. Los nombres los acordaron las dos sesiones el 2026-12-05 y los aprueba el usuario en KAN-335 ([su spec](formularios/catalogo-y-reportes.md), con el código listo el 2026-12-06):
    - `IReadCapabilitySource` (sufijo `ReadSource`), con `ReadCapability` y `CapabilityParameter`;
-   - `IReportDatasetSource` (sufijo `DatasetSource`), con `IReportExecutor.RunAsync(ReportQuery, maxRows, ct)` y los datasets `members@1`, `audit_entries@1`, `whatsapp_chats@1` y `form_catalogs@1`;
+   - `IReportDatasetSource` (sufijo `DatasetSource`), con `IReportExecutor.RunAsync(ReportQuery, ReportRun, ct)` y los datasets `members@1`, `audit_entries@1`, `whatsapp_chats@1` y `form_catalogs@1`;
    - `ICapabilityReadOnlyScope`, que reemplaza a `IAssistantReadOnlyScope`, con `statement_timeout` de 5 s;
    - `ICapabilityCaller` con `AssistantCapabilityCaller`;
    - el `CapabilityInvoker`, en `Application/Services/Capabilities/`.

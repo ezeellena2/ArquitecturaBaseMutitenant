@@ -47,6 +47,7 @@
 | P8 | **Módulos habilitados por organización** | qué funcionalidades tiene prendidas cada organización (o el acceso B2C) (por plan, prueba o permiso de la plataforma); el menú y las rutas se apagan solos | `Microsoft.FeatureManagement` con un filtro por tenant | modulos-habilitados · accesos-y-permisos |
 | P9 | **Accesibilidad verificada** | contraste AA y roles; un test automático por pantalla | `vitest-axe` (axe-core) | accesibilidad |
 | P10 | **Diseño adaptable (teléfono)** | toda pantalla funciona a 390, 768 y 1440 px (cortes de Tailwind `md` = 768 y `lg` = 1024, sin cortes propios); en el teléfono la tabla muestra solo las columnas `mobile` (`primary` y `status`, más el ⋮), nunca tarjetas ni dos datos apilados en una celda, y el resto se ve al entrar a la fila; filtros debajo del buscador; diálogos como hojas desde abajo; menú lateral que se abre con ☰ por encima del contenido; al editar, "Cancelar" y "Guardar cambios" en una barra fija abajo | Tailwind (ya está) | responsive |
+| P12 | **Exportar a Excel y CSV** | CSV con `;` y BOM (lo que abre bien Excel en es-AR), XLSX con los formatos de la cultura y `DisplayFormatter`, nombre `<recurso>-<fecha>.xlsx` y límite de filas (10.000 en la descarga de reportes, KAN-335). El PDF y la generación en segundo plano, cuando el producto los necesite | ClosedXML (MIT), detrás de `TabularSpreadsheet` | capas-y-flujo (`TabularSpreadsheet`) · [reportes](../features/reportes.md) |
 
 ## 2. Adoptados de los propuestos: etapa y decisión
 
@@ -64,6 +65,7 @@ P1 a P10 se adoptaron el 2026-09-27. Su fila está en el §1; acá, la etapa en 
 | P8 | **Sí, en E5.** Es la base para vender módulos B2B y B2C por separado | 0028 |
 | P9 | **Sí, en E0** (una línea por test de pantalla) | 0029 |
 | P10 | **Sí, en E1** (front, punto 8: `DataTable` con columnas `mobile`, `FilterBar`, `Dialog` como hoja y `columns-mobile.test.ts`) y en E7 (el B2C se dibuja primero a 390 px). Los tableros del teléfono (M-*, a 390 px) ya están en el lienzo | 0029 |
+| P12 | **Sí, en KAN-335** (2026-12-06): CSV y XLSX en la descarga de reportes; el PDF y el segundo plano quedan para cuando el producto los necesite | 0074 |
 
 ## 3. Propuestos: se suman **cuando el producto los necesite** (quedan escritos para que nadie invente otro)
 
@@ -72,7 +74,6 @@ Un P# sale de esta tabla cuando se adopta: pasa al §1 con el mismo número.
 | # | Estándar | Qué fijaría | Librería |
 |---|---|---|---|
 | P11 | **Archivos y adjuntos** | subida con límite de tamaño, tipo verificado por contenido (no por extensión), claves opacas en un solo contenedor privado, sin prefijo por organización (E10); la Api entrega el archivo con el permiso del recurso, nunca una URL firmada ni pública (la 0012 de ArquitecturaBase); miniaturas | Azure Blob (P4 de la E10) · `react-dropzone` |
-| P12 | **Exportar a Excel, CSV y PDF** | CSV con `;` y BOM (lo que abre bien Excel en es-AR), XLSX con los formatos de la cultura, PDF con el mismo `DisplayFormatter`, nombre `<recurso>-<fecha>.xlsx`, límite de filas y generación en segundo plano si es grande. Ya lo sigue la descarga de [reportes](../features/reportes.md) (KAN-335): `TabularSpreadsheet`, CSV y XLSX, `<dataset>-<fecha>.xlsx` y 10.000 filas, sin PDF ni segundo plano | ClosedXML (MIT) · QuestPDF (licencia comunitaria gratis hasta USD 1 M de facturación anual: verificar) |
 | P13 | **Direcciones** | país ISO 3166-1, provincia ISO 3166-2, localidad y código postal; en Argentina, normalizadas contra el servicio Georef | Georef (datos.gob.ar, gratis) · `Intl.DisplayNames` |
 | P14 | **Rangos de fechas y filtros predefinidos** | "Hoy", "Últimos 7 días", "Este mes", calculados en la zona efectiva con `GetDayRangeUtc`, y un `DateRangeField` | propio |
 | P15 | **Días hábiles y feriados** | vencimientos y plazos "en días hábiles" de Argentina | Nager.Date (verificar licencia) o una tabla propia de feriados |

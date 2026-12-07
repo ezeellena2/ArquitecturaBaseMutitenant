@@ -1,12 +1,6 @@
-# Etapa catálogo de capacidades y reportes (KAN-335)
+# Etapa catálogo de capacidades y reportes (spec, KAN-335)
 
-**Estado:** pendiente · planificada el 2026-12-05 · ticket [KAN-335](https://ezequielellena0003.atlassian.net/browse/KAN-335) (épico KAN-4) · [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), pilar 2, enmendada el 2026-12-05 (catálogo único por área) · base de la [etapa MCP](2026-12-05-etapa-mcp-integraciones.md) (KAN-341).
-
-| Parte | Tareas | Estado |
-|---|---|---|
-| Contrato | K0, K1 | Hecha |
-| Back | B1–B6 | Hecha |
-| Front | F0–F2 | Hecha |
+**Estado:** cerrado · se cerró el 2026-12-06 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-catalogo-y-reportes). Ticket [KAN-335](https://ezequielellena0003.atlassian.net/browse/KAN-335) (épico KAN-4), [ADR 0074](../../decisions/0074-ia-integral-reportes-y-mcp.md), pilar 2, con su enmienda del 2026-12-05 (catálogo único por área); es la base de la [etapa MCP](../2026-12-05-etapa-mcp-integraciones.md) (KAN-341). Lo que vale hoy está en [Reportes](../../features/reportes.md) y en el [Asistente](../../features/asistente.md#lecturas-y-reportes-kan-335); su plan se retiró al cerrar y queda en la historia de git.
 
 ## Qué cambia y por qué
 
@@ -32,10 +26,10 @@ Cada canal es un **adaptador genérico**, escrito una vez para todas las áreas:
 
 D2–D5 las decidió el usuario el 2026-12-05, todas con la opción recomendada.
 
-## Decisiones técnicas (las tomó quien planificó)
+## Decisiones técnicas
 
 1. **Carpeta del núcleo:** `Application/Interfaces/Integrations/Capabilities/`. Los modelos van en `Application/Models/Capabilities/`. `IAssistantActionSource` no se mueve.
-2. **Dos sufijos nuevos** en la tabla cerrada de [capas-y-flujo](../rules/capas-y-flujo.md): `ReadSource` (declara las lecturas de un área y las ejecuta con su `I<X>Service`) y `DatasetSource` (declara los datasets de reporte de un área y su consulta base).
+2. **Dos sufijos nuevos** en la tabla cerrada de [capas-y-flujo](../../rules/capas-y-flujo.md): `ReadSource` (declara las lecturas de un área y las ejecuta con su `I<X>Service`) y `DatasetSource` (declara los datasets de reporte de un área y su consulta base).
 3. **Las 19 lecturas se mudan todas en esta etapa**, no de a poco: dos mecanismos para lo mismo son la duplicación que esta etapa saca. Cada clave queda igual (`org_users`, `my_account`…), porque se guarda en los turnos y el front la traduce (ADR 0060). Las `*Tool` y `AssistantTool` se borran al final de B2.
 4. **El alcance de solo lectura** (`IAssistantReadOnlyScope`, hoy en `Modules/Assistant`) sube al núcleo como `ICapabilityReadOnlyScope`, con el mismo contrato, y suma `SET LOCAL statement_timeout = '5s'` dentro de su transacción `READ ONLY`. El MCP lo usa igual.
 5. **El dataset no ve EF desde `Application`:** la definición (dimensiones, métricas, permiso, módulo) es un dato de `Application`; la consulta base (`IQueryable<TRow>` con `AsNoTracking()`, sobre el filtro EF y `FORCE RLS` de siempre) vive en `Infrastructure`, junto a los readers del área. Un único `SemanticReportExecutor` arma filtro, agrupación, métricas, orden y tope sobre esa consulta base, con árboles de expresión y nunca con SQL en texto (ADR 0053).
@@ -44,18 +38,6 @@ D2–D5 las decidió el usuario el 2026-12-05, todas con la opción recomendada.
 8. **El reporte del mensaje se guarda** en `tenant."AssistantReports"`, privada, con RLS forzado, `ITenantOwned` y borrado en cascada con su mensaje, como `AssistantProposals`. Guarda el dataset con su versión, la consulta estructurada (`ReportQuery` en JSON) y los `SubjectUserIds`; **nunca filas ni nombres**. La tarjeta y la descarga vuelven a ejecutarla con los permisos de ese momento.
 9. **Planilla:** la descarga reusa `TabularSpreadsheet` (`Infrastructure/Spreadsheets/`) y el formato de P12: CSV con `;` y BOM, XLSX con la cultura de la cuenta y `DisplayFormatter`, y nombre `<dataset>-<fecha>.xlsx`. No hay una planilla nueva.
 10. **Cuota:** la descarga usa el perfil existente `AssistantConversation`, sin sumar perfiles a los doce.
-
-## Forma de trabajo
-
-Modo rápido, con las cinco fases del conductor ([conducir una etapa](../guides/conducir-una-etapa.md)):
-
-1. **Programar:** primero el contrato (K0, K1); después el back (B1–B6) y el front (F1–F2) a la vez. F0 (el tablero) corre antes de F1. Cada tarea termina con su test dirigido y el build: `dotnet build` sin advertencias; en el front, `tsc -b` y el lint de lo tocado.
-2. **Revisión** en paralelo, con los tests enteros y los detectores.
-3. **Arreglos.**
-4. **Última revisión** del diff.
-5. **Cierre:** código listo.
-
-Después, la verificación de la etapa, mientras se programa la del MCP.
 
 ## Contrato
 
@@ -84,12 +66,13 @@ public interface IReportDatasetSource         // sufijo DatasetSource, una por �
 
 public interface IReportExecutor              // SemanticReportExecutor, en Infrastructure
 {
-    Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, CancellationToken ct);
+    Task<Result<ReportResult>> RunAsync(ReportQuery query, ReportRun run, CancellationToken ct);
 }
 
 public interface ICapabilityReadOnlyScope     // el IAssistantReadOnlyScope de hoy, en el núcleo
 {
     Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work, CancellationToken ct) where TService : notnull;
+    bool IsStatementTimeout(Exception exception);
 }
 ```
 
@@ -141,94 +124,29 @@ public interface ICapabilityReadOnlyScope     // el IAssistantReadOnlyScope de h
 | `whatsapp_chats@1` | WhatsApp, módulo `whatsapp` | `whatsapp.customers` y `whatsapp.internal` | bandeja, equipo, responsable (sujeto), esperando respuesta, inicio (fecha), último mensaje (fecha) | `count` |
 | `form_catalogs@1` | Formularios, módulo `forms` | `formcatalogs.read` | estado, origen, creado (fecha) | `count`, `sum` de opciones |
 
-El chat del contrato confirma los nombres exactos de los permisos contra `Permissions.cs` y anota lo que difiera.
-
-## K0 · Lo que dejan las anteriores (el chat del contrato lo confirma al arrancar)
-
-Lista cerrada. Lo que difiera se anota en «Cambios al contrato».
-
-1. KAN-101 mergeado (`cc72e6d1`): `AssistantTool.ExecuteAsync` con `NamedId`, `AssistantToolRejectionData` y la rama de `AssistantTurnToolBuilder`.
-2. `IAssistantReadOnlyScope` y `AssistantReadOnlyScope`, `AssistantAccessPolicy`, `AssistantToolCatalog` y `AssistantToolResolver`.
-3. `AssistantProposals` (tabla, configuración, RLS y cascada) como modelo de `AssistantReports`.
-4. `TabularSpreadsheet`, `DisplayFormatter` y el `ToFileResult` de la exportación de la E15.
-5. Las 19 `*Tool` con su clave, su permiso y su servicio.
-6. `ToolStatus.tsx` (`publishedLabels`) y `AssistantActionCard.tsx` en el front.
-
-## K1 · Contrato
-
-Escribe las interfaces y los modelos de arriba, sin implementación; los textos en `Reports.resx` y `.en.resx`; las rutas con su OpenAPI regenerado (`docs/contracts/openapi.json`), y los tipos del front. Copia de `IAssistantActionSource.cs` y de `AssistantActionDefinition.cs`. Test: el build y `ResourceParityTests`.
-
-## Back
-
-| Tarea | Qué | Copia de | Tests |
-|---|---|---|---|
-| **B1 · Núcleo de capacidades (R: permisos, aislamiento)** | `ICapabilityCaller` y `AssistantCapabilityCaller` (envuelve `AssistantAccessPolicy.CanExecuteAsync`); `CapabilityInvoker`; mudar `CapabilityParameter`, `CapabilityArguments` y el armado del esquema JSON; `ICapabilityReadOnlyScope` con `statement_timeout`; `AssistantToolCatalog` arma sus herramientas desde las `IReadCapabilitySource` registradas | `AssistantTool.cs`, `AssistantReadOnlyScope.cs` | `AssistantTurnProviderRoundtripTests` y `AssistantAuthorizationTests` sin cambios y en verde; nuevo: una consulta de más de 5 s corta con `Reports.Query.Timeout`; una escritura en el alcance falla |
-| **B2 · Las 19 lecturas al catálogo** | Un `ReadSource` por área: `OrganizationUserReadSource` (usuarios, buscar persona, invitaciones, pendientes), `RoleReadSource` (roles, miembros de un rol), `CompanyReadSource` (empresas, miembros de empresa), `OrganizationAuditReadSource`, `ProfileReadSource` (mi cuenta, mis organizaciones, mis interacciones), los cinco de Plataforma y `HelpArticleReadSource`. Mismas claves, permisos y servicios. Al final se borran las `*Tool` y `AssistantTool` | `CompanyMembersTool.cs` → `RoleActionSource.cs` (cómo se registra una fuente) | los tests de cada herramienta siguen en verde sin cambiar su clave; nuevo `ReadCapabilityCatalogTests`: claves únicas, cada parámetro con su tipo y ningún `ReadSource` fuera de la lista registrada |
-| **B3 · Motor de reportes (R: datos, aislamiento)** | `ReportQueryValidator`; `SemanticReportExecutor` (filtros, `bucket` por zona de la organización, métricas, orden, tope y `truncated`); regla de monedas; `Reports.Query.*` | `FormRecordDashboard*` de la E15 (agrupación por día, semana o mes) | unitarios del validador (cada operador, dimensión desconocida, monedas mezcladas, `TooComplex`); integración con PostgreSQL: dos organizaciones con datos, la otra da 0 filas; `companyId` de otra organización da `NotFound`; agrupación por semana en la zona de la organización |
-| **B4 · Los cuatro datasets (R: aislamiento)** | `MemberDatasetSource`, `AuditEntryDatasetSource` (núcleo), `WhatsAppChatDatasetSource` (módulo WhatsApp), `FormCatalogDatasetSource` (módulo Forms), cada uno con su consulta base en Infrastructure y sus textos | el reader de cada área (`OrganizationUserReader`, `WhatsAppChatReader`, `FormCatalogReader`) | por dataset: un conteo agrupado contra datos sembrados; módulo apagado → no se lista y `GET` da `unavailable: "module"`; los `SubjectUserIds` salen de la dimensión sujeto |
-| **B5 · Reporte en el Asistente y descarga (R: datos, permisos, aislamiento)** | herramienta `report`, catálogo precargado `report_datasets`, `AssistantReportToolData`, «uno por turno»; `tenant."AssistantReports"` (migración, RLS forzado, cascada, sujetos al mensaje); `GET reports/{id}` y `POST reports/{id}/export` | `AssistantProposalBuilder.cs`, `BusinessAssistantController` (propuestas), `BusinessFormRecordsController.Export` | roundtrip con el proveedor falso: pide, recibe ≤ 50 filas y el turno termina en `done` con `message.report`; el reporte de otra persona da 404; sin el permiso del dataset da 409 `permission`; una baja del sujeto da `subject`; xlsx y csv con la cultura de la cuenta; pasar D4 da `TooManyRows` |
-| **B6 · Guardias y documentación** | sufijos `ReadSource` y `DatasetSource` en [capas-y-flujo](../rules/capas-y-flujo.md); `CapabilityArchitectureTests`: ninguna clase de un área referencia `Modules.Assistant` para leer, todo `IReadCapabilitySource` e `IReportDatasetSource` está registrado y ningún `DatasetSource` arma SQL en texto; [`docs/features/asistente.md`](../features/asistente.md) (herramientas) y la ficha nueva `docs/features/reportes.md` (cómo sumar un dataset: la receta para cada etapa) | `AssistantActionArchitectureTests` | los tests nuevos de arquitectura en verde |
-
-Las tareas marcadas con R llevan revisión adversarial.
-
-### Texto para el chat del Back
-
-> Programá el back de la etapa del catálogo de capacidades y reportes (KAN-335) según `docs/plans/2026-12-05-etapa-catalogo-y-reportes.md`: K1 primero, después B1 a B6 en orden. Leé `AGENTS.md`, la ADR 0074 con su enmienda del 2026-12-05 en el índice, la 0068, la 0053 y las fichas de capas-y-flujo, multitenancy, permisos, fechas-y-zonas, numeros-y-moneda, persistencia-ef, cache y textos. Cada tarea termina con su test dirigido y `dotnet build` sin advertencias, y se commitea sola con `git commit -- <rutas>` en `main`, sin ramas. Ninguna lectura queda escrita dos veces: cuando B2 termina, no hay `*Tool` ni `AssistantTool`. El motor nunca arma SQL en texto y nunca devuelve al modelo más de 50 filas. El reporte guardado nunca guarda filas ni nombres. Antes de cada commit, repasá lo tuyo con las listas de los tres cazadores de bugs. La etapa MCP (KAN-341) consume estos nombres tal cual: si cambia uno, anotalo en «Cambios al contrato» de los dos planes.
-
-## Front
-
-| Tarea | Qué | Copia de | Tests |
-|---|---|---|---|
-| **F0 · Tablero** | la tarjeta de reporte en el hilo, en el lienzo, a 1440, 390 y 320 | la tarjeta de acción del lienzo | lo aprueba el usuario |
-| **F1 · Tarjeta de reporte** | `AssistantReportCard`: el nombre del reporte, la tabla con las filas de D2, «N filas en total» y los botones «Descargar Excel» y «Descargar CSV»; los estados «ya no disponible» (con su motivo), «cargando» y «error»; descarga con `POST …/export` | `AssistantActionCard.tsx`, la descarga del Excel de la E15 | unitarios de los estados y de la descarga; textos en es y en |
-| **F2 · Estado de la herramienta** | `ToolStatus`: «Armando el reporte…» y «Reporte listo» para `report`, sin tocar las claves de las otras 19 | `ToolStatus.tsx` | `ToolStatus.test.tsx` |
-
-### Texto para el chat del Front
-
-> Programá el front de la etapa del catálogo de capacidades y reportes (KAN-335) según `docs/plans/2026-12-05-etapa-catalogo-y-reportes.md`: F1 y F2, con el tablero F0 ya aprobado. Leé el `AGENTS.md` del front y la ficha del Asistente. Los tipos salen del contrato de K1 (`openapi.json`). Cada tarea termina con `tsc -b`, el lint de lo tocado y su test, y se commitea sola. Con la app levantada no se edita `src`.
-
-### Texto para «Multitenant · Diseño» (F0)
-
-> En el lienzo, en la pantalla del Asistente del acceso Empresa, sumá la tarjeta de reporte debajo de la respuesta del asistente, con el mismo marco que la tarjeta de acción. Lleva:
-> - el nombre del reporte, por ejemplo «Chats de WhatsApp por equipo y estado, últimos 30 días»;
-> - una tabla con las primeras filas reales, con columnas como Equipo, Esperando respuesta y Cantidad;
-> - «128 filas en total»;
-> - dos botones, «Descargar Excel» (el principal) y «Descargar CSV».
->
-> Estados: cargando; «Este reporte ya no está disponible» con su motivo (sin permiso, módulo apagado o una persona dada de baja), sin botones; y error con «Reintentar». Dibujala a 1440, 390 y 320. En 390 y 320 la tabla se desplaza de costado dentro de la tarjeta y los botones van uno debajo del otro.
+Los permisos son los que confirmó K0, en «Cambios al contrato».
 
 ## Acciones del asistente
 
 No hay: la etapa no suma pantallas que creen, editen o eliminen. Las acciones de hoy no cambian.
 
-## Revisión y cierre
+## Cómo se cierra
 
-- **Lo que suma la revisión a su lista de control:**
-  - el aislamiento (RLS, `ITenantScope` y la caché) en el motor y en `AssistantReports`;
-  - que ningún dato de otra organización se filtre por una agrupación o un `count_distinct`;
-  - que el `statement_timeout` no quede activo fuera de la transacción;
-  - que los sujetos dados de baja no vuelvan en una descarga;
-  - que el modelo nunca reciba más de 50 filas.
-- **Lo que suma el cierre a la documentación:**
-  - `docs/features/reportes.md`, nueva;
-  - la sección de herramientas de `docs/features/asistente.md`;
-  - los sufijos nuevos en capas-y-flujo;
-  - la fila del P12 en `estandares.md`, que pasa a definido;
-  - el `AGENTS.md` de `Application/Interfaces/Integrations/Capabilities/`.
+Código listo el 2026-12-06, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Falta la verificación: el E2E real, la galería contra el tablero F0 y el recorrido, con lo que dice la [sección del backlog](../../backlog.md#verificación-de-la-etapa-catalogo-y-reportes). La revisión sumó a su lista de control el aislamiento (RLS, `ITenantScope` y la caché) en el motor y en `AssistantReports`, que ningún dato de otra organización se filtre por una agrupación o un `count_distinct`, que el `statement_timeout` no quede activo fuera de la transacción, que los sujetos dados de baja no vuelvan en una descarga y que el modelo nunca reciba más de 50 filas.
 
-## Verificación de la etapa
+| Qué | Resultado |
+| --- | --- |
+| Build del back | 0 errores y 0 advertencias |
+| Tests del back | 5880 de 5885: fallan 5 de integración del Asistente, también corridos solos (15 de 20), así que no es la carga de la PC; Arquitectura, Domain y Application pasan enteros |
+| Front | build y lint sin errores (10 advertencias de oxlint en archivos que la etapa no tocó); 4889 de 4892: fallan 2 de reglas sobre `AssistantReportCard.tsx`, y el tercero venció por la carga y pasó solo |
+| Contrato | `contracts:check` con 303 ejemplos |
+| Detectores | `realinear-docs` y `estado-docs` en 0 con este cierre; `conformidad` dio los seis `Reports.Query.*`, que ya nombra «Cambios al contrato» (B3) |
+| Revisión | 11 revisores y los tests enteros, 33 hallazgos (1 repetido): en el back, 11 arreglados y 5 descartados de 24, en 10 commits (`52ff7f41` a `b43d8c67`); en el front, 8 arreglados y 1 descartado de 9 (`68eea984`) |
+| Última revisión | 0 arreglados y 4 al backlog |
 
-Sobre una copia del corte, con `verificar-etapa.js`:
+Los 5 tests de integración del Asistente y los 2 de reglas de la tarjeta que fallan los toma la verificación. Lo que quedó para después está en el [backlog](../../backlog.md#para-después-de-la-etapa-catalogo-y-reportes).
 
-- **E2E real**, con el proveedor falso:
-  - una persona con `whatsapp.chats.read` pide un reporte de chats por equipo, ve la tarjeta y descarga el Excel y el CSV;
-  - otra sin ese permiso no lo ve en el catálogo;
-  - el reporte de la organización A, pedido por su id desde la B, da 404.
-- **Recorrido:** el paso «pedir un reporte y descargarlo» en el acceso Empresa.
-- **Galería:** la tarjeta de reporte en sus cuatro estados, a 1440, 390 y 320, contra el tablero F0.
-- **Proveedor real:** una corrida con el modelo real que elija el usuario, que pide los cuatro reportes, con su visto bueno y la máquina sin suites del back.
-
-## Relación con otras etapas
+### Lo que deja
 
 - **Usa de las anteriores:**
   - KAN-101: el rechazo que vuelve al modelo;
@@ -236,13 +154,14 @@ Sobre una copia del corte, con `verificar-etapa.js`:
   - la E15: `TabularSpreadsheet`, el Excel y la agrupación por fecha del tablero;
   - E11 y E12: las lecturas de WhatsApp y de catálogos.
 - **Deja para las siguientes:**
-  - **etapa MCP (KAN-341, su K0):** `ICapabilityCaller`, `CapabilityInvoker`, `IReadCapabilitySource` con las 19 lecturas, `IReportDatasetSource` con los cuatro datasets, `IReportExecutor` y `ICapabilityReadOnlyScope`. El MCP suma su `ICapabilityCaller` de la credencial y su `IMcpActionWriter` en Api, que verifica con `ResolveAsync` y `ValidateAsync` de la fuente antes de escribir;
+  - **etapa MCP (KAN-341, su K0):** `ICapabilityCaller`, `CapabilityInvoker`, `IReadCapabilitySource` con las 19 lecturas, `IReportDatasetSource` con los cuatro datasets, `IReportExecutor` (con `ReportRun`, que pide `Named` para los nombres y `WholeOnly` para la descarga, que es todo o nada) y `ICapabilityReadOnlyScope` (con `IsStatementTimeout`). El MCP suma su `ICapabilityCaller` de la credencial y su `IMcpActionWriter` en Api, que verifica con `ResolveAsync` y `ValidateAsync` de la fuente antes de escribir;
   - **bloque ia de la E15 (B13):** `form_submissions@1` como un `DatasetSource` más, con la receta de `docs/features/reportes.md`;
   - **KAN-334 y cada etapa desde la E16:** sus lecturas y datasets en el mismo catálogo, sin código de Asistente ni de MCP.
+  - **la verificación:** los 5 tests de integración del Asistente y los 2 de reglas de `AssistantReportCard.tsx` que fallaron en los tests enteros, y los cuatro puntos de la última revisión que van al backlog.
 
 ## Cambios al contrato
 
-- **K0 (2026-12-05):** los seis puntos existen en `main` como dice la lista (KAN-101 `cc72e6d1` es ancestro de `HEAD`; las 19 `*Tool`: 9 de organización, 3 personales, 6 de Plataforma y `help_article`, con las claves, permisos y servicios de hoy). Difieren dos permisos de los datasets, ya corregidos en su tabla:
+- **K0 (2026-12-05):** los seis puntos existen en `main` como dice la lista (KAN-101 `cc72e6d1` es ancestro de `HEAD`; las 19 `*Tool`: 9 de organización, 3 personales, 6 de Plataforma y `help_article`, con las claves, permisos y servicios de hoy). Difieren dos permisos de los datasets, ya corregidos en la tabla de los datasets:
   - `form_catalogs@1` pide `formcatalogs.read` (`Permissions.Forms.CatalogsRead`); `forms.catalogs.read` no existe.
   - `whatsapp_chats@1`: `whatsapp.chats.read` no existe; las bandejas se leen con `whatsapp.customers` (Clientes) y `whatsapp.internal` (Internos). Como el dataset cruza las dos bandejas y `AssistantAccessPolicy` exige todos los permisos de la lista, pide los dos: quien ve una sola bandeja no ve el dataset, y nunca cuenta chats de la bandeja que no puede abrir.
   - Los módulos son `whatsapp` (`WhatsAppFeature.Key`) y `forms`; `members@1` y `audit_entries@1` usan `users.read` y `audit.read`, sin cambios.
@@ -278,7 +197,8 @@ Sobre una copia del corte, con `verificar-etapa.js`:
   - Texto `Tool.report` en `Assistant.resx` y `.en.resx` («Armar un reporte» / «Build a report») para `ToolStatus`.
   - Las rutas `reports/{reportId}` y su `export` ya no responden 501 (`openapi.json` regenerado). La tabla `tenant."AssistantReports"` lleva `Id`, `TenantId`, `ConversationId`, `MessageId`, `OwnerUserId`, `Dataset`, `DatasetVersion`, `Query` jsonb, `SubjectUserIds` uuid[] y `CreatedAtUtc`, una por mensaje y borrada en cascada con él.
   - `VersionWireFormatter.FormatIsoDate(DateOnly)`, para el nombre del archivo descargado.
-
-## Para decidir
-
-Nada abierto: D1–D5 las resolvió el usuario el 2026-12-05. Lo técnico quedó en «Decisiones técnicas».
+- **Revisión (2026-12-06):**
+  - `IReportExecutor.RunAsync(ReportQuery, ReportRun, CancellationToken)` reemplaza a `RunAsync(ReportQuery, int maxRows, CancellationToken)`. `ReportRun(MaxRows, WholeOnly = false, Named = false)` está en `Application/Models/Capabilities/ReportResult.cs`, y lo usa también la etapa MCP (KAN-341).
+  - `ICapabilityReadOnlyScope` suma `bool IsStatementTimeout(Exception)`.
+  - `GET reports/{id}`: `title` pasa a ser el nombre del dataset más las columnas por las que agrupa, y en las columnas uuid agrupadas las filas traen el nombre (texto o `null`) en vez del id. La forma del JSON es la misma.
+  - La planilla de la descarga escribe los enums con su texto (por ejemplo «Activo» en vez de «Active») y los uuid con sus nombres.
