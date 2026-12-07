@@ -1,6 +1,6 @@
 # E18 · Fotos y documentos (spec)
 
-**Estado:** pendiente · spec de la etapa 18 del bloque (decisiones 34, 48 y 78), con el [formato](plantilla.md) de las etapas. Corresponde a la etapa 2B de ArquitecturaBase, cerrada con Meta y Azure reales, más los archivos del chat, que allá no existen. `/plan-etapa` la contrasta con el código real cuando le toque, después de la E17.
+**Estado:** pendiente · spec de la etapa 18 del bloque (decisiones 34, 48 y 78), con el [formato](plantilla.md) de las etapas. Corresponde a la etapa 2B de ArquitecturaBase, cerrada con Meta y Azure reales, más los archivos del chat, que allá no existen. Contrastada con el código el 2026-12-07, en su [plan](../2026-11-08-etapa-18-fotos-y-documentos.md), que suma B16 (300).
 
 **Partes.** Esta spec no entra en un solo archivo, así que sigue en otro, con las mismas secciones. Lo que no está en la tabla está acá.
 
