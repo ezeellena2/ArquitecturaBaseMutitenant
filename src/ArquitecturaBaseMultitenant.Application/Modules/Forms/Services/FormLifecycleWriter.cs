@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -52,8 +53,7 @@ internal sealed class FormLifecycleWriter(
         if (await publications.FindOpenIdAsync(formId, ct) is { } openId) return FormPublicationErrors.InProgress(openId);
 
         // En microsegundos, como lo guarda timestamptz: la respuesta dice lo mismo que después lee el detalle.
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        nowUtc = nowUtc.AddTicks(-(nowUtc.Ticks % TimeSpan.TicksPerMicrosecond));
+        var nowUtc = StoredInstant.Truncate(clock.GetUtcNow().UtcDateTime);
         var deactivated = state.Deactivate(userId, nowUtc);
         if (deactivated.IsFailure) return deactivated.Error;
 

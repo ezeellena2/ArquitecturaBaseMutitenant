@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Identity;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -100,11 +101,7 @@ internal sealed class PlatformOperatorProvisioner(IUserRepository users, Account
     }
 
     // En microsegundos, la precisión de la base: la respuesta muestra el mismo vencimiento que después Cuentas.
-    private DateTime ExpiresAt(DateTime nowUtc)
-    {
-        var expiresAtUtc = nowUtc.AddDays(invitations.Value.LifetimeDays);
-        return expiresAtUtc.AddTicks(-(expiresAtUtc.Ticks % TimeSpan.TicksPerMicrosecond));
-    }
+    private DateTime ExpiresAt(DateTime nowUtc) => StoredInstant.Truncate(nowUtc.AddDays(invitations.Value.LifetimeDays));
 }
 
 /// <summary>Lo que necesita el aviso de una invitación de operador, después de crearla o renovarla.</summary>

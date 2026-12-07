@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.Extensions.Logging;
@@ -58,8 +59,7 @@ internal sealed class PlatformReauthenticationService(
         if (proved.IsFailure) return proved.Error;
 
         // En microsegundos, la precisión de la base: un replay devuelve exactamente los mismos instantes.
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        nowUtc = nowUtc.AddTicks(-(nowUtc.Ticks % TimeSpan.TicksPerMicrosecond));
+        var nowUtc = StoredInstant.Truncate(clock.GetUtcNow().UtcDateTime);
         session.ConfirmRecentProof(nowUtc);
         await signIn.ResetFailedAttemptsAsync(userId, ct);
         // Una fila por acción, como Auditoría: confirmó con el autenticador o con un código de recuperación.
