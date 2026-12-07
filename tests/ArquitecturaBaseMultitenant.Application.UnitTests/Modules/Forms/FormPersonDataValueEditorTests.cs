@@ -33,7 +33,7 @@ public sealed class FormPersonDataValueEditorTests
         Assert.Same(stored, saved.Value);
         Assert.Equal(new Dictionary<Guid, string> { [setup.Zone.Id] = North.ToString("D"), [setup.Area.Id] = "Frío" }, saved.Value.ReadValues());
         Assert.Equal(["lock values", "member", "definitions", "lock sources", "row"], setup.Calls);
-        Assert.Equal([setup.Branch.Id, setup.Area.Id], setup.LockedData.Order());
+        Assert.Equal(new[] { setup.Branch.Id, setup.Area.Id }.Order(), setup.LockedData.Order());
         Assert.Empty(setup.LockedSources);
         Assert.False(setup.Added);
     }
