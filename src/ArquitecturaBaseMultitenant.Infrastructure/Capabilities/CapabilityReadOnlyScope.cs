@@ -69,11 +69,11 @@ internal sealed partial class CapabilityReadOnlyScope(IServiceScopeFactory scope
         }
     }
 
-    // El statement_timeout cancela la sentencia con 57014; el mismo código por un token cancelado ya quedó afuera del filtro.
-    private static bool IsStatementTimeout(Exception? exception)
+    // El statement_timeout cancela la sentencia con 57014; el mismo código por un token cancelado queda afuera del filtro de quien llama.
+    public bool IsStatementTimeout(Exception exception)
     {
-        for (; exception is not null; exception = exception.InnerException)
-            if (exception is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled }) return true;
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+            if (current is CapabilityTimeoutException or PostgresException { SqlState: PostgresErrorCodes.QueryCanceled }) return true;
         return false;
     }
 

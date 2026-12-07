@@ -330,5 +330,6 @@ public sealed class AssistantTurnWriterTests
     {
         public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work, CancellationToken ct) where TService : notnull =>
             throw new NotSupportedException();
+        public bool IsStatementTimeout(Exception exception) => false;
     }
 }

@@ -106,6 +106,33 @@ public sealed class CapabilityReadOnlyScopeTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_statement_past_the_timeout_inside_the_scope_the_channel_opened_ends_with_Reports_Query_Timeout_and_not_an_exception()
+    {
+        // Así corren los dos canales reales: el turno y la tarjeta o la descarga del reporte abren el alcance y, adentro,
+        // el invocador ejecuta la consulta sobre esa misma transacción.
+        using var client = AssistantTestData.Client(factory);
+        var owner = await AccountJourney.RegisterAsync(factory, client, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Read-only channel timeout", Ct);
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        var readOnly = services.GetRequiredService<ICapabilityReadOnlyScope>();
+        using var empty = JsonDocument.Parse("{}");
+        var arguments = empty.RootElement;
+
+        var result = await readOnly.RunAsync<ApplicationDbContext, Result<bool>>((db, ct) =>
+            new CapabilityInvoker(new AllowingCaller(), readOnly).InvokeAsync<bool>(new ReadCapability("slow_probe", 1, null, [], null, []),
+                arguments, async (_, inner) =>
+                {
+                    await db.Database.ExecuteSqlAsync($"SELECT pg_sleep(6)", inner);
+                    return true;
+                }, ct), Ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ReportQueryErrors.TimeoutCode, result.Error.Code);
+    }
+
+    [Fact]
     public async Task A_request_enters_with_its_access_tenant_and_a_reader_of_another_organization_is_empty()
     {
         using var client = AssistantTestData.Client(factory);

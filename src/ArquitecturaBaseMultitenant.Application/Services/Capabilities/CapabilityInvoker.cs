@@ -54,9 +54,10 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
         {
             result = await execute(parsed, cancellationToken);
         }
-        catch (CapabilityTimeoutException)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && readOnly.IsStatementTimeout(exception))
         {
-            // La transacción quedó abortada: no se vuelve a autorizar sobre ella.
+            // La transacción quedó abortada: no se vuelve a autorizar sobre ella. Pasa igual si la ejecución corrió en un alcance
+            // propio (llega como CapabilityTimeoutException) o en el que abrió el canal (llega la excepción de la base).
             return ReportQueryErrors.Timeout;
         }
         if (result.IsFailure) return result;
