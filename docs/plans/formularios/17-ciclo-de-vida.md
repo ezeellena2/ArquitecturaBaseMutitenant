@@ -1,6 +1,6 @@
 # E17 · Ciclo de vida: dar de baja, reactivar, borrar y copiar (spec)
 
-**Estado:** cerrado · se cerró el 2026-12-07 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-17-ciclo-de-vida), y la prueba con Meta va en la I1 de la 10. Lo que vale hoy está en [Formularios](../../features/formularios.md#ciclo-de-vida-y-copiar-e17) y, el retiro de los Flows, en [WhatsApp](../../features/whatsapp.md); su plan se retiró al cerrar y queda en la historia de git. Era la spec de la etapa 17 del bloque (decisiones 34, 74 y 78), con el [formato](plantilla.md) de las etapas. En ArquitecturaBase está programado y revisado; copiar no existe allá.
+**Estado:** cerrado · código listo y verificada el 2026-12-07 ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); la prueba con Meta va en la I1 de la 10, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-17-ciclo-de-vida). Lo que vale hoy está en [Formularios](../../features/formularios.md#ciclo-de-vida-y-copiar-e17) y, el retiro de los Flows, en [WhatsApp](../../features/whatsapp.md); su plan se retiró al cerrar y queda en la historia de git. Era la spec de la etapa 17 del bloque (decisiones 34, 74 y 78), con el [formato](plantilla.md) de las etapas. En ArquitecturaBase está programado y revisado; copiar no existe allá.
 
 ## Qué leer
 
@@ -9,28 +9,27 @@ Antes de empezar, en este orden:
 1. **Lo anterior:** la [spec de la E14](14-formularios.md): T4, T7, T8, la §3 (`FormDefinitionStates`, `FormPublications` y `WhatsAppFlowBindings`), la §6, puntos 4 y 6, y la §14 (errores de Meta); la [E15](15-respuestas.md): las dos rutas de la lista, y la [E16](16-datos-de-las-personas.md): los filtros por destinatario, que se copian.
 2. **Decisiones** de la hoja de ruta: 23, 34, 35, 43, 74, 78, 79, 88, 112, 131, 132, 175, 186, 225, 261 a 264, 269 (los principios del traspaso 17), 270 (ninguna regla de negocio fija en el código) y 275.
 3. **Fichas:** [guardado](../../rules/guardado.md), [concurrencia](../../rules/concurrencia.md), [multitenancy](../../rules/multitenancy.md), [modulos-habilitados](../../rules/modulos-habilitados.md), [modulos](../../rules/modulos.md), [persistencia-ef](../../rules/persistencia-ef.md), [idempotencia](../../rules/idempotencia.md), [auditoria](../../rules/auditoria.md), [api-http](../../rules/api-http.md), [permisos](../../rules/permisos.md), [result-y-errores](../../rules/result-y-errores.md), [textos-y-traducciones](../../rules/textos-y-traducciones.md), [logs](../../rules/logs.md) y [tests](../../rules/tests.md), y la [0068](../../decisions/0068-acciones-del-asistente.md) con su [receta](../../guides/agregar-una-accion-al-asistente.md), por las acciones del asistente.
-4. **Código para copiar:** la columna «Copia de» de los [pasos](#pasos).
-5. **Referencia de producto,** solo para leer: en `git show 022f3686:docs/plans/2026-10-23-traspaso-multitenant/`, el anexo C §4 (V-01 a V-07), el anexo D (`BA1-A` a `BA5`) y el anexo E §2.4 (R1021a). Lo que dice de Meta está en `src/ArquitecturaBase.Domain/Modules/WhatsApp/WhatsAppFlowBinding.Deprecation.cs` y en `WhatsAppFlowClient.Deprecation.cs`, solo para leer.
+4. **Referencia de producto,** solo para leer: en `git show 022f3686:docs/plans/2026-10-23-traspaso-multitenant/`, el anexo C §4 (V-01 a V-07), el anexo D (`BA1-A` a `BA5`) y el anexo E §2.4 (R1021a). Lo que dice de Meta está en `src/ArquitecturaBase.Domain/Modules/WhatsApp/WhatsAppFlowBinding.Deprecation.cs` y en `WhatsAppFlowClient.Deprecation.cs`, solo para leer.
 
 ## Qué se construye
 
 **Dar de baja:**
-- guarda quién y cuándo, y deja de ofrecer el formulario. Pide `forms.publish`;
+- guarda quién y cuándo, y deja de ofrecer el formulario;
 - conserva la versión activa, que usa la planilla. Los envíos abiertos conservan su versión y se responden hasta vencer. Las respuestas y la numeración siguen igual: una respuesta que llega después de la baja se guarda;
 - con una publicación abierta, responde `Forms.Publication.InProgress`;
 - **un solo filtro de disponibilidad** deja de ofrecer los dados de baja y los borrados. Hoy lo usa el envío desde el chat, y toda etapa que ofrezca formularios usa el mismo;
 - no borra nada, y se puede seguir editando el borrador.
 
-**Reactivar** es publicar el borrador actual: versión nueva y Flows nuevos aunque el borrador no cambie, porque los Flows viejos no se pueden recuperar. Sigue dado de baja hasta que se confirma la versión nueva, y si falla, sigue dado de baja. La numeración continúa. Pide `forms.publish`. Publicar desde un editor abierto antes de la baja no la deshace sin querer: el chequeo dice que reactiva y el servidor responde 409 si quien publica no lo sabe (decisión del usuario del 2026-12-07).
+**Reactivar** es publicar el borrador actual: versión nueva y Flows nuevos aunque el borrador no cambie, porque los Flows viejos no se pueden recuperar. Sigue dado de baja hasta que se confirma la versión nueva, y si falla, sigue dado de baja. La numeración continúa. Publicar desde un editor abierto antes de la baja no la deshace sin querer: el chequeo dice que reactiva y el servidor responde 409 si quien publica no lo sabe (decisión del usuario del 2026-12-07).
 
 **Borrar:**
 - dice «Borrar» en el ⋮, «¿Borrar «…»?» en el diálogo y «Borramos «…».» en el aviso. Nunca «Eliminar»;
-- es lógico, y solo se puede sin respuestas, sin envíos abiertos ni respuestas en proceso, y sin publicación en curso. Pide `forms.manage`;
+- es lógico, y solo se puede sin respuestas, sin envíos abiertos ni respuestas en proceso, y sin publicación en curso;
 - no borra versiones ni evidencias del canal. Si llegó a publicarse, sus Flows se deprecan;
 - el prefijo queda reservado dentro de la organización;
 - un formulario borrado no frena quitar un campo, borrar una opción, dar de baja un catálogo ni cambiar o dar de baja un dato de las personas, y sale de «Lo usan», también del de un dato. Uno dado de baja sigue contando.
 
-**Copiar** (74): crea uno nuevo en borrador con el borrador del original, nombre y prefijo propuestos, que se pueden cambiar. Pide `forms.manage`, y sirve también con uno dado de baja. **Copia el borrador tal cual, con sus identidades:** un `FieldId` vale solo dentro de su formulario, así todo lo que apunta a una pregunta sigue apuntando bien. Las preguntas de catálogo apuntan a los mismos catálogos, sin duplicarlos, con su presentación propia y sus filtros. No copia versiones, respuestas ni publicaciones. Copiar no exige que el borrador esté completo: eso se comprueba al publicar.
+**Copiar** (74): crea uno nuevo en borrador con el borrador del original, nombre y prefijo propuestos, que se pueden cambiar. Sirve también con uno dado de baja. **Copia el borrador tal cual, con sus identidades:** un `FieldId` vale solo dentro de su formulario, así todo lo que apunta a una pregunta sigue apuntando bien. Las preguntas de catálogo apuntan a los mismos catálogos, sin duplicarlos, con su presentación propia y sus filtros. No copia versiones, respuestas ni publicaciones. Copiar no exige que el borrador esté completo: eso se comprueba al publicar.
 
 **Deprecar los Flows en Meta:**
 - **es de WhatsApp:** Forms no llama a Meta ni escribe en WhatsApp;
@@ -129,7 +128,7 @@ Dos migraciones aditivas, `FormLifecycle` y `FormLifecycleDeprecationIndex`. Sus
 | `WhatsAppFlowBindings` | `DeprecationInFlight` | bool | se commitea antes de llamar a Meta |
 | `WhatsAppFlowBindings` | `DeprecationFence` | bigint | el número de turno de cada reserva |
 | `WhatsAppFlowBindings` | `DeprecationLeaseExpiresAtUtc`, `DeprecationNextCheckAtUtc`, `DeprecatedAtUtc` | timestamptz? | — |
-| `WhatsAppFlowBindings` | `DeprecationFailureCount` | int | cuenta los rechazos: espera 5, 15 y 30 minutos, y con el cuarto queda `NeedsAttention` |
+| `WhatsAppFlowBindings` | `DeprecationFailureCount` | int | cuenta los rechazos; con el cuarto queda `NeedsAttention` |
 
 Índice parcial en `WhatsAppFlowBindings` sobre `(TenantId, DeprecationNextCheckAtUtc)`, solo lo publicado y sin deprecar, para que el worker no recorra lo que ya terminó. La baja no pasa por el interceptor de auditoría, así que el servicio la registra con `IAuditLog`.
 
@@ -203,7 +202,7 @@ Las de B13 ([0068](../../decisions/0068-acciones-del-asistente.md)): `forms.deac
 
 ## Cómo se cierra
 
-Código listo el 2026-12-07, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)); la verificación sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-17-ciclo-de-vida). La **prueba real con Meta** queda pendiente hasta la I1 de la 10 (123), con el número de una organización de prueba y el tiempo para contestar en 1 hora, en su Configuración de WhatsApp (270):
+Código listo el 2026-12-07, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). La **prueba real con Meta** queda pendiente hasta la I1 de la 10 (123), con el número de una organización de prueba y el tiempo para contestar en 1 hora, en su Configuración de WhatsApp (270):
 1. dar de baja un formulario con un envío abierto, y responder ese envío;
 2. al vencer, ver los Flows deprecados en el administrador de Meta;
 3. reactivar: versión nueva, Flow nuevo y el número de respuesta siguiente;
@@ -222,13 +221,22 @@ El recorrido suma copiar un formulario con un catálogo y un filtro, y publicar 
 | Última revisión | nada arreglado y 1 al backlog |
 | Pregunta de producto | la de [Reactivar](#qué-se-construye), resuelta el 2026-12-07 (back `3f57cb09` y front `78c931ac`) |
 
+La verificación, del 2026-12-07, sobre una copia del corte:
+
+| Paso | Resultado |
+|---|---|
+| Build y contrato | verde (2 de 2) |
+| E2E real | 53 de 53 |
+| Galería | 105 pantallas al lado de su tablero; diferencias arregladas en `75e3e706`, `afa69644` y `75d5a0cb`, y los casos en `6a074c63` |
+| Recorrido a 1440 | 5 de 5 |
+| Recorrido a 390 | 5 de 5, con `8c1ba912` |
+| Quitar el módulo | no aplica |
+
 ### Lo que deja
 
 - **Back:** `FormAvailabilityPolicy` y `FormAvailabilityQueryFilters`, el único filtro de disponibilidad; `FormLifecycleWriter`, `FormDefinitionCopyCreator` y `FormRetirementBuilder`; los puertos `FilterRetiredAsync` y `GetRetirementAsync`, con `StructuredRetirementState` y `StructuredRetirementRules`; `IWhatsAppFlowDeprecationService` y `WhatsAppFlowDeprecationWorker`; `StoredInstant`, en el núcleo, y las columnas de [Datos](#datos).
-- **Contrato:** las rutas y los campos de [Contrato](#contrato), y las acciones `forms.deactivate@1` y `forms.remove@1`.
 - **Front:** `LifecycleDialogs.tsx`, con el diálogo de dar de baja en dos columnas, a las que las etapas siguientes suman sus líneas; `CopyFormDialog.tsx` y `DeactivationDetailsDialog.tsx`.
 - **Al bloque `e14/ia`** ([0074](../../decisions/0074-ia-integral-reportes-y-mcp.md)): las lecturas de formularios en el catálogo de KAN-335, con `deactivated` y `lifecycle`; al MCP (KAN-341), el ejecutor de las dos acciones.
-- **Lo pendiente:** la prueba con Meta y lo que quedó para después, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-17-ciclo-de-vida).
 
 ### Cambios al contrato
 
