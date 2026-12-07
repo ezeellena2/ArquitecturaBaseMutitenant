@@ -91,6 +91,7 @@ app.UseStatusCodePages();
 app.UseMiddleware<InstalledModuleRouteMiddleware>();
 
 app.UseAuthentication();
+app.UseOpsDashboard();
 app.UseMiddleware<TenantResolutionMiddleware>();
 // Los ids de la persona y de la organización en el scope de los logs del pedido (N10).
 app.UseMiddleware<RequestLogScopeMiddleware>();

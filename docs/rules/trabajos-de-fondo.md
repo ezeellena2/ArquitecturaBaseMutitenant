@@ -8,6 +8,7 @@
 - **Consumidor y ejecutor (0076 §4):** el consumidor es un `I<X>Service` de Application que implementa `IQueuedMessageConsumer<T>` (`ConsumeAsync` y `GiveUpAsync` optativo), con su `OperationLog` y su `IUnitOfWork`. Wolverine solo ve el adaptador genérico de Infrastructure sobre la cola `work` con `LISTEN/NOTIFY`. El ejecutor abre un scope propio, entra con `ITenantScope.Enter(TenantId)` antes de abrir conexión, posterga sin gastar intento si falta `IKeyRingReadiness`, no reintenta un `Result` fallido, registra fallas con `ExceptionLog` y relanza una excepción saneada sin el texto original.
 - **Trabajo recurrente (0076 §5):** implementa `IScheduledJob` en Infrastructure (`Id` `<área>.<qué>` y `Cron` en UTC) y se registra con `AddScheduledJob<T>()`; si recorre organizaciones usa `TenantJobRunner`. Hangfire persiste siempre `ScheduledJobDispatcher.RunAsync(id, ct)` con `[AutomaticRetry(Attempts = 0)]` y `[SkipWhenRunning]` (lock sin espera): un id desconocido en una copia vieja se saltea sin fallar y al arrancar se sincroniza el catálogo.
 - **Esquemas y paquetes (0076 §2, §6 y §9):** `messaging` y `hangfire` son de `mt_owner` con `GRANT` DML explícitos a `mt_app`, fuera del modelo de EF y de `Schemas.All`, con pools separados. Los paquetes viven solo en Infrastructure y Api.
+- **Tablero operativo (0076 §7):** `/ops/hangfire` es de solo lectura, responde únicamente en el host exacto de `IPublicOrigin` con sesión vigente de Plataforma, `platform.audit.read` leído en vivo y `Origin` exacto más antifalsificación en `POST`, sin abrir la CSP ni mostrar cadenas de conexión.
 
 ## Prohibido
 - Un `PeriodicWorker` o `BackgroundService` nuevo (lista cerrada de 23 hasta KAN-398), o columnas propias de turno, lease o reintento.
@@ -20,11 +21,13 @@
 - `Application/Interfaces/Integrations/Messaging/IMessageQueue.cs` y `Application/Models/Messaging/QueuedMessageDefinition.cs` (E17).
 - `Infrastructure/Persistence/DatabaseConnections.cs` (E17) y `Infrastructure/BackgroundJobs/TenantJobRunner.cs` (E5).
 - `Infrastructure/Scheduling/HangfireSchemaInstaller.cs`, `Infrastructure/Scheduling/SchedulingRegistration.cs`, `Infrastructure/Scheduling/ScheduledJobDispatcher.cs`, `Infrastructure/Scheduling/SkipWhenRunningAttribute.cs` y `Infrastructure/Scheduling/ScheduledJobRegistration.cs` (E17).
+- `Api/Authentication/OpsDashboardGate.cs` y `Api/Hosting/OpsDashboardExtensions.cs` (E17).
 
 ## Lo verifica
 - `PeriodicWorkerArchitectureTests` (E0), `ApplicationPackagesTests` (E0)
 - `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0), `ConnectionBudgetTests` (E17, KAN-436)
 - `BackgroundSchemaGrantsTests` (E17, KAN-436), `RuntimeRoleTests` (E0), `ScheduledJobClusterTests` (E17, KAN-436)
+- `OpsDashboardTests` (E17, KAN-437)
 
 ## Detalle
 [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) · [concurrencia](concurrencia.md) · [guardado](guardado.md) · [multitenancy](multitenancy.md)
