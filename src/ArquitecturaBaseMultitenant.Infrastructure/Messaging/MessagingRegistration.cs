@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -34,7 +35,7 @@ internal static class MessagingRegistration
         services.AddScoped<IOutboxRetentionRepository, OutboxRetentionRepository>();
         services.AddScoped<OutboxDeliveryProcessor>();
         // El host de pruebas despacha explícitamente para verificar locks y reintentos sin carreras.
-        if (!environment.IsEnvironment("Testing") && configuration.GetConnectionString("appdb") is not null)
+        if (!environment.IsEnvironment("Testing") && DatabaseConnections.IsConfigured(configuration))
         {
             services.AddHostedService<OutboxDispatcher>();
             services.AddHostedService<OutboxRetentionWorker>();

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
@@ -14,6 +15,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -85,10 +87,15 @@ internal static class PersistenceRegistration
         services.AddScoped<LoginInvitationScope>();
         services.AddScoped<IAuditLog, AuditLog>();
 
+        services.AddOptions<DatabasePoolOptions>()
+            .Bind(configuration.GetSection(DatabasePoolOptions.SectionName))
+            .ValidateDataAnnotations();
+        services.TryAddSingleton(provider => DatabaseConnections.FromConfiguration(
+            provider.GetService<IConfiguration>() ?? configuration,
+            provider.GetRequiredService<IOptions<DatabasePoolOptions>>().Value));
+
         services.AddDbContext<ApplicationDbContext>((provider, options) =>
-            options.UseNpgsql(configuration.GetConnectionString("appdb")
-                    ?? throw new InvalidOperationException(
-                        "Missing connection string 'ConnectionStrings:appdb'. Start the API from the AppHost."))
+            options.UseNpgsql(provider.GetRequiredService<DatabaseConnections>().App)
                 .UseOpenIddict<Guid>()
                 .AddInterceptors(
                     provider.GetRequiredService<TenantConnectionInterceptor>(),
@@ -189,11 +196,10 @@ internal static class PersistenceRegistration
         // actualización por copia, así que el sondeo nunca pide dos a la vez, y cada copia suma como mucho una conexión
         // a las del pool de EF. El pool va prendido y sin mínimo aunque la cadena de la app traiga Pooling=false o un
         // MinPoolSize: sin pool, Npgsql no aplica MaxPoolSize, y con un mínimo mayor que 1 rechaza el pool y /health falla.
-        var appDbConnectionString = configuration.GetConnectionString("appdb");
-        if (!string.IsNullOrWhiteSpace(appDbConnectionString))
+        if (DatabaseConnections.IsConfigured(configuration))
         {
-            services.TryAddSingleton(_ => NpgsqlDataSource.Create(
-                new NpgsqlConnectionStringBuilder(appDbConnectionString) { Pooling = true, MinPoolSize = 0, MaxPoolSize = 1 }));
+            services.TryAddSingleton(provider =>
+                NpgsqlDataSource.Create(provider.GetRequiredService<DatabaseConnections>().Health));
         }
 
         services.AddHealthChecks()

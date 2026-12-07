@@ -108,10 +108,12 @@ public static class DependencyInjection
         }
 
         // El exportador OpenAPI construye el host sin conexiones de Aspire.
-        if (configuration.GetConnectionString("appdb") is { } runtimeConnection)
+        if (DatabaseConnections.IsConfigured(configuration))
         {
             services.AddSingleton<IIdempotencyStore>(provider => new IdempotencyStore(
-                runtimeConnection, provider.GetRequiredService<TimeProvider>(), TimeSpan.FromHours(
+                provider.GetRequiredService<DatabaseConnections>().App,
+                provider.GetRequiredService<TimeProvider>(),
+                TimeSpan.FromHours(
                     provider.GetRequiredService<IOptions<Application.Configuration.Security.IdempotencyOptions>>().Value.ValidityHours)));
             services.AddHostedService<IdempotencyCleanupWorker>();
             if (!environment.IsEnvironment("Testing"))

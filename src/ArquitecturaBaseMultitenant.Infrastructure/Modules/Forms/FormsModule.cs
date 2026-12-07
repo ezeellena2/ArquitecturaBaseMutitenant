@@ -7,7 +7,6 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Reade
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Reports;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -40,8 +39,7 @@ public static class FormsModule
         services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.
         services.AddScoped<IFormWorkLease>(provider => new FormWorkLeaseStore(
-            provider.GetRequiredService<IConfiguration>().GetConnectionString("appdb")
-                ?? throw new InvalidOperationException("The catalog file barrier needs the appdb connection."),
+            provider.GetRequiredService<DatabaseConnections>().App,
             provider.GetRequiredService<ITenantContext>(), provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<FormsOptions>>(), provider.GetRequiredService<ILogger<FormWorkLeaseStore>>()));
         return services;

@@ -18,11 +18,11 @@
 
 ## Copiá de
 - `Application/Interfaces/Integrations/Messaging/IMessageQueue.cs` y `Application/Models/Messaging/QueuedMessageDefinition.cs` (E17).
-- `Infrastructure/BackgroundJobs/TenantJobRunner.cs` (E5).
+- `Infrastructure/Persistence/DatabaseConnections.cs` (E17) y `Infrastructure/BackgroundJobs/TenantJobRunner.cs` (E5).
 
 ## Lo verifica
 - `PeriodicWorkerArchitectureTests` (E0), `ApplicationPackagesTests` (E0)
-- `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0)
+- `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0), `ConnectionBudgetTests` (E17, KAN-436)
 
 ## Detalle
 [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) · [concurrencia](concurrencia.md) · [guardado](guardado.md) · [multitenancy](multitenancy.md)
