@@ -48,6 +48,12 @@ public sealed class DatabaseConnections
 
     public string Health => _health ?? throw new InvalidOperationException(MissingMessage);
 
+    /// <summary>
+    /// Latido de la conexión del lock, que queda quieta mientras dura el trabajo: un balanceador o un firewall que corta las
+    /// conexiones inactivas soltaría el lock con la corrida viva.
+    /// </summary>
+    public const int JobLockKeepAliveSeconds = 30;
+
     /// <summary>Sin pool: cerrar la conexión suelta el advisory lock de sesión que tomó (<c>ScheduledJobLocks</c>).</summary>
     public string JobLocks => _jobLocks ?? throw new InvalidOperationException(MissingMessage);
 
@@ -80,6 +86,11 @@ public sealed class DatabaseConnections
     private static string BuildUnpooledConnection(string rawConnectionString, string usageKey)
     {
         var builder = new NpgsqlConnectionStringBuilder(rawConnectionString) { Pooling = false };
+        if (builder.KeepAlive <= 0)
+        {
+            builder.KeepAlive = JobLockKeepAliveSeconds;
+        }
+
         return Named(builder, usageKey);
     }
 

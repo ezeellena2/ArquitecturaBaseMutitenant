@@ -48,6 +48,9 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
         });
         var jobLocks = new NpgsqlConnectionStringBuilder(connections.JobLocks);
         Assert.False(jobLocks.Pooling);
+        // La conexión del lock queda quieta mientras corre el trabajo: sin latido, un corte por inactividad de la red
+        // soltaría el lock con la corrida viva y otra copia entraría.
+        Assert.Equal(DatabaseConnections.JobLockKeepAliveSeconds, jobLocks.KeepAlive);
         Assert.Equal(5, new[] { app.ApplicationName, messaging.ApplicationName, jobs.ApplicationName, health.ApplicationName, jobLocks.ApplicationName }
             .Distinct(StringComparer.Ordinal).Count());
         Assert.Same(connections, factory.Services.GetRequiredService<DatabaseConnections>());
