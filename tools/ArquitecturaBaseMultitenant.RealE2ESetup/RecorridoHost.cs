@@ -45,6 +45,8 @@ internal static class RecorridoHost
         {
             RecorridoWhatsAppModule.Configure(builder);
             RecorridoAssistantModule.Configure(builder);
+            // Verificación de catalogo-y-reportes: el modelo falso también pide un reporte y dice qué datasets recibió.
+            builder.ConfigureTestServices(ReportScenario.Configure);
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IPublicOrigin>();
@@ -74,6 +76,7 @@ internal static class RecorridoHost
         var assistant = new AssistantFileBridge(app.Services, readyFile, isolated: true);
         var quota = new RecorridoInvitationQuota(app.Services);
         var forms = new FormsCommand(formsCapture, client, factory.AdminConnectionString);
+        var reports = new ReportsCommand(app.Services);
         await using (var marker = new FileStream(readyFile, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             await marker.FlushAsync(ct);
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
@@ -95,6 +98,8 @@ internal static class RecorridoHost
             await PrivateCommandGuard.ExecuteAsync(readyFile, "invitation-quota", quota.ExecuteAsync, ct);
             // E12: lo que escribe un contacto con el nombre de su perfil y el plan de las lecturas de las opciones.
             await PrivateCommandGuard.ExecuteAsync(readyFile, "forms", forms.ExecuteAsync, ct);
+            // catalogo-y-reportes: otra organización con su Dueña, para pedir desde ahí un reporte ajeno por su id.
+            await PrivateCommandGuard.ExecuteAsync(readyFile, "reports", reports.ExecuteAsync, ct);
             // Un único claim email por tick; WhatsApp cifrado permanece disponible para su control privado.
             await RecorridoEmailPump.ProcessOnceAsync(app.Services, ct);
         }

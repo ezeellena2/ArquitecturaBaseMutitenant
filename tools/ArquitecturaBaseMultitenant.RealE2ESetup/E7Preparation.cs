@@ -18,6 +18,18 @@ internal static class E7Preparation
     public static async Task<(Guid BusinessId, Guid UserId)> PrepareAsync(IServiceProvider rootServices,
         Email email, CancellationToken cancellationToken)
     {
+        var prepared = await CreateOwnerAsync(rootServices, email, "Empresa E2E", cancellationToken);
+        await PublicSiteSetup.PrepareAsync(rootServices, cancellationToken);
+        return prepared;
+    }
+
+    /// <summary>
+    /// Una cuenta con su correo verificado, los documentos legales aceptados y su espacio Personal, Dueña de una organización
+    /// nueva y activa con ese nombre. La usa la preparación E7 y, para otra organización, la orden «reports» del E2E de reportes.
+    /// </summary>
+    public static async Task<(Guid BusinessId, Guid UserId)> CreateOwnerAsync(IServiceProvider rootServices,
+        Email email, string organizationName, CancellationToken cancellationToken)
+    {
         await using var scope = rootServices.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var personalSpaces = services.GetRequiredService<IPersonalSpaceProvisioner>();
@@ -64,7 +76,7 @@ internal static class E7Preparation
             }, CommitPolicy.OnSuccess, cancellationToken);
         }
 
-        var business = Tenant.CreateBusiness("Empresa E2E", requiresApproval: false);
+        var business = Tenant.CreateBusiness(organizationName, requiresApproval: false);
         if (business.Activate().IsFailure)
             throw new InvalidOperationException("The E2E organization could not be activated.");
         using (tenantScope.Enter(business.Id))
@@ -78,7 +90,6 @@ internal static class E7Preparation
             }, CommitPolicy.OnSuccess, cancellationToken);
         }
 
-        await PublicSiteSetup.PrepareAsync(rootServices, cancellationToken);
         return (business.Id, created.Value);
     }
 }
