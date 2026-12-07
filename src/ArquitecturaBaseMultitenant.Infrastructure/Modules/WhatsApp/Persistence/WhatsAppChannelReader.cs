@@ -153,6 +153,16 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         Accounts(await (platform ? Active().Where(value => value.OrganizationId == null) : Organization()).OrderBy(value => value.ConnectedAtUtc)
             .ThenBy(value => value.Id).Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken)).ToArrayAsync(ct));
 
+    public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(wabaId)
+            ? []
+            : await Organization().Where(value => value.WabaId == wabaId)
+                .OrderBy(value => value.Status != WhatsAppNumberStatus.Connected)
+                .ThenBy(value => value.ConnectedAtUtc)
+                .ThenBy(value => value.Id)
+                .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken))
+                .ToArrayAsync(ct);
+
     public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAllTemplateAccountsAsync(CancellationToken ct) =>
         Accounts(await Active().OrderBy(value => value.ConnectedAtUtc).ThenBy(value => value.Id)
             .Select(value => new WhatsAppTemplateAccountRow(value.Id, value.WabaId, value.EncryptedToken)).ToArrayAsync(ct));

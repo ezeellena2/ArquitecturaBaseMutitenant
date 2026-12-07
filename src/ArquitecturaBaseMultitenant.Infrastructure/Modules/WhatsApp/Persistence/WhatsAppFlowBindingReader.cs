@@ -82,13 +82,16 @@ internal sealed class WhatsAppFlowBindingReader(
         ArgumentNullException.ThrowIfNull(versionIds);
         Guid[] ids = [.. versionIds.Distinct()];
         if (ids.Length == 0) return [];
-        // Lo publicado con un Flow en Meta, marcado o no: la deprecación no cambia State, así que un deprecado sigue Published.
+        // Lo que pudo quedar publicado en Meta, marcado o no: la deprecación no cambia State, así que un deprecado sigue Published, y
+        // el Flow de una publicación que falló o se descartó después de pedir publicarlo también se retira (225).
         var tenantId = tenantContext.RequiredTenantId;
         return await context.Set<WhatsAppFlowBinding>().AsNoTracking()
             .Where(row => row.TenantId == tenantId
                 && ids.Contains(row.VersionId)
-                && row.State == WhatsAppFlowBindingState.Published
-                && row.MetaFlowId != null)
+                && row.MetaFlowId != null
+                && (row.State == WhatsAppFlowBindingState.Published
+                    || (row.State == WhatsAppFlowBindingState.Failed
+                        && (row.Step == WhatsAppFlowPublicationStep.Publish || row.Step == WhatsAppFlowPublicationStep.Verify))))
             .Select(row => new WhatsAppFlowRetirementRow(row.Id, row.VersionId, row.DeprecationState, row.DeprecatedAtUtc))
             .ToListAsync(ct);
     }
@@ -98,11 +101,14 @@ internal sealed class WhatsAppFlowBindingReader(
     {
         if (limit <= 0) return [];
         var tenantId = tenantContext.RequiredTenantId;
-        // Repite las condiciones del índice parcial IX_WhatsAppFlowBindings_DeprecationDue (publicado y sin deprecar) para que lo use.
+        // Repite las condiciones del índice parcial IX_WhatsAppFlowBindings_DeprecationDue (publicado y sin deprecar) para que lo use en
+        // lo publicado. El Flow de una publicación que falló o se descartó después de pedir publicarlo (225) va por el índice de la
+        // organización: son pocos, y pudieron quedar publicados en Meta.
         return await context.Set<WhatsAppFlowBinding>().AsNoTracking()
             .Where(row => row.TenantId == tenantId
-                && row.State == WhatsAppFlowBindingState.Published
-                && row.DeprecatedAtUtc == null
+                && ((row.State == WhatsAppFlowBindingState.Published && row.DeprecatedAtUtc == null)
+                    || (row.State == WhatsAppFlowBindingState.Failed
+                        && (row.Step == WhatsAppFlowPublicationStep.Publish || row.Step == WhatsAppFlowPublicationStep.Verify)))
                 && row.DeprecationState == null
                 && row.MetaFlowId != null
                 && (row.DeprecationNextCheckAtUtc == null || row.DeprecationNextCheckAtUtc <= nowUtc))

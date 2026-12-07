@@ -117,7 +117,10 @@ internal sealed partial class WhatsAppFlowDeprecationService(
                         binding.MetaFlowId!,
                         binding.FlowName,
                         reserved.Value,
-                        CheckFirst: binding.DeprecationState == WhatsAppFlowDeprecationState.Uncertain));
+                        // El de una publicación sin confirmar se consulta en cada turno: si sigue en borrador no hay nada que pedir.
+                        CheckFirst: binding.DeprecationState == WhatsAppFlowDeprecationState.Uncertain
+                            || binding.State != WhatsAppFlowBindingState.Published,
+                        ConfirmedPublished: binding.State == WhatsAppFlowBindingState.Published));
                 }
 
                 return Result.Success<WhatsAppFlowDeprecationWork?>(null);
@@ -182,17 +185,26 @@ internal sealed partial class WhatsAppFlowDeprecationService(
                     return WhatsAppFlowDeprecationOutcome.Uncertain;
                 case WhatsAppFlowDeprecationCheck.Other:
                     return WhatsAppFlowDeprecationOutcome.Rejected;
+                case WhatsAppFlowDeprecationCheck.Draft:
+                    // El de una publicación que falló o se descartó sin saber si salió: en borrador nadie lo puede abrir, no hay nada
+                    // que retirar. Uno que se confirmó publicado no vuelve a borrador: eso es otro Flow, un rechazo.
+                    return work.ConfirmedPublished ? WhatsAppFlowDeprecationOutcome.Rejected : WhatsAppFlowDeprecationOutcome.Deprecated;
             }
         }
 
         return await client.DeprecateAsync(work.WabaId, work.MetaFlowId, work.FlowName, token, ct);
     }
 
+    // El token de un número de esa WABA: el primero que se puede abrir, entre los conectados primero. Un token ilegible, o el de un
+    // número que pide reconectarse, no frena la deprecación si otro número de la misma cuenta tiene uno bueno.
     private async Task<string?> ResolveTokenAsync(string wabaId, CancellationToken ct)
     {
-        var accounts = await channels.ListTemplateAccountsAsync(platform: false, ct);
-        var account = accounts.FirstOrDefault(row => string.Equals(row.WabaId, wabaId, StringComparison.Ordinal));
-        return account is null ? null : protector.TryUnprotect(account.ChannelId, account.EncryptedToken) is { Length: > 0 } token ? token : null;
+        foreach (var number in await channels.ListAccountNumbersAsync(wabaId, ct))
+        {
+            if (protector.TryUnprotect(number.ChannelId, number.EncryptedToken) is { Length: > 0 } token) return token;
+        }
+
+        return null;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "WhatsApp Flow binding {BindingId} marked retired; its Flow will be deprecated.")]

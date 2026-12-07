@@ -29,10 +29,13 @@ internal sealed class WhatsAppFlowSessionReader(ApplicationDbContext context, IT
         var chats = context.Set<WhatsAppChat>().AsNoTracking();
         var contacts = context.Set<WhatsAppContact>().AsNoTracking();
         // Una respuesta todavía en la cola de entrada no sabe de qué sesión es (el flow_token viaja cifrado): cuenta la del mismo número
-        // y contacto recibida antes del vencimiento. Sin cota inferior: ante la duda se espera, nunca se depreca una sesión viva.
+        // y contacto recibida antes del vencimiento. Sin cota inferior: ante la duda se espera, nunca se depreca una sesión viva. Una que
+        // agotó sus intentos (sin próximo intento) ya no se va a procesar y no cuenta: si no, frenaría para siempre a todo formulario
+        // que después se le mande a ese contacto.
         var queuedReplies = context.Set<WhatsAppMessage>().AsNoTracking()
             .Where(message => message.Direction == WhatsAppMessageDirection.Inbound
                 && message.ProcessedAtUtc == null
+                && message.NextAttemptAtUtc != null
                 && message.ProtectedFlowResponse != null);
 
         return await context.Set<WhatsAppFlowSession>().AsNoTracking()

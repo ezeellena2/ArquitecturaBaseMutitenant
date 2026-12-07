@@ -36,6 +36,11 @@ public interface IWhatsAppChannelReader
     Task<WhatsAppSendingChannelRow?> FindSendingAsync(Guid? channelId, string phoneNumberId, CancellationToken ct);
     /// <summary>Las cuentas de WhatsApp de los números vigentes de la organización del claim o de Plataforma, una vez cada una.</summary>
     Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct);
+    /// <summary>
+    /// Todos los números vigentes de la organización del claim en esa cuenta de WhatsApp, los conectados primero y después los más viejos:
+    /// con qué tokens se le puede pedir algo a Meta por esa cuenta, en orden (E17, deprecar un Flow).
+    /// </summary>
+    Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct);
     /// <summary>Las cuentas de WhatsApp de todos los números vigentes, para sincronizar sus plantillas.</summary>
     Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAllTemplateAccountsAsync(CancellationToken ct);
     /// <summary>Si la cuenta de WhatsApp es la de algún número vigente.</summary>

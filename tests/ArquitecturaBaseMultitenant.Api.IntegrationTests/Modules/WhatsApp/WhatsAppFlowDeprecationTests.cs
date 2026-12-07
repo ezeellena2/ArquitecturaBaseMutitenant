@@ -108,6 +108,30 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_reply_that_used_up_its_attempts_no_longer_holds_the_flows_later_sent_to_that_contact()
+    {
+        // Revisión E17: la respuesta del formulario A falló hasta agotar sus intentos; días después, al mismo contacto y por el mismo
+        // número, se le manda B, que no contesta y vence. La respuesta fallida ya no se va a procesar: no es un envío abierto de B.
+        var env = await StageAsync("WA Deprecar respuesta agotada");
+        var channel = await env.ConnectAsync("token-a");
+        var nowUtc = env.NowUtc;
+        var binding = await env.SeedBindingAsync(channel.WabaId, "880201");
+        env.Forms.Retired.Add(binding.VersionId);
+        var session = await env.SeedSessionAsync(channel, binding, nowUtc.AddHours(-3), nowUtc.AddHours(-1));
+        var failedReply = await env.SeedQueuedReplyAsync(channel, session.Phone, occurredAtUtc: nowUtc.AddDays(-2));
+        await env.ExhaustReplyAsync(failedReply);
+
+        var retirement = Assert.Single(await env.RetirementAsync([binding.VersionId]));
+        Assert.Equal(0, retirement.OpenSends);
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        var work = (await env.RunAsync(service => service.ReserveAsync(Ct))).Value;
+        Assert.NotNull(work);
+        Assert.Equal(binding.Id, work.BindingId);
+        Assert.True((await env.RunAsync(service => service.DeprecateAsync(work, Ct))).IsSuccess);
+        Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await env.ReadBindingAsync(binding.Id)).DeprecationState);
+    }
+
+    [Fact]
     public async Task Each_account_uses_its_own_number_token_and_without_one_the_attempt_is_a_rejection()
     {
         var env = await StageAsync("WA Deprecar cuentas");
@@ -141,6 +165,32 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         Assert.Equal(env.Clock.GetUtcNow().UtcDateTime.AddMinutes(5), rejected.DeprecationNextCheckAtUtc);
         Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await env.ReadBindingAsync(bindingB.Id)).DeprecationState);
         Assert.Equal(env.NowUtc.AddHours(1), (await env.ReadBindingAsync(bindingA.Id)).DeprecationNextCheckAtUtc);
+    }
+
+    [Fact]
+    public async Task An_unreadable_token_or_a_number_to_reconnect_does_not_stop_another_number_of_the_same_account()
+    {
+        // Revisión E17: la WABA tiene tres números. El más viejo tiene un token que ya no se abre y otro pide reconectarse; el tercero,
+        // conectado, tiene uno bueno: la deprecación sale con ese, en el primer intento.
+        var env = await StageAsync("WA Deprecar otro número");
+        var oldest = await env.ConnectAsync("token-ilegible", connectedAtUtc: env.NowUtc.AddDays(-3));
+        var toReconnect = await env.ConnectAsync("token-rechazado", oldest.WabaId, env.NowUtc.AddDays(-2));
+        await env.ConnectAsync("token-bueno", oldest.WabaId, env.NowUtc.AddDays(-1));
+        await env.BreakTokenAsync(oldest);
+        await env.SetStatusAsync(toReconnect, WhatsAppNumberStatus.ReconnectRequired);
+        var binding = await env.SeedBindingAsync(oldest.WabaId, "770101");
+        env.Forms.Retired.Add(binding.VersionId);
+
+        Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
+        var work = (await env.RunAsync(service => service.ReserveAsync(Ct))).Value;
+        Assert.NotNull(work);
+        Assert.True((await env.RunAsync(service => service.DeprecateAsync(work, Ct))).IsSuccess);
+
+        var call = Assert.Single(env.Meta.Deprecations, call => call.MetaFlowId == binding.MetaFlowId);
+        Assert.Equal("token-bueno", call.Token);
+        var deprecated = await env.ReadBindingAsync(binding.Id);
+        Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, deprecated.DeprecationState);
+        Assert.Equal(0, deprecated.DeprecationFailureCount);
     }
 
     [Fact]
@@ -181,32 +231,49 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task The_published_flows_of_a_discarded_publication_are_retired_and_a_marked_binding_is_no_longer_sent()
+    public async Task The_flows_of_a_discarded_publication_are_retired_and_an_unconfirmed_one_is_checked_before_asking_meta()
     {
         var env = await StageAsync("WA Deprecar descartada");
         var accountA = await env.ConnectAsync("token-a");
         var accountB = await env.ConnectAsync("token-b");
+        var accountC = await env.ConnectAsync("token-c");
         var versionId = Guid.NewGuid();
         var publicationId = Guid.NewGuid();
         var published = await env.SeedBindingAsync(accountA.WabaId, "550001", versionId, publicationId);
-        var unconfirmed = await env.SeedBindingAsync(accountB.WabaId, "550002", versionId, publicationId, publish: false);
+        var stillDraft = await env.SeedBindingAsync(accountB.WabaId, "550002", versionId, publicationId, publish: false);
+        var wentOut = await env.SeedBindingAsync(accountC.WabaId, "550003", versionId, publicationId, publish: false);
 
-        // «Descartar esta publicación» (225): lo que no salió queda fallido, y lo publicado queda publicado en Meta.
+        // «Descartar esta publicación» (225): lo que no se confirmó queda fallido, aunque pudo salir en Meta, y lo publicado sigue
+        // publicado. Los tres Flows pudieron quedar abiertos, así que los tres se retiran.
         Assert.True((await env.RunAsync(service => service.ResolveAsync(publicationId, published: false, Ct))).IsSuccess);
         env.Forms.Retired.Add(versionId);
 
         Assert.True((await env.RunAsync(service => service.MarkRetiredAsync(Ct))).IsSuccess);
         Assert.Null(await env.FindSendableBindingAsync(versionId, accountA.WabaId));
-        var work = (await env.RunAsync(service => service.ReserveAsync(Ct))).Value;
-        Assert.NotNull(work);
-        Assert.True((await env.RunAsync(service => service.DeprecateAsync(work, Ct))).IsSuccess);
-        Assert.Null((await env.RunAsync(service => service.ReserveAsync(Ct))).Value);
+        Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, (await env.ReadBindingAsync(stillDraft.Id)).DeprecationState);
+        Assert.Equal(StructuredDeprecationState.Uncertain, Assert.Single(await env.RetirementAsync([versionId])).State);
 
-        Assert.Equal(published.MetaFlowId, Assert.Single(env.Meta.Deprecations).MetaFlowId);
-        Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await env.ReadBindingAsync(published.Id)).DeprecationState);
-        var failed = await env.ReadBindingAsync(unconfirmed.Id);
-        Assert.Equal(WhatsAppFlowBindingState.Failed, failed.State);
-        Assert.Null(failed.DeprecationState);
+        // Uno sin confirmar se consulta primero: si sigue en borrador no hay nada que retirar, y si salió se depreca.
+        var works = new List<WhatsAppFlowDeprecationWork>();
+        for (var turn = 0; turn < 4 && (await env.RunAsync(service => service.ReserveAsync(Ct))).Value is { } work; turn++)
+        {
+            works.Add(work);
+            env.Meta.CheckResult = work.BindingId == wentOut.Id ? WhatsAppFlowDeprecationCheck.Published : WhatsAppFlowDeprecationCheck.Draft;
+            Assert.True((await env.RunAsync(service => service.DeprecateAsync(work, Ct))).IsSuccess);
+        }
+
+        Assert.Equal(3, works.Count);
+        Assert.Equal((false, true), works.Where(row => row.BindingId == published.Id).Select(row => (row.CheckFirst, row.ConfirmedPublished)).Single());
+        Assert.All(works.Where(row => row.BindingId != published.Id), row => Assert.Equal((true, false), (row.CheckFirst, row.ConfirmedPublished)));
+        Assert.Equal(new[] { stillDraft.MetaFlowId, wentOut.MetaFlowId }.Order(), env.Meta.Checks.Select(call => call.MetaFlowId).Order());
+        Assert.Equal(new[] { published.MetaFlowId, wentOut.MetaFlowId }.Order(), env.Meta.Deprecations.Select(call => call.MetaFlowId).Order());
+        foreach (var binding in new[] { published, stillDraft, wentOut })
+        {
+            Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await env.ReadBindingAsync(binding.Id)).DeprecationState);
+        }
+
+        Assert.Equal(WhatsAppFlowBindingState.Failed, (await env.ReadBindingAsync(stillDraft.Id)).State);
+        Assert.Equal(StructuredDeprecationState.Deprecated, Assert.Single(await env.RetirementAsync([versionId])).State);
     }
 
     [Fact]
@@ -420,12 +487,12 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         public Guid OrganizationId => organizationId;
         public DateTime NowUtc { get; } = Start.UtcDateTime;
 
-        public async Task<WhatsAppChannel> ConnectAsync(string token)
+        public async Task<WhatsAppChannel> ConnectAsync(string token, string? wabaId = null, DateTime? connectedAtUtc = null)
         {
             var phoneId = WhatsAppAttentionJourney.NewNumberId();
-            var channel = WhatsAppChannel.Connect(organizationId, null, phoneId, "waba-" + phoneId,
+            var channel = WhatsAppChannel.Connect(organizationId, null, phoneId, wabaId ?? "waba-" + phoneId,
                 PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, "Org Deprecar", false, true, WhatsAppChannelSource.Signup,
-                "America/Argentina/Buenos_Aires", NowUtc.AddDays(-1));
+                "America/Argentina/Buenos_Aires", connectedAtUtc ?? NowUtc.AddDays(-1));
             await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
             {
                 channel.ProtectSecrets(services.GetRequiredService<IWhatsAppTokenProtector>().Protect(channel.Id, token), null);
@@ -444,6 +511,26 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
             var encrypted = scope.ServiceProvider.GetRequiredService<IWhatsAppTokenProtector>().Protect(channel.Id, token);
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
                 UPDATE identity."WhatsAppChannels" SET "EncryptedToken" = {encrypted} WHERE "Id" = {channel.Id}
+                """, Ct);
+        }
+
+        /// <summary>El token del número ya no se puede abrir, como uno cifrado con una clave que se perdió.</summary>
+        public async Task BreakTokenAsync(WhatsAppChannel channel)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+            byte[] unreadable = [1, 2, 3, 4];
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+                UPDATE identity."WhatsAppChannels" SET "EncryptedToken" = {unreadable} WHERE "Id" = {channel.Id}
+                """, Ct);
+        }
+
+        public async Task SetStatusAsync(WhatsAppChannel channel, WhatsAppNumberStatus status)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+                UPDATE identity."WhatsAppChannels" SET "Status" = {status.ToString()} WHERE "Id" = {channel.Id}
                 """, Ct);
         }
 
@@ -495,6 +582,16 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
             using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
                 UPDATE identity."WhatsAppMessages" SET "ProcessedAtUtc" = {NowUtc} WHERE "Id" = {messageId}
+                """, Ct);
+        }
+
+        /// <summary>La respuesta falló hasta agotar sus intentos: queda sin procesar y sin próximo intento, como la deja la cola.</summary>
+        public async Task ExhaustReplyAsync(Guid messageId)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            using var _ = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(organizationId);
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+                UPDATE identity."WhatsAppMessages" SET "NextAttemptAtUtc" = NULL, "Status" = 'Failed' WHERE "Id" = {messageId}
                 """, Ct);
         }
 

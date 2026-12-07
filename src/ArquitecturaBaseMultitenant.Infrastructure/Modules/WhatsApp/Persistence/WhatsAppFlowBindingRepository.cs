@@ -75,11 +75,13 @@ internal sealed class WhatsAppFlowBindingRepository(
     {
         var tenantId = RequireTenant();
         if (limit <= 0) return [];
-        // Repite las condiciones del índice parcial IX_WhatsAppFlowBindings_DeprecationDue para que lo use.
+        // Repite las condiciones del índice parcial IX_WhatsAppFlowBindings_DeprecationDue para que lo use en lo publicado; el Flow de una
+        // publicación que falló o se descartó después de pedir publicarlo (225) también se depreca, y va por el índice de la organización.
         var rows = await context.Set<WhatsAppFlowBinding>().FromSqlInterpolated($"""
             SELECT * FROM tenant."WhatsAppFlowBindings"
             WHERE "TenantId" = {tenantId}
-              AND "State" = 'Published' AND "DeprecatedAtUtc" IS NULL
+              AND (("State" = 'Published' AND "DeprecatedAtUtc" IS NULL)
+                OR ("State" = 'Failed' AND "Step" IN ('Publish', 'Verify') AND "MetaFlowId" IS NOT NULL))
               AND "DeprecationState" IN ('Pending', 'Uncertain')
               AND "DeprecationNextCheckAtUtc" <= {nowUtc}
             ORDER BY "DeprecationNextCheckAtUtc", "Id"

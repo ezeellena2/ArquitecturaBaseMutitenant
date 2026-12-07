@@ -173,6 +173,7 @@ public sealed class WhatsAppB7AdversarialTests
         public Task<bool> IsActiveAsync(string phoneNumberId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListOrganizationIdsWithNumbersAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListAccountNumbersAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppInboundChannel?> FindInboundAsync(Guid? channelId, string phoneNumberId, CancellationToken ct) => throw new NotSupportedException();
     }
 }

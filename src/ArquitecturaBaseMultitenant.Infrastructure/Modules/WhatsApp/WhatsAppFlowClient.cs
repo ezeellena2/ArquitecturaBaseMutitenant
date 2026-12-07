@@ -243,18 +243,21 @@ internal sealed class WhatsAppFlowClient(
                     return WhatsAppFlowDeprecationOutcome.Uncertain;
 
                 case WhatsAppFlowHttpOutcome.Success:
-                    // Solo un 2xx con success es definitivo. Sin esa confirmación pudo haber surtido efecto y una consulta inmediata puede
-                    // ver todavía el estado viejo: queda sin confirmar, y se consulta antes de repetir.
-                    return document is not null
-                        && WhatsAppMetaJson.TryProperty(document.RootElement, "success", out var acknowledged)
-                        && acknowledged.ValueKind == JsonValueKind.True
-                            ? WhatsAppFlowDeprecationOutcome.Deprecated
-                            : WhatsAppFlowDeprecationOutcome.Uncertain;
+                    // Solo un 2xx con success es definitivo. Un 2xx que no dice nada pudo haber surtido efecto y una consulta inmediata
+                    // puede ver todavía el estado viejo: queda sin confirmar, y se consulta antes de repetir. Uno con success:false es una
+                    // respuesta de Meta, no una duda: se consulta como un 4xx, así un Flow que sigue publicado cuenta como rechazo y los
+                    // intentos se acaban, en vez de repetir el POST cada 5 minutos para siempre.
+                    var acknowledged = document is not null && WhatsAppMetaJson.TryProperty(document.RootElement, "success", out var success)
+                        ? success.ValueKind
+                        : JsonValueKind.Undefined;
+                    if (acknowledged == JsonValueKind.True) return WhatsAppFlowDeprecationOutcome.Deprecated;
+                    if (acknowledged != JsonValueKind.False) return WhatsAppFlowDeprecationOutcome.Uncertain;
+                    break;
             }
         }
 
-        // Lección 1 (R1021a #1): un 4xx no se lee como «sin efecto» ni se repite a ciegas. Se consulta el Flow por id, nombre y WABA:
-        // si ya está deprecado es éxito; otro estado, otro Flow o una consulta rechazada es un rechazo.
+        // Lección 1 (R1021a #1): un 4xx (o un 2xx con success:false) no se lee como «sin efecto» ni se repite a ciegas. Se consulta el
+        // Flow por id, nombre y WABA: si ya está deprecado es éxito; otro estado, otro Flow o una consulta rechazada es un rechazo.
         return await CheckDeprecationAsync(wabaId, metaFlowId, flowName, token, ct) switch
         {
             WhatsAppFlowDeprecationCheck.Deprecated => WhatsAppFlowDeprecationOutcome.Deprecated,
@@ -287,6 +290,7 @@ internal sealed class WhatsAppFlowClient(
         {
             "PUBLISHED" => WhatsAppFlowDeprecationCheck.Published,
             "DEPRECATED" => WhatsAppFlowDeprecationCheck.Deprecated,
+            "DRAFT" => WhatsAppFlowDeprecationCheck.Draft,
             null => WhatsAppFlowDeprecationCheck.Uncertain,
             _ => WhatsAppFlowDeprecationCheck.Other,
         };

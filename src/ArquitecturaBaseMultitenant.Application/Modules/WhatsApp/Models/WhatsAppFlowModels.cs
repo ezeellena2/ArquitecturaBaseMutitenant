@@ -89,7 +89,8 @@ public sealed record WhatsAppFlowVerifyResult(
 
 /// <summary>
 /// Lo que dice Meta del Flow de un binding al consultarlo por id, nombre técnico y WABA (E17, B10): antes de repetir una deprecación sin
-/// confirmar y después de cualquier 4xx al deprecar. <see cref="Other"/> es otro estado, otro Flow o una consulta rechazada.
+/// confirmar y después de cualquier 4xx al deprecar. <see cref="Draft"/> nunca llegó a publicarse; <see cref="Other"/> es otro estado,
+/// otro Flow o una consulta rechazada.
 /// </summary>
 public enum WhatsAppFlowDeprecationCheck
 {
@@ -97,6 +98,7 @@ public enum WhatsAppFlowDeprecationCheck
     Deprecated,
     Other,
     Uncertain,
+    Draft,
 }
 
 public sealed record WhatsAppFlowPreviewResult(
@@ -141,8 +143,9 @@ public sealed record WhatsAppFlowRetirementRow(Guid BindingId, Guid VersionId, W
 
 /// <summary>
 /// Un turno de deprecación reservado (E17, B9): el binding, su identidad en Meta (id, nombre técnico y WABA) y el número de turno con
-/// que se guarda el resultado. <see cref="CheckFirst"/> pide consultar antes de repetir un intento que quedó sin confirmar. El token no
-/// entra: se lee del número de esa WABA justo antes de llamar a Meta.
+/// que se guarda el resultado. <see cref="CheckFirst"/> pide consultar antes de repetir un intento que quedó sin confirmar.
+/// <see cref="ConfirmedPublished"/> es falso para el Flow de una publicación que falló o se descartó (225) sin saber si salió: si sigue
+/// en borrador en Meta, no hay nada que retirar. El token no entra: se lee del número de esa WABA justo antes de llamar a Meta.
 /// </summary>
 public sealed record WhatsAppFlowDeprecationWork(
     Guid BindingId,
@@ -151,7 +154,8 @@ public sealed record WhatsAppFlowDeprecationWork(
     string MetaFlowId,
     string FlowName,
     long Fence,
-    bool CheckFirst)
+    bool CheckFirst,
+    bool ConfirmedPublished = true)
 {
     public override string ToString() => nameof(WhatsAppFlowDeprecationWork);
 }

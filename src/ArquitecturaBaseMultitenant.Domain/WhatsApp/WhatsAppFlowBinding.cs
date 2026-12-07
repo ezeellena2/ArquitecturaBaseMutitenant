@@ -88,10 +88,11 @@ public static class WhatsAppFlowLimits
 /// </summary>
 public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
 {
-    /// <summary>Intentos de deprecar antes de quedar «No se pudo» (E17, §Deprecar los Flows en Meta).</summary>
-    public const int MaxDeprecationAttempts = 4;
-
+    // Las esperas entre un rechazo y el intento siguiente (E17, §Deprecar los Flows en Meta): el tope sale de acá, así no hay dos.
     private static readonly TimeSpan[] RejectionWaits = [TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30)];
+
+    /// <summary>Intentos de deprecar antes de quedar «No se pudo»: uno más que las esperas entre ellos (E17, §Deprecar los Flows en Meta).</summary>
+    public static int MaxDeprecationAttempts => RejectionWaits.Length + 1;
     private static readonly TimeSpan UncertainRecheck = TimeSpan.FromMinutes(5);
 
     private WhatsAppFlowBinding() { }
@@ -121,6 +122,15 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
     public DateTime? DeprecationNextCheckAtUtc { get; private set; }
     public DateTime? DeprecatedAtUtc { get; private set; }
     public int DeprecationFailureCount { get; private set; }
+
+    /// <summary>
+    /// Si el Flow pudo quedar publicado en Meta (E17, 225): uno publicado, o el de una publicación que falló o se descartó después de
+    /// pedir publicarlo, sin saber si salió. Solo esos se deprecan; uno que no llegó a pedir publicarse no tiene nada que retirar.
+    /// </summary>
+    public bool MayBePublishedInMeta => MetaFlowId is not null
+        && (State == WhatsAppFlowBindingState.Published
+            || (State == WhatsAppFlowBindingState.Failed
+                && Step is WhatsAppFlowPublicationStep.Publish or WhatsAppFlowPublicationStep.Verify));
 
     public static WhatsAppFlowBinding Create(
         Guid publicationId,
@@ -239,15 +249,18 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
 
     /// <summary>
     /// Forms dijo que la versión ya no se usa: el Flow publicado pasa a <see cref="WhatsAppFlowDeprecationState.Pending"/> y se mira
-    /// enseguida. Si ya estaba marcado no cambia nada, así repetir la marca no reinicia los intentos.
+    /// enseguida. El de una publicación que falló o se descartó sin saber si salió pasa a «Sin confirmar», así primero se consulta en
+    /// Meta. Si ya estaba marcado no cambia nada, así repetir la marca no reinicia los intentos.
     /// </summary>
     public Result MarkRetired(DateTime nowUtc)
     {
         RequireUtc(nowUtc);
-        if (State != WhatsAppFlowBindingState.Published || MetaFlowId is null) return WhatsAppErrors.FlowBindingStaleFence;
+        if (!MayBePublishedInMeta) return WhatsAppErrors.FlowBindingStaleFence;
         if (DeprecationState is not null) return Result.Success();
 
-        DeprecationState = WhatsAppFlowDeprecationState.Pending;
+        DeprecationState = State == WhatsAppFlowBindingState.Published
+            ? WhatsAppFlowDeprecationState.Pending
+            : WhatsAppFlowDeprecationState.Uncertain;
         DeprecationNextCheckAtUtc = nowUtc;
         UpdatedAtUtc = nowUtc;
         return Result.Success();
@@ -261,7 +274,7 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
     {
         RequireUtc(nowUtc);
         RequireUtc(nextCheckAtUtc);
-        if (State != WhatsAppFlowBindingState.Published || DeprecationInFlight
+        if (!MayBePublishedInMeta || DeprecationInFlight
             || DeprecationState is WhatsAppFlowDeprecationState.Deprecated or WhatsAppFlowDeprecationState.NeedsAttention)
             return WhatsAppErrors.FlowBindingStaleFence;
 
@@ -280,7 +293,7 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leaseDuration, TimeSpan.Zero);
 
         ExpireDeprecationLease(nowUtc);
-        if (State != WhatsAppFlowBindingState.Published || MetaFlowId is null || DeprecationInFlight
+        if (!MayBePublishedInMeta || DeprecationInFlight
             || DeprecationState is not (WhatsAppFlowDeprecationState.Pending or WhatsAppFlowDeprecationState.Uncertain)
             || DeprecationNextCheckAtUtc > nowUtc || DeprecationFence == long.MaxValue)
             return WhatsAppErrors.FlowBindingStaleFence;
@@ -303,7 +316,7 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
     {
         RequireUtc(nowUtc);
         if (!Enum.IsDefined(outcome)) throw new ArgumentOutOfRangeException(nameof(outcome));
-        if (State != WhatsAppFlowBindingState.Published || !DeprecationInFlight || DeprecationFence != fence
+        if (!MayBePublishedInMeta || !DeprecationInFlight || DeprecationFence != fence
             || !(DeprecationLeaseExpiresAtUtc > nowUtc))
             return WhatsAppErrors.FlowBindingStaleFence;
 

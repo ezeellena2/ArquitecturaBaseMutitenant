@@ -157,6 +157,9 @@ public sealed class WhatsAppFlowBindingDeprecationTests
         Assert.True(binding.CompleteDeprecation(last, WhatsAppFlowDeprecationOutcome.Rejected, atUtc).IsSuccess);
 
         Assert.Equal(4, binding.DeprecationFailureCount);
+        // El tope sale de las esperas: cuatro intentos con tres esperas entre ellos, sin una constante aparte que se desfase.
+        Assert.Equal(waits.Length + 1, WhatsAppFlowBinding.MaxDeprecationAttempts);
+        Assert.Equal(WhatsAppFlowBinding.MaxDeprecationAttempts, binding.DeprecationFailureCount);
         Assert.Equal(WhatsAppFlowDeprecationState.NeedsAttention, binding.DeprecationState);
         Assert.Null(binding.DeprecationNextCheckAtUtc);
         Assert.Null(binding.DeprecatedAtUtc);
@@ -183,6 +186,46 @@ public sealed class WhatsAppFlowBindingDeprecationTests
         Assert.True(deferred.IsFailure);
         Assert.Equal(WhatsAppErrors.FlowBindingStaleFenceCode, deferred.Error.Code);
         Assert.Equal(fence, retired.DeprecationFence);
+    }
+
+    [Theory]
+    [InlineData(WhatsAppFlowPublicationStep.Publish)]
+    [InlineData(WhatsAppFlowPublicationStep.Verify)]
+    public void A_flow_whose_publication_failed_after_asking_to_publish_it_is_retired_unconfirmed_and_can_be_deprecated(
+        WhatsAppFlowPublicationStep step)
+    {
+        // 225: pedir publicarlo y no saber si salió (una publicación que falló o se descartó) deja un Flow que pudo quedar abierto en Meta.
+        var binding = NewBinding();
+        binding.RecordMetaFlowId("99887766", NowUtc.AddMinutes(-10));
+        binding.MarkFailed(step, "flow_publish_uncertain", NowUtc.AddMinutes(-5));
+        Assert.True(binding.MayBePublishedInMeta);
+
+        Assert.True(binding.MarkRetired(NowUtc).IsSuccess);
+        Assert.Equal(WhatsAppFlowDeprecationState.Uncertain, binding.DeprecationState);
+
+        var fence = binding.ReserveDeprecation(NowUtc, Lease).Value;
+        Assert.True(binding.CompleteDeprecation(fence, WhatsAppFlowDeprecationOutcome.Deprecated, NowUtc.AddSeconds(5)).IsSuccess);
+        Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, binding.DeprecationState);
+        Assert.Equal(NowUtc.AddSeconds(5), binding.DeprecatedAtUtc);
+    }
+
+    [Theory]
+    [InlineData(WhatsAppFlowPublicationStep.Create, true)]
+    [InlineData(WhatsAppFlowPublicationStep.Upload, true)]
+    [InlineData(WhatsAppFlowPublicationStep.Validate, true)]
+    [InlineData(WhatsAppFlowPublicationStep.Publish, false)]
+    public void A_flow_that_never_asked_to_be_published_or_never_reached_meta_has_nothing_to_retire(
+        WhatsAppFlowPublicationStep step, bool withFlowId)
+    {
+        var binding = NewBinding();
+        if (withFlowId) binding.RecordMetaFlowId("99887766", NowUtc.AddMinutes(-10));
+        binding.MarkFailed(step, "flow_validation_failed", NowUtc.AddMinutes(-5));
+        Assert.False(binding.MayBePublishedInMeta);
+
+        var result = binding.MarkRetired(NowUtc);
+        Assert.True(result.IsFailure);
+        Assert.Equal(WhatsAppErrors.FlowBindingStaleFenceCode, result.Error.Code);
+        Assert.Null(binding.DeprecationState);
     }
 
     private static WhatsAppFlowBinding RetiredBinding()
