@@ -37,7 +37,9 @@ if (!isolatedE2e)
 }
 
 var endpoint = postgres.Resource.PrimaryEndpoint;
-var host = endpoint.Property(EndpointProperty.Host);
+// Docker publica el puerto solo en 127.0.0.1. Con "localhost", Windows prueba antes ::1 y tarda unos 2 s en rechazarlo
+// por cada conexión nueva; el chequeo de la base corta a los 2 s y quedaba siempre en Unhealthy.
+var host = endpoint.Property(EndpointProperty.IPV4Host);
 var port = endpoint.Property(EndpointProperty.Port);
 var postgresBootstrap = builder.AddConnectionString("postgres-bootstrap",
     ReferenceExpression.Create($"Host={host};Port={port};Database=postgres;Username=postgres;Password={postgresPassword}"));
@@ -51,7 +53,17 @@ var front = builder.AddViteApp("front", "../../../ArquitecturaBaseMutitenantFron
     .WithEnvironment("MT_E2E_ISOLATED", isolatedE2e ? "1" : "0")
     .WithEnvironment("VITE_AUTH_ISSUER", issuer)
     .WithHttpsEndpoint(port: 5174, env: "PORT", isProxied: false)
-    .WithHttpsDeveloperCertificate();
+    .WithHttpsDeveloperCertificate()
+    // El panel arma los links con localhost, pero el front solo reconoce el host del issuer: con localhost
+    // muestra «Esta página no está disponible». El otro endpoint, el que agrega AddViteApp, Vite no lo atiende.
+    .WithUrls(context =>
+    {
+        foreach (var url in context.Urls)
+        {
+            if (url.Endpoint?.EndpointName == "https") url.Url = issuer;
+            else url.DisplayLocation = UrlDisplayLocation.DetailsOnly;
+        }
+    });
 
 if (isolatedE2e)
 {
