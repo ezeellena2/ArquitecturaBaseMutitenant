@@ -1,0 +1,68 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace ArquitecturaBaseMultitenant.Application.Configuration.Background;
+
+/// <summary>Modo de carga del código generado para los adaptadores de colas (ADR 0076 §9).</summary>
+public enum QueueCodeGenerationMode
+{
+    Static = 0,
+    Dynamic = 1,
+}
+
+/// <summary>
+/// Intervalos de sondeo de respaldo, durabilidad, recuperación de outbox y convivencia de versiones de las colas
+/// sobre PostgreSQL (ADR 0076 §3, §4, §6, §8 y §9).
+/// </summary>
+public sealed class QueueOptions : IValidatableObject
+{
+    public const string SectionName = "Queues";
+
+    public QueueCodeGenerationMode TypeLoadMode { get; init; } = QueueCodeGenerationMode.Static;
+
+    [Range(1, 300)]
+    public int FallbackPollSeconds { get; init; } = 30;
+
+    [Range(1, 60)]
+    public int ScheduledPollSeconds { get; init; } = 5;
+
+    [Range(5, 600)]
+    public int MetricsUpdateSeconds { get; init; } = 60;
+
+    [Range(5, 300)]
+    public int HealthCheckPollSeconds { get; init; } = 30;
+
+    [Range(5, 300)]
+    public int OrphanedSweepSeconds { get; init; } = 30;
+
+    [Range(1, 3600)]
+    public int OutboxStaleSeconds { get; init; } = 60;
+
+    [Range(1, 60)]
+    public int PostCommitFlushTimeoutSeconds { get; init; } = 10;
+
+    [Range(1, 300)]
+    public int KeyRingRetrySeconds { get; init; } = 30;
+
+    [Range(1, 3600)]
+    public int UnknownMessageRetrySeconds { get; init; } = 300;
+
+    [Range(1, 86400)]
+    public int UnknownMessageMaxAgeSeconds { get; init; } = 3600;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (!Enum.IsDefined(TypeLoadMode))
+        {
+            yield return new ValidationResult(
+                "TypeLoadMode must be a defined QueueCodeGenerationMode value.",
+                [nameof(TypeLoadMode)]);
+        }
+
+        if (UnknownMessageMaxAgeSeconds < UnknownMessageRetrySeconds)
+        {
+            yield return new ValidationResult(
+                "UnknownMessageMaxAgeSeconds must be greater than or equal to UnknownMessageRetrySeconds.",
+                [nameof(UnknownMessageMaxAgeSeconds)]);
+        }
+    }
+}

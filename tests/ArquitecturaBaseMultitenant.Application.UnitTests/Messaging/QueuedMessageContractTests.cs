@@ -1,0 +1,180 @@
+using ArquitecturaBaseMultitenant.Application.Configuration.Background;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace ArquitecturaBaseMultitenant.Application.UnitTests.Messaging;
+
+/// <summary>
+/// Comprueba el contrato neutral de mensajería y trabajos de fondo en Application (K1, ADR 0076): identidades estables,
+/// política de esperas crecientes, abandono optativo por defecto y validación de opciones de conexiones e intervalos.
+/// </summary>
+public sealed class QueuedMessageContractTests
+{
+    [Theory]
+    [InlineData("files.delete-stored-files")]
+    [InlineData("whatsapp.download-chat-media")]
+    [InlineData("whatsapp.resend-lost-flow-reply")]
+    [InlineData("forms2.publish-v2")]
+    public void Definition_accepts_lowercase_hyphenated_area_and_name(string identity)
+    {
+        var delays = new List<TimeSpan> { TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20) };
+
+        var definition = QueuedMessageDefinition.For<SampleQueuedMessage>(identity, delays, requiresKeyRing: true);
+        delays.Clear();
+
+        Assert.Equal(typeof(SampleQueuedMessage), definition.MessageType);
+        Assert.Equal(identity, definition.Identity);
+        Assert.True(definition.RequiresKeyRing);
+        Assert.Equal([TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20)], definition.RetryDelays);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("files")]
+    [InlineData("Files.delete-stored-files")]
+    [InlineData("files.Delete")]
+    [InlineData("files_area.delete")]
+    [InlineData("files.delete_files")]
+    [InlineData("files.delete.extra")]
+    [InlineData("-files.delete")]
+    [InlineData("files-.delete")]
+    [InlineData("files.-delete")]
+    [InlineData("files.delete-")]
+    [InlineData("1files.delete")]
+    [InlineData("files.1delete")]
+    public void Definition_rejects_malformed_identity(string identity)
+    {
+        Assert.False(QueuedMessageDefinition.IsValidIdentity(identity));
+        Assert.Throws<ArgumentException>(() =>
+            QueuedMessageDefinition.For<SampleQueuedMessage>(identity, [TimeSpan.FromSeconds(5)]));
+    }
+
+    [Fact]
+    public void Definition_allows_zero_retries_and_rejects_non_positive_delays()
+    {
+        var noRetry = QueuedMessageDefinition.For<SampleQueuedMessage>("files.delete-stored-files", []);
+        Assert.Empty(noRetry.RetryDelays);
+        Assert.False(noRetry.RequiresKeyRing);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            QueuedMessageDefinition.For<SampleQueuedMessage>("files.delete-stored-files", [TimeSpan.Zero]));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            QueuedMessageDefinition.For<SampleQueuedMessage>("files.delete-stored-files", [TimeSpan.FromSeconds(-1)]));
+    }
+
+    [Fact]
+    public void Doubling_delays_follow_adr_0075_schedule_up_to_max_and_total()
+    {
+        var delays = QueuedMessageDefinition.DoublingDelays(
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromHours(1),
+            TimeSpan.FromDays(1));
+
+        Assert.Equal(TimeSpan.FromSeconds(30), delays[0]);
+        Assert.Equal(TimeSpan.FromMinutes(1), delays[1]);
+        Assert.Equal(TimeSpan.FromMinutes(2), delays[2]);
+        Assert.Equal(TimeSpan.FromMinutes(4), delays[3]);
+        Assert.Equal(TimeSpan.FromMinutes(8), delays[4]);
+        Assert.Equal(TimeSpan.FromMinutes(16), delays[5]);
+        Assert.Equal(TimeSpan.FromMinutes(32), delays[6]);
+        Assert.Equal(TimeSpan.FromHours(1), delays[7]);
+        Assert.All(delays, delay => Assert.InRange(delay, TimeSpan.FromSeconds(30), TimeSpan.FromHours(1)));
+
+        var totalSeconds = delays.Sum(delay => delay.TotalSeconds);
+        var withoutLast = totalSeconds - delays[^1].TotalSeconds;
+        Assert.True(totalSeconds >= TimeSpan.FromDays(1).TotalSeconds);
+        Assert.True(withoutLast < TimeSpan.FromDays(1).TotalSeconds);
+    }
+
+    [Fact]
+    public void Doubling_delays_reject_invalid_bounds()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.Zero, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
+    public async Task Consumer_default_give_up_is_a_completed_no_op()
+    {
+        IQueuedMessageConsumer<SampleQueuedMessage> consumer = new MinimalConsumer();
+
+        await consumer.GiveUpAsync(new SampleQueuedMessage(Guid.NewGuid()), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void Background_options_bind_adr_0076_defaults_and_reject_invalid_ranges()
+    {
+        using var defaultsProvider = BuildProvider([]);
+        var pools = defaultsProvider.GetRequiredService<IOptions<DatabasePoolOptions>>().Value;
+        var queues = defaultsProvider.GetRequiredService<IOptions<QueueOptions>>().Value;
+        var jobs = defaultsProvider.GetRequiredService<IOptions<ScheduledJobOptions>>().Value;
+
+        Assert.Equal(5, pools.App);
+        Assert.Equal(3, pools.Messaging);
+        Assert.Equal(2, pools.Jobs);
+        Assert.Equal(1, pools.Health);
+
+        Assert.Equal(QueueCodeGenerationMode.Static, queues.TypeLoadMode);
+        Assert.Equal(30, queues.FallbackPollSeconds);
+        Assert.Equal(5, queues.ScheduledPollSeconds);
+        Assert.Equal(60, queues.MetricsUpdateSeconds);
+        Assert.Equal(30, queues.HealthCheckPollSeconds);
+        Assert.Equal(30, queues.OrphanedSweepSeconds);
+        Assert.Equal(60, queues.OutboxStaleSeconds);
+        Assert.Equal(300, queues.UnknownMessageRetrySeconds);
+        Assert.Equal(3600, queues.UnknownMessageMaxAgeSeconds);
+
+        Assert.Equal(2, jobs.WorkerCount);
+        Assert.Equal(30, jobs.QueuePollSeconds);
+        Assert.Equal(15, jobs.SchedulePollSeconds);
+        Assert.Equal(30, jobs.HeartbeatSeconds);
+        Assert.Equal(30, jobs.CancellationCheckSeconds);
+        Assert.Equal(300, jobs.ServerTimeoutSeconds);
+
+        using var invalidPoolProvider = BuildProvider([new("Database:Pools:App", "0")]);
+        Assert.Throws<OptionsValidationException>(() =>
+            invalidPoolProvider.GetRequiredService<IOptions<DatabasePoolOptions>>().Value);
+
+        using var invalidUnknownWindow = BuildProvider(
+        [
+            new("Queues:UnknownMessageRetrySeconds", "600"),
+            new("Queues:UnknownMessageMaxAgeSeconds", "300"),
+        ]);
+        Assert.Throws<OptionsValidationException>(() =>
+            invalidUnknownWindow.GetRequiredService<IOptions<QueueOptions>>().Value);
+
+        using var invalidServerTimeout = BuildProvider(
+        [
+            new("ScheduledJobs:HeartbeatSeconds", "60"),
+            new("ScheduledJobs:ServerTimeoutSeconds", "60"),
+        ]);
+        Assert.Throws<OptionsValidationException>(() =>
+            invalidServerTimeout.GetRequiredService<IOptions<ScheduledJobOptions>>().Value);
+    }
+
+    private static ServiceProvider BuildProvider(IEnumerable<KeyValuePair<string, string?>> values)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddApplication();
+        return services.BuildServiceProvider();
+    }
+
+    private sealed record SampleQueuedMessage(Guid? TenantId) : IQueuedMessage;
+
+    private sealed class MinimalConsumer : IQueuedMessageConsumer<SampleQueuedMessage>
+    {
+        public Task<Result> ConsumeAsync(SampleQueuedMessage message, CancellationToken ct) =>
+            Task.FromResult(Result.Success());
+    }
+}

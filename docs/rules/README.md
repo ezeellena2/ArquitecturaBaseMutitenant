@@ -24,6 +24,7 @@ Una ficha por tema, todas con el mismo formato: **Regla · Cómo se hace · Proh
 | [modulos](modulos.md) | módulos quitables (WhatsApp) |
 | [tests](tests.md) | qué test va dónde, dobles, nombres |
 | [concurrencia](concurrencia.md) | versión (`xmin`) y 409 si dos personas editan a la vez |
+| [trabajos-de-fondo](trabajos-de-fondo.md) | mensajes durables en Wolverine alistados en la UoW y trabajos recurrentes en Hangfire una vez entre copias |
 | [emails](emails.md) | value object `Email`: normalizado, validado y único |
 | [textos-libres](textos-libres.md) | limpieza automática, `TextLimits` y tipos de texto |
 | [identificacion-fiscal](identificacion-fiscal.md) | `TaxId`: CUIT, CUIL, DNI, con dígito verificador |

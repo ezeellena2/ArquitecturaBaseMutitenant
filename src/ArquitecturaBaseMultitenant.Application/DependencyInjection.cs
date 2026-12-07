@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Services.Auditing;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
@@ -64,6 +65,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
         services.AddScoped<IRequestValidator, RequestValidator>();
         services.AddSecurityOptions();
+        services.AddBackgroundOptions();
 
         return services;
     }
@@ -76,6 +78,17 @@ public static class DependencyInjection
         services.AddOptions<IdempotencyOptions>().BindConfiguration(IdempotencyOptions.SectionName)
             .ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<AccountDeletionOptions>().BindConfiguration(AccountDeletionOptions.SectionName)
+            .ValidateDataAnnotations().ValidateOnStart();
+    }
+
+    /// <summary>El presupuesto de conexiones y los intervalos de colas y trabajos programados (ADR 0076 §6).</summary>
+    private static void AddBackgroundOptions(this IServiceCollection services)
+    {
+        services.AddOptions<DatabasePoolOptions>().BindConfiguration(DatabasePoolOptions.SectionName)
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<QueueOptions>().BindConfiguration(QueueOptions.SectionName)
+            .ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<ScheduledJobOptions>().BindConfiguration(ScheduledJobOptions.SectionName)
             .ValidateDataAnnotations().ValidateOnStart();
     }
 }

@@ -4,9 +4,9 @@
 
 ## Cómo se hace
 - Domain: entidades/errores sin paquetes; Application: servicios/puertos/modelos/validadores; Infrastructure: EF/adaptadores; Api: HTTP.
-- DI explícita por capa y área: DependencyInjection/Registration, opciones validadas al arrancar; una inscripción por clase.
-- No cuentan ILogger, TimeProvider, IRequestValidator ni IUnitOfWork; IOptions y las demás dependencias sí. No partir en delegados vacíos.
+- DI explícita por capa y área: DependencyInjection/Registration, opciones validadas al arrancar y una inscripción por clase. No cuentan ILogger, TimeProvider, IRequestValidator ni IUnitOfWork; IOptions y las demás dependencias sí. No partir en delegados vacíos.
 - El servicio público abre la UoW; helpers y adaptadores de puertos neutrales trabajan dentro sin otra UoW.
+- Mensajería y trabajos ([trabajos-de-fondo](trabajos-de-fondo.md)): Wolverine y Hangfire solo en Infrastructure y Api; el mensaje lleva solo ids con su identidad en `IQueuedMessageContributor`, y el consumidor es un servicio (`IQueuedMessageConsumer<T>`).
 - Un adaptador de Integrations registrado por un módulo toma nombre del contrato, conserva tope/registro y no es helper. Un `.xlsx` o un `.csv` se lee y se escribe con `Infrastructure/Spreadsheets/TabularSpreadsheet.cs`, que lee con tope (`SpreadsheetScanner`), toma las fórmulas por su valor guardado y protege lo que escribe (`SpreadsheetCellText`): el adaptador del módulo solo traduce filas y celdas, y ClosedXML no se usa fuera de `Infrastructure.Spreadsheets`. **Sufijos de las fuentes del catálogo** ([0074](../decisions/0074-ia-integral-reportes-y-mcp.md)): no son helpers, implementan un puerto de `Interfaces/Integrations/Capabilities/` y hay una de cada una por área. `ReadSource` declara las lecturas del área (`IReadCapabilitySource`) y ejecuta cada una con el `I<X>Service` de su controller, sin autorizar (lo hace `CapabilityInvoker`); va en `Application/Services/<Área>/` y se registra con `AddScoped<IReadCapabilitySource, X>()`. `DatasetSource` declara los datasets de reporte del área (`IReportDatasetSource`) y su consulta base, un `IQueryable` sin seguimiento y nunca SQL en texto; va en Infrastructure junto a los readers y se registra con `AddReportDataset<X>()` ([reportes](../features/reportes.md)). Ninguna fuente de un área ni el núcleo del catálogo usa el módulo del Asistente, que es un canal más.
 **Sufijos de los helpers** (lista cerrada).
 | Sufijo | Qué hace |
@@ -46,7 +46,7 @@ Scheduler/Canceller/Processor/Activator son los pasos nominales de baja y activa
 - **Lo que devuelve un lector** se llama `Row`, `Response` o `Counts`; una excepción va con su motivo en la lista de `ReaderRowNamesTests` (E12), que lo controla.
 
 ## Prohibido
-- CQRS/handlers/MediatR, repositorio genérico, Scrutor, AutoMapper o Minimal APIs de negocio.
+- CQRS y mediadores (MediatR/ICommand), un `PeriodicWorker` nuevo, un consumidor con lógica en Infrastructure, repositorio genérico, Scrutor, AutoMapper o Minimal APIs de negocio.
 - EF/HttpContext en Application, IQueryable/Expression públicos o repositorios/readers en controllers.
 - Servicios que escriben mediante otro servicio; helpers con UoW o sufijo ajeno a la tabla; una `ActionSource` o una herramienta del asistente que escriba: la IA prepara y guarda la ruta de siempre ([0068](../decisions/0068-acciones-del-asistente.md)).
 

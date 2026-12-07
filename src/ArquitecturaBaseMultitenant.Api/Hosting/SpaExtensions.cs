@@ -15,7 +15,7 @@ internal static class SpaExtensions
     /// </summary>
     // Swagger y OpenAPI se reservan también fuera de Development para que allí devuelvan 404, nunca el SPA.
     private static readonly string[] BackendPrefixes =
-        ["/api", "/account", "/connect", "/signin-google", "/.well-known", "/webhooks", "/swagger", "/openapi", "/health", "/alive"];
+        ["/api", "/account", "/connect", "/signin-google", "/.well-known", "/webhooks", "/swagger", "/openapi", "/health", "/alive", "/ops"];
 
     /// <summary>
     /// Sirve el index.html del build del SPA en las rutas del navegador, para que las resuelva su router
