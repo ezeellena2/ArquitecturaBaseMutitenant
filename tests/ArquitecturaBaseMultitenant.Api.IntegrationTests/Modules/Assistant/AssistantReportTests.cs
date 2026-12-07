@@ -28,6 +28,7 @@ public sealed class AssistantReportTests
 {
     private const string LockedDataset = "test_locked";
     private const string ManyDataset = "test_many";
+    private const string LateSubjectDataset = "test_late_subject";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -111,6 +112,10 @@ public sealed class AssistantReportTests
         var gone = await SeedAsync(session, conversation.Id, "members", [Guid.NewGuid()]);
         await AssertUnavailableAsync(session, gone, "subject");
 
+        // Una persona dada de baja que la corrida de ahora proyecta, aunque el turno no la vio (más allá de sus filas o nueva).
+        var late = await SeedAsync(session, conversation.Id, LateSubjectDataset, []);
+        await AssertUnavailableAsync(session, late, "subject");
+
         // Pasar el tope de la descarga pide filtrar más; la tarjeta se sigue viendo.
         var many = await SeedAsync(session, conversation.Id, ManyDataset, []);
         using (var tooMany = await ExportAsync(session, many, "xlsx"))
@@ -172,7 +177,8 @@ public sealed class AssistantReportTests
 
     private sealed class TestDatasetSource : IReportDatasetSource
     {
-        public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } = [Dataset(LockedDataset, "test.nobody.has.it"), Dataset(ManyDataset, null)];
+        public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } = [Dataset(LockedDataset, "test.nobody.has.it"), Dataset(ManyDataset, null),
+            Dataset(LateSubjectDataset, null)];
 
         private static ReportDatasetDefinition Dataset(string key, string? permission) => new()
         {
@@ -187,11 +193,16 @@ public sealed class AssistantReportTests
 
     private sealed class ManyRowsExecutor(IReportExecutor real) : IReportExecutor
     {
-        public Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, CancellationToken cancellationToken) =>
-            query.Dataset == ManyDataset
-                ? Task.FromResult(Result.Success(new ReportResult(
-                    [new ReportColumn("status", ReportColumnType.Enum, "status"), new ReportColumn("count", ReportColumnType.Number, "count")],
-                    [.. Enumerable.Range(0, maxRows).Select(index => (IReadOnlyList<object?>)[$"S{index}", 1L])], maxRows + 1, true, [])))
-                : real.RunAsync(query, maxRows, cancellationToken);
+        public Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, CancellationToken cancellationToken) => query.Dataset switch
+        {
+            ManyDataset => Task.FromResult(Result.Success(new ReportResult(Columns,
+                [.. Enumerable.Range(0, maxRows).Select(index => (IReadOnlyList<object?>)[$"S{index}", 1L])], maxRows + 1, true, []))),
+            // Una cuenta que no existe cuenta como baja.
+            LateSubjectDataset => Task.FromResult(Result.Success(new ReportResult(Columns, [["Active", 1L]], 1, false, [Guid.NewGuid()]))),
+            _ => real.RunAsync(query, maxRows, cancellationToken),
+        };
+
+        private static readonly ReportColumn[] Columns =
+            [new ReportColumn("status", ReportColumnType.Enum, "status"), new ReportColumn("count", ReportColumnType.Number, "count")];
     }
 }

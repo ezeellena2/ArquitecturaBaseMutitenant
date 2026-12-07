@@ -20,8 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// alcance de solo lectura que abrió quien lo llama. Al proveedor van filas agregadas, como mucho
 /// <see cref="AssistantTechnicalLimits.ReportRows"/>; lo rechazado vuelve como dato, con la ruta de cada campo.
 /// </summary>
-internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, CapabilityInvoker invoker, IReportExecutor executor, ICapabilityCaller caller,
-    AssistantSnapshotPrivacyGuard privacy)
+internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, CapabilityInvoker invoker, IReportExecutor executor)
 {
     internal const string ToolKey = "report";
     internal const string PreloadKey = "report_datasets";
@@ -90,23 +89,6 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
             Truncated = report.Truncated,
             Draft = new AssistantReportDraft(id, definition.Key, definition.Version, Serialize(query), report.SubjectUserIds),
         };
-    }
-
-    /// <summary>
-    /// Si un reporte guardado se puede volver a correr ahora, y por qué no: el dataset con esa versión ya no está, el módulo está
-    /// apagado, quien pide ya no tiene su acceso o sus permisos, o una persona que proyectó (o quien pide) se dio de baja.
-    /// </summary>
-    internal async Task<(ReportDatasetDefinition? Definition, AssistantReportUnavailableReason? Reason)> CheckAsync(AssistantReport report,
-        CancellationToken ct)
-    {
-        if (policy.Find(report.Dataset, report.DatasetVersion) is not { } definition) return (null, AssistantReportUnavailableReason.Dataset);
-        if (caller.Access != definition.Access) return (definition, AssistantReportUnavailableReason.Permission);
-        if (!await caller.CanInvokeAsync(definition.Access, [], definition.Module, null, ct)) return (definition, AssistantReportUnavailableReason.Module);
-        if (!await caller.CanInvokeAsync(definition.Access, definition.Permissions, definition.Module, null, ct))
-            return (definition, AssistantReportUnavailableReason.Permission);
-        if ((await privacy.CheckAsync(report.OwnerUserId, report.SubjectUserIds, ct)).IsFailure)
-            return (definition, AssistantReportUnavailableReason.Subject);
-        return (definition, null);
     }
 
     /// <summary>

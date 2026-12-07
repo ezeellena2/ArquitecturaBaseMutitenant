@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// guardada con los permisos de ahora, en un alcance de solo lectura nuevo. El de otra persona u organización es
 /// <see cref="AssistantErrors.ReportNotFound"/>.
 /// </summary>
-internal sealed class AssistantReportService(IAssistantReportRepository reports, AssistantReportBuilder builder, AssistantReportSheetBuilder sheets,
+internal sealed class AssistantReportService(IAssistantReportRepository reports, AssistantReportAvailabilityPolicy availability, AssistantReportSheetBuilder sheets,
     AssistantConversationPolicy policy, ICurrentUser user, ICapabilityReadOnlyScope readOnly, TimeProvider clock,
     ILogger<AssistantReportService> logger) : IAssistantReportService
 {
@@ -32,13 +32,14 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
             var found = await FindAsync(reportId, ct);
             if (found.IsFailure) return found.Error;
             var report = found.Value;
-            var (definition, reason) = await builder.CheckAsync(report, ct);
+            var (definition, reason) = await availability.CheckAsync(report, ct);
             if (definition is null || reason is not null) return Unavailable(report, definition, reason ?? AssistantReportUnavailableReason.Dataset);
             var result = await RunAsync(definition, report, AssistantTechnicalLimits.QuickRows, ct);
             if (result.IsFailure)
                 return result.Error.Code == CapabilityErrors.NotAvailableCode
                     ? Unavailable(report, definition, AssistantReportUnavailableReason.Permission)
                     : result.Error;
+            if (await availability.LostSubjectAsync(report, result.Value, ct)) return Unavailable(report, definition, AssistantReportUnavailableReason.Subject);
             var rows = result.Value.Rows.Select(row => (IReadOnlyList<JsonElement>)[.. row.Select(value => JsonSerializer.SerializeToElement(value, RowJson))]);
             return new AssistantReportResponse(report.Id, report.Dataset, report.DatasetVersion, ReportTexts.Name(definition, CultureInfo.CurrentUICulture),
                 AssistantReportBuilder.Columns(definition, result.Value, CultureInfo.CurrentUICulture), [.. rows], result.Value.TotalRows, null);
@@ -50,13 +51,16 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
             var found = await FindAsync(reportId, ct);
             if (found.IsFailure) return found.Error;
             var report = found.Value;
-            var (definition, reason) = await builder.CheckAsync(report, ct);
+            var (definition, reason) = await availability.CheckAsync(report, ct);
             if (definition is null || reason is not null) return AssistantErrors.ReportUnavailable(Wire(reason ?? AssistantReportUnavailableReason.Dataset));
             var result = await RunAsync(definition, report, AssistantTechnicalLimits.ReportExportRows, ct);
             if (result.IsFailure)
                 return result.Error.Code == CapabilityErrors.NotAvailableCode
                     ? AssistantErrors.ReportUnavailable(Wire(AssistantReportUnavailableReason.Permission))
                     : result.Error;
+            // Las personas de todas las filas de la descarga, no solo las que vio el turno.
+            if (await availability.LostSubjectAsync(report, result.Value, ct))
+                return AssistantErrors.ReportUnavailable(Wire(AssistantReportUnavailableReason.Subject));
             // D4: se genera al momento con todas las filas; si pasa el tope, se pide filtrar más.
             if (result.Value.Truncated) return AssistantErrors.ReportTooManyRows(AssistantTechnicalLimits.ReportExportRows);
             return await sheets.BuildAsync(definition, result.Value, format ?? AssistantReportExportFormat.Xlsx, ct);
