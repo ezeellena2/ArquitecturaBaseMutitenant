@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.Extensions.Options;
@@ -13,10 +14,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// Implementación transaccional de <see cref="IMessageQueue"/> alistada en el <see cref="ApplicationDbContext"/> y la
 /// transacción activa de <see cref="UnitOfWork"/> (ADR 0076 §3). Cada <c>TransactionId</c> usa su propio
 /// <see cref="DbContextOutbox"/> para que un rollback descarte tanto la fila como cualquier sobre pendiente en memoria,
-/// y el despacho posterior al commit corre en <see cref="IAfterCommit"/> con un token propio con plazo.
+/// y el despacho posterior al commit corre en <see cref="IAfterCommit"/> con un token propio con plazo. Un mensaje de una
+/// organización solo sale desde esa organización (su claim o <c>ITenantScope.Enter</c> después de autorizar): la cola no
+/// es una forma de entrar a otra.
 /// </summary>
 internal sealed class WolverineMessageQueue(
     ApplicationDbContext dbContext,
+    ITenantContext tenantContext,
     IAfterCommit afterCommit,
     IWolverineRuntime runtime,
     IOptions<QueueOptions> options) : IMessageQueue
@@ -31,6 +35,7 @@ internal sealed class WolverineMessageQueue(
     {
         ArgumentNullException.ThrowIfNull(message);
         cancellationToken.ThrowIfCancellationRequested();
+        EnsureSameOrganization(message);
 
         var outbox = EnsureEnrolled();
         await outbox.SendAsync(message);
@@ -42,6 +47,7 @@ internal sealed class WolverineMessageQueue(
         ArgumentNullException.ThrowIfNull(message);
         ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero);
         cancellationToken.ThrowIfCancellationRequested();
+        EnsureSameOrganization(message);
 
         var outbox = EnsureEnrolled();
         if (delay == TimeSpan.Zero)
@@ -51,6 +57,15 @@ internal sealed class WolverineMessageQueue(
         }
 
         await outbox.SendAsync(message, new DeliveryOptions { ScheduleDelay = delay });
+    }
+
+    private void EnsureSameOrganization(IQueuedMessage message)
+    {
+        if (message.TenantId is { } target && target != tenantContext.TenantId)
+        {
+            throw new InvalidOperationException(
+                "A queued message can only target the organization of the current scope: enter it with ITenantScope.Enter after authorizing.");
+        }
     }
 
     private DbContextOutbox EnsureEnrolled()

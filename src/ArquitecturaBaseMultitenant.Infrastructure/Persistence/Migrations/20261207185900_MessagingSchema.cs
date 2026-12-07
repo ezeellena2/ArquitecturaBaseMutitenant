@@ -83,10 +83,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     replay_count = table.Column<int>(type: "integer", nullable: true),
                     last_replayed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     archived_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    // DeadLetterQueueExpirationEnabled (QueuesRegistration): el vencimiento de cada sobre muerto.
+                    expires = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 },
                 constraints: table => table.PrimaryKey("pkey_wolverine_dead_letters_id", x => x.id));
             migrationBuilder.Sql("""CREATE INDEX idx_wolverine_dead_letters_replayable ON messaging.wolverine_dead_letters USING btree (replayable) WHERE (replayable = true);""");
             migrationBuilder.Sql("""CREATE INDEX idx_wolverine_dead_letters_failure_group ON messaging.wolverine_dead_letters USING btree (failure_group);""");
+            migrationBuilder.Sql("""CREATE INDEX idx_wolverine_dead_letters_expires ON messaging.wolverine_dead_letters USING btree (expires) WHERE (expires IS NOT NULL);""");
 
             migrationBuilder.CreateTable(
                 name: "wolverine_dead_letter_history",

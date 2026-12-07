@@ -91,6 +91,30 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task A_message_for_another_organization_is_refused_from_an_organization_and_from_platform()
+    {
+        var state = new RunnerProbeState();
+        await using var host = CreateRunnerHost(state);
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+
+        // Desde la organización A, con su alcance abierto, un mensaje para B no sale: la cola no es una forma de entrar a otra.
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantA);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SendInTransactionAsync(
+                scope.ServiceProvider, new RlsProbeMessage(tenantB, Guid.NewGuid())));
+        }
+
+        // Desde Plataforma, sin ITenantScope.Enter (y sin su SecurityEvent), tampoco.
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SendInTransactionAsync(
+                scope.ServiceProvider, new RlsProbeMessage(tenantB, Guid.NewGuid())));
+        }
+    }
+
+    [Fact]
     public async Task Failed_business_result_finishes_without_retrying_or_calling_give_up()
     {
         var state = new RunnerProbeState();
@@ -137,6 +161,11 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         Assert.DoesNotContain("juan.perez@example.test", deadLetter.ExceptionMessage, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("+5491155551234", deadLetter.ExceptionMessage, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Secreto Proveedor", deadLetter.ExceptionMessage, StringComparison.OrdinalIgnoreCase);
+
+        // La cola de muertos vence sola (Queues:DeadLetterRetentionDays, 14 días): el agente de durabilidad borra lo vencido.
+        Assert.NotNull(deadLetter.ExpiresUtc);
+        var retention = deadLetter.ExpiresUtc.Value - host.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+        Assert.InRange(retention, TimeSpan.FromDays(13), TimeSpan.FromDays(14) + TimeSpan.FromMinutes(5));
     }
 
     [Fact]
@@ -215,12 +244,22 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
             });
         });
 
+    // Un mensaje de una organización sale desde esa organización, como lo encola un servicio después de autorizar.
     private static async Task EnqueueAsync<TMessage>(IServiceProvider services, TMessage message)
         where TMessage : class, IQueuedMessage
     {
         await using var scope = services.CreateAsyncScope();
-        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var queue = scope.ServiceProvider.GetRequiredService<IMessageQueue>();
+        using var entered = message.TenantId is { } tenantId
+            ? scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId)
+            : null;
+        await SendInTransactionAsync(scope.ServiceProvider, message);
+    }
+
+    private static async Task SendInTransactionAsync<TMessage>(IServiceProvider scoped, TMessage message)
+        where TMessage : class, IQueuedMessage
+    {
+        var unitOfWork = scoped.GetRequiredService<IUnitOfWork>();
+        var queue = scoped.GetRequiredService<IMessageQueue>();
 
         var result = await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
@@ -252,7 +291,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         return id;
     }
 
-    private async Task<(string ExceptionType, string ExceptionMessage, TimeSpan ElapsedBeforeDeadLetter)> WaitForDeadLetterAsync(
+    private async Task<(string ExceptionType, string ExceptionMessage, TimeSpan ElapsedBeforeDeadLetter, DateTimeOffset? ExpiresUtc)> WaitForDeadLetterAsync(
         string messageType,
         CancellationToken cancellationToken)
     {
@@ -264,7 +303,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         while (started.Elapsed < deadline)
         {
             await using var command = new NpgsqlCommand("""
-                SELECT coalesce(exception_type, ''), coalesce(exception_message, '')
+                SELECT coalesce(exception_type, ''), coalesce(exception_message, ''), expires
                 FROM messaging.wolverine_dead_letters
                 WHERE message_type = @messageType
                 ORDER BY failed_at DESC NULLS LAST
@@ -275,7 +314,8 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             if (await reader.ReadAsync(cancellationToken))
             {
-                return (reader.GetString(0), reader.GetString(1), started.Elapsed);
+                return (reader.GetString(0), reader.GetString(1), started.Elapsed,
+                    reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2));
             }
 
             await reader.CloseAsync();

@@ -48,16 +48,42 @@ public sealed class TenantJobRunner(IServiceScopeFactory scopeFactory, ILogger<T
     }
 
     /// <summary>Ejecuta el trabajo en un scope propio de una organización y propaga cualquier falla al llamador.</summary>
-    public async Task RunForTenantAsync(
+    public Task RunForTenantAsync(
         Guid tenantId,
         Func<IServiceProvider, CancellationToken, Task> job,
+        CancellationToken cancellationToken) =>
+        RunInScopeAsync(tenantId, job, cancellationToken);
+
+    /// <summary>
+    /// Ejecuta el trabajo en un scope propio: con <paramref name="tenantId"/> entra a esa organización antes de abrir una
+    /// conexión, y sin ella corre como Plataforma. Propaga cualquier falla al llamador.
+    /// </summary>
+    public async Task RunInScopeAsync(
+        Guid? tenantId,
+        Func<IServiceProvider, CancellationToken, Task> job,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        await RunInScopeAsync(tenantId, async (services, ct) =>
+        {
+            await job(services, ct);
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <inheritdoc cref="RunInScopeAsync(Guid?, Func{IServiceProvider, CancellationToken, Task}, CancellationToken)"/>
+    public async Task<TResult> RunInScopeAsync<TResult>(
+        Guid? tenantId,
+        Func<IServiceProvider, CancellationToken, Task<TResult>> job,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
         cancellationToken.ThrowIfCancellationRequested();
         await using var scope = scopeFactory.CreateAsyncScope();
-        using var tenantScope = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
-        await job(scope.ServiceProvider, cancellationToken);
+        using var tenantScope = tenantId is { } id
+            ? scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(id)
+            : null;
+        return await job(scope.ServiceProvider, cancellationToken);
     }
 
     /// <summary>

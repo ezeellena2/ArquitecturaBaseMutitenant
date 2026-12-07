@@ -2,8 +2,8 @@ using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -12,14 +12,15 @@ using Wolverine;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
-/// Ejecutor único de todos los <see cref="IQueuedMessageConsumer{TMessage}"/> (ADR 0076 §4): abre un scope propio, entra
-/// a la organización del mensaje con <see cref="ITenantScope.Enter(Guid)"/> antes de abrir cualquier conexión, posterga
+/// Ejecutor único de todos los <see cref="IQueuedMessageConsumer{TMessage}"/> (ADR 0076 §4): con
+/// <see cref="TenantJobRunner.RunInScopeAsync{TResult}"/> abre un scope propio y entra a la organización del mensaje antes de
+/// abrir cualquier conexión, posterga
 /// sin gastar intento cuando falta el anillo de claves (<see cref="IKeyRingReadiness"/>), no reintenta un
 /// <see cref="Result"/> fallido, sanea toda excepción antes de que Wolverine la persista y ejecuta
 /// <see cref="IQueuedMessageConsumer{TMessage}.GiveUpAsync"/> en un scope propio en el último intento.
 /// </summary>
 public sealed partial class QueuedMessageRunner(
-    IServiceScopeFactory scopeFactory,
+    TenantJobRunner tenantJobs,
     QueuedMessageCatalog catalog,
     IEnumerable<IKeyRingReadiness> keyRingReadiness,
     TimeProvider clock,
@@ -58,16 +59,10 @@ public sealed partial class QueuedMessageRunner(
 
         try
         {
-            Result result;
-            await using (var scope = scopeFactory.CreateAsyncScope())
-            {
-                using var tenantScope = message.TenantId is { } tenantId
-                    ? scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId)
-                    : null;
-
-                var consumer = scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<TMessage>>();
-                result = await consumer.ConsumeAsync(message, cancellationToken);
-            }
+            var result = await tenantJobs.RunInScopeAsync(
+                message.TenantId,
+                (services, ct) => services.GetRequiredService<IQueuedMessageConsumer<TMessage>>().ConsumeAsync(message, ct),
+                cancellationToken);
 
             if (result.IsFailure)
             {
@@ -117,13 +112,10 @@ public sealed partial class QueuedMessageRunner(
     {
         try
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            using var tenantScope = message.TenantId is { } tenantId
-                ? scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId)
-                : null;
-
-            var consumer = scope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<TMessage>>();
-            await consumer.GiveUpAsync(message, cancellationToken);
+            await tenantJobs.RunInScopeAsync(
+                message.TenantId,
+                (services, ct) => services.GetRequiredService<IQueuedMessageConsumer<TMessage>>().GiveUpAsync(message, ct),
+                cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

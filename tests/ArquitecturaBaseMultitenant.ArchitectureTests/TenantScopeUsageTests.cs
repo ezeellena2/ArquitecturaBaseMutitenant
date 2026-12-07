@@ -45,7 +45,7 @@ public sealed partial class TenantScopeUsageTests
     {
         var declared = new HashSet<string>(StringComparer.Ordinal)
         {
-            TenantJobRunner, QueuedMessageRunner, TenantSettingsLoader, AccountService, ConnectService, ExternalLoginService,
+            TenantJobRunner, TenantSettingsLoader, AccountService, ConnectService, ExternalLoginService,
             AccountDeletionProcessingService, BusinessSignupService, InvitationService, LoginCodeService, PlatformActionGuard,
         };
         ContributeTenantScopeCallers(declared);
@@ -167,8 +167,9 @@ public sealed partial class TenantScopeUsageTests
     private const string OutboxRetentionWorker =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.OutboxRetentionWorker";
 
-    // Workers declarados que recorren organizaciones con TenantJobRunner. Evita que cualquier clase de Infrastructure
-    // entre a una organización a través del runner sin figurar en este inventario. Cada módulo aporta los suyos.
+    // Workers declarados que recorren organizaciones con TenantJobRunner, y el ejecutor de la cola, que entra por él a la
+    // organización de cada mensaje (ADR 0076 §4). Evita que cualquier clase de Infrastructure entre a una organización a
+    // través del runner sin figurar en este inventario. Cada módulo aporta los suyos.
     private static readonly HashSet<string> TenantJobRunnerCallers = CreateTenantJobRunnerCallers();
     private static HashSet<string> CreateTenantJobRunnerCallers()
     {
@@ -177,6 +178,7 @@ public sealed partial class TenantScopeUsageTests
             InvitationExpiryWorker,
             InvitationRetentionWorker,
             OutboxRetentionWorker,
+            QueuedMessageRunner,
         };
         ContributeWhatsAppTenantJobRunnerCallers(declared);
         ContributeAssistantTenantJobRunnerCallers(declared);

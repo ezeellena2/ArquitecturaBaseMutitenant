@@ -49,6 +49,10 @@ public sealed class QueueOptions : IValidatableObject
     [Range(1, 86400)]
     public int UnknownMessageMaxAgeSeconds { get; init; } = 3600;
 
+    /// <summary>Cuánto queda un mensaje en la cola de muertos antes de que Wolverine lo borre solo.</summary>
+    [Range(1, 90)]
+    public int DeadLetterRetentionDays { get; init; } = 14;
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (!Enum.IsDefined(TypeLoadMode))

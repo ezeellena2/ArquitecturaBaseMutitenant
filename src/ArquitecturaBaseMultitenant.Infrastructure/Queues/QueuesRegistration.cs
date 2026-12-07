@@ -82,6 +82,10 @@ public static class QueuesRegistration
             opts.Durability.HealthCheckPollingTime = TimeSpan.FromSeconds(queueOptions.HealthCheckPollSeconds);
             opts.Durability.OrphanedMessageSweepPollingTime = TimeSpan.FromSeconds(queueOptions.OrphanedSweepSeconds);
             opts.Durability.NodeReassignmentPollingTime = TimeSpan.FromSeconds(queueOptions.OrphanedSweepSeconds);
+            // La cola de muertos vence sola, como los trabajos terminados de Hangfire: cada sobre guarda su vencimiento
+            // (columna expires de la migración MessagingSchema) y el agente de durabilidad borra los vencidos.
+            opts.Durability.DeadLetterQueueExpirationEnabled = true;
+            opts.Durability.DeadLetterQueueExpiration = TimeSpan.FromDays(queueOptions.DeadLetterRetentionDays);
 
             opts.UsePostgresqlPersistenceAndTransport(
                     connections.Messaging,
