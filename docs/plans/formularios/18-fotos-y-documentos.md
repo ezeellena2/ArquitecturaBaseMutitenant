@@ -54,7 +54,7 @@ Antes de empezar, en este orden:
 - le pasa a Forms los archivos verificados en la captura. Forms los agrega a `StoredFiles` con su vínculo, en la misma transacción que la respuesta, y se confirman después del commit. **Nada queda a medias:** si algo falla, no hay respuesta ni número;
 - tiene 90 s por captura y aguanta un día de caída de Meta (H11 de ArquitecturaBase): reintenta con esperas que crecen, desde 30 s y el doble cada vez, hasta una hora, y abandona solo con cinco fallas y el día cumplido. La captura sigue en la cola de entrada de hoy, extendida; lo que llega al chat con un archivo, en un mensaje de Wolverine, con la misma política. Si sigue fallando, o si no coinciden hash, tamaño o tipo, queda rechazada y visible, nombrando la pregunta, y se puede mandar de nuevo;
 - cada intento sube de nuevo: lo que no quedó confirmado se borra enseguida o lo borra la red de seguridad de la pieza;
-- **la respuesta que Meta no entrega** (300): un estado `failed` 131052 del wamid de un mensaje entrante se guarda como recibo, y en la misma transacción del webhook la app le reenvía a la persona cada formulario abierto que pide un archivo, del mismo remitente, con «No me llegó tu respuesta al formulario «X». Completalo de nuevo, por favor.», si ese remitente todavía puede mandarlo y la ventana de 24 horas sigue abierta.
+- **la respuesta que Meta no entrega** (300): un estado `failed` 131052 del wamid de un mensaje entrante se guarda como recibo y, en la misma transacción, encola el pedido. La app le reenvía a la persona cada formulario abierto que pide un archivo, del mismo remitente, con «No me llegó tu respuesta al formulario «X». Completalo de nuevo, por favor.», si ese remitente todavía puede mandarlo y la ventana de 24 horas sigue abierta. El reenvío no toma el chat y se ve como «Respuesta automática».
 
 **La pieza de archivos** es del núcleo y la usan los dos módulos ([0075](../../decisions/0075-archivos-en-el-nucleo.md)):
 - **un solo registro:** cada archivo es una fila de `StoredFiles`, o de `PlatformStoredFiles` en Plataforma, con su clave, su miniatura, su nombre cifrado como el contenido del chat ([0065](../../decisions/0065-contenido-del-chat-cifrado.md)), su tipo, su tamaño, su SHA-256 y sus medidas. El módulo guarda solo el vínculo, con su `FileId`;
@@ -94,12 +94,12 @@ Antes de empezar, en este orden:
 
 ## Pantallas
 
-Aprobados y publicados en el lienzo v152, con el armado de ArquitecturaBase (133) y sus dos recorridos guiados, `fotos-y-documentos` y `archivos-en-el-chat`. Los archivos del chat no existen allá. Muestran solo lo que existe hasta acá (78). Con el traspaso 5, redibujados, aprobados y publicados en el lienzo v163: `FRM-Respuestas-18`, con su teléfono, con un solo «Filtros» en el que las fotos y los documentos no entran (143), y `FRM-Respuesta-18`, con su teléfono, y `FRM-Respuesta-Completa-18`, con el detalle alineado y la actividad en columnas fijas (139). Con el traspaso 10, redibujados, aprobados y publicados en el lienzo v168: `FRM-Respuesta-Completa-18` y `M-FRM-Respuesta-18`, con «Respuesta» y «Actividad» abiertas, sin plegar (163 y 164). Con el traspaso 18 se redibujan los de la lista de abajo de la tabla, con su decisión.
+Aprobados y publicados en el lienzo v152, con el armado de ArquitecturaBase (133) y sus dos recorridos guiados, `fotos-y-documentos` y `archivos-en-el-chat`. Los archivos del chat no existen allá. Muestran solo lo que existe hasta acá (78). Con el traspaso 5, redibujados, aprobados y publicados en el lienzo v163: `FRM-Respuestas-18`, con su teléfono, con un solo «Filtros» en el que las fotos y los documentos no entran (143), y `FRM-Respuesta-18`, con su teléfono, y `FRM-Respuesta-Completa-18`, con el detalle alineado y la actividad en columnas fijas (139). Con el traspaso 10, redibujados, aprobados y publicados en el lienzo v168: `FRM-Respuesta-Completa-18` y `M-FRM-Respuesta-18`, con «Respuesta» y «Actividad» abiertas, sin plegar (163 y 164). Con el traspaso 18 se redibujaron los de la lista de abajo de la tabla, con su decisión.
 
 | Tablero | Qué muestra |
 | --- | --- |
 | `FRM-Editor-18` y `M-FRM-Editor-18` | las preguntas de foto y documento, «Cuántas fotos» o «Cuántos documentos» con su (i), y «Sin almacenamiento» |
-| `FRM-Config-Org`, `M-FRM-Config-Org` y `FRM-Config-Plat`, nuevos y por dibujar antes del front | la Configuración de Formularios de la organización, con «Tamaño máximo de un archivo», su (i) y el máximo de la plataforma, y la de la plataforma, con ese máximo (270) |
+| `FRM-Config-Org`, `M-FRM-Config-Org` y `FRM-Config-Plat`, nuevos | la Configuración de Formularios de la organización, con «Tamaño máximo de un archivo», su (i) y el máximo de la plataforma, y la de la plataforma, con ese máximo (270) |
 | `FRM-Publicar-18` | «Más de 10 archivos» |
 | `WA-Chats-Respuesta-18` y `M-WA-Conversacion-Respuesta-18` | la tarjeta: bajando, reintentando, con fotos y un documento, muchas fotos y los dos rechazos |
 | `WA-Chats-Visor` y `M-WA-Chats-Visor` | el visor: el título, en qué foto va, la tira de miniaturas y, al pie, el nombre, el tamaño y «Descargar», igual que en la planilla (194). Se redibuja: suma la fecha de la foto al pie (O21) |
@@ -109,13 +109,13 @@ Aprobados y publicados en el lienzo v152, con el armado de ArquitecturaBase (133
 | `FRM-Dar-De-Baja-18` | «Se conserva» suma las fotos y los documentos |
 | `WA-Chats-Adjuntos` y `M-WA-Chats-Adjuntos` | los archivos del chat: lo que llega, antes de mandar, demasiado grande, enviando, enviado, no se pudo y fuera de las 24 horas |
 
-**Se redibujan con el traspaso 18, tanda 3** (262 a 264, 266 y 270):
+**Se redibujaron con el traspaso 18, tanda 3** (262 a 264, 266 y 270):
 - `FRM-Respuesta-18`, `M-FRM-Respuesta-18` y `FRM-Respuesta-Completa-18`: la respuesta como el formulario, con la zona «Fotos y documentos» al final y sin la pestaña «Fotos»; cada foto y cada documento en su control de solo lectura, el documento con su nombre y su tamaño al lado (263 y 266);
 - `FRM-Respuestas-18` y `M-FRM-Respuestas-18`: la columna de archivos no ordena (264), y en el teléfono las fotos no van debajo de otro dato (263);
 - `FRM-Editor-18` y `M-FRM-Editor-18`: el origen de la foto en la pieza (262), y la (i) de «Cuántas fotos» con el tope de la configuración (270);
 - `WA-Chats-Visor` y `M-WA-Chats-Visor`: la fecha de cada foto al pie (O21);
 - `WA-Chats-Adjuntos` y `M-WA-Chats-Adjuntos`: un archivo mandado «Sin confirmar», con su (i) y «Marcar como revisado», y «No se pudo mandar» con su motivo debajo (0066);
-- `FRM-Config-Org`, su teléfono y `FRM-Config-Plat`, nuevos y por dibujar antes del front (270).
+- `FRM-Config-Org`, su teléfono y `FRM-Config-Plat`, nuevos (270).
 
 **Redibujados y aprobados el 2026-11-26** (lienzo v187; decisión 286). Los nuevos son `FRM-Config-Org`, `M-FRM-Config-Org` y `FRM-Config-Plat`.
 

@@ -81,7 +81,7 @@ Las dos recorren por página, nunca un archivo por consulta.
 - **Bajar lo que llega al chat:** la entrada de WhatsApp guarda el mensaje y, en la misma transacción, encola `DownloadChatMedia` con la organización y el mensaje. El consumidor baja de Meta (HTTPS, solo hosts de Meta, sin redirecciones) y pasa por el camino de entrada. Reintenta con la política de Wolverine: desde 30 s, el doble cada vez, hasta una hora, y se rinde solo con cinco fallas y el día cumplido. Antes de cada reintento deja el estado en `Retrying` y, al rendirse, en `Failed`; si el mensaje ya no está, termina sin error.
 - **La respuesta de un formulario con archivos** sigue en la captura de la E14, en la cola de entrada de hoy, extendida con las mismas esperas y 90 s por captura, hasta que KAN-398 la migre: no suma un trabajo nuevo.
 - **Mandar un archivo desde el chat:** por la cola de salida de hoy, extendida. Primero sube a Meta y después manda, con la 0066 de siempre.
-- **El reenvío de la respuesta que Meta pierde** (decisión 300) va por la cola de entrada de hoy, sin un trabajo nuevo.
+- **El reenvío de la respuesta que Meta pierde** (decisión 300) va en un mensaje de Wolverine que el webhook encola en la transacción de su recibo, sin un trabajo nuevo.
 - **El front:** una sola miniatura, el visor, el enlace de descarga y un `useFileUpload`, en `src/shared/`.
 
 ## Lo que deja abierto
