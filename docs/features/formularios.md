@@ -1,6 +1,6 @@
 # Formularios
 
-**Revisado:** 2026-12-06
+**Revisado:** 2026-12-07
 
 Módulo quitable `Forms`: una organización arma catálogos de opciones y, desde la E14, formularios que manda por WhatsApp. Tiene los catálogos (E12, [spec](../plans/formularios/12-catalogos.md)), sus campos (E13, [spec](../plans/formularios/13-campos.md)) los formularios que se publican, se mandan y se responden por WhatsApp (E14, [spec](../plans/formularios/14-formularios.md)) y sus respuestas: la planilla, los filtros, el detalle, el Excel y el tablero (E15, [spec](../plans/formularios/15-respuestas.md)), los datos de las personas con los filtros que los usan (E16, [spec](../plans/formularios/16-datos-de-las-personas.md)), y dar de baja, reactivar, borrar y copiar un formulario (E17, [spec](../plans/formularios/17-ciclo-de-vida.md)). Es un módulo aparte de WhatsApp: se hablan por puertos neutrales del núcleo, y el núcleo nunca referencia `*.Modules.Forms`. Las reglas generales están en [AGENTS.md](../../AGENTS.md), [modulos](../rules/modulos.md) y [modulos-habilitados](../rules/modulos-habilitados.md); las decisiones de producto, en la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md).
 
@@ -72,6 +72,7 @@ En el front, la lista «Formularios» va arriba de «Catálogos» en «Gestión 
 - **Copiar:** `FormDefinitionCopyCreator` propone el nombre con «(copia)», en la cultura del pedido, y el primer prefijo libre desde el del original, contando los borrados, y crea un borrador con el del original tal cual, con sus identidades, catálogos, presentación y filtros, sin versiones, publicaciones ni respuestas.
 - **El retiro de los Flows** lo hace WhatsApp ([WhatsApp](whatsapp.md)): Forms le dice qué versiones ya no se usan (`IStructuredFormSource.FilterRetiredAsync`), y `FormRetirementBuilder` le pregunta el estado del retiro (`IStructuredFormChannel.GetRetirementAsync`), siempre fuera de toda transacción.
 - **El asistente:** `FormDefinitionActionSource` declara `forms.deactivate@1` y `forms.remove@1` ([Asistente](asistente.md)).
+- **Los reportes:** `FormCatalogDatasetSource` declara el dataset `form_catalogs@1` (permiso `formcatalogs.read`), que el Asistente, la descarga y el MCP leen del catálogo ([Reportes](reportes.md#los-datasets)).
 
 En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el ⋮ de cada fila de la lista (`LifecycleDialogs.tsx` y `CopyFormDialog.tsx`). El formulario dado de baja dice «De baja · versión N» en la banda, con su ⓘ (`DeactivationDetailsDialog.tsx`), «Reactivar» en lugar de «Publicar» y Copiar y Borrar en su ⋮.
 
@@ -79,7 +80,7 @@ En el front, «Dar de baja», «Reactivar», «Borrar» y «Copiar» van en el �
 
 | Carpeta | Responsabilidad |
 |---|---|
-| `src/ArquitecturaBaseMultitenant.Domain/Forms` | catálogo, opción, barrera, topes de texto y errores |
+| `src/ArquitecturaBaseMultitenant.Domain/Forms` | catálogos y opciones, formularios y sus versiones, respuestas, datos de las personas, barrera, topes de texto y errores |
 | `src/ArquitecturaBaseMultitenant.Application/Modules/Forms` | servicios, helpers, fuentes, validadores, modelos y textos |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms` | modelo EF, repositorios, lectores y la planilla |
 | `src/ArquitecturaBaseMultitenant.Api/Modules/Forms` | rutas, contratos HTTP, la barrera de archivos y el aporte al contrato |

@@ -52,7 +52,7 @@ Las pantallas de Roles y Editar rol ya están en el front, según los tableros a
 
 - Para agregar otra área de negocio, seguí [`docs/guides/agregar-un-area.md`](../guides/agregar-un-area.md) y usá Roles como ejemplo concreto.
 - Para sumar una clave al catálogo, seguí [`docs/guides/permiso-nuevo.md`](../guides/permiso-nuevo.md).
-- La definición del dominio y la protección de la baja están detalladas en el [plan de E4](roles.md).
+- La definición del dominio y la protección de la baja están detalladas en esta ficha.
 - Las membresías, los roles de empresa y la protección del último Administrador están detallados en [organizaciones.md](organizaciones.md).
 
 ## Lo verifica
