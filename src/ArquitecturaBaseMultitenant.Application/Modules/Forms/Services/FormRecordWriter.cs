@@ -92,6 +92,12 @@ internal sealed class FormRecordWriter(
             return FormRecordErrors.InvalidResponse;
         }
 
+        // Borrar toma la misma fila: uno que la tuvo antes que esta respuesta recién se ve acá, así no se numera una respuesta suya.
+        if (await records.GetDefinitionAsync(definition.Id, ct) is null)
+        {
+            return FormDefinitionErrors.NotFound;
+        }
+
         var catalogContext = await LockAndLoadCatalogContextAsync(questions, byFieldId, ct);
         var prepared = FormRecordValuesBuilder.Prepare(questions, byFieldId, catalogContext);
         if (prepared.IsFailure)

@@ -236,11 +236,15 @@ internal static class FormsTestData
     /// Espera a que un pedido quede esperando una fila de <c>tenant."FormDefinitionStates"</c> que tiene otra transacción: así una
     /// prueba sabe en qué orden toma sus locks.
     /// </summary>
-    internal static Task WaitForFormStateWaiterAsync(ApiFactory factory) =>
-        WaitForRowWaiterAsync(factory, "tenant.\"FormDefinitionStates\"");
+    internal static Task WaitForFormStateWaiterAsync(ApiFactory factory, int count = 1) =>
+        WaitForRowWaiterAsync(factory, "tenant.\"FormDefinitionStates\"", count);
 
-    /// <summary>Espera a que un pedido quede esperando una fila de <paramref name="table"/> que tiene otra transacción.</summary>
-    internal static async Task WaitForRowWaiterAsync(ApiFactory factory, string table)
+    /// <summary>
+    /// Espera a que <paramref name="count"/> pedidos queden esperando una fila de <paramref name="table"/> que tiene otra transacción:
+    /// el primero espera la transacción con la fila tomada, y los que siguen, la fila misma. Así una prueba con dos actores sabe en qué
+    /// orden llegan al bloqueo, porque Postgres se los da en ese orden.
+    /// </summary>
+    internal static async Task WaitForRowWaiterAsync(ApiFactory factory, string table, int count = 1)
     {
         await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
         await connection.OpenAsync(Ct);
@@ -249,13 +253,15 @@ internal static class FormsTestData
         while (true)
         {
             await using var command = new NpgsqlCommand("""
-                SELECT count(*) FROM pg_locks waiting
-                WHERE NOT waiting.granted AND waiting.locktype = 'transactionid'
-                AND EXISTS (SELECT 1 FROM pg_locks row_lock WHERE row_lock.pid = waiting.pid AND row_lock.locktype = 'tuple'
-                    AND row_lock.relation = to_regclass(@table))
+                SELECT count(DISTINCT waiting.pid) FROM pg_locks waiting
+                WHERE NOT waiting.granted AND (
+                    (waiting.locktype = 'tuple' AND waiting.relation = to_regclass(@table))
+                    OR (waiting.locktype = 'transactionid'
+                        AND EXISTS (SELECT 1 FROM pg_locks row_lock WHERE row_lock.pid = waiting.pid AND row_lock.locktype = 'tuple'
+                            AND row_lock.relation = to_regclass(@table))))
                 """, connection);
             command.Parameters.AddWithValue("table", table);
-            if ((long)(await command.ExecuteScalarAsync(deadline.Token))! > 0) return;
+            if ((long)(await command.ExecuteScalarAsync(deadline.Token))! >= count) return;
             await Task.Delay(50, deadline.Token);
         }
     }
