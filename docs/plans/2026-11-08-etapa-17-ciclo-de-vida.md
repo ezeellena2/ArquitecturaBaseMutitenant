@@ -4,9 +4,9 @@
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0, K1 | Pendiente |
-| Back | B1–B13 | Pendiente |
-| Front | F1–F6 | Pendiente |
+| Contrato | K0, K1 | Hecha |
+| Back | B1–B13 | Hecha |
+| Front | F1–F6 | Hecha |
 
 ## Forma de trabajo
 
@@ -195,7 +195,21 @@ Lo que recorre la verificación de esta etapa, el segundo hito, después del có
 - **Puerto:** `StructuredRetirementState.State` es `StructuredDeprecationState?`: `null` mientras la versión no se marcó retirada (la activa con envíos abiertos, que B5 también pide). Una versión sin Flow no aparece. `FormStructuredSource.FilterRetiredAsync` y `WhatsAppStructuredFormChannel.GetRetirementAsync` devuelven vacío hasta B7 y B12.
 - **Lo que llenan los carriles:** `hasRecords`, `deactivatedAtUtc`, `deactivated` y `filter-counts.deactivated` salen en `false`, `null` y `0` hasta B3, `nextRecordNumber` en `""` hasta B4, y `openSends` y `retirement` en `null` hasta B12; los ejemplos de `examples/forms.json` llevan esos valores hasta que B12 los vuelva a grabar.
 
+**B1 y B8:** `FormDefinitionState.Deactivate(userId, nowUtc)` → `Result` (`NotPublished`, `AlreadyDeactivated`); la auditoría de baja y reactivación lleva una sola clave (`Deactivated` o `Reactivated`). `WhatsAppFlowBinding` suma `WhatsAppFlowDeprecationState?` (null hasta marcarse), `DeprecationFence` sin concurrency token y `MarkRetired`, `DeferDeprecationCheck`, `ReserveDeprecation` → `Result<long>`, `CompleteDeprecation(fence, WhatsAppFlowDeprecationOutcome, nowUtc)` y `ExpireDeprecationLease`; todo conflicto es `WhatsApp.FlowBinding.StaleFence`. El índice parcial `IX_WhatsAppFlowBindings_DeprecationDue` cubre `State = 'Published' AND DeprecatedAtUtc IS NULL`; confirmar fija `DeprecatedAtUtc` junto con `Deprecated`. Las consultas en SQL crudo excluyen a mano `IsDeleted`.
+
+**B3 a B6 (sin cambios de forma en openapi.json):** la baja, el borrado y copiar responden de verdad con los códigos de «Rutas»; `hasRecords`, `deactivatedAtUtc`, `deactivated`, `filter-counts.deactivated` (`all` son los activos) y `nextRecordNumber` (`displayNumber` de `LastRecordNumber + 1`) salen con su valor. Sobre un dado de baja, `publication-checks` no frena por `NothingToPublish` y publicar sella una versión nueva; al activarse, `deactivated` vuelve a null y se audita `Reactivated`; con Failed, «No salió» o «Descartar» sigue dado de baja. Interno: `FormLifecycleWriter` (baja y borrado), `FormDefinitionCopyCreator`, `FormVersionCreator.Activate`, `FormDraftEditor.CreateAsync`, `IFormReader.ListVersionIdsAsync`, `IFormDefinitionRepository.Remove`, `FormDefinition.CreateCopy` y `SuggestCopyPrefix`; `FormDefinitionService` sigue en ocho dependencias.
+
+**B7, B9 a B11 (puertos internos):** `FilterRetiredAsync` responde de verdad con `IFormReader.ListVersionUsagesAsync` (retiradas las reemplazadas, las de un Failed y todas las de un dado de baja o borrado; nada con una publicación abierta; no depende de la funcionalidad). `IWhatsAppFlowClient` suma `DeprecateAsync` y `CheckDeprecationAsync` (`WhatsAppFlowDeprecationCheck`); `IWhatsAppFlowDeprecationService` con `MarkRetiredAsync`, `ReserveAsync`, `DeprecateAsync` y `CompleteAsync`, y `WhatsAppFlowDeprecationWork`; `FindPublishedAsync` lee FOR SHARE y solo bindings sin marcar; `IWhatsAppFlowSessionReader.ListOpenSessionsAsync`; `IWhatsAppChannelReader.ListOrganizationIdsWithNumbersAsync`. Con `whatsapp` apagado el servicio no marca ni reserva. Constantes: 15 min en uso, 5 min de captura y de reserva, lotes de 200 y 20 candidatos.
+
+**B12:** `GET /{id}/lifecycle` → 200 `{openSends, lastExpiresAtUtc, recordCount, retirement}` (`recordCount` null sin `formrecords.read`; `retirement` solo en un dado de baja, también en la lista y el detalle; `openSends` null en un borrador). Las cinco rutas ya no documentan 501, y `examples/forms.json` trae los ejemplos de una corrida real.
+
+**F1 a F6 (front, no HTTP):** `useIdempotentMutation` acepta `gcTime`; `CopyFormDialog` recibe `{form, onClose, returnFocusTo?}`; la clave de los formularios ofrecidos usa `offeredFormsQueryPart` e `invalidateOfferedForms`; `formLifecycleQuery(id)` y `formPublishDisabledReason` son compartidos; `PublicationStatusHeader` acepta `onOpenDeactivation` y `PublicationBand.tsx` exporta `DeactivationDetailsDialog`; `generate-contracts.mjs` acepta la clase `other`; el enlace `business.forms` usa `links.business.forms.list`; `LifecycleDialogs.tsx` exporta `DeactivateFormProposalDialog` y `RemoveFormProposalDialog`.
+
 **B13 (2026-12-07):** `Forms.Definition.Ambiguous` (Validation), cuando el asistente nombra un formulario que se parece a más de uno; vuelve al modelo, como `Forms.Catalog.Ambiguous`, y la spec lo nombra en sus acciones.
+
+**B13, además:** `AssistantActionScreen.Forms`, `AssistantRouteKey.BusinessForms` (`business.forms`, al final del enum) y `AssistantActionEffect.ChangesWhatsApp`; `forms.deactivate@1` (clase `other`, `forms.publish`) y `forms.remove@1` (`forms.manage`) en `assistant-actions.json`. Una propuesta `other` queda aplicada sin versión cuando su destino ya no resuelve; `target` trae `{id, label, version}`.
+
+**Revisión:** sin cambios HTTP; una respuesta capturada mientras se borra el formulario vuelve con `Forms.Definition.NotFound`. Internos: `IWhatsAppChannelReader.ListAccountNumbersAsync(wabaId)`, `WhatsAppFlowDeprecationCheck.Draft`, `WhatsAppFlowDeprecationWork.ConfirmedPublished`, `StructuredRetirementRules.Combine`, `StoredInstant.Truncate` y `WhatsAppFlowBinding.MayBePublishedInMeta`; `MaxDeprecationAttempts` pasa a propiedad estática. `Forms.Definition.Ambiguous` está en «Acciones del asistente» de la spec 17.
 
 ## Para decidir
 
