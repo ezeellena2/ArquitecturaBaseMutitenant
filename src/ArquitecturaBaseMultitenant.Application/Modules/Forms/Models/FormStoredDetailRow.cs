@@ -4,12 +4,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 /// <summary>
 /// Los datos persistidos de un formulario para armar <see cref="FormDetailResponse"/> sin exponer entidades de EF en Application. De
-/// la fila de estado (E17): la baja, quién la hizo y si tiene respuestas (<c>LastRecordNumber &gt; 0</c>).
+/// la fila de estado (E17): la baja, quién la hizo y la numeración, que es la cantidad de respuestas.
 /// </summary>
 public sealed record FormStoredDetailRow(Guid Id, string Name, string Prefix, bool PrefixLocked, FormAudience Audience,
     string DraftJson, FormStoredActiveVersionRow? ActiveVersion, FormStoredPublicationRow? Publication, DateTime ModifiedAtUtc,
-    Guid? ModifiedBy, uint Version, DateTime? DeactivatedAtUtc, Guid? DeactivatedByUserId, bool HasRecords)
+    Guid? ModifiedBy, uint Version, DateTime? DeactivatedAtUtc, Guid? DeactivatedByUserId, int LastRecordNumber)
 {
+    /// <summary>Si tiene respuestas (<c>LastRecordNumber &gt; 0</c>): las respuestas no se borran.</summary>
+    public bool HasRecords => LastRecordNumber > 0;
+
     public override string ToString() => nameof(FormStoredDetailRow);
 }
 
@@ -49,6 +52,9 @@ public sealed record FormVersionUsageRow(Guid VersionId, Guid? ActiveVersionId, 
 {
     public override string ToString() => nameof(FormVersionUsageRow);
 }
+
+/// <summary>Una versión sellada y su formulario (E17, B12): lo que el canal dice de cada versión se suma por formulario.</summary>
+public sealed record FormVersionOfFormRow(Guid FormId, Guid VersionId);
 
 /// <summary>Una publicación fallida para avisar en la campana a quien tiene <c>forms.publish</c> (E14, B5).</summary>
 public sealed record FormFailedPublicationRow(Guid PublicationId, Guid FormId, string FormName, int VersionNumber, DateTime FailedAtUtc)

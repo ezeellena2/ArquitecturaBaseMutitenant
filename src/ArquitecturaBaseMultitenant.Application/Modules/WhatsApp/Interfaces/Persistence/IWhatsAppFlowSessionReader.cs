@@ -9,16 +9,16 @@ public interface IWhatsAppFlowSessionReader
     Task<WhatsAppFlowSessionOriginRow?> FindOriginAsync(Guid sessionId, CancellationToken ct);
 
     /// <summary>
-    /// Por cada vínculo pedido que todavía tiene trabajo abierto, el último vencimiento de esas sesiones (E17, B9): una sesión sin
-    /// capturar vigente, o vencida pero con su respuesta recibida a tiempo y todavía sin capturar (tomada o esperando en la cola de
-    /// entrada). Un vínculo sin trabajo abierto no aparece.
+    /// Por cada vínculo pedido que todavía tiene trabajo abierto, el último vencimiento de esas sesiones y cuántas son (E17, B9 y B12):
+    /// una sesión sin capturar vigente, o vencida pero con su respuesta recibida a tiempo y todavía sin capturar (tomada o esperando en
+    /// la cola de entrada). Un vínculo sin trabajo abierto no aparece.
     /// </summary>
     Task<IReadOnlyList<WhatsAppFlowOpenSessionsRow>> ListOpenSessionsAsync(IReadOnlyCollection<Guid> bindingIds, DateTime nowUtc,
         CancellationToken ct);
 }
 
-/// <summary>Un vínculo con sesiones abiertas y el último vencimiento entre ellas (E17, B9).</summary>
-public sealed record WhatsAppFlowOpenSessionsRow(Guid BindingId, DateTime LastExpiresAtUtc);
+/// <summary>Un vínculo con sesiones abiertas, el último vencimiento entre ellas (E17, B9) y cuántas son (B12).</summary>
+public sealed record WhatsAppFlowOpenSessionsRow(Guid BindingId, DateTime LastExpiresAtUtc, int OpenSends);
 
 /// <summary>
 /// El origen de una sesión de formulario (E15, B7): la conversación y su bandeja, y la cuenta que la mandó (<c>null</c> si se borró) con

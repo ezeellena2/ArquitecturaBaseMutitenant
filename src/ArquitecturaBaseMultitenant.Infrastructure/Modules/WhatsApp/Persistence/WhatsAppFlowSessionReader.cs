@@ -46,7 +46,7 @@ internal sealed class WhatsAppFlowSessionReader(ApplicationDbContext context, IT
                             && message.OccurredAtUtc <= session.ExpiresAtUtc
                             && contacts.Any(contact => contact.Id == message.ContactId && contact.WaId == chat.WaId)))))
             .GroupBy(session => session.BindingId)
-            .Select(group => new WhatsAppFlowOpenSessionsRow(group.Key, group.Max(session => session.ExpiresAtUtc)))
+            .Select(group => new WhatsAppFlowOpenSessionsRow(group.Key, group.Max(session => session.ExpiresAtUtc), group.Count()))
             .ToListAsync(ct);
     }
 }

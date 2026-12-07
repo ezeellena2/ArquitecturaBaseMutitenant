@@ -44648,7 +44648,7 @@
           "Forms"
         ],
         "summary": "Borrar (E17): con la version del formulario; sin respuestas, envíos abiertos ni publicación en curso.",
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Borrar (E17) con ?version=: sin respuestas (HasRecords), sin envíos abiertos (HasOpenSends) ni publicación en curso. El borrado es lógico y el prefijo queda reservado; después el formulario responde Forms.Definition.NotFound.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Borrar (E17) con ?version=: sin respuestas (HasRecords), sin envíos abiertos (HasOpenSends) ni publicación en curso. El borrado es lógico y el prefijo queda reservado; después el formulario responde Forms.Definition.NotFound.",
         "parameters": [
           {
             "name": "id",
@@ -44984,38 +44984,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -45099,13 +45067,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,
@@ -49374,7 +49335,7 @@
           "Forms"
         ],
         "summary": "Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (E17).",
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (E17): openSends (sesiones vigentes y respuestas recibidas a tiempo sin capturar), lastExpiresAtUtc (el vencimiento más lejano), recordCount (null sin formrecords.read) y retirement {state: Pending, Uncertain, Deprecated o NeedsAttention, deprecatedAtUtc}, solo de un dado de baja que tuvo un Flow.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (E17): openSends (sesiones vigentes y respuestas recibidas a tiempo sin capturar), lastExpiresAtUtc (el vencimiento más lejano), recordCount (null sin formrecords.read) y retirement {state: Pending, Uncertain, Deprecated o NeedsAttention, deprecatedAtUtc}, solo de un dado de baja que tuvo un Flow.",
         "parameters": [
           {
             "name": "id",
@@ -49565,38 +49526,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -49682,13 +49611,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 404,
             "code": "Forms.Definition.NotFound",
             "field": null,
@@ -49716,7 +49638,7 @@
           "Forms"
         ],
         "summary": "Dar de baja (E17): sin cuerpo, sin version ni Idempotency-Key; lo protege el estado.",
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Dar de baja (E17): sin cuerpo, sin version ni Idempotency-Key; lo protege el estado, y dos a la vez dan AlreadyDeactivated. Deja de ofrecerse en WhatsApp y los envíos abiertos se siguen recibiendo. Devuelve {deactivatedAtUtc}.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Dar de baja (E17): sin cuerpo, sin version ni Idempotency-Key; lo protege el estado, y dos a la vez dan AlreadyDeactivated. Deja de ofrecerse en WhatsApp y los envíos abiertos se siguen recibiendo. Devuelve {deactivatedAtUtc}.",
         "parameters": [
           {
             "name": "id",
@@ -49979,38 +49901,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -50096,13 +49986,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 404,
             "code": "Forms.Definition.NotFound",
             "field": null,
@@ -50151,7 +50034,7 @@
           "Forms"
         ],
         "summary": "El nombre y el prefijo que se proponen para copiar el formulario (E17).",
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Propone copiar (E17): name es «<nombre> (copia)» en la cultura del pedido, cortado con «…» para entrar en 80, y prefix el primer prefijo libre desde el original (VIS2, VIS3…), contando los borrados.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Propone copiar (E17): name es «<nombre> (copia)» en la cultura del pedido, cortado con «…» para entrar en 80, y prefix el primer prefijo libre desde el original (VIS2, VIS3…), contando los borrados.",
         "parameters": [
           {
             "name": "id",
@@ -50342,38 +50225,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -50459,13 +50310,6 @@
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
           },
           {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
-          },
-          {
             "status": 404,
             "code": "Forms.Definition.NotFound",
             "field": null,
@@ -50493,7 +50337,7 @@
           "Forms"
         ],
         "summary": "Copiar (E17): un formulario nuevo en borrador con el borrador idéntico al del original.",
-        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. Copiar (E17) con {name, prefix} e Idempotency-Key: un formulario nuevo en borrador con el borrador idéntico al del original (identidades, catálogos, presentación, filtros por destinatario, títulos, para quién es y botón), sin versiones, publicaciones ni respuestas. Devuelve 201 con el detalle y Location.",
+        "description": "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. Copiar (E17) con {name, prefix} e Idempotency-Key: un formulario nuevo en borrador con el borrador idéntico al del original (identidades, catálogos, presentación, filtros por destinatario, títulos, para quién es y botón), sin versiones, publicaciones ni respuestas. Devuelve 201 con el detalle y Location.",
         "parameters": [
           {
             "name": "id",
@@ -50890,38 +50734,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented; General.Contract.NotImplemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "General.Contract.NotImplemented.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 501,
-                      "detail": "Esta función todavía está en preparación.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "General.Contract.NotImplemented.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 501,
-                      "detail": "This feature is still being prepared.",
-                      "code": "General.Contract.NotImplemented",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
           "429": {
             "description": "Security.RateLimit.Exceeded",
             "headers": {
@@ -51005,13 +50817,6 @@
             "field": null,
             "es": "Ocurrió un error inesperado. Si el problema continúa, informá el código de seguimiento.",
             "en": "An unexpected error occurred. If the problem persists, report the trace id."
-          },
-          {
-            "status": 501,
-            "code": "General.Contract.NotImplemented",
-            "field": null,
-            "es": "Esta función todavía está en preparación.",
-            "en": "This feature is still being prepared."
           },
           {
             "status": 400,

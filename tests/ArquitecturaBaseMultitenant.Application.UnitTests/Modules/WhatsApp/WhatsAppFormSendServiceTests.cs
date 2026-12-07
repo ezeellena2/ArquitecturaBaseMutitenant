@@ -439,6 +439,9 @@ public sealed class WhatsAppFormSendServiceTests
 
         public Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<WhatsAppFlowRetirementCheckRow>>([]);
+
+        public Task<IReadOnlyList<WhatsAppFlowRetirementRow>> ListRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<WhatsAppFlowRetirementRow>>([]);
     }
 
     private sealed class FakeAccountCultureReader : IAccountCultureReader

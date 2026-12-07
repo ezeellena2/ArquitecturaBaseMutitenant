@@ -91,7 +91,8 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 latestPublications.GetValueOrDefault(row.Id),
                 row.LastRecordNumber ?? 0,
                 LastRecordOf(row),
-                // El ciclo de vida (E17): la baja y si tiene respuestas salen de la fila de estado; B12 suma los envíos abiertos y el retiro.
+                // El ciclo de vida (E17): la baja y si tiene respuestas salen de la fila de estado; los envíos abiertos y el retiro los
+                // suma FormListBuilder con lo que dice el canal, fuera de toda transacción.
                 AsUtc(row.DeactivatedAtUtc),
                 HasRecords: row.LastRecordNumber is not null,
                 OpenSends: null,
@@ -155,7 +156,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             row.Version,
             AsUtc(row.DeactivatedAtUtc),
             row.DeactivatedByUserId,
-            row.HasRecords);
+            row.LastRecordNumber);
     }
 
     // El prefijo de un formulario borrado sigue reservado (E17): las dos lecturas del prefijo ven también los borrados, como el
@@ -200,6 +201,21 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                       join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
                           on form.Id equals version.DefinitionId
                       select version.Id).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<FormVersionOfFormRow>> ListVersionsOfFormsAsync(IReadOnlyCollection<Guid> formIds,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(formIds);
+        Guid[] ids = [.. formIds.Distinct()];
+        if (ids.Length == 0) return [];
+        // Por la definición, como ListVersionIdsAsync: lo borrado sale por el filtro SoftDelete.
+        var tenantId = tenantContext.RequiredTenantId;
+        return await (from form in context.Set<FormDefinition>().AsNoTracking()
+                      where form.TenantId == tenantId && ids.Contains(form.Id)
+                      join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
+                          on form.Id equals version.DefinitionId
+                      select new FormVersionOfFormRow(form.Id, version.Id)).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<FormVersionUsageRow>> ListVersionUsagesAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)

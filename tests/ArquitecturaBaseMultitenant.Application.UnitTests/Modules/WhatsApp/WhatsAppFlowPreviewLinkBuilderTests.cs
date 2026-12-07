@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Time.Testing;
@@ -240,6 +241,7 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             hangingClient,
             new FixedBindingReader([binding]),
             new NoOpFlowPublicationService(),
+            InterfaceStub.Of<IWhatsAppFlowSessionReader>([]),
             clock);
 
         var request = new StructuredPreviewRequest(
@@ -265,6 +267,7 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             hangingForCancel,
             new FixedBindingReader([binding]),
             new NoOpFlowPublicationService(),
+            InterfaceStub.Of<IWhatsAppFlowSessionReader>([]),
             clock);
         using var dialogCts = new CancellationTokenSource();
         var cancelTask = cancelChannel.GetPreviewAsync(request, dialogCts.Token);
@@ -281,6 +284,7 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
             hangingClient,
             new FixedBindingReader([manualBinding]),
             new NoOpFlowPublicationService(),
+            InterfaceStub.Of<IWhatsAppFlowSessionReader>([]),
             clock);
         var notAvailable = await noIdChannel.GetPreviewAsync(request, Ct);
         Assert.True(notAvailable.IsFailure);
@@ -346,6 +350,9 @@ public sealed class WhatsAppFlowPreviewLinkBuilderTests
 
         public Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<WhatsAppFlowRetirementCheckRow>>([]);
+
+        public Task<IReadOnlyList<WhatsAppFlowRetirementRow>> ListRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<WhatsAppFlowRetirementRow>>([]);
     }
 
     private sealed class NoOpFlowPublicationService : IWhatsAppFlowPublicationService

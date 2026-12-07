@@ -77,6 +77,22 @@ internal sealed class WhatsAppFlowBindingReader(
             .SingleOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyList<WhatsAppFlowRetirementRow>> ListRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(versionIds);
+        Guid[] ids = [.. versionIds.Distinct()];
+        if (ids.Length == 0) return [];
+        // Lo publicado con un Flow en Meta, marcado o no: la deprecación no cambia State, así que un deprecado sigue Published.
+        var tenantId = tenantContext.RequiredTenantId;
+        return await context.Set<WhatsAppFlowBinding>().AsNoTracking()
+            .Where(row => row.TenantId == tenantId
+                && ids.Contains(row.VersionId)
+                && row.State == WhatsAppFlowBindingState.Published
+                && row.MetaFlowId != null)
+            .Select(row => new WhatsAppFlowRetirementRow(row.Id, row.VersionId, row.DeprecationState, row.DeprecatedAtUtc))
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit,
         CancellationToken ct)
     {

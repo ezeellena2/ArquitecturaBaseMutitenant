@@ -133,6 +133,13 @@ public sealed record WhatsAppFlowStepCompletion(
 public sealed record WhatsAppFlowRetirementCheckRow(Guid BindingId, Guid VersionId);
 
 /// <summary>
+/// Un vínculo con un Flow publicado y en qué va su deprecación (E17, B12): <see cref="DeprecationState"/> es <c>null</c> mientras no
+/// se marcó retirado, y <see cref="DeprecatedAtUtc"/> dice cuándo se confirmó en Meta.
+/// </summary>
+public sealed record WhatsAppFlowRetirementRow(Guid BindingId, Guid VersionId, WhatsAppFlowDeprecationState? DeprecationState,
+    DateTime? DeprecatedAtUtc);
+
+/// <summary>
 /// Un turno de deprecación reservado (E17, B9): el binding, su identidad en Meta (id, nombre técnico y WABA) y el número de turno con
 /// que se guarda el resultado. <see cref="CheckFirst"/> pide consultar antes de repetir un intento que quedó sin confirmar. El token no
 /// entra: se lee del número de esa WABA justo antes de llamar a Meta.

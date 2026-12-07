@@ -26,4 +26,10 @@ public interface IWhatsAppFlowBindingReader
     Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit, CancellationToken ct);
 
     Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct);
+
+    /// <summary>
+    /// Los vínculos con un Flow publicado de las versiones pedidas, en una sola consulta, con en qué va su deprecación (E17, B12): lo
+    /// que Forms muestra de los envíos abiertos y del retiro. Un vínculo sin Flow en Meta no aparece.
+    /// </summary>
+    Task<IReadOnlyList<WhatsAppFlowRetirementRow>> ListRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
 }

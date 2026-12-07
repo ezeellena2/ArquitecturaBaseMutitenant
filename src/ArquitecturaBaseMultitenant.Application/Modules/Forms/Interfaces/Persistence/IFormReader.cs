@@ -29,6 +29,12 @@ public interface IFormReader
     Task<IReadOnlyList<Guid>> ListVersionIdsAsync(Guid formId, CancellationToken ct);
 
     /// <summary>
+    /// Las versiones selladas de los formularios pedidos, en una sola consulta, para sumar por formulario lo que dice el canal (E17,
+    /// B12): los envíos abiertos y el retiro. Las de un formulario borrado, ajeno o inexistente no aparecen.
+    /// </summary>
+    Task<IReadOnlyList<FormVersionOfFormRow>> ListVersionsOfFormsAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct);
+
+    /// <summary>
     /// De las versiones pedidas que son de la organización activa, lo que dice si cada una se sigue usando (E17, B7), en una sola
     /// consulta. Lee también las de un formulario borrado; un id ajeno o inexistente no aparece.
     /// </summary>

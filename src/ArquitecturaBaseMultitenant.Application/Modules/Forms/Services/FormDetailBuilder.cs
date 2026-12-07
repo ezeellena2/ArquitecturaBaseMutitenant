@@ -14,10 +14,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
 /// <summary>
 /// Arma <see cref="FormDetailResponse"/> resolviendo en bloque nombres de autoría, permisos de quien consulta y disponibilidad de un
-/// número conectado en el canal estructurado (E14, B3), y los nombres de los filtros por destinatario de las preguntas (E16).
+/// número conectado en el canal estructurado (E14, B3), y los nombres de los filtros por destinatario de las preguntas (E16). El ciclo
+/// de vida (E17, B12): el retiro de WhatsApp de uno dado de baja y lo que muestran los diálogos de dar de baja y de borrar.
 /// </summary>
 internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDisplayNameReader names,
-    IPermissionService permissions, ICurrentUser user, FormRecipientFilterPolicy recipientFilters)
+    IPermissionService permissions, ICurrentUser user, FormRecipientFilterPolicy recipientFilters, FormRetirementBuilder retirement)
 {
     public async Task<FormDetailResponse> BuildAsync(FormStoredDetailRow row, CancellationToken ct)
     {
@@ -65,10 +66,26 @@ internal sealed class FormDetailBuilder(IStructuredFormChannel channel, IUserDis
             row.ModifiedAtUtc,
             modifiedBy,
             row.Version,
-            // El ciclo de vida (E17): la baja y si tiene respuestas salen de la fila de estado; B12 suma el retiro.
+            // El ciclo de vida (E17): la baja y si tiene respuestas salen de la fila de estado, y el retiro, del canal.
             DeactivatedOf(row, resolvedNames),
             row.HasRecords,
-            Retirement: null);
+            row.DeactivatedAtUtc is null ? null : (await retirement.DescribeAsync([row.Id], ct)).GetValueOrDefault(row.Id)?.Retirement);
+    }
+
+    /// <summary>
+    /// Lo que muestran los diálogos de dar de baja y de borrar (E17, B12): los envíos abiertos de todas las versiones, que también
+    /// frenan borrar, el vencimiento más lejano, las respuestas solo con <c>formrecords.read</c> y el retiro de uno dado de baja.
+    /// </summary>
+    public async Task<FormLifecycleResponse> BuildLifecycleAsync(FormStoredDetailRow row, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var state = (await retirement.DescribeAsync([row.Id], ct)).GetValueOrDefault(row.Id);
+        var canReadRecords = user.UserId is { } me && await permissions.HasPermissionAsync(me, Permissions.Forms.RecordsRead, ct);
+        return new FormLifecycleResponse(
+            state?.OpenSends ?? 0,
+            state?.LastExpiresAtUtc,
+            canReadRecords ? row.LastRecordNumber : null,
+            row.DeactivatedAtUtc is null ? null : state?.Retirement);
     }
 
     // Quién lo dio de baja va en una frase (175): sin el nombre de la persona, «Persona sin información», como la planilla.

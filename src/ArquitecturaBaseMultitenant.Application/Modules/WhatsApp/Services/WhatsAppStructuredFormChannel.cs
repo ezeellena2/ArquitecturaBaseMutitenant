@@ -12,6 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>
 /// Implementación WhatsApp de <see cref="IStructuredFormChannel"/> (E14, §6.4, §7, §14 y B6): comprueba límites puros en UTF-16, publica
 /// cada versión sellada en todas las cuentas WABA vigentes commiteando <c>InFlight</c> antes de cada POST y verifica sin repetir ante dudas.
+/// Dice también, de cada versión, sus envíos abiertos y en qué va el retiro de sus Flows (E17, B12).
 /// </summary>
 internal sealed class WhatsAppStructuredFormChannel(
     IWhatsAppChannelReader channels,
@@ -19,10 +20,19 @@ internal sealed class WhatsAppStructuredFormChannel(
     IWhatsAppFlowClient client,
     IWhatsAppFlowBindingReader bindingReader,
     IWhatsAppFlowPublicationService publicationService,
+    IWhatsAppFlowSessionReader sessionReader,
     TimeProvider clock) : IStructuredFormChannel
 {
     public static readonly TimeSpan PreviewTimeout = TimeSpan.FromSeconds(30);
     private const string PreviewNotAvailableCode = "StructuredData.Preview.NotAvailable";
+
+    // Entre las WABA de una versión prima NeedsAttention, después Uncertain y después Pending (E17, B12).
+    private static readonly (WhatsAppFlowDeprecationState State, StructuredDeprecationState Structured)[] DeprecationPrecedence =
+    [
+        (WhatsAppFlowDeprecationState.NeedsAttention, StructuredDeprecationState.NeedsAttention),
+        (WhatsAppFlowDeprecationState.Uncertain, StructuredDeprecationState.Uncertain),
+        (WhatsAppFlowDeprecationState.Pending, StructuredDeprecationState.Pending),
+    ];
 
     public bool IsAvailable => true;
 
@@ -142,11 +152,45 @@ internal sealed class WhatsAppStructuredFormChannel(
     public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct) =>
         publicationService.ResolveAsync(publicationId, published, ct);
 
-    /// <summary>Contrato de la E17 (K1): hasta que B12 lea las sesiones y los bindings, ninguna versión tiene envíos ni retiro.</summary>
-    public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
+    /// <summary>
+    /// De cada versión pedida con un Flow publicado, sumado entre sus WABA: los envíos abiertos, el último vencimiento y en qué va su
+    /// deprecación. Dos consultas por pedido, fuera de toda transacción; un deprecado ya no tiene sesiones y no se le preguntan.
+    /// </summary>
+    public async Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(versionIds);
-        return Task.FromResult<IReadOnlyList<StructuredRetirementState>>([]);
+        if (versionIds.Count == 0) return [];
+        var bindings = await bindingReader.ListRetirementAsync(versionIds, ct);
+        if (bindings.Count == 0) return [];
+
+        Guid[] live = [.. bindings.Where(row => row.DeprecationState != WhatsAppFlowDeprecationState.Deprecated).Select(row => row.BindingId)];
+        var open = live.Length == 0
+            ? new Dictionary<Guid, WhatsAppFlowOpenSessionsRow>()
+            : (await sessionReader.ListOpenSessionsAsync(live, clock.GetUtcNow().UtcDateTime, ct)).ToDictionary(row => row.BindingId);
+        return [.. bindings.GroupBy(row => row.VersionId).Select(version => RetirementOf(version.Key, [.. version], open))];
+    }
+
+    private static StructuredRetirementState RetirementOf(Guid versionId, WhatsAppFlowRetirementRow[] bindings,
+        Dictionary<Guid, WhatsAppFlowOpenSessionsRow> open)
+    {
+        WhatsAppFlowOpenSessionsRow[] sessions = [.. bindings.Select(row => open.GetValueOrDefault(row.BindingId)).OfType<WhatsAppFlowOpenSessionsRow>()];
+        var deprecated = bindings.All(row => row.DeprecationState == WhatsAppFlowDeprecationState.Deprecated);
+        return new StructuredRetirementState(
+            versionId,
+            sessions.Sum(row => row.OpenSends),
+            sessions.Length == 0 ? null : sessions.Max(row => row.LastExpiresAtUtc),
+            DeprecationOf(bindings),
+            deprecated ? bindings.Max(row => row.DeprecatedAtUtc) : null);
+    }
+
+    // Entre las WABA de una versión prima NeedsAttention, después Uncertain y después Pending; si alguna sigue sin marcar, la versión
+    // todavía no se marcó retirada (null), y Deprecated solo con todas deprecadas.
+    private static StructuredDeprecationState? DeprecationOf(WhatsAppFlowRetirementRow[] bindings)
+    {
+        foreach (var (state, structured) in DeprecationPrecedence)
+            if (bindings.Any(row => row.DeprecationState == state)) return structured;
+        return bindings.Any(row => row.DeprecationState is null) ? null : StructuredDeprecationState.Deprecated;
     }
 
     public async Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)

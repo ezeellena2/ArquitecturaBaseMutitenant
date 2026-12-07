@@ -87,7 +87,7 @@ internal sealed partial class FormsContractContributor
                 var idempotent = IsFormsIdempotent(path, method);
                 HttpContractDocumentation.Describe(document, path, method,
                     "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. "
-                    + (IsRecordsPath(path) ? "" : "Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. ")
+                    + (IsConnected(path, method) ? "" : "Responde 501 General.Contract.NotImplemented hasta que su tarea conecte la ruta con su servicio. ")
                     + FormDescription(path, method),
                     FormErrors(path, method), idempotent: idempotent, authenticated: true);
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
@@ -155,6 +155,18 @@ internal sealed partial class FormsContractContributor
         };
     }
 
+    /// <summary>
+    /// Las rutas conectadas con su servicio, que no responden 501: las de las respuestas (E15, B4 a B10) y las del ciclo de vida (E17,
+    /// B12): lo que muestran los diálogos, dar de baja, borrar, la propuesta de copia y copiar.
+    /// </summary>
+    private static bool IsConnected(string path, HttpMethod method) =>
+        IsRecordsPath(path)
+        || path.EndsWith("/lifecycle", StringComparison.Ordinal)
+        || path.EndsWith("/deactivation", StringComparison.Ordinal)
+        || path.EndsWith("/copy-proposal", StringComparison.Ordinal)
+        || path.EndsWith("/copies", StringComparison.Ordinal)
+        || path == FormsPrefix + "/{id}" && method == HttpMethod.Delete;
+
     /// <summary>Las rutas de las respuestas (E15): están conectadas con su servicio desde B4 a B10 y no responden 501.</summary>
     private static bool IsRecordsPath(string path) =>
         path == FormsPrefix + "/overview"
@@ -201,7 +213,7 @@ internal sealed partial class FormsContractContributor
             HttpContractDocumentation.CoreError(404, "Http.NotFound"),
             HttpContractDocumentation.CoreError(500, "General.Unexpected"),
         };
-        if (!IsRecordsPath(path)) errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
+        if (!IsConnected(path, method)) errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
         void Add(int status, string code, string? field = null) => errors.Add(FormTextError(status, code, field));
 
         var list = path == FormsPrefix && method == HttpMethod.Get;

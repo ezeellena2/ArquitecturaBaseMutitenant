@@ -123,6 +123,15 @@ internal sealed partial class FormDefinitionService(
             return deactivated.Value;
         });
 
+    public Task<Result<FormLifecycleResponse>> GetLifecycleAsync(Guid formId, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync<FormLifecycleResponse>(logger, clock, "GetFormLifecycle", async () =>
+        {
+            // Sin transacción: el canal se lee fuera de toda UoW, y uno borrado no se encuentra.
+            var stored = await reader.FindAsync(formId, cancellationToken);
+            if (stored is null) return FormDefinitionErrors.NotFound;
+            return await details.BuildLifecycleAsync(stored, cancellationToken);
+        });
+
     public Task<Result> DeleteAsync(DeleteFormRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

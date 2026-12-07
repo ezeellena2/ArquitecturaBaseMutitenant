@@ -30,6 +30,13 @@ public interface IFormDefinitionService
     Task<Result<FormDeactivationResponse>> DeactivateAsync(Guid formId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Lo que muestran los diálogos de dar de baja y de borrar, leído al abrirlos (E17): los envíos abiertos de todas sus versiones y el
+    /// vencimiento más lejano, las respuestas (<c>null</c> sin <c>formrecords.read</c>) y, de uno dado de baja, el retiro de WhatsApp.
+    /// El canal se lee fuera de toda transacción; un formulario borrado, ajeno o inexistente responde <c>Forms.Definition.NotFound</c>.
+    /// </summary>
+    Task<Result<FormLifecycleResponse>> GetLifecycleAsync(Guid formId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Borra el formulario (E17), lógico: solo sin respuestas, sin envíos abiertos ni respuestas en proceso y sin una publicación en
     /// curso. Conserva sus versiones y deja el prefijo reservado; un formulario borrado responde <c>Forms.Definition.NotFound</c>.
     /// </summary>
