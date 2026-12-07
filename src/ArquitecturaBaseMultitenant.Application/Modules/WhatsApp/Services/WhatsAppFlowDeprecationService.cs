@@ -15,6 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// Deprecación en Meta de los Flows cuya versión ya no se usa, en fases de una UoW cada una (E17, B9): marca con lo que dice Forms
 /// (leído fuera de la UoW), reserva el turno bajo el bloqueo del binding cuando no quedan sesiones abiertas, llama a Meta fuera de toda
 /// transacción con el token de un número de esa WABA y guarda el resultado con su turno. Los intentos y sus esperas son del binding.
+/// Con el módulo apagado (0069) no marca ni reserva nada: sus Flows se deprecan cuando se vuelve a prender.
 /// </summary>
 internal sealed partial class WhatsAppFlowDeprecationService(
     IWhatsAppFlowBindingRepository repository,
@@ -24,6 +25,7 @@ internal sealed partial class WhatsAppFlowDeprecationService(
     IWhatsAppChannelReader channels,
     IWhatsAppTokenProtector protector,
     IWhatsAppFlowClient client,
+    WhatsAppModulePolicy module,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<WhatsAppFlowDeprecationService> logger) : IWhatsAppFlowDeprecationService
@@ -49,6 +51,7 @@ internal sealed partial class WhatsAppFlowDeprecationService(
     public Task<Result> MarkRetiredAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, clock, "MarkWhatsAppFlowsRetired", async () =>
         {
+            if (!await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success();
             var due = await bindingReader.ListRetirementCheckDueAsync(clock.GetUtcNow().UtcDateTime, RetirementBatch, cancellationToken);
             if (due.Count == 0) return Result.Success();
 
@@ -79,8 +82,10 @@ internal sealed partial class WhatsAppFlowDeprecationService(
         });
 
     public Task<Result<WhatsAppFlowDeprecationWork?>> ReserveAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync<WhatsAppFlowDeprecationWork?>(logger, clock, "ReserveWhatsAppFlowDeprecation", () =>
-            unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppFlowDeprecationWork?>>(async ct =>
+        OperationLog.RunAsync<WhatsAppFlowDeprecationWork?>(logger, clock, "ReserveWhatsAppFlowDeprecation", async () =>
+        {
+            if (!await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success<WhatsAppFlowDeprecationWork?>(null);
+            return await unitOfWork.ExecuteInTransactionAsync<Result<WhatsAppFlowDeprecationWork?>>(async ct =>
             {
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 var candidates = await repository.ListDeprecationDueForUpdateAsync(nowUtc, ReserveCandidates, ct);
@@ -116,7 +121,8 @@ internal sealed partial class WhatsAppFlowDeprecationService(
                 }
 
                 return Result.Success<WhatsAppFlowDeprecationWork?>(null);
-            }, CommitPolicy.OnSuccess, cancellationToken));
+            }, CommitPolicy.OnSuccess, cancellationToken);
+        });
 
     public Task<Result> DeprecateAsync(WhatsAppFlowDeprecationWork work, CancellationToken cancellationToken)
     {

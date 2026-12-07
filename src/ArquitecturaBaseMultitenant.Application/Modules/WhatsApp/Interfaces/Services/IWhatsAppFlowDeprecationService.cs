@@ -7,7 +7,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Se
 /// <summary>
 /// Fases de la deprecación en Meta de los Flows cuya versión ya no se usa, en la organización del claim, una UoW cada una (E17, B9).
 /// Ningún método llama a Meta adentro de su transacción. El trabajo de fondo corre, por organización, <see cref="MarkRetiredAsync"/> y
-/// después <see cref="ReserveAsync"/> y <see cref="DeprecateAsync"/> mientras haya un turno reservado.
+/// después <see cref="ReserveAsync"/> y <see cref="DeprecateAsync"/> mientras haya un turno reservado. Con el módulo apagado en la
+/// organización (0069), las dos primeras fases no hacen nada.
 /// </summary>
 public interface IWhatsAppFlowDeprecationService
 {

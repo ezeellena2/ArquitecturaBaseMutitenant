@@ -33,6 +33,7 @@ public static class WhatsAppInfrastructureModule
         services.AddHostedService<WhatsAppWaitingNoticeWorker>();
         services.AddHostedService<WhatsAppTemplateSyncWorker>();
         services.AddHostedService<WhatsAppBroadcastWorker>();
+        services.AddHostedService<WhatsAppFlowDeprecationWorker>();
         services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
         services.AddScoped<IWhatsAppSettingsReader, WhatsAppSettingsReader>();

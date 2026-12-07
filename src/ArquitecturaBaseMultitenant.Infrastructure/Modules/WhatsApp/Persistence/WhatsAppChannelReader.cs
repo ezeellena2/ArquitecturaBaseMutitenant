@@ -126,6 +126,10 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         await Active().Where(value => value.OrganizationId != null).Select(value => value.OrganizationId!.Value).Distinct().OrderBy(value => value)
             .ToArrayAsync(ct);
 
+    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithNumbersAsync(CancellationToken ct) =>
+        await context.Set<WhatsAppChannel>().AsNoTracking().Where(value => value.OrganizationId != null)
+            .Select(value => value.OrganizationId!.Value).Distinct().OrderBy(value => value).ToArrayAsync(ct);
+
     public Task<bool> IsActiveAsync(string phoneNumberId, CancellationToken ct) =>
         Active().AnyAsync(value => value.PhoneNumberId == phoneNumberId, ct);
 

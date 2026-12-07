@@ -4,11 +4,13 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -20,6 +22,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// Apagar no borra datos (ADR 0069) ni acumula remitentes nuevos (KAN-57): Plataforma apaga WhatsApp de una organización con su
 /// <c>PUT</c>, sus rutas dan 404 y sus chats, mensajes y contactos siguen en la base; los mensajes entrantes que llegan luego
 /// reciben 200 sin guardar contacto ni mensaje, la purga de siempre vacía solo lo que venció, y al prenderlo otra vez se ve igual.
+/// Un Flow que ya no se usa no se depreca en Meta mientras está apagado, y sí al prenderlo (E17, B11).
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
@@ -61,6 +64,17 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
         }
         Assert.Equal(rows, await CountAsync(host, tenant));
 
+        // E17 (B11): el Flow de una versión que ya no se usa queda pendiente, porque con el módulo apagado el worker no llama a Meta.
+        var forms = new WhatsAppFlowDeprecationTests.FakeFormSource();
+        var meta = new WhatsAppFlowDeprecationTests.FakeFlowClient();
+        await using var deprecationHost = host.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => WhatsAppFlowDeprecationTests.UseFakes(services, forms, meta)));
+        var binding = await SeedFlowBindingAsync(host, tenant, phoneNumberId);
+        forms.Retired.Add(binding.VersionId);
+        await RunDeprecationAsync(deprecationHost);
+        Assert.DoesNotContain(meta.Deprecations, call => call.MetaFlowId == binding.MetaFlowId);
+        Assert.Null((await ReadBindingAsync(host, tenant, binding.Id)).DeprecationState);
+
         // Con el módulo apagado (KAN-57), el webhook responde 200 pero descarta la entrada de un remitente nuevo sin crear
         // WhatsAppContact ni WhatsAppMessage ni tocar la organización.
         var sender = WhatsAppAttentionJourney.NewPhone();
@@ -84,8 +98,11 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
         Assert.Equal(new string?[] { kept.Mark }, await TextsAsync(host, tenant, kept.Id));
         Assert.Equal(rows, await CountAsync(host, tenant));
 
-        // Prendido otra vez, se ve igual.
+        // Prendido otra vez, se ve igual, y el worker depreca el Flow que quedó pendiente.
         await TurnAsync(platform, tenant, true, version);
+        await RunDeprecationAsync(deprecationHost);
+        Assert.Single(meta.Deprecations, call => call.MetaFlowId == binding.MetaFlowId);
+        Assert.Equal(WhatsAppFlowDeprecationState.Deprecated, (await ReadBindingAsync(host, tenant, binding.Id)).DeprecationState);
         var after = await ViewAsync(client, kept.Id);
         Assert.Equal(before.Detail, after.Detail);
         Assert.Equal(Item(before.Conversations, kept.Id), Item(after.Conversations, kept.Id));
@@ -94,6 +111,41 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
             .Select(row => row.GetProperty("id").GetGuid()).ToArray();
         Assert.Equal(2, contacts.Length);
         Assert.All(contacts, id => Assert.Equal(Item(before.Contacts, id), Item(after.Contacts, id)));
+    }
+
+    /// <summary>Un Flow publicado en Meta en la WABA del número de la organización.</summary>
+    private static async Task<WhatsAppFlowBinding> SeedFlowBindingAsync(WebApplicationFactory<Program> host, Guid tenant, string phoneNumberId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        WhatsAppFlowBinding? binding = null;
+        var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var wabaId = await db.Set<WhatsAppChannel>().AsNoTracking().Where(value => value.PhoneNumberId == phoneNumberId)
+                .Select(value => value.WabaId).SingleAsync(ct);
+            binding = WhatsAppFlowDeprecationTests.PublishedBinding(wabaId, "390001",
+                services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+            db.Add(binding);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        return binding!;
+    }
+
+    private static async Task RunDeprecationAsync(WebApplicationFactory<Program> host)
+    {
+        using var worker = WhatsAppFlowDeprecationTests.Worker(host.Services, host.Services.GetRequiredService<TimeProvider>());
+        await worker.RunOnceAsync(Ct);
+    }
+
+    private static async Task<WhatsAppFlowBinding> ReadBindingAsync(WebApplicationFactory<Program> host, Guid tenant, Guid bindingId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        using var enter = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenant);
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppFlowBinding>().AsNoTracking()
+            .SingleAsync(value => value.Id == bindingId, Ct);
     }
 
     /// <summary>Plataforma prende o apaga el módulo con la pestaña «Módulos», con la versión que leyó.</summary>

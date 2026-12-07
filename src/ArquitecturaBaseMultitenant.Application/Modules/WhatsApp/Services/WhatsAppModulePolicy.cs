@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
 /// Si una organización tiene prendido el módulo, para los trabajos sin sesión (la cola de entrada, los correos, las
-/// difusiones y, por <see cref="IWhatsAppModuleState"/>, la cola de salida): lee sus habilitaciones con su vencimiento, porque
+/// difusiones, la deprecación de los Flows y, por <see cref="IWhatsAppModuleState"/>, la cola de salida): lee sus habilitaciones con su vencimiento, porque
 /// <c>IFeatureService</c> responde por el acceso de una sesión. Con una fila por origen, vale la regla de
 /// <see cref="TenantFeatureRow.IsModuleEnabled"/> con el valor de entrada del catálogo.
 /// </summary>
