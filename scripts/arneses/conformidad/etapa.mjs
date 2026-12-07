@@ -15,11 +15,13 @@ export const escapar = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const palabra = (nombre) => new RegExp(`(?<![A-Za-z0-9_])${escapar(nombre)}(?![A-Za-z0-9_])`, 'i');
 
 /**
- * `docs/plans/2026-11-08-etapa-12-catalogos.md` → `12-catalogos`: el nombre sin la fecha ni `etapa-`. `win32.basename` corta
- * en `/` y en `\` en cualquier sistema: la ruta puede venir de Windows aunque corra en el CI de Linux.
+ * La clave que el conductor pone en «Tarea: <clave>/<id>» (`claveDe` de `.agents/workflows/etapa.js`):
+ * `docs/plans/2026-11-08-etapa-12-catalogos.md` → `12-catalogos`, sin la fecha ni `etapa-`; un plan sin `etapa-`, como
+ * `2026-12-07-base-wolverine-hangfire.md`, conserva la fecha. `win32.basename` corta en `/` y en `\` en cualquier sistema:
+ * la ruta puede venir de Windows aunque corra en el CI de Linux.
  */
 export function claveDelPlan(ruta) {
-  return win32.basename(ruta).replace(/\.md$/i, '').replace(/^\d{4}-\d\d-\d\d-/, '').replace(/^etapa-/, '');
+  return win32.basename(ruta).replace(/\.md$/i, '').replace(/^\d{4}-\d\d-\d\d-etapa-/, '');
 }
 
 /** Un `git show --unified=0`: por archivo, si es nuevo, las líneas agregadas con su número y las quitadas. */

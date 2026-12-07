@@ -152,7 +152,8 @@ async function correr(raices, planRuta = PLAN, extra = {}) {
   return { hallazgos, avisos, nombres: hallazgos.map((h) => h.id.split('|').slice(4).join('|')) };
 }
 
-test('la clave del plan es su nombre sin la fecha ni «etapa-»', () => {
+test('la clave del plan es la del conductor: sin la fecha ni «etapa-», y con la fecha si no dice «etapa-»', () => {
+  assert.equal(claveDelPlan('docs/plans/2026-12-07-base-wolverine-hangfire.md'), '2026-12-07-base-wolverine-hangfire');
   assert.equal(claveDelPlan('docs/plans/2026-11-08-etapa-12-catalogos.md'), '12-catalogos');
   assert.equal(claveDelPlan('C:\\x\\2026-11-19-etapa-base-de-la-12-segunda-parte.md'), 'base-de-la-12-segunda-parte');
 });
