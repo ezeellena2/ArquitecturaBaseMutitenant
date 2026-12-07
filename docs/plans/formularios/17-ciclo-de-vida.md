@@ -145,7 +145,6 @@ Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyColle
 | `Forms.Definition.NotPublished` | Conflict | dar de baja uno sin versión activa |
 | `Forms.Definition.HasRecords` | Conflict | borrar uno con respuestas |
 | `Forms.Definition.HasOpenSends` | Conflict | borrar con envíos abiertos o respuestas en proceso |
-| `Forms.Definition.Ambiguous` | Validation | el asistente nombra un formulario que se parece a más de uno, en `forms.deactivate@1` o `forms.remove@1`: vuelve al modelo, nunca como respuesta HTTP (como `Forms.Catalog.Ambiguous`) |
 
 `Forms.Publication.InProgress` vale también para dar de baja y borrar. En copiar valen los de la E14: `Forms.Definition.PrefixTaken` y `PrefixInvalid`. Borrar con otra versión da `General.ConcurrencyConflict`, y un formulario borrado responde `Forms.Definition.NotFound`.
 
@@ -237,7 +236,7 @@ Cada punto lleva su test, escrito durante la etapa:
 
 ## Acciones del asistente
 
-Las dos de B13 ([0068](../../decisions/0068-acciones-del-asistente.md)): `forms.deactivate@1` y `forms.remove@1`. Copiar no es una acción, porque nace en borrador (0057), y reactivar es publicar, que la E14 no declara: la IA nunca publica (0057).
+Las de B13 ([0068](../../decisions/0068-acciones-del-asistente.md)): `forms.deactivate@1` y `forms.remove@1`; un nombre parecido a varios devuelve `Forms.Definition.Ambiguous` al modelo. Copiar y reactivar no son acciones: copiar nace en borrador, y reactivar es publicar, que la IA nunca hace (0057).
 
 ## Fuera de esta etapa
 
