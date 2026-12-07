@@ -3,6 +3,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Services.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -33,7 +34,7 @@ internal sealed class FakeChatClient(AssistantFakeChatMetrics metrics, TimeProvi
         var input = messages.ToArray();
         var scenario = input.LastOrDefault(row => row.Role == ChatRole.User)?.Text ?? string.Empty;
         var toolResults = input.SelectMany(row => row.Contents).OfType<FunctionResultContent>()
-            .Where(row => row.CallId != AssistantActionTools.PreloadCallId).ToArray();
+            .Where(row => row.CallId is not (AssistantActionTools.PreloadCallId or AssistantReportBuilder.PreloadCallId)).ToArray();
         // La hora del pedido va en otro texto del mismo mensaje (0064 §9): la propuesta se lee solo de lo que escribió la persona.
         var written = input.LastOrDefault(row => row.Role == ChatRole.User)?.Contents.OfType<TextContent>().FirstOrDefault()?.Text ?? string.Empty;
         if (ActionScenario(written) is { } proposal)
