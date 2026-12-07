@@ -9,7 +9,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 /// inventado, sin datos ni efectos; la revisión y aplicar una importación también, con el archivo que mandaría el front. Las
 /// respuestas (E15, B11): el formulario de otra organización responde 404 en cada ruta, con el cuerpo que mandaría el front, y su
 /// respuesta también, aun bajo un formulario propio, igual que una inventada. Los datos de las personas (E16, B12): el dato y la
-/// persona de otra organización responden 404 en cada ruta con id, sin tocar sus valores.
+/// persona de otra organización responden 404 en cada ruta con id, sin tocar sus valores. El ciclo de vida (E17, B12): el formulario
+/// de otra organización responde 404 al leer lo de los diálogos, darlo de baja, borrarlo, proponer su copia y copiarlo, sin darlo de
+/// baja, borrarlo ni copiarlo.
 /// </summary>
 public sealed partial class RouteIsolationMatrixTests
 {
@@ -54,6 +56,13 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"PUT {DefinitionsRoot}/{{id:guid}}/dashboard-settings"] = Foreign(w => As(Form(w) + "/dashboard-settings",
             new { hiddenCards = new[] { "received" }, countBy = new Dictionary<string, string>() }));
 
+        // El ciclo de vida (E17): el formulario ajeno, con lo que mandaría el front.
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}/lifecycle"] = Foreign(w => As(Form(w) + "/lifecycle"));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/deactivation"] = Foreign(w => As(Form(w) + "/deactivation"));
+        cases[$"DELETE {DefinitionsRoot}/{{id:guid}}"] = Foreign(w => As(Form(w) + "?version=1"));
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}/copy-proposal"] = Foreign(w => As(Form(w) + "/copy-proposal"));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/copies"] = Foreign(w => As(Form(w) + "/copies", new { name = "Matriz copia", prefix = "MCO" }));
+
         foreach (var pending in new[]
         {
             $"GET {FormsRoot}/{{id:guid}}/used-by",
@@ -66,12 +75,6 @@ public sealed partial class RouteIsolationMatrixTests
             $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/resolution",
             $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/discard",
             $"GET {DefinitionsRoot}/{{id:guid}}/versions/{{versionid:guid}}/preview",
-            // El ciclo de vida (E17): 501 hasta que B12 conecte las rutas con su servicio.
-            $"GET {DefinitionsRoot}/{{id:guid}}/lifecycle",
-            $"POST {DefinitionsRoot}/{{id:guid}}/deactivation",
-            $"DELETE {DefinitionsRoot}/{{id:guid}}",
-            $"GET {DefinitionsRoot}/{{id:guid}}/copy-proposal",
-            $"POST {DefinitionsRoot}/{{id:guid}}/copies",
         })
             cases[pending] = Shared(FormsPending);
 
@@ -110,7 +113,8 @@ public sealed partial class RouteIsolationMatrixTests
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/columns"),
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/{own.RecordIds[0]}"),
         ]);
-        world.SeededTables.AddRange(["tenant.FormDefinitions", "tenant.FormVersions", "tenant.FormRecords", "tenant.FormRecordValues"]);
+        world.SeededTables.AddRange(["tenant.FormDefinitions", "tenant.FormDefinitionStates", "tenant.FormVersions", "tenant.FormRecords",
+            "tenant.FormRecordValues"]);
 
         // Un dato de catálogo en cada lado, y en B, los valores de su persona con la marca.
         world.Own["forms.person-data"] = await PersonDataAsync(world, world.OrganizationA, world.OwnerA.UserId, world.A("forms.catalog"),
