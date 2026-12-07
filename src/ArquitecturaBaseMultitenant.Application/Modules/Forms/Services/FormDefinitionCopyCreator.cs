@@ -1,4 +1,3 @@
-using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -65,11 +64,14 @@ internal sealed class FormDefinitionCopyCreator(
     {
         ArgumentNullException.ThrowIfNull(name);
         var template = FormsTexts.Get(NameKey);
-        var proposed = string.Format(CultureInfo.CurrentCulture, template, name);
+        var proposed = Fill(template, name);
         if (proposed.Length <= FormsTextLimits.FormName) return proposed;
 
         var room = FormsTextLimits.FormName - (proposed.Length - name.Length) - FormOptionTitle.Ellipsis.Length;
         var head = TextNormalizer.Truncate(name, room)!.TrimEnd();
-        return string.Format(CultureInfo.CurrentCulture, template, head + FormOptionTitle.Ellipsis);
+        return Fill(template, head + FormOptionTitle.Ellipsis);
     }
+
+    // Sin string.Format: el texto no lleva números ni fechas, y el formato a mano solo va en DisplayFormatter.
+    private static string Fill(string template, string name) => template.Replace("{0}", name, StringComparison.Ordinal);
 }
