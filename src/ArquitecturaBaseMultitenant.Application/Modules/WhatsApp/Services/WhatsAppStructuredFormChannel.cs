@@ -26,14 +26,6 @@ internal sealed class WhatsAppStructuredFormChannel(
     public static readonly TimeSpan PreviewTimeout = TimeSpan.FromSeconds(30);
     private const string PreviewNotAvailableCode = "StructuredData.Preview.NotAvailable";
 
-    // Entre las WABA de una versión prima NeedsAttention, después Uncertain y después Pending (E17, B12).
-    private static readonly (WhatsAppFlowDeprecationState State, StructuredDeprecationState Structured)[] DeprecationPrecedence =
-    [
-        (WhatsAppFlowDeprecationState.NeedsAttention, StructuredDeprecationState.NeedsAttention),
-        (WhatsAppFlowDeprecationState.Uncertain, StructuredDeprecationState.Uncertain),
-        (WhatsAppFlowDeprecationState.Pending, StructuredDeprecationState.Pending),
-    ];
-
     public bool IsAvailable => true;
 
     public async Task<bool> HasConnectedNumberAsync(CancellationToken ct)
@@ -184,14 +176,19 @@ internal sealed class WhatsAppStructuredFormChannel(
             deprecated ? bindings.Max(row => row.DeprecatedAtUtc) : null);
     }
 
-    // Entre las WABA de una versión prima NeedsAttention, después Uncertain y después Pending; si alguna sigue sin marcar, la versión
-    // todavía no se marcó retirada (null), y Deprecated solo con todas deprecadas.
-    private static StructuredDeprecationState? DeprecationOf(WhatsAppFlowRetirementRow[] bindings)
+    // Las WABA de una versión se suman con la regla del núcleo, la misma con que Forms suma las versiones de un formulario.
+    private static StructuredDeprecationState? DeprecationOf(WhatsAppFlowRetirementRow[] bindings) =>
+        StructuredRetirementRules.Combine(bindings.Select(row => StructuredOf(row.DeprecationState)));
+
+    private static StructuredDeprecationState? StructuredOf(WhatsAppFlowDeprecationState? state) => state switch
     {
-        foreach (var (state, structured) in DeprecationPrecedence)
-            if (bindings.Any(row => row.DeprecationState == state)) return structured;
-        return bindings.Any(row => row.DeprecationState is null) ? null : StructuredDeprecationState.Deprecated;
-    }
+        null => null,
+        WhatsAppFlowDeprecationState.Pending => StructuredDeprecationState.Pending,
+        WhatsAppFlowDeprecationState.Uncertain => StructuredDeprecationState.Uncertain,
+        WhatsAppFlowDeprecationState.Deprecated => StructuredDeprecationState.Deprecated,
+        WhatsAppFlowDeprecationState.NeedsAttention => StructuredDeprecationState.NeedsAttention,
+        _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unknown deprecation state."),
+    };
 
     public async Task<Result<StructuredPreview>> GetPreviewAsync(StructuredPreviewRequest request, CancellationToken ct)
     {

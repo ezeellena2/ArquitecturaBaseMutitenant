@@ -38,18 +38,17 @@ internal sealed class FormRetirementBuilder(IFormReader reader, IStructuredFormC
         versions.Max(version => version.LastExpiresAtUtc),
         RetirementOf(versions));
 
-    // Entre varias versiones prima NeedsAttention, después Uncertain y después Pending; una versión que el canal todavía no marcó
-    // retirada también espera. Deprecated, solo con todas deprecadas, y con la última fecha.
-    private static FormRetirementResponse RetirementOf(StructuredRetirementState[] versions)
-    {
-        if (versions.Any(version => version.State == StructuredDeprecationState.NeedsAttention))
-            return new FormRetirementResponse(FormRetirementState.NeedsAttention, DeprecatedAtUtc: null);
-        if (versions.Any(version => version.State == StructuredDeprecationState.Uncertain))
-            return new FormRetirementResponse(FormRetirementState.Uncertain, DeprecatedAtUtc: null);
-        return versions.All(version => version.State == StructuredDeprecationState.Deprecated)
-            ? new FormRetirementResponse(FormRetirementState.Deprecated, versions.Max(version => version.DeprecatedAtUtc))
-            : new FormRetirementResponse(FormRetirementState.Pending, DeprecatedAtUtc: null);
-    }
+    // Las versiones se suman con la regla del núcleo, la misma con que el canal suma las WABA de una versión; una versión que el canal
+    // todavía no marcó retirada también espera. Deprecated, solo con todas deprecadas, y con la última fecha.
+    private static FormRetirementResponse RetirementOf(StructuredRetirementState[] versions) =>
+        StructuredRetirementRules.Combine(versions.Select(version => version.State)) switch
+        {
+            StructuredDeprecationState.NeedsAttention => new FormRetirementResponse(FormRetirementState.NeedsAttention, DeprecatedAtUtc: null),
+            StructuredDeprecationState.Uncertain => new FormRetirementResponse(FormRetirementState.Uncertain, DeprecatedAtUtc: null),
+            StructuredDeprecationState.Deprecated => new FormRetirementResponse(FormRetirementState.Deprecated,
+                versions.Max(version => version.DeprecatedAtUtc)),
+            _ => new FormRetirementResponse(FormRetirementState.Pending, DeprecatedAtUtc: null),
+        };
 
     /// <summary>Lo del canal de un formulario: sus envíos abiertos, el último vencimiento y el retiro de sus Flows.</summary>
     internal sealed record ChannelState(int OpenSends, DateTime? LastExpiresAtUtc, FormRetirementResponse Retirement);
