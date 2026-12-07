@@ -193,14 +193,15 @@ public sealed class AssistantReportTests
 
     private sealed class ManyRowsExecutor(IReportExecutor real) : IReportExecutor
     {
-        public Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, CancellationToken cancellationToken) => query.Dataset switch
-        {
-            ManyDataset => Task.FromResult(Result.Success(new ReportResult(Columns,
-                [.. Enumerable.Range(0, maxRows).Select(index => (IReadOnlyList<object?>)[$"S{index}", 1L])], maxRows + 1, true, []))),
-            // Una cuenta que no existe cuenta como baja.
-            LateSubjectDataset => Task.FromResult(Result.Success(new ReportResult(Columns, [["Active", 1L]], 1, false, [Guid.NewGuid()]))),
-            _ => real.RunAsync(query, maxRows, cancellationToken),
-        };
+        public Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, bool wholeOnly, CancellationToken cancellationToken) =>
+            query.Dataset switch
+            {
+                ManyDataset => Task.FromResult(Result.Success(new ReportResult(Columns,
+                    [.. Enumerable.Range(0, maxRows).Select(index => (IReadOnlyList<object?>)[$"S{index}", 1L])], maxRows + 1, true, []))),
+                // Una cuenta que no existe cuenta como baja.
+                LateSubjectDataset => Task.FromResult(Result.Success(new ReportResult(Columns, [["Active", 1L]], 1, false, [Guid.NewGuid()]))),
+                _ => real.RunAsync(query, maxRows, wholeOnly, cancellationToken),
+            };
 
         private static readonly ReportColumn[] Columns =
             [new ReportColumn("status", ReportColumnType.Enum, "status"), new ReportColumn("count", ReportColumnType.Number, "count")];

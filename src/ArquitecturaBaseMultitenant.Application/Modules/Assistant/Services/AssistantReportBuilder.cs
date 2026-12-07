@@ -66,7 +66,7 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
         if (Read(arguments) is not { } query) return Invalid("query");
         if (policy.Find(query.Dataset, query.Version) is not { } definition)
             return AssistantReportToolData.Reject(ReportQueryErrors.UnknownDatasetCode);
-        var result = await RunAsync(definition, query, AssistantTechnicalLimits.ReportRows, ct);
+        var result = await RunAsync(definition, query, AssistantTechnicalLimits.ReportRows, false, ct);
         if (result.IsFailure)
             return result.Error switch
             {
@@ -95,8 +95,9 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// Corre <paramref name="query"/> con los permisos de ahora, como mucho <paramref name="maxRows"/> filas, dentro del alcance de
     /// solo lectura que abrió quien llama: sin el acceso, el permiso o el módulo, <see cref="CapabilityErrors.NotAvailable"/>.
     /// </summary>
-    internal Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, ReportQuery query, int maxRows, CancellationToken ct) =>
-        invoker.InvokeAsync<ReportResult>(definition.ToCapability(), NoArguments, (_, inner) => executor.RunAsync(query, maxRows, inner), ct);
+    internal Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, ReportQuery query, int maxRows, bool wholeOnly,
+        CancellationToken ct) =>
+        invoker.InvokeAsync<ReportResult>(definition.ToCapability(), NoArguments, (_, inner) => executor.RunAsync(query, maxRows, wholeOnly, inner), ct);
 
     /// <summary>Las columnas del resultado, con su nombre en <paramref name="culture"/>.</summary>
     internal static IReadOnlyList<AssistantReportColumnResponse> Columns(ReportDatasetDefinition definition, ReportResult report, CultureInfo culture) =>

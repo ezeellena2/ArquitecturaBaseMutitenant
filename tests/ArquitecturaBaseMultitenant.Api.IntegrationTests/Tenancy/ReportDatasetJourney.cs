@@ -45,7 +45,7 @@ internal static class ReportDatasetJourney
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
-        var result = await services.GetRequiredService<IReportExecutor>().RunAsync(query, 50, Ct);
+        var result = await services.GetRequiredService<IReportExecutor>().RunAsync(query, 50, false, Ct);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         return result.Value;
     }

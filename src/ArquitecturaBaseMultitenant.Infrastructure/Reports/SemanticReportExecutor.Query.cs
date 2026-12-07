@@ -185,6 +185,8 @@ internal sealed partial class SemanticReportExecutor
     {
         var grouped = query.GroupBy(key).Select(select);
         var total = await grouped.CountAsync(ct);
+        // Una descarga es todo o nada: si pasa el tope, no se leen filas que se van a tirar.
+        if (plan.WholeOnly && total > plan.MaxRows) return ([], total);
         var ordered = order.Aggregate(grouped, (current, step) => OrderBy(current, step.Member, step.Desc, current != grouped));
         var rows = await ordered.Take(plan.MaxRows).ToListAsync(ct);
         return ([.. rows.Select(item => item.Values(plan.Query.GroupBy.Count, plan.Query.Metrics.Count))], total);

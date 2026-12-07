@@ -107,6 +107,12 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         Assert.Equal(2, top.Value.Rows.Count);
         Assert.True(top.Value.Truncated);
 
+        // La descarga es todo o nada: si pasa el tope, el motor no trae filas para tirarlas.
+        var whole = await RunAsync(own, Query([Contains(token)], [new ReportGrouping("company")]), maxRows: 2, wholeOnly: true);
+        Assert.Equal(3, whole.Value.TotalRows);
+        Assert.Empty(whole.Value.Rows);
+        Assert.True(whole.Value.Truncated);
+
         var active = await RunAsync(own, Query([Contains(token), new ReportFilter("status", ReportFilterOperator.Eq, Value: "active")],
             [new ReportGrouping("status")]));
         Assert.Equal([["Active", 3m]], active.Value.Rows.Select(row => row.ToArray()));
@@ -117,7 +123,7 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
     private static ReportQuery Query(IReadOnlyList<ReportFilter> filters, IReadOnlyList<ReportGrouping> groupBy) =>
         new(Companies.Key, Companies.Version, filters, groupBy, [new ReportMetricSelection("count")], []);
 
-    private async Task<Result<ReportResult>> RunAsync(Guid tenantId, ReportQuery query, int maxRows = 50)
+    private async Task<Result<ReportResult>> RunAsync(Guid tenantId, ReportQuery query, int maxRows = 50, bool wholeOnly = false)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -125,7 +131,7 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         var context = services.GetRequiredService<ApplicationDbContext>();
         var executor = ActivatorUtilities.CreateInstance<SemanticReportExecutor>(services, new ReportQueryPolicy([new CompanySource()]),
             new IReportDatasetQuery[] { new CompanyQuery(context) }, new ZoneSettings(tenantId));
-        return await executor.RunAsync(query, maxRows, Ct);
+        return await executor.RunAsync(query, maxRows, wholeOnly, Ct);
     }
 
     private async Task<(Guid Own, Guid Other)> TwoOrganizationsAsync(string name)

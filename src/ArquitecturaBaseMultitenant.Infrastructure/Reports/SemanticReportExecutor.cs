@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Reports;
 internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, IEnumerable<IReportDatasetQuery> queries,
     ApplicationDbContext context, ITenantSettingsReader settings, ITimeZoneService zones) : IReportExecutor
 {
-    public async Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, CancellationToken cancellationToken)
+    public async Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, bool wholeOnly, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRows);
         var checkedQuery = policy.Check(query);
@@ -35,7 +35,7 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
         {
             var range = zones.GetDayRangeUtc(day, timeZoneId);
             return (range.StartUtc, range.EndUtc);
-        }), cancellationToken);
+        }, wholeOnly), cancellationToken);
     }
 
     // La empresa que nombra un filtro (igual o en la lista) tiene que ser de la organización: una ajena es NotFound, no cero filas.

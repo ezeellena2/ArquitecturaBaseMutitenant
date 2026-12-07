@@ -41,6 +41,9 @@ internal abstract class ReportDatasetQuery<TRow> : IReportDatasetQuery where TRo
         SemanticReportExecutor.RunAsync(Query(), Fields, plan, cancellationToken);
 }
 
-/// <summary>Una consulta ya validada contra su dataset, con la zona de la organización y el tope de filas.</summary>
+/// <summary>
+/// Una consulta ya validada contra su dataset, con la zona de la organización y el tope de filas; con <paramref name="WholeOnly"/>,
+/// pasar el tope no trae ninguna fila.
+/// </summary>
 internal sealed record ReportPlan(ReportDatasetDefinition Dataset, ReportQuery Query, string TimeZoneId, int MaxRows,
-    Func<DateOnly, (DateTime StartUtc, DateTime EndUtc)> DayRangeUtc);
+    Func<DateOnly, (DateTime StartUtc, DateTime EndUtc)> DayRangeUtc, bool WholeOnly = false);

@@ -12,7 +12,8 @@ public interface IReportExecutor
 {
     /// <summary>
     /// Corre <paramref name="query"/> y devuelve como mucho <paramref name="maxRows"/> filas, con el total y si quedó cortado.
-    /// Los errores del motor son <c>Reports.Query.*</c>.
+    /// Con <paramref name="wholeOnly"/> (una descarga, que es todo o nada), si el total pasa el tope no trae ninguna fila: vuelve
+    /// cortado y vacío. Los errores del motor son <c>Reports.Query.*</c>.
     /// </summary>
-    Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, CancellationToken cancellationToken);
+    Task<Result<ReportResult>> RunAsync(ReportQuery query, int maxRows, bool wholeOnly, CancellationToken cancellationToken);
 }
