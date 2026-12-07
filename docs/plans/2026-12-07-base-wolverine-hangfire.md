@@ -125,16 +125,26 @@ Las tres van en `Application/Configuration/`, en una carpeta `Background/` nueva
 - **Prohibido:** un `PeriodicWorker` o un `BackgroundService` nuevo; columnas de turno o de reintento; un texto en un mensaje; `BackgroundJob.Enqueue`, `[DisableConcurrentExecution]` y lo estático de Hangfire; los cuatro de Wolverine de la 0076 §3, y encolar fuera de una unidad de trabajo.
 - **Lo verifica:** solo los tests que ya existen al commitearla (`HarnessTests`): `PeriodicWorkerArchitectureTests` y `ApplicationPackagesTests`. Cada tarea B suma el suyo y su archivo a «Copiá de» cuando los crea.
 
-**Las otras fichas:**
-- La fila «programar un trabajo de fondo (worker)» de `AGENTS.md` apunta a la ficha nueva, sin sumar líneas.
+**Las otras fichas** (la lista W3.1 a W3.6 de `.local/antigravity/revision/e18-wolverine.md`, verificada contra el código; la 0060 y la 0066 ya se precisaron con esta ADR):
+- **`AGENTS.md`, sin sumar líneas:**
+  - la fila «programar un trabajo de fondo (worker)» apunta a la ficha nueva;
+  - la regla 1 aclara, en su misma línea, que un mensaje lo consume un `I<X>Service` que implementa `IQueuedMessageConsumer<T>`, y que lo único que ve Wolverine es el adaptador de la base en Infrastructure: eso no es un handler ni CQRS.
 - `docs/rules/README.md` suma la ficha.
-- La línea 22 de [concurrencia](../rules/concurrencia.md) se enmienda: un trabajo nuevo corre una vez entre copias por Hangfire o por Wolverine (la ficha de trabajos de fondo), y la reserva por fila y el lease quedan solo para los 23 de hoy, hasta KAN-398.
-- [capas y flujo](../rules/capas-y-flujo.md), en «Prohibido», suma un `PeriodicWorker` nuevo.
+- **[Concurrencia](../rules/concurrencia.md):**
+  - la línea 22: un trabajo nuevo corre una vez entre copias por Hangfire o por Wolverine (la ficha de trabajos de fondo), y la reserva por fila, el lease e `IExclusiveSlots` por ciclo quedan solo para los 23 de hoy, hasta KAN-398;
+  - la línea 25: con Wolverine, el anillo de claves lo mira el ejecutor por mensaje (`RequiresKeyRing`) y vuelve a agendar sin gastar el intento.
+- **[Guardado](../rules/guardado.md):**
+  - una viñeta nueva: un mensaje se encola con `IMessageQueue` dentro de `ExecuteInTransactionAsync`, se guarda con el commit y sale después, y el outbox de correo y WhatsApp no cambia (0066 §8);
+  - en «Prohibido», `[Transactional]`, `AutoApplyTransactions`, `SaveChangesAndFlushMessagesAsync` y encolar fuera de la unidad de trabajo.
+- **[Capas y flujo](../rules/capas-y-flujo.md):**
+  - una viñeta: Wolverine y Hangfire solo en Infrastructure y Api, el mensaje con ids y su identidad en el contribuidor, y el consumidor, un servicio;
+  - «Prohibido» precisa que lo prohibido son CQRS y los mediadores, y suma un `PeriodicWorker` nuevo y un consumidor con lógica en Infrastructure.
+- **El `AGENTS.md` de Infrastructure** deja de mandar a copiar `AccountDeletionWorker.cs`, que es un `PeriodicWorker`: para un trabajo de fondo manda a leer la ficha nueva y a copiar `TenantJobRunner.cs`. Son tres líneas como mucho (`HarnessTests`).
 
 **Texto para el chat del contrato**
 
 ```text
-Leé AGENTS.md, este plan, la ADR 0076 y la §0 de .local/antigravity/revision/migracion-mensajeria-y-trabajos.md. Primero K0: confirmá cada nombre contra el código de los paquetes con la versión fijada; lo que difiera anotalo en «Cambios al contrato». Después K1: los nombres de la base (las interfaces, el modelo y las opciones vacías, sin lógica), /ops en BackendPrefixes con su caso en SpaHostingTests, la ficha docs/rules/trabajos-de-fondo.md y las enmiendas de concurrencia, capas-y-flujo, AGENTS.md (la fila, en su lugar) y rules/README. No programes la lógica ni toques el front. Reglas: las de «Forma de trabajo» de este plan.
+Leé AGENTS.md, este plan, la ADR 0076 y la §0 de .local/antigravity/revision/migracion-mensajeria-y-trabajos.md. Primero K0: confirmá cada nombre contra el código de los paquetes con la versión fijada; lo que difiera anotalo en «Cambios al contrato». Después K1: los nombres de la base (las interfaces, el modelo y las opciones vacías, sin lógica), /ops en BackendPrefixes con su caso en SpaHostingTests, la ficha docs/rules/trabajos-de-fondo.md y las enmiendas de «Las otras fichas»: AGENTS.md (la fila y la regla 1, sin sumar líneas), concurrencia, guardado, capas-y-flujo, rules/README y el AGENTS.md de Infrastructure. No programes la lógica ni toques el front. Reglas: las de «Forma de trabajo» de este plan.
 ```
 
 ## Back
@@ -307,7 +317,7 @@ Sin tareas: los hace el conductor ([conducir una etapa](../guides/conducir-una-e
 **El cierre suma a la documentación:**
 - `docs/architecture/backend.md`: una sección «Trabajos de fondo», con el ejemplo de un mensaje y de un trabajo, y el presupuesto de conexiones;
 - [`docs/architecture/estandares.md`](../architecture/estandares.md): la P19 queda definida;
-- el `AGENTS.md` de Infrastructure: «Copiá de» pasa al consumidor y al trabajo de la base, y deja de apuntar a `AccountDeletionWorker.cs`;
+- el `AGENTS.md` de Infrastructure: «Copiá de» pasa al adaptador y a un trabajo de la base, con los archivos que dejó B3 y B7;
 - `docs/operations/`: el tablero, cómo se entra y qué mirar;
 - [configuración](../operations/configuracion.md): las secciones `Database:Pools`, `Queues` y `ScheduledJobs`.
 

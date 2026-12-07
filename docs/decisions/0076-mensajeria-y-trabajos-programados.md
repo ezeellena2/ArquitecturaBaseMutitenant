@@ -1,6 +1,6 @@
 # ADR 0076 · Mensajería con Wolverine y trabajos programados con Hangfire
 
-**Estado:** aceptada el 2026-12-07. Es la decisión 310 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), que tomó el usuario ese día, puesta en reglas. La programa el [plan de la base](../plans/2026-12-07-base-wolverine-hangfire.md) antes de la E18, que nace sobre ella y sobre la [0075](0075-archivos-en-el-nucleo.md). Los 23 `PeriodicWorker` que ya existen se migran después, con la épica KAN-398. Mantiene la [0060](0060-dos-versiones-conviven.md) y la [0066](0066-lo-que-no-se-sabe-si-salio.md), y precisa la regla de [concurrencia](../rules/concurrencia.md) sobre los trabajos de fondo.
+**Estado:** aceptada el 2026-12-07. Es la decisión 310 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), que tomó el usuario ese día, puesta en reglas. La programa el [plan de la base](../plans/2026-12-07-base-wolverine-hangfire.md) antes de la E18, que nace sobre ella y sobre la [0075](0075-archivos-en-el-nucleo.md). Los 23 `PeriodicWorker` que ya existen se migran después, con la épica KAN-398. Precisa, sin cambiarlas, la [0060](0060-dos-versiones-conviven.md) (§8) y la [0066](0066-lo-que-no-se-sabe-si-salio.md) (su punto 8), y precisa la regla de [concurrencia](../rules/concurrencia.md) sobre los trabajos de fondo.
 
 ## Contexto
 
@@ -46,7 +46,7 @@
 - **El mensaje** implementa `IQueuedMessage`, que tiene `Guid? TenantId`; el valor nulo es Plataforma.
   - Lleva solo ids, enums, números, booleanos, fechas UTC y listas de ids. Nunca un texto, un nombre, un correo ni un teléfono: el sobre queda en `messaging` sin cifrar y sin RLS. El consumidor lee el resto de la base.
   - Tiene una identidad estable, por ejemplo `files.delete-stored-files`. Esa identidad nunca cambia, aunque cambie la clase.
-- **El consumidor es un servicio de Application** que implementa `IQueuedMessageConsumer<TMensaje>`, con sus reglas, su unidad de trabajo y su `OperationLog`. Wolverine lo llama por un adaptador genérico de Infrastructure, y no se usa el descubrimiento por convención de Wolverine (`DisableConventionalDiscovery()`).
+- **El consumidor es un servicio de Application** que implementa `IQueuedMessageConsumer<TMensaje>`, con sus reglas, su unidad de trabajo y su `OperationLog`. Wolverine lo llama por un adaptador genérico de Infrastructure, y no se usa el descubrimiento por convención de Wolverine (`DisableConventionalDiscovery()`). No es un handler en el sentido de la regla 1 de `AGENTS.md`: no hay CQRS ni mediador, y Application no ve Wolverine.
 - **Cada mensaje se declara una vez,** con su contribuidor: el tipo, la identidad, el consumidor, las esperas de sus reintentos y si necesita el anillo de claves.
 - **Un solo ejecutor corre a todos los consumidores.** Es la pieza que copia a `TenantJobRunner`:
   - abre un scope propio y entra a la organización del mensaje con `ITenantScope.Enter` antes de abrir una conexión;

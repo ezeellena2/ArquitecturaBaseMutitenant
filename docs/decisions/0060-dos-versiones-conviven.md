@@ -1,7 +1,8 @@
 # ADR 0060 · Dos versiones conviven en cada despliegue
 
 Estado: aceptada técnica el 2026-11-18 (traspaso 15; toma la regla de versiones de ArquitecturaBase, N27 del núcleo y H25 de
-WhatsApp).
+WhatsApp). Precisada el 2026-12-07 por la [0076](0076-mensajeria-y-trabajos-programados.md) para los mensajes de Wolverine y los
+trabajos de Hangfire.
 
 ## Contexto
 
@@ -31,6 +32,14 @@ En el multitenant pesa más que en ArquitecturaBase:
 - **Lo que la app vuelve a abrir** (un JSON guardado, un comprobante sellado) ignora los miembros que no conoce.
 - **Volver a la imagen anterior** se hace solo con un esquema compatible; las migraciones no se revierten automáticamente
   ([manual de operación](../operations/runbook.md)).
+- **Los mensajes de Wolverine y los trabajos de Hangfire** (precisión de la [0076](0076-mensajeria-y-trabajos-programados.md) §8):
+  - un mensaje tiene una identidad fija, declarada en su contribuidor y desatada del nombre de la clase, y cambia solo
+    sumando campos optativos;
+  - un tipo que una copia no conoce no va a la cola de muertos: QueuedMessageMissingHandler lo vuelve a agendar cada 5 min,
+    hasta una hora, para que lo tome una copia nueva. Por eso un mensaje nuevo sale en el mismo despliegue que su consumidor;
+  - un trabajo recurrente nuevo se agrega al arrancar la versión nueva, y una copia vieja que lo recibe lo saltea sin fallar;
+  - las tablas de messaging y hangfire cambian solo en el paso de migraciones, como mt_owner; la Api corre con
+    `AutoCreate.None` y sin crear nada.
 
 ## Consecuencias
 
