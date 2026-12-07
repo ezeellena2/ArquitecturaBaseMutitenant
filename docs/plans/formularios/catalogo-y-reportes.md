@@ -1,6 +1,6 @@
 # Etapa catálogo de capacidades y reportes (spec, KAN-335)
 
-**Estado:** cerrado · se cerró el 2026-12-06 con el código listo ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); falta la verificación, el segundo hito, que sigue la [sección del backlog](../../backlog.md#verificación-de-la-etapa-catalogo-y-reportes). Ticket [KAN-335](https://ezequielellena0003.atlassian.net/browse/KAN-335) (épico KAN-4), [ADR 0074](../../decisions/0074-ia-integral-reportes-y-mcp.md), pilar 2, con su enmienda del 2026-12-05 (catálogo único por área); es la base de la [etapa MCP](../2026-12-05-etapa-mcp-integraciones.md) (KAN-341). Lo que vale hoy está en [Reportes](../../features/reportes.md) y en el [Asistente](../../features/asistente.md#lecturas-y-reportes-kan-335); su plan se retiró al cerrar y queda en la historia de git.
+**Estado:** cerrado · código listo el 2026-12-06 y verificada el 2026-12-07 ([hoja de ruta](../2026-09-27-plan-de-desarrollo.md)); la corrida con la IA real queda a mano para la prueba integral del bloque, en la [sección del backlog](../../backlog.md#para-después-de-la-etapa-catalogo-y-reportes). Ticket [KAN-335](https://ezequielellena0003.atlassian.net/browse/KAN-335) (épico KAN-4), [ADR 0074](../../decisions/0074-ia-integral-reportes-y-mcp.md), pilar 2, con su enmienda del 2026-12-05 (catálogo único por área); es la base de la [etapa MCP](../2026-12-05-etapa-mcp-integraciones.md) (KAN-341). Lo que vale hoy está en [Reportes](../../features/reportes.md) y en el [Asistente](../../features/asistente.md#lecturas-y-reportes-kan-335); su plan se retiró al cerrar y queda en la historia de git.
 
 ## Qué cambia y por qué
 
@@ -132,7 +132,7 @@ No hay: la etapa no suma pantallas que creen, editen o eliminen. Las acciones de
 
 ## Cómo se cierra
 
-Código listo el 2026-12-06, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Falta la verificación: el E2E real, la galería contra el tablero F0 y el recorrido, con lo que dice la [sección del backlog](../../backlog.md#verificación-de-la-etapa-catalogo-y-reportes). La revisión sumó a su lista de control el aislamiento (RLS, `ITenantScope` y la caché) en el motor y en `AssistantReports`, que ningún dato de otra organización se filtre por una agrupación o un `count_distinct`, que el `statement_timeout` no quede activo fuera de la transacción, que los sujetos dados de baja no vuelvan en una descarga y que el modelo nunca reciba más de 50 filas.
+Código listo el 2026-12-06, con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)). Verificada el 2026-12-07: contrato, E2E real, galería contra el tablero F0 (18 pantallas) y recorrido a 1440 y a 390 en verde, con los arreglos de la verificación (`24f2495f`; en el front `6bf1d549`, `152c7aff`, `9208a378` y `47d4efde`). La revisión sumó a su lista de control el aislamiento (RLS, `ITenantScope` y la caché) en el motor y en `AssistantReports`, que ningún dato de otra organización se filtre por una agrupación o un `count_distinct`, que el `statement_timeout` no quede activo fuera de la transacción, que los sujetos dados de baja no vuelvan en una descarga y que el modelo nunca reciba más de 50 filas.
 
 | Qué | Resultado |
 | --- | --- |

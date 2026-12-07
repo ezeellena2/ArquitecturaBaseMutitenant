@@ -336,20 +336,6 @@ Cuando entre la E18, las preguntas de Foto y Documento llegan a `form_submission
 - **Para probar a mano en la prueba integral del bloque:** La prueba con Meta real (dos zonas, una persona sin el dato y una de dos organizaciones) va en la I1 de la E10, no en esta verificación
 - **Para probar a mano en la prueba integral del bloque:** Para probar a mano, en la I1 de la etapa 10, con el Meta real y un teléfono real: dos zonas, una persona sin el dato y una que está en dos organizaciones. El formulario tiene que llegar al teléfono solo con las opciones de su zona, y a quien no tiene «Zona» no se le tiene que poder mandar. No se corrió: usa Meta y un teléfono reales.
 
-## Verificación de la etapa catalogo-y-reportes
-
-Lo que recorre la verificación de esta etapa, el segundo hito, después del código listo ([conducir una etapa](guides/conducir-una-etapa.md)). Viene de la sección «Verificación de la etapa» del plan, que se retiró con el código listo del 2026-12-06; lo que trajo la etapa y cómo se cerró su código están en la [spec](plans/formularios/catalogo-y-reportes.md#cómo-se-cierra). Antes, los 5 tests de integración del Asistente y los 2 de reglas de `AssistantReportCard.tsx` que fallaron en los tests enteros.
-
-Sobre una copia del corte, con `verificar-etapa.js`:
-
-- **E2E real**, con el proveedor falso:
-  - una persona con `whatsapp.customers` y `whatsapp.internal` pide un reporte de chats por equipo, ve la tarjeta y descarga el Excel y el CSV;
-  - otra sin esos permisos no lo ve en el catálogo;
-  - el reporte de la organización A, pedido por su id desde la B, da 404.
-- **Recorrido:** el paso «pedir un reporte y descargarlo» en el acceso Empresa.
-- **Galería:** la tarjeta de reporte en sus cuatro estados, a 1440, 390 y 320, contra el tablero F0.
-- **Proveedor real:** una corrida con el modelo real que elija el usuario, que pide los cuatro reportes, con su visto bueno y la máquina sin suites del back.
-
 ## Para después de la etapa 17-ciclo-de-vida
 
 - **Sin formularios activos pero con dados de baja, la tabla dice «Todavía no hay formularios.».** La barra con «Estado» queda a la vista y desde el filtro se llega a los dados de baja, pero el texto confunde; ningún tablero dibuja este estado. Dónde: `FRM-Formularios-17` y `FormsPage.tsx` (F2).
