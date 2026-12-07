@@ -182,6 +182,13 @@ public static class WhatsAppErrors
     public const string FlowSessionExpiredCode = "WhatsApp.Flow.SessionExpired";
     public static readonly Error FlowSessionExpired = Error.Conflict(FlowSessionExpiredCode, "The response arrived too late.");
 
+    /// <summary>
+    /// E17: el turno de la deprecación ya no es de quien lo pide (otro lo tomó, su reserva venció o el binding cambió de estado).
+    /// Lo usa solo el worker; nunca llega a una persona.
+    /// </summary>
+    public const string FlowBindingStaleFenceCode = "WhatsApp.FlowBinding.StaleFence";
+    public static readonly Error FlowBindingStaleFence = Error.Conflict(FlowBindingStaleFenceCode, "The deprecation turn is no longer current.");
+
     public const string ChatNotEmployeeCode = "WhatsApp.Chat.NotEmployee";
     public static readonly Error ChatNotEmployee = Error.Conflict(ChatNotEmployeeCode, "They're no longer a member.");
 

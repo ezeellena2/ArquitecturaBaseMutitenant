@@ -35,6 +35,18 @@ public enum WhatsAppFlowDeprecationState
     NeedsAttention,
 }
 
+/// <summary>
+/// Lo que se sabe de un intento de deprecar en Meta, ya clasificado (E17, B10): <see cref="Deprecated"/> si Meta lo confirma o la
+/// consulta lo ve deprecado; <see cref="Rejected"/> si la consulta lo ve en otro estado o no hay con qué llamar; <see cref="Uncertain"/>
+/// si no se sabe (5xx, 429, tiempo agotado, cuerpo ilegible).
+/// </summary>
+public enum WhatsAppFlowDeprecationOutcome
+{
+    Deprecated,
+    Rejected,
+    Uncertain,
+}
+
 /// <summary>Límites publicados por Meta para el perfil estático con datos iniciales de WhatsApp Flows (E14, §14).</summary>
 public static class WhatsAppFlowLimits
 {
@@ -76,6 +88,12 @@ public static class WhatsAppFlowLimits
 /// </summary>
 public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
 {
+    /// <summary>Intentos de deprecar antes de quedar «No se pudo» (E17, §Deprecar los Flows en Meta).</summary>
+    public const int MaxDeprecationAttempts = 4;
+
+    private static readonly TimeSpan[] RejectionWaits = [TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30)];
+    private static readonly TimeSpan UncertainRecheck = TimeSpan.FromMinutes(5);
+
     private WhatsAppFlowBinding() { }
 
     public Guid TenantId { get; private set; }
@@ -217,6 +235,123 @@ public sealed class WhatsAppFlowBinding : Entity, ITenantOwned
         State = WhatsAppFlowBindingState.Failed;
         ErrorCode = NormalizeErrorCode(errorCode);
         UpdatedAtUtc = nowUtc;
+    }
+
+    /// <summary>
+    /// Forms dijo que la versión ya no se usa: el Flow publicado pasa a <see cref="WhatsAppFlowDeprecationState.Pending"/> y se mira
+    /// enseguida. Si ya estaba marcado no cambia nada, así repetir la marca no reinicia los intentos.
+    /// </summary>
+    public Result MarkRetired(DateTime nowUtc)
+    {
+        RequireUtc(nowUtc);
+        if (State != WhatsAppFlowBindingState.Published || MetaFlowId is null) return WhatsAppErrors.FlowBindingStaleFence;
+        if (DeprecationState is not null) return Result.Success();
+
+        DeprecationState = WhatsAppFlowDeprecationState.Pending;
+        DeprecationNextCheckAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Corre la próxima mirada de un binding que todavía no se depreca: a los 15 minutos si Forms dice que sigue en uso, o al último
+    /// vencimiento si quedan sesiones vigentes. No toca uno con un turno en curso, deprecado o que ya necesita revisión.
+    /// </summary>
+    public Result DeferDeprecationCheck(DateTime nextCheckAtUtc, DateTime nowUtc)
+    {
+        RequireUtc(nowUtc);
+        RequireUtc(nextCheckAtUtc);
+        if (State != WhatsAppFlowBindingState.Published || DeprecationInFlight
+            || DeprecationState is WhatsAppFlowDeprecationState.Deprecated or WhatsAppFlowDeprecationState.NeedsAttention)
+            return WhatsAppErrors.FlowBindingStaleFence;
+
+        DeprecationNextCheckAtUtc = nextCheckAtUtc;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Reserva el turno siguiente antes de llamar a Meta (se commitea antes de la llamada): <see cref="DeprecationInFlight"/>, el número
+    /// de turno y su vencimiento. Un turno abandonado y vencido pasa antes a «Sin confirmar», así el que sigue consulta antes de repetir.
+    /// </summary>
+    public Result<long> ReserveDeprecation(DateTime nowUtc, TimeSpan leaseDuration)
+    {
+        RequireUtc(nowUtc);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leaseDuration, TimeSpan.Zero);
+
+        ExpireDeprecationLease(nowUtc);
+        if (State != WhatsAppFlowBindingState.Published || MetaFlowId is null || DeprecationInFlight
+            || DeprecationState is not (WhatsAppFlowDeprecationState.Pending or WhatsAppFlowDeprecationState.Uncertain)
+            || DeprecationNextCheckAtUtc > nowUtc || DeprecationFence == long.MaxValue)
+            return WhatsAppErrors.FlowBindingStaleFence;
+
+        DeprecationFence++;
+        DeprecationInFlight = true;
+        DeprecationLeaseExpiresAtUtc = nowUtc.Add(leaseDuration);
+        // Si el turno se abandona, el binding vuelve a estar a la vista justo cuando vence su reserva.
+        DeprecationNextCheckAtUtc = DeprecationLeaseExpiresAtUtc;
+        UpdatedAtUtc = nowUtc;
+        return DeprecationFence;
+    }
+
+    /// <summary>
+    /// Guarda lo que pasó en Meta con el turno que lo pidió. Un turno viejo (otro número o su reserva vencida) no escribe. Cada rechazo
+    /// espera 5, 15 y 30 minutos, y el cuarto deja <see cref="WhatsAppFlowDeprecationState.NeedsAttention"/>; lo incierto queda «Sin
+    /// confirmar» y se mira a los 5 minutos, sin contar como rechazo.
+    /// </summary>
+    public Result CompleteDeprecation(long fence, WhatsAppFlowDeprecationOutcome outcome, DateTime nowUtc)
+    {
+        RequireUtc(nowUtc);
+        if (!Enum.IsDefined(outcome)) throw new ArgumentOutOfRangeException(nameof(outcome));
+        if (State != WhatsAppFlowBindingState.Published || !DeprecationInFlight || DeprecationFence != fence
+            || !(DeprecationLeaseExpiresAtUtc > nowUtc))
+            return WhatsAppErrors.FlowBindingStaleFence;
+
+        switch (outcome)
+        {
+            case WhatsAppFlowDeprecationOutcome.Deprecated:
+                DeprecationState = WhatsAppFlowDeprecationState.Deprecated;
+                DeprecatedAtUtc = nowUtc;
+                DeprecationNextCheckAtUtc = null;
+                break;
+            case WhatsAppFlowDeprecationOutcome.Rejected:
+                DeprecationFailureCount++;
+                var exhausted = DeprecationFailureCount >= MaxDeprecationAttempts;
+                DeprecationState = exhausted ? WhatsAppFlowDeprecationState.NeedsAttention : WhatsAppFlowDeprecationState.Pending;
+                DeprecationNextCheckAtUtc = exhausted ? null : nowUtc.Add(RejectionWaits[DeprecationFailureCount - 1]);
+                break;
+            default:
+                DeprecationState = WhatsAppFlowDeprecationState.Uncertain;
+                DeprecationNextCheckAtUtc = nowUtc.Add(UncertainRecheck);
+                break;
+        }
+
+        DeprecationInFlight = false;
+        DeprecationLeaseExpiresAtUtc = null;
+        UpdatedAtUtc = nowUtc;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Un turno en curso cuya reserva venció no se sabe cómo terminó: pasa a «Sin confirmar» y queda a la vista para consultarlo por id
+    /// antes de repetir. Devuelve si lo venció.
+    /// </summary>
+    public bool ExpireDeprecationLease(DateTime nowUtc)
+    {
+        RequireUtc(nowUtc);
+        if (!DeprecationInFlight || DeprecationLeaseExpiresAtUtc > nowUtc) return false;
+
+        DeprecationState = WhatsAppFlowDeprecationState.Uncertain;
+        DeprecationInFlight = false;
+        DeprecationLeaseExpiresAtUtc = null;
+        DeprecationNextCheckAtUtc = nowUtc;
+        UpdatedAtUtc = nowUtc;
+        return true;
+    }
+
+    private static void RequireUtc(DateTime value)
+    {
+        if (value.Kind != DateTimeKind.Utc) throw new ArgumentException("UTC timestamp required.", nameof(value));
     }
 
     private static string? NormalizeErrorCode(string? errorCode)
