@@ -5,7 +5,7 @@
 ## Qué leer ✓
 
 1. **Lo anterior:**
-   - la base de mensajería y trabajos programados ([ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)) y el plan de migración de los 23 workers ([2026-12-07-migracion-trabajos-de-fondo.md](../2026-12-07-migracion-trabajos-de-fondo.md), especialmente B8, B9, B14 y B18);
+   - la base de mensajería y trabajos programados ([ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)) y el plan de migración de los 23 workers ([cierre en la ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md#el-código-listo-de-la-migración-kan-398), especialmente B8, B9, B14 y B18);
    - la pieza de archivos del núcleo ([ADR 0075](../../decisions/0075-archivos-en-el-nucleo.md)), modelo del patrón motor común + contribuidor por uso (`IFileUseContributor`) y de la función `SECURITY DEFINER` que devuelve solo `TenantId` con vencimientos;
    - las [costuras de módulos](costuras-de-modulos.md), modelo de etapa transversal sin pantallas nuevas.
 2. **Decisiones:**

@@ -70,7 +70,7 @@ P1 a P10 se adoptaron el 2026-09-27. Su fila está en el §1; acá, la etapa en 
 | P10 | **Sí, en E1** (front, punto 8: `DataTable` con columnas `mobile`, `FilterBar`, `Dialog` como hoja y `columns-mobile.test.ts`) y en E7 (el B2C se dibuja primero a 390 px). Los tableros del teléfono (M-*, a 390 px) ya están en el lienzo | 0029 |
 | P11 | **Sí, en la E18** (2026-12-07): una sola pieza del núcleo para todos los usos, sobre la base de Wolverine y Hangfire (310) | 0075 |
 | P12 | **Sí, en KAN-335** (2026-12-06): CSV y XLSX en la descarga de reportes; el PDF y el segundo plano quedan para cuando el producto los necesite | 0074 |
-| P19 | **Sí, en la base de mensajería y trabajos programados** (código listo el 2026-12-07): Wolverine para los mensajes y Hangfire para los trabajos recurrentes; los 23 `PeriodicWorker` se migran con KAN-398 | 0076 |
+| P19 | **Sí, en la base de mensajería y trabajos programados** (código listo el 2026-12-07): Wolverine para los mensajes y Hangfire para los trabajos recurrentes; los 23 `PeriodicWorker` se migraron con KAN-398 (código listo el 2026-12-08) | 0076 |
 
 ## 3. Propuestos: se suman **cuando el producto los necesite** (quedan escritos para que nadie invente otro)
 

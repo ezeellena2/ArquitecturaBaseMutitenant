@@ -200,17 +200,17 @@
 
 ## El código listo de la migración (KAN-398)
 
-**Estado:** cerrado · se cerró el 2026-12-08 con el código listo; falta la verificación (el contrato, el E2E con WhatsApp falso, el correo en menos de 1 s, `/ops/hangfire` y las consultas en reposo). Su plan, [2026-12-07-migracion-trabajos-de-fondo](../plans/2026-12-07-migracion-trabajos-de-fondo.md), sigue en su lugar con la sección «Verificación de la etapa» hasta que pase al backlog; los commits llevan `Tarea: 2026-12-07-migracion-trabajos-de-fondo/<id>`.
+**Estado:** cerrado · se cerró el 2026-12-08 con el código listo; falta la verificación (el contrato, el E2E con WhatsApp falso, el correo en menos de 1 s, `/ops/hangfire` y las consultas en reposo). La verificación está en el [backlog](../backlog.md#verificación-de-la-etapa-2026-12-07-migracion-trabajos-de-fondo). El plan se retiró: los commits llevan `Tarea: 2026-12-07-migracion-trabajos-de-fondo/<id>`.
 
 Los 23 `PeriodicWorker` pasaron a 22 recurrentes de Hangfire y a mensajes de Wolverine: el outbox se drena con una señal desde `UnitOfWork` (`OutboxDrain`, `DrainGate`), la entrada de WhatsApp con `DrainWhatsAppInbound`, el aviso de recuperación con `NotifyAccountRecovery`, y los turnos del Asistente y las publicaciones de Formularios en sus colas dedicadas `assistant` y `forms` (migración `20261208035600_DedicatedQueues`), cada uno con su rescate por minuto. Los trabajos por minuto de WhatsApp descubren antes las organizaciones con algo vencido (`20261208154012_WhatsAppDueOrganizationDiscovery`). `PeriodicWorker.cs` ya no existe, y `Database:Pools:Messaging` sube a 4 (21 conexiones con pool por copia).
 
 | Paso | Resultado |
 | --- | --- |
 | Back: `dotnet build` | 0 errores, 0 advertencias |
-| Back: `dotnet test` con Docker | 6125 de 6130: 5 de integración en rojo, que fueron a los arreglos; uno de WhatsApp que se pasó de tiempo pasó solo |
+| Back: `dotnet test` con Docker | 6125 de 6130: 5 de integración en rojo, que fueron a los arreglos y eran de las pruebas, no del código (`c69b0d05`, `d7f67949` y `55954985`); uno de WhatsApp que se pasó de tiempo pasó solo |
 | Front: build, lint, tests y `contracts:check` | en verde, sin commits de la etapa; 4947 tests (uno que se pasó de tiempo pasó solo) y 332 ejemplos del contrato |
 | Detectores | `realinear-docs` y `estado-docs` con lo de la etapa al día al cerrar; `conformidad` pedía nombrar las tablas de las colas dedicadas, que el plan ya nombra |
-| Revisión | 9 revisores y los tests enteros: 30 hallazgos (5 repetidos); en el back, 14 arreglados y 6 descartados de 29, y en el front, 1 arreglado; la última revisión dejó 2 en el backlog |
+| Revisión | 9 revisores y los tests enteros: 30 hallazgos (5 repetidos); en el back, de 29, 23 arreglados en 14 commits y 6 descartados (5 no eran de la etapa, y el #5 quedó en el backlog), y en el front, 1 arreglado; la última revisión dejó 2 en el backlog |
 
 **Cambios al contrato de la revisión** (sin rutas HTTP nuevas, `openapi.json` igual):
 - `QueuedMessageDefinition` suma `TimeSpan? ExecutionTimeout` y la constante `MaxExecutionTimeout` (1 día); el catálogo lo lleva a `HandlerChain.ExecutionTimeoutInSeconds`. Los turnos del Asistente declaran `TurnTimeout` + 2×`FinalizationTimeout`, y las publicaciones de Formularios, 30 min.
@@ -222,4 +222,4 @@ Los 23 `PeriodicWorker` pasaron a 22 recurrentes de Hangfire y a mensajes de Wol
 **Lo que deja:**
 - **E18:** ningún `PeriodicWorker`, el patrón de drenaje y las colas dedicadas.
 - **E10:** la B2 nace como mensaje con rescate, y en la B6 el lease de los workers ya no está.
-- **Backlog:** borrar `ExclusiveCycle` y la ranura de las plantillas en la primera etapa después del primer despliegue con esta; el canal de Plataforma en `SharedCache` (KAN-425, dos despliegues); los disparos agendados de KAN-440; el filtro de KAN-413 y de KAN-419; el vigía de la cola de muertos (KAN-428); el plazo de ejecución de las señales `messaging.drain-outbox` y `whatsapp.drain-inbound`, y el pool de la conexión de `QueuedMessageBacklog`.
+- **Backlog:** borrar `ExclusiveCycle` y la ranura de las plantillas en la primera etapa después del primer despliegue con esta; el canal de Plataforma en `SharedCache` (KAN-425, dos despliegues); los disparos agendados de KAN-440; el filtro de KAN-413 y de KAN-419; el vigía de la cola de muertos (KAN-428); el plazo de ejecución de las señales `messaging.drain-outbox` y `whatsapp.drain-inbound`; el pool de la conexión de `QueuedMessageBacklog`, y partir `FormPublicationService` para que `FormVersionCreator` no reprograme publicaciones que ya existen (el #5 de la revisión).
