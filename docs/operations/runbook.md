@@ -57,7 +57,7 @@ Es el tablero de Hangfire, en inglés y de solo lectura ([ADR 0076 §7](../decis
 - **Qué mirar:**
   - «Servers»: una fila por copia viva; una copia que dejó de latir sale sola a los 5 minutos (`ScheduledJobs:ServerTimeoutSeconds`);
   - «Recurring jobs»: cada `IScheduledJob` registrado, con su cron en UTC y su última corrida. Hoy está vacío: los 23 `PeriodicWorker` se mudan con KAN-398;
-  - «Failed»: una corrida fallida no se reintenta y la vez siguiente vuelve a correr. El detalle muestra el tipo de la falla saneada, sin el texto original; el error completo se busca en los logs por `traceId`;
+  - «Failed»: una corrida fallida no se reintenta, vence sola a los `ScheduledJobs:FailedRetentionDays` (14) y la vez siguiente vuelve a correr. El detalle muestra el tipo de la falla saneada, sin el texto original; el error completo se busca en los logs por `traceId`;
   - «Deleted» en una corrida programada quiere decir que la vez anterior seguía corriendo y esta se salteó (`[SkipWhenRunning]`), no una falla.
 - **Los mensajes de Wolverine** no están en este tablero: viven en `messaging` y se miran por la telemetría (`Wolverine:ArquitecturaBaseMultitenant`) y por la cola de muertos, `messaging.wolverine_dead_letters`, que vence a los `Queues:DeadLetterRetentionDays` (14). Un mensaje que agotó sus reintentos no se reprocesa a mano con SQL: se corrige el consumidor, y la cola de muertos queda para el diagnóstico.
 

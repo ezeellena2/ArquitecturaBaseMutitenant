@@ -38,7 +38,7 @@
   - Después del commit, `IAfterCommit` lo despacha con un token propio, que no es el del pedido.
   - Si la copia se cae antes, el agente de durabilidad lo recupera pasado `OutboxStaleTime` (1 min).
   - Lo que quedó pendiente de una transacción revertida no sale con la siguiente.
-- **Solo para su organización:** desde una organización, `SendAsync` acepta mensajes de ella o de Plataforma; uno con otro `TenantId` lanza. Plataforma encola para una organización solo dentro de `ITenantScope.Enter` (regla 5 de `AGENTS.md`).
+- **Solo para su alcance:** `SendAsync` exige que el `TenantId` del mensaje coincida con el del scope activo (`null` en Plataforma y el de la organización dentro de ella); uno de otra organización o `null` desde una organización lanza. Plataforma encola para una organización solo dentro de `ITenantScope.Enter` (regla 5 de `AGENTS.md`), y una ingesta de sistema sin usuario ni alcance activo (como un webhook multi-organización firmado) solo puede encolar definiciones que declaren `allowsSystemRouting: true`.
 - **Prohibido:** `SaveChangesAndFlushMessagesAsync`, `[Transactional]`, `AutoApplyTransactions()` y `AddDbContextWithWolverineIntegration`. Este último mapea las tablas de Wolverine en EF.
 - La forma de guardar sigue siendo una sola ([guardado](../rules/guardado.md)): la unidad de trabajo guarda y confirma, y nadie más.
 
@@ -65,12 +65,12 @@
 - **Cada trabajo es una clase de Infrastructure que implementa `IScheduledJob`.** Tiene un `Id` estable y un cron en UTC, y se registra con `AddScheduledJob<T>()`. Si recorre organizaciones, usa `TenantJobRunner`.
 - **Hangfire guarda siempre el mismo método:** `ScheduledJobDispatcher.RunAsync(id, ct)`. La clase del trabajo no queda guardada en sus tablas. Ese despachador no cambia de nombre nunca (0060).
   - Si una copia recibe un id que no conoce, lo registra y lo saltea sin fallar. Pasa durante un despliegue, cuando una copia vieja recibe un trabajo nuevo, y así se cumple que un recurrente nuevo corra solo en las copias nuevas.
-- **Al arrancar, cada copia sincroniza el catálogo:** agrega o actualiza los trabajos declarados y borra con `RemoveIfExists` los que ya no están. Las copias viejas no vuelven a sincronizar, y una vuelta atrás vuelve a poner lo suyo.
+- **Al arrancar y al apagarse, cada copia sincroniza el catálogo:** agrega o actualiza los trabajos declarados y borra con `RemoveIfExists` solo los que ya no declara ninguna copia viva en Hangfire, así una copia saliente que reinicia o autoescala durante un despliegue no borra un recurrente nuevo de la versión entrante, y una vuelta atrás vuelve a poner lo suyo en cuanto se apaga la revisión nueva.
 - **No se superpone:** el filtro propio `SkipWhenRunning` toma, sin esperar, un advisory lock de sesión de PostgreSQL por cada id (`ScheduledJobLocks`), en una conexión propia sin pool. Si el trabajo ya está corriendo, la vez nueva termina salteada, sin fallar. Reemplaza a `[DisableConcurrentExecution]`, que espera y ocupa un worker.
   - **No usa el lock distribuido de Hangfire:** vence a los 10 min si nadie lo renueva, y otra copia entraba con la corrida larga todavía viva; además ocupa una conexión del pool de Hangfire mientras dura, y con los 2 workers corriendo, el pool quedaba sin lugar para el latido y la cola.
-  - El advisory lock dura lo que dure la corrida y se suelta solo si la copia se cae, porque se corta la conexión.
+  - El advisory lock dura lo que dure la corrida; si la copia se cae o la sesión del lock se corta a mitad de ejecución, PostgreSQL lo suelta y el vigía de `ScheduledJobLocks` cancela enseguida el token del trabajo en curso para que no siga corriendo a la par de otra copia.
   - Hangfire corre con `UseSlidingInvisibilityTimeout`: sin eso, una corrida de más de 30 min vuelve a la cola y otro worker la toma.
-- **Sin reintentos automáticos** (`AutomaticRetry` en 0): el reintento es la vez siguiente. Una falla se registra y se relanza saneada, como en §4.
+- **Sin reintentos automáticos** (`AutomaticRetry` en 0): el reintento es la vez siguiente. Una falla (también al abrir el lock) se registra y se relanza saneada, como en §4, y vence a los 14 días (`ScheduledJobs:FailedRetentionDays`) para que `hangfire.job` no crezca sin límite con el tablero en solo lectura.
 - **Hangfire tiene sus usos acotados:** no hay `BackgroundJob.Enqueue`, ni trabajos con argumentos propios, ni `[DisableConcurrentExecution]`.
 
 ### 6. Los intervalos y las conexiones
@@ -89,14 +89,15 @@
 
   | Uso | Tope |
   | --- | --- |
-  | La app (EF y todo lo que hoy lee `appdb`) | 100 |
+  | La app (EF, idempotencia, barrera de formularios y outbox) | 10 |
+  | Lecturas en scope propio de `SharedCache` (`mt-cache`) | 4 |
   | Wolverine, con la conexión que escucha | 3 |
   | Hangfire | 2 |
   | La salud | 1 |
   | Los locks de los trabajos recurrentes, sin pool (§5) | uno por worker de Hangfire |
-  | **Total con pool** | **106** |
+  | **Total con pool** | **20** |
 
-  - **La app queda en 100,** el valor por defecto de Npgsql. Un pedido que carga la caché en su propio scope dentro de una transacción toma una segunda conexión; con 5, veinte pedidos a la vez se trababan hasta el plazo de Npgsql (`WhatsAppWebhookConcurrencyTests`).
+  - **La caché lee en su propio pool (`Cache = 4`),** separado de `App = 10`: un pedido que dentro de `UnitOfWork` lee generaciones o llena un miss en un scope propio de `SharedCache` no compite por las conexiones retenidas por las transacciones abiertas (`WhatsAppWebhookConcurrencyTests`), y con varias copias durante un despliegue (0060) el techo por copia queda acotado a 22 conexiones en vez de superar el `max_connections` por defecto de PostgreSQL.
   - Un tope no es un uso: cada pool abre lo que necesita. El número final de conexiones y de copias lo fija la E10 B7 con el presupuesto de la nube.
 
 ### 7. El tablero `/ops/hangfire`
@@ -184,9 +185,9 @@
 | Revisión | 10 revisores y los tests enteros: 24 hallazgos; en el back, 18 arreglados y 3 descartados de 23, y en el front, 1 descartado; la última revisión arregló 1 y dejó 1 en el backlog |
 
 **Cambios al contrato de la revisión** (HTTP sin cambios, `openapi.json` igual):
-- `Database:Pools:App` pasa de 5 a 100 (1 a 200), y se suma `Queues:DeadLetterRetentionDays`, 14 (1 a 90).
-- `DatabaseConnections.JobLocks`: una cadena sin pool, `mt-job-locks`, para los advisory locks de los recurrentes, a lo sumo una conexión por worker de Hangfire.
-- `IMessageQueue.SendAsync` lanza `InvalidOperationException` si el mensaje es de otra organización que la del scope.
+- `Database:Pools`: `App` queda en 10 y se suma `Cache` en 4 (`DatabaseConnections.Cache`, `mt-cache`) para aislar las lecturas en scope propio de `SharedCache` de las transacciones abiertas de `UnitOfWork` (20 conexiones con pool por copia); se suman `Queues:DeadLetterRetentionDays` y `ScheduledJobs:FailedRetentionDays`, ambos en 14 (1 a 90).
+- `DatabaseConnections.JobLocks`: una cadena sin pool, `mt-job-locks`, para los advisory locks de los recurrentes, a lo sumo una conexión por worker de Hangfire, con vigía que cancela el trabajo si la sesión del lock se corta a mitad de ejecución.
+- `IMessageQueue.SendAsync` exige coincidencia exacta con el alcance activo (`TenantId` de la organización o `null` en Plataforma), salvo las definiciones con `QueuedMessageDefinition.AllowsSystemRouting` encoladas desde una ingesta de sistema sin usuario ni alcance activo.
 - `IPublicOrigin.IsSameOrigin(string?)`, método por defecto; `TenantJobRunner.RunInScopeAsync(Guid?, ...)` y su versión con resultado, públicos.
 - La migración `20261207185900_MessagingSchema` suma `wolverine_dead_letters.expires` y su índice `idx_wolverine_dead_letters_expires`.
 - Del contrato (K0 y B2): Wolverine 6.65.1 con `JasperFx.RuntimeCompiler` 5.1.0, porque la 6.67.1 no tenía dos semanas; la sobrecarga `SendAsync(message, delay, ct)`; `Newtonsoft.Json` 13.0.4 fijado por seguridad.

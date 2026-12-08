@@ -296,7 +296,8 @@ Hangfire guarda siempre la misma llamada, `ScheduledJobDispatcher.RunAsync(id, c
 
 | Uso | Tope por copia |
 | --- | --- |
-| La app (EF y todo lo que lee `appdb`) | 100 |
+| La app (EF, idempotencia, barrera de formularios y outbox) | 10 |
+| Lecturas en scope propio de `SharedCache` (`mt-cache`) | 4 |
 | Wolverine (`messaging`), con la conexión que escucha | 3 |
 | Hangfire (`hangfire`) | 2 |
 | La salud | 1 |
