@@ -630,6 +630,8 @@ public sealed class WhatsAppFormCardsTests
         var previous = migrations[Array.IndexOf(migrations, current) - 1];
         var migrator = adminDb.GetService<IMigrator>();
 
+        // Los sobres que dejó el host (la entrada de WhatsApp, el formulario) frenarían antes las bajadas de la mensajería.
+        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
         Assert.True(await AreRlsForcedAsync(isolated.AdminConnectionString));
@@ -649,6 +651,7 @@ public sealed class WhatsAppFormCardsTests
             msg => Assert.Equal(JsonValueKind.Null, msg.GetProperty("form").ValueKind));
 
         await ClearLastFormMessageIdAsync(isolated.AdminConnectionString, tenantA, chatA);
+        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
 
         await migrator.MigrateAsync(previous, Ct);
         Assert.DoesNotContain(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));

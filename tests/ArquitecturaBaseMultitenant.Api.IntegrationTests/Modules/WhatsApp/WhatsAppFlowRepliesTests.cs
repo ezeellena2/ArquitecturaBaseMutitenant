@@ -672,7 +672,9 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
         var previous = migrations[Array.IndexOf(migrations, current) - 1];
         var migrator = adminDb.GetService<IMigrator>();
 
-        // Con ProtectedFlowResponse presente, Down aborta sin perder datos.
+        // Con ProtectedFlowResponse presente, Down aborta sin perder datos. Los sobres que dejó el host (la señal de la entrada)
+        // frenarían antes las bajadas de la mensajería.
+        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
         var blocked = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, blocked.SqlState);
         Assert.Contains(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
@@ -688,6 +690,7 @@ public sealed class WhatsAppFlowRepliesTests(ApiFactory factory)
             Assert.Equal(1, await clear.ExecuteNonQueryAsync(Ct));
         }
 
+        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
         await migrator.MigrateAsync(previous, Ct);
         Assert.DoesNotContain(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
 

@@ -662,6 +662,8 @@ public sealed class WhatsAppFormSendTests(ApiFactory factory)
         var current = migrations[index];
         var migrator = adminDb.GetService<IMigrator>();
 
+        // Los sobres que dejó el host (la entrada de WhatsApp, el formulario) frenarían antes las bajadas de la mensajería.
+        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
         var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, Ct));
         Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
         Assert.True(await IsRlsForcedAsync(isolated.AdminConnectionString));
@@ -683,6 +685,7 @@ public sealed class WhatsAppFormSendTests(ApiFactory factory)
             Assert.Equal(1, await delSession.ExecuteNonQueryAsync(Ct));
         }
 
+        await MessagingEnvelopes.ClearAsync(isolated.AdminConnectionString, Ct);
         await migrator.MigrateAsync(previous, Ct);
         Assert.DoesNotContain(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
 
