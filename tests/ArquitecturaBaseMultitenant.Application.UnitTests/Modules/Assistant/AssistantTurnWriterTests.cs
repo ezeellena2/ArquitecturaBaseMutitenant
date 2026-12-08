@@ -183,7 +183,6 @@ public sealed class AssistantTurnWriterTests
     {
         public string? SavedSnapshotJson { get; private set; }
 
-        public Task<IReadOnlyList<AssistantTurnDiscovery>> ListReadyAsync(DateTime now, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime now, DateTime createdBeforeUtc, int take, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> IsReadyAsync(Guid turnId, DateTime now, CancellationToken ct) => throw new NotSupportedException();
         public Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime now, TimeSpan leaseDuration, CancellationToken ct) => throw new NotSupportedException();

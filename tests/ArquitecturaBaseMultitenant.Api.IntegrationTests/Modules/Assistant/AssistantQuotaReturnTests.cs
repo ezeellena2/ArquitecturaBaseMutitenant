@@ -76,13 +76,14 @@ public sealed class AssistantQuotaReturnTests
             // 0064 §6: lo selló una versión más nueva, que esta copia no sabe armar.
             await UpdateWorkAsync(session, turnId, (db, work, _) =>
                 db.Entry(work).Property(row => row.EngineVersion).CurrentValue = AssistantTurnWork.CurrentEngineVersion + 1);
-            Assert.Null(await ReadyAsync(session, turnId));
+            Assert.False(await IsReadyAsync(session, turnId));
             await AssertSpendingAsync(session, turnId, reserved: 1, consumed: 0, monthly: amount => Assert.True(amount > 0m));
             Assert.Equal(AssistantTurnStatus.Pending, await StatusAsync(session, turnId));
 
             await UpdateWorkAsync(session, turnId, (db, work, nowUtc) =>
                 db.Entry(work).Property(row => row.DeadlineAtUtc).CurrentValue = nowUtc.AddSeconds(-1));
-            Assert.False((await ReadyAsync(session, turnId))!.KnownEngine);
+            // Vencido, cualquier copia lo toma para cerrarlo sin llamar al proveedor (no conoce su motor).
+            Assert.True(await IsReadyAsync(session, turnId));
             await using (var replica = session.Replica())
             {
                 using var replicaClient = AssistantTurnTestSession.NewClient(replica);
@@ -132,7 +133,7 @@ public sealed class AssistantQuotaReturnTests
     }
 
     [Fact]
-    public async Task A_copy_takes_the_four_oldest_ready_turns_per_pass()
+    public async Task The_rescue_takes_the_oldest_ready_turns_first()
     {
         await using var factory = new ApiFactory();
         await factory.InitializeAsync();
@@ -153,9 +154,9 @@ public sealed class AssistantQuotaReturnTests
             Assert.True(saved.IsSuccess, saved.Error.Code);
         }
         using var reading = factory.Services.CreateScope();
-        var ready = await reading.ServiceProvider.GetRequiredService<IAssistantTurnRepository>().ListReadyAsync(nowUtc, Ct);
-        Assert.Equal(AssistantTechnicalLimits.TurnsPerCopy, ready.Count);
-        Assert.Equal(ids.Take(4), ready.Select(row => row.TurnId));
+        var ready = await reading.ServiceProvider.GetRequiredService<IAssistantTurnRepository>()
+            .ListRescuableIdsAsync(nowUtc, nowUtc, AssistantTechnicalLimits.TurnsPerCopy, Ct);
+        Assert.Equal(ids.Take(AssistantTechnicalLimits.TurnsPerCopy), ready);
     }
 
     private static async Task<(Guid TurnId, AssistantSseTestReader Stream)> OpenTurnAsync(AssistantTurnTestSession session)
@@ -184,12 +185,11 @@ public sealed class AssistantQuotaReturnTests
         Assert.True(updated.IsSuccess, updated.Error.Code);
     }
 
-    private static async Task<AssistantTurnDiscovery?> ReadyAsync(AssistantTurnTestSession session, Guid turnId)
+    private static async Task<bool> IsReadyAsync(AssistantTurnTestSession session, Guid turnId)
     {
         using var scope = session.Host.Services.CreateScope();
         var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var ready = await scope.ServiceProvider.GetRequiredService<IAssistantTurnRepository>().ListReadyAsync(nowUtc, Ct);
-        return ready.SingleOrDefault(row => row.TurnId == turnId);
+        return await scope.ServiceProvider.GetRequiredService<IAssistantTurnRepository>().IsReadyAsync(turnId, nowUtc, Ct);
     }
 
     private static async Task<AssistantTurnStatus> StatusAsync(AssistantTurnTestSession session, Guid turnId)

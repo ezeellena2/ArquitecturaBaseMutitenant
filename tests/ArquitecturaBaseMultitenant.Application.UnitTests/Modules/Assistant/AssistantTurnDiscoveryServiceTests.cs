@@ -87,7 +87,6 @@ public sealed class AssistantTurnDiscoveryServiceTests
     {
         public List<TimeSpan> Reservations { get; } = [];
 
-        public Task<IReadOnlyList<AssistantTurnDiscovery>> ListReadyAsync(DateTime nowUtc, CancellationToken ct) => Task.FromResult(ready);
         public Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>

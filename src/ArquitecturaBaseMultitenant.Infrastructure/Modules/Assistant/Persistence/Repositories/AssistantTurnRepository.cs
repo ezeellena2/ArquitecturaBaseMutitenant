@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -22,24 +23,21 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         return row;
     }
     public Task BindAttachmentsAsync(Guid owner, Access access, Guid conversationId, Guid messageId, IReadOnlyList<Guid> ids, CancellationToken ct) => attachments.BindAsync(owner, access, conversationId, messageId, ids, ct);
-    public async Task<IReadOnlyList<AssistantTurnDiscovery>> ListReadyAsync(DateTime nowUtc, CancellationToken ct) =>
-        await db.Set<AssistantTurnWork>().AsNoTracking()
-            .Where(row => row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc)
-            // 0064 §6: lo que selló un motor más nuevo espera a la copia que lo conoce; vencido, esta lo cierra y devuelve el cupo.
-            .Where(row => row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc)
-            .OrderBy(row => row.CreatedAtUtc).ThenBy(row => row.Id).Take(AssistantTechnicalLimits.TurnsPerCopy)
-            .Select(row => new AssistantTurnDiscovery(row.Id, new ExecutionActor(row.OwnerUserId, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
-            { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc }, row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent, null)).ToArrayAsync(ct);
+    /// <summary>
+    /// Un turno listo para tomar: pendiente, o en curso con el lease vencido. 0064 §6: lo que selló un motor más nuevo espera a la
+    /// copia que lo conoce; vencido, esta lo cierra y devuelve el cupo. <see cref="ReserveAsync"/> repite este criterio en SQL,
+    /// porque bloquea la fila con <c>FOR UPDATE SKIP LOCKED</c>.
+    /// </summary>
+    private static Expression<Func<AssistantTurnWork, bool>> Ready(DateTime nowUtc) => row =>
+        (row.Status == AssistantTurnStatus.Pending || (row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc))
+        && (row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc);
 
     public async Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
         return await db.Set<AssistantTurnWork>().AsNoTracking()
             .Where(row => row.CreatedAtUtc <= createdBeforeUtc)
-            .Where(row => row.Status == AssistantTurnStatus.Pending
-                || (row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc))
-            // 0064 §6: lo que selló un motor más nuevo espera a la copia que lo conoce; vencido, esta lo cierra y devuelve el cupo.
-            .Where(row => row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc)
+            .Where(Ready(nowUtc))
             .OrderBy(row => row.CreatedAtUtc)
             .ThenBy(row => row.Id)
             .Take(take)
@@ -50,13 +48,13 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
     public Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
         db.Set<AssistantTurnWork>().AsNoTracking()
             .Where(row => row.Id == turnId)
-            .Where(row => row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc)
-            .Where(row => row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc)
+            .Where(Ready(nowUtc))
             .AnyAsync(ct);
 
     public async Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
     {
         db.RequireTransaction();
+        // El mismo criterio que Ready, en SQL para bloquear la fila.
         var row = await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
             SELECT * FROM platform."AssistantTurnWorks"
             WHERE "Id" = {turnId}

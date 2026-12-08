@@ -12,7 +12,6 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
-using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -1225,18 +1224,18 @@ public sealed class FormPublicationsTests(ApiFactory factory)
 
     internal static async Task RunWorkerIterationAsync(IServiceProvider services)
     {
-        IReadOnlyList<FormPublicationWorkRow> ready;
+        IReadOnlyList<Guid> ready;
         await using (var discovery = services.CreateAsyncScope())
         {
             var nowUtc = discovery.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             ready = await discovery.ServiceProvider.GetRequiredService<IFormPublicationRepository>()
-                .ListReadyAsync(nowUtc, 10, Ct);
+                .ListRescuableIdsAsync(nowUtc, nowUtc, 10, Ct);
         }
 
         var runner = services.GetRequiredService<IFormPublicationRunner>();
-        foreach (var candidate in ready)
+        foreach (var publicationId in ready)
         {
-            await runner.RunAsync(candidate.PublicationId, Ct);
+            await runner.RunAsync(publicationId, Ct);
         }
     }
 

@@ -23,50 +23,37 @@ internal sealed class FormPublicationRepository(
     ITenantContext tenantContext,
     IOptions<FormsOptions> options) : IFormPublicationRepository
 {
-    public async Task<IReadOnlyList<FormPublicationWorkRow>> ListReadyAsync(DateTime nowUtc, int take, CancellationToken ct)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
-        var enabledTenants = EnabledFormsTenants(nowUtc);
-
-        var rows = await context.Set<FormPublicationWork>().AsNoTracking()
-            .Where(work => enabledTenants.Contains(work.TenantId)
-                && ((work.Status == FormPublicationWorkStatus.Pending
-                        && (work.NextCheckAtUtc == null || work.NextCheckAtUtc <= nowUtc))
-                    || (work.Status == FormPublicationWorkStatus.Running && work.LeaseExpiresAtUtc <= nowUtc)))
-            .OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue)
-            .ThenBy(work => work.Id)
-            .Take(take)
-            .ToListAsync(ct);
-
-        return [.. rows.Select(ToWorkRow)];
-    }
-
     public async Task<FormPublicationWorkRow?> FindReadyAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct)
     {
-        var enabledTenants = EnabledFormsTenants(nowUtc);
-        var work = await context.Set<FormPublicationWork>().AsNoTracking()
-            .SingleOrDefaultAsync(row => row.Id == publicationId
-                && enabledTenants.Contains(row.TenantId)
-                && ((row.Status == FormPublicationWorkStatus.Pending
-                        && (row.NextCheckAtUtc == null || row.NextCheckAtUtc <= nowUtc))
-                    || (row.Status == FormPublicationWorkStatus.Running && row.LeaseExpiresAtUtc <= nowUtc)), ct);
+        var work = await ReadyWorks(nowUtc, checkDueBeforeUtc: nowUtc)
+            .SingleOrDefaultAsync(row => row.Id == publicationId, ct);
         return work is null ? null : ToWorkRow(work);
     }
 
     public async Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime readyBeforeUtc, int take, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
-        var enabledTenants = EnabledFormsTenants(nowUtc);
-        return await context.Set<FormPublicationWork>().AsNoTracking()
-            .Where(work => enabledTenants.Contains(work.TenantId)
-                && ((work.Status == FormPublicationWorkStatus.Pending
-                        && (work.NextCheckAtUtc == null || work.NextCheckAtUtc <= readyBeforeUtc))
-                    || (work.Status == FormPublicationWorkStatus.Running && work.LeaseExpiresAtUtc <= nowUtc)))
+        return await ReadyWorks(nowUtc, checkDueBeforeUtc: readyBeforeUtc)
             .OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue)
             .ThenBy(work => work.Id)
             .Take(take)
             .Select(work => work.Id)
             .ToArrayAsync(ct);
+    }
+
+    /// <summary>
+    /// Las publicaciones listas para tomar de una organización con <c>forms</c> habilitado: pendientes con el chequeo vencido a
+    /// <paramref name="checkDueBeforeUtc"/>, o en curso con el lease vencido. <see cref="ClaimWorkAsync"/> repite en SQL el criterio
+    /// de estado y vencimiento, porque bloquea la fila con <c>FOR UPDATE SKIP LOCKED</c>.
+    /// </summary>
+    private IQueryable<FormPublicationWork> ReadyWorks(DateTime nowUtc, DateTime checkDueBeforeUtc)
+    {
+        var enabledTenants = EnabledFormsTenants(nowUtc);
+        return context.Set<FormPublicationWork>().AsNoTracking()
+            .Where(work => enabledTenants.Contains(work.TenantId)
+                && ((work.Status == FormPublicationWorkStatus.Pending
+                        && (work.NextCheckAtUtc == null || work.NextCheckAtUtc <= checkDueBeforeUtc))
+                    || (work.Status == FormPublicationWorkStatus.Running && work.LeaseExpiresAtUtc <= nowUtc)));
     }
 
     private IQueryable<Guid> EnabledFormsTenants(DateTime nowUtc) =>

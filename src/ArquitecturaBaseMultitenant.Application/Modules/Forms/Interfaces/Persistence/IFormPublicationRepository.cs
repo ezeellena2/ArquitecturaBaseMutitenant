@@ -9,8 +9,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 /// </summary>
 public interface IFormPublicationRepository
 {
-    Task<IReadOnlyList<FormPublicationWorkRow>> ListReadyAsync(DateTime nowUtc, int take, CancellationToken ct);
-
     Task<FormPublicationWorkRow?> FindReadyAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct);
 
     Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime readyBeforeUtc, int take, CancellationToken ct);
