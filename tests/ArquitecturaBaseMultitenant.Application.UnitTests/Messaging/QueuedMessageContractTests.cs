@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Configuration;
@@ -10,7 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Messaging;
 
 /// <summary>
 /// Comprueba el contrato neutral de mensajería y trabajos de fondo en Application (K1, ADR 0076): identidades estables,
-/// política de esperas crecientes, abandono optativo por defecto y validación de opciones de conexiones e intervalos.
+/// colas dedicadas, mensajes de Plataforma, política de esperas crecientes, abandono optativo por defecto y validación
+/// de opciones de conexiones e intervalos.
 /// </summary>
 public sealed class QueuedMessageContractTests
 {
@@ -30,10 +32,62 @@ public sealed class QueuedMessageContractTests
         Assert.Equal(identity, definition.Identity);
         Assert.True(definition.RequiresKeyRing);
         Assert.False(definition.AllowsSystemRouting);
+        Assert.False(definition.RunsAsPlatform);
+        Assert.Equal(QueuedMessageDefinition.DefaultQueue, definition.Queue);
         Assert.Equal([TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20)], definition.RetryDelays);
 
         var routed = QueuedMessageDefinition.For<SampleQueuedMessage>(identity, [TimeSpan.FromSeconds(5)], allowsSystemRouting: true);
         Assert.True(routed.AllowsSystemRouting);
+    }
+
+    [Theory]
+    [InlineData("work")]
+    [InlineData("assistant")]
+    [InlineData("forms")]
+    [InlineData("chat-media-v2")]
+    public void Definition_accepts_runs_as_platform_and_valid_queue_names(string queue)
+    {
+        var definition = QueuedMessageDefinition.For<SampleQueuedMessage>(
+            "assistant.execute-turn",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            requiresKeyRing: true,
+            runsAsPlatform: true,
+            queue: queue);
+
+        Assert.True(definition.RunsAsPlatform);
+        Assert.Equal(queue, definition.Queue);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("Work")]
+    [InlineData("mt_assistant")]
+    [InlineData("assistant.turns")]
+    [InlineData("-assistant")]
+    [InlineData("assistant-")]
+    [InlineData("1assistant")]
+    [InlineData("a2345678901234567890123456789012345678")]
+    public void Definition_rejects_malformed_or_overlong_queue_name(string queue)
+    {
+        Assert.False(QueuedMessageDefinition.IsValidQueueName(queue));
+        Assert.Throws<ArgumentException>(() =>
+            QueuedMessageDefinition.For<SampleQueuedMessage>(
+                "assistant.execute-turn",
+                [TimeSpan.FromSeconds(10)],
+                queue: queue));
+    }
+
+    [Fact]
+    public void Core_migration_queued_message_records_default_to_platform_null_tenant_id()
+    {
+        IQueuedMessage[] messages =
+        [
+            new DrainOutbox(),
+            new NotifyAccountRecovery(),
+        ];
+
+        Assert.All(messages, message => Assert.Null(message.TenantId));
     }
 
     [Theory]

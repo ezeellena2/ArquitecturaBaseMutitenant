@@ -36,7 +36,6 @@ public sealed partial class PeriodicWorkerArchitectureTests
             .Where(type => !type.IsAbstract && typeof(BackgroundService).IsAssignableFrom(type))
             .ToArray();
 
-        Assert.NotEmpty(workers);
         Assert.Empty(workers.Where(type => !typeof(PeriodicWorker).IsAssignableFrom(type)).Select(type => type.FullName));
         Assert.All(workers, type => Assert.Equal(typeof(PeriodicWorker), type.GetMethod("ExecuteAsync",
             BindingFlags.Instance | BindingFlags.NonPublic)!.DeclaringType));

@@ -5,22 +5,35 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Messaging;
 
 /// <summary>
 /// Declaración de un mensaje durable encolado por <see cref="IMessageQueue"/>: su tipo CLR, su identidad estable
-/// <c>&lt;área&gt;.&lt;qué&gt;</c> (ADR 0060 y 0076 §4), las esperas de sus reintentos, si requiere el anillo de claves y
-/// si puede encolarse hacia una organización desde una ingesta de sistema sin usuario ni alcance activo (como un webhook
-/// multi-organización firmado por un proveedor, ADR 0076 §3).
+/// <c>&lt;área&gt;.&lt;qué&gt;</c> (ADR 0060 y 0076 §4), las esperas de sus reintentos, si requiere el anillo de claves,
+/// si puede encolarse hacia una organización desde una ingesta de sistema sin usuario ni alcance activo (ADR 0076 §3),
+/// si corre siempre en alcance de Plataforma (<see cref="RunsAsPlatform"/>, con <c>TenantId</c> nulo) y en qué cola
+/// PostgreSQL de Wolverine se publica y escucha (<see cref="Queue"/>, por defecto <c>work</c>).
 /// </summary>
 public sealed partial record QueuedMessageDefinition(
     Type MessageType,
     string Identity,
     IReadOnlyList<TimeSpan> RetryDelays,
     bool RequiresKeyRing,
-    bool AllowsSystemRouting = false)
+    bool AllowsSystemRouting = false,
+    bool RunsAsPlatform = false,
+    string Queue = QueuedMessageDefinition.DefaultQueue)
 {
+    public const string DefaultQueue = "work";
+
+    /// <summary>
+    /// Deja margen para <c>wolverine_queue_&lt;cola&gt;_scheduled</c> dentro del límite de 63 bytes de PostgreSQL sin
+    /// truncamiento silencioso.
+    /// </summary>
+    public const int MaxQueueNameLength = 37;
+
     public static QueuedMessageDefinition For<TMessage>(
         string identity,
         IReadOnlyList<TimeSpan> retryDelays,
         bool requiresKeyRing = false,
-        bool allowsSystemRouting = false)
+        bool allowsSystemRouting = false,
+        bool runsAsPlatform = false,
+        string queue = DefaultQueue)
         where TMessage : class, IQueuedMessage
     {
         if (!IsValidIdentity(identity))
@@ -28,6 +41,13 @@ public sealed partial record QueuedMessageDefinition(
             throw new ArgumentException(
                 "Message identity must follow '<area>.<name>' in lowercase ASCII with hyphens.",
                 nameof(identity));
+        }
+
+        if (!IsValidQueueName(queue))
+        {
+            throw new ArgumentException(
+                $"Queue name must follow lowercase ASCII with hyphens and at most {MaxQueueNameLength} characters.",
+                nameof(queue));
         }
 
         ArgumentNullException.ThrowIfNull(retryDelays);
@@ -38,7 +58,14 @@ public sealed partial record QueuedMessageDefinition(
             copy[index] = retryDelays[index];
         }
 
-        return new QueuedMessageDefinition(typeof(TMessage), identity, Array.AsReadOnly(copy), requiresKeyRing, allowsSystemRouting);
+        return new QueuedMessageDefinition(
+            typeof(TMessage),
+            identity,
+            Array.AsReadOnly(copy),
+            requiresKeyRing,
+            allowsSystemRouting,
+            runsAsPlatform,
+            queue);
     }
 
     /// <summary>
@@ -70,6 +97,12 @@ public sealed partial record QueuedMessageDefinition(
     public static bool IsValidIdentity(string? identity) =>
         !string.IsNullOrEmpty(identity) && IdentityPattern().IsMatch(identity);
 
+    public static bool IsValidQueueName(string? queue) =>
+        !string.IsNullOrEmpty(queue) && queue.Length <= MaxQueueNameLength && QueueNamePattern().IsMatch(queue);
+
     [GeneratedRegex(@"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
     private static partial Regex IdentityPattern();
+
+    [GeneratedRegex(@"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    private static partial Regex QueueNamePattern();
 }

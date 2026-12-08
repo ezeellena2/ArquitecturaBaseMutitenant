@@ -333,7 +333,12 @@ Sobre una copia del corte, mientras se programa la E18 (`verificar-etapa.js`). N
 
 ## Cambios al contrato
 
-Nada todavía.
+- **K0 confirmado contra `WolverineFx 6.65.1`, `Hangfire.Core 1.8.25` y `Hangfire.PostgreSql 1.21.1`:**
+  1. `PostgresqlQueueNotificationManager` comparte **una sola conexión `LISTEN wolverine_queue_wakeup`** por `NpgsqlDataSource` para todas las colas PostgreSQL.
+  2. `PostgresqlQueue` admite `EndpointMode.Durable` (por defecto) y `BufferedInMemory` (no `Inline`), con `MaximumMessagesToReceive = 20`, `BufferingLimits(1000, 500)` y paralelismo por defecto `max(ProcessorCount, 5)`. Para que una copia ocupada no retenga turnos o publicaciones que otra podría tomar, cada oyente fija `MaximumParallelMessages(n)` (o `Sequential()` cuando `n == 1`), `MaximumMessagesToReceive(n)` y `UseDurableInbox(new BufferingLimits(n, Math.Max(0, n - 1)))`.
+  3. Cada cola dedicada (`assistant`, `forms`) suma `messaging.wolverine_queue_<nombre>` y `messaging.wolverine_queue_<nombre>_scheduled` con las mismas columnas e índices que `work`; `SendAsync(mensaje, delay, ct)` deposita el sobre agendado en `wolverine_queue_<nombre>_scheduled`.
+  4. `IRecurringJobManager.AddOrUpdate` acepta ids con punto y guion, y `Cronos` parsea listas de minutos (`2,17,32,47 * * * *` y `7,22,37,52 * * * *`).
+  5. En `DurabilityMode.Balanced`, la réplica líder retiene 2 conexiones permanentes del pool `Messaging` (`LISTEN` y `Wolverine.Postgresql.AdvisoryLock`), por lo que con tres colas (`work`, `assistant`, `forms`) `Database:Pools:Messaging` sube de `3` a **`4`** (`21` conexiones con pool por copia, aplicado en B1 junto con `ConnectionBudgetTests`).
 
 ## Para decidir
 

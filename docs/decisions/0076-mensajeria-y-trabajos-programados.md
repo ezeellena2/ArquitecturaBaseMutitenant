@@ -38,7 +38,7 @@
   - Después del commit, `IAfterCommit` lo despacha con un token propio, que no es el del pedido.
   - Si la copia se cae antes, el agente de durabilidad lo recupera pasado `OutboxStaleTime` (1 min).
   - Lo que quedó pendiente de una transacción revertida no sale con la siguiente.
-- **Solo para su alcance:** `SendAsync` exige que el `TenantId` del mensaje coincida con el del scope activo (`null` en Plataforma y el de la organización dentro de ella); uno de otra organización o `null` desde una organización lanza. Plataforma encola para una organización solo dentro de `ITenantScope.Enter` (regla 5 de `AGENTS.md`), y una ingesta de sistema sin usuario ni alcance activo (como un webhook multi-organización firmado) solo puede encolar definiciones que declaren `allowsSystemRouting: true`.
+- **Solo para su alcance:** `SendAsync` exige que el `TenantId` del mensaje coincida con el del scope activo (`null` en Plataforma y el de la organización dentro de ella); uno de otra organización o `null` desde una organización lanza. Plataforma encola para una organización solo dentro de `ITenantScope.Enter` (regla 5 de `AGENTS.md`), una ingesta de sistema sin usuario ni alcance activo (como un webhook multi-organización firmado) solo puede encolar definiciones que declaren `allowsSystemRouting: true`, y las señales o mensajes globales de infraestructura declarados con `runsAsPlatform: true` llevan siempre `TenantId` nulo y se encolan desde cualquier alcance (una organización, Plataforma, un pedido anónimo o una ingesta de sistema).
 - **Prohibido:** `SaveChangesAndFlushMessagesAsync`, `[Transactional]`, `AutoApplyTransactions()` y `AddDbContextWithWolverineIntegration`. Este último mapea las tablas de Wolverine en EF.
 - La forma de guardar sigue siendo una sola ([guardado](../rules/guardado.md)): la unidad de trabajo guarda y confirma, y nadie más.
 
@@ -48,9 +48,9 @@
   - Lleva solo ids, enums, números, booleanos, fechas UTC y listas de ids. Nunca un texto, un nombre, un correo ni un teléfono: el sobre queda en `messaging` sin cifrar y sin RLS. El consumidor lee el resto de la base.
   - Tiene una identidad estable, por ejemplo `files.delete-stored-files`. Esa identidad nunca cambia, aunque cambie la clase.
 - **El consumidor es un servicio de Application** que implementa `IQueuedMessageConsumer<TMensaje>`, con sus reglas, su unidad de trabajo y su `OperationLog`. Wolverine lo llama por un adaptador genérico de Infrastructure, y no se usa el descubrimiento por convención de Wolverine (`DisableConventionalDiscovery()`). No es un handler en el sentido de la regla 1 de `AGENTS.md`: no hay CQRS ni mediador, y Application no ve Wolverine.
-- **Cada mensaje se declara una vez,** con su contribuidor: el tipo, la identidad, el consumidor, las esperas de sus reintentos y si necesita el anillo de claves.
+- **Cada mensaje se declara una vez,** con su contribuidor: el tipo, la identidad, el consumidor, las esperas de sus reintentos, si necesita el anillo de claves, si corre como Plataforma (`runsAsPlatform`) y su cola (`work` por defecto, o la cola dedicada de su módulo).
 - **Un solo ejecutor corre a todos los consumidores.** Es la pieza que copia a `TenantJobRunner`:
-  - abre un scope propio y entra a la organización del mensaje con `ITenantScope.Enter` antes de abrir una conexión;
+  - abre un scope propio y entra a la organización del mensaje con `ITenantScope.Enter` antes de abrir una conexión; si la definición declara `runsAsPlatform: true`, rechaza cualquier `TenantId` no nulo y corre sin organización activa, para que el consumidor entre por `TenantJobRunner` o por el `IExecutionActorScope` de la fila;
   - si el mensaje necesita el anillo de claves y una `IKeyRingReadiness` dice que no, lo vuelve a agendar sin gastar un intento ([concurrencia](../rules/concurrencia.md), 0064 §11);
   - si el consumidor devuelve un `Result` fallido, lo registra y lo da por terminado: no se reintenta lo que las reglas no permiten;
   - si el consumidor lanza, registra la falla con `ExceptionLog` y relanza una excepción saneada, con el tipo de la falla y la identidad del mensaje. Wolverine guarda el mensaje de la excepción en sus tablas, y el de un proveedor puede traer datos de una persona;
@@ -58,7 +58,7 @@
 - **Los reintentos son de Wolverine,** con las esperas que declara el mensaje. Por ejemplo, la 0075 §8 empieza en 30 s, duplica la espera cada vez, llega hasta una hora y suma hasta cumplir el día.
 - **La entrega es «al menos una vez»:** si la copia se cae después del commit del consumidor y antes de que Wolverine marque el sobre, el mensaje vuelve a correr. El consumidor es idempotente: mira el estado antes de actuar. Un efecto externo que no se sabe si salió (0066) se registra y devuelve un `Result` fallido, sin relanzar.
 - **La cola de muertos vence** a los 14 días (`Queues:DeadLetterRetentionDays`): el agente de durabilidad de Wolverine borra lo vencido, con la columna `expires` y su índice en la migración.
-- **La cola es una sola, `work`,** sobre el transporte PostgreSQL de Wolverine. El despertar es por `LISTEN/NOTIFY` (`EnableQueueNotifications()`), con una sola conexión que escucha en cada copia.
+- **La cola general es `work`, y el trabajo largo usa colas dedicadas por módulo (`assistant` y `forms`),** todas sobre el transporte PostgreSQL de Wolverine. El despertar es por `LISTEN/NOTIFY` (`EnableQueueNotifications()`), con una sola conexión que escucha todas las colas del transporte en cada copia. Cada oyente fija su paralelismo (`Queues:WorkParallelMessages = 4` en `work`, `Assistant:TurnsPerCopy` en `assistant` y `1` en `forms`) y limita cuántos sobres reclama por vez para que una copia ocupada no retenga turnos o publicaciones que otra copia libre podría tomar.
 
 ### 5. El trabajo recurrente
 
@@ -91,13 +91,14 @@
   | --- | --- |
   | La app (EF, idempotencia, barrera de formularios y outbox) | 10 |
   | Lecturas en scope propio de `SharedCache` (`mt-cache`) | 4 |
-  | Wolverine, con la conexión que escucha | 3 |
+  | Wolverine (`LISTEN`, lock de liderazgo y las colas `work`, `assistant` y `forms`) | 4 |
   | Hangfire | 2 |
   | La salud | 1 |
   | Los locks de los trabajos recurrentes, sin pool (§5) | uno por worker de Hangfire |
-  | **Total con pool** | **20** |
+  | **Total con pool** | **21** |
 
-  - **La caché lee en su propio pool (`Cache = 4`),** separado de `App = 10`: un pedido que dentro de `UnitOfWork` lee generaciones o llena un miss en un scope propio de `SharedCache` no compite por las conexiones retenidas por las transacciones abiertas (`WhatsAppWebhookConcurrencyTests`), y con varias copias durante un despliegue (0060) el techo por copia queda acotado a 22 conexiones en vez de superar el `max_connections` por defecto de PostgreSQL.
+  - **`ScheduledJobs:WorkerCount` queda en 2 y `App = 10` alcanza (KAN-398):** de los 22 recurrentes, 8 son por minuto y en reposo hacen una sola consulta corta (< 100 ms); los horarios caen en minutos distintos y los diarios entre las 03:10 y las 03:45 UTC, de modo que un trabajo largo ocupa a lo sumo un worker y el otro atiende los cortos. Con los 23 `PeriodicWorker` retirados, piden conexión de `App` a lo sumo 11 ejecuciones concurrentes de fondo (2 trabajos recurrentes, 4 consumidores de `work`, 4 turnos de `assistant` y 1 publicación de `forms`), solo mientras dura cada sentencia.
+  - **La caché lee en su propio pool (`Cache = 4`),** separado de `App = 10`: un pedido que dentro de `UnitOfWork` lee generaciones o llena un miss en un scope propio de `SharedCache` no compite por las conexiones retenidas por las transacciones abiertas (`WhatsAppWebhookConcurrencyTests`), y con varias copias durante un despliegue (0060) el techo por copia queda acotado a 23 conexiones en vez de superar el `max_connections` por defecto de PostgreSQL.
   - Un tope no es un uso: cada pool abre lo que necesita. El número final de conexiones y de copias lo fija la E10 B7 con el presupuesto de la nube.
 
 ### 7. El tablero `/ops/hangfire`
@@ -132,7 +133,7 @@
 
 ## Lo que deja abierto
 
-- Migrar los 23 `PeriodicWorker`, y decidir si el outbox de correo y WhatsApp y la entrada de WhatsApp pasan a Wolverine con avisos de drenaje. Es la épica KAN-398, incluida KAN-422, y va antes de la E18 (decisión 314 de la hoja de ruta, que cambia la 310).
+- **KAN-422 decidido en KAN-398:** el outbox de correo y WhatsApp (`OutboxMessage`) y la entrada de WhatsApp conservan sus tablas, sus estados (incluido `Uncertain`, 0066) y su reclamo por fila, y pasan de sondeo a drenaje por señal `runsAsPlatform` en `work` (`DrainOutbox` y `DrainWhatsAppInbound`) con compuerta por copia (`DrainGate`), corte a los 30 s y trabajo de rescate por minuto.
 - El número final de conexiones y de copias, en la E10 B7.
 - Las acciones del tablero (§7), si alguna vez hacen falta.
 - Un vigía de la cola de muertos y de los trabajos que fallan: hasta KAN-398, las métricas de Wolverine y el tablero alcanzan.

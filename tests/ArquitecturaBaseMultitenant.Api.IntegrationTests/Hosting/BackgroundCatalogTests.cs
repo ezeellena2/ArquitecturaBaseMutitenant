@@ -1,0 +1,110 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
+
+/// <summary>
+/// K1 (KAN-404, ADR 0076 §4 y §5): verifica en ambos sentidos que el catálogo de trabajos recurrentes
+/// (<see cref="ScheduledJobCatalog"/>, sincronizado en Hangfire) y el catálogo de mensajes durables
+/// (<see cref="QueuedMessageCatalog"/>) coincidan exactamente con la lista cerrada declarada por el núcleo y los módulos
+/// instalados (id, cron y clase en Hangfire; identidad, tipo, cola, esperas, anillo de claves y alcance en Wolverine).
+/// </summary>
+[Collection(ApiTestGroup.Name)]
+public sealed partial class BackgroundCatalogTests(ApiFactory factory)
+{
+    private static readonly ExpectedScheduledJob[] CoreScheduledJobs =
+    [
+    ];
+
+    private static readonly ExpectedQueuedMessage[] CoreQueuedMessages =
+    [
+    ];
+
+    static partial void ContributeAssistantCatalog(
+        List<ExpectedScheduledJob> jobs,
+        List<ExpectedQueuedMessage> messages);
+
+    static partial void ContributeFormsCatalog(
+        List<ExpectedScheduledJob> jobs,
+        List<ExpectedQueuedMessage> messages);
+
+    static partial void ContributeWhatsAppCatalog(
+        List<ExpectedScheduledJob> jobs,
+        List<ExpectedQueuedMessage> messages);
+
+    [Fact]
+    public async Task Scheduled_jobs_and_queued_messages_match_closed_catalog_in_both_directions()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var expectedJobs = new List<ExpectedScheduledJob>(CoreScheduledJobs);
+        var expectedMessages = new List<ExpectedQueuedMessage>(CoreQueuedMessages);
+
+        ContributeAssistantCatalog(expectedJobs, expectedMessages);
+        ContributeFormsCatalog(expectedJobs, expectedMessages);
+        ContributeWhatsAppCatalog(expectedJobs, expectedMessages);
+
+        var actualJobs = factory.Services.GetRequiredService<ScheduledJobCatalog>()
+            .All
+            .OrderBy(descriptor => descriptor.Id, StringComparer.Ordinal)
+            .Select(descriptor => new ExpectedScheduledJob(descriptor.Id, descriptor.Cron, descriptor.JobType))
+            .ToArray();
+
+        Assert.Equal(
+            expectedJobs.OrderBy(job => job.Id, StringComparer.Ordinal).ToArray(),
+            actualJobs);
+
+        // Valida contra Hangfire real que cada id y expresión cron del catálogo se registren sin error en UTC.
+        await factory.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(ct);
+
+        var actualMessages = factory.Services.GetRequiredService<QueuedMessageCatalog>()
+            .All
+            .OrderBy(definition => definition.Identity, StringComparer.Ordinal)
+            .ToArray();
+
+        var orderedExpectedMessages = expectedMessages
+            .OrderBy(message => message.Identity, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(
+            orderedExpectedMessages.Select(message => message.Identity),
+            actualMessages.Select(definition => definition.Identity));
+
+        for (var index = 0; index < orderedExpectedMessages.Length; index++)
+        {
+            var expected = orderedExpectedMessages[index];
+            var actual = actualMessages[index];
+
+            Assert.Equal(expected.Identity, actual.Identity);
+            Assert.Equal(expected.MessageType, actual.MessageType);
+            Assert.Equal(expected.Queue, actual.Queue);
+            Assert.Equal(expected.RetryDelays, actual.RetryDelays);
+            Assert.Equal(expected.RequiresKeyRing, actual.RequiresKeyRing);
+            Assert.Equal(expected.RunsAsPlatform, actual.RunsAsPlatform);
+            Assert.Equal(expected.AllowsSystemRouting, actual.AllowsSystemRouting);
+        }
+    }
+
+    internal sealed record ExpectedScheduledJob(string Id, string Cron, Type JobType);
+
+    internal sealed record ExpectedQueuedMessage(
+        string Identity,
+        Type MessageType,
+        string Queue,
+        IReadOnlyList<TimeSpan> RetryDelays,
+        bool RequiresKeyRing = true,
+        bool RunsAsPlatform = true,
+        bool AllowsSystemRouting = false)
+    {
+        public static ExpectedQueuedMessage For<TMessage>(
+            string identity,
+            IReadOnlyList<TimeSpan> retryDelays,
+            string queue = QueuedMessageDefinition.DefaultQueue,
+            bool requiresKeyRing = true,
+            bool runsAsPlatform = true,
+            bool allowsSystemRouting = false) =>
+            new(identity, typeof(TMessage), queue, retryDelays, requiresKeyRing, runsAsPlatform, allowsSystemRouting);
+    }
+}

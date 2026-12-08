@@ -1,0 +1,23 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
+
+/// <summary>Trabajos recurrentes y mensajes durables aportados por el módulo Asistente (KAN-398).</summary>
+public sealed partial class BackgroundCatalogTests
+{
+    static partial void ContributeAssistantCatalog(
+        List<ExpectedScheduledJob> jobs,
+        List<ExpectedQueuedMessage> messages)
+    {
+    }
+
+    [Fact]
+    public void Assistant_turn_message_carries_turn_id_and_platform_null_tenant_by_default()
+    {
+        var turnId = Guid.NewGuid();
+        var message = new ExecuteAssistantTurn(turnId);
+
+        Assert.Equal(turnId, message.TurnId);
+        Assert.Null(message.TenantId);
+    }
+}
