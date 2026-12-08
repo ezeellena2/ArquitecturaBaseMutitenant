@@ -23,7 +23,6 @@ internal sealed class AssistantOptionsValidator(IHostEnvironment environment) : 
     private static IEnumerable<TimeSpan> Durations(AssistantOptions options) =>
         [options.TurnTimeout, options.LeaseDuration, options.ReservationLeaseDuration, options.WorkerInterval, options.ExecutionCheckInterval,
             options.LeaseHeartbeatInterval, options.FinalizationTimeout, options.ProviderTimeout,
-            options.StreamHeartbeatInterval, options.StreamPollInterval, options.RetentionWorkerInterval,
-            options.SnapshotRetentionWorkerInterval, options.BudgetAlertWorkerInterval, options.UnconfirmedFileGrace,
+            options.StreamHeartbeatInterval, options.StreamPollInterval, options.UnconfirmedFileGrace,
             options.Uploads.BodyTimeout];
 }

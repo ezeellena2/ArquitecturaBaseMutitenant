@@ -74,7 +74,7 @@ public sealed class AssistantTurnContextPrivacyTests
         }
         if (purgeBinding)
         {
-            await ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionWorker>(session.Host.Services).RunOnceAsync(Ct);
+            await ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(session.Host.Services).RunAsync(Ct);
             using var read = session.Host.Services.CreateScope();
             var services = read.ServiceProvider;
             using var tenant = services.GetRequiredService<ITenantScope>().Enter(session.TenantId.Value);

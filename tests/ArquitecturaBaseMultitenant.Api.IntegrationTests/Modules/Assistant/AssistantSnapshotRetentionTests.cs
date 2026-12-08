@@ -92,8 +92,8 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
-        var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionWorker>(factory.Services);
-        await worker.RunOnceAsync(Ct); await worker.RunOnceAsync(Ct);
+        var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(factory.Services);
+        await worker.RunAsync(Ct); await worker.RunAsync(Ct);
         using var read = factory.Services.CreateScope();
         var services = read.ServiceProvider; var db = services.GetRequiredService<ApplicationDbContext>();
         Assert.Null((await db.Set<PlatformAssistantDurableOperation>().AsNoTracking().SingleAsync(row => row.Id == platformBinding.Id, Ct)).SnapshotJson);
@@ -151,17 +151,17 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
         {
             if (await Task.WhenAny(locked.Task, holding) == holding) await holding;
             await locked.Task.WaitAsync(Ct);
-            var first = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionWorker>(factory.Services);
-            var second = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionWorker>(factory.Services);
-            await Task.WhenAll(first.RunOnceAsync(Ct), second.RunOnceAsync(Ct));
+            var first = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(factory.Services);
+            var second = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(factory.Services);
+            await Task.WhenAll(first.RunAsync(Ct), second.RunAsync(Ct));
             using var read = factory.Services.CreateScope();
             var db = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Assert.Equal("{}", (await db.Set<PlatformAssistantDurableOperation>().AsNoTracking().SingleAsync(row => row.Id == binding.Id, Ct)).SnapshotJson);
             Assert.True(await db.Set<AssistantSnapshotRetentionIndex>().AnyAsync(row => row.OperationId == binding.Id, Ct));
         }
         finally { release.TrySetResult(); await holding; }
-        var retry = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionWorker>(factory.Services);
-        await retry.RunOnceAsync(Ct);
+        var retry = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(factory.Services);
+        await retry.RunAsync(Ct);
         using var final = factory.Services.CreateScope();
         var finalDb = final.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var purged = await finalDb.Set<PlatformAssistantDurableOperation>().AsNoTracking().SingleAsync(row => row.Id == binding.Id, Ct);
@@ -227,7 +227,7 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
         {
             if (await Task.WhenAny(locked.Task, holding) == holding) await holding;
             await locked.Task.WaitAsync(ct);
-            var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionWorker>(isolated.Services);
+            var worker = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(isolated.Services);
             Assert.Equal(103, await worker.RunOnceAsync(ct));
             using var read = isolated.Services.CreateScope();
             var provider = read.ServiceProvider; var db = provider.GetRequiredService<ApplicationDbContext>();
@@ -246,7 +246,7 @@ public sealed class AssistantSnapshotRetentionTests(ApiFactory factory)
             });
         }
         finally { release.TrySetResult(); Assert.True((await holding).IsFailure); }
-        var retry = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionWorker>(isolated.Services);
+        var retry = ActivatorUtilities.CreateInstance<AssistantSnapshotRetentionJob>(isolated.Services);
         Assert.Equal(100, await retry.RunOnceAsync(ct));
         Assert.Equal(0, await retry.RunOnceAsync(ct));
         using var final = isolated.Services.CreateScope();

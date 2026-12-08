@@ -72,8 +72,8 @@ public sealed class AssistantAttachmentsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
         using var expiredReplay = await UploadAsync(client, conversation.Id, conversation.Version, key, Png, "image/png", boundary);
         Assert.Equal(HttpStatusCode.NotFound, expiredReplay.StatusCode);
-        var worker = ActivatorUtilities.CreateInstance<AssistantRetentionWorker>(factory.Services);
-        await worker.RunOnceAsync(Ct);
+        var worker = ActivatorUtilities.CreateInstance<AssistantRetentionJob>(factory.Services);
+        await worker.RunAsync(Ct);
         Assert.Null(await factory.Services.GetRequiredService<IFileStore>().OpenReadAsync(storageKey, Ct));
     }
 

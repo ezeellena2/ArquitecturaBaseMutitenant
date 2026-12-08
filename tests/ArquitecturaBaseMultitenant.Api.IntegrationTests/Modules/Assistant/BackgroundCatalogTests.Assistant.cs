@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -9,6 +11,9 @@ public sealed partial class BackgroundCatalogTests
         List<ExpectedScheduledJob> jobs,
         List<ExpectedQueuedMessage> messages)
     {
+        jobs.Add(new(AssistantBudgetAlertJob.Id, AssistantBudgetAlertJob.Cron, typeof(AssistantBudgetAlertJob)));
+        jobs.Add(new(AssistantRetentionJob.Id, AssistantRetentionJob.Cron, typeof(AssistantRetentionJob)));
+        jobs.Add(new(AssistantSnapshotRetentionJob.Id, AssistantSnapshotRetentionJob.Cron, typeof(AssistantSnapshotRetentionJob)));
     }
 
     [Fact]

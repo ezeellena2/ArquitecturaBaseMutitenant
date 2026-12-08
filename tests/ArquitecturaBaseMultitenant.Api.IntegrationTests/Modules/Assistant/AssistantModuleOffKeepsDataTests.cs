@@ -84,7 +84,7 @@ public sealed class AssistantModuleOffKeepsDataTests
         Assert.Equal(rows, await CountAsync(host, tenant));
 
         // La purga de siempre sigue con el módulo apagado: borra solo la conversación vencida, no el resto.
-        await ActivatorUtilities.CreateInstance<AssistantRetentionWorker>(host.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AssistantRetentionJob>(host.Services).RunAsync(Ct);
         Assert.Equal(rows with { Conversations = 1 }, await CountAsync(host, tenant));
         Assert.Equal(0, provider.Calls);
 

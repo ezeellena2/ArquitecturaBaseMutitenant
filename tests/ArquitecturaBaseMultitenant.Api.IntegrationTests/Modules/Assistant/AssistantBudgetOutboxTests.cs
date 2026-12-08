@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Servi
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -80,7 +81,7 @@ public sealed class AssistantBudgetOutboxTests(ApiFactory factory)
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
         }
-        Assert.True((await RetryAsync(factory.Services, alert.Id)).IsSuccess);
+        await ActivatorUtilities.CreateInstance<AssistantBudgetAlertJob>(factory.Services).RunAsync(Ct);
         using var read = factory.Services.CreateScope();
         Assert.Null((await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AssistantBudgetAlert>()
             .AsNoTracking().SingleAsync(row => row.Id == alert.Id, Ct)).EnqueuedAtUtc);

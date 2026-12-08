@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
@@ -29,7 +30,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantConversationRepository, AssistantConversationRepository>();
         services.AddScoped<IAssistantDurableRepository, AssistantDurableRepository>();
         services.AddScoped<IAssistantSnapshotRetentionRepository, AssistantSnapshotRetentionRepository>();
-        services.AddHostedService<Retention.AssistantSnapshotRetentionWorker>();
+        services.AddScheduledJob<Retention.AssistantSnapshotRetentionJob>();
         services.AddScoped<IAssistantAccountDeletionCleanupRepository, AssistantAccountDeletionCleanupRepository>();
         services.AddScoped<IPlatformAssistantConversationRepository, PlatformAssistantConversationRepository>();
         services.AddScoped<IAssistantSettingsRepository, AssistantSettingsRepository>();
@@ -37,7 +38,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantModelReader, AssistantModelReader>();
         services.AddScoped<IAssistantFinanceRepository, AssistantFinanceRepository>();
         services.AddScoped<IAssistantBudgetAlertRepository, AssistantBudgetAlertRepository>();
-        services.AddHostedService<AssistantBudgetAlertWorker>();
+        services.AddScheduledJob<AssistantBudgetAlertJob>();
         services.AddScoped<IAssistantBudgetEmailRenderer, Email.AssistantBudgetEmailRenderer>();
         services.AddScoped<IAssistantFinanceReader, AssistantFinanceReader>();
         services.AddScoped<IAssistantUsageReader, AssistantUsageReader>();
@@ -74,7 +75,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantProposalRepository, AssistantProposalRepository>();
         services.AddScoped<IAssistantReportRepository, AssistantReportRepository>();
         services.AddScoped<IAssistantReportSpreadsheet, AssistantReportSpreadsheet>();
-        services.AddHostedService<Retention.AssistantRetentionWorker>();
+        services.AddScheduledJob<Retention.AssistantRetentionJob>();
         services.AddSingleton<IValidateOptions<AssistantOptions>, AssistantOptionsValidator>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Help.IHelpArticleReader,
             Help.RepositoryHelpArticleReader>();

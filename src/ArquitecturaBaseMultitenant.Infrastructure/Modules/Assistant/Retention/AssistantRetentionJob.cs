@@ -1,19 +1,33 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using Microsoft.Extensions.DependencyInjection;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
 
-internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, TenantJobRunner jobs, TimeProvider clock,
-    IOptions<AssistantOptions> options, ILogger<AssistantRetentionWorker> logger) : PeriodicWorker(options.Value.RetentionWorkerInterval, clock, logger)
+/// <summary>
+/// Purga periódica de conversaciones, adjuntos sin mensaje y archivos sin confirmar del Asistente (KAN-413, ADR 0076 §5).
+/// </summary>
+internal sealed class AssistantRetentionJob(
+    IServiceScopeFactory scopes,
+    TenantJobRunner jobs,
+    TimeProvider clock,
+    IOptions<AssistantOptions> options,
+    ILogger<AssistantRetentionJob> logger) : IScheduledJob
 {
+    public static string Id => "assistant.retention";
+
+    public static string Cron => "2,17,32,47 * * * *";
+
+    public async Task RunAsync(CancellationToken ct) => await RunOnceAsync(ct);
+
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
         IReadOnlyList<Guid> tenantIds;
@@ -24,11 +38,13 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
             tenantIds = await repository.ListTenantIdsAsync(ct);
             retentionDays = await repository.RetentionDaysAsync(ct);
         }
-        var cutoffUtc = Clock.GetUtcNow().UtcDateTime.AddDays(-retentionDays);
-        var unboundBeforeUtc = Clock.GetUtcNow().UtcDateTime - AssistantTechnicalLimits.UnboundAttachmentLifetime;
+
+        var cutoffUtc = clock.GetUtcNow().UtcDateTime.AddDays(-retentionDays);
+        var unboundBeforeUtc = clock.GetUtcNow().UtcDateTime - AssistantTechnicalLimits.UnboundAttachmentLifetime;
         var total = 0;
         await using (var global = scopes.CreateAsyncScope()) await PurgeScopeAsync(global.ServiceProvider, ct);
         await jobs.RunAsync(tenantIds, PurgeScopeAsync, ct);
+
         async Task PurgeScopeAsync(IServiceProvider services, CancellationToken token)
         {
             var repository = services.GetRequiredService<IAssistantRetentionRepository>();
@@ -42,10 +58,13 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
                     var purged = await service.PurgeAsync(row, cutoffUtc, token);
                     if (purged.IsSuccess) total += purged.Value;
                 }
+
                 if (rows.Count < 100) break;
                 after = rows[^1].Id;
             }
+
             await PurgeUnboundAttachmentsAsync(repository, service, unboundBeforeUtc, token);
+
             // Physical deletion is idempotent and outside UoW. Failed keys remain durable for the next pass.
             foreach (var row in await repository.ListCleanupAsync(token))
             {
@@ -58,6 +77,7 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
                 catch (Exception exception) { ExceptionLog.Write(logger, "AssistantFileCleanup", exception); }
             }
         }
+
         // A durable filesystem journal closes crashes between the atomic store write and database commit.
         // The 24-hour grace excludes any live upload. Recheck every real RLS scope before deleting a key.
         await using (var cleanupScope = scopes.CreateAsyncScope())
@@ -65,7 +85,7 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
             var maintenance = cleanupScope.ServiceProvider.GetRequiredService<IFileStoreMaintenance>();
             var files = cleanupScope.ServiceProvider.GetRequiredService<IFileStore>();
             var candidates = await maintenance.ListUnconfirmedAsync(
-                "assistant", Clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct);
+                "assistant", clock.GetUtcNow().UtcDateTime.Subtract(options.Value.UnconfirmedFileGrace), ct);
             if (candidates.Count > 0)
             {
                 var remaining = new HashSet<string>(candidates, StringComparer.Ordinal);
@@ -82,6 +102,7 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
                         if (remaining.Count == 0) break;
                         await jobs.RunForTenantAsync(tenantId, CollectReferencedAsync, ct);
                     }
+
                     allScopesChecked = true;
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -110,16 +131,18 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
                 }
             }
         }
+
         return total;
     }
-
-    protected override async Task RunIterationAsync(CancellationToken ct) => await RunOnceAsync(ct);
 
     // ADR 0064 §5: un adjunto que quedó sin mensaje un día (un envío cortado) se borra; su archivo lo borra después la limpieza
     // de esta misma pasada. Cada uno se relee bajo el lock de su conversación, así dos copias no lo borran dos veces. Lo que falla
     // (uno o la lista entera) queda para la pasada siguiente y no frena a los demás ni la limpieza de archivos de su alcance.
-    private async Task PurgeUnboundAttachmentsAsync(IAssistantRetentionRepository repository, IAssistantRetentionService service,
-        DateTime createdBeforeUtc, CancellationToken ct)
+    private async Task PurgeUnboundAttachmentsAsync(
+        IAssistantRetentionRepository repository,
+        IAssistantRetentionService service,
+        DateTime createdBeforeUtc,
+        CancellationToken ct)
     {
         Guid? after = null;
         IReadOnlyList<AssistantUnboundAttachmentRetentionRow> page;
@@ -134,6 +157,7 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
                     catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                     catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnboundAttachmentRetention", exception); }
                 }
+
                 if (page.Count > 0) after = page[^1].Id;
             }
             while (page.Count == 100);
@@ -141,5 +165,4 @@ internal sealed class AssistantRetentionWorker(IServiceScopeFactory scopes, Tena
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception exception) { ExceptionLog.Write(logger, "AssistantUnboundAttachmentRetention", exception); }
     }
-
 }

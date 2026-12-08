@@ -15,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 /// <summary>
 /// El diario de subidas que se cortaron, en una base y una carpeta sin trabajos de fondo: con la <see cref="ApiFactory"/>
-/// compartida, el <see cref="AssistantRetentionWorker"/> de fondo podía revisar los archivos vencidos de la prueba con la
+/// compartida, el <see cref="AssistantRetentionJob"/> de fondo podía revisar los archivos vencidos de la prueba con la
 /// lista de organizaciones de antes de crearla y borrar el que tiene adjunto (KAN-275).
 /// </summary>
 [Collection(ManualJobsGroup.Name)]
@@ -52,7 +52,7 @@ public sealed class AssistantUploadRecoveryTests(ManualJobsFixture fixture)
         foreach (var key in new[] { orphan.StorageKey, committed.StorageKey })
             File.SetLastWriteTimeUtc(Path.Combine(root, key + ".assistant.unconfirmed"), now.AddHours(-25));
         Assert.Equal(2, (await maintenance.ListUnconfirmedAsync("assistant", now.AddHours(-24), Ct)).Count);
-        await ActivatorUtilities.CreateInstance<AssistantRetentionWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AssistantRetentionJob>(factory.Services).RunAsync(Ct);
         Assert.Null(await files.OpenReadAsync(orphan.StorageKey, Ct));
         await using var preserved = await files.OpenReadAsync(committed.StorageKey, Ct);
         Assert.NotNull(preserved);

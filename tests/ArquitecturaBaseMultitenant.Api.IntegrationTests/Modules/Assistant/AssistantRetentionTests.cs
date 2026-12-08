@@ -25,7 +25,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
 /// <summary>
 /// La retención del Asistente, corrida a mano en una base y una carpeta sin trabajos de fondo: con la <see cref="ApiFactory"/>
-/// compartida, su <see cref="AssistantRetentionWorker"/> de fondo purgaría con el reloj real las conversaciones y los
+/// compartida, su <see cref="AssistantRetentionJob"/> de fondo purgaría con el reloj real las conversaciones y los
 /// archivos que la prueba deja vencidos antes de que los mida (KAN-275).
 /// </summary>
 [Collection(ManualJobsGroup.Name)]
@@ -208,14 +208,14 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
                 factory.Services.GetRequiredService<IServiceScopeFactory>(), checkedScopes, new RetentionFaults());
             var runner = new TenantJobRunner(
                 countingScopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>());
-            var worker = new AssistantRetentionWorker(
+            var worker = new AssistantRetentionJob(
                 countingScopes,
                 runner,
                 factory.Services.GetRequiredService<TimeProvider>(),
                 factory.Services.GetRequiredService<IOptions<AssistantOptions>>(),
-                factory.Services.GetRequiredService<ILogger<AssistantRetentionWorker>>());
+                factory.Services.GetRequiredService<ILogger<AssistantRetentionJob>>());
 
-            await worker.RunOnceAsync(Ct);
+            await worker.RunAsync(Ct);
 
             Assert.Equal(1, checkedScopes.Count(scopeId => scopeId is null));
             Assert.Equal(1, checkedScopes.Count(scopeId => scopeId == org1));
@@ -280,7 +280,7 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
                 }, CommitPolicy.OnSuccess, Ct);
             }
 
-            await ActivatorUtilities.CreateInstance<AssistantRetentionWorker>(factory.Services).RunOnceAsync(Ct);
+            await ActivatorUtilities.CreateInstance<AssistantRetentionJob>(factory.Services).RunAsync(Ct);
 
             using (var scope = factory.Services.CreateScope())
             {
@@ -346,14 +346,14 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
             }
             var scopes = new CountingScopeFactory(factory.Services.GetRequiredService<IServiceScopeFactory>(), new ConcurrentQueue<Guid?>(),
                 new RetentionFaults(PendingAttachment: failing.Id));
-            var worker = new AssistantRetentionWorker(
+            var worker = new AssistantRetentionJob(
                 scopes,
                 new TenantJobRunner(scopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>()),
                 clock,
                 factory.Services.GetRequiredService<IOptions<AssistantOptions>>(),
-                factory.Services.GetRequiredService<ILogger<AssistantRetentionWorker>>());
+                factory.Services.GetRequiredService<ILogger<AssistantRetentionJob>>());
 
-            await worker.RunOnceAsync(Ct);
+            await worker.RunAsync(Ct);
 
             using (var scope = factory.Services.CreateScope())
             {
@@ -404,14 +404,14 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
             }
             var scopes = new CountingScopeFactory(factory.Services.GetRequiredService<IServiceScopeFactory>(), new ConcurrentQueue<Guid?>(),
                 new RetentionFaults(PendingListingTenant: tenant));
-            var worker = new AssistantRetentionWorker(
+            var worker = new AssistantRetentionJob(
                 scopes,
                 new TenantJobRunner(scopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>()),
                 clock,
                 factory.Services.GetRequiredService<IOptions<AssistantOptions>>(),
-                factory.Services.GetRequiredService<ILogger<AssistantRetentionWorker>>());
+                factory.Services.GetRequiredService<ILogger<AssistantRetentionJob>>());
 
-            await worker.RunOnceAsync(Ct);
+            await worker.RunAsync(Ct);
 
             using (var scope = factory.Services.CreateScope())
             {
@@ -448,14 +448,14 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
                 factory.Services.GetRequiredService<IServiceScopeFactory>(), checkedScopes, new RetentionFaults(StorageCheckTenant: failingOrg));
             var runner = new TenantJobRunner(
                 countingScopes, factory.Services.GetRequiredService<ILogger<TenantJobRunner>>());
-            var worker = new AssistantRetentionWorker(
+            var worker = new AssistantRetentionJob(
                 countingScopes,
                 runner,
                 factory.Services.GetRequiredService<TimeProvider>(),
                 factory.Services.GetRequiredService<IOptions<AssistantOptions>>(),
-                factory.Services.GetRequiredService<ILogger<AssistantRetentionWorker>>());
+                factory.Services.GetRequiredService<ILogger<AssistantRetentionJob>>());
 
-            await worker.RunOnceAsync(Ct);
+            await worker.RunAsync(Ct);
 
             await using var preserved = await files.OpenReadAsync(candidate.StorageKey, Ct);
             Assert.NotNull(preserved);
