@@ -93,9 +93,9 @@ public sealed partial class RouteIsolationMatrixTests
             w => new Probe(caller, Chat(w) + $"/messages/{w.B(message)}/review"));
         if (caller == Caller.Business)
         {
-            const string formsPending = "Las rutas de formularios del chat responden 501 hasta la B8: todavía no hay sesiones de nadie";
-            cases[$"GET {root}/conversations/{{id:guid}}/forms"] = Shared(formsPending);
-            cases[$"POST {root}/conversations/{{id:guid}}/forms"] = Shared(formsPending);
+            cases[$"GET {root}/conversations/{{id:guid}}/forms"] = Foreign(w => new Probe(caller, Chat(w) + "/forms"));
+            cases[$"POST {root}/conversations/{{id:guid}}/forms"] = Foreign(w => new Probe(caller, Chat(w) + "/forms",
+                new { definitionId = Guid.CreateVersion7(), versionId = Guid.CreateVersion7() }));
         }
     }
 

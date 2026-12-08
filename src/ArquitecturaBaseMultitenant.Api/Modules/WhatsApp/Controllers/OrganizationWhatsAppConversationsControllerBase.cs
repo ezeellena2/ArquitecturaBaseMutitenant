@@ -26,7 +26,6 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> ListForms([FromRoute] Guid id, [FromQuery] WhatsAppPagedHttpQuery query,
         CancellationToken cancellationToken) =>
         (await formSendService.ListFormsAsync(RequiredInbox, id, new WhatsAppSendableFormListRequest
@@ -46,7 +45,6 @@ public abstract class OrganizationWhatsAppConversationsControllerBase(
     [ProducesProblem(409)]
     [ProducesProblem(422)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> SendForm([FromRoute] Guid id, [FromBody] SendWhatsAppFormHttpRequest request,
         CancellationToken cancellationToken) =>
         (await formSendService.SendFormAsync(

@@ -1,6 +1,5 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.OpenApi;
 
@@ -34,7 +33,6 @@ internal sealed partial class WhatsAppAttentionContractContributor
     {
         if (!path.EndsWith("/forms", StringComparison.Ordinal)) return;
         errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
-        errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
         if (method != HttpMethod.Post) return;
         add(409, WhatsAppErrors.ConversationTakenByOtherCode, null);
         add(409, WhatsAppErrors.ConversationWindowClosedCode, null);

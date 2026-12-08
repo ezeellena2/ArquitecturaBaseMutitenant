@@ -132,7 +132,7 @@ public sealed class BusinessFormCatalogsController(
             Ids = query.Ids,
         }, cancellationToken)).ToActionResult(this);
 
-    /// <summary>Los formularios que usan el catálogo (E14, §5): pide <c>forms.read</c>, porque da nombres de formularios; 501 hasta la B4.</summary>
+    /// <summary>Los formularios que usan el catálogo (E14, §5): pide <c>forms.read</c>, porque da nombres de formularios.</summary>
     [HttpGet("{id:guid}/used-by")]
     [HasPermission(Permissions.Forms.Read)]
     [ProducesResponseType<PagedResult<FormCatalogUsedByRow>>(200)]
@@ -141,7 +141,6 @@ public sealed class BusinessFormCatalogsController(
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> ListUsedBy([FromRoute] Guid id, [FromQuery] FormCatalogUsedByHttpQuery query,
         CancellationToken cancellationToken) =>
         (await catalogs.ListUsedByAsync(id, new CatalogUsedByRequest

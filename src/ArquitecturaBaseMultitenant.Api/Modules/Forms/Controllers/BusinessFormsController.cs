@@ -36,7 +36,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> List([FromQuery] FormListHttpQuery query, CancellationToken cancellationToken) =>
         (await forms.ListAsync(new ListFormsRequest
         {
@@ -72,7 +71,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetFilterCounts(CancellationToken cancellationToken) =>
         (await forms.GetFilterCountsAsync(cancellationToken)).ToActionResult(this);
 
@@ -89,7 +87,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(413)]
     [ProducesProblem(422)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> Create([FromBody] CreateFormHttpRequest request, CancellationToken cancellationToken) =>
         (await forms.CreateAsync(new CreateFormRequest(request.Name, request.Prefix, request.Audience, request.SubmitLabel,
             ToQuestions(request.Questions), ToTitles(request.Titles)), cancellationToken))
@@ -102,7 +99,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken cancellationToken) =>
         (await forms.GetAsync(id, cancellationToken)).ToActionResult(this);
 
@@ -118,7 +114,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(409)]
     [ProducesProblem(413)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> UpdateDraft([FromRoute] Guid id, [FromBody] UpdateFormDraftHttpRequest request,
         CancellationToken cancellationToken) =>
         (await forms.UpdateDraftAsync(new UpdateFormDraftRequest(id, request.Name, request.Prefix, request.Audience,
@@ -132,7 +127,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> CheckPublication([FromRoute] Guid id, CancellationToken cancellationToken) =>
         (await publications.CheckAsync(id, cancellationToken)).ToActionResult(this);
 
@@ -147,7 +141,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(409)]
     [ProducesProblem(422)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     [ProducesProblem(503)]
     public async Task<IActionResult> CreatePublication([FromRoute] Guid id, [FromBody] CreateFormPublicationHttpRequest request,
         CancellationToken cancellationToken)
@@ -165,7 +158,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(403)]
     [ProducesProblem(404)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> GetPublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
         CancellationToken cancellationToken) =>
         (await publications.GetAsync(id, publicationId, cancellationToken)).ToActionResult(this);
@@ -178,7 +170,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(404)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> RefreshPublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
         CancellationToken cancellationToken) =>
         (await publications.CheckPublicationAsync(id, publicationId, cancellationToken)).ToActionResult(this);
@@ -192,7 +183,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> ResolvePublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
         [FromBody] ResolveFormPublicationHttpRequest request, CancellationToken cancellationToken) =>
         (await publications.ResolveAsync(new ResolveFormPublicationRequest(id, publicationId, request.Outcome), cancellationToken))
@@ -206,7 +196,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(404)]
     [ProducesProblem(409)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     public async Task<IActionResult> DiscardPublication([FromRoute] Guid id, [FromRoute] Guid publicationId,
         CancellationToken cancellationToken) =>
         (await publications.DiscardAsync(id, publicationId, cancellationToken)).ToActionResult(this);
@@ -220,7 +209,6 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
     [ProducesProblem(404)]
     [ProducesProblem(429)]
     [ProducesProblem(500)]
-    [ProducesProblem(501)]
     [ProducesProblem(503)]
     public async Task<IActionResult> GetPreview([FromRoute] Guid id, [FromRoute] Guid versionId,
         CancellationToken cancellationToken) =>

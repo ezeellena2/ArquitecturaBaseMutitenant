@@ -273,7 +273,7 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
     private static string? Description(string path) => path switch
     {
         _ when path.EndsWith("/forms", StringComparison.Ordinal) =>
-            "Formularios publicados para mandar desde una bandeja de la organización (E14, §5; 501 hasta la B8). En el GET, available: false sin reason esconde el botón y con reason lo deja apagado; en el POST (202, Idempotency-Key), text en null usa el mensaje por defecto en el idioma del destinatario.",
+            "Formularios publicados para mandar desde una bandeja de la organización (E14, §5). En el GET, available: false sin reason esconde el botón y con reason lo deja apagado; en el POST (202, Idempotency-Key), text en null usa el mensaje por defecto en el idioma del destinatario.",
         _ when path.EndsWith("/review", StringComparison.Ordinal) =>
             "Marca como revisado un mensaje «Sin confirmar» (ADR 0066), sin cuerpo y sin Idempotency-Key: no crea ni envía. 200 con el mensaje, que suma reviewedByName y reviewedAtUtc; revisar dos veces devuelve la primera revisión. Otro chat, otra organización o un mensaje que no es de ese chat: 404. Si no está «Sin confirmar»: 409 WhatsApp.Message.NotUncertain.",
         "/api/platform/whatsapp/settings" =>

@@ -1,6 +1,10 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 
@@ -17,7 +21,6 @@ public sealed partial class RouteIsolationMatrixTests
 {
     private const string FormsRoot = "/api/organization/forms/catalogs";
     private const string DefinitionsRoot = "/api/organization/forms";
-    private const string FormsPending = "Las rutas de formularios y used-by responden 501 hasta B3, B4, B5 y B7: todavía no hay datos de nadie";
     private const string PersonDataRoot = "/api/organization/forms/person-data";
     private static readonly DateTime FormsRecordsStartUtc = new(2026, 11, 2, 13, 0, 0, DateTimeKind.Utc);
 
@@ -63,20 +66,39 @@ public sealed partial class RouteIsolationMatrixTests
         cases[$"GET {DefinitionsRoot}/{{id:guid}}/copy-proposal"] = Foreign(w => As(Form(w) + "/copy-proposal"));
         cases[$"POST {DefinitionsRoot}/{{id:guid}}/copies"] = Foreign(w => As(Form(w) + "/copies", new { name = "Matriz copia", prefix = "MCO" }));
 
-        foreach (var pending in new[]
+        static string OwnForm(World w) => $"{DefinitionsRoot}/{w.A("forms.definition")}";
+        cases[$"GET {FormsRoot}/{{id:guid}}/used-by"] = Foreign(w => As(ForeignPath(w) + "/used-by"));
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}"] = Foreign(w => As(Form(w)));
+        cases[$"PUT {DefinitionsRoot}/{{id:guid}}/draft"] = Foreign(w => As(Form(w) + "/draft", new
         {
-            $"GET {FormsRoot}/{{id:guid}}/used-by",
-            $"GET {DefinitionsRoot}/{{id:guid}}",
-            $"PUT {DefinitionsRoot}/{{id:guid}}/draft",
-            $"POST {DefinitionsRoot}/{{id:guid}}/publication-checks",
-            $"POST {DefinitionsRoot}/{{id:guid}}/publications",
-            $"GET {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}",
-            $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/check",
-            $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/resolution",
-            $"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/discard",
-            $"GET {DefinitionsRoot}/{{id:guid}}/versions/{{versionid:guid}}/preview",
-        })
-            cases[pending] = Shared(FormsPending);
+            name = "Matriz",
+            prefix = "MAT",
+            audience = nameof(FormAudience.Both),
+            submitLabel = "Enviar",
+            questions = Array.Empty<object>(),
+            titles = Array.Empty<object>(),
+            version = 1,
+        }));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/publication-checks"] = Foreign(w => As(Form(w) + "/publication-checks"));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/publications"] = Foreign(w => As(Form(w) + "/publications",
+            new { contentHash = new string('0', 64) }));
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}"] = Foreign(
+            w => As($"{Form(w)}/publications/{w.B("forms.publication")}"),
+            w => As($"{OwnForm(w)}/publications/{w.B("forms.publication")}"));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/check"] = Foreign(
+            w => As($"{Form(w)}/publications/{w.B("forms.publication")}/check"),
+            w => As($"{OwnForm(w)}/publications/{w.B("forms.publication")}/check"));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/resolution"] = Foreign(
+            w => As($"{Form(w)}/publications/{w.B("forms.publication")}/resolution",
+                new { outcome = nameof(FormPublicationResolutionOutcome.Published) }),
+            w => As($"{OwnForm(w)}/publications/{w.B("forms.publication")}/resolution",
+                new { outcome = nameof(FormPublicationResolutionOutcome.Published) }));
+        cases[$"POST {DefinitionsRoot}/{{id:guid}}/publications/{{publicationid:guid}}/discard"] = Foreign(
+            w => As($"{Form(w)}/publications/{w.B("forms.publication")}/discard"),
+            w => As($"{OwnForm(w)}/publications/{w.B("forms.publication")}/discard"));
+        cases[$"GET {DefinitionsRoot}/{{id:guid}}/versions/{{versionid:guid}}/preview"] = Foreign(
+            w => As($"{Form(w)}/versions/{w.B("forms.version")}/preview"),
+            w => As($"{OwnForm(w)}/versions/{w.B("forms.version")}/preview"));
 
         // Los datos de las personas (E16): el dato ajeno y la persona ajena, con el cuerpo que mandaría el front.
         static string ForeignData(World w) => $"{PersonDataRoot}/{w.B("forms.person-data")}";
@@ -109,12 +131,21 @@ public sealed partial class RouteIsolationMatrixTests
             world.OrganizationMark, "AJE", records: 1, FormsRecordsStartUtc, text: world.OrganizationMark);
         (world.Own["forms.definition"], world.Own["forms.record"]) = (own.FormId, own.RecordIds[0]);
         (world.Foreign["forms.definition"], world.Foreign["forms.record"]) = (foreign.FormId, foreign.RecordIds[0]);
+        using (var scope = world.Factory.Services.CreateScope())
+        {
+            using var tenant = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(world.OrganizationB);
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            world.Foreign["forms.version"] = await db.Set<FormVersion>().AsNoTracking()
+                .Where(row => row.DefinitionId == foreign.FormId).Select(row => row.Id).SingleAsync(Ct);
+            world.Foreign["forms.publication"] = await db.Set<FormPublication>().AsNoTracking()
+                .Where(row => row.DefinitionId == foreign.FormId).Select(row => row.Id).SingleAsync(Ct);
+        }
         world.OpenDoors.AddRange([
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/columns"),
             (Caller.Business, $"{DefinitionsRoot}/{own.FormId}/records/{own.RecordIds[0]}"),
         ]);
-        world.SeededTables.AddRange(["tenant.FormDefinitions", "tenant.FormDefinitionStates", "tenant.FormVersions", "tenant.FormRecords",
-            "tenant.FormRecordValues"]);
+        world.SeededTables.AddRange(["tenant.FormDefinitions", "tenant.FormDefinitionStates", "tenant.FormVersions",
+            "tenant.FormPublications", "tenant.FormRecords", "tenant.FormRecordValues"]);
 
         // Un dato de catálogo en cada lado, y en B, los valores de su persona con la marca.
         world.Own["forms.person-data"] = await PersonDataAsync(world, world.OrganizationA, world.OwnerA.UserId, world.A("forms.catalog"),
