@@ -5,7 +5,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 /// <summary>
 /// Lo que sumó un tope de mensajes en una hora (ADR 0063): qué cuenta, la clave del contador (un HMAC de la dirección, la
 /// cuenta o la organización; <c>all</c> en el global) y cuántos. Global y sin RLS, como <c>identity.WhatsAppCodeQuotas</c>:
-/// no nombra a nadie en claro. Lo escribe <c>MessageQuotaRepository</c> y lo purga <c>IdentityRetentionWorker</c> cuando
+/// no nombra a nadie en claro. Lo escribe <c>MessageQuotaRepository</c> y lo purga <c>IdentityRetentionJob</c> cuando
 /// ya salió de la ventana.
 /// </summary>
 internal sealed class MessageQuotaBucket

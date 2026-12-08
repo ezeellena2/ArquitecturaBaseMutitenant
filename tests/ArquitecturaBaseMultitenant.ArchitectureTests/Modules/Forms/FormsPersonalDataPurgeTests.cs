@@ -28,13 +28,13 @@ public sealed class FormsPersonalDataPurgeTests
     private static readonly Dictionary<string, Retained> Retention = new(StringComparer.Ordinal)
     {
         ["tenant.FormWorkLeases"] = Kept("la barrera de archivos de una persona (C11): se suelta al terminar y, si el proceso se cae, vence sola a los dos minutos"),
-        ["tenant.FormDashboardSettings"] = Purged("AccountDeletionWorker", "los ajustes personales del tablero (E15, B9): la baja de la cuenta los borra en cada organización con FormsAccountDeletionParticipant"),
+        ["tenant.FormDashboardSettings"] = Purged("AccountDeletionJob", "los ajustes personales del tablero (E15, B9): la baja de la cuenta los borra en cada organización con FormsAccountDeletionParticipant"),
         ["tenant.FormVersions"] = Kept("la versión sellada del formulario (E14): conserva el id de quien la publicó, como la auditoría"),
         ["tenant.FormDefinitionStates"] = Kept("la fila de estado del formulario (E17): conserva el id de quien lo dio de baja, como la autoría de las versiones y las publicaciones; si la cuenta ya no tiene nombre, el detalle dice «Persona sin información»"),
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
         ["tenant.FormRecords"] = Kept("la respuesta del formulario se conserva (decisión 23); FormsAccountDeletionParticipant deja RespondentUserId en null en la baja de cuenta (B11, junto con la captura en B9)"),
         ["tenant.FormRecordValues"] = Kept("los valores de la respuesta del formulario se conservan con la respuesta (decisión 23), incluido ChoiceLabel cuando proviene de un catálogo de miembros (§6.9)"),
-        ["tenant.FormPersonDataValues"] = Purged("AccountDeletionWorker", "los valores de los datos de una persona (E16, B5): los borra el fin de la membresía con FormsMembershipEndParticipant, al sacarla de la organización, al revocar la invitación de quien no entró y en la baja de la cuenta"),
+        ["tenant.FormPersonDataValues"] = Purged("AccountDeletionJob", "los valores de los datos de una persona (E16, B5): los borra el fin de la membresía con FormsMembershipEndParticipant, al sacarla de la organización, al revocar la invitación de quien no entró y en la baja de la cuenta"),
         ["platform.FormPublicationWorks"] = Kept("el descubrimiento técnico de una publicación (E14): sin contenido de negocio, conserva el id del actor como la auditoría"),
     };
 

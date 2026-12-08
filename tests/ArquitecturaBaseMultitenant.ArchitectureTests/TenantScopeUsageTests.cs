@@ -160,14 +160,14 @@ public sealed partial class TenantScopeUsageTests
         Assert.DoesNotContain(control.Select(call => call.Owner), AccessInitializers.Contains);
     }
 
-    private const string InvitationExpiryWorker =
-        "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationExpiryWorker";
-    private const string InvitationRetentionWorker =
-        "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationRetentionWorker";
+    private const string InvitationExpiryJob =
+        "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationExpiryJob";
+    private const string InvitationRetentionJob =
+        "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationRetentionJob";
     private const string OutboxRetentionWorker =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.OutboxRetentionWorker";
 
-    // Workers declarados que recorren organizaciones con TenantJobRunner, y el ejecutor de la cola, que entra por él a la
+    // Trabajos declarados que recorren organizaciones con TenantJobRunner, y el ejecutor de la cola, que entra por él a la
     // organización de cada mensaje (ADR 0076 §4). Evita que cualquier clase de Infrastructure entre a una organización a
     // través del runner sin figurar en este inventario. Cada módulo aporta los suyos.
     private static readonly HashSet<string> TenantJobRunnerCallers = CreateTenantJobRunnerCallers();
@@ -175,8 +175,8 @@ public sealed partial class TenantScopeUsageTests
     {
         var declared = new HashSet<string>(StringComparer.Ordinal)
         {
-            InvitationExpiryWorker,
-            InvitationRetentionWorker,
+            InvitationExpiryJob,
+            InvitationRetentionJob,
             OutboxRetentionWorker,
             QueuedMessageRunner,
         };

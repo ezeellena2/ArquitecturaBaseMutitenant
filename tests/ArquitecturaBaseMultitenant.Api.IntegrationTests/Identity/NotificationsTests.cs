@@ -215,7 +215,7 @@ public sealed class NotificationsTests(ApiFactory factory)
             var user = await database.Users.SingleAsync(row => row.Id == leaving.UserId, ct);
             Assert.True(user.RequestDeletion("Prueba de baja", nowUtc.AddDays(-31), 30).IsSuccess);
         });
-        await ActivatorUtilities.CreateInstance<AccountDeletionWorker>(isolated.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(isolated.Services).RunAsync(Ct);
 
         Assert.Equal([(staying.UserId, "probe:old")], await ReadsAsync(isolated));
     }
@@ -253,7 +253,7 @@ public sealed class NotificationsTests(ApiFactory factory)
             cleaned = cleanup.Value;
         });
 
-        await ActivatorUtilities.CreateInstance<AccountDeletionWorker>(host.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(host.Services).RunAsync(Ct);
 
         Assert.Equal(1, cleaned);
         Assert.Empty(await ReadsAsync(isolated));

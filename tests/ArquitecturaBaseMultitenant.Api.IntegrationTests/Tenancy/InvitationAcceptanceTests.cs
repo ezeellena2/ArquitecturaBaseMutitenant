@@ -233,7 +233,7 @@ public sealed class InvitationAcceptanceTests(ApiFactory factory)
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
-        await ActivatorUtilities.CreateInstance<AccountDeletionWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services).RunAsync(Ct);
         await using var check = factory.Services.CreateAsyncScope();
         using var tenant = check.ServiceProvider.GetRequiredService<ITenantScope>().Enter(issued.TenantId);
         var row = await check.ServiceProvider.GetRequiredService<IInvitationReader>().FindByIdAsync(issued.Id, Ct);

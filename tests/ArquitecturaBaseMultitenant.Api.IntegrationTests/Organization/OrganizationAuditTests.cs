@@ -361,9 +361,9 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
         var before = await EntryIdsAsync(client);
 
         // El proceso de fondo corre más de una vez: el vencimiento queda registrado una sola.
-        var worker = ActivatorUtilities.CreateInstance<InvitationExpiryWorker>(factory.Services);
-        await worker.RunOnceAsync(Ct);
-        await worker.RunOnceAsync(Ct);
+        var worker = ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services);
+        await worker.RunAsync(Ct);
+        await worker.RunAsync(Ct);
 
         // Tablero Auditoria-Org: «Venció la invitación a …», en su empresa, por el Sistema y con la fecha en que venció.
         var entry = Assert.Single(await NewEntriesAsync(client, before));
@@ -430,7 +430,7 @@ public sealed class OrganizationAuditTests(ApiFactory factory)
             "Auditoría quién actúa", "Motivo interno");
         await OrganizationJourney.CreateCompanyAsync(ownerClient, "Delta S.A.", Ct);
         await OrganizationJourney.InviteExpiredAsync(factory, ownerClient, tenant.Id, "carla.bianchi@example.test", Ct);
-        await ActivatorUtilities.CreateInstance<InvitationExpiryWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<InvitationExpiryJob>(factory.Services).RunAsync(Ct);
 
         // Tablero Auditoria-Org: «Quién» ofrece las personas, «Sistema» y «Plataforma», en ese orden.
         var actorsJson = await JsonAsync(ownerClient, "/api/organization/audit/actors?period=all");

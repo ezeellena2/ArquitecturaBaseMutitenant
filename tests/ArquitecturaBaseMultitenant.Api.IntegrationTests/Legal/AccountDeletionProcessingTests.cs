@@ -61,7 +61,7 @@ public sealed class AccountDeletionProcessingTests
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        await ActivatorUtilities.CreateInstance<AccountDeletionWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services).RunAsync(Ct);
 
         await using var check = factory.Services.CreateAsyncScope();
         var checkedServices = check.ServiceProvider;
@@ -143,8 +143,8 @@ public sealed class AccountDeletionProcessingTests
         await using (var scope = host.Services.CreateAsyncScope())
             Assert.Null((await scope.ServiceProvider.GetRequiredService<IAccountDeletionProcessingService>().ClaimNextAsync(Ct)).Value);
         clock.Advance(TimeSpan.FromMinutes(16));
-        var worker = ActivatorUtilities.CreateInstance<AccountDeletionWorker>(host.Services);
-        await worker.RunOnceAsync(Ct);
+        var worker = ActivatorUtilities.CreateInstance<AccountDeletionJob>(host.Services);
+        await worker.RunAsync(Ct);
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -154,8 +154,8 @@ public sealed class AccountDeletionProcessingTests
             Assert.True(await db.LoginMethods.AnyAsync(row => row.UserId == account.UserId, Ct));
         }
         clock.Advance(TimeSpan.FromMinutes(16));
-        await worker.RunOnceAsync(Ct);
-        await worker.RunOnceAsync(Ct);
+        await worker.RunAsync(Ct);
+        await worker.RunAsync(Ct);
         await using var checkedScope = host.Services.CreateAsyncScope();
         var checkedDb = checkedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var deleted = await checkedDb.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == account.UserId, Ct);

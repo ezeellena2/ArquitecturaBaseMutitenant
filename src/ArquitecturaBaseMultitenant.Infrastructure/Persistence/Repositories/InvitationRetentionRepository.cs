@@ -20,7 +20,7 @@ internal sealed class InvitationRetentionRepository(ApplicationDbContext context
     /// sobre las cerradas, y toma la página con <c>FOR UPDATE SKIP LOCKED</c>: dos copias se la reparten. Borra la que se
     /// cerró antes del plazo y tiene otra más nueva de la misma persona al mismo destino: así queda la última de cada
     /// destino y la última de cada persona, que nombra a quien no tiene nombre en la auditoría. Una revocada que ya estaba
-    /// vencida espera a que su vencimiento quede en la auditoría (<c>InvitationExpiryWorker</c>).
+    /// vencida espera a que su vencimiento quede en la auditoría (<c>InvitationExpiryJob</c>).
     /// </summary>
     public async Task<RetentionBatch> DeleteClosedAsync(DateTime closedBeforeUtc, RetentionCursor? after, int limit,
         CancellationToken cancellationToken)

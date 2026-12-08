@@ -61,9 +61,9 @@ public sealed class AssistantDurableDeletionTests(ApiFactory factory)
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }
-        var worker = ActivatorUtilities.CreateInstance<AccountDeletionWorker>(factory.Services);
-        await worker.RunOnceAsync(Ct);
-        await worker.RunOnceAsync(Ct);
+        var worker = ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services);
+        await worker.RunAsync(Ct);
+        await worker.RunAsync(Ct);
         using var read = factory.Services.CreateScope();
         var provider = read.ServiceProvider;
         var database = provider.GetRequiredService<ApplicationDbContext>();

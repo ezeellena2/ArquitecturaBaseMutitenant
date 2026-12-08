@@ -37,7 +37,7 @@ public sealed class InvitationRetentionAdversarialTests(ApiFactory factory)
         await ChangeStatusAsync(tenantId, status);
 
         // El trabajo de fondo de todos los días, como corre en producción.
-        await ActivatorUtilities.CreateInstance<InvitationRetentionWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
 
         Assert.Equal([last], await RemainingAsync(tenantId, [old, last]));
     }

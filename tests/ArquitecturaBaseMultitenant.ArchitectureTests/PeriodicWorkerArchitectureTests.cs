@@ -12,12 +12,8 @@ public sealed partial class PeriodicWorkerArchitectureTests
 {
     private static readonly string[] CoreWorkers =
     [
-        "AccountDeletionWorker",
         "AccountRecoveryNoticeWorker",
         "IdempotencyCleanupWorker",
-        "IdentityRetentionWorker",
-        "InvitationExpiryWorker",
-        "InvitationRetentionWorker",
         "NotificationReadCleanupWorker",
         "OutboxDispatcher",
         "OutboxRetentionWorker",

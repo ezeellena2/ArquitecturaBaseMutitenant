@@ -91,6 +91,10 @@ public static class DependencyInjection
         services.AddEmail(configuration, environment);
         services.AddBackgroundJobs();
         services.AddScheduling(configuration, environment);
+        services.AddScheduledJob<AccountDeletionJob>();
+        services.AddScheduledJob<IdentityRetentionJob>();
+        services.AddScheduledJob<InvitationExpiryJob>();
+        services.AddScheduledJob<InvitationRetentionJob>();
         services.AddQueues(configuration, environment);
         services.AddStructuredData();
         // ADR 0074: las lecturas, los reportes y las fuentes de cualquier canal corren en un alcance propio y READ ONLY.
@@ -123,12 +127,8 @@ public static class DependencyInjection
             if (!environment.IsEnvironment("Testing"))
             {
                 services.AddHostedService<RateLimitCounterCleanupWorker>();
-                services.AddHostedService<AccountDeletionWorker>();
                 services.AddHostedService<AccountRecoveryNoticeWorker>();
-                services.AddHostedService<InvitationExpiryWorker>();
                 services.AddHostedService<NotificationReadCleanupWorker>();
-                services.AddHostedService<IdentityRetentionWorker>();
-                services.AddHostedService<InvitationRetentionWorker>();
             }
         }
 

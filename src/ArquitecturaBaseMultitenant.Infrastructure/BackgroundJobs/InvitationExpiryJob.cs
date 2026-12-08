@@ -1,6 +1,7 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
-using Microsoft.Extensions.DependencyInjection;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -10,13 +11,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 /// la fecha en que vencieron. Cada organización va en su propio scope, con <see cref="TenantJobRunner"/>, y cada tanda
 /// en su transacción. Una organización que falla no frena a las demás.
 /// </summary>
-internal sealed partial class InvitationExpiryWorker(TenantJobRunner runner, TimeProvider timeProvider,
-    ILogger<InvitationExpiryWorker> logger) : PeriodicWorker(Interval, timeProvider, logger)
+internal sealed partial class InvitationExpiryJob(
+    TenantJobRunner runner,
+    ILogger<InvitationExpiryJob> logger) : IScheduledJob
 {
-    /// <summary>La entrada lleva la fecha real del vencimiento: la frecuencia solo cambia cuándo aparece.</summary>
-    private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
+    public static string Id => "invitations.expiry";
 
-    internal Task RunOnceAsync(CancellationToken ct) => runner.RunActiveBusinessesAsync(async (services, token) =>
+    public static string Cron => "15 * * * *";
+
+    public Task RunAsync(CancellationToken ct) => runner.RunActiveBusinessesAsync(async (services, token) =>
     {
         try
         {
@@ -26,7 +29,7 @@ internal sealed partial class InvitationExpiryWorker(TenantJobRunner runner, Tim
                 var recorded = await expiries.RecordExpiredAsync(token);
                 if (recorded.IsFailure)
                 {
-                    LogFailed(Logger, recorded.Error.Code);
+                    LogFailed(logger, recorded.Error.Code);
                     break;
                 }
 
@@ -34,10 +37,8 @@ internal sealed partial class InvitationExpiryWorker(TenantJobRunner runner, Tim
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception exception) { ExceptionLog.Write(Logger, nameof(InvitationExpiryWorker), exception); }
+        catch (Exception exception) { ExceptionLog.Write(logger, nameof(InvitationExpiryJob), exception); }
     }, ct);
-
-    protected override Task RunIterationAsync(CancellationToken ct) => RunOnceAsync(ct);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Invitation expiry recording failed: {Failure}")]
     private static partial void LogFailed(ILogger logger, string failure);

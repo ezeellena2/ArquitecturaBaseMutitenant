@@ -19,8 +19,8 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed class PersonalDataPurgeTests
 {
-    private const string IdentityRetention = "IdentityRetentionWorker";
-    private const string AccountDeletion = "AccountDeletionWorker";
+    private const string IdentityRetention = "IdentityRetentionJob";
+    private const string AccountDeletion = "AccountDeletionJob";
 
     private static readonly string[] PersonalColumns =
     [
@@ -35,7 +35,7 @@ public sealed class PersonalDataPurgeTests
         ["identity.LoginAudits"] = Purged(IdentityRetention, "a los 12 meses, salvo el último ingreso de cada cuenta"),
         ["platform.OpenIddictTokens"] = Purged(IdentityRetention, "con la poda de OpenIddict, a los 14 días de vencidos o revocados, y con la baja"),
         ["platform.OpenIddictAuthorizations"] = Purged(IdentityRetention, "con la poda de OpenIddict, cuando no les queda ningún token, y con la baja"),
-        ["tenant.Invitations"] = Purged("InvitationRetentionWorker",
+        ["tenant.Invitations"] = Purged("InvitationRetentionJob",
             "a los 30 días de cerradas, salvo la última de cada destino de cada persona invitada; nunca una pendiente"),
         ["identity.LoginInvitations"] = Purged("trigger sync_login_invitation", "la proyección de las invitaciones pendientes: sale cuando la invitación deja de estarlo"),
         ["platform.PendingTenantOwners"] = Purged("trigger forget_pending_tenant_owner", "sale cuando la invitación del Dueño deja de estar pendiente"),

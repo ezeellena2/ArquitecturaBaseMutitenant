@@ -122,7 +122,7 @@ public sealed class IdentityRetentionTests(ApiFactory factory)
     }
 
     private async Task RunAsync() =>
-        await ActivatorUtilities.CreateInstance<IdentityRetentionWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<IdentityRetentionJob>(factory.Services).RunAsync(Ct);
 
     private DateTime Now() => factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
 

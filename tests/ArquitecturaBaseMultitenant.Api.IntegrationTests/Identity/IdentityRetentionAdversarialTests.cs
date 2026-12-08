@@ -46,7 +46,7 @@ public sealed class IdentityRetentionAdversarialTests(ApiFactory factory)
             }));
         var logger = new RecordingLogger();
 
-        await ActivatorUtilities.CreateInstance<IdentityRetentionWorker>(factory.Services, logger).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<IdentityRetentionJob>(factory.Services, logger).RunAsync(Ct);
 
         // La poda corrió y borró el token, y la purga de los códigos dejó su cantidad en el log.
         await using (var scope = factory.Services.CreateAsyncScope())
@@ -69,7 +69,7 @@ public sealed class IdentityRetentionAdversarialTests(ApiFactory factory)
         }, CommitPolicy.OnSuccess, Ct);
     }
 
-    private sealed class RecordingLogger : ILogger<IdentityRetentionWorker>
+    private sealed class RecordingLogger : ILogger<IdentityRetentionJob>
     {
         public List<string> Messages { get; } = [];
 

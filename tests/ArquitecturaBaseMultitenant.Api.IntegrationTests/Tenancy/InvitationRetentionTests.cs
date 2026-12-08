@@ -101,7 +101,7 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
         Assert.Equal([betaOld], await RemainingAsync(beta, [betaOld]));
 
         // El trabajo de fondo recorre las organizaciones, cada una en su alcance.
-        await ActivatorUtilities.CreateInstance<InvitationRetentionWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).RunAsync(Ct);
 
         Assert.Empty(await RemainingAsync(beta, [betaOld]));
     }
@@ -140,7 +140,7 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
     }
 
     private Task PurgeAsync(Guid tenantId) => factory.Services.GetRequiredService<TenantJobRunner>().RunAsync([tenantId],
-        ActivatorUtilities.CreateInstance<InvitationRetentionWorker>(factory.Services).PurgeOrganizationAsync, Ct);
+        ActivatorUtilities.CreateInstance<InvitationRetentionJob>(factory.Services).PurgeOrganizationAsync, Ct);
 
     private DateTime Now() => factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
 
@@ -212,7 +212,7 @@ public sealed class InvitationRetentionTests(ApiFactory factory)
         var services = scope.ServiceProvider;
         using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(tenantId);
         var expiresAtUtc = issuedAtUtc.AddDays(7);
-        // Vencida pendiente: su vencimiento ya quedó en la auditoría, como lo deja InvitationExpiryWorker.
+        // Vencida pendiente: su vencimiento ya quedó en la auditoría, como lo deja InvitationExpiryJob.
         DateTime? recordedAtUtc = revokedAtUtc is null ? expiresAtUtc.AddHours(1) : null;
         Assert.Equal(1, await services.GetRequiredService<ApplicationDbContext>().Invitations
             .Where(invitation => invitation.Id == invitationId)

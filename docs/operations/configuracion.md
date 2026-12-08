@@ -93,7 +93,7 @@ Las opciones de seguridad (E9) están en `appsettings.json` con los valores de s
 - `RateLimiting:<Perfil>:PermitLimit` y `WindowSeconds` son las cuotas de arranque de los doce perfiles ([cuotas](../rules/cuotas.md)). El seed las guarda solo al crear la configuración de Plataforma; después se editan desde Plataforma.
 - `Authentication:Lifetimes`: código de autorización 5 minutos, access token 15 minutos, refresh token y cookie 30 días.
 - `Idempotency`: vigencia de 24 horas y limpieza cada 60 minutos.
-- `AccountDeletion`: lote de 100 y un ciclo cada 60 minutos.
+- `AccountDeletion`: lote de 100 (el trabajo recurrente `identity.account-deletion` corre una vez por hora).
 
 La IP de las cuotas se guarda como HMAC con `Authentication:LoginCode:HashKey` y un dominio propio: compartí esa clave entre réplicas.
 

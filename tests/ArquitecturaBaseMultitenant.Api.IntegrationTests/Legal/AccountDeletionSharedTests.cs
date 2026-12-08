@@ -382,7 +382,7 @@ public sealed partial class AccountDeletionTests
             await AssertClosedAsync();
         }
 
-        internal Task RunWorkerAsync() => ActivatorUtilities.CreateInstance<AccountDeletionWorker>(engagement.Services).RunOnceAsync(Ct);
+        internal Task RunWorkerAsync() => ActivatorUtilities.CreateInstance<AccountDeletionJob>(engagement.Services).RunAsync(Ct);
 
         internal async Task RepeatParticipantAsync()
         {

@@ -71,8 +71,8 @@ public sealed class AssistantSnapshotSubjectDeletionTests(ApiFactory factory)
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);
         }
-        var worker = ActivatorUtilities.CreateInstance<AccountDeletionWorker>(factory.Services);
-        await worker.RunOnceAsync(ct); await worker.RunOnceAsync(ct);
+        var worker = ActivatorUtilities.CreateInstance<AccountDeletionJob>(factory.Services);
+        await worker.RunAsync(ct); await worker.RunAsync(ct);
         using var read = factory.Services.CreateScope();
         var services = read.ServiceProvider; var database = services.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(UserStatus.Deleted, (await database.Users.AsNoTracking().SingleAsync(row => row.Id == target.UserId, ct)).Status);
