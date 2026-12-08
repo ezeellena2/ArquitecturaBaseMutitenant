@@ -85,7 +85,7 @@ El bootstrap carga los cuatro presets publicados únicamente al crear la configu
 
 `QuickResult={text,links:[AssistantLink],data:proyección tipada de la herramienta}`; no estructuras arbitrarias de Domain ni ValueObjects sin mapeo. `TurnResult={turnId,message:Message,conversationVersion,usage:{inputTokens,outputTokens,cacheWriteTokens,cacheReadTokens,cost:Money,remainingMessages,monthlyUsedCost?:Money}}`; `monthlyUsedCost` es null siempre en Consumer, que no ve el gasto mensual compartido (KAN-305). Usar esquemas para cada QuickResult en OpenAPI, no object libre que obligue any en F.
 
-SSE usa UTF-8, eventos nombrados, datos JSON tipados y `id=<turnId>:<sequence>`; `Cache-Control:no-store`, flush por fragmento, sin buffering de proxy/Vite. No EventSource anónimo: POST con httpClient/stream transport y bearer en memoria. Heartbeat comentario cada 15 s; termina con done o error, y cierra.
+SSE usa UTF-8, eventos nombrados, datos JSON tipados y `id=<turnId>:<sequence>`; `Cache-Control:no-store`, flush por fragmento, sin buffering de proxy/Vite. No EventSource anónimo: POST con httpClient/stream transport y bearer en memoria. Heartbeat comentario cada 15 s; termina con done o error, y cierra. Antes de la E18 ([ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md), `KAN-455` y `KAN-456`), el stream y el monitor del turno activo pasan a despertarse por señal (memoria + Redis Pub/Sub con respaldo de `2 s` sin Redis) en lugar de sondear PostgreSQL a 100/200 ms, y la retención descubre primero solo los `TenantId` con vencimientos.
 
 | Evento | Datos | Conducta |
 |---|---|---|

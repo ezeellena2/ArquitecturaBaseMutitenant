@@ -43,6 +43,7 @@ Modo rápido ([etapa en paralelo](../guides/etapa-en-paralelo.md) y [ADR 0071](.
 - **E19:** el bloque en la versión sellada y en el Flow (`rows`, `rowsOf`).
 - **E20:** `FormVersions.AppOnly`, el tipo `location` y el pedido de ubicación antes del Flow (`WhatsAppFormSendService.cs` y `WhatsAppFlowSessions.LocationState`).
 - **E21:** `FormRuleService`, `FormRulesPolicy`, `FormRuleSets`, `components/rules/`, `lib/rules.ts`, `Forms.Rules.Invalid`, el origen «acción de formulario» de la cola, `WhatsAppConversationLink.State` (`Unlinked` o `Linked`) y el perfil `flow-static-7.3-r12`.
+- **Costuras transversales ([0077](../decisions/0077-patrones-transversales-pre-e18.md)) y `KAN-461`:** `ExternalHttpClientExtensions` (`KAN-458`, que usa `OpenAiSpeechClient` en B8); antes de abrir B5 (`WhatsAppAssistantCounters`), revisar si ya entró `KAN-461` (primitiva común de contadores por ventana y `IPrivacyKeyHasher`) para reutilizarla en lugar de sumar tablas de contadores propias en E23 y E25.
 - **E22:** el modo plantilla del editor y de `components/rules/`.
 
 ### K1 · Publicar antes de programar las pantallas (R: permisos, por `formsuggestions.manage` y su migración de roles)
