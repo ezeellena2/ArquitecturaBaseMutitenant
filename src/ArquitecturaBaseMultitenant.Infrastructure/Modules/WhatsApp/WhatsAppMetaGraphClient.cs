@@ -4,8 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
-using Polly;
-using Polly.Timeout;
+using ArquitecturaBaseMultitenant.Infrastructure.Http;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
@@ -57,11 +56,14 @@ internal static class WhatsAppMetaGraphClient
                 return WhatsAppErrors.NumberMetaRejected(error.CodeText ?? fallback);
             }
         }
-        catch (HttpRequestException) { return WhatsAppErrors.NumberMetaRejected("network"); }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return WhatsAppErrors.NumberMetaRejected("timeout"); }
-        // La espera de la resiliencia vencida es la misma falta de respuesta que la del cliente (KAN-16).
-        catch (TimeoutRejectedException) { return WhatsAppErrors.NumberMetaRejected("timeout"); }
-        // El límite de pedidos de la resiliencia, o un circuito si alguien lo vuelve a prender, cortó antes de llamar a Meta.
-        catch (ExecutionRejectedException) { return WhatsAppErrors.NumberMetaRejected("unavailable"); }
+        catch (Exception exception) when (ExternalHttpFailureClassifier.TryClassify(exception, ct, out var failure))
+        {
+            return WhatsAppErrors.NumberMetaRejected(failure switch
+            {
+                ExternalHttpFailureKind.Timeout => "timeout",
+                ExternalHttpFailureKind.ResilienceRejected => "unavailable",
+                _ => "network",
+            });
+        }
     }
 }

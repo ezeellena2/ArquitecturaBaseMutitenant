@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using OpenTelemetry;
@@ -37,9 +36,8 @@ public static class Extensions
 
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
-            // Sin reintentar un POST, PUT, PATCH ni DELETE (N18): repetido, duplica el efecto en el proveedor (dos
-            // mensajes, dos cobros). Lo que conviene reintentar lo reintenta la cola de cada módulo.
-            http.AddStandardResilienceHandler(resilience => resilience.Retry.DisableForUnsafeHttpMethods());
+            // ADR 0077 §4 (KAN-458): sin StandardResilienceHandler ni CircuitBreaker global sobre clientes externos; cada
+            // cliente saliente declara su perfil en ExternalHttpClientExtensions, sin loggers crudos ni reintentos en POST.
             http.AddServiceDiscovery();
         });
 

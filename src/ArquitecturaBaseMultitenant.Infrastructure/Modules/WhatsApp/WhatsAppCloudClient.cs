@@ -10,11 +10,10 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Polly;
-using Polly.Timeout;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
@@ -113,22 +112,12 @@ internal sealed class WhatsAppCloudClient(HttpClient client, IOptions<WhatsAppOp
             if (code is null && (int)response.StatusCode >= 500) return OutboxDeliveryReceipt.Uncertain(UncertainCode);
             return Classify(response.StatusCode, code, channel.PhoneNumberId);
         }
-        catch (HttpRequestException exception) when (exception.HttpRequestError is HttpRequestError.NameResolutionError
-            or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError)
+        catch (Exception exception) when (ExternalHttpFailureClassifier.TryClassify(exception, CancellationToken.None, out var failure))
         {
-            // El DNS, la conexión o el TLS no llegaron a Meta: no salió, y se reintenta.
-            return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true, channel.PhoneNumberId);
-        }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException
-            or TimeoutRejectedException)
-        {
-            // La respuesta cortada o la espera vencida (la de la cola, la del cliente o la de la resiliencia): Meta pudo haberlo recibido.
-            return OutboxDeliveryReceipt.Uncertain(UncertainCode);
-        }
-        catch (ExecutionRejectedException)
-        {
-            // El circuito abierto o el límite de la resiliencia cortaron antes de mandar: no salió.
-            return OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true, channel.PhoneNumberId);
+            // DNS/conexión/TLS o rechazo previo de resiliencia no llegaron a Meta; respuesta cortada o espera vencida quedan inciertas.
+            return failure is ExternalHttpFailureKind.ConnectFailure or ExternalHttpFailureKind.ResilienceRejected
+                ? OutboxDeliveryReceipt.Rejected(WhatsAppSendFailures.Unavailable, retryable: true, channel.PhoneNumberId)
+                : OutboxDeliveryReceipt.Uncertain(UncertainCode);
         }
     }
 

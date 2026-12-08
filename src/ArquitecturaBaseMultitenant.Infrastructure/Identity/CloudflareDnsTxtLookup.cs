@@ -3,6 +3,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Dns;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Infrastructure.Http;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Identity;
 
@@ -33,15 +34,11 @@ internal sealed class CloudflareDnsTxtLookup(HttpClient client) : IDnsTxtLookup
                 : payload.Answer.Where(answer => answer.Type == 16)
                     .Select(answer => answer.Data.Trim().Trim('"')).ToArray();
         }
-        catch (HttpRequestException)
-        {
-            return TenantDomainErrors.DnsUnavailable;
-        }
         catch (JsonException)
         {
             return TenantDomainErrors.DnsUnavailable;
         }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (ExternalHttpFailureClassifier.TryClassify(exception, cancellationToken, out _))
         {
             return TenantDomainErrors.DnsUnavailable;
         }

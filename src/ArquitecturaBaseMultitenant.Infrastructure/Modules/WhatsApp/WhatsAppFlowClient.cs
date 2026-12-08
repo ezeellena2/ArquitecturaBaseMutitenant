@@ -9,9 +9,8 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using Microsoft.Extensions.Options;
-using Polly;
-using Polly.Timeout;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
@@ -399,19 +398,7 @@ internal sealed class WhatsAppFlowClient(
             var sha256 = Convert.ToHexStringLower(SHA256.HashData(memory.GetBuffer().AsSpan(0, total)));
             return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Success, WhatsAppFlowRemoteStatus.Published, AssetSha256: sha256);
         }
-        catch (HttpRequestException)
-        {
-            return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain);
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain);
-        }
-        catch (TimeoutRejectedException)
-        {
-            return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain);
-        }
-        catch (ExecutionRejectedException)
+        catch (Exception exception) when (ExternalHttpFailureClassifier.TryClassify(exception, ct, out _))
         {
             return new WhatsAppFlowVerifyResult(WhatsAppFlowHttpOutcome.Uncertain);
         }
@@ -519,19 +506,7 @@ internal sealed class WhatsAppFlowClient(
                 return new GraphCallResult(WhatsAppFlowHttpOutcome.DefinitiveFailure, null, [], WhatsAppErrors.FlowProviderRejectedCode);
             }
         }
-        catch (HttpRequestException)
-        {
-            return new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
-        }
-        catch (TimeoutRejectedException)
-        {
-            return new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
-        }
-        catch (ExecutionRejectedException)
+        catch (Exception exception) when (ExternalHttpFailureClassifier.TryClassify(exception, ct, out _))
         {
             return new GraphCallResult(WhatsAppFlowHttpOutcome.Uncertain, null, [], null);
         }

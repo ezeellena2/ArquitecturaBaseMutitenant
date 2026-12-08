@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Features;
+using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
@@ -52,7 +53,9 @@ public static class DependencyInjection
         services.AddSingleton<ITimeZoneService, TimeZoneService>();
         services.AddSingleton<IPhoneNumberDisplayFormatter, LibPhoneNumberDisplayFormatter>();
         services.AddSingleton<IPhoneNumberParser, LibPhoneNumberParser>();
-        services.AddHttpClient<IDnsTxtLookup, CloudflareDnsTxtLookup>();
+        services.AddExternalHttpClient<IDnsTxtLookup, CloudflareDnsTxtLookup>(
+            ExternalHttpProfile.PublicLookup,
+            client => client.Timeout = TimeSpan.FromSeconds(15));
         services.AddOptions<LoginCodeHashOptions>()
             .BindConfiguration(LoginCodeHashOptions.SectionName)
             .ValidateDataAnnotations();

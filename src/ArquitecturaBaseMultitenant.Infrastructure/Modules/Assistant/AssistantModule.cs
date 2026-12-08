@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.R
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
@@ -62,21 +63,13 @@ public static class AssistantModule
         services.AddSingleton<AiKeyRingReadiness>();
         services.AddSingleton<IKeyRingReadiness>(provider => provider.GetRequiredService<AiKeyRingReadiness>());
         services.AddHealthChecks().AddCheck<AiKeyRingHealthCheck>(AiKeyRingHealthCheck.Name);
-        // E9: transporte nombrado de los clientes de Anthropic, sin los reintentos de ServiceDefaults ni loggers HTTP que vean la clave.
-        // La API de reemplazo sigue experimental en Extensions 10; limita la supresión a esta composición.
-#pragma warning disable EXTEXP0001
-        // 0064 §7 (B13): 10 s para conectarse; vencidos, no se mandó nada y la falla es no disponible. Una redirección no se
-        // sigue: repetiría el pedido pago y llevaría x-api-key a otro host; queda como rechazo. Como ArquitecturaBase.
-        services.AddHttpClient(AnthropicChatClientBuilder.TransportName)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-                ConnectTimeout = AssistantProviderConnectHandler.ConnectTimeout,
-            })
-            .AddHttpMessageHandler(() => new AssistantProviderConnectHandler())
-            .RemoveAllLoggers().RemoveAllResilienceHandlers();
-#pragma warning restore EXTEXP0001
+        // E9 + ADR 0077 §4: transporte nombrado de Anthropic sin reintentos globales, sin redirecciones ni loggers HTTP.
+        // 0064 §7 (B13): 10 s para conectarse; vencidos, no se mandó nada y la falla es no disponible.
+        services.AddExternalHttpClient(
+                AnthropicChatClientBuilder.TransportName,
+                ExternalHttpProfile.ProviderApi,
+                connectTimeout: AssistantProviderConnectHandler.ConnectTimeout)
+            .AddHttpMessageHandler(() => new AssistantProviderConnectHandler());
         services.AddScoped<AnthropicChatClientBuilder>();
         services.AddScoped<IChatClientFactory, AnthropicChatClientFactory>();
         services.AddScoped<IAssistantAttachmentRepository, AssistantAttachmentRepository>();
