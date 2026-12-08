@@ -6,8 +6,8 @@
 
 | Secciones | Archivo |
 | --- | --- |
-| «Cómo se arma cada pregunta», «El bloque en la carga», «Los textos», Contrato, Datos, Pasos y «Lo que ya se pagó allá» | [armado, contrato, datos y pasos](20-parte-contrato-datos-y-pasos.md) |
-| «Errores y sus textos» y «Desde el celular» | [errores y celular](20-parte-errores-y-celular.md) |
+| «Cómo se arma cada pregunta», «El bloque en la carga», Contrato, Datos y Pasos | [armado, contrato, datos y pasos](20-parte-contrato-datos-y-pasos.md) |
+| «Los textos», «Errores y sus textos», «Desde el celular», «Cómo se cierra» y «Lo que ya se pagó allá» | [errores y celular](20-parte-errores-y-celular.md) |
 
 ## Qué leer
 
@@ -19,9 +19,10 @@ Antes de empezar, en este orden:
 
    | Ficha | Por qué acá |
    | --- | --- |
+   | [archivos](../../rules/archivos.md) | `IFileIntake`, `StoredFileWriter` (`tenant.StoredFiles`), `IStoredFileService` y `StoredFileResults` ([ADR 0075](../../decisions/0075-archivos-en-el-nucleo.md) y `KAN-451`) |
    | [idempotencia](../../rules/idempotencia.md) | el `POST` con archivos, en modo durable |
    | [guardado](../../rules/guardado.md) y [multitenancy](../../rules/multitenancy.md) | subir fuera de la UoW; quien carga sale de la sesión |
-   | [permisos](../../rules/permisos.md) y [api-http](../../rules/api-http.md) | rutas aparte para cada permiso |
+   | [permisos](../../rules/permisos.md) y [api-http](../../rules/api-http.md) | rutas aparte para cada permiso y `geolocation=(self)` en `Permissions-Policy` |
    | [paginado-y-busqueda](../../rules/paginado-y-busqueda.md) | las opciones, de a 50, y lo propio |
    | [validacion](../../rules/validacion.md) y [result-y-errores](../../rules/result-y-errores.md) | cada error en su pregunta, también el de un ítem |
    | [textos-y-traducciones](../../rules/textos-y-traducciones.md) y [tests](../../rules/tests.md) | «App», «ítem» y qué lleva test |
@@ -93,26 +94,24 @@ Antes de empezar, en este orden:
 
 ## Pantallas
 
-**Redibujados y aprobados el 2026-11-26** (lienzo v188; decisión 287).
-
-Aprobados en el lienzo como dice la tabla, con el armado del front real de ArquitecturaBase (126 y 134) y el recorrido guiado `cargar-una-respuesta`. El ejemplo es «Pedido de materiales», versión 4, que suma «Zona», «Proveedor» con su lista dependiente, «Foto del remito» y el bloque «Productos», y por eso se completa «Solo en la app»; el de la ubicación es «Visita a cliente».
+Redibujados y aprobados en el lienzo v189 (vigente v192, decisión 287), con el armado del front real de ArquitecturaBase (126 y 134) y el recorrido guiado `cargar-una-respuesta`. El ejemplo es «Pedido de materiales», versión 4, que suma «Zona», «Proveedor» con su lista dependiente, «Foto del remito» y el bloque «Productos», y por eso se completa «Solo en la app»; el de la ubicación es «Visita a cliente».
 
 | Tablero | Qué muestra | Estado |
 | --- | --- | --- |
-| `FRM-Formularios-20` y su teléfono | «Cargar», «Estado», «Dónde se completa» y lo que ve quien solo carga | Redibujados en la v175 (229). **Se redibujan:** «Cargar» en el ⋮ (261), un dato por columna (263) y el encabezado que ordena (264) |
-| `FRM-Editor-20` y su teléfono | «Dónde se completa» al lado del prefijo, apagado en uno solo para clientes, y el aviso de una condición con «Pasar a «Solo en la app»» | Nuevos en la v175 (229 y 235); se redibujan: el aviso también debajo de una fecha anterior o posterior (229) y «Dónde se completa» en la pieza (262) |
-| `FRM-Editor-Ubicacion` y su teléfono | el tipo «Ubicación», último, solo con «Obligatoria», y apagado en el bloque | Nuevos en la v175 (230). **Se redibujan:** el tipo en la pieza (262) |
-| `FRM-Cargar-Respuesta` y su teléfono | la página, con zonas, grilla, títulos, lo condicional, el bloque, «Mantener», errores y salir | Redibujados en la v175: «Usar mi ubicación» con sus estados y los cálculos en gris, también en el bloque (230, 233 y 234). **Se redibujan:** la forma de la E15, editable (266), lo que se elige en la pieza (262) y 🗑 en cada ítem del teléfono (261) |
-| `FRM-Cargar-Panel` | el panel junto a la planilla | Redibujado en la v175 (230 y 234). **Se redibuja:** como `FRM-Cargar-Respuesta` (261, 262 y 266) |
-| `FRM-Cargar-Lista` y su teléfono | la lista, una sola opción, sin el dato, elegir varias y la que espera otra respuesta | Aprobados en la v168: «Elegí primero «Zona»» (166). **Se redibujan:** la lista en la pieza (262) |
-| `FRM-Cargar-Archivos` y su teléfono | agregar, los límites, la barra de avance, el corte y la cámara | Aprobado |
-| `FRM-Cargar-Enviada` y su teléfono | «Enviada», versión nueva, dado de baja, opción dada de baja y sin conexión | Aprobados en la v168: «Volver a Formularios» (166). **Se redibujan:** lo cargado con la forma de la E20, el bloque en su tabla (287) y el Sí o No en la pieza (262 y 266) |
-| `FRM-Respuestas-20` y `FRM-Respuesta-20`, con sus teléfonos | «App», su filtro y el origen en el detalle | Redibujados en la v175: el punto como enlace al mapa, y en el detalle, con la precisión y los momentos del pedido (230). **Se redibujan:** el detalle como el formulario (266), los momentos como renglones de la actividad (267) y «Canal» en la pieza (262) |
-| `FRM-Respuestas-Propias` y su teléfono | la misma planilla con lo suyo | Aprobados en la v168: «Filtros» y los chips (144). **Se redibujan:** como `FRM-Respuestas` de la E15 (262 y 264) |
-| `FRM-Editor-Listas` y su teléfono | «Según otra respuesta» | Se redibujan: «Dónde se completa» en «Solo en la app», «Publicar» y sin «Ver vista oficial» (229), y la pregunta de la que depende, en la pieza (262 y 269) |
-| `FRM-Publicar-20` y su teléfono | publicar «Solo en la app», al instante, y lo que WhatsApp no puede mostrar en «Problemas» | Redibujados en la v175: «Problemas» con «Pasar a «Solo en la app»», sin esa salida en uno solo para clientes, la fila «Dónde se completa», el aviso sin número y el freno de uno solo para clientes (98 y 229). **Se redibujan:** «Dónde se completa» en la pieza (262) |
-| `WA-Chats-Formulario-20` y `M-WA-Chats-Formulario-20` | en «Enviar formulario», los formularios de la app apagados, y el pedido de ubicación antes del Flow | Redibujados en la v175: «Se completa solo en la app.» (229) y el pedido, con sus estados, «Seguir sin ubicación» y la ubicación que llega (230). **Se redibujan:** el formulario, en la pieza (262) |
-| `WA-Chats-Respuesta` y `M-WA-Conversacion-Respuesta` | la tarjeta de la E14 | No cambian: la ubicación que llega y el Flow que sale después se dibujan en `WA-Chats-Formulario-20` (78) |
+| `FRM-Formularios-20` y su teléfono | «Cargar» en el ⋮ (261), «Estado», «Dónde se completa» y las tres columnas de quien solo carga, que ordenan (263 y 264) | Aprobado en v189 |
+| `FRM-Editor-20` y su teléfono | «Dónde se completa» en la pieza (262) al lado del prefijo, apagado en uno solo para clientes, el aviso de una condición con «Pasar a «Solo en la app»» (también en fecha, 229) y «Ubicación» apagada en el bloque | Aprobado en v189 |
+| `FRM-Editor-Ubicacion` y su teléfono | el tipo «Ubicación», último en la pieza (262), solo con «Obligatoria» | Aprobado en v189 |
+| `FRM-Cargar-Respuesta` y su teléfono | la página con la forma editable de la E15 (266), zonas, grilla, títulos, lo condicional, la pieza (262), el bloque con 🗑 (261), «Usar mi ubicación», los cálculos en gris (230, 233 y 234), «Mantener», errores y salir | Aprobado en v189 |
+| `FRM-Cargar-Panel` | el panel junto a la planilla, como `FRM-Cargar-Respuesta` | Aprobado en v189 |
+| `FRM-Cargar-Lista` y su teléfono | la lista en la pieza (262), una sola opción, sin el dato, elegir varias y «Elegí primero «Zona»» (166) | Aprobado en v189 |
+| `FRM-Cargar-Archivos` y su teléfono | agregar, los límites, la barra de avance, el corte y la cámara | Aprobado en v189 |
+| `FRM-Cargar-Enviada` y su teléfono | «Enviada» con la forma de la E20, el bloque en su tabla (287), el Sí o No en la pieza (262 y 266), versión nueva, dado de baja, opción dada de baja y sin conexión | Aprobado en v189 |
+| `FRM-Respuestas-20` y `FRM-Respuesta-20`, con sus teléfonos | «App», «Canal» en la pieza (262), el punto como enlace al mapa y en el detalle con la precisión (266) y los renglones en la actividad (267) | Aprobado en v189 |
+| `FRM-Respuestas-Propias` y su teléfono | la misma planilla con lo suyo, como `FRM-Respuestas` de la E15 (262 y 264) | Aprobado en v189 |
+| `FRM-Editor-Listas` y su teléfono | «Según otra respuesta» con la pregunta en la pieza (262 y 269), «Dónde se completa» en «Solo en la app» y sin «Ver vista oficial» (229) | Aprobado en v189 |
+| `FRM-Publicar-20` y su teléfono | publicar «Solo en la app» al instante, y lo que WhatsApp no puede mostrar en «Problemas» con «Pasar a «Solo en la app»» (98 y 229) | Aprobado en v189 |
+| `WA-Chats-Formulario-20` y `M-WA-Chats-Formulario-20` | en «Enviar formulario» (262), los formularios de la app apagados con «Se completa solo en la app.» (229) y el pedido de ubicación antes del Flow (230) | Aprobado en v189 |
+| `WA-Chats-Respuesta` y `M-WA-Conversacion-Respuesta` | la tarjeta de la E14 | Sin cambios (78) |
 
 **Sin el dato de la persona,** un cartel lo nombra en la página, porque bloquea, y Enviar queda apagado con su motivo.
 
@@ -128,14 +127,14 @@ Aprobados en el lienzo como dice la tabla, con el armado del front real de Arqui
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 | --- | --- | --- |
-| [E14] | La captura y la publicación. | Se pueden separar lo común y una publicación sin trabajo durable. |
+| [E14] | La captura y la publicación. | Se pueden separar lo común y una publicación instantánea sin encolar `ExecuteFormPublication` en Wolverine ([ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)). |
 | [E15] | Las lecturas y `RecordForm.tsx`. | Admiten un alcance «solo lo mío», sin copiar las consultas, y la forma de solo lectura, un modo para cargar (266). |
 | [E16] | La preparación de la oferta. | Sirve también paginada, sin el tope de 200. |
-| [E18] | `IFileContentInspector` y el diario. | Sirven igual para un archivo que llega por multipart. |
+| [E18] | `IFileIntake`, `StoredFileWriter`, `IStoredFileService`, `StoredFileResults` y `P/Uploads/`. | Sirven igual para los archivos multipart de la carga web ([ADR 0075](../../decisions/0075-archivos-en-el-nucleo.md) y `KAN-451`). |
 | [E19] | `FormConditionEvaluator`, `lib/conditions.ts`, la fórmula (`FormFormulaEvaluator`, `lib/formula.ts`) y el bloque en la captura. | El front y el servidor dan lo mismo, también el cálculo con el redondeo al par, y el bloque viaja en el mismo envío. |
 | Allá | La etapa 2 de renglones, probada con Meta el 9/11 (T12); `draft.appOnly`, `FormQuestionType.Location`, `WhatsAppFlowLocationService` y `calculation` en la carga, en `origin/main`. | Se contrasta con el código de allá al planificar, y lo que allá cambió se adopta si no choca con las reglas de acá (126). |
 | [Meta] | El pedido de ubicación (`location_request_message`) y la ubicación que llega, con el número de una organización. | Se prueban con la I1 de la E10 (123). |
-| Front | `useIdempotentMutation`, `useUnsavedChangesGuard` y el panel al costado. | Están, o llegan con la base de la 12. |
+| Front | `useIdempotentMutation` (`sameOperation`), `useUnsavedChangesGuard`, `SidePanel.tsx` [E15] y `useFileUpload.ts` / `FileThumbnail.tsx` / `PhotoViewer.tsx` [E18]. | Están en `src/shared/` y se reusan sin duplicar la subida. |
 | Celular | Que el reenvío por USB llegue a `localtest.me` (ver «Cómo se cierra»). | Anda sin cambiar la configuración. |
 
 ## Decisiones tomadas (no se vuelven a preguntar)
@@ -165,20 +164,6 @@ Aprobados en el lienzo como dice la tabla, con el armado del front real de Arqui
 - El estado, el PDF y el motivo de rechazo en lo propio, y corregir en el lugar y anular, también con ítems, que suma la E21.
 - La ubicación en el PDF, en los avisos y en las condiciones de una regla (E21), en el asistente (E23) y en los documentos (E25).
 
-## Cómo se cierra
-
-La revisión, con su lista de control; el **recorrido real**, en la prueba integral:
-1. cargar una respuesta con una condición, dos ítems, un cálculo y una foto, y ver que queda igual que una por WhatsApp, con el canal «App»;
-2. repetir el envío después de un corte: devuelve el primer número, sin saltos;
-3. publicar otra versión con la página abierta: pasa a la nueva sin perder lo cargado, ni los ítems;
-4. entrar con una cuenta que solo tiene `formrecords.create`: ve sus formularios, carga y ve solo lo suyo. Una dirección directa a una respuesta ajena da 404;
-5. en una organización sin número conectado, publicar, cargar desde la web y, al conectar un número, volver a publicar y mandarlo por WhatsApp;
-6. elegir en una lista dependiente, cambiar la respuesta de la que depende y ver que se limpia; con WhatsApp, ver que frena al publicar, pasar a «Solo en la app», publicar al instante y, en el chat, verlo apagado con «Se completa solo en la app.»;
-7. en un teléfono real, sacar una foto con la cámara, cargar dos ítems en sus recuadros y usar la ubicación;
-8. en «Visita a cliente», cargar la ubicación y ver el punto en la planilla, el detalle y el Excel, y en un pedido, ver el cálculo en gris cambiar al escribir y quedar igual al del servidor.
-
-**Desde el celular:** un Android por USB, como allá; los pasos están en la [parte](20-parte-errores-y-celular.md#desde-el-celular).
-
 ## Requisitos previos
 
 La E19 cerrada.
@@ -189,6 +174,6 @@ La E19 cerrada.
 - **Idioma:** el contenido no tiene idioma (35), así que `PresentationCulture` de allá no se toma.
 - **Datos de las personas:** los de esa persona en esa organización (42). La ubicación sigue la 23 y la sacan el participante de la baja y la retención de WhatsApp.
 - **Feature `forms`:** las rutas la llevan.
-- **Permisos:** `formrecords.create`, sin permisos nuevos. `formrecords.create` y `forms.publish` completan su texto.
-- **Almacenamiento:** los archivos van en `IFileStore`, como los de la E18.
+- **Permisos y cabeceras:** `formrecords.create`, sin permisos nuevos (`formrecords.create` y `forms.publish` completan su texto); `Permissions-Policy` habilita `geolocation=(self)` en `SecurityHeadersExtensions`.
+- **Almacenamiento:** los archivos entran por `IFileIntake` y se registran en `tenant.StoredFiles` (`StoredFileWriter`) con vínculo en `FormRecordFiles` y lectura por `IStoredFileService` y `StoredFileResults` ([ADR 0075](../../decisions/0075-archivos-en-el-nucleo.md), `KAN-451`).
 - **Cuotas:** las rutas cuentan en las cuotas generales.
