@@ -11,15 +11,15 @@ public sealed partial class TenantScopeUsageTests
 
     static partial void ContributeWhatsAppTenantJobRunnerCallers(HashSet<string> declared)
     {
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention.WhatsAppMessageRetentionWorker");
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention.WhatsAppMessageRetentionJob");
         // KAN-82: después del commit de una suspensión de Plataforma, una organización por vez y sin transacción abierta.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppAccountSuspensionObserver");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppBroadcastWorker");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppCloudClient");
         // E17: depreca los Flows retirados de cada organización, sin ExecutionActor.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowDeprecationWorker");
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowSessionCleanupWorker");
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppTemplateSyncWorker");
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppFlowSessionCleanupJob");
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppTemplateSyncJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppWaitingNoticeWorker");
     }
 }

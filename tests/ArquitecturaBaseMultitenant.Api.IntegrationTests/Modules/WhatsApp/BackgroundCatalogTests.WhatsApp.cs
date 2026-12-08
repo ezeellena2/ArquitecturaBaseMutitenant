@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -9,6 +11,10 @@ public sealed partial class BackgroundCatalogTests
         List<ExpectedScheduledJob> jobs,
         List<ExpectedQueuedMessage> messages)
     {
+        _ = messages;
+        jobs.Add(new(WhatsAppMessageRetentionJob.Id, WhatsAppMessageRetentionJob.Cron, typeof(WhatsAppMessageRetentionJob)));
+        jobs.Add(new(WhatsAppFlowSessionCleanupJob.Id, WhatsAppFlowSessionCleanupJob.Cron, typeof(WhatsAppFlowSessionCleanupJob)));
+        jobs.Add(new(WhatsAppTemplateSyncJob.Id, WhatsAppTemplateSyncJob.Cron, typeof(WhatsAppTemplateSyncJob)));
     }
 
     [Fact]

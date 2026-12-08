@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -89,8 +88,8 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
 
         // La purga de siempre sigue con el módulo apagado: vacía el chat vencido y no toca el otro ni borra filas.
         var runner = host.Services.GetRequiredService<TenantJobRunner>();
-        using var worker = new WhatsAppMessageRetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(), runner, host.Services.GetRequiredService<IExclusiveSlots>(),
-            host.Services.GetRequiredService<TimeProvider>(), NullLogger<WhatsAppMessageRetentionWorker>.Instance);
+        var worker = new WhatsAppMessageRetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(), runner,
+            NullLogger<WhatsAppMessageRetentionJob>.Instance);
         var cleared = 0;
         await runner.RunAsync([tenant], async (services, ct) => cleared += await worker.PurgeOrganizationAsync(services, ct), Ct);
         Assert.True(cleared > 0);

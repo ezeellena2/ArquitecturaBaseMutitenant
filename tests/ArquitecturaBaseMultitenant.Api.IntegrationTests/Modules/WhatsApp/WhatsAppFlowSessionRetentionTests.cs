@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -22,7 +21,7 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 /// <summary>
-/// E14 (B11, §3, §6.9 y §10): limpieza por lotes (<c>FOR UPDATE SKIP LOCKED</c>) y ciclo exclusivo de ofertas vencidas o procesadas en
+/// E14 (B11, §3, §6.9 y §10): limpieza por lotes (<c>FOR UPDATE SKIP LOCKED</c>) de ofertas vencidas o procesadas en
 /// <c>WhatsAppFlowSessions</c>, también con dos corridas a la vez; retención de 90 días que vacía <c>ProtectedFlowResponse</c> en un
 /// <c>nfm_reply</c> procesado sin texto conservando uno sin procesar; y baja de cuenta en la organización que olvida <c>SentByUserId</c>
 /// y <c>RecipientUserId</c>.
@@ -189,56 +188,49 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
             await prepTx.CommitAsync(Ct);
         }
 
-        using var first = CreateCleanupWorker(host.Services, clock);
-        using var second = CreateCleanupWorker(host.Services, clock);
-        try
+        var first = CreateCleanupJob(host.Services);
+        var second = CreateCleanupJob(host.Services);
+
+        // Dos corridas simultáneas mientras otra transacción retiene el lock de una fila vencida (SKIP LOCKED).
+        await using (var lockConnection = new NpgsqlConnection(factory.AdminConnectionString))
         {
-            // Dos corridas simultáneas mientras otra transacción retiene el lock de una fila vencida (SKIP LOCKED).
-            await using (var lockConnection = new NpgsqlConnection(factory.AdminConnectionString))
+            await lockConnection.OpenAsync(Ct);
+            await using var lockTransaction = await lockConnection.BeginTransactionAsync(Ct);
+            await SetTenantRlsAsync(lockConnection, lockTransaction, organizationId);
+            await using (var lockCmd = new NpgsqlCommand(
+                """SELECT "Id" FROM tenant."WhatsAppFlowSessions" WHERE "Id" = @id FOR UPDATE""",
+                lockConnection,
+                lockTransaction))
             {
-                await lockConnection.OpenAsync(Ct);
-                await using var lockTransaction = await lockConnection.BeginTransactionAsync(Ct);
-                await SetTenantRlsAsync(lockConnection, lockTransaction, organizationId);
-                await using (var lockCmd = new NpgsqlCommand(
-                    """SELECT "Id" FROM tenant."WhatsAppFlowSessions" WHERE "Id" = @id FOR UPDATE""",
-                    lockConnection,
-                    lockTransaction))
-                {
-                    lockCmd.Parameters.AddWithValue("id", lockedExpiredId);
-                    Assert.Equal(lockedExpiredId, await lockCmd.ExecuteScalarAsync(Ct));
-                }
-
-                var counts = await Task.WhenAll(first.RunOnceAsync(Ct), second.RunOnceAsync(Ct))
-                    .WaitAsync(TimeSpan.FromSeconds(30), Ct);
-                Assert.True(counts[0] + counts[1] >= 105);
-
-                var duringLock = await ReadOffersAsync(host.Services, organizationId,
-                    [.. expiredIds, processedSessionId, activeSessionId, inFlightSessionId]);
-                Assert.NotNull(duringLock[lockedExpiredId]);
-                Assert.All(expiredIds.Skip(1), id => Assert.Null(duringLock[id]));
-                Assert.Null(duringLock[processedSessionId]);
-                Assert.Equal("enc:active-offer", duringLock[activeSessionId]);
-                Assert.Equal("enc:inflight-offer", duringLock[inFlightSessionId]);
-
-                await lockTransaction.RollbackAsync(Ct);
+                lockCmd.Parameters.AddWithValue("id", lockedExpiredId);
+                Assert.Equal(lockedExpiredId, await lockCmd.ExecuteScalarAsync(Ct));
             }
 
-            // Liberado el lock, dos copias compiten por el ciclo horario: solo una lo corre y limpia la fila que faltaba.
-            var cycles = await Task.WhenAll(first.RunCycleAsync(Ct), second.RunCycleAsync(Ct));
-            Assert.Single(cycles, ran => ran);
+            var counts = await Task.WhenAll(first.RunOnceAsync(Ct), second.RunOnceAsync(Ct))
+                .WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.True(counts[0] + counts[1] >= 105);
 
-            var afterUnlock = await ReadOffersAsync(host.Services, organizationId,
+            var duringLock = await ReadOffersAsync(host.Services, organizationId,
                 [.. expiredIds, processedSessionId, activeSessionId, inFlightSessionId]);
-            Assert.All(expiredIds, id => Assert.Null(afterUnlock[id]));
-            Assert.Null(afterUnlock[processedSessionId]);
-            Assert.Equal("enc:active-offer", afterUnlock[activeSessionId]);
-            Assert.Equal("enc:inflight-offer", afterUnlock[inFlightSessionId]);
+            Assert.NotNull(duringLock[lockedExpiredId]);
+            Assert.All(expiredIds.Skip(1), id => Assert.Null(duringLock[id]));
+            Assert.Null(duringLock[processedSessionId]);
+            Assert.Equal("enc:active-offer", duringLock[activeSessionId]);
+            Assert.Equal("enc:inflight-offer", duringLock[inFlightSessionId]);
+
+            await lockTransaction.RollbackAsync(Ct);
         }
-        finally
-        {
-            await first.StopAsync(Ct);
-            await second.StopAsync(Ct);
-        }
+
+        // Liberado el lock, dos corridas simultáneas compiten por la fila que faltaba (SKIP LOCKED): exactamente una la limpia.
+        var unlockedCounts = await Task.WhenAll(first.RunOnceAsync(Ct), second.RunOnceAsync(Ct));
+        Assert.Equal(1, unlockedCounts.Sum());
+
+        var afterUnlock = await ReadOffersAsync(host.Services, organizationId,
+            [.. expiredIds, processedSessionId, activeSessionId, inFlightSessionId]);
+        Assert.All(expiredIds, id => Assert.Null(afterUnlock[id]));
+        Assert.Null(afterUnlock[processedSessionId]);
+        Assert.Equal("enc:active-offer", afterUnlock[activeSessionId]);
+        Assert.Equal("enc:inflight-offer", afterUnlock[inFlightSessionId]);
     }
 
     [Fact]
@@ -469,12 +461,10 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
         Assert.Null(sessions[colleagueToRecipientId].RecipientUserId);
     }
 
-    private static WhatsAppFlowSessionCleanupWorker CreateCleanupWorker(IServiceProvider services, TimeProvider clock) =>
+    private static WhatsAppFlowSessionCleanupJob CreateCleanupJob(IServiceProvider services) =>
         new(
             services.GetRequiredService<TenantJobRunner>(),
-            services.GetRequiredService<IExclusiveSlots>(),
-            clock,
-            NullLogger<WhatsAppFlowSessionCleanupWorker>.Instance);
+            NullLogger<WhatsAppFlowSessionCleanupJob>.Instance);
 
     private static async Task<Dictionary<Guid, string?>> ReadOffersAsync(
         IServiceProvider services,

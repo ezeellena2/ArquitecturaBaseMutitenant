@@ -4,7 +4,6 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -270,8 +269,8 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
         });
 
         var runner = host.Services.GetRequiredService<TenantJobRunner>();
-        using var worker = new WhatsAppMessageRetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(), runner, host.Services.GetRequiredService<IExclusiveSlots>(),
-            host.Services.GetRequiredService<TimeProvider>(), NullLogger<WhatsAppMessageRetentionWorker>.Instance);
+        var worker = new WhatsAppMessageRetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(), runner,
+            NullLogger<WhatsAppMessageRetentionJob>.Instance);
         var cleared = 0;
         await runner.RunAsync([a.TenantId, b.TenantId], async (services, ct) => cleared += await worker.PurgeOrganizationAsync(services, ct), Ct);
         Assert.True(cleared >= a.Marks.Length + 3);

@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -79,8 +78,8 @@ public sealed class WhatsAppChatRetentionCeilingTests
         var (platformKept, platformExpired) = await PlatformChatsAsync(host.Services, a.PhoneNumberId);
 
         var runner = host.Services.GetRequiredService<TenantJobRunner>();
-        using var worker = new WhatsAppMessageRetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(), runner, host.Services.GetRequiredService<IExclusiveSlots>(),
-            host.Services.GetRequiredService<TimeProvider>(), NullLogger<WhatsAppMessageRetentionWorker>.Instance);
+        var worker = new WhatsAppMessageRetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(), runner,
+            NullLogger<WhatsAppMessageRetentionJob>.Instance);
 
         // Con el máximo de entrada (3650), nadie vacía un mensaje antes del plazo que eligió.
         await runner.RunAsync([a.TenantId, b.TenantId], async (services, ct) => Assert.Equal(0, await worker.PurgeOrganizationAsync(services, ct)), Ct);

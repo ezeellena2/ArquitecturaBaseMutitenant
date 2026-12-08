@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,24 +11,47 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
-/// Cada hora, una sola vez por ciclo entre todas las copias (<see cref="IExclusiveSlots"/>), trae de Meta el estado de las
-/// plantillas de cada cuenta vigente en su propia transacción y, dentro del alcance de cada organización con números vigentes,
-/// crea en Meta las plantillas propias que falten en sus cuentas activas. La copia que tomó el ciclo tampoco lo repite: lo
-/// vuelve a correr otra solo si esta lo soltó porque falló o se apagó.
+/// Cada hora trae de Meta el estado de las plantillas de cada cuenta vigente en su propia transacción y, dentro del alcance de
+/// cada organización con números vigentes, crea en Meta las plantillas propias que falten en sus cuentas activas. Conserva
+/// <see cref="ExclusiveCycle"/> con la ranura <c>whatsapp-template-sync</c> tomada y liberada en cada corrida para no crear dos
+/// veces en Meta mientras convive con una copia de la versión anterior (KAN-418, ADR 0060 y 0076 §5).
 /// </summary>
-internal sealed class WhatsAppTemplateSyncWorker(IServiceScopeFactory scopes, TenantJobRunner tenants, IExclusiveSlots slots,
-    IOptions<WhatsAppOptions> options, IEnumerable<IKeyRingReadiness> keyRings, TimeProvider clock,
-    ILogger<WhatsAppTemplateSyncWorker> logger) : PeriodicWorker(TimeSpan.FromHours(1), clock, logger)
+internal sealed class WhatsAppTemplateSyncJob(
+    IServiceScopeFactory scopes,
+    TenantJobRunner tenants,
+    IExclusiveSlots slots,
+    IOptions<WhatsAppOptions> options,
+    IEnumerable<IKeyRingReadiness> keyRings,
+    TimeProvider clock,
+    ILogger<WhatsAppTemplateSyncJob> logger) : IScheduledJob
 {
-    private readonly ExclusiveCycle _cycle = new(slots, "whatsapp-template-sync", 0x5741_544D_5359_4E43UL, TimeSpan.FromHours(1), clock);
+    public static string Id => "whatsapp.template-sync";
 
-    /// <summary>Como la cola de entrada: lo que llega de Meta se procesa en segundo plano salvo que la instalación lo apague (las pruebas lo corren a mano).</summary>
-    protected override bool Enabled => options.Value.ProcessInboundInBackground;
+    public static string Cron => "55 * * * *";
 
-    public override async Task StopAsync(CancellationToken cancellationToken)
+    public async Task RunAsync(CancellationToken ct)
     {
-        await base.StopAsync(cancellationToken);
-        await _cycle.ReleaseAsync();
+        if (!options.Value.ProcessInboundInBackground) return;
+        _ = await RunCycleAsync(ct);
+    }
+
+    internal async Task<bool> RunCycleAsync(CancellationToken ct)
+    {
+        // 0064 §11: una copia con otro anillo no abre lo que guardaron las demás ni escribe lo que ellas no podrían abrir.
+        foreach (var keyRing in keyRings)
+        {
+            if (!await keyRing.MatchesAsync(ct)) return false;
+        }
+
+        var cycle = new ExclusiveCycle(slots, "whatsapp-template-sync", 0x5741_544D_5359_4E43UL, TimeSpan.FromHours(1), clock);
+        try
+        {
+            return await cycle.TryRunAsync(RunOnceAsync, ct);
+        }
+        finally
+        {
+            await cycle.ReleaseAsync();
+        }
     }
 
     internal async Task RunOnceAsync(CancellationToken ct)
@@ -40,6 +64,7 @@ internal sealed class WhatsAppTemplateSyncWorker(IServiceScopeFactory scopes, Te
             accounts = await channels.ListAllTemplateAccountsAsync(ct);
             organizations = await channels.ListOrganizationIdsAsync(ct);
         }
+
         var synced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var account in accounts)
         {
@@ -53,9 +78,10 @@ internal sealed class WhatsAppTemplateSyncWorker(IServiceScopeFactory scopes, Te
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                ExceptionLog.Write(Logger, nameof(WhatsAppTemplateSyncWorker), exception);
+                ExceptionLog.Write(logger, nameof(WhatsAppTemplateSyncJob), exception);
             }
         }
+
         if (synced.Count == 0 || organizations.Count == 0) return;
         await tenants.RunAsync(organizations, async (provider, token) =>
         {
@@ -71,18 +97,9 @@ internal sealed class WhatsAppTemplateSyncWorker(IServiceScopeFactory scopes, Te
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
                 {
-                    ExceptionLog.Write(Logger, nameof(WhatsAppTemplateSyncWorker), exception);
+                    ExceptionLog.Write(logger, nameof(WhatsAppTemplateSyncJob), exception);
                 }
             }
         }, ct);
     }
-
-    internal async Task<bool> RunCycleAsync(CancellationToken ct)
-    {
-        // 0064 §11: una copia con otro anillo no abre lo que guardaron las demás ni escribe lo que ellas no podrían abrir.
-        foreach (var keyRing in keyRings) if (!await keyRing.MatchesAsync(ct)) return false;
-        return await _cycle.TryRunAsync(RunOnceAsync, ct);
-    }
-
-    protected override Task RunIterationAsync(CancellationToken ct) => RunCycleAsync(ct);
 }

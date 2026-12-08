@@ -28,9 +28,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
-using RetentionWorker = ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention.WhatsAppMessageRetentionWorker;
 using ArquitecturaBaseMultitenant.Application.Services.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -251,10 +249,6 @@ public sealed class WhatsAppQuotaEnqueueTests(ApiFactory factory) : IClassFixtur
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_clock);
-            // This fixture drives retention explicitly. Advancing its clock must not start a
-            // second cleanup that locks the same IP rows while CleanIpsAsync uses SKIP LOCKED.
-            foreach (var descriptor in services.Where(value => value.ServiceType == typeof(IHostedService)
-                && value.ImplementationType == typeof(RetentionWorker)).ToArray()) services.Remove(descriptor);
             services.AddSingleton<IStartupFilter, RemoteIpFilter>();
         });
     });

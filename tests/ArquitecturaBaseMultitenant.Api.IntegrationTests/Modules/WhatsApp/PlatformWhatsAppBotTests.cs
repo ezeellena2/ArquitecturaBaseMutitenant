@@ -258,7 +258,7 @@ public sealed class PlatformWhatsAppBotTests(ApiFactory factory) : IClassFixture
         Assert.Equal(HttpStatusCode.Created, createdTemplate.StatusCode);
         var templateId = (await WhatsAppAttentionJourney.JsonAsync(createdTemplate, Ct)).GetProperty("id").GetGuid();
         templates.Accounts[wabaId] = [new("1", "seguimiento", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null)];
-        await host.Services.GetServices<IHostedService>().OfType<WhatsAppTemplateSyncWorker>().Single().RunOnceAsync(Ct);
+        await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
 
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         var recent = WhatsAppAttentionJourney.NewPhone();

@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -11,14 +10,14 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
-using RetentionWorker = ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention.WhatsAppMessageRetentionWorker;
+using RetentionJob = ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Retention.WhatsAppMessageRetentionJob;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
 public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<ApiFactory>
@@ -42,8 +41,8 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
             Assert.Equal(100, plan.Value.MessageIds.Count);
             Assert.Equal(100, (await service.PurgeExpiredMessagesAsync(plan.Value.MessageIds, Ct)).Value.Count);
         }
-        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
-            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
+        var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), NullLogger<RetentionJob>.Instance);
         Assert.True(await worker.RunOnceAsync(Ct) >= 107); Assert.Equal(0, await worker.RunOnceAsync(Ct));
         await using var read = host.Services.CreateAsyncScope(); var database = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var ids = messages.Select(value => value.Id).ToArray();
@@ -61,11 +60,13 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         var old = Message(91, true); var almost = Message(89, true);
         await WhatsAppPrivacyFixture.TransactionAsync(setup.Services, (services, _) =>
         { services.GetRequiredService<ApplicationDbContext>().AddRange(old, almost); return Task.CompletedTask; }, Ct);
-        await using var running = WhatsAppPrivacyFixture.Host(factory, clock).WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddHostedService<RetentionWorker>()));
+        await using var running = WhatsAppPrivacyFixture.Host(factory, clock);
         Assert.False(running.Services.GetRequiredService<IWhatsAppAvailability>().IsEnabled);
-        Assert.Single(running.Services.GetServices<IHostedService>(), service => service is RetentionWorker);
+        var dispatcher = running.Services.GetRequiredService<ScheduledJobDispatcher>();
+        await dispatcher.RunAsync(RetentionJob.Id, Ct);
         await WaitUntilDeletedAsync(running.Services, old.Id);
         clock.Advance(TimeSpan.FromDays(1));
+        await dispatcher.RunAsync(RetentionJob.Id, Ct);
         await WaitUntilDeletedAsync(running.Services, almost.Id);
     }
     [Fact]
@@ -75,9 +76,9 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         var expired = MediaWithProfile(91); var recent = MediaWithProfile(89);
         await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         { services.GetRequiredService<ApplicationDbContext>().AddRange(expired, recent); return Task.CompletedTask; }, Ct);
-        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
-            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<IExclusiveSlots>(),
-            host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
+        var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            NullLogger<RetentionJob>.Instance);
         Assert.True(await worker.RunOnceAsync(Ct) >= 1);
         await using var read = host.Services.CreateAsyncScope();
         var rows = await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<WhatsAppMessage>().AsNoTracking()
@@ -167,9 +168,9 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
-            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(), host.Services.GetRequiredService<IExclusiveSlots>(),
-            clock, NullLogger<RetentionWorker>.Instance);
+        var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
+            host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
+            NullLogger<RetentionJob>.Instance);
         Assert.True(await worker.RunOnceAsync(Ct) >= 3);
 
         await using var verify = host.Services.CreateAsyncScope();
@@ -233,10 +234,9 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
             return Task.CompletedTask;
         }, Ct);
 
-        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
+        var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
-            host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(),
-            NullLogger<RetentionWorker>.Instance);
+            NullLogger<RetentionJob>.Instance);
         await worker.RunOnceAsync(Ct);
 
         Guid[] failingIds = [.. failing.Select(row => row.Id)];
@@ -280,9 +280,9 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         }, Ct);
         var expected = queued.ToDictionary(row => row.Id, Snapshot);
 
-        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
+        var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
-            host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
+            NullLogger<RetentionJob>.Instance);
         await worker.RunOnceAsync(Ct);
 
         // Lo terminado (procesado o sin más intentos) se borra; lo que la cola todavía tiene que procesar sigue igual, sin el texto.
@@ -309,9 +309,9 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
         }, Ct);
         Guid[] heldIds = [.. held.Select(row => row.Id)];
         Guid[] freeIds = [.. free.Select(row => row.Id)];
-        using var worker = new RetentionWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
+        var worker = new RetentionJob(host.Services.GetRequiredService<IServiceScopeFactory>(),
             host.Services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
-            host.Services.GetRequiredService<IExclusiveSlots>(), host.Services.GetRequiredService<TimeProvider>(), NullLogger<RetentionWorker>.Instance);
+            NullLogger<RetentionJob>.Instance);
 
         await using (var lockConnection = new NpgsqlConnection(factory.ConnectionString))
         {
@@ -336,10 +336,8 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task A_batch_that_fails_releases_the_day_and_another_copy_retries_the_retention_in_the_same_cycle()
+    public async Task A_batch_that_fails_does_not_block_a_subsequent_retry_run_via_dispatcher()
     {
-        // Un día propio para el lugar del ciclo. El primer plan del día falla sin lanzar: la vuelta no terminó y no se queda con el día.
-        var clock = new FakeTimeProvider(new DateTimeOffset(2044, 3, 7, 9, 0, 0, TimeSpan.Zero));
         var gate = new ConsolidationGate { FailingPlans = 1 };
         await using var host = WhatsAppPrivacyFixture.Host(factory).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
@@ -349,25 +347,20 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
                 (IWhatsAppMessageRetentionService)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!),
                 provider.GetRequiredService<ITenantContext>(), gate));
         }));
-        using var first = Worker(host.Services, clock);
-        using var second = Worker(host.Services, clock);
-        try
+        var expired = Message(91, true);
+        await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
-            Assert.True(await first.RunCycleAsync(Ct));
-            Assert.Equal(0, gate.FailingPlans);
-            clock.Advance(TimeSpan.FromHours(2));
-            Assert.True(await second.RunCycleAsync(Ct));
-            Assert.False(await first.RunCycleAsync(Ct));
-        }
-        finally
-        {
-            await first.StopAsync(Ct);
-            await second.StopAsync(Ct);
-        }
+            services.GetRequiredService<ApplicationDbContext>().Add(expired);
+            return Task.CompletedTask;
+        }, Ct);
 
-        static RetentionWorker Worker(IServiceProvider services, TimeProvider clock) => new(services.GetRequiredService<IServiceScopeFactory>(),
-            services.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.TenantJobRunner>(),
-            services.GetRequiredService<IExclusiveSlots>(), clock, NullLogger<RetentionWorker>.Instance);
+        var dispatcher = host.Services.GetRequiredService<ScheduledJobDispatcher>();
+        await dispatcher.RunAsync(RetentionJob.Id, Ct);
+        Assert.Equal(0, gate.FailingPlans);
+        Assert.Equal(1, await CountAsync(host.Services, [expired.Id]));
+
+        await dispatcher.RunAsync(RetentionJob.Id, Ct);
+        Assert.Equal(0, await CountAsync(host.Services, [expired.Id]));
     }
 
     private static async Task<int> CountAsync(IServiceProvider services, Guid[] ids)

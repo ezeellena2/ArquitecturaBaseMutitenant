@@ -163,7 +163,7 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
             new("101", "aviso_recategorizado", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null),
             new("102", "promo_con_baja", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null),
         ];
-        await host.Services.GetServices<IHostedService>().OfType<WhatsAppTemplateSyncWorker>().Single().RunOnceAsync(Ct);
+        await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
 
         var recategorized = await JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/templates/{utilityId}", Ct));
         Assert.Equal(("Approved", "Marketing"), (recategorized.GetProperty("status").GetString(), recategorized.GetProperty("category").GetString()));
@@ -377,7 +377,7 @@ public sealed class PlatformWhatsAppTemplateManagementTests(ApiFactory factory) 
             new("3", "invitacion_organizacion", "es", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Marketing, null),
             new("4", "seguimiento", "es_AR", WhatsAppTemplateStatus.Approved, WhatsAppTemplateCategory.Utility, null),
         ];
-        await host.Services.GetServices<IHostedService>().OfType<WhatsAppTemplateSyncWorker>().Single().RunOnceAsync(Ct);
+        await host.Services.GetRequiredService<WhatsAppTemplateSyncJob>().RunOnceAsync(Ct);
 
         var system = await JsonAsync(await client.GetAsync("/api/platform/whatsapp/templates?group=System&pageSize=50", Ct));
         var items = system.GetProperty("templates").GetProperty("items").EnumerateArray().ToArray();

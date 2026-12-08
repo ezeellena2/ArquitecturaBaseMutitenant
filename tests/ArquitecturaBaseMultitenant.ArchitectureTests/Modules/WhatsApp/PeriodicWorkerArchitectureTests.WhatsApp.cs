@@ -7,11 +7,8 @@ public sealed partial class PeriodicWorkerArchitectureTests
     {
         declared.Add("WhatsAppBroadcastWorker");
         declared.Add("WhatsAppFlowDeprecationWorker");
-        declared.Add("WhatsAppFlowSessionCleanupWorker");
         declared.Add("WhatsAppInboundProcessor");
-        declared.Add("WhatsAppMessageRetentionWorker");
         declared.Add("WhatsAppPlatformChannelWorker");
-        declared.Add("WhatsAppTemplateSyncWorker");
         declared.Add("WhatsAppWaitingNoticeWorker");
     }
 }
