@@ -18,8 +18,17 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Persistence;
 /// tocar estado estático ni levantar su servidor en <c>Testing</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class BackgroundSchemaGrantsTests(ApiFactory factory)
+public sealed partial class BackgroundSchemaGrantsTests(ApiFactory factory)
 {
+    private static readonly string[] CoreMessagingQueueTables =
+    [
+        "messaging.wolverine_queue_work",
+        "messaging.wolverine_queue_work_scheduled",
+    ];
+
+    static partial void ContributeAssistantMessagingTables(List<string> tables);
+
+    static partial void ContributeFormsMessagingTables(List<string> tables);
     [Theory]
     [InlineData(HangfireSchemaInstaller.SchemaName)]
     [InlineData(QueuesRegistration.SchemaName)]
@@ -74,6 +83,18 @@ public sealed class BackgroundSchemaGrantsTests(ApiFactory factory)
         }
 
         Assert.NotEmpty(tables);
+        if (string.Equals(schema, QueuesRegistration.SchemaName, StringComparison.Ordinal))
+        {
+            var expectedQueueTables = new List<string>(CoreMessagingQueueTables);
+            ContributeAssistantMessagingTables(expectedQueueTables);
+            ContributeFormsMessagingTables(expectedQueueTables);
+            var tableNames = tables.Select(entry => entry.Name).ToHashSet(StringComparer.Ordinal);
+            foreach (var expectedTable in expectedQueueTables)
+            {
+                Assert.Contains(expectedTable, tableNames);
+            }
+        }
+
         foreach (var (table, owner) in tables)
         {
             Assert.Equal("mt_owner", owner);

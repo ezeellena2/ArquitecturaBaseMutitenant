@@ -18,6 +18,7 @@ public sealed class MessagingSchemaMigrationTests
 {
     private const string Previous = "20261207022915_FormLifecycleDeprecationIndex";
     private const string Current = "20261207185900_MessagingSchema";
+    private const string Dedicated = "20261208035600_DedicatedQueues";
 
     [Fact]
     public async Task Down_goes_back_without_envelopes_and_refuses_to_lose_one()
@@ -35,6 +36,8 @@ public sealed class MessagingSchemaMigrationTests
 
         await migrator.MigrateAsync(Current, ct);
         Assert.True(await ScalarAsync<bool>("SELECT to_regclass('messaging.wolverine_queue_work') IS NOT NULL"));
+        Assert.False(await ScalarAsync<bool>("SELECT to_regclass('messaging.wolverine_queue_assistant') IS NOT NULL"));
+        Assert.False(await ScalarAsync<bool>("SELECT to_regclass('messaging.wolverine_queue_forms') IS NOT NULL"));
         Assert.True(await ScalarAsync<bool>("""
             SELECT EXISTS (SELECT 1 FROM information_schema.columns
                 WHERE table_schema = 'messaging' AND table_name = 'wolverine_dead_letters' AND column_name = 'expires')
@@ -48,6 +51,47 @@ public sealed class MessagingSchemaMigrationTests
                 has_table_privilege('mt_app', 'messaging.wolverine_dead_letters', 'TRUNCATE')]
             """);
         Assert.Equal(expectedGrants, grants);
+
+        await migrator.MigrateAsync(Dedicated, ct);
+        foreach (var table in new[]
+        {
+            "messaging.wolverine_queue_assistant",
+            "messaging.wolverine_queue_assistant_scheduled",
+            "messaging.wolverine_queue_forms",
+            "messaging.wolverine_queue_forms_scheduled",
+        })
+        {
+            Assert.True(await ScalarAsync<bool>($"SELECT to_regclass('{table}') IS NOT NULL"), table);
+            var dedicatedGrants = await ScalarAsync<bool[]>($"""
+                SELECT ARRAY[has_table_privilege('mt_app', '{table}', 'SELECT'),
+                    has_table_privilege('mt_app', '{table}', 'INSERT'),
+                    has_table_privilege('mt_app', '{table}', 'UPDATE'),
+                    has_table_privilege('mt_app', '{table}', 'DELETE'),
+                    has_table_privilege('mt_app', '{table}', 'TRUNCATE')]
+                """);
+            Assert.Equal(expectedGrants, dedicatedGrants);
+        }
+
+        // Sin sobres en las colas dedicadas, Down vuelve limpio a MessagingSchema y Up recrea las cuatro tablas.
+        await migrator.MigrateAsync(Current, ct);
+        Assert.False(await ScalarAsync<bool>("SELECT to_regclass('messaging.wolverine_queue_assistant') IS NOT NULL"));
+        Assert.False(await ScalarAsync<bool>("SELECT to_regclass('messaging.wolverine_queue_forms') IS NOT NULL"));
+        Assert.True(await ScalarAsync<bool>("SELECT to_regclass('messaging.wolverine_queue_work') IS NOT NULL"));
+
+        await migrator.MigrateAsync(Dedicated, ct);
+        var scheduledId = Guid.CreateVersion7();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO messaging.wolverine_queue_forms_scheduled (id, body, message_type, execution_time)
+            VALUES ({scheduledId}, {new byte[] { 1 }}, 'forms.execute-publication', now() + interval '5 minutes')
+            """, ct);
+
+        var dedicatedRefused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(Current, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, dedicatedRefused.SqlState);
+        Assert.Equal(1, await ScalarAsync<int>("SELECT count(*)::int FROM messaging.wolverine_queue_forms_scheduled"));
+        Assert.Contains(Dedicated, await db.Database.GetAppliedMigrationsAsync(ct));
+
+        await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_forms_scheduled WHERE id = {scheduledId}", ct);
+        await migrator.MigrateAsync(Current, ct);
 
         var deadLetterId = Guid.CreateVersion7();
         await db.Database.ExecuteSqlAsync($"""
