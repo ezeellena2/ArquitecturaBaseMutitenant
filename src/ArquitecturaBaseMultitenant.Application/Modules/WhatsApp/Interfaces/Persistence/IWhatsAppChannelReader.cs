@@ -27,24 +27,17 @@ public interface IWhatsAppChannelReader
     /// <summary>Las organizaciones con algún número vigente: las que pueden tener chats esperando.</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsAsync(CancellationToken ct);
     /// <summary>
-    /// Las organizaciones con algún número, también desconectado: las que pueden tener Flows publicados en su WABA para deprecar (E17).
+    /// Las organizaciones y Plataforma con avisos de espera vencidos o por rearmar, en una sola consulta (B14, KAN-419). Sin valor por
+    /// defecto: un lector que no la responde no compila, en vez de volver a entrar a todas las organizaciones cada minuto.
     /// </summary>
-    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithNumbersAsync(CancellationToken ct);
-    /// <summary>Las organizaciones con un aviso «Chats esperando» vencido o por rearmar a esa hora (B14, KAN-419).</summary>
-    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueWaitingNoticesAsync(DateTime nowUtc, CancellationToken ct) =>
-        ListOrganizationIdsAsync(ct);
-    /// <summary>Si Plataforma tiene algún aviso «Consultas esperando» vencido o por rearmar a esa hora (B14, KAN-419).</summary>
-    Task<bool> HasDuePlatformWaitingNoticesAsync(DateTime nowUtc, CancellationToken ct) =>
-        Task.FromResult(true);
-    /// <summary>Las organizaciones y Plataforma con avisos de espera vencidos o por rearmar, en una sola consulta (B14, KAN-419).</summary>
-    async Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct) =>
-        new(await ListOrganizationIdsWithDueWaitingNoticesAsync(nowUtc, ct), await HasDuePlatformWaitingNoticesAsync(nowUtc, ct));
+    Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>Las organizaciones con difusiones por despachar o retirar de la cola a esa hora (B14, KAN-420).</summary>
-    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct) =>
-        ListOrganizationIdsAsync(ct);
-    /// <summary>Las organizaciones con Flows por marcar retirados o deprecar a esa hora (B14, KAN-421).</summary>
-    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueFlowDeprecationsAsync(DateTime nowUtc, CancellationToken ct) =>
-        ListOrganizationIdsWithNumbersAsync(ct);
+    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct);
+    /// <summary>
+    /// Las organizaciones con Flows por marcar retirados o deprecar a esa hora, también con sus números desconectados (B14, KAN-421,
+    /// E17).
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueFlowDeprecationsAsync(DateTime nowUtc, CancellationToken ct);
     /// <summary>El número que recibió una entrada (por canal o, en filas anteriores, por el identificador de Meta), en cualquier estado.</summary>
     Task<WhatsAppInboundChannel?> FindInboundAsync(Guid? channelId, string phoneNumberId, CancellationToken ct);
     /// <summary>Credenciales cifradas para enviar: por canal o, en pedidos viejos, por el identificador de Meta.</summary>

@@ -126,41 +126,6 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
         await Active().Where(value => value.OrganizationId != null).Select(value => value.OrganizationId!.Value).Distinct().OrderBy(value => value)
             .ToArrayAsync(ct);
 
-    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithNumbersAsync(CancellationToken ct) =>
-        await context.Set<WhatsAppChannel>().AsNoTracking().Where(value => value.OrganizationId != null)
-            .Select(value => value.OrganizationId!.Value).Distinct().OrderBy(value => value).ToArrayAsync(ct);
-
-    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueWaitingNoticesAsync(DateTime nowUtc, CancellationToken ct) =>
-        await context.Database.SqlQuery<Guid>(
-            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_due_waiting_notices({nowUtc}) AS id""").ToArrayAsync(ct);
-
-    public Task<bool> HasDuePlatformWaitingNoticesAsync(DateTime nowUtc, CancellationToken ct) =>
-        context.Database.SqlQuery<bool>($"""
-            SELECT (
-                EXISTS (
-                    SELECT 1
-                    FROM platform."PlatformWhatsAppTeams" t
-                    WHERE t."NotifyAfterMinutes" IS NOT NULL
-                      AND NOT EXISTS (
-                          SELECT 1 FROM platform."PlatformWhatsAppTeamNotices" n WHERE n."TeamId" = t."Id")
-                      AND EXISTS (
-                          SELECT 1
-                          FROM platform."PlatformWhatsAppChats" c
-                          WHERE c."TeamId" = t."Id"
-                            AND c."AssigneeUserId" IS NULL
-                            AND c."WaitingSinceUtc" IS NOT NULL
-                            AND c."WaitingSinceUtc" + pg_catalog.make_interval(mins => t."NotifyAfterMinutes") <= {nowUtc}))
-                OR EXISTS (
-                    SELECT 1
-                    FROM platform."PlatformWhatsAppTeamNotices" n
-                    WHERE NOT EXISTS (
-                        SELECT 1
-                        FROM platform."PlatformWhatsAppChats" c
-                        WHERE c."TeamId" = n."TeamId"
-                          AND c."AssigneeUserId" IS NULL
-                          AND c."WaitingSinceUtc" IS NOT NULL))) AS "Value"
-            """).SingleAsync(ct);
-
     public async Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct)
     {
         var rows = await context.Database.SqlQuery<WaitingNoticeTargetRow>($"""
