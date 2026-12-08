@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -72,6 +73,13 @@ public sealed class WhatsAppMinuteJobsDiscoveryTests
         for (var i = 0; i < organizations.Length; i++)
         {
             organizations[i] = await SeedOrganizationAsync(isolated, host, i, nowUtc);
+        }
+
+        // El anillo de claves se comprueba una vez por proceso, con el primer trabajo que lo pide: se comprueba antes, para que la
+        // sonda cuente solo la pre-consulta de cada trabajo.
+        foreach (var keyRing in host.Services.GetServices<IKeyRingReadiness>())
+        {
+            Assert.True(await keyRing.MatchesAsync(Ct));
         }
 
         // 1) 50 organizaciones con WhatsApp y datos futuros (nada vencido): 0 entradas a organizaciones y 1 consulta por trabajo.
