@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
@@ -19,6 +20,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
     private static readonly ExpectedScheduledJob[] CoreScheduledJobs =
     [
         new(AccountDeletionJob.Id, AccountDeletionJob.Cron, typeof(AccountDeletionJob)),
+        new(AccountRecoveryNoticeJob.Id, AccountRecoveryNoticeJob.Cron, typeof(AccountRecoveryNoticeJob)),
         new(IdempotencyCleanupJob.Id, IdempotencyCleanupJob.Cron, typeof(IdempotencyCleanupJob)),
         new(IdentityRetentionJob.Id, IdentityRetentionJob.Cron, typeof(IdentityRetentionJob)),
         new(InvitationExpiryJob.Id, InvitationExpiryJob.Cron, typeof(InvitationExpiryJob)),
@@ -30,6 +32,9 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
 
     private static readonly ExpectedQueuedMessage[] CoreQueuedMessages =
     [
+        ExpectedQueuedMessage.For<NotifyAccountRecovery>(
+            "identity.notify-account-recovery",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)]),
     ];
 
     static partial void ContributeAssistantCatalog(

@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -12,6 +14,8 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,10 +36,16 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
     public async Task A_deferred_account_notice_preserves_the_read_version_for_the_human_decision(
         bool approve, AccountRecoveryStatus expectedStatus)
     {
+        await using var manualQueueHost = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(factory.Services.GetRequiredService<IDataProtectionProvider>());
+                services.AddScoped<IMessageQueue, NoOpMessageQueue>();
+            }));
         using var person = Client();
         var account = await AccountJourney.RegisterAsync(factory, person, Ct);
         using var platform = await OperatorAsync([PlatformPermissions.Recoveries.Manage]);
-        using var anonymous = Client();
+        using var anonymous = manualQueueHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var newEmail = $"aviso-diferido-{Guid.NewGuid():N}@example.test";
         await RecoveryJourney.SubmitAsync(factory, anonymous, newEmail, account.Email.Value, Ct);
         var rowBeforeNotice = await RowAsync(platform, newEmail);
@@ -50,8 +60,9 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         Assert.Equal(readVersion, beforeNotice.Version);
         Assert.False(await db.AccountRecoveryNotices.AnyAsync(item => item.Id == id, Ct));
 
-        // No cambia otro operador: se ejecuta el mismo worker de avisos de la aplicación.
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct);
+        // No cambia otro operador: corre el consumidor del aviso después de que el operador leyó la versión.
+        Assert.True((await services.GetRequiredService<IQueuedMessageConsumer<NotifyAccountRecovery>>()
+            .ConsumeAsync(new NotifyAccountRecovery(null), Ct)).IsSuccess);
         var afterNotice = await db.AccountRecoveryRequests.AsNoTracking().SingleAsync(item => item.Id == id, Ct);
         Assert.True(await db.AccountRecoveryNotices.AnyAsync(item => item.Id == id, Ct));
         Assert.Equal(readVersion, afterNotice.Version);
@@ -135,8 +146,7 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         var decisionNotice = Assert.Single(await EmailsAsync(scope.ServiceProvider, newEmail, before));
         Assert.Equal(approved ? "Recuperaste tu cuenta" : "No pudimos recuperar tu cuenta", decisionNotice.Subject);
 
-        Assert.False(await db.AccountRecoveryNotices.AnyAsync(notice => notice.Id == id, Ct));
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
         var afterNotice = await RowAsync(firstOperator, newEmail);
         Assert.Equal(savedVersion, afterNotice.GetProperty("version").GetUInt32());
         Assert.True(await db.AccountRecoveryNotices.AnyAsync(notice => notice.Id == id, Ct));
@@ -156,10 +166,14 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         var accountOutbox = await OutboxIdsAsync();
         using var anonymous = Client();
         await RecoveryJourney.SubmitAsync(factory, anonymous, newEmail, account.Email.Value, Ct);
-        // El aviso a la cuenta sale fuera de la respuesta del pedido (ADR 0041).
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct);
+        // El aviso a la cuenta sale al momento por Wolverine sin esperar el sondeo de 30 s.
         await using (var scope = factory.Services.CreateAsyncScope())
         {
+            for (var attempt = 0; attempt < 200 && (await EmailsAsync(scope.ServiceProvider, account.Email.Value, accountOutbox)).Length == 0; attempt++)
+            {
+                await Task.Delay(25, Ct);
+            }
+
             // A la cuenta le avisan por sus métodos; a quien hizo el pedido, nada que la delate.
             var warning = Assert.Single(await EmailsAsync(scope.ServiceProvider, account.Email.Value, accountOutbox));
             Assert.Equal("Alguien pidió recuperar tu cuenta", warning.Subject);
@@ -266,7 +280,7 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         var version = row.GetProperty("version").GetUInt32();
 
         var beforeAccountNotice = await OutboxIdsAsync();
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
         Assert.Equal(version, (await RowAsync(platform, newEmail)).GetProperty("version").GetUInt32());
         await using (var noticeScope = factory.Services.CreateAsyncScope())
         {
@@ -409,5 +423,16 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
             .Select(message => message.EncryptedPayload).ToArrayAsync(Ct);
         return payloads.Select(payload => JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(payload))!)
             .Where(message => string.Equals(message.To, to, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
+    private sealed class NoOpMessageQueue : IMessageQueue
+    {
+        public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage =>
+            Task.CompletedTask;
+
+        public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage =>
+            Task.CompletedTask;
     }
 }

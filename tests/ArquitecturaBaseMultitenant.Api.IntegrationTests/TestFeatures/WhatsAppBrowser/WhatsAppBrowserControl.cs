@@ -165,13 +165,18 @@ public sealed partial class WhatsAppBrowserControl
             && value.CreatedAtUtc >= scenario.SinceUtc && value.Status == AccountRecoveryStatus.Pending && value.UserId != null, ct)
             ?? throw new InvalidOperationException("Fixture recovery is not owned by this scenario.");
         var beforeIds = await db.OutboxMessages.AsNoTracking().Select(row => row.Id).ToArrayAsync(ct);
-        // El servicio real posee su UoW y procesa su tanda global en esta base aislada.
+        // El aviso ya pudo haber salido al momento por Wolverine tras el commit del pedido; esta llamada procesa cualquier
+        // pendiente si el sobre aún no corrió y comprueba que repetirla no cambia la versión ni agrega avisos duplicados.
         var result = await services.GetRequiredService<IAccountRecoveryNoticeService>().NotifyAccountsAsync(ct);
         if (result.IsFailure) throw new InvalidOperationException("Fixture recovery notice failed.");
         var after = await db.AccountRecoveryRequests.AsNoTracking().SingleAsync(value => value.Id == recovery.Id, ct);
         var marked = await db.AccountRecoveryNotices.AsNoTracking().AnyAsync(value => value.Id == recovery.Id, ct);
-        var queuedNotices = await db.OutboxMessages.AsNoTracking().CountAsync(row => !beforeIds.Contains(row.Id)
-            && row.UserId == recovery.UserId && row.EncryptedPayload != "" && (row.Channel == "email" || row.Channel == "whatsapp"), ct);
+        var firstObservation = scenario.ReportedRecoveries.Add(recovery.Id);
+        var queuedNotices = firstObservation
+            ? await db.OutboxMessages.AsNoTracking().CountAsync(row => row.CreatedAtUtc >= recovery.CreatedAtUtc
+                && row.UserId == recovery.UserId && row.EncryptedPayload != "" && (row.Channel == "email" || row.Channel == "whatsapp"), ct)
+            : await db.OutboxMessages.AsNoTracking().CountAsync(row => !beforeIds.Contains(row.Id)
+                && row.UserId == recovery.UserId && row.EncryptedPayload != "" && (row.Channel == "email" || row.Channel == "whatsapp"), ct);
         if (after.Version != recovery.Version || after.Status != AccountRecoveryStatus.Pending)
             throw new InvalidOperationException("Fixture recovery changed during notice.");
         return new { marked, queuedNotices, beforeVersion = recovery.Version, afterVersion = after.Version };
@@ -179,6 +184,8 @@ public sealed partial class WhatsAppBrowserControl
 
     private sealed record ScenarioCursor(string Phone, DateTime SinceUtc, Guid? OwnerId, Guid[] ExistingMethods)
     {
+        public HashSet<Guid> ReportedRecoveries { get; } = [];
+
         public override string ToString() => nameof(ScenarioCursor);
     }
 

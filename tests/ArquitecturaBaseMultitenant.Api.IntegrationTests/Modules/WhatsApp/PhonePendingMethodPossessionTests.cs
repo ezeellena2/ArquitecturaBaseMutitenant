@@ -10,8 +10,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
@@ -260,7 +258,7 @@ internal static class WhatsAppIdentityTestTransport
 {
     internal static void BlockExternalSender(IServiceCollection services)
     {
-        services.RemoveAll<IHostedService>();
+        ApiFactory.RemoveNonWolverineHostedServices(services);
         foreach (var sender in services.Where(descriptor => descriptor.ServiceType == typeof(IChannelSender)
             && descriptor.ImplementationType?.FullName?.Contains(".Modules.WhatsApp.", StringComparison.Ordinal) == true).ToArray())
             services.Remove(sender);

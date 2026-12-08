@@ -171,7 +171,7 @@ public sealed class RecorridoUnifiedHostTests(OwnServerFixture server) : IClassF
             using (var probe = await client.PostAsync("/test/whatsapp-quota/fixture-number", new StringContent("{}"), Ct))
                 Assert.Equal(HttpStatusCode.NotFound, probe.StatusCode);
             Assert.DoesNotContain(app.Services.GetServices<IHostedService>(), service =>
-                service.GetType().Name is "AccountRecoveryNoticeWorker" or "OutboxDispatcher");
+                service.GetType().Name == "OutboxDispatcher");
             var ready = Path.Combine(directory, "mt-e2e-test.ready");
             var bridge = new WhatsAppFileBridge(app.Services, ready, isolated: true);
             var begin = new WhatsAppBrowserRequest("begin", "walkthrough-signup", "+5491134567850");
@@ -276,9 +276,18 @@ public sealed class RecorridoUnifiedHostTests(OwnServerFixture server) : IClassF
             var id = row.GetProperty("id").GetGuid();
             var version = row.GetProperty("version").GetUInt32();
             await RecorridoEmailPump.ProcessOnceAsync(app.Services, Ct);
+            // B7 (KAN-424): el aviso a la cuenta sale al momento por Wolverine sin esperar un sondeo de 30 s.
             await using (var scope = app.Services.CreateAsyncScope())
-                Assert.False(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().AccountRecoveryNotices.AnyAsync(value => value.Id == id, Ct));
-            // La orden conserva el cursor abierto antes del pedido HTTP.
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                for (var attempt = 0; attempt < 200 && !await db.AccountRecoveryNotices.AsNoTracking().AnyAsync(value => value.Id == id, Ct); attempt++)
+                {
+                    await Task.Delay(25, Ct);
+                }
+
+                Assert.True(await db.AccountRecoveryNotices.AsNoTracking().AnyAsync(value => value.Id == id, Ct));
+            }
+            // La orden privada del recorrido sigue confirmando el aviso emitido y su idempotencia sin cambiar la versión.
             var notice = begin with { Kind = "recoveryNotice", RecoveryId = id };
             var reply = await CommandAsync(bridge, ready, anonymous, notice);
             Assert.True(reply.GetProperty("marked").GetBoolean());

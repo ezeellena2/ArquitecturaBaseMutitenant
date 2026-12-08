@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
@@ -28,6 +30,9 @@ internal static class AuthRegistration
         services.AddScoped<PlatformFactorEventWriter>();
         services.AddScoped<IAccountRecoveryService, AccountRecoveryService>();
         services.AddScoped<IAccountRecoveryNoticeService, AccountRecoveryNoticeService>();
+        services.AddScoped<IQueuedMessageConsumer<NotifyAccountRecovery>>(provider =>
+            provider.GetRequiredService<IAccountRecoveryNoticeService>());
+        services.AddSingleton<IQueuedMessageContributor, AuthQueuedMessageContributor>();
         services.AddScoped<AccountRecoveryNotifier>();
         services.AddScoped<AccountRecoveryGuard>();
         services.AddScoped<LoginDestinationResolver>();

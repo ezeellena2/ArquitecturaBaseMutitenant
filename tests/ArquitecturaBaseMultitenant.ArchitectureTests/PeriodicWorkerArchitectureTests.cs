@@ -12,7 +12,6 @@ public sealed partial class PeriodicWorkerArchitectureTests
 {
     private static readonly string[] CoreWorkers =
     [
-        "AccountRecoveryNoticeWorker",
         "OutboxDispatcher",
     ];
 

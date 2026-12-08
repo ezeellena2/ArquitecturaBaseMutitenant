@@ -198,16 +198,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             }));
         if (!BackgroundJobs)
         {
-            builder.ConfigureTestServices(services =>
-            {
-                for (var index = services.Count - 1; index >= 0; index--)
-                {
-                    if (services[index].ServiceType == typeof(IHostedService) && !IsWolverineHostedService(services[index]))
-                    {
-                        services.RemoveAt(index);
-                    }
-                }
-            });
+            builder.ConfigureTestServices(RemoveNonWolverineHostedServices);
         }
         if (_external is null)
             builder.ConfigureTestServices(services =>
@@ -215,16 +206,84 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                     parts.ApplicationParts.Add(new TestControllerApplicationPart())));
     }
 
+    internal static void RemoveNonWolverineHostedServices(IServiceCollection services)
+    {
+        for (var index = services.Count - 1; index >= 0; index--)
+        {
+            if (services[index].ServiceType == typeof(IHostedService) && !IsWolverineHostedService(services[index]))
+            {
+                services.RemoveAt(index);
+            }
+        }
+    }
+
     private static bool IsWolverineHostedService(ServiceDescriptor descriptor)
     {
-        var type = descriptor.ImplementationType
-            ?? descriptor.ImplementationInstance?.GetType()
-            ?? descriptor.ImplementationFactory?.Method.ReturnType
-            ?? descriptor.ImplementationFactory?.Method.DeclaringType;
-        var ns = type?.Namespace;
-        return ns is not null
+        if (IsWolverineOrJasperFxType(descriptor.ImplementationType)
+            || IsWolverineOrJasperFxType(descriptor.ImplementationInstance?.GetType())
+            || IsWolverineOrJasperFxType(descriptor.ImplementationFactory?.Method.ReturnType)
+            || IsWolverineOrJasperFxType(descriptor.ImplementationFactory?.Method.DeclaringType))
+        {
+            return true;
+        }
+
+        if (descriptor.ImplementationFactory?.Target is { } target)
+        {
+            var targetType = target.GetType();
+            if (IsWolverineOrJasperFxType(targetType))
+            {
+                return true;
+            }
+
+            foreach (var field in targetType.GetFields(
+                         System.Reflection.BindingFlags.Instance
+                         | System.Reflection.BindingFlags.Public
+                         | System.Reflection.BindingFlags.NonPublic))
+            {
+                if (IsWolverineOrJasperFxType(field.FieldType))
+                {
+                    return true;
+                }
+
+                if (field.GetValue(target) is Delegate innerDelegate
+                    && (IsWolverineOrJasperFxType(innerDelegate.Method.ReturnType)
+                        || IsWolverineOrJasperFxType(innerDelegate.Method.DeclaringType)
+                        || IsWolverineOrJasperFxType(innerDelegate.Target?.GetType())))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsWolverineOrJasperFxType(Type? type)
+    {
+        if (type is null)
+        {
+            return false;
+        }
+
+        if (type.Namespace is { } ns
             && (ns.StartsWith("Wolverine", StringComparison.Ordinal)
-                || ns.StartsWith("JasperFx", StringComparison.Ordinal));
+                || ns.StartsWith("JasperFx", StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        if (type.IsGenericType)
+        {
+            foreach (var argument in type.GetGenericArguments())
+            {
+                if (IsWolverineOrJasperFxType(argument))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static RSAParameters CreateRsaKey()

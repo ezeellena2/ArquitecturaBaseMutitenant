@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -190,6 +191,14 @@ public sealed class WhatsAppBrowserPrivateCommandsTests(ApiFactory factory) : IC
         await control.ExecuteAsync(late, anonymous, Ct);
         var foreign = history with { Scenario = "foreign-recovery", Phone = "+5491134567868" };
         await control.ExecuteAsync(foreign, anonymous, Ct);
+        // Estabiliza cualquier sobre ya encolado por Submit y quita la marca para probar que las órdenes rechazadas no invocan el servicio.
+        for (var attempt = 0; attempt < 200 && !await db.AccountRecoveryNotices.AsNoTracking().AnyAsync(value => value.Id == id, Ct); attempt++)
+        {
+            await Task.Delay(25, Ct);
+        }
+        await scope.ServiceProvider.GetRequiredService<IAccountRecoveryNoticeService>().NotifyAccountsAsync(Ct);
+        await db.AccountRecoveryNotices.Where(value => value.Id == id).ExecuteDeleteAsync(Ct);
+
         var before = await db.OutboxMessages.CountAsync(Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(() => control.ExecuteAsync(late with { Kind = "recoveryNotice", RecoveryId = id }, anonymous, Ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => control.ExecuteAsync(foreign with { Kind = "recoveryNotice", RecoveryId = id }, anonymous, Ct));

@@ -16,8 +16,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Platform;
 
@@ -58,6 +56,7 @@ public sealed partial class PlatformRecoveryDestinationConflictTests
         Assert.Equal("Pending", original.GetProperty("status").GetString());
         var id = original.GetProperty("id").GetGuid();
         var version = original.GetProperty("version").GetUInt32();
+        await WaitForNoticeAsync(app.Services, id);
         var ownerId = own ? account.UserId : otherAccount.UserId;
         // Transacción propia y prueba legítima del método; no se altera el pedido ni su xmin.
         await OccupyAsync(app.Services, ownerId, occupiedType, destination);
@@ -91,7 +90,7 @@ public sealed partial class PlatformRecoveryDestinationConflictTests
     }
 
     private static WebApplicationFactory<Program> CoreHost(ApiFactory factory) => factory.WithWebHostBuilder(builder => builder
-        .UseEnvironment("Testing").ConfigureTestServices(services => services.RemoveAll<IHostedService>()));
+        .UseEnvironment("Testing").ConfigureTestServices(ApiFactory.RemoveNonWolverineHostedServices));
 
     private static async Task SubmitEmailAsync(WebApplicationFactory<Program> app, HttpClient client, string destination,
         string previousEmail)
@@ -142,6 +141,17 @@ public sealed partial class PlatformRecoveryDestinationConflictTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = await response.Content.ReadFromJsonAsync<JsonDocument>(Ct);
         return Assert.Single(json!.RootElement.GetProperty("items").EnumerateArray()).Clone();
+    }
+
+    private static async Task WaitForNoticeAsync(IServiceProvider services, Guid id)
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            await using var scope = services.CreateAsyncScope();
+            if (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().AccountRecoveryNotices
+                .AsNoTracking().AnyAsync(item => item.Id == id, Ct)) return;
+            await Task.Delay(25, Ct);
+        }
     }
 
     private static async Task<Snapshot> SnapshotAsync(IServiceProvider services, Guid id, Guid userId, Guid otherId)

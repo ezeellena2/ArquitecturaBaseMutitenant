@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -24,6 +25,7 @@ internal sealed class AccountRecoveryService(
     AccountRecoveryNotifier messenger,
     IAccountRecoveryRepository recoveries,
     LoginDestinationResolver destinations,
+    IMessageQueue messageQueue,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
@@ -122,8 +124,9 @@ internal sealed class AccountRecoveryService(
                     ? AccountRecoveryRequest.Submit(code.Id, type, value, Domain.ValueObjects.Email.Create(destination.Value).Value, userId, nowUtc)
                     : AccountRecoveryRequest.Submit(code.Id, type, value,
                         Domain.ValueObjects.PhoneNumber.Create(destination.Value).Value, userId, nowUtc));
-                // El aviso a la cuenta encontrada sale después, con AccountRecoveryNoticeService.
+                // El aviso a la cuenta encontrada sale al momento por Wolverine (NotifyAccountRecovery), en esta misma UoW.
                 await messenger.NotifyReceivedAsync(destination, ct);
+                await messageQueue.SendAsync(new NotifyAccountRecovery(null), ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
         });

@@ -12,7 +12,6 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -122,7 +121,10 @@ public sealed class WhatsAppRecoveryTests(ApiFactory factory) : IClassFixture<Ap
         using var reused = await PostAsync(anonymous, "/api/account-recovery", body);
         Assert.Equal(AccountRecoveryErrors.VerificationRequiredCode, await ErrorAsync(reused));
         Assert.Equal(new[] { "recuperacion_recibida" }, await TemplatesAsync(app.Services, phone, before));
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(app.Services).RunOnceAsync(Ct);
+        for (var attempt = 0; attempt < 200 && (await TemplatesAsync(app.Services, previous, before)).Length == 0; attempt++)
+        {
+            await Task.Delay(25, Ct);
+        }
         Assert.Equal(new[] { "recuperacion_aviso_cuenta" }, await TemplatesAsync(app.Services, previous, before));
 
         using var platform = await OperatorAsync(app);

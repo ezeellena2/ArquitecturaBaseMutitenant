@@ -92,6 +92,7 @@ public static class DependencyInjection
         services.AddBackgroundJobs();
         services.AddScheduling(configuration, environment);
         services.AddScheduledJob<AccountDeletionJob>();
+        services.AddScheduledJob<AccountRecoveryNoticeJob>();
         services.AddScheduledJob<IdentityRetentionJob>();
         services.AddScheduledJob<InvitationExpiryJob>();
         services.AddScheduledJob<InvitationRetentionJob>();
@@ -126,10 +127,6 @@ public static class DependencyInjection
                 TimeSpan.FromHours(
                     provider.GetRequiredService<IOptions<Application.Configuration.Security.IdempotencyOptions>>().Value.ValidityHours)));
             services.AddScheduledJob<IdempotencyCleanupJob>();
-            if (!environment.IsEnvironment("Testing"))
-            {
-                services.AddHostedService<AccountRecoveryNoticeWorker>();
-            }
         }
 
         return services;

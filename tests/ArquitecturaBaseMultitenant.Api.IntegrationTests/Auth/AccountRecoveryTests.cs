@@ -3,9 +3,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -13,6 +15,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -251,48 +254,90 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Submitting_revalidates_the_previous_account_and_only_the_existing_account_hears_afterwards()
+    public async Task Submitting_revalidates_the_previous_account_and_only_the_existing_account_hears_immediately()
     {
         using var person = Client();
         var account = await AccountJourney.RegisterAsync(factory, person, Ct);
         using var anonymous = Client();
         var forAccount = $"recover-{Guid.NewGuid():N}@example.test";
         var forNobody = $"recover-{Guid.NewGuid():N}@example.test";
-
-        var withAccount = await SubmitCountingWritesAsync(anonymous, forAccount, account.Email.Value);
-        var withoutAccount = await SubmitCountingWritesAsync(anonymous, forNobody, $"nadie-{Guid.NewGuid():N}@example.test", accountExists: false);
-
-        // El Submit no permite saltear Preview; el aviso legítimo a la cuenta se encola después.
-        Assert.Equal((Requests: 1, Messages: 1), withAccount);
-        Assert.Equal((Requests: 0, Messages: 0), withoutAccount);
+        var (forAccountNonce, forNobodyNonce) = (await VerifyNewEmailAsync(anonymous, forAccount), await VerifyNewEmailAsync(anonymous, forNobody));
         var before = await OutboxIdsAsync();
-        await Task.WhenAll(
-            ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct),
-            ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct));
+
+        var withAccount = await SubmitVerifiedRequestAsync(anonymous, forAccount, forAccountNonce, account.Email.Value);
+        var withoutAccount = await SubmitVerifiedRequestAsync(anonymous, forNobody, forNobodyNonce, $"nadie-{Guid.NewGuid():N}@example.test", accountExists: false);
+
+        // El Submit no permite saltear Preview; el aviso legítimo a la cuenta sale al momento por Wolverine sin esperar 30 s.
+        Assert.Equal(1, withAccount);
+        Assert.Equal(0, withoutAccount);
 
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        for (var attempt = 0; attempt < 200 && (await EmailsToAsync(services, account.Email.Value, before)).Length == 0; attempt++)
+        {
+            await Task.Delay(25, Ct);
+        }
+
         var warning = Assert.Single(await EmailsToAsync(services, account.Email.Value, before));
         Assert.Equal("Alguien pidió recuperar tu cuenta", warning.Subject);
         Assert.DoesNotContain(forAccount, warning.TextBody, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(await EmailsToAsync(services, forAccount, before));
+        var received = Assert.Single(await EmailsToAsync(services, forAccount, before));
+        Assert.Equal("Recibimos tu pedido para recuperar tu cuenta", received.Subject);
         Assert.Empty(await EmailsToAsync(services, forNobody, before));
-        var db = services.GetRequiredService<ApplicationDbContext>();
         Assert.False(await db.AccountRecoveryRequests.AnyAsync(
             request => (request.NewMethodValue == forAccount || request.NewMethodValue == forNobody)
                 && !db.AccountRecoveryNotices.Any(notice => notice.Id == request.Id), Ct));
-        // Una segunda pasada no repite el aviso.
+
+        // El rescate por minuto posterior no repite el aviso.
         var afterFirstPass = await OutboxIdsAsync();
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
         Assert.Empty(await EmailsToAsync(services, account.Email.Value, afterFirstPass));
+    }
+
+    [Fact]
+    public async Task Two_concurrent_consumers_leave_a_single_account_notice()
+    {
+        await using var manualQueueHost = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(factory.Services.GetRequiredService<IDataProtectionProvider>());
+                services.AddScoped<IMessageQueue, NoOpMessageQueue>();
+            }));
+        using var person = manualQueueHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, person, Ct);
+        using var anonymous = manualQueueHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var newEmail = $"concurrent-notice-{Guid.NewGuid():N}@example.test";
+        await RecoveryJourney.SubmitAsync(factory, anonymous, newEmail, account.Email.Value, Ct);
+
+        var before = await OutboxIdsAsync();
+        await using var firstScope = manualQueueHost.Services.CreateAsyncScope();
+        await using var secondScope = manualQueueHost.Services.CreateAsyncScope();
+        var firstConsumer = firstScope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<NotifyAccountRecovery>>();
+        var secondConsumer = secondScope.ServiceProvider.GetRequiredService<IQueuedMessageConsumer<NotifyAccountRecovery>>();
+
+        var results = await Task.WhenAll(
+            firstConsumer.ConsumeAsync(new NotifyAccountRecovery(null), Ct),
+            secondConsumer.ConsumeAsync(new NotifyAccountRecovery(null), Ct));
+
+        Assert.All(results, result => Assert.True(result.IsSuccess));
+        await using var verifyScope = factory.Services.CreateAsyncScope();
+        var warning = Assert.Single(await EmailsToAsync(verifyScope.ServiceProvider, account.Email.Value, before));
+        Assert.Equal("Alguien pidió recuperar tu cuenta", warning.Subject);
     }
 
     [Fact]
     public async Task A_failed_notice_commit_rolls_back_both_the_mark_and_outbox_and_allows_one_retry()
     {
-        using var person = Client();
+        await using var manualQueueHost = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(factory.Services.GetRequiredService<IDataProtectionProvider>());
+                services.AddScoped<IMessageQueue, NoOpMessageQueue>();
+            }));
+        using var person = manualQueueHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(factory, person, Ct);
-        using var anonymous = Client();
+        using var anonymous = manualQueueHost.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var newEmail = $"aviso-rollback-{Guid.NewGuid():N}@example.test";
         await RecoveryJourney.SubmitAsync(factory, anonymous, newEmail, account.Email.Value, Ct);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -311,7 +356,11 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
             },
         };
         await using var failingFactory = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services => FailingCommitUnitOfWork.Replace(services, probe)));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(factory.Services.GetRequiredService<IDataProtectionProvider>());
+                FailingCommitUnitOfWork.Replace(services, probe);
+            }));
         await using (var failingScope = failingFactory.Services.CreateAsyncScope())
         {
             await Assert.ThrowsAsync<ExpectedCommitFailure>(() => failingScope.ServiceProvider
@@ -323,17 +372,15 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
         Assert.Equal(request.Version, await db.AccountRecoveryRequests.Where(item => item.Id == request.Id)
             .Select(item => item.Version).SingleAsync(Ct));
 
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
         Assert.True(await db.AccountRecoveryNotices.AnyAsync(notice => notice.Id == request.Id, Ct));
         Assert.Single(await EmailsToAsync(scope.ServiceProvider, account.Email.Value, before));
         var afterRetry = await OutboxIdsAsync();
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeWorker>(factory.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
         Assert.Equal(afterRetry.Order(), (await OutboxIdsAsync()).Order());
     }
 
-    /// <summary>Pide, verifica y registra un pedido; cuenta los pedidos y los mensajes que escribió el registro.</summary>
-    private async Task<(int Requests, int Messages)> SubmitCountingWritesAsync(HttpClient client, string newEmail,
-        string previousEmail, bool accountExists = true)
+    private async Task<string> VerifyNewEmailAsync(HttpClient client, string newEmail)
     {
         var nonce = Nonce();
         using var requested = await AccountJourney.PostAsync(client, "/api/account-recovery/code",
@@ -343,20 +390,37 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
         using var verified = await AccountJourney.PostAsync(client, "/api/account-recovery/verify",
             new { email = newEmail, nonce, code }, Ct);
         Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
-        var (requestsBefore, messagesBefore) = await CountWritesAsync();
+        return nonce;
+    }
+
+    /// <summary>Registra un pedido ya verificado; cuenta los pedidos de recuperación que escribió el registro.</summary>
+    private async Task<int> SubmitVerifiedRequestAsync(HttpClient client, string newEmail, string nonce,
+        string previousEmail, bool accountExists = true)
+    {
+        var requestsBefore = await CountRequestsAsync();
         using var submitted = await AccountJourney.PostAsync(client, "/api/account-recovery",
             new { email = newEmail, nonce, previousEmail }, Ct);
         Assert.Equal(accountExists ? HttpStatusCode.Accepted : HttpStatusCode.BadRequest, submitted.StatusCode);
         if (!accountExists) Assert.Equal(AccountRecoveryErrors.AccountNotFoundCode, await CodeAsync(submitted));
-        var (requestsAfter, messagesAfter) = await CountWritesAsync();
-        return (requestsAfter - requestsBefore, messagesAfter - messagesBefore);
+        var requestsAfter = await CountRequestsAsync();
+        return requestsAfter - requestsBefore;
     }
 
-    private async Task<(int Requests, int Messages)> CountWritesAsync()
+    private async Task<int> CountRequestsAsync()
     {
         await using var scope = factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return (await db.AccountRecoveryRequests.CountAsync(Ct), await db.OutboxMessages.CountAsync(Ct));
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().AccountRecoveryRequests.CountAsync(Ct);
+    }
+
+    private sealed class NoOpMessageQueue : IMessageQueue
+    {
+        public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage =>
+            Task.CompletedTask;
+
+        public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage =>
+            Task.CompletedTask;
     }
 
     private async Task AgeLoginCodesAsync(string email)
@@ -406,7 +470,7 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
     {
         var protector = services.GetRequiredService<IPayloadProtector>();
         var payloads = await services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
-            .Where(message => message.Channel == "email" && !before.Contains(message.Id))
+            .Where(message => message.Channel == "email" && !before.Contains(message.Id) && message.EncryptedPayload.Length > 0)
             .Select(message => message.EncryptedPayload).ToArrayAsync(Ct);
         return payloads.Select(payload => JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(payload))!)
             .Where(message => string.Equals(message.To, to, StringComparison.OrdinalIgnoreCase)).ToArray();

@@ -1,20 +1,24 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Encola, fuera de la respuesta de «Recuperar mi cuenta», el aviso a la cuenta encontrada por el método de antes
-/// (ADR 0041). Cada tanda va en su propio scope y su transacción.
+/// Rescate por minuto de los avisos a la cuenta encontrada por «Recuperar mi cuenta» (ADR 0043 y 0076 §5). El camino
+/// principal sale al momento por Wolverine (<c>identity.notify-account-recovery</c>); este trabajo cubre pedidos
+/// históricos o cualquier sobre que no hubiera llegado a correr.
 /// </summary>
-internal sealed partial class AccountRecoveryNoticeWorker(IServiceScopeFactory scopes, TimeProvider timeProvider,
-    ILogger<AccountRecoveryNoticeWorker> logger) : PeriodicWorker(Interval, timeProvider, logger)
+internal sealed partial class AccountRecoveryNoticeJob(
+    IServiceScopeFactory scopes,
+    ILogger<AccountRecoveryNoticeJob> logger) : IScheduledJob
 {
-    /// <summary>El aviso es de seguridad: sale enseguida, sin atar el tiempo del pedido a si la cuenta existe.</summary>
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+    public static string Id => "identity.account-recovery-notices";
 
-    internal async Task RunOnceAsync(CancellationToken ct)
+    public static string Cron => "* * * * *";
+
+    public async Task RunAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -23,15 +27,13 @@ internal sealed partial class AccountRecoveryNoticeWorker(IServiceScopeFactory s
                 .NotifyAccountsAsync(ct);
             if (notified.IsFailure)
             {
-                LogFailed(Logger, notified.Error.Code);
+                LogFailed(logger, notified.Error.Code);
                 break;
             }
 
             if (notified.Value == 0) break;
         }
     }
-
-    protected override Task RunIterationAsync(CancellationToken ct) => RunOnceAsync(ct);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Account recovery notices failed: {Failure}")]
     private static partial void LogFailed(ILogger logger, string failure);
