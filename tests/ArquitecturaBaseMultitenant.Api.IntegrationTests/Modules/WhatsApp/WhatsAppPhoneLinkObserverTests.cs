@@ -279,7 +279,7 @@ internal static class WhatsAppPrivacyFixture
             if (enabled) { builder.UseSetting("WhatsApp:PhoneNumberId", "privacy-number"); builder.UseSetting("WhatsApp:AccessToken", "fixture-token"); }
             builder.ConfigureTestServices(services =>
             {
-                services.RemoveAll<IHostedService>(); services.RemoveAll<TimeProvider>();
+                ApiFactory.RemoveNonWolverineHostedServices(services); services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(clock ?? new FakeTimeProvider(new DateTimeOffset(NowUtc)));
             });
         });

@@ -43,7 +43,7 @@ internal sealed class PendingMethodJourney : IAsyncDisposable
             configure?.Invoke(builder);
             builder.ConfigureTestServices(services =>
             {
-                services.RemoveAll<IHostedService>();
+                ApiFactory.RemoveNonWolverineHostedServices(services);
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton<TimeProvider>(Clock);
                 var original = Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IExternalLoginLock));

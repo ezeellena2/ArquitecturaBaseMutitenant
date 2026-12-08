@@ -152,6 +152,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Email:Delivery", "PickupDirectory");
         builder.UseSetting("WhatsApp:PhoneNumberId", string.Empty);
         // Desde la E11 la cola de entrada sirve a cualquier número: cada prueba la procesa a mano, sin que otro host compita.
+        builder.UseSetting("Messaging:Outbox:DrainInBackground", "false");
         builder.UseSetting("WhatsApp:ProcessInboundInBackground", "false");
         // Los hosts auxiliares de preparación no ejecutan turnos de otro host con configuración/proveedor propios.
         builder.UseSetting("Assistant:TurnWorkerEnabled", "false");

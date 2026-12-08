@@ -35,6 +35,8 @@ internal static class MessagingRegistration
         services.AddScoped<IOutboxDispatchStore, OutboxDispatchStore>();
         services.AddScoped<IOutboxRetentionRepository, OutboxRetentionRepository>();
         services.AddScoped<OutboxDeliveryProcessor>();
+        services.AddSingleton<OutboxDrain>();
+        services.AddSingleton<IOutboxDrain>(provider => provider.GetRequiredService<OutboxDrain>());
         // El host de pruebas despacha explícitamente para verificar locks y reintentos sin carreras.
         if (DatabaseConnections.IsConfigured(configuration))
         {

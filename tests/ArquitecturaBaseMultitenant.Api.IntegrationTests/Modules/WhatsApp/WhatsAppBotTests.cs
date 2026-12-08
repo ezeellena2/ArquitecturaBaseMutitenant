@@ -21,7 +21,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -37,7 +36,7 @@ public sealed class WhatsAppBotTests(ApiFactory factory) : IClassFixture<ApiFact
         builder.UseSetting("Email:AppName", "Mi plataforma");
         builder.UseSetting("WhatsApp:AllowedCountries:0", "AR");
         builder.ConfigureTestServices(services =>
-        { services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_clock); services.RemoveAll<IHostedService>(); });
+        { services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_clock); ApiFactory.RemoveNonWolverineHostedServices(services); });
     });
     [Fact]
     public async Task Short_and_separated_OTP_received_by_webhook_keep_no_text_and_produce_no_bot_effects()

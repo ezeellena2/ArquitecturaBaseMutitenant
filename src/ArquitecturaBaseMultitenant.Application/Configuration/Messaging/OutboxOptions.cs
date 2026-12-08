@@ -11,6 +11,9 @@ public sealed class OutboxOptions
 {
     public const string SectionName = "Messaging:Outbox";
 
+    /// <summary>Si esta copia consume las señales <c>DrainOutbox</c> en segundo plano (<c>false</c> en <c>ApiFactory</c>).</summary>
+    public bool DrainInBackground { get; init; } = true;
+
     [Range(1, 100)]
     public int BatchSize { get; init; } = 25;
 

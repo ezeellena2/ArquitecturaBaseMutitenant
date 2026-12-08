@@ -10,7 +10,6 @@ using ArquitecturaBaseMultitenant.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Api.Features;
@@ -33,7 +32,7 @@ public sealed class WhatsAppPersistenceTests(ApiFactory factory) : IClassFixture
             builder.UseSetting("WhatsApp:AppSecret", "fixture-secret"); builder.UseSetting("WhatsApp:VerifyToken", "fixture-verify");
             builder.ConfigureTestServices(services =>
             {
-                services.RemoveAll<IHostedService>(); services.RemoveAll<IPersistenceModelContributor>();
+                ApiFactory.RemoveNonWolverineHostedServices(services); services.RemoveAll<IPersistenceModelContributor>();
                 foreach (var contributor in inventory) services.AddSingleton(contributor);
             });
         });

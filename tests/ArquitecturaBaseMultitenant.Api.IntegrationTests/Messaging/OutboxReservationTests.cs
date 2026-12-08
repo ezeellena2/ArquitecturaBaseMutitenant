@@ -14,6 +14,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using ArquitecturaBaseMultitenant.Infrastructure.ReferenceData;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -272,6 +273,66 @@ public sealed class OutboxReservationTests(ApiFactory factory)
         await CompleteAsync(claim, OutboxDeliveryReceipt.Accepted());
 
         Assert.Single(sent, value => value == channel);
+    }
+
+    [Fact]
+    public async Task Two_concurrent_drains_like_new_and_old_replicas_deliver_every_message_exactly_once()
+    {
+        const int totalMessages = 20;
+        var isolated = Channel("dual-drain");
+        var delivered = new System.Collections.Concurrent.ConcurrentBag<string>();
+
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.RemoveAll<IChannelSender>(services);
+                services.AddScoped<IChannelSender>(_ => new RecordingSender(isolated, delivered));
+            }));
+        using var _ = host.CreateClient();
+
+        var expectedPayloads = Enumerable.Range(0, totalMessages).Select(index => $"dual-payload-{index:D2}").ToArray();
+        var ids = new List<Guid>(totalMessages);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+            {
+                foreach (var payload in expectedPayloads)
+                {
+                    ids.Add(outbox.Enqueue(isolated, payload));
+                }
+
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        var scopeFactory = host.Services.GetRequiredService<IServiceScopeFactory>();
+        var clock = host.Services.GetRequiredService<TimeProvider>();
+        var drainOptions = Options.Create(new OutboxOptions { BatchSize = 4, DrainInBackground = true });
+        var replicaA = new OutboxDrain(scopeFactory, clock, drainOptions, []);
+        var replicaB = new OutboxDrain(scopeFactory, clock, drainOptions, []);
+
+        await Task.WhenAll(replicaA.DrainAsync(Ct), replicaB.DrainAsync(Ct));
+
+        Assert.Equal(expectedPayloads.Order(StringComparer.Ordinal), delivered.Order(StringComparer.Ordinal));
+        await using var verifyScope = host.Services.CreateAsyncScope();
+        var statuses = await verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
+            .Where(row => ids.Contains(row.Id))
+            .Select(row => row.Status)
+            .ToArrayAsync(Ct);
+        Assert.Equal(totalMessages, statuses.Length);
+        Assert.All(statuses, status => Assert.Equal(OutboxStatus.Sent, status));
+    }
+
+    private sealed class RecordingSender(string key, System.Collections.Concurrent.ConcurrentBag<string> sink) : IChannelSender
+    {
+        public string Key => key;
+
+        public async Task SendAsync(string payload, CancellationToken cancellationToken)
+        {
+            await Task.Delay(5, cancellationToken);
+            sink.Add(payload);
+        }
     }
 
     private static string Channel(string name)

@@ -1,9 +1,13 @@
 using System.Data;
 using System.Data.Common;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
@@ -16,7 +20,8 @@ internal sealed partial class UnitOfWork(
     ITenantContext tenantContext,
     IRecentPlatformProofContext recentProofs,
     TimeProvider clock,
-    ILogger<UnitOfWork> logger) : IUnitOfWork
+    ILogger<UnitOfWork> logger,
+    Lazy<IMessageQueue?>? messageQueue = null) : IUnitOfWork
 {
     private IDbContextTransaction? _transaction;
 
@@ -58,6 +63,13 @@ internal sealed partial class UnitOfWork(
             {
                 await RollbackAsync(transaction);
                 return result;
+            }
+
+            if (dbContext.ChangeTracker.Entries<OutboxMessage>().Any(entry => entry.State == EntityState.Added)
+                && messageQueue?.Value is { } queue
+                && queue is not DisabledMessageQueue)
+            {
+                await queue.SendAsync(new DrainOutbox(null), cancellationToken);
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);

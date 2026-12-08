@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
@@ -48,6 +49,7 @@ internal static class PersistenceRegistration
         });
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IRecentPlatformProofContext, RecentPlatformProofContext>();
+        services.AddScoped(_ => new Lazy<IMessageQueue?>(() => null));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ReferenceDataSeeder>();
         services.AddSingleton<JsonReferenceDataCatalog>();
@@ -111,6 +113,7 @@ internal static class PersistenceRegistration
         });
         services.AddScoped<RecentPlatformProofContext>();
         services.AddScoped<IRecentPlatformProofContext>(provider => provider.GetRequiredService<RecentPlatformProofContext>());
+        services.AddScoped(provider => new Lazy<IMessageQueue?>(provider.GetService<IMessageQueue>));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IPlatformTenantRepository, PlatformTenantRepository>();

@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
@@ -15,6 +16,10 @@ internal static class MessagingRegistration
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddScoped<IOutboxDispatchService, OutboxDispatchService>();
+        services.AddScoped<IOutboxDrainService, OutboxDrainService>();
+        services.AddScoped<IQueuedMessageConsumer<DrainOutbox>>(provider =>
+            provider.GetRequiredService<IOutboxDrainService>());
+        services.AddSingleton<IQueuedMessageContributor, MessagingQueuedMessageContributor>();
         services.AddScoped<IOutboxRetentionService, OutboxRetentionService>();
         services.AddOptions<EmailQuotaOptions>()
             .BindConfiguration(EmailQuotaOptions.SectionName)

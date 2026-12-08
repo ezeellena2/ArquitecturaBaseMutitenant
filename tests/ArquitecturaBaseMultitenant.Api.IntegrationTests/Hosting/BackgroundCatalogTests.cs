@@ -35,6 +35,9 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         ExpectedQueuedMessage.For<NotifyAccountRecovery>(
             "identity.notify-account-recovery",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5)]),
+        ExpectedQueuedMessage.For<DrainOutbox>(
+            "messaging.drain-outbox",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)]),
     ];
 
     static partial void ContributeAssistantCatalog(

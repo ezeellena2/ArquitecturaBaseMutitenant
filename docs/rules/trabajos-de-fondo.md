@@ -28,10 +28,11 @@
 
 ## Lo verifica
 - `PeriodicWorkerArchitectureTests` (E0), `ApplicationPackagesTests` (E0), `TransactionBoundaryTests` (E0), `UnitOfWorkTests` (E2)
-- `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0), `ConnectionBudgetTests` (E17, KAN-436), `BackgroundCatalogTests` (KAN-404)
+- `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0), `ConnectionBudgetTests` (E17, KAN-436), `BackgroundCatalogTests` (E17, KAN-404)
 - `BackgroundSchemaGrantsTests` (E17, KAN-436), `RuntimeRoleTests` (E0), `ScheduledJobClusterTests` (E17, KAN-436)
 - `OpsDashboardTests` (E17, KAN-437), `MessagingSchemaDriftTests` (E17, KAN-439), `MessagingCodegenTests` (E17, KAN-439), `MetricTagsTests` (E9), `MessageQueueOutboxTests` (E17, KAN-439)
 - `QueuedMessageRunnerTests` (E17, KAN-439), `QueuedMessageShapeTests` (E17, KAN-439), `MessagingSchemaMigrationTests` (E17, KAN-439)
+- `DrainGateTests` (E17, KAN-422), `OutboxDrainSignalTests` (E17, KAN-401)
 
 ## Detalle
 [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) · [concurrencia](concurrencia.md) · [guardado](guardado.md) · [multitenancy](multitenancy.md)
