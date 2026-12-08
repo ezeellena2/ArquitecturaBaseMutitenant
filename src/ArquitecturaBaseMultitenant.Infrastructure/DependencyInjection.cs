@@ -95,6 +95,8 @@ public static class DependencyInjection
         services.AddScheduledJob<IdentityRetentionJob>();
         services.AddScheduledJob<InvitationExpiryJob>();
         services.AddScheduledJob<InvitationRetentionJob>();
+        services.AddScheduledJob<NotificationReadCleanupJob>();
+        services.AddScheduledJob<RateLimitCounterCleanupJob>();
         services.AddQueues(configuration, environment);
         services.AddStructuredData();
         // ADR 0074: las lecturas, los reportes y las fuentes de cualquier canal corren en un alcance propio y READ ONLY.
@@ -123,12 +125,10 @@ public static class DependencyInjection
                 provider.GetRequiredService<TimeProvider>(),
                 TimeSpan.FromHours(
                     provider.GetRequiredService<IOptions<Application.Configuration.Security.IdempotencyOptions>>().Value.ValidityHours)));
-            services.AddHostedService<IdempotencyCleanupWorker>();
+            services.AddScheduledJob<IdempotencyCleanupJob>();
             if (!environment.IsEnvironment("Testing"))
             {
-                services.AddHostedService<RateLimitCounterCleanupWorker>();
                 services.AddHostedService<AccountRecoveryNoticeWorker>();
-                services.AddHostedService<NotificationReadCleanupWorker>();
             }
         }
 

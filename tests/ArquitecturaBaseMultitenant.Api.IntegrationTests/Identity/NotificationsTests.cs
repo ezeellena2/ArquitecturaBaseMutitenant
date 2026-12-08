@@ -206,7 +206,7 @@ public sealed class NotificationsTests(ApiFactory factory)
             return Task.CompletedTask;
         });
 
-        await ActivatorUtilities.CreateInstance<NotificationReadCleanupWorker>(isolated.Services).RunOnceAsync(Ct);
+        await ActivatorUtilities.CreateInstance<NotificationReadCleanupJob>(isolated.Services).RunAsync(Ct);
 
         Assert.Equal([(leaving.UserId, "probe:recent"), (staying.UserId, "probe:old")], await ReadsAsync(isolated));
 

@@ -92,10 +92,10 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             Assert.Equal(100, plan.Value.Items.Count);
         }
 
-        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
-        var deleted = await worker.RunOnceAsync(Ct);
+        var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        var deleted = await worker.PurgeOnceAsync(Ct);
         Assert.True(deleted >= 108);
-        Assert.Equal(0, await worker.RunOnceAsync(Ct));
+        Assert.Equal(0, await worker.PurgeOnceAsync(Ct));
 
         await using var verify = host.Services.CreateAsyncScope();
         var readDb = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -185,8 +185,8 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             Assert.Equal(orgOutbox.Id, syncedOutboxId);
         }
 
-        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
-        await worker.RunOnceAsync(Ct);
+        var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        await worker.PurgeOnceAsync(Ct);
 
         await using (var check = host.Services.CreateAsyncScope())
         {
@@ -213,7 +213,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             Assert.True(user.DiscardOperatorInvitation(nowUtc).IsSuccess);
         }, Ct);
 
-        await worker.RunOnceAsync(Ct);
+        await worker.PurgeOnceAsync(Ct);
 
         await using (var verifyAfterClose = host.Services.CreateAsyncScope())
         {
@@ -246,13 +246,13 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             return Task.CompletedTask;
         }, Ct);
 
-        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
-        Assert.Equal(0, await worker.RunOnceAsync(Ct));
+        var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        Assert.Equal(0, await worker.PurgeOnceAsync(Ct));
         Assert.Equal(1, await host.Services.CreateAsyncScope().ServiceProvider.GetRequiredService<ApplicationDbContext>()
             .OutboxMessages.AsNoTracking().CountAsync(x => x.Id == okOutbox.Id, Ct));
 
         probe.FailOrganizationConsolidation = false;
-        Assert.True(await worker.RunOnceAsync(Ct) >= 1);
+        Assert.True(await worker.PurgeOnceAsync(Ct) >= 1);
         Assert.Equal(["org:" + tenantId, "global"], probe.Calls);
         Assert.Equal(0, await host.Services.CreateAsyncScope().ServiceProvider.GetRequiredService<ApplicationDbContext>()
             .OutboxMessages.AsNoTracking().CountAsync(x => x.Id == okOutbox.Id, Ct));
@@ -282,8 +282,8 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             return Task.CompletedTask;
         }, Ct);
 
-        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
-        Assert.True(await worker.RunOnceAsync(Ct) >= working.Length + platform.Length);
+        var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        Assert.True(await worker.PurgeOnceAsync(Ct) >= working.Length + platform.Length);
 
         Guid[] failingIds = [.. failing.Select(row => row.Id)];
         Guid[] othersIds = [.. working.Select(row => row.Id), .. platform.Select(row => row.Id)];
@@ -299,7 +299,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
 
         // Cuando vuelve a poder consolidar (acá, sin nada que consolidar), la vuelta siguiente borra lo que había retenido.
         participant.FailingOrganizationId = Guid.Empty;
-        await worker.RunOnceAsync(Ct);
+        await worker.PurgeOnceAsync(Ct);
         await using var verify = host.Services.CreateAsyncScope();
         Assert.Equal(0, await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
             .CountAsync(row => failingIds.Contains(row.Id), Ct));
@@ -367,7 +367,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         }, Ct);
         Guid[] heldIds = [.. held.Select(row => row.Id)];
         Guid[] freeIds = [.. free.Select(row => row.Id)];
-        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
+        var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
 
         await using (var lockConnection = new NpgsqlConnection(fixture.Factory.ConnectionString))
         {
@@ -381,13 +381,13 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
                 Assert.Equal((long)held.Length, await lockRows.ExecuteScalarAsync(Ct));
             }
 
-            await worker.RunOnceAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            await worker.PurgeOnceAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
             Assert.Equal((held.Length, 0), (await CountAsync(host.Services, heldIds), await CountAsync(host.Services, freeIds)));
             await lockTransaction.RollbackAsync(Ct);
         }
 
         // La exclusión dura solo esa vuelta: la siguiente toma lo que había quedado.
-        await worker.RunOnceAsync(Ct);
+        await worker.PurgeOnceAsync(Ct);
         Assert.Equal(0, await CountAsync(host.Services, heldIds));
     }
 
@@ -425,33 +425,30 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
     }
 
     [Fact]
-    public async Task Two_copies_run_the_daily_purge_once_and_the_one_that_ran_it_does_not_repeat_it_that_day()
+    public async Task Two_concurrent_purges_during_version_coexistence_clean_expired_rows_without_failing()
     {
-        // Un día propio: los hosts de las otras colecciones corren la purga instalada con el reloj real.
-        var clock = new FakeTimeProvider(new DateTimeOffset(2044, 2, 29, 9, 0, 0, TimeSpan.Zero));
         await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
-        using var first = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services, (TimeProvider)clock);
-        using var second = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services, (TimeProvider)clock);
-        try
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var expired = Enumerable.Range(0, 40)
+            .Select(_ => Sent(OutboxMessage.Enqueue("email", "concurrent", nowUtc.AddDays(-50)), nowUtc.AddDays(-49)))
+            .ToArray();
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
-            var results = await Task.WhenAll(first.RunCycleAsync(Ct), second.RunCycleAsync(Ct));
-            Assert.Equal([false, true], results.Order().ToArray());
-            clock.Advance(TimeSpan.FromHours(10));
-            Assert.False(await first.RunCycleAsync(Ct));
-            Assert.False(await second.RunCycleAsync(Ct));
-        }
-        finally
-        {
-            await first.StopAsync(Ct);
-            await second.StopAsync(Ct);
-        }
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AddRange(expired);
+            return Task.CompletedTask;
+        }, Ct);
+
+        var first = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        var second = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        await Task.WhenAll(first.RunAsync(Ct), second.RunAsync(Ct));
+
+        Guid[] ids = [.. expired.Select(row => row.Id)];
+        Assert.Equal(0, await CountAsync(host.Services, ids));
     }
 
     [Fact]
-    public async Task A_batch_that_fails_releases_the_day_and_another_copy_retries_the_purge_in_the_same_cycle()
+    public async Task A_batch_that_fails_does_not_block_the_next_scheduled_run_from_purging_expired_rows()
     {
-        // Un día propio, como arriba. El primer plan del día falla sin lanzar: la vuelta no terminó y no se queda con el día.
-        var clock = new FakeTimeProvider(new DateTimeOffset(2044, 3, 7, 9, 0, 0, TimeSpan.Zero));
         var failures = new FailingPlans { Remaining = 1 };
         await using var host = fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
@@ -460,21 +457,22 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
             services.AddScoped<IOutboxRetentionService>(provider => new FailingPlanRetentionService(
                 (IOutboxRetentionService)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!), failures));
         }));
-        using var first = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services, (TimeProvider)clock);
-        using var second = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services, (TimeProvider)clock);
-        try
+        var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var expired = Sent(OutboxMessage.Enqueue("email", "retry-after-fail", nowUtc.AddDays(-45)), nowUtc.AddDays(-44));
+        await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
-            Assert.True(await first.RunCycleAsync(Ct));
-            Assert.Equal(0, failures.Remaining);
-            clock.Advance(TimeSpan.FromHours(2));
-            Assert.True(await second.RunCycleAsync(Ct));
-            Assert.False(await first.RunCycleAsync(Ct));
-        }
-        finally
-        {
-            await first.StopAsync(Ct);
-            await second.StopAsync(Ct);
-        }
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(expired);
+            return Task.CompletedTask;
+        }, Ct);
+
+        var first = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        var second = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        await first.RunAsync(Ct);
+        Assert.Equal(0, failures.Remaining);
+        Assert.Equal(1, await CountAsync(host.Services, [expired.Id]));
+
+        await second.RunAsync(Ct);
+        Assert.Equal(0, await CountAsync(host.Services, [expired.Id]));
     }
 
     private sealed class FailingPlans

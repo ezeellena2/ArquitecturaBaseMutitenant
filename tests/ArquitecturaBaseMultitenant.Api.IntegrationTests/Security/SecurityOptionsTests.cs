@@ -28,7 +28,7 @@ public sealed class SecurityOptionsTests(ApiFactory factory)
 
         Assert.Equal((5, 15, 30, 30), (lifetimes.AuthorizationCodeMinutes, lifetimes.AccessTokenMinutes,
             lifetimes.RefreshTokenDays, lifetimes.BrowserCookieDays));
-        Assert.Equal((24, 60), (idempotency.ValidityHours, idempotency.CleanupIntervalMinutes));
+        Assert.Equal(24, idempotency.ValidityHours);
         Assert.Equal(100, deletion.BatchSize);
         Assert.Equal(PlatformRateLimits.Initial, new RateLimitOptions().ToLimits());
         Assert.Equal(new RateLimitQuota(3_000, 60), new RateLimitOptions().ToLimits().WhatsAppWebhook);
@@ -53,7 +53,6 @@ public sealed class SecurityOptionsTests(ApiFactory factory)
     [InlineData("Authentication:Lifetimes:RefreshTokenDays", "91", "RefreshTokenDays")]
     [InlineData("Authentication:Lifetimes:BrowserCookieDays", "0", "BrowserCookieDays")]
     [InlineData("Idempotency:ValidityHours", "0", "ValidityHours")]
-    [InlineData("Idempotency:CleanupIntervalMinutes", "1441", "CleanupIntervalMinutes")]
     [InlineData("AccountDeletion:BatchSize", "0", "BatchSize")]
     [InlineData("RateLimiting:Ip:PermitLimit", "0", "RateLimiting:Ip")]
     [InlineData("RateLimiting:WhatsAppWebhook:WindowSeconds", "86401", "RateLimiting:WhatsAppWebhook")]

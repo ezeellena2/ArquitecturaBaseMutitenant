@@ -8,9 +8,9 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Settings;
 using ArquitecturaBaseMultitenant.Domain.Settings;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
@@ -259,7 +259,7 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
             VALUES ({finished}, 3, {nowUtc.AddMinutes(-1)}), ({current}, 3, {nowUtc.AddMinutes(1)})
             """, Ct);
 
-        Assert.True((await scope.ServiceProvider.GetRequiredService<IRateLimitService>().CleanupExpiredAsync(Ct)).IsSuccess);
+        await ActivatorUtilities.CreateInstance<RateLimitCounterCleanupJob>(factory.Services).RunAsync(Ct);
 
         var left = await context.Database.SqlQuery<string>($"""
             SELECT "Key" AS "Value" FROM platform."RateLimitCounters" WHERE "Key" IN ({finished}, {current})
@@ -286,7 +286,7 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
             VALUES ({activeKey}, 2, {nowUtc.AddMinutes(5)})
             """, Ct);
 
-        Assert.True((await scope.ServiceProvider.GetRequiredService<IRateLimitService>().CleanupExpiredAsync(Ct)).IsSuccess);
+        await ActivatorUtilities.CreateInstance<RateLimitCounterCleanupJob>(factory.Services).RunAsync(Ct);
 
         var pattern = prefix + "%";
         var left = await context.Database.SqlQuery<string>($"""

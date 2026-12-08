@@ -167,8 +167,8 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             }, CommitPolicy.OnSuccess, Ct);
         }
 
-        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
-        Assert.True(await worker.RunOnceAsync(Ct) >= allOutbox.Length);
+        var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        Assert.True(await worker.PurgeOnceAsync(Ct) >= allOutbox.Length);
 
         await using (var verify = host.Services.CreateAsyncScope())
         {
@@ -270,8 +270,8 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             Assert.Empty(await participant.ResolveOrganizationsAsync([item], Ct));
         }
 
-        using var worker = ActivatorUtilities.CreateInstance<OutboxRetentionWorker>(host.Services);
-        await worker.RunOnceAsync(Ct);
+        var worker = ActivatorUtilities.CreateInstance<OutboxRetentionJob>(host.Services);
+        await worker.RunAsync(Ct);
         await using var verify = host.Services.CreateAsyncScope();
         Assert.False(await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking()
             .AnyAsync(row => row.Id == unscoped.Id, Ct));

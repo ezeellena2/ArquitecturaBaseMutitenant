@@ -13,11 +13,7 @@ public sealed partial class PeriodicWorkerArchitectureTests
     private static readonly string[] CoreWorkers =
     [
         "AccountRecoveryNoticeWorker",
-        "IdempotencyCleanupWorker",
-        "NotificationReadCleanupWorker",
         "OutboxDispatcher",
-        "OutboxRetentionWorker",
-        "RateLimitCounterCleanupWorker",
     ];
 
     static partial void ContributeAssistantWorkers(HashSet<string> declared);

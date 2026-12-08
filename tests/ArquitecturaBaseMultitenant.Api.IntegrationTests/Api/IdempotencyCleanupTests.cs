@@ -1,7 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Idempotency;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 
@@ -29,9 +29,8 @@ public sealed class IdempotencyCleanupTests(ManualJobsFixture fixture)
         Assert.Equal(IdempotencyReservationState.Reserved, first.State);
 
         clock.Advance(TimeSpan.FromHours(24));
-        var worker = new IdempotencyCleanupWorker(store, clock,
-            NullLogger<IdempotencyCleanupWorker>.Instance);
-        Assert.True(await worker.CleanupOnceAsync(ct) >= 1);
+        var job = new IdempotencyCleanupJob(store);
+        await job.RunAsync(ct);
 
         var second = await store.ReserveAsync(null, Guid.Empty, key, "hash", "/test/idempotency/create", ct);
         Assert.Equal(IdempotencyReservationState.Reserved, second.State);
@@ -47,7 +46,7 @@ public sealed class IdempotencyCleanupTests(ManualJobsFixture fixture)
         {
             Options = "-c lock_timeout=5000",
         }.ConnectionString, clock);
-        var worker = new IdempotencyCleanupWorker(store, clock, NullLogger<IdempotencyCleanupWorker>.Instance);
+        var job = new IdempotencyCleanupJob(store);
         var route = $"/test/idempotency/cleanup-batch-{Guid.NewGuid():N}";
         var ct = TestContext.Current.CancellationToken;
 
@@ -101,7 +100,7 @@ public sealed class IdempotencyCleanupTests(ManualJobsFixture fixture)
                 Assert.Equal(7_000L, await CountByRouteAsync(setupConnection, route, expiredOnly: true, ct));
                 Assert.Equal(100L, await CountByRouteAsync(setupConnection, route, expiredOnly: false, ct) - 7_000L);
 
-                var drainedUnlocked = await worker.CleanupOnceAsync(ct);
+                var drainedUnlocked = await job.CleanupOnceAsync(ct);
                 Assert.True(drainedUnlocked >= 6_999);
                 Assert.Equal(1L, await CountByRouteAsync(setupConnection, route, expiredOnly: true, ct));
                 Assert.Equal(101L, await CountByRouteAsync(setupConnection, route, expiredOnly: false, ct));
@@ -109,7 +108,7 @@ public sealed class IdempotencyCleanupTests(ManualJobsFixture fixture)
                 await lockTransaction.RollbackAsync(ct);
             }
 
-            var finalCleanup = await worker.CleanupOnceAsync(ct);
+            var finalCleanup = await job.CleanupOnceAsync(ct);
             Assert.True(finalCleanup >= 1);
             Assert.Equal(0L, await CountByRouteAsync(setupConnection, route, expiredOnly: true, ct));
             Assert.Equal(100L, await CountByRouteAsync(setupConnection, route, expiredOnly: false, ct));
