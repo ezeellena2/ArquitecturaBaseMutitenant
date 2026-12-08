@@ -239,6 +239,61 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         Assert.Equal([publicationId], channel.PublishCalls.ToArray());
     }
 
+    /// <summary>
+    /// Con el oyente de <c>forms</c> apagado en todas las copias (por ejemplo, durante una restauración), el rescate por minuto no
+    /// vuelve a mandar las mismas publicaciones a la cola mientras sus sobres siguen esperando: la cola no crece minuto a minuto.
+    /// </summary>
+    [Fact]
+    public async Task Rescue_job_does_not_pile_up_envelopes_while_no_copy_consumes_the_queue()
+    {
+        var channel = new FormPublicationsTests.FakeFormChannel();
+        await using var producer = CreateHost(channel, workerEnabled: false);
+        var (client, _, _) = await FormsTestData.BusinessAsync(factory, producer, "Rescate sin consumidor");
+        using var http = client;
+
+        var publicationId = await CreateAndStartPublicationAsync(http, "Formulario sin consumidor");
+
+        // Simula una publicación lista desde hace más de un minuto cuyo sobre inicial se perdió.
+        await using (var tamperScope = producer.Services.CreateAsyncScope())
+        {
+            var db = tamperScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var nowUtc = tamperScope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var unitOfWork = tamperScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var updated = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_forms;", ct);
+                var work = await db.Set<FormPublicationWork>().SingleAsync(row => row.Id == publicationId, ct);
+                db.Entry(work).Property(row => row.NextCheckAtUtc).CurrentValue = nowUtc.AddMinutes(-2);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(updated.IsSuccess, updated.Error.Code);
+        }
+
+        await RunRescueAsync(producer.Services);
+        var afterFirstPass = await CountQueuedAsync(producer.Services);
+        Assert.True(afterFirstPass >= 1);
+
+        // Las vueltas siguientes encuentran la publicación lista otra vez, pero su sobre sigue esperando: no lo duplican.
+        await RunRescueAsync(producer.Services);
+        await RunRescueAsync(producer.Services);
+        Assert.Equal(afterFirstPass, await CountQueuedAsync(producer.Services));
+        Assert.Empty(channel.PublishCalls);
+    }
+
+    private static async Task RunRescueAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<FormPublicationRescueJob>().RunAsync(Ct);
+    }
+
+    private static async Task<long> CountQueuedAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database
+            .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM messaging.wolverine_queue_forms")
+            .SingleAsync(Ct);
+    }
+
     private WebApplicationFactory<Program> CreateHost(FormPublicationsTests.FakeFormChannel channel, bool workerEnabled) =>
         factory.WithWebHostBuilder(builder =>
         {

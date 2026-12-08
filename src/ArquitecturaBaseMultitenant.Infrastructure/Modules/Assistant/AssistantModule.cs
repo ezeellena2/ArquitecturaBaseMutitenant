@@ -16,6 +16,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
 public static class AssistantModule
 {
+    /// <summary>La cola dedicada de los turnos (KAN-426): la escucha el oyente y la mira el rescate antes de reencolar.</summary>
+    internal const string TurnQueue = "assistant";
+
     public static IServiceCollection AddAssistantModule(this IServiceCollection services)
     {
         services.AddSingleton<IPersistenceModelContributor, AssistantModelContributor>();
@@ -25,7 +28,7 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnStore, PlatformAssistantTurnStore>();
         services.AddScoped<IAssistantChatContext, AssistantChatContext>();
         services.AddQueuedMessageListener(
-            "assistant",
+            TurnQueue,
             AssistantTechnicalLimits.TurnsPerCopy,
             static provider => provider.GetRequiredService<IOptions<AssistantOptions>>().Value.TurnWorkerEnabled);
         services.AddSingleton<AssistantTurnRunner>();

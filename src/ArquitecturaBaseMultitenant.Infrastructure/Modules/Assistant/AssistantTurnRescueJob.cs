@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -10,8 +11,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 /// <summary>
 /// Rescate por minuto de turnos del Asistente (ADR 0076 §4 y §5, KAN-426): hace una única consulta de lectura y, si hay
 /// turnos listos sin terminar (<c>Pending</c> o <c>Running</c> con lease vencido) creados hace más de un minuto, toma
-/// hasta <c>TurnsPerCopy × 10</c> y vuelve a encolarlos en <c>assistant</c> desde Plataforma. En reposo no abre
-/// transacción ni emite registros informativos.
+/// hasta <c>TurnsPerCopy × 10</c> y vuelve a encolarlos en <c>assistant</c> desde Plataforma, salvo que la cola ya tenga sobres
+/// esperando: así no duplica los turnos que esperan su turno ni llena la cola cuando ninguna copia la consume. En reposo no
+/// abre transacción ni emite registros informativos.
 /// </summary>
 internal sealed partial class AssistantTurnRescueJob(
     IServiceScopeFactory scopes,
@@ -31,7 +33,8 @@ internal sealed partial class AssistantTurnRescueJob(
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var repository = scope.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
         var rescuableIds = await repository.ListRescuableIdsAsync(nowUtc, nowUtc - MinimumAge, BatchSize, ct);
-        if (rescuableIds.Count == 0)
+        if (rescuableIds.Count == 0
+            || await scope.ServiceProvider.GetRequiredService<QueuedMessageBacklog>().HasWaitingAsync(AssistantModule.TurnQueue, ct))
         {
             return;
         }

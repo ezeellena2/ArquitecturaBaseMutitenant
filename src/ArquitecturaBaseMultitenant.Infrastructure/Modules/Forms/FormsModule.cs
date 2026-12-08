@@ -21,6 +21,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 /// </summary>
 public static class FormsModule
 {
+    /// <summary>La cola dedicada de las publicaciones (KAN-427): la escucha el oyente y la mira el rescate antes de reencolar.</summary>
+    internal const string PublicationQueue = "forms";
+
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
         services.AddSingleton<IPersistenceModelContributor, FormsModelContributor>();
@@ -37,7 +40,7 @@ public static class FormsModule
         services.AddScoped<IFormRecordReader, FormRecordReader>();
         services.AddScoped<IFormDashboardSettingsRepository, FormDashboardSettingsRepository>();
         services.AddQueuedMessageListener(
-            "forms",
+            PublicationQueue,
             1,
             static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.PublicationWorkerEnabled);
         services.AddSingleton<FormPublicationRunner>();

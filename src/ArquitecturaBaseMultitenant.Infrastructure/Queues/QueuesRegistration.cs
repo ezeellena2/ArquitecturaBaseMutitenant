@@ -89,6 +89,7 @@ public static class QueuesRegistration
         ArgumentNullException.ThrowIfNull(environment);
 
         services.TryAddSingleton<QueuedMessageCatalog>();
+        services.TryAddSingleton<QueuedMessageBacklog>();
 
         if (Assembly.GetEntryAssembly()?.GetName().Name is OpenApiExporterEntryAssembly
             || !DatabaseConnections.IsConfigured(configuration))
