@@ -41,6 +41,8 @@ public sealed class PersonalDataPurgeTests
         ["platform.PendingTenantOwners"] = Purged("trigger forget_pending_tenant_owner", "sale cuando la invitación del Dueño deja de estar pendiente"),
         ["identity.NotificationReads"] = Purged("NotificationReadCleanupJob", "a los 90 días de abiertos, y los de la cuenta con su baja"),
         ["platform.IdempotencyKeys"] = Purged("IdempotencyCleanupJob", "al vencer la clave"),
+        ["tenant.DurableIdempotencyBindings"] = Purged("IdempotencyCleanupJob", "al vencer el plazo de retención durable, y los de la cuenta con su baja (DurableIdempotencyDeletionParticipant)"),
+        ["platform.PlatformDurableIdempotencyBindings"] = Purged("IdempotencyCleanupJob", "al vencer el plazo de retención durable, y los de la cuenta con su baja (DurableIdempotencyDeletionParticipant)"),
         ["platform.OutboxMessages"] = Purged("OutboxRetentionJob",
             "las filas terminadas a los 30 días salvo invitaciones pendientes; la baja cancela las de la cuenta (OutboxDeletionParticipant)"),
         ["identity.LoginMethods"] = Purged(AccountDeletion, "con la baja de la cuenta"),

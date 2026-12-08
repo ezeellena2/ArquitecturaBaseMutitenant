@@ -28,6 +28,7 @@ internal sealed partial class TestControllerApplicationPart : ApplicationPart, I
         typeof(PublicSiteProbeController).GetTypeInfo(),
         typeof(WidgetsController).GetTypeInfo(),
         typeof(IdempotencyTestController).GetTypeInfo(),
+        typeof(DurableIdempotencyTestController).GetTypeInfo(),
         typeof(AuthPipelineProbeController).GetTypeInfo(),
         typeof(FeatureProbeController).GetTypeInfo(),
         typeof(ExecutionActorProbeController).GetTypeInfo(),

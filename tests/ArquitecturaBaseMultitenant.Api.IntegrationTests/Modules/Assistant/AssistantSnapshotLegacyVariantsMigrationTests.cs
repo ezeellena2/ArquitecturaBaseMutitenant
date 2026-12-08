@@ -347,7 +347,10 @@ public sealed class AssistantSnapshotLegacyVariantsMigrationTests
     }
     private sealed record LegacyCase(Guid Id, string QuickKey, ExecutionActor Actor, AssistantQuickRequest Input, IdempotentRequest Request,
         uint Version, DateTime CreatedAtUtc, string SnapshotJson, Guid[] Subjects, string RestoredSnapshot);
-    private sealed record BoundRequest(IdempotentRequest Request) : IIdempotentRequestContext;
+    private sealed record BoundRequest(IdempotentRequest Request) : IIdempotentRequestContext
+    {
+        public void CommitBinding(string kind, Guid targetId) { }
+    }
     private sealed class NoTenant : ITenantContext
     {
         public Guid? TenantId => null;

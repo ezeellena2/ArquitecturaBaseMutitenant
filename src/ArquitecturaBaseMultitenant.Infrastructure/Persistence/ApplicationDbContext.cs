@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Legal;
@@ -84,6 +85,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
     public DbSet<PlatformFactorChallenge> PlatformFactorChallenges => Set<PlatformFactorChallenge>();
     public DbSet<PlatformSession> PlatformSessions => Set<PlatformSession>();
     public DbSet<PlatformFactorOperation> PlatformFactorOperations => Set<PlatformFactorOperation>();
+    public DbSet<DurableIdempotencyBinding> DurableIdempotencyBindings => Set<DurableIdempotencyBinding>();
+    public DbSet<PlatformDurableIdempotencyBinding> PlatformDurableIdempotencyBindings => Set<PlatformDurableIdempotencyBinding>();
     public DbSet<Domain.Users.NotificationRead> NotificationReads => Set<Domain.Users.NotificationRead>();
     internal DbSet<UserTenantAccess> UserTenantAccesses => Set<UserTenantAccess>();
     internal DbSet<LoginInvitation> LoginInvitations => Set<LoginInvitation>();

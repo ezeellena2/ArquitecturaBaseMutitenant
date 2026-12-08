@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -10,6 +11,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.Mvc.Routing;
 
 namespace ArquitecturaBaseMultitenant.Api.Idempotency;
 
@@ -113,13 +115,61 @@ public sealed class IdempotencyFilter(
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
         var binding = context.HttpContext.RequestServices.GetService<IdempotentRequestContext>();
-        if (binding?.ReservationId is { } id && context.Result is IIdempotentReferencedResult referenced)
+        if (binding?.ReservationId is { } id && TryResolveReference(context, binding, out var reference))
         {
             binding.HasReference = true;
             // The private UoW has committed. Complete before writing JSON and independently of the client disconnect.
-            await store.CompleteReferenceAsync(id, referenced.Reference, CancellationToken.None);
+            await store.CompleteReferenceAsync(id, reference, CancellationToken.None);
         }
         await next();
+    }
+
+    private static bool TryResolveReference(
+        ResultExecutingContext context,
+        IdempotentRequestContext binding,
+        out IdempotentReference reference)
+    {
+        if (context.Result is IIdempotentReferencedResult referenced)
+        {
+            reference = referenced.Reference;
+            return true;
+        }
+
+        if (binding.CommittedBinding is var (kind, targetId)
+            && TryExtractSuccessStatus(context, out var statusCode, out var location))
+        {
+            reference = new IdempotentReference(kind, targetId, statusCode, location);
+            return true;
+        }
+
+        reference = default!;
+        return false;
+    }
+
+    private static bool TryExtractSuccessStatus(
+        ResultExecutingContext context,
+        out int statusCode,
+        out string? location)
+    {
+        var candidate = (context.Result as IStatusCodeActionResult)?.StatusCode ?? StatusCodes.Status200OK;
+        if (candidate is < 200 or >= 300)
+        {
+            statusCode = 0;
+            location = null;
+            return false;
+        }
+
+        statusCode = candidate;
+        location = context.Result switch
+        {
+            CreatedResult created => created.Location,
+            AcceptedResult accepted => accepted.Location,
+            CreatedAtActionResult createdAtAction => (createdAtAction.UrlHelper
+                ?? context.HttpContext.RequestServices.GetRequiredService<IUrlHelperFactory>().GetUrlHelper(context))
+                .Action(createdAtAction.ActionName, createdAtAction.ControllerName, createdAtAction.RouteValues),
+            _ => context.HttpContext.Response.Headers.Location.FirstOrDefault(),
+        };
+        return true;
     }
 
     private async Task ExecuteDurableAsync(ResourceExecutingContext context, ResourceExecutionDelegate next,
@@ -131,9 +181,14 @@ public sealed class IdempotencyFilter(
         request.Body.Position = 0;
         var digest = await ComputeRequestDigestAsync(request, http.RequestAborted);
         request.Body.Position = 0;
+        var route = string.Concat(request.PathBase, request.Path, request.QueryString);
+        if (publicSiteContext.BusinessTenantId is { } businessTenantId)
+        {
+            route = string.Concat(route, "|public-site:", businessTenantId.ToString("D"));
+        }
+
         var binding = http.RequestServices.GetRequiredService<IdempotentRequestContext>();
-        binding.Request = new IdempotentRequest(key, digest, string.Concat(request.PathBase, request.Path, request.QueryString),
-            string.Concat(request.Scheme, "://", request.Host));
+        binding.Request = new IdempotentRequest(key, digest, route, string.Concat(request.Scheme, "://", request.Host));
         var verifier = (IIdempotentRequestVerifier)http.RequestServices.GetRequiredService(metadata.VerifierType);
         var recovered = await verifier.ValidateAsync(binding.Request, http.RequestAborted);
         if (recovered.IsFailure)
@@ -180,11 +235,28 @@ public sealed class IdempotencyFilter(
     private static async Task ReplayDurableAsync(ResourceExecutingContext context, IdempotentReference reference)
     {
         var http = context.HttpContext;
-        var resolver = http.RequestServices.GetServices<IIdempotentReplayResolver>().Single(value => value.Kind == reference.Kind);
-        var result = await resolver.ResolveAsync(reference, http.RequestAborted);
+        var resolver = http.RequestServices
+            .GetServices<IIdempotentReplayResolver>()
+            .SingleOrDefault(value => value.Kind == reference.Kind);
+        var result = resolver is not null
+            ? await resolver.ResolveAsync(reference, http.RequestAborted)
+            : await http.RequestServices
+                .GetRequiredService<IDurableIdempotencyService>()
+                .ReplayAsync(reference.Kind, reference.Id, http.RequestAborted);
         if (result.IsFailure) { context.Result = FromError(http, result.Error); return; }
         http.Response.Headers["Idempotent-Replayed"] = "true";
-        context.Result = new IdempotentReferenceResult(result.Value.ResponseValue!, result.Value.Reference);
+        if (result.Value.ResponseValue is null)
+        {
+            if (result.Value.Reference.Location is { } location)
+            {
+                http.Response.Headers.Location = location;
+            }
+
+            context.Result = new StatusCodeResult(result.Value.Reference.StatusCode);
+            return;
+        }
+
+        context.Result = new IdempotentReferenceResult(result.Value.ResponseValue, result.Value.Reference);
     }
 
     private static ObjectResult FromError(HttpContext http, Error error)

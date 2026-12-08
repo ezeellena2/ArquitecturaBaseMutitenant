@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -44,6 +45,7 @@ public sealed class DataClassificationTests
         typeof(PlatformFactorChallenge).FullName!, // Desafío pendiente ligado al navegador, anterior a cualquier sesión.
         typeof(PlatformSession).FullName!, // Evidencia del segundo factor de una sesión de Plataforma.
         typeof(PlatformFactorOperation).FullName!, // Vínculo durable de idempotencia de las operaciones del factor.
+        typeof(PlatformDurableIdempotencyBinding).FullName!, // Vínculo común de idempotencia durable sin organización (ADR 0077 §3, KAN-457).
         typeof(NotificationRead).FullName!, // Qué avisos de la campana abrió cada cuenta: global y por cuenta, como sus métodos.
         typeof(Tenant).FullName!,
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.TenantCounters", // Agregados globales técnicos mantenidos por triggers; no contiene filas privadas.

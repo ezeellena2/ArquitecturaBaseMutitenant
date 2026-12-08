@@ -24,4 +24,7 @@ public static class TextLimits
     public const int IpAddress = 45;
     /// <summary>El id de un aviso de la campana, estable y armado por su fuente (base de la 12).</summary>
     public const int NotificationId = 160;
+    public const int IdempotencyKind = 80;
+    public const int IdempotencyRoute = 300;
+    public const int IdempotencyBodyHash = 64;
 }

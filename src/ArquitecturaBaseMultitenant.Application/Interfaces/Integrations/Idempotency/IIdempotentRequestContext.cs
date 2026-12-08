@@ -5,4 +5,6 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempo
 public interface IIdempotentRequestContext
 {
     IdempotentRequest? Request { get; }
+
+    void CommitBinding(string kind, Guid targetId);
 }

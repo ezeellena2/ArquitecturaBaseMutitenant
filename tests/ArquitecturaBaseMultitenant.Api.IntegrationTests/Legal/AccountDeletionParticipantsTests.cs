@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -34,6 +35,7 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
     [InlineData("MembershipDeletionParticipant", TenantKind.Business)]
     [InlineData("PersonalSpaceDeletionParticipant", TenantKind.Personal)]
     [InlineData("RecoveryDeletionParticipant", null)]
+    [InlineData("DurableIdempotencyDeletionParticipant", TenantKind.Business)]
     public async Task Deletion_rules_require_the_callers_transaction_and_matching_tenant_scope(
         string participantName, TenantKind? tenantKind)
     {
@@ -95,12 +97,23 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
             otherUserId = (await services.GetRequiredService<IUserRepository>().CreateAsync(null, "es-AR", "UTC", ct)).Id;
             context.NotificationReads.AddRange(NotificationRead.Mark(account.UserId, "probe:baja", nowUtc),
                 NotificationRead.Mark(otherUserId, "probe:baja", nowUtc));
+            context.PlatformDurableIdempotencyBindings.AddRange(
+                PlatformDurableIdempotencyBinding.Create(account.UserId, Guid.CreateVersion7(), "probe:platform", "/api/platform/probe", "H1", Guid.CreateVersion7(), nowUtc),
+                PlatformDurableIdempotencyBinding.Create(otherUserId, Guid.CreateVersion7(), "probe:platform", "/api/platform/probe", "H2", Guid.CreateVersion7(), nowUtc));
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
+        using (tenantScope.Enter(business.Id))
+            await work.ExecuteInTransactionAsync(ct =>
+            {
+                context.DurableIdempotencyBindings.AddRange(
+                    DurableIdempotencyBinding.Create(account.UserId, Guid.CreateVersion7(), "probe:tenant", "/api/org/probe", "H1", Guid.CreateVersion7(), nowUtc),
+                    DurableIdempotencyBinding.Create(otherUserId, Guid.CreateVersion7(), "probe:tenant", "/api/org/probe", "H2", Guid.CreateVersion7(), nowUtc));
+                return Task.FromResult(Result.Success());
+            }, CommitPolicy.OnSuccess, Ct);
         var participants = services.GetServices<IAccountDeletionParticipant>().ToArray();
         string[] core = ["MembershipDeletionParticipant", "PersonalSpaceDeletionParticipant", "LegalAcceptanceDeletionParticipant",
             "OutboxDeletionParticipant", "RecoveryDeletionParticipant", "NotificationReadDeletionParticipant",
-            "EngagementDeletionParticipant"];
+            "EngagementDeletionParticipant", "DurableIdempotencyDeletionParticipant"];
         var expected = new List<string>(core);
         foreach (var module in new[] { "WhatsApp", "Assistant", "Forms" })
             if (InstalledModules.IsInstalled(module))
@@ -151,6 +164,8 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
                 else
                 {
                     var member = await context.Members.AsNoTracking().SingleAsync(row => row.UserId == account.UserId, Ct);
+                    Assert.False(await context.DurableIdempotencyBindings.AnyAsync(row => row.OwnerUserId == account.UserId, Ct));
+                    Assert.True(await context.DurableIdempotencyBindings.AnyAsync(row => row.OwnerUserId == otherUserId, Ct));
                     Assert.Equal(MemberStatus.Removed, member.Status);
                     Assert.Equal(MemberRemovalReason.AccountDeleted, member.RemovalReason);
                     Assert.Empty(await context.RoleAssignments.AsNoTracking().Where(row => row.MemberId == member.Id).ToArrayAsync(Ct));
@@ -185,6 +200,8 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
         // Lo que abrió en la campana se borra con la cuenta; lo de otra cuenta queda.
         Assert.False(await context.NotificationReads.AnyAsync(row => row.UserId == account.UserId, Ct));
         Assert.True(await context.NotificationReads.AnyAsync(row => row.UserId == otherUserId, Ct));
+        Assert.False(await context.PlatformDurableIdempotencyBindings.AnyAsync(row => row.OwnerUserId == account.UserId, Ct));
+        Assert.True(await context.PlatformDurableIdempotencyBindings.AnyAsync(row => row.OwnerUserId == otherUserId, Ct));
         // Los pedidos de «Recuperar mi cuenta» de la cuenta se cierran y sus datos personales se borran.
         Assert.False(await context.AccountRecoveryRequests.AnyAsync(row => row.Id == ownedRecovery.Id, Ct));
         Assert.True(await context.AccountRecoveryRequests.AnyAsync(row => row.Id == otherRecovery.Id, Ct));

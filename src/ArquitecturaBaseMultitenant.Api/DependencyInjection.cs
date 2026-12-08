@@ -63,6 +63,7 @@ public static class DependencyInjection
             provider => provider.GetRequiredService<IdempotentRequestContext>());
         services.AddScoped<IPlatformFactorBrowser, PlatformFactorCookie>();
         services.AddScoped<RecentPlatformProofFilter>();
+        services.AddScoped<DurableIdempotencyAdapter>();
         services.AddScoped<PlatformFactorDurableAdapter>();
         services.AddScoped<PlatformReauthenticationDurableAdapter>();
         foreach (var kind in PlatformFactorReferences.Kinds)

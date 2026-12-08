@@ -34,4 +34,10 @@ public static class UniqueKeys
 
     /// <summary>Una cuenta abre cada aviso de la campana una sola vez: dos «leído» a la vez guardan uno.</summary>
     public const string NotificationRead = "IX_NotificationReads_UserId_NotificationId";
+
+    /// <summary>Un vínculo durable de idempotencia es único por alcance, cuenta dueña y clave HTTP (ADR 0077 §3).</summary>
+    public const string DurableIdempotencyBinding = "IX_DurableIdempotencyBindings_TenantId_OwnerUserId_Key";
+
+    /// <summary>Un vínculo durable de Plataforma es único por operador dueño y clave HTTP (ADR 0077 §3).</summary>
+    public const string PlatformDurableIdempotencyBinding = "IX_PlatformDurableIdempotencyBindings_OwnerUserId_Key";
 }

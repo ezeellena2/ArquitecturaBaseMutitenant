@@ -9,7 +9,9 @@ using Npgsql;
 using OpenIddict.Server;
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Idempotency;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Isolation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using Testcontainers.PostgreSql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -203,8 +205,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         }
         if (_external is null)
             builder.ConfigureTestServices(services =>
+            {
+                services.AddScoped<IDurableIdempotencyContributor, DurableCreatedProbeContributor>();
+                services.AddScoped<IDurableIdempotencyContributor, DurableOkProbeContributor>();
+                services.AddScoped<IDurableIdempotencyContributor, DurableAcceptedProbeContributor>();
+                services.AddScoped<IDurableIdempotencyContributor, DurablePlatformProbeContributor>();
                 services.AddControllers().ConfigureApplicationPartManager(parts =>
-                    parts.ApplicationParts.Add(new TestControllerApplicationPart())));
+                    parts.ApplicationParts.Add(new TestControllerApplicationPart()));
+            });
     }
 
     internal static void RemoveNonWolverineHostedServices(IServiceCollection services)

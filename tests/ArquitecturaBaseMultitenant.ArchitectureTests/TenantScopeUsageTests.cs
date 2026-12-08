@@ -166,6 +166,8 @@ public sealed partial class TenantScopeUsageTests
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationRetentionJob";
     private const string OutboxRetentionJob =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.OutboxRetentionJob";
+    private const string IdempotencyCleanupJob =
+        "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.IdempotencyCleanupJob";
 
     // Trabajos declarados que recorren organizaciones con TenantJobRunner, y el ejecutor de la cola, que entra por él a la
     // organización de cada mensaje (ADR 0076 §4). Evita que cualquier clase de Infrastructure entre a una organización a
@@ -178,6 +180,7 @@ public sealed partial class TenantScopeUsageTests
             InvitationExpiryJob,
             InvitationRetentionJob,
             OutboxRetentionJob,
+            IdempotencyCleanupJob,
             QueuedMessageRunner,
         };
         ContributeWhatsAppTenantJobRunnerCallers(declared);
