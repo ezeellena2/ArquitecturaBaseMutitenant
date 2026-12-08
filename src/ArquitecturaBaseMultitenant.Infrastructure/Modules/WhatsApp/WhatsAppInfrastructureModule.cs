@@ -84,7 +84,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<WhatsAppBroadcastPacer>();
         services.AddSingleton<WhatsAppPlatformChannelState>();
         services.AddSingleton<IWhatsAppChannelCache>(provider => provider.GetRequiredService<WhatsAppPlatformChannelState>());
-        services.AddHostedService<WhatsAppPlatformChannelWorker>();
+        services.AddHostedService<WhatsAppPlatformChannelBootstrap>();
         // ADR 0066: lo que no salió se reintenta dos veces como mucho; una clave propia de MaxAttempts en la configuración manda.
         // Configurar solo la espera del canal conserva el tope: la entrada se rehace con la espera que trae.
         services.PostConfigure<Application.Configuration.Messaging.OutboxOptions>(outbox =>

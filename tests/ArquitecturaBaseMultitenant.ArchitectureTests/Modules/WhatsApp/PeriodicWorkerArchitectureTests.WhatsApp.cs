@@ -5,6 +5,5 @@ public sealed partial class PeriodicWorkerArchitectureTests
 {
     static partial void ContributeWhatsAppWorkers(HashSet<string> declared)
     {
-        declared.Add("WhatsAppPlatformChannelWorker");
     }
 }
