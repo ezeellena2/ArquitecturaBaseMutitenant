@@ -81,6 +81,25 @@ public sealed partial class ApplicationServicesTests
     }
 
     [Fact]
+    public void Builders_do_not_take_locks()
+    {
+        // capas-y-flujo: un Builder arma un modelo con varias fuentes; tomar el lock, releer y devolver el error es de un Guard.
+        var builders = Helpers()
+            .Where(helper => helper.Name.EndsWith("Builder", StringComparison.Ordinal))
+            .Select(helper => helper.FullName!)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.NotEmpty(builders);
+        Assert.Empty(LockCallViolations(CallSites.Calls(ApplicationAssembly), builders));
+    }
+
+    [Fact]
+    public void Detector_rejects_a_builder_that_takes_a_lock() =>
+        Assert.Equal(
+            [$"{typeof(ProbeLockingBuilder).FullName} -> {typeof(ProbeLockingBuilder).FullName}.{nameof(ProbeLockingBuilder.LockAsync)}"],
+            LockCallViolations(CallSites.Calls(typeof(ApplicationServicesTests).Assembly), [typeof(ProbeLockingBuilder).FullName!]));
+
+    [Fact]
     public void Every_helper_ends_with_a_suffix_of_the_closed_list()
     {
         var suffixes = ClosedHelperSuffixes();
@@ -245,6 +264,13 @@ public sealed partial class ApplicationServicesTests
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)];
 
+    private static string[] LockCallViolations(IEnumerable<CallSites.Call> calls, HashSet<string> builders) =>
+        [.. calls
+            .Where(call => builders.Contains(call.Owner) && call.Method.StartsWith("Lock", StringComparison.Ordinal))
+            .Select(call => $"{call.Owner} -> {call.DeclaringType}.{call.Method}")
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)];
+
     private static bool HasClosedSuffix(Type helper, IEnumerable<string> suffixes) =>
         suffixes.Any(suffix => helper.Name.EndsWith(suffix, StringComparison.Ordinal));
 
@@ -261,7 +287,7 @@ public sealed partial class ApplicationServicesTests
 #pragma warning restore CA1812
 }
 
-#pragma warning disable CA1812 // Sondas de IL usadas por Detector_rejects_cross_service_calls.
+#pragma warning disable CA1812 // Sondas de IL usadas por Detector_rejects_cross_service_calls y Detector_rejects_a_builder_that_takes_a_lock.
 file sealed class ProbeTargetService
 {
     internal static string Helper() => "probe";
@@ -276,5 +302,11 @@ file sealed class ProbeCallerService
 file sealed class ProbeCallerHelper
 {
     internal static string Call() => ProbeTargetService.Helper();
+}
+
+file sealed class ProbeLockingBuilder
+{
+    internal static Task LockAsync() => Task.CompletedTask;
+    internal static Task BuildAsync() => LockAsync();
 }
 #pragma warning restore CA1812

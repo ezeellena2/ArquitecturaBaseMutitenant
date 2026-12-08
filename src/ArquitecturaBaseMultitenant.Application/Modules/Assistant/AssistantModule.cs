@@ -46,6 +46,7 @@ public static class AssistantModule
         services.AddSingleton<IQueuedMessageContributor, AssistantQueuedMessageContributor>();
         services.AddScoped<AssistantTurnPreparationBuilder>();
         services.AddScoped<AssistantTurnRequester>();
+        services.AddScoped<AssistantTurnAdmissionGuard>();
         services.AddScoped<AssistantTurnWriter>();
         services.AddScoped<AssistantExecutionIdentityResolver>();
         services.AddScoped<AssistantTurnBuilder>();

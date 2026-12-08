@@ -49,26 +49,6 @@ internal sealed class AssistantTurnPreparationBuilder(IExecutionActorFactory act
         return new AssistantTurnPreparation(actor.Value, zone, history, subjects, options.Value.TurnTimeout) { Actions = offered };
     }
 
-    internal async Task<Result> LockSubjectsAsync(AssistantTurnPreparation prepared, CancellationToken ct) =>
-        await privacy.LockAsync(prepared.Actor.OwnerUserId, prepared.Subjects, ct);
-
-    internal async Task<Result> RevalidateHistoryAsync(Guid conversationId, AssistantTurnPreparation prepared, CancellationToken ct)
-    {
-        var actor = prepared.Actor;
-        var history = await turns.ListHistoryPrivacyAsync(actor.OwnerUserId, actor.Access, conversationId, ct);
-        if (!IsReadable(history)) return AssistantErrors.ConversationUnavailable;
-        if (!HasKnownProvenance(history)) return AssistantErrors.ConversationNotFound;
-        var subjects = history.SelectMany(message => message.SubjectUserIds).Distinct().Order().ToArray();
-        // A changed context requires a fresh preflight; never acquire new account shares after conversation locks.
-        if (!history.Select(message => message.Id).SequenceEqual(prepared.History.Select(message => message.Id))
-            || !subjects.SequenceEqual(prepared.Subjects))
-        {
-            return Domain.Common.RequestErrors.InProgress;
-        }
-
-        return await privacy.CheckAsync(actor.OwnerUserId, subjects, ct);
-    }
-
     /// <summary>0068 §6: lo que sella el turno al aceptarlo, de lo preparado, solo lo calificado con su modelo.</summary>
     internal IReadOnlyList<string> Seal(AssistantTurnPreparation prepared, string providerModelId) =>
         actions.Seal(prepared.Actions, providerModelId);
