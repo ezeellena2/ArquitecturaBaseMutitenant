@@ -41,7 +41,7 @@ El chat del contrato confirma cada nombre en el código; lo que difiera va a «C
 
 ### K1 · Publicar el contrato
 
-El chat del contrato actualiza los contratos HTTP y `FormsContractContributor.Forms.cs`, regenera `docs/contracts/openapi.json` y anota temporalmente en `FormsContractExamplesCoverageTests.NotReachableYet` los códigos nuevos que recién existen con B1–B9 (sin agregar respuestas `501`). El front corre `npm run contracts`.
+El chat del contrato actualiza los contratos HTTP y `FormsContractContributor.Forms.cs`, regenera `docs/contracts/openapi.json` y anota temporalmente en `FormsContractExamplesCoverageTests.NotReachableYet` los códigos nuevos que recién existen con B1–B9 (sin agregar respuestas `501`, prohibidas en rutas existentes por `ClosedStageNo501ContractTests`, [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md) `KAN-459`). El front corre `npm run contracts`.
 
 ### K2 · Lo que falta probar con Meta
 
