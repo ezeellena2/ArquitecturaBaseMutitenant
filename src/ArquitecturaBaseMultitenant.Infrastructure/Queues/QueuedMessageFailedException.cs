@@ -21,14 +21,17 @@ public sealed class QueuedMessageFailedException : Exception
     {
     }
 
-    public QueuedMessageFailedException(string messageIdentity, string exceptionType)
+    public QueuedMessageFailedException(string messageIdentity, string exceptionType, bool isPermanentFailure = false)
         : base($"Queued message '{messageIdentity}' failed with {exceptionType}.")
     {
         MessageIdentity = messageIdentity;
         ExceptionType = exceptionType;
+        IsPermanentFailure = isPermanentFailure;
     }
 
     public string? MessageIdentity { get; }
 
     public string? ExceptionType { get; }
+
+    public bool IsPermanentFailure { get; }
 }

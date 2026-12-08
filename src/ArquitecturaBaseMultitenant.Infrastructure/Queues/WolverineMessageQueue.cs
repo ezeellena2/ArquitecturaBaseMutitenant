@@ -64,6 +64,18 @@ internal sealed class WolverineMessageQueue(
 
     private void EnsureSameOrganization(IQueuedMessage message)
     {
+        var isCataloged = catalog.TryGet(message.GetType(), out var definition);
+        if (isCataloged && definition.RunsAsPlatform)
+        {
+            if (message.TenantId is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Queued message '{definition.Identity}' declared RunsAsPlatform and must have a null TenantId.");
+            }
+
+            return;
+        }
+
         if (message.TenantId == tenantContext.TenantId)
         {
             return;
@@ -72,7 +84,7 @@ internal sealed class WolverineMessageQueue(
         if (tenantContext.TenantId is null
             && currentUser.Access is null
             && message.TenantId is not null
-            && catalog.TryGet(message.GetType(), out var definition)
+            && isCataloged
             && definition.AllowsSystemRouting)
         {
             return;

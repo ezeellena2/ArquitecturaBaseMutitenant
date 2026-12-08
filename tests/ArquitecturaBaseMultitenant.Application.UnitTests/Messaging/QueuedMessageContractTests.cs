@@ -3,8 +3,11 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Messaging;
@@ -178,11 +181,12 @@ public sealed class QueuedMessageContractTests
 
         Assert.Equal(10, pools.App);
         Assert.Equal(4, pools.Cache);
-        Assert.Equal(3, pools.Messaging);
+        Assert.Equal(4, pools.Messaging);
         Assert.Equal(2, pools.Jobs);
         Assert.Equal(1, pools.Health);
 
         Assert.Equal(QueueCodeGenerationMode.Static, queues.TypeLoadMode);
+        Assert.Equal(4, queues.WorkParallelMessages);
         Assert.Equal(30, queues.FallbackPollSeconds);
         Assert.Equal(5, queues.ScheduledPollSeconds);
         Assert.Equal(60, queues.MetricsUpdateSeconds);
@@ -205,6 +209,10 @@ public sealed class QueuedMessageContractTests
         Assert.Throws<OptionsValidationException>(() =>
             invalidPoolProvider.GetRequiredService<IOptions<DatabasePoolOptions>>().Value);
 
+        using var invalidWorkParallelProvider = BuildProvider([new("Queues:WorkParallelMessages", "0")]);
+        Assert.Throws<OptionsValidationException>(() =>
+            invalidWorkParallelProvider.GetRequiredService<IOptions<QueueOptions>>().Value);
+
         using var invalidUnknownWindow = BuildProvider(
         [
             new("Queues:UnknownMessageRetrySeconds", "600"),
@@ -222,6 +230,44 @@ public sealed class QueuedMessageContractTests
             invalidServerTimeout.GetRequiredService<IOptions<ScheduledJobOptions>>().Value);
     }
 
+    [Fact]
+    public void Dedicated_queue_must_be_declared_with_add_queued_message_listener_before_startup()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("ConnectionStrings:appdb", "Host=127.0.0.1;Port=5432;Database=probe;Username=mt_app;Password=test")])
+            .Build();
+        var environment = new ProbeHostEnvironment();
+
+        var undeclared = new ServiceCollection();
+        undeclared.AddQueues(configuration, environment);
+        undeclared.AddSingleton<IQueuedMessageContributor>(new DedicatedQueueContributor("dedicated"));
+        using (var undeclaredProvider = undeclared.BuildServiceProvider())
+        {
+            var failure = Assert.Throws<InvalidOperationException>(() =>
+                undeclaredProvider.GetRequiredService<QueuedMessageCatalog>());
+            Assert.Contains("dedicated", failure.Message, StringComparison.Ordinal);
+        }
+
+        var declared = new ServiceCollection();
+        declared.AddQueues(configuration, environment);
+        declared.AddQueuedMessageListener("dedicated", maxParallelMessages: 2);
+        declared.AddSingleton<IQueuedMessageContributor>(new DedicatedQueueContributor("dedicated"));
+        using (var declaredProvider = declared.BuildServiceProvider())
+        {
+            var catalog = declaredProvider.GetRequiredService<QueuedMessageCatalog>();
+            var definition = Assert.Single(catalog.All);
+            Assert.Equal("dedicated", definition.Queue);
+        }
+
+        var invalidRegistrations = new ServiceCollection();
+        Assert.Throws<ArgumentException>(() => invalidRegistrations.AddQueuedMessageListener("Work", 2));
+        Assert.Throws<ArgumentException>(() => invalidRegistrations.AddQueuedMessageListener(QueuesRegistration.WorkQueueName, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => invalidRegistrations.AddQueuedMessageListener("dedicated", 0));
+
+        invalidRegistrations.AddQueuedMessageListener("dedicated", 2);
+        Assert.Throws<InvalidOperationException>(() => invalidRegistrations.AddQueuedMessageListener("dedicated", 4));
+    }
+
     private static ServiceProvider BuildProvider(IEnumerable<KeyValuePair<string, string?>> values)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
@@ -237,5 +283,28 @@ public sealed class QueuedMessageContractTests
     {
         public Task<Result> ConsumeAsync(SampleQueuedMessage message, CancellationToken ct) =>
             Task.FromResult(Result.Success());
+    }
+
+    private sealed class DedicatedQueueContributor(string queue) : IQueuedMessageContributor
+    {
+        public IEnumerable<QueuedMessageDefinition> Messages
+        {
+            get
+            {
+                yield return QueuedMessageDefinition.For<SampleQueuedMessage>(
+                    "probe.dedicated-work",
+                    [TimeSpan.FromSeconds(5)],
+                    runsAsPlatform: true,
+                    queue: queue);
+            }
+        }
+    }
+
+    private sealed class ProbeHostEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = "Testing";
+        public string ApplicationName { get; set; } = "ArquitecturaBaseMultitenant.Api";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

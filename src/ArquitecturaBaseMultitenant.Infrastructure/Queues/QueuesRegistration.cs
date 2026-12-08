@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using JasperFx;
 using JasperFx.CodeGeneration;
@@ -12,22 +13,67 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Wolverine;
 using Wolverine.Postgresql;
+using Wolverine.Postgresql.Transport;
+using Wolverine.Transports;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
-/// Registra Wolverine sobre PostgreSQL (<c>messaging</c>, cola <c>work</c> con <c>LISTEN/NOTIFY</c> y <c>AutoCreate.None</c>,
-/// ADR 0076 §2, §4, §6 y §9). No se levanta durante la exportación OpenAPI (<c>GetDocument.Insider</c>) ni cuando no hay
-/// conexión configurada.
+/// Declaración en DI de una cola PostgreSQL dedicada de Wolverine aportada por un módulo con su tope de paralelismo y
+/// recepción por copia (ADR 0076 §4 y §6, KAN-422).
+/// </summary>
+public sealed record QueuedMessageListenerRegistration(string QueueName, int MaxParallelMessages);
+
+/// <summary>
+/// Registra Wolverine sobre PostgreSQL (<c>messaging</c>, cola <c>work</c> y colas dedicadas por módulo con
+/// <c>LISTEN/NOTIFY</c> compartido y <c>AutoCreate.None</c>, ADR 0076 §2, §4, §6 y §9). No se levanta durante la
+/// exportación OpenAPI (<c>GetDocument.Insider</c>) ni cuando no hay conexión configurada.
 /// </summary>
 public static class QueuesRegistration
 {
     public const string SchemaName = "messaging";
-    public const string WorkQueueName = "work";
+    public const string WorkQueueName = QueuedMessageDefinition.DefaultQueue;
     public const string ServiceName = "ArquitecturaBaseMultitenant";
 
     private const string OpenApiExporterEntryAssembly = "GetDocument.Insider";
     private const string TestingEnvironment = "Testing";
+
+    public static IServiceCollection AddQueuedMessageListener(
+        this IServiceCollection services,
+        string name,
+        int maxParallelMessages)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        if (!QueuedMessageDefinition.IsValidQueueName(name))
+        {
+            throw new ArgumentException(
+                $"Queue name '{name}' must follow lowercase ASCII with hyphens and at most {QueuedMessageDefinition.MaxQueueNameLength} characters.",
+                nameof(name));
+        }
+
+        if (string.Equals(name, WorkQueueName, StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                $"Queue '{WorkQueueName}' is already registered by the core messaging infrastructure.",
+                nameof(name));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxParallelMessages, 1);
+
+        var alreadyDeclared = services.Any(descriptor =>
+            descriptor.ServiceType == typeof(QueuedMessageListenerRegistration)
+            && descriptor.ImplementationInstance is QueuedMessageListenerRegistration existing
+            && string.Equals(existing.QueueName, name, StringComparison.Ordinal));
+        if (alreadyDeclared)
+        {
+            throw new InvalidOperationException(
+                $"Dedicated queued message listener '{name}' is already registered.");
+        }
+
+        services.AddSingleton(new QueuedMessageListenerRegistration(name, maxParallelMessages));
+        return services;
+    }
 
     public static IServiceCollection AddQueues(
         this IServiceCollection services,
@@ -55,7 +101,7 @@ public static class QueuesRegistration
         // Wolverine se configura antes de que exista el contenedor, así que lee aquí las mismas secciones que Application
         // inscribe y valida al arrancar; el singleton DatabaseConnections de DI sigue resolviéndose perezosamente en
         // PersistenceRegistration para respetar cualquier override posterior de configuración.
-        var queueOptions = ReadOptions<QueueOptions>(configuration, QueueOptions.SectionName);
+        var queueOptions = ReadQueueOptions(configuration);
         var poolOptions = ReadOptions<DatabasePoolOptions>(configuration, DatabasePoolOptions.SectionName);
         var connections = DatabaseConnections.FromConfiguration(configuration, poolOptions);
 
@@ -99,13 +145,38 @@ public static class QueuesRegistration
                     transportSchema: SchemaName)
                 .EnableQueueNotifications();
 
-            opts.ListenToPostgresqlQueue(WorkQueueName)
-                .PollingInterval(TimeSpan.FromSeconds(queueOptions.FallbackPollSeconds))
-                .ScheduledMessagePollingInterval(TimeSpan.FromSeconds(queueOptions.ScheduledPollSeconds));
+            ConfigureQueueListener(
+                opts.ListenToPostgresqlQueue(WorkQueueName),
+                queueOptions.WorkParallelMessages,
+                queueOptions);
         });
 
         return services;
     }
+
+    internal static void ConfigureQueueListener(
+        PostgresqlListenerConfiguration listener,
+        int maxParallelMessages,
+        QueueOptions queueOptions)
+    {
+        listener
+            .PollingInterval(TimeSpan.FromSeconds(queueOptions.FallbackPollSeconds))
+            .ScheduledMessagePollingInterval(TimeSpan.FromSeconds(queueOptions.ScheduledPollSeconds))
+            .MaximumMessagesToReceive(maxParallelMessages)
+            .UseDurableInbox(new BufferingLimits(maxParallelMessages, Math.Max(0, maxParallelMessages - 1)));
+
+        if (maxParallelMessages == 1)
+        {
+            listener.Sequential();
+        }
+        else
+        {
+            listener.MaximumParallelMessages(maxParallelMessages);
+        }
+    }
+
+    internal static QueueOptions ReadQueueOptions(IConfiguration configuration) =>
+        ReadOptions<QueueOptions>(configuration, QueueOptions.SectionName);
 
     private static TOptions ReadOptions<TOptions>(IConfiguration configuration, string sectionName)
         where TOptions : class, new()

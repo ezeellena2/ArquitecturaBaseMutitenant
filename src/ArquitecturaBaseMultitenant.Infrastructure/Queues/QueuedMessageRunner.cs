@@ -44,6 +44,12 @@ public sealed partial class QueuedMessageRunner(
         var definition = catalog.GetRequired(typeof(TMessage));
         var attempt = Math.Max(1, context.Envelope?.Attempts ?? 1);
 
+        if (definition.RunsAsPlatform && message.TenantId is not null)
+        {
+            LogPlatformScopeRejected(logger, definition.Identity, attempt);
+            throw new QueuedMessageFailedException(definition.Identity, "InvalidPlatformScope", isPermanentFailure: true);
+        }
+
         if (definition.RequiresKeyRing && !await IsKeyRingReadyAsync(cancellationToken))
         {
             if (context.Envelope is { Attempts: > 0 } envelope)
@@ -172,4 +178,13 @@ public sealed partial class QueuedMessageRunner(
         string messageIdentity,
         Guid? tenantId,
         string exceptionType);
+
+    [LoggerMessage(
+        EventId = 7105,
+        Level = LogLevel.Error,
+        Message = "Rejected RunsAsPlatform queued message '{MessageIdentity}' on attempt {Attempt} because TenantId was not null.")]
+    private static partial void LogPlatformScopeRejected(
+        ILogger logger,
+        string messageIdentity,
+        int attempt);
 }

@@ -7,7 +7,10 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -146,6 +149,64 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task Runs_as_platform_message_executes_without_organization_allows_actor_entry_and_rejects_non_null_tenant_id()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var widgetA = await InsertWidgetAsync(tenantA, "widget-actor-a");
+        _ = await InsertWidgetAsync(tenantB, "widget-actor-b");
+
+        var state = new RunnerProbeState();
+        await using var host = CreateRunnerHost(state, fallbackPollSeconds: 1);
+
+        // 1. Encolado desde la organización A con TenantId nulo: corre sin organización activa y permite IExecutionActorScope.Enter(actorA).
+        var probeId = Guid.NewGuid();
+        var actorWaiter = state.WaitRlsAsync(probeId);
+        await using (var orgScope = host.Services.CreateAsyncScope())
+        {
+            using var entered = orgScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantA);
+            await SendInTransactionAsync(orgScope.ServiceProvider, new PlatformActorProbeMessage(null, probeId, tenantA));
+        }
+
+        var observation = await actorWaiter.WaitAsync(WaitDeadline, Ct);
+        Assert.Equal(tenantA, observation.BoundTenantId);
+        Assert.Equal([widgetA], observation.VisibleWidgetIds);
+
+        // 2. Un sobre adulterado en la tabla de la cola con TenantId != null para una definición RunsAsPlatform se rechaza en
+        // QueuedMessageRunner sin entrar a ninguna organización ni llamar a ConsumeAsync o GiveUpAsync.
+        var tamperedProbeId = Guid.NewGuid();
+        var tamperedEnvelope = new Envelope
+        {
+            Id = Guid.NewGuid(),
+            MessageType = RunnerProbeContributor.PlatformActorIdentity,
+            Data = Encoding.UTF8.GetBytes($"{{\"tenantId\":\"{tenantA:D}\",\"probeId\":\"{tamperedProbeId:D}\",\"actorOrganizationId\":\"{tenantA:D}\"}}"),
+            ContentType = "application/json",
+            Destination = new Uri($"postgresql://{QueuesRegistration.WorkQueueName}/"),
+            SentAt = host.Services.GetRequiredService<TimeProvider>().GetUtcNow(),
+        };
+
+        await using (var connection = new NpgsqlConnection(factory.RuntimeConnectionString))
+        {
+            await connection.OpenAsync(Ct);
+            await using var command = new NpgsqlCommand("""
+                INSERT INTO messaging.wolverine_queue_work (id, body, message_type)
+                VALUES (@id, @body, @messageType);
+                SELECT pg_notify('wolverine_queue_wakeup', 'work');
+                """, connection);
+            command.Parameters.AddWithValue("id", tamperedEnvelope.Id);
+            command.Parameters.AddWithValue("body", EnvelopeSerializer.Serialize(tamperedEnvelope));
+            command.Parameters.AddWithValue("messageType", RunnerProbeContributor.PlatformActorIdentity);
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        var deadLetter = await WaitForDeadLetterAsync(RunnerProbeContributor.PlatformActorIdentity, Ct);
+        Assert.Contains("QueuedMessageFailedException", deadLetter.ExceptionType, StringComparison.Ordinal);
+        Assert.Contains(RunnerProbeContributor.PlatformActorIdentity, deadLetter.ExceptionMessage, StringComparison.Ordinal);
+        Assert.Equal(0, state.PlatformActorConsumeCalls(tamperedProbeId));
+        Assert.Equal(0, state.PlatformActorGiveUpCalls(tamperedProbeId));
+    }
+
+    [Fact]
     public async Task Failed_business_result_finishes_without_retrying_or_calling_give_up()
     {
         var state = new RunnerProbeState();
@@ -271,6 +332,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
                 services.AddScoped<IQueuedMessageConsumer<KeyRingProbeMessage>, KeyRingProbeConsumer>();
                 services.AddScoped<IQueuedMessageConsumer<BusinessFailureProbeMessage>, BusinessFailureProbeConsumer>();
                 services.AddScoped<IQueuedMessageConsumer<ThrowingProbeMessage>, ThrowingProbeConsumer>();
+                services.AddScoped<IQueuedMessageConsumer<PlatformActorProbeMessage>, PlatformActorProbeConsumer>();
                 services.AddScoped<ScopeIdentityMarker>();
                 if (simulatedAccess is { } access)
                 {
@@ -390,6 +452,8 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
 
     public sealed record ThrowingProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
 
+    public sealed record PlatformActorProbeMessage(Guid? TenantId, Guid ProbeId, Guid ActorOrganizationId) : IQueuedMessage;
+
     public sealed class RunnerProbeContributor : IQueuedMessageContributor
     {
         public const string RlsIdentity = "probe.rls-scope";
@@ -397,6 +461,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         public const string KeyRingIdentity = "probe.keyring-defer";
         public const string BusinessFailureIdentity = "probe.business-failure";
         public const string ThrowingIdentity = "probe.throwing-giveup";
+        public const string PlatformActorIdentity = "probe.platform-actor";
 
         public IEnumerable<QueuedMessageDefinition> Messages
         {
@@ -414,6 +479,10 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
                 yield return QueuedMessageDefinition.For<ThrowingProbeMessage>(
                     ThrowingIdentity,
                     [TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(150)]);
+                yield return QueuedMessageDefinition.For<PlatformActorProbeMessage>(
+                    PlatformActorIdentity,
+                    [],
+                    runsAsPlatform: true);
             }
         }
     }
@@ -515,6 +584,45 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         }
     }
 
+    public sealed class PlatformActorProbeConsumer(
+        ApplicationDbContext dbContext,
+        ITenantContext tenantContext,
+        IExecutionActorScope actorScope,
+        RunnerProbeState state) : IQueuedMessageConsumer<PlatformActorProbeMessage>
+    {
+        public async Task<Result> ConsumeAsync(PlatformActorProbeMessage message, CancellationToken ct)
+        {
+            state.RecordPlatformActorConsume(message.ProbeId);
+            Assert.Null(tenantContext.TenantId);
+
+            var actor = new ExecutionActor(
+                Guid.NewGuid(),
+                Access.Business,
+                message.ActorOrganizationId,
+                "es-AR",
+                "America/Argentina/Buenos_Aires")
+            {
+                TenantKind = TenantKind.Business,
+            };
+
+            using (actorScope.Enter(actor))
+            {
+                var widgets = await dbContext.Database
+                    .SqlQuery<Guid>($"SELECT \"Id\" AS \"Value\" FROM tenant.\"Widgets\" ORDER BY \"Id\"")
+                    .ToArrayAsync(ct);
+                state.CompleteRls(message.ProbeId, new RlsObservation(tenantContext.TenantId, widgets));
+            }
+
+            return Result.Success();
+        }
+
+        public Task GiveUpAsync(PlatformActorProbeMessage message, CancellationToken ct)
+        {
+            state.RecordPlatformActorGiveUp(message.ProbeId);
+            return Task.CompletedTask;
+        }
+    }
+
     public sealed class SwitchableKeyRing(bool initial) : IKeyRingReadiness
     {
         private volatile bool _matches = initial;
@@ -568,6 +676,8 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         private readonly ConcurrentDictionary<Guid, int> _throwingCalls = new();
         private readonly ConcurrentDictionary<Guid, int> _throwingGiveUps = new();
         private readonly ConcurrentDictionary<Guid, TaskCompletionSource<GiveUpObservation>> _giveUpDone = new();
+        private readonly ConcurrentDictionary<Guid, int> _platformActorCalls = new();
+        private readonly ConcurrentDictionary<Guid, int> _platformActorGiveUps = new();
 
         public Task<RlsObservation> WaitRlsAsync(Guid probeId) =>
             _rls.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
@@ -627,5 +737,15 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
 
         public Task<GiveUpObservation> WaitGiveUpAsync(Guid probeId) =>
             _giveUpDone.GetOrAdd(probeId, static _ => new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+        public void RecordPlatformActorConsume(Guid probeId) =>
+            _platformActorCalls.AddOrUpdate(probeId, 1, static (_, count) => count + 1);
+
+        public void RecordPlatformActorGiveUp(Guid probeId) =>
+            _platformActorGiveUps.AddOrUpdate(probeId, 1, static (_, count) => count + 1);
+
+        public int PlatformActorConsumeCalls(Guid probeId) => _platformActorCalls.GetValueOrDefault(probeId);
+
+        public int PlatformActorGiveUpCalls(Guid probeId) => _platformActorGiveUps.GetValueOrDefault(probeId);
     }
 }

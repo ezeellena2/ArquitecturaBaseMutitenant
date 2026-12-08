@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
 /// <summary>
 /// ADR 0076 §6 (B1): comprueba que una sola pieza (<see cref="DatabaseConnections"/>) arme las cinco cadenas con pool por
-/// copia (App 10, Cache 4, Messaging 3, Jobs 2 y Health 1 = 20) más la cadena sin pool de los locks, que las lecturas de
+/// copia (App 10, Cache 4, Messaging 4, Jobs 2 y Health 1 = 21) más la cadena sin pool de los locks, que las lecturas de
 /// <c>SharedCache</c> no se traben cuando todas las conexiones de <c>App</c> están ocupadas por transacciones de
 /// <c>UnitOfWork</c>, y que ningún otro archivo de <c>src/</c> salvo el arranque de <c>Program.cs</c> lea <c>appdb</c>.
 /// </summary>
@@ -39,10 +39,10 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
 
         Assert.Equal(10, app.MaxPoolSize);
         Assert.Equal(4, cache.MaxPoolSize);
-        Assert.Equal(3, messaging.MaxPoolSize);
+        Assert.Equal(4, messaging.MaxPoolSize);
         Assert.Equal(2, jobs.MaxPoolSize);
         Assert.Equal(1, health.MaxPoolSize);
-        Assert.Equal(20, app.MaxPoolSize + cache.MaxPoolSize + messaging.MaxPoolSize + jobs.MaxPoolSize + health.MaxPoolSize);
+        Assert.Equal(21, app.MaxPoolSize + cache.MaxPoolSize + messaging.MaxPoolSize + jobs.MaxPoolSize + health.MaxPoolSize);
 
         Assert.All([app, cache, messaging, jobs, health], pool =>
         {

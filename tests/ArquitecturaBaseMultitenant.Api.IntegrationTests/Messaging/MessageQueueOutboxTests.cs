@@ -2,8 +2,11 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -231,13 +234,113 @@ public sealed class MessageQueueOutboxTests(ApiFactory factory) : IClassFixture<
         Assert.True(tracker.WasReceived(recoveredId));
     }
 
+    [Fact]
+    public async Task Runs_as_platform_message_enqueues_from_organization_platform_and_unscoped_and_throws_when_tenant_id_is_set()
+    {
+        var tracker = new OutboxProbeTracker();
+        await using var host = CreateProbeHost(tracker, scheduledPollSeconds: 1);
+        await using var platformHost = CreateProbeHost(tracker, scheduledPollSeconds: 1, simulatedAccess: Access.Platform);
+
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+
+        var fromOrgId = Guid.NewGuid();
+        var fromPlatformId = Guid.NewGuid();
+        var fromUnscopedId = Guid.NewGuid();
+        var fromOrgDelayedId = Guid.NewGuid();
+
+        var waitFromOrg = tracker.WaitForAsync(fromOrgId);
+        var waitFromPlatform = tracker.WaitForAsync(fromPlatformId);
+        var waitFromUnscoped = tracker.WaitForAsync(fromUnscopedId);
+        var waitFromOrgDelayed = tracker.WaitForAsync(fromOrgDelayedId);
+
+        // 1. Desde una organización activa: con TenantId nulo se encola (inmediato y agendado), pero con TenantId (propio o ajeno) lanza.
+        await using (var orgScope = host.Services.CreateAsyncScope())
+        {
+            using var entered = orgScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantA);
+            var unitOfWork = orgScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var queue = orgScope.ServiceProvider.GetRequiredService<IMessageQueue>();
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                unitOfWork.ExecuteInTransactionAsync(async ct =>
+                {
+                    await queue.SendAsync(new PlatformSignalProbeMessage(tenantA, Guid.NewGuid()), ct);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, Ct));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                unitOfWork.ExecuteInTransactionAsync(async ct =>
+                {
+                    await queue.SendAsync(new PlatformSignalProbeMessage(tenantB, Guid.NewGuid()), TimeSpan.FromSeconds(5), ct);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, Ct));
+
+            var sent = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await queue.SendAsync(new PlatformSignalProbeMessage(null, fromOrgId), ct);
+                await queue.SendAsync(new PlatformSignalProbeMessage(null, fromOrgDelayedId), TimeSpan.FromMilliseconds(150), ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(sent.IsSuccess);
+        }
+
+        // 2. Desde un operador de Plataforma: con TenantId nulo se encola; con TenantId no nulo lanza.
+        await using (var platformScope = platformHost.Services.CreateAsyncScope())
+        {
+            var unitOfWork = platformScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var queue = platformScope.ServiceProvider.GetRequiredService<IMessageQueue>();
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                unitOfWork.ExecuteInTransactionAsync(async ct =>
+                {
+                    await queue.SendAsync(new PlatformSignalProbeMessage(tenantA, Guid.NewGuid()), ct);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, Ct));
+
+            var sent = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await queue.SendAsync(new PlatformSignalProbeMessage(null, fromPlatformId), ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(sent.IsSuccess);
+        }
+
+        // 3. Sin alcance ni usuario (pedido anónimo o ingesta de sistema): con TenantId nulo se encola; con TenantId no nulo lanza.
+        await using (var unscoped = host.Services.CreateAsyncScope())
+        {
+            var unitOfWork = unscoped.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var queue = unscoped.ServiceProvider.GetRequiredService<IMessageQueue>();
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                unitOfWork.ExecuteInTransactionAsync(async ct =>
+                {
+                    await queue.SendAsync(new PlatformSignalProbeMessage(tenantA, Guid.NewGuid()), ct);
+                    return Result.Success();
+                }, CommitPolicy.OnSuccess, Ct));
+
+            var sent = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await queue.SendAsync(new PlatformSignalProbeMessage(null, fromUnscopedId), ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(sent.IsSuccess);
+        }
+
+        await Task.WhenAll(
+            waitFromOrg.WaitAsync(FastDeliveryDeadline, Ct),
+            waitFromPlatform.WaitAsync(FastDeliveryDeadline, Ct),
+            waitFromUnscoped.WaitAsync(FastDeliveryDeadline, Ct),
+            waitFromOrgDelayed.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+    }
+
     private WebApplicationFactory<Program> CreateProbeHost(
         OutboxProbeTracker tracker,
         int fallbackPollSeconds = 30,
         int scheduledPollSeconds = 5,
         int outboxStaleSeconds = 60,
         int sweepSeconds = 30,
-        bool fastRecoveryTimers = false) =>
+        bool fastRecoveryTimers = false,
+        Access? simulatedAccess = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Queues:FallbackPollSeconds", fallbackPollSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -248,6 +351,13 @@ public sealed class MessageQueueOutboxTests(ApiFactory factory) : IClassFixture<
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton(tracker);
+                services.AddSingleton<IQueuedMessageContributor, PlatformSignalProbeContributor>();
+                services.AddScoped<IQueuedMessageConsumer<PlatformSignalProbeMessage>, PlatformSignalProbeConsumer>();
+                if (simulatedAccess is { } access)
+                {
+                    services.AddScoped<ICurrentUser>(_ => new SimulatedCurrentUser(access));
+                }
+
                 services.ConfigureWolverine(opts =>
                 {
                     if (fastRecoveryTimers)
@@ -277,6 +387,37 @@ public sealed class MessageQueueOutboxTests(ApiFactory factory) : IClassFixture<
     }
 
     public sealed record OutboxProbeMessage(Guid? TenantId, Guid ItemId) : IQueuedMessage;
+
+    public sealed record PlatformSignalProbeMessage(Guid? TenantId, Guid ItemId) : IQueuedMessage;
+
+    public sealed class PlatformSignalProbeContributor : IQueuedMessageContributor
+    {
+        public IEnumerable<QueuedMessageDefinition> Messages
+        {
+            get
+            {
+                yield return QueuedMessageDefinition.For<PlatformSignalProbeMessage>(
+                    "probe.platform-signal",
+                    [TimeSpan.FromSeconds(5)],
+                    runsAsPlatform: true);
+            }
+        }
+    }
+
+    public sealed class PlatformSignalProbeConsumer(OutboxProbeTracker tracker) : IQueuedMessageConsumer<PlatformSignalProbeMessage>
+    {
+        public Task<Result> ConsumeAsync(PlatformSignalProbeMessage message, CancellationToken ct)
+        {
+            tracker.Record(message.ItemId);
+            return Task.FromResult(Result.Success());
+        }
+    }
+
+    private sealed class SimulatedCurrentUser(Access access) : ICurrentUser
+    {
+        public Guid? UserId { get; } = Guid.NewGuid();
+        public Access? Access { get; } = access;
+    }
 
     [WolverineHandler]
     public sealed class OutboxProbeHandler

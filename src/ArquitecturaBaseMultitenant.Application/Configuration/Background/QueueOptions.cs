@@ -19,6 +19,10 @@ public sealed class QueueOptions : IValidatableObject
 
     public QueueCodeGenerationMode TypeLoadMode { get; init; } = QueueCodeGenerationMode.Static;
 
+    /// <summary>Mensajes procesados en paralelo por copia en la cola general <c>work</c> (KAN-398).</summary>
+    [Range(1, 64)]
+    public int WorkParallelMessages { get; init; } = 4;
+
     [Range(1, 300)]
     public int FallbackPollSeconds { get; init; } = 30;
 

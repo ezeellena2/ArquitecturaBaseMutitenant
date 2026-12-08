@@ -4,6 +4,8 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using JasperFx;
 using JasperFx.CodeGeneration;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Wolverine;
 using Wolverine.Configuration;
 using Wolverine.ErrorHandling;
@@ -15,15 +17,58 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
 /// Catálogo validado de todos los <see cref="QueuedMessageDefinition"/> aportados por <see cref="IQueuedMessageContributor"/>
-/// en el contenedor (ADR 0076 §4). Falla al arrancar si hay identidades o tipos repetidos.
+/// en el contenedor (ADR 0076 §4). Falla al arrancar si hay identidades o tipos repetidos, o si un mensaje apunta a una
+/// cola dedicada que ningún módulo declaró con <see cref="QueuesRegistration.AddQueuedMessageListener"/>.
 /// </summary>
 public sealed class QueuedMessageCatalog
 {
     private readonly FrozenDictionary<Type, QueuedMessageDefinition> _byType;
 
     public QueuedMessageCatalog(IEnumerable<IQueuedMessageContributor> contributors)
+        : this(contributors, listeners: null, enforceDeclaredListeners: false)
+    {
+    }
+
+    [ActivatorUtilitiesConstructor]
+    public QueuedMessageCatalog(
+        IEnumerable<IQueuedMessageContributor> contributors,
+        IEnumerable<QueuedMessageListenerRegistration> listeners)
+        : this(contributors, listeners, enforceDeclaredListeners: true)
+    {
+    }
+
+    private QueuedMessageCatalog(
+        IEnumerable<IQueuedMessageContributor> contributors,
+        IEnumerable<QueuedMessageListenerRegistration>? listeners,
+        bool enforceDeclaredListeners)
     {
         ArgumentNullException.ThrowIfNull(contributors);
+
+        var declaredQueues = new HashSet<string>(StringComparer.Ordinal) { QueuesRegistration.WorkQueueName };
+        var registeredListeners = new List<QueuedMessageListenerRegistration>();
+        if (listeners is not null)
+        {
+            foreach (var listener in listeners)
+            {
+                ArgumentNullException.ThrowIfNull(listener);
+
+                if (!QueuedMessageDefinition.IsValidQueueName(listener.QueueName)
+                    || string.Equals(listener.QueueName, QueuesRegistration.WorkQueueName, StringComparison.Ordinal)
+                    || listener.MaxParallelMessages < 1)
+                {
+                    throw new InvalidOperationException(
+                        $"Invalid dedicated queue listener registration '{listener.QueueName}' (maxParallelMessages={listener.MaxParallelMessages}).");
+                }
+
+                if (!declaredQueues.Add(listener.QueueName))
+                {
+                    throw new InvalidOperationException(
+                        $"Duplicate dedicated queue listener registration '{listener.QueueName}'.");
+                }
+
+                registeredListeners.Add(listener);
+            }
+        }
 
         var definitions = new List<QueuedMessageDefinition>();
         var byIdentity = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -53,6 +98,18 @@ public sealed class QueuedMessageCatalog
                         $"Queued message identity '{definition.Identity}' does not follow '<area>.<name>'.");
                 }
 
+                if (!QueuedMessageDefinition.IsValidQueueName(definition.Queue))
+                {
+                    throw new InvalidOperationException(
+                        $"Queued message '{definition.Identity}' declares invalid queue name '{definition.Queue}'.");
+                }
+
+                if (enforceDeclaredListeners && !declaredQueues.Contains(definition.Queue))
+                {
+                    throw new InvalidOperationException(
+                        $"Queued message '{definition.Identity}' targets undeclared queue '{definition.Queue}'. Register it with AddQueuedMessageListener.");
+                }
+
                 if (!byIdentity.Add(definition.Identity))
                 {
                     throw new InvalidOperationException(
@@ -70,10 +127,13 @@ public sealed class QueuedMessageCatalog
         }
 
         All = definitions.AsReadOnly();
+        Listeners = registeredListeners.AsReadOnly();
         _byType = byType.ToFrozenDictionary();
     }
 
     public IReadOnlyList<QueuedMessageDefinition> All { get; }
+
+    public IReadOnlyList<QueuedMessageListenerRegistration> Listeners { get; }
 
     public bool TryGet(Type messageType, out QueuedMessageDefinition definition)
     {
@@ -89,19 +149,30 @@ public sealed class QueuedMessageCatalog
 }
 
 /// <summary>
-/// Conecta en Wolverine todos los mensajes declarados en <see cref="QueuedMessageCatalog"/> una vez que los módulos y
-/// las pruebas terminaron de registrar sus <see cref="IQueuedMessageContributor"/> en DI.
+/// Conecta en Wolverine las colas dedicadas y todos los mensajes declarados en <see cref="QueuedMessageCatalog"/> una vez
+/// que los módulos y las pruebas terminaron de registrar sus oyentes e <see cref="IQueuedMessageContributor"/> en DI.
 /// </summary>
-internal sealed class QueuedMessageContributorsExtension(QueuedMessageCatalog catalog) : IWolverineExtension
+internal sealed class QueuedMessageContributorsExtension(
+    QueuedMessageCatalog catalog,
+    IConfiguration configuration) : IWolverineExtension
 {
     public void Configure(WolverineOptions options)
     {
+        var queueOptions = QueuesRegistration.ReadQueueOptions(configuration);
+        foreach (var listener in catalog.Listeners)
+        {
+            QueuesRegistration.ConfigureQueueListener(
+                options.ListenToPostgresqlQueue(listener.QueueName),
+                listener.MaxParallelMessages,
+                queueOptions);
+        }
+
         QueuedMessageTypeNaming.Register(catalog.All);
 
         foreach (var definition in catalog.All)
         {
             options.RegisterMessageType(definition.MessageType, definition.Identity);
-            options.PublishMessage(definition.MessageType).ToPostgresqlQueue(QueuesRegistration.WorkQueueName);
+            options.PublishMessage(definition.MessageType).ToPostgresqlQueue(definition.Queue);
             options.Discovery.IncludeType(typeof(QueuedMessageConsumerAdapter<>).MakeGenericType(definition.MessageType));
         }
 
@@ -175,6 +246,9 @@ internal sealed class QueuedMessageRetryPolicy(QueuedMessageCatalog catalog) : I
             {
                 continue;
             }
+
+            chain.OnException<QueuedMessageFailedException>(static exception => exception.IsPermanentFailure)
+                .MoveToErrorQueue();
 
             if (definition.RetryDelays.Count > 0)
             {
