@@ -30,11 +30,14 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
     {
         var recordingQueue = new RecordingMessageQueue();
         await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IMessageQueue>();
                 services.AddScoped<IMessageQueue>(_ => recordingQueue);
-            }));
+            });
+        });
         using var _ = host.CreateClient();
 
         // 1. Transacción sin OutboxMessage -> 0 señales.
@@ -81,9 +84,9 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
 
         Assert.Equal(2, recordingQueue.ImmediateDrainSignals);
 
-        // 4. Rollback real contra Wolverine/PostgreSQL: no queda ni OutboxMessage ni sobre de DrainOutbox.
+        // 4. Rollback real contra Wolverine/PostgreSQL (con DrainInBackground=true): no queda ni OutboxMessage ni sobre de DrainOutbox.
         await using var realQueueHost = factory.WithWebHostBuilder(builder =>
-            builder.UseSetting("Messaging:Outbox:DrainInBackground", "false"));
+            builder.UseSetting("Messaging:Outbox:DrainInBackground", "true"));
         using var __ = realQueueHost.CreateClient();
 
         var envelopesBefore = await CountDrainEnvelopesAsync();

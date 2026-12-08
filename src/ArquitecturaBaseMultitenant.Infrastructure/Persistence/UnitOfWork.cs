@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
+using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -11,6 +12,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 
@@ -21,7 +23,8 @@ internal sealed partial class UnitOfWork(
     IRecentPlatformProofContext recentProofs,
     TimeProvider clock,
     ILogger<UnitOfWork> logger,
-    Lazy<IMessageQueue?>? messageQueue = null) : IUnitOfWork
+    Lazy<IMessageQueue?>? messageQueue = null,
+    IOptions<OutboxOptions>? outboxOptions = null) : IUnitOfWork
 {
     private IDbContextTransaction? _transaction;
 
@@ -66,6 +69,7 @@ internal sealed partial class UnitOfWork(
             }
 
             if (dbContext.ChangeTracker.Entries<OutboxMessage>().Any(entry => entry.State == EntityState.Added)
+                && (outboxOptions?.Value.DrainInBackground ?? true)
                 && messageQueue?.Value is { } queue
                 && queue is not DisabledMessageQueue)
             {
