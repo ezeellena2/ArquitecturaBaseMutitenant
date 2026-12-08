@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
@@ -9,7 +10,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 /// nada se invalida. También vale para la transacción implícita de un guardado sin unidad de trabajo. El invalidador se
 /// resuelve recién al confirmar: construir un DbContext no levanta Redis.
 /// </summary>
-internal sealed class CacheGenerationInterceptor(PendingCacheTags pending, Lazy<CacheTagInvalidator> invalidator)
+internal sealed class CacheGenerationInterceptor(
+    PendingCacheTags pending,
+    Lazy<CacheTagInvalidator> invalidator,
+    IHttpContextAccessor? httpContextAccessor = null)
     : DbTransactionInterceptor
 {
     // Las etiquetas llegan ordenadas: dos transacciones toman los locks de sus filas en el mismo orden.
@@ -71,7 +75,16 @@ internal sealed class CacheGenerationInterceptor(PendingCacheTags pending, Lazy<
 
     private string[] TakePending() => _advanced = pending.Take();
 
-    private Task Invalidate(string[] tags) => tags.Length == 0 ? Task.CompletedTask : invalidator.Value.InvalidateAsync(tags);
+    private Task Invalidate(string[] tags)
+    {
+        if (tags.Length == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        SharedCache.ClearRequestGenerations(httpContextAccessor?.HttpContext);
+        return invalidator.Value.InvalidateAsync(tags);
+    }
 
     private string[] TakeAdvanced()
     {

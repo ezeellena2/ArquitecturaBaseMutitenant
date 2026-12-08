@@ -46,6 +46,7 @@ internal sealed partial class RedisSecondWindowCounter(RedisConnection connectio
                 if (untilTicks <= current || Interlocked.CompareExchange(ref _useDurableUntilTicks, untilTicks, current) == current) break;
             }
 
+            metrics.ObserveException(exception, timeProvider);
             metrics.RateLimitFallback();
             LogFallback(logger, exception.GetType().Name);
             return null;

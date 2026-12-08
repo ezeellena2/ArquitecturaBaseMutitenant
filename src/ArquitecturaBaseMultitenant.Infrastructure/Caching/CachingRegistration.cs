@@ -37,6 +37,7 @@ internal static class CachingRegistration
     internal static IServiceCollection AddCacheGenerations(this IServiceCollection services)
     {
         if (services.Any(service => service.ServiceType == typeof(SharedCache))) return services;
+        services.AddHttpContextAccessor();
         services.AddMetrics();
         services.AddHybridCache(options => options.DefaultEntryOptions = new HybridCacheEntryOptions
         {
@@ -86,7 +87,7 @@ internal static class CachingRegistration
         })));
         services.AddSingleton<IDistributedCache>(provider => new ResilientDistributedCache(
             provider.GetRequiredService<RedisCache>(), provider.GetRequiredService<CacheMetrics>(),
-            provider.GetRequiredService<ILogger<ResilientDistributedCache>>()));
+            provider.GetRequiredService<ILogger<ResilientDistributedCache>>(), provider.GetService<TimeProvider>()));
         // Sin la etiqueta de /alive: la caché es readiness, no vida del proceso. Falla en Degraded, que responde 200: sin
         // Redis la copia sigue en el tráfico (ADR 0058).
         services.AddHealthChecks().AddCheck<RedisHealthCheck>("cache", failureStatus: HealthStatus.Degraded);

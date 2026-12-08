@@ -27,7 +27,7 @@ internal sealed class RateLimitService(IPlatformSettingsReader settings, IOption
     public Task<Result> AdmitAsync(RateLimitRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return OperationLog.RunAsync(logger, timeProvider, "AdmitRateLimit", async () =>
+        return OperationLog.RunQuietAsync(logger, timeProvider, "AdmitRateLimit", async () =>
         {
             if (request.Profiles.Count == 0) return Result.Success();
             var limits = await settings.FindRateLimitsAsync(cancellationToken) ?? defaults.Value.ToLimits();

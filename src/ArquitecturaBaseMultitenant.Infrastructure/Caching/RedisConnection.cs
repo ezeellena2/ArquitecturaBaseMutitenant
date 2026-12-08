@@ -38,6 +38,66 @@ internal sealed class RedisConnection(IOptions<CacheOptions> options) : IDisposa
             await _connection.Value.Result.DisposeAsync();
     }
 
+    internal async Task<string?> TryPublishLiteralAsync(string channel, string payload)
+    {
+        try
+        {
+            var connection = await GetAsync().ConfigureAwait(false);
+            await connection.GetSubscriber()
+                .PublishAsync(RedisChannel.Literal(channel), payload)
+                .ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception exception) when (IsTransientFailure(exception))
+        {
+            return exception.GetType().Name;
+        }
+    }
+
+    internal async Task<(IAsyncDisposable? Subscription, string? FailureExceptionType)> TrySubscribeLiteralAsync(
+        string channel,
+        Action<string> onMessage,
+        Action<string>? onUnsubscribeFailure = null)
+    {
+        try
+        {
+            var connection = await GetAsync().ConfigureAwait(false);
+            var queue = await connection.GetSubscriber()
+                .SubscribeAsync(RedisChannel.Literal(channel))
+                .ConfigureAwait(false);
+            queue.OnMessage(message =>
+            {
+                if (!message.Message.IsNull)
+                {
+                    onMessage(message.Message.ToString());
+                }
+            });
+            return (new LiteralSubscription(queue, onUnsubscribeFailure), null);
+        }
+        catch (Exception exception) when (IsTransientFailure(exception))
+        {
+            return (null, exception.GetType().Name);
+        }
+    }
+
+    private static bool IsTransientFailure(Exception exception) =>
+        exception is RedisException or TimeoutException or ObjectDisposedException;
+
     private static async Task<IConnectionMultiplexer> ConnectAsync(CacheOptions options) =>
         await ConnectionMultiplexer.ConnectAsync(Configuration(options));
+
+    private sealed class LiteralSubscription(ChannelMessageQueue queue, Action<string>? onUnsubscribeFailure) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            try
+            {
+                await queue.UnsubscribeAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception) when (IsTransientFailure(exception))
+            {
+                onUnsubscribeFailure?.Invoke(exception.GetType().Name);
+            }
+        }
+    }
 }

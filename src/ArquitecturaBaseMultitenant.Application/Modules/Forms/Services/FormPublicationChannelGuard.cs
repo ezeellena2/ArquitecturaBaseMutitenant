@@ -22,6 +22,6 @@ internal sealed class FormPublicationChannelGuard(IFormMetaCallQuotaService meta
     /// Toma la resolución de la publicación antes de leer su estado, y la conserva hasta que se libera. <c>null</c> si otra
     /// persona la está resolviendo: el llamador responde como si ya estuviera resuelta.
     /// </summary>
-    public Task<IAsyncDisposable?> TryHoldResolutionAsync(Guid publicationId, CancellationToken ct) =>
+    public Task<IExclusiveSlot?> TryHoldResolutionAsync(Guid publicationId, CancellationToken ct) =>
         slots.TryTakeAsync(ResolutionScope, publicationId, ct);
 }

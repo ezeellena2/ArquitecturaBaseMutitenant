@@ -269,7 +269,7 @@ public sealed class AssistantUploadSlotTests
 
         private sealed class Observer(IExclusiveSlots inner, SemaphoreSlim taken) : IExclusiveSlots
         {
-            public async Task<IAsyncDisposable?> TryTakeAsync(string scope, Guid holderId, CancellationToken cancellationToken)
+            public async Task<IExclusiveSlot?> TryTakeAsync(string scope, Guid holderId, CancellationToken cancellationToken)
             {
                 var slot = await inner.TryTakeAsync(scope, holderId, cancellationToken);
                 if (slot is not null && scope == UploadScope) taken.Release();

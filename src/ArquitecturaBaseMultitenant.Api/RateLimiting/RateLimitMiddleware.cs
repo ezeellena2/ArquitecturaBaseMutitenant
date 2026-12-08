@@ -12,12 +12,28 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 namespace ArquitecturaBaseMultitenant.Api.RateLimiting;
 
+/// <summary>Tramo del pipeline HTTP en el que corre <see cref="RateLimitMiddleware"/> (<c>KAN-470</c>).</summary>
+public enum RateLimitStage
+{
+    /// <summary>
+    /// Antes de <see cref="TenantResolutionMiddleware"/> y <see cref="PublicSiteResolutionMiddleware"/>: cobra <c>PublicIp</c>,
+    /// <c>Ip</c>, <c>Identity</c> y los perfiles <c>[RateLimit]</c> de ruta partidos por IP o identidad.
+    /// </summary>
+    PreTenancy = 1,
+
+    /// <summary>
+    /// Después de <see cref="TenantResolutionMiddleware"/>: cobra <c>Tenant</c> y perfiles <c>[RateLimit]</c> partidos por
+    /// organización únicamente cuando la membresía activa ya quedó resuelta en <see cref="ITenantContext"/>.
+    /// </summary>
+    Tenant = 2,
+}
+
 /// <summary>
-/// Admite cada petición de la API en sus cuotas compartidas (E9), después de autenticar y de resolver la organización: la
-/// IP real (la pública en el sitio de una organización), la identidad firmada, la organización del claim y el perfil que
-/// declare la ruta. Quedan afuera los assets, los probes y <c>/connect</c>. Un rechazo es 429 con retryAfter y Retry-After.
+/// Admite cada petición de la API en sus cuotas compartidas (E9, partido en dos tramos por <c>KAN-470</c>): primero IP e
+/// identidad firmada antes de consultar organización o sitio público, y luego la organización del claim únicamente para
+/// miembros activos resueltos. Quedan afuera los assets, los probes y <c>/connect</c>. Un rechazo es 429 con retryAfter y Retry-After.
 /// </summary>
-public sealed class RateLimitMiddleware(RequestDelegate next)
+public sealed class RateLimitMiddleware(RequestDelegate next, RateLimitStage stage)
 {
     private static readonly PathString Api = new("/api");
 
@@ -33,37 +49,59 @@ public sealed class RateLimitMiddleware(RequestDelegate next)
             return;
         }
 
+        var isPublicSite = endpoint?.Metadata.GetMetadata<PublicSiteAttribute>() is not null;
         var userId = SignedUserId(context.User);
         Guid? tenantId = null;
         var profiles = new List<RateLimitProfile>(4);
-        if (isApi)
+
+        if (stage == RateLimitStage.PreTenancy)
         {
-            // El sitio público no inventa una identidad ni una organización por el subdominio.
-            if (endpoint?.Metadata.GetMetadata<PublicSiteAttribute>() is not null)
+            if (isApi)
             {
-                profiles.Add(RateLimitProfile.PublicIp);
-            }
-            else
-            {
-                profiles.Add(RateLimitProfile.Ip);
-                tenantId = tenant.TenantId;
-                if (tenantId is not null) profiles.Add(RateLimitProfile.Tenant);
+                // El sitio público no inventa una identidad ni una organización por el subdominio.
+                profiles.Add(isPublicSite ? RateLimitProfile.PublicIp : RateLimitProfile.Ip);
+                if (userId is not null)
+                {
+                    profiles.Add(RateLimitProfile.Identity);
+                }
             }
 
-            if (userId is not null) profiles.Add(RateLimitProfile.Identity);
+            // La cuota de persona de una ruta no aplica a quien todavía no la tiene: la IP ya cuenta el pedido y el acceso lo rechaza con 401.
+            if (route is not null && RateLimitProfiles.PartitionOf(route.Profile) switch
+            {
+                RateLimitPartitionKind.Identity => userId is not null,
+                RateLimitPartitionKind.Tenant => false,
+                _ => true,
+            })
+            {
+                profiles.Add(route.Profile);
+            }
+        }
+        else
+        {
+            tenantId = !isPublicSite ? tenant.TenantId : null;
+            if (isApi && tenantId is not null)
+            {
+                profiles.Add(RateLimitProfile.Tenant);
+            }
+
+            if (route is not null
+                && RateLimitProfiles.PartitionOf(route.Profile) == RateLimitPartitionKind.Tenant
+                && tenantId is not null)
+            {
+                profiles.Add(route.Profile);
+            }
         }
 
-        // La cuota de persona u organización de una ruta no aplica a quien todavía no la tiene: la IP ya cuenta el pedido y
-        // el acceso lo rechaza después con 401.
-        if (route is not null && RateLimitProfiles.PartitionOf(route.Profile) switch
+        if (profiles.Count == 0)
         {
-            RateLimitPartitionKind.Identity => userId is not null,
-            RateLimitPartitionKind.Tenant => tenantId is not null,
-            _ => true,
-        })
-            profiles.Add(route.Profile);
-        var admitted = await rateLimits.AdmitAsync(new RateLimitRequest(profiles,
-            context.Connection.RemoteIpAddress?.ToString(), userId, tenantId), context.RequestAborted);
+            await next(context);
+            return;
+        }
+
+        var admitted = await rateLimits.AdmitAsync(
+            new RateLimitRequest(profiles, context.Connection.RemoteIpAddress?.ToString(), userId, tenantId),
+            context.RequestAborted);
         if (admitted.IsSuccess)
         {
             await next(context);

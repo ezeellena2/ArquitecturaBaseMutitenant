@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Legal;
+using ArquitecturaBaseMultitenant.Domain.PublicSite;
 using ArquitecturaBaseMultitenant.Domain.ReferenceData;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -25,6 +26,8 @@ internal static class CacheTags
     internal static string Database { get; } = CacheKeys.Platform("database");
 
     internal static string PlatformConfiguration { get; } = CacheKeys.Platform("settings");
+
+    internal static string PublicSites { get; } = CacheKeys.Platform("public-sites");
 
     internal static string References { get; } = CacheKeys.Platform("ref");
 
@@ -55,8 +58,11 @@ internal static class CacheTags
         if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) return [];
         return entry.Entity switch
         {
-            // El nombre de la organización viaja en sus preferencias cacheadas.
+            // El nombre de la organización viaja en sus preferencias cacheadas; su slug y estado gobiernan también su sitio público.
+            Tenant tenant when tenant.Kind == TenantKind.Business => [Organization(tenant.Id), Settings(tenant.Id), PublicSites],
             Tenant tenant => [Organization(tenant.Id), Settings(tenant.Id)],
+            ReservedTenantSlug => [PublicSites],
+            PublicPage => [PublicSites],
             // De la cuenta, una caché sólo lee su estado: el sello o los intentos de ingreso no la cambian.
             ApplicationUser user when entry.State != EntityState.Modified
                 || entry.Property(nameof(ApplicationUser.Status)).IsModified => [Account(user.Id)],

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -6,10 +7,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.PublicSite;
 using ArquitecturaBaseMultitenant.Application.Models.Settings;
+using ArquitecturaBaseMultitenant.Domain.PublicSite;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -18,7 +24,9 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -382,6 +390,172 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
         Assert.Equal(expected, stored?.WhatsAppWebhook);
     }
 
+    [Fact]
+    public async Task Stage_one_cuts_public_ip_before_public_site_reader_and_missing_slugs_never_write_to_redis()
+    {
+        await SetLimitsAsync(TestRateLimits.Unlimited with { PublicIp = new(1, 86_400) });
+        var environment = NewEnvironment();
+        var siteReads = new CountingPublicSiteProbe();
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Cache:Environment", environment);
+            builder.UseSetting("Authentication:LoginCode:HashKey", HashKey);
+            builder.UseSetting("Authentication:Issuer", "https://plataforma.test/");
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IStartupFilter, ClientIpStartupFilter>();
+                var registration = services.Last(service => service.ServiceType == typeof(IPublicSiteReader));
+                services.Replace(ServiceDescriptor.Scoped<IPublicSiteReader>(provider => new CountingPublicSiteReader(
+                    (IPublicSiteReader)ActivatorUtilities.CreateInstance(provider, registration.ImplementationType!),
+                    siteReads)));
+            });
+        });
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://plataforma.test"), AllowAutoRedirect = false });
+
+        // 1. Subdominio inexistente: 1 consulta a PublicSiteReader, 0 entradas s:<slug> en Redis, y el 2.º pedido de la misma IP
+        //    corta en el tramo 1 con 429 sin volver a llamar a PublicSiteReader.
+        var missingSlug = "noexiste-" + Guid.NewGuid().ToString("N")[..10];
+        var ip1 = RandomIp();
+        using (var firstMissing = await GetPublicSiteAsync(client, missingSlug, ip1))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, firstMissing.StatusCode);
+        }
+
+        Assert.Equal(1, siteReads.Calls);
+        await using var redis = await ConnectionMultiplexer.ConnectAsync(factory.CacheConnectionString);
+        var server = redis.GetServers().Single();
+        Assert.Empty(server.Keys(pattern: $"arquitecturabasemt:{environment}:*:s:{missingSlug}:*"));
+
+        using (var rejectedMissing = await GetPublicSiteAsync(client, missingSlug, ip1))
+        {
+            await AssertExceededAsync(rejectedMissing, 86_400);
+        }
+
+        Assert.Equal(1, siteReads.Calls);
+
+        // 2. Subdominio existente publicado: se cachea bajo s:<slug>, el 2.º pedido con otra IP sale de Redis sin SQL a PublicPages,
+        //    y despublicar invalida la generación en el acto.
+        var existingSlug = "tienda-" + Guid.NewGuid().ToString("N")[..10];
+        var sqlProbe = new SqlCommandCounter();
+        await using var trackedHost = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Cache:Environment", environment);
+            builder.UseSetting("Authentication:LoginCode:HashKey", HashKey);
+            builder.UseSetting("Authentication:Issuer", "https://plataforma.test/");
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IStartupFilter, ClientIpStartupFilter>();
+                services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(sqlProbe));
+            });
+        });
+        using var ownerClient = Browser(trackedHost);
+        var owner = await AccountJourney.RegisterAsync(trackedHost, ownerClient, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Sitio " + existingSlug, Ct);
+        await PublishSiteAsync(trackedHost.Services, tenantId, existingSlug);
+
+        using var publicClient = trackedHost.CreateClient(new() { BaseAddress = new Uri("https://plataforma.test"), AllowAutoRedirect = false });
+        sqlProbe.Reset();
+        using (var firstHit = await GetPublicSiteAsync(publicClient, existingSlug, RandomIp()))
+        {
+            Assert.Equal(HttpStatusCode.OK, firstHit.StatusCode);
+        }
+
+        // En el miss corren las 2 lecturas (PublicSiteReader.FindBySlugAsync + PublicPageReader.FindPublishedAsync).
+        Assert.Equal(2, sqlProbe.CountContaining("\"PublicPages\""));
+        Assert.NotEmpty(server.Keys(pattern: $"arquitecturabasemt:{environment}:*:s:{existingSlug}:*"));
+
+        sqlProbe.Reset();
+        using (var cachedHit = await GetPublicSiteAsync(publicClient, existingSlug, RandomIp()))
+        {
+            Assert.Equal(HttpStatusCode.OK, cachedHit.StatusCode);
+        }
+
+        // En el hit s:<slug> sale de Redis: PublicSiteReader hace 0 SQL y solo queda la lectura de PublicPageReader.
+        Assert.Equal(1, sqlProbe.CountContaining("\"PublicPages\""));
+
+        await UnpublishSiteAsync(trackedHost.Services, tenantId);
+        using (var afterUnpublish = await GetPublicSiteAsync(publicClient, existingSlug, RandomIp()))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, afterUnpublish.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Evicted_ex_member_never_spends_organization_quota_and_warm_request_reads_cache_generations_once()
+    {
+        await SetLimitsAsync(TestRateLimits.Unlimited);
+        var environment = NewEnvironment();
+        var sqlProbe = new SqlCommandCounter();
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Cache:Environment", environment);
+            builder.UseSetting("Authentication:LoginCode:HashKey", HashKey);
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IStartupFilter, ClientIpStartupFilter>();
+                services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(sqlProbe));
+            });
+        });
+
+        using var ownerClient = Browser(host);
+        using var exMemberClient = Browser(host);
+        var owner = await AccountJourney.RegisterAsync(host, ownerClient, Ct);
+        var exMember = await AccountJourney.RegisterAsync(host, exMemberClient, Ct);
+        var tenantId = await OrganizationJourney.StageAsync(factory, owner, "Ex miembro " + Guid.NewGuid().ToString("N")[..8], Ct);
+        var memberId = await OrganizationJourney.AddActiveMemberAsync(factory, tenantId, exMember.UserId, Ct);
+        await AccountJourney.AuthorizeAsync(ownerClient, "business", Ct, tenantId);
+        await AccountJourney.AuthorizeAsync(exMemberClient, "business", Ct, tenantId);
+
+        // Calentamos las cachés del dueño con una llamada previa y medimos las lecturas de generaciones de un pedido completo.
+        using (var warmup = await ownerClient.GetAsync("/api/roles/filter-counts", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, warmup.StatusCode);
+        }
+
+        sqlProbe.Reset();
+        using (var warmRequest = await ownerClient.GetAsync("/api/roles/filter-counts", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, warmRequest.StatusCode);
+        }
+
+        Assert.Equal(1, sqlProbe.CountContaining("\"CacheTagVersions\""));
+
+        // Echamos al miembro mientras conserva su token firmado con tenant_id.
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var entered = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
+                async ct =>
+                {
+                    var tracked = await db.Members.SingleAsync(row => row.Id == memberId, ct);
+                    return tracked.Remove();
+                },
+                CommitPolicy.OnSuccess,
+                Ct);
+        }
+
+        // Fijamos la cuota de la organización en 1 solo pedido disponible.
+        await SetLimitsAsync(TestRateLimits.Unlimited with { Tenant = new(1, 86_400) });
+
+        // El ex-miembro golpea una ruta privada (403) y /api/me (200 sin alcance de organización): ninguna gasta Tenant.
+        using (var forbidden = await exMemberClient.GetAsync("/api/roles/filter-counts", Ct))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        }
+
+        using (var globalMe = await exMemberClient.GetAsync("/api/me", Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, globalMe.StatusCode);
+        }
+
+        // El dueño legítimo conserva intacto el único cupo de su organización, y el siguiente ya responde 429.
+        await AssertAdmittedAsync(ownerClient, "/api/me");
+        using var exhausted = await ownerClient.GetAsync("/api/me", Ct);
+        await AssertExceededAsync(exhausted, 86_400);
+    }
+
     private WebApplicationFactory<Program> Host(string environment, string? redis = null) =>
         factory.WithWebHostBuilder(builder =>
         {
@@ -547,6 +721,124 @@ public sealed class DistributedRateLimitTests(ApiFactory factory) : IClassFixtur
         {
             Interlocked.Increment(ref _created);
             return inner.CreateScope();
+        }
+    }
+
+    private static async Task<HttpResponseMessage> GetPublicSiteAsync(HttpClient client, string slug, string ip)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://{slug}.plataforma.test/api/public-site");
+        request.Headers.Add(ClientIpHeader, ip);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static async Task PublishSiteAsync(IServiceProvider root, Guid tenantId, string slug)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
+            async ct =>
+            {
+                var tenant = await db.Tenants.SingleAsync(row => row.Id == tenantId, ct);
+                Assert.True(tenant.SetSlug(TenantSlug.Create(slug).Value).IsSuccess);
+                var page = await db.PublicPages.SingleOrDefaultAsync(ct);
+                if (page is null)
+                {
+                    page = PublicPage.Create();
+                    db.PublicPages.Add(page);
+                }
+
+                Assert.True(page.UpdateContent("Tienda " + slug, null, null, null, null, null).IsSuccess);
+                Assert.True(page.Publish(nowUtc).IsSuccess);
+                return Result.Success();
+            },
+            CommitPolicy.OnSuccess,
+            Ct);
+    }
+
+    private static async Task UnpublishSiteAsync(IServiceProvider root, Guid tenantId)
+    {
+        await using var scope = root.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
+            async ct =>
+            {
+                var page = await db.PublicPages.SingleAsync(ct);
+                return page.Unpublish();
+            },
+            CommitPolicy.OnSuccess,
+            Ct);
+    }
+
+    private sealed class CountingPublicSiteProbe
+    {
+        private int _calls;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        public void Increment() => Interlocked.Increment(ref _calls);
+    }
+
+    private sealed class CountingPublicSiteReader(IPublicSiteReader inner, CountingPublicSiteProbe probe) : IPublicSiteReader
+    {
+        public Task<PublicSiteRow?> FindBySlugAsync(string normalizedSlug, CancellationToken cancellationToken)
+        {
+            probe.Increment();
+            return inner.FindBySlugAsync(normalizedSlug, cancellationToken);
+        }
+    }
+
+    private sealed class SqlCommandCounter : DbCommandInterceptor
+    {
+        private readonly Lock _sync = new();
+        private readonly List<string> _commands = [];
+
+        public void Reset()
+        {
+            lock (_sync)
+            {
+                _commands.Clear();
+            }
+        }
+
+        public int CountContaining(string fragment)
+        {
+            lock (_sync)
+            {
+                return _commands.Count(sql => sql.Contains(fragment, StringComparison.Ordinal));
+            }
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Record(command.CommandText);
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<object> result,
+            CancellationToken cancellationToken = default)
+        {
+            Record(command.CommandText);
+            return ValueTask.FromResult(result);
+        }
+
+        private void Record(string sql)
+        {
+            lock (_sync)
+            {
+                _commands.Add(sql);
+            }
         }
     }
 }

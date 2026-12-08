@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using Microsoft.Extensions.Logging;
-using StackExchange.Redis;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
@@ -48,17 +47,10 @@ internal sealed partial class RedisAssistantTurnNotifier(
             return;
         }
 
-        try
+        var payload = isStop ? StopPayload : UpdatePayload;
+        if (await redis.TryPublishLiteralAsync(ChannelName(turnId), payload).ConfigureAwait(false) is { } failureType)
         {
-            var connection = await redis.GetAsync().ConfigureAwait(false);
-            var payload = isStop ? StopPayload : UpdatePayload;
-            await connection.GetSubscriber()
-                .PublishAsync(RedisChannel.Literal(ChannelName(turnId)), payload)
-                .ConfigureAwait(false);
-        }
-        catch (Exception exception) when (IsRedisFailure(exception))
-        {
-            LogPublishFallback(logger, exception.GetType().Name);
+            LogPublishFallback(logger, failureType);
         }
     }
 
@@ -68,53 +60,44 @@ internal sealed partial class RedisAssistantTurnNotifier(
         var hub = _hubs.GetOrAdd(turnId, static _ => new TurnHub());
         hub.Add(subscriber);
 
-        ChannelMessageQueue? queue = null;
+        IAsyncDisposable? remoteSubscription = null;
         if (redis is not null)
         {
-            try
+            var (subscription, failureType) = await redis.TrySubscribeLiteralAsync(
+                    ChannelName(turnId),
+                    payload => OnRedisMessage(subscriber, payload),
+                    unsubscribeFailure => LogSubscribeFallback(logger, unsubscribeFailure))
+                .ConfigureAwait(false);
+            remoteSubscription = subscription;
+            if (failureType is not null)
             {
-                var connection = await redis.GetAsync().ConfigureAwait(false);
-                queue = await connection.GetSubscriber()
-                    .SubscribeAsync(RedisChannel.Literal(ChannelName(turnId)))
-                    .ConfigureAwait(false);
-                queue.OnMessage(message => OnRedisMessage(subscriber, message.Message));
-            }
-            catch (Exception exception) when (IsRedisFailure(exception))
-            {
-                LogSubscribeFallback(logger, exception.GetType().Name);
+                LogSubscribeFallback(logger, failureType);
             }
         }
 
-        return new Subscription(this, turnId, subscriber, queue);
+        return new Subscription(this, turnId, subscriber, remoteSubscription);
     }
 
-    private static void OnRedisMessage(LocalSubscriber subscriber, RedisValue payload)
+    private static void OnRedisMessage(LocalSubscriber subscriber, string payload)
     {
-        if (payload == StopPayload || payload == "stop")
+        if (string.Equals(payload, StopPayload, StringComparison.Ordinal)
+            || string.Equals(payload, "stop", StringComparison.Ordinal))
         {
             subscriber.Signal(isStop: true);
         }
-        else if (payload == UpdatePayload || payload == "frame")
+        else if (string.Equals(payload, UpdatePayload, StringComparison.Ordinal)
+            || string.Equals(payload, "frame", StringComparison.Ordinal))
         {
             subscriber.Signal(isStop: false);
         }
     }
 
-    private async Task UnsubscribeAsync(Guid turnId, LocalSubscriber subscriber, ChannelMessageQueue? queue)
+    private async Task UnsubscribeAsync(Guid turnId, LocalSubscriber subscriber, IAsyncDisposable? remoteSubscription)
     {
         RemoveSubscriber(turnId, subscriber);
-        if (queue is null)
+        if (remoteSubscription is not null)
         {
-            return;
-        }
-
-        try
-        {
-            await queue.UnsubscribeAsync().ConfigureAwait(false);
-        }
-        catch (Exception exception) when (IsRedisFailure(exception))
-        {
-            LogSubscribeFallback(logger, exception.GetType().Name);
+            await remoteSubscription.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -130,9 +113,6 @@ internal sealed partial class RedisAssistantTurnNotifier(
             _hubs.TryRemove(KeyValuePair.Create(turnId, hub));
         }
     }
-
-    private static bool IsRedisFailure(Exception exception) =>
-        exception is RedisException or TimeoutException or ObjectDisposedException;
 
     private sealed class TurnHub
     {
@@ -262,7 +242,7 @@ internal sealed partial class RedisAssistantTurnNotifier(
         RedisAssistantTurnNotifier owner,
         Guid turnId,
         LocalSubscriber subscriber,
-        ChannelMessageQueue? queue) : IAssistantTurnSignalSubscription
+        IAsyncDisposable? remoteSubscription) : IAssistantTurnSignalSubscription
     {
         private int _disposed;
 
@@ -276,7 +256,7 @@ internal sealed partial class RedisAssistantTurnNotifier(
                 return;
             }
 
-            await owner.UnsubscribeAsync(turnId, subscriber, queue).ConfigureAwait(false);
+            await owner.UnsubscribeAsync(turnId, subscriber, remoteSubscription).ConfigureAwait(false);
         }
     }
 

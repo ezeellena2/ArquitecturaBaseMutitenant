@@ -84,6 +84,7 @@ internal sealed partial class RedisRateLimitCounter(RedisConnection connection, 
                 _recoveringUntilTicks.AddOrUpdate(bucket.Profile, until, (_, current) => Math.Max(current, until));
             }
 
+            metrics.ObserveException(exception, timeProvider);
             metrics.RateLimitFallback();
             LogFallback(logger, exception.GetType().Name);
             return null;

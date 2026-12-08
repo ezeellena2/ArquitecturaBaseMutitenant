@@ -19,6 +19,9 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
     private static readonly CacheEntry Entry =
         new(CacheKeys.Platform("settings"), [CacheTags.PlatformConfiguration], TimeSpan.FromMinutes(5));
 
+    private static readonly CacheEntry BrandingEntry =
+        new(CacheKeys.Platform("branding"), [CacheTags.PlatformConfiguration], TimeSpan.FromMinutes(5));
+
     public async Task<PlatformSettingsRow?> FindAsync(CancellationToken cancellationToken)
     {
         var cached = await cache.GetOrLoadAsync(Entry, 0,
@@ -67,10 +70,14 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
 
     public async Task<PlatformBrandingRow> FindBrandingAsync(CancellationToken cancellationToken)
     {
-        var saved = await Singleton(context)
-            .Select(settings => new { settings.AppName, settings.SenderName, settings.EmailLogoUrl })
-            .SingleOrDefaultAsync(cancellationToken);
-        return new PlatformBrandingRow(saved?.AppName ?? defaults.AppName, saved?.SenderName ?? defaults.SenderName,
+        var saved = await cache.GetOrLoadAsync(
+            BrandingEntry,
+            0,
+            static (services, _, ct) => LoadBrandingAsync(services.GetRequiredService<ApplicationDbContext>(), ct),
+            cancellationToken);
+        return new PlatformBrandingRow(
+            saved?.AppName ?? defaults.AppName,
+            saved?.SenderName ?? defaults.SenderName,
             PlatformSettings.EffectiveLogoUrl(saved?.EmailLogoUrl, defaults.LogoUrl));
     }
 
@@ -86,6 +93,13 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
         Singleton(context).Select(settings => new CachedSettings(settings.ConsumerSignup, settings.BusinessSignup,
                 settings.MaxOwnedOrganizations, settings.AccountDeletionGraceDays, settings.Version, settings.RateLimits))
             .SingleOrDefaultAsync(cancellationToken);
+
+    private static Task<CachedBranding?> LoadBrandingAsync(ApplicationDbContext context, CancellationToken cancellationToken) =>
+        Singleton(context)
+            .Select(settings => new CachedBranding(settings.AppName, settings.SenderName, settings.EmailLogoUrl))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    private sealed record CachedBranding(string? AppName, string? SenderName, string? EmailLogoUrl);
 
     /// <summary>Lo que guarda la caché: la configuración sin los correos de contacto.</summary>
     private sealed record CachedSettings(ConsumerSignupMode ConsumerSignup, BusinessSignupMode BusinessSignup,

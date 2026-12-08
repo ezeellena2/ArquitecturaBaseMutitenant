@@ -203,6 +203,88 @@ public sealed class DistributedCacheTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Json_deserialization_failure_from_corrupt_or_unknown_enum_payload_recovers_from_postgres_without_500()
+    {
+        var reads = new TenantReads();
+        await using var host = Host(reads);
+        var (tenantId, _) = await NewOrganizationAsync(host.Services);
+        var statuses = host.Services.GetRequiredService<ITenantStatusCache>();
+        Assert.Equal(TenantStatus.Active, await statuses.GetStatusAsync(tenantId, Ct));
+        Assert.Equal(1, reads.Count);
+
+        var key = await PhysicalKeyAsync(host.Services, CacheKeys.Tenant(tenantId, "status"), CacheTags.Organization(tenantId));
+        await using var redis = await ConnectionMultiplexer.ConnectAsync(factory.CacheConnectionString);
+        var database = redis.GetDatabase();
+
+        // 1. JSON truncado / inválido en Redis -> JsonException -> borra clave física y recarga desde PostgreSQL.
+        var malformed = Encoding.UTF8.GetBytes("{malformed-json");
+        await WritePayloadAsync(database, key, malformed);
+        Assert.Equal(TenantStatus.Active, await statuses.GetStatusAsync(tenantId, Ct));
+        Assert.Equal(2, reads.Count);
+        Assert.NotEqual(malformed, await PayloadAsync(database, key));
+
+        // 2. Valor de enum desconocido escrito por una versión futura -> JsonException -> borra clave y recarga.
+        var unknownEnum = Encoding.UTF8.GetBytes("{\"SchemaVersion\":1,\"Generations\":\"0.0\",\"Value\":\"UnknownFutureStatus\"}");
+        await WritePayloadAsync(database, key, unknownEnum);
+        Assert.Equal(TenantStatus.Active, await statuses.GetStatusAsync(tenantId, Ct));
+        Assert.Equal(3, reads.Count);
+        Assert.NotEqual(unknownEnum, await PayloadAsync(database, key));
+    }
+
+    [Fact]
+    public async Task Platform_branding_is_cached_under_p_branding_and_updates_when_settings_change()
+    {
+        var environment = "branding-" + Guid.NewGuid().ToString("N")[..12];
+        await using var host = Host(environment: environment);
+        await host.Services.GetRequiredService<Infrastructure.Persistence.Seed.DatabaseSeeder>().SeedAsync(Ct);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var initial = await scope.ServiceProvider.GetRequiredService<IPlatformSettingsReader>().FindBrandingAsync(Ct);
+            Assert.False(string.IsNullOrWhiteSpace(initial.AppName));
+        }
+
+        await using var redis = await ConnectionMultiplexer.ConnectAsync(factory.CacheConnectionString);
+        var server = redis.GetServers().Single();
+        Assert.Contains(
+            server.Keys(pattern: $"arquitecturabasemt:{environment}:*"),
+            key => key.ToString().Contains(":p:branding:", StringComparison.Ordinal));
+
+        var customName = "Marca " + Guid.NewGuid().ToString("N")[..6];
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            var db = services.GetRequiredService<ApplicationDbContext>();
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
+                async ct =>
+                {
+                    var settings = await db.PlatformSettings.SingleAsync(ct);
+                    var updated = settings.UpdateRules(null, null, null, customName, "Equipo Marca", null);
+                    if (updated.IsSuccess)
+                    {
+                        db.SecurityEvents.Add(Domain.Auditing.SecurityEvent.ForPlatformSettings(
+                            Domain.Auditing.AuditActorKind.System,
+                            Guid.Empty,
+                            "Prueba caché p:branding",
+                            nowUtc));
+                    }
+
+                    return updated;
+                },
+                CommitPolicy.OnSuccess,
+                Ct);
+        }
+
+        await using (var verifyScope = host.Services.CreateAsyncScope())
+        {
+            var updatedBranding = await verifyScope.ServiceProvider.GetRequiredService<IPlatformSettingsReader>().FindBrandingAsync(Ct);
+            Assert.Equal(customName, updatedBranding.AppName);
+            Assert.Equal("Equipo Marca", updatedBranding.SenderName);
+        }
+    }
+
+    [Fact]
     public async Task Contact_emails_never_reach_redis()
     {
         const string Sales = "ventas-cache@example.test";

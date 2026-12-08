@@ -92,13 +92,15 @@ app.UseMiddleware<InstalledModuleRouteMiddleware>();
 
 app.UseAuthentication();
 app.UseOpsDashboard();
+// E9 + KAN-470 (tramo 1): IP, PublicIp, identidad firmada y cuotas de ruta por IP/identidad antes de consultar organización o sitio público.
+app.UseMiddleware<RateLimitMiddleware>(RateLimitStage.PreTenancy);
 app.UseMiddleware<TenantResolutionMiddleware>();
+// KAN-470 (tramo 2): organización del claim y cuotas por organización solo cuando la membresía activa ya fue validada.
+app.UseMiddleware<RateLimitMiddleware>(RateLimitStage.Tenant);
 // Los ids de la persona y de la organización en el scope de los logs del pedido (N10).
 app.UseMiddleware<RequestLogScopeMiddleware>();
 app.UseMiddleware<TenantTelemetryMiddleware>();
 app.UseMiddleware<PublicSiteResolutionMiddleware>();
-// E9: las cuotas compartidas cuentan con la identidad firmada y la organización del claim ya resueltas.
-app.UseMiddleware<RateLimitMiddleware>();
 app.UseMiddleware<LegalAcceptanceMiddleware>();
 app.UseMiddleware<FeatureGateMiddleware>();
 app.UseAuthorization();

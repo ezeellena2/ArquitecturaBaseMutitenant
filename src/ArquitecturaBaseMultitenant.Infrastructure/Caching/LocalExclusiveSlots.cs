@@ -11,16 +11,21 @@ internal sealed class LocalExclusiveSlots : IExclusiveSlots
 {
     private readonly ConcurrentDictionary<(string Scope, Guid Holder), byte> _taken = new();
 
-    public Task<IAsyncDisposable?> TryTakeAsync(string scope, Guid holderId, CancellationToken cancellationToken)
+    public Task<IExclusiveSlot?> TryTakeAsync(string scope, Guid holderId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scope);
         var key = (scope, holderId);
-        return Task.FromResult<IAsyncDisposable?>(_taken.TryAdd(key, 0) ? new Slot(_taken, key) : null);
+        return Task.FromResult<IExclusiveSlot?>(_taken.TryAdd(key, 0) ? new Slot(_taken, key) : null);
     }
 
-    private sealed class Slot(ConcurrentDictionary<(string Scope, Guid Holder), byte> taken, (string Scope, Guid Holder) key) : IAsyncDisposable
+    private sealed class Slot(ConcurrentDictionary<(string Scope, Guid Holder), byte> taken, (string Scope, Guid Holder) key)
+        : IExclusiveSlot
     {
         private int _released;
+
+        public bool IsLeaseLost => false;
+
+        public CancellationToken LeaseLost => CancellationToken.None;
 
         public ValueTask DisposeAsync()
         {

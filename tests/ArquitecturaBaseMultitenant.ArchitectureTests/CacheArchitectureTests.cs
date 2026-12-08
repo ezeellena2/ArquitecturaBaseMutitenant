@@ -41,6 +41,7 @@ public sealed class CacheArchitectureTests
         Caching + ".TenantFeatureCache",
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.TenantSettingsReader",
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.PlatformSettingsReader",
+        "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.PublicSiteReader",
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.ReferenceDataReader",
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers.LegalReader",
     };

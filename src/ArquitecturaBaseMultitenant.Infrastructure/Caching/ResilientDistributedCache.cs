@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 /// generaciones ya avanzaron. La cancelación del pedido sí se propaga.
 /// </summary>
 internal sealed partial class ResilientDistributedCache(IDistributedCache redis, CacheMetrics metrics,
-    ILogger<ResilientDistributedCache> logger) : IDistributedCache
+    ILogger<ResilientDistributedCache> logger, TimeProvider? timeProvider = null) : IDistributedCache
 {
     public byte[]? Get(string key)
     {
@@ -122,6 +122,7 @@ internal sealed partial class ResilientDistributedCache(IDistributedCache redis,
 
     private void WriteFailed(Exception exception)
     {
+        metrics.ObserveException(exception, timeProvider ?? TimeProvider.System);
         if (CacheMetrics.Invalidating)
         {
             InvalidationFailed(exception);
@@ -134,6 +135,7 @@ internal sealed partial class ResilientDistributedCache(IDistributedCache redis,
 
     private void InvalidationFailed(Exception exception)
     {
+        metrics.ObserveException(exception, timeProvider ?? TimeProvider.System);
         metrics.InvalidationFailed();
         LogInvalidationFailed(logger, exception.GetType().Name);
     }

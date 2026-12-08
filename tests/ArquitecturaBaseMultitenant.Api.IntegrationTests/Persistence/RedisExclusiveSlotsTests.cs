@@ -28,6 +28,46 @@ public sealed class RedisExclusiveSlotsTests
     }
 
     [Fact]
+    public async Task Losing_the_redis_key_makes_renew_return_zero_signals_lease_lost_logs_a_warning_and_stops_renewing()
+    {
+        var (connection, slots, clock, logger) = await NewSlotsAsync();
+        var holderId = Guid.NewGuid();
+        var slot = await slots.TryTakeAsync("upload", holderId, Ct);
+        Assert.NotNull(slot);
+        Assert.False(slot.IsLeaseLost);
+        Assert.False(slot.LeaseLost.IsCancellationRequested);
+
+        var multiplexer = await connection.GetAsync();
+        var server = multiplexer.GetServers().Single();
+        var key = Assert.Single(server.Keys(pattern: $"*{{slot}}:upload:{holderId:N}"));
+        Assert.True(await multiplexer.GetDatabase().KeyDeleteAsync(key));
+
+        await WaitForAsync(() =>
+        {
+            if (slot.IsLeaseLost) return true;
+            clock.Advance(RedisExclusiveSlots.RenewEvery);
+            return false;
+        });
+
+        Assert.True(slot.IsLeaseLost);
+        Assert.True(slot.LeaseLost.IsCancellationRequested);
+        Assert.Single(
+            logger.Collector.GetSnapshot(),
+            record => record.Message.Contains("Exclusive slot lease was lost in Redis", StringComparison.Ordinal));
+
+        // La renovación ya frenó: avanzar más ciclos no emite nuevas advertencias, y DisposeAsync sigue siendo seguro.
+        clock.Advance(RedisExclusiveSlots.RenewEvery);
+        clock.Advance(RedisExclusiveSlots.RenewEvery);
+        await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
+        Assert.Single(
+            logger.Collector.GetSnapshot(),
+            record => record.Message.Contains("Exclusive slot lease was lost in Redis", StringComparison.Ordinal));
+
+        await slot.DisposeAsync();
+        await connection.DisposeAsync();
+    }
+
+    [Fact]
     public async Task A_renewal_after_the_connection_was_closed_stops_renewing_and_the_slot_still_releases()
     {
         var (connection, slots, clock, logger) = await NewSlotsAsync();

@@ -9,6 +9,12 @@ internal static class CacheKeys
 
     public static string PublicSite(Guid businessTenantId, string resource) => Scoped("s", businessTenantId, resource);
 
+    public static string PublicSiteSlug(string normalizedSlug)
+    {
+        ValidateResource(normalizedSlug);
+        return "s:" + normalizedSlug;
+    }
+
     public static string User(Guid userId, string resource) => Scoped("u", userId, resource);
 
     public static string Platform(string resource)
