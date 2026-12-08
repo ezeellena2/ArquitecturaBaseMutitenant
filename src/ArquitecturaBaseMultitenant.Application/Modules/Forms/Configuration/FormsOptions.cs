@@ -10,7 +10,6 @@ public sealed class FormsOptions
     public FormMetaCallOptions MetaCalls { get; set; } = new();
     public FormRecordExportOptions RecordExports { get; set; } = new();
     public bool PublicationWorkerEnabled { get; set; } = true;
-    public TimeSpan PublicationWorkerInterval { get; set; } = TimeSpan.FromMilliseconds(200);
     public TimeSpan PublicationLeaseDuration { get; set; } = TimeSpan.FromMinutes(2);
 
     /// <summary>Al menos una operación por organización, la instalación con lugar para una organización entera, plazos y cupo de Meta acotados.</summary>
@@ -21,7 +20,6 @@ public sealed class FormsOptions
         && files.RequestTimeout >= files.BodyTimeout && files.RequestTimeout <= FormWorkLease.MaxDuration
         && options.MetaCalls is { PerOrganizationPerMinute: >= 1 and <= 10_000 }
         && options.RecordExports is { Budget: var budget } && budget > TimeSpan.Zero && budget <= FormWorkLease.MaxDuration
-        && options.PublicationWorkerInterval > TimeSpan.Zero
         && options.PublicationLeaseDuration > TimeSpan.Zero;
 }
 

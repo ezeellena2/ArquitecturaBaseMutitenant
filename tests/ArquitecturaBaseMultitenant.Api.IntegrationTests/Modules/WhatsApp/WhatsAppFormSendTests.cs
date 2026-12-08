@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
-using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
@@ -18,7 +17,6 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -27,7 +25,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -1043,12 +1040,8 @@ public sealed class WhatsAppFormSendTests(ApiFactory factory)
         }
     }
 
-    private static async Task RunWorkerIterationAsync(IServiceProvider services)
-    {
-        var worker = services.GetServices<IHostedService>().OfType<FormPublicationWorker>().Single();
-        var method = typeof(FormPublicationWorker).GetMethod("RunIterationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        await (Task)method.Invoke(worker, [Ct])!;
-    }
+    private static Task RunWorkerIterationAsync(IServiceProvider services) =>
+        FormPublicationsTests.RunWorkerIterationAsync(services);
 
     private static async Task<bool> IsRlsForcedAsync(string adminConnectionString)
     {

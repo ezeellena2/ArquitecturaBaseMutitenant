@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repos
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Reports;
+using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -41,7 +42,7 @@ public static class FormsModule
             static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.PublicationWorkerEnabled);
         services.AddSingleton<FormPublicationRunner>();
         services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
-        services.AddHostedService<FormPublicationWorker>();
+        services.AddScheduledJob<FormPublicationRescueJob>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.

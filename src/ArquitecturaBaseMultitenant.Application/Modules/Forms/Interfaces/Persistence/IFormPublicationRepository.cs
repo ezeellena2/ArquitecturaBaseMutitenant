@@ -13,6 +13,8 @@ public interface IFormPublicationRepository
 
     Task<FormPublicationWorkRow?> FindReadyAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct);
 
+    Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime readyBeforeUtc, int take, CancellationToken ct);
+
     Task<FormPublicationWork?> ClaimWorkAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct);
 
     Task<FormPublicationWork?> GetWorkForUpdateAsync(Guid publicationId, CancellationToken ct);

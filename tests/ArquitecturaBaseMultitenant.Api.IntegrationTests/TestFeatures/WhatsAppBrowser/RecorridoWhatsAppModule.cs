@@ -25,7 +25,6 @@ public static class RecorridoWhatsAppModule
         .UseSetting("WhatsApp:AppSecret", WhatsAppBrowserControl.AppSecret)
         .UseSetting("WhatsApp:VerifyToken", "browser-fixture-verify")
         .UseSetting("Forms:PublicationWorkerEnabled", "true")
-        .UseSetting("Forms:PublicationWorkerInterval", "00:00:00.150")
         .ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Seed:PlatformOwner:Phone"] = WhatsAppBrowserControl.OperatorPhone,
@@ -39,7 +38,6 @@ public static class RecorridoWhatsAppModule
             ["WhatsApp:ProtectedAuthCodeFraction"] = "0.2",
             ["WhatsApp:DailyNewAuthCodeIpLimit"] = "1000",
             ["Forms:PublicationWorkerEnabled"] = "true",
-            ["Forms:PublicationWorkerInterval"] = "00:00:00.150",
         }))
         .ConfigureTestServices(services =>
         {

@@ -53,6 +53,22 @@ internal sealed class FormPublicationRepository(
         return work is null ? null : ToWorkRow(work);
     }
 
+    public async Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime readyBeforeUtc, int take, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
+        var enabledTenants = EnabledFormsTenants(nowUtc);
+        return await context.Set<FormPublicationWork>().AsNoTracking()
+            .Where(work => enabledTenants.Contains(work.TenantId)
+                && ((work.Status == FormPublicationWorkStatus.Pending
+                        && (work.NextCheckAtUtc == null || work.NextCheckAtUtc <= readyBeforeUtc))
+                    || (work.Status == FormPublicationWorkStatus.Running && work.LeaseExpiresAtUtc <= nowUtc)))
+            .OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue)
+            .ThenBy(work => work.Id)
+            .Take(take)
+            .Select(work => work.Id)
+            .ToArrayAsync(ct);
+    }
+
     private IQueryable<Guid> EnabledFormsTenants(DateTime nowUtc) =>
         context.Set<TenantFeature>().AsNoTracking()
             .Where(feature => feature.FeatureKey == "forms"

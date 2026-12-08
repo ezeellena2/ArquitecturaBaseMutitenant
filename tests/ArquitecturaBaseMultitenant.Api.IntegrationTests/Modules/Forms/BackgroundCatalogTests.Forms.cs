@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -9,7 +10,7 @@ public sealed partial class BackgroundCatalogTests
         List<ExpectedScheduledJob> jobs,
         List<ExpectedQueuedMessage> messages)
     {
-        _ = jobs;
+        jobs.Add(new(FormPublicationRescueJob.Id, FormPublicationRescueJob.Cron, typeof(FormPublicationRescueJob)));
         messages.Add(ExpectedQueuedMessage.For<ExecuteFormPublication>(
             "forms.execute-publication",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],

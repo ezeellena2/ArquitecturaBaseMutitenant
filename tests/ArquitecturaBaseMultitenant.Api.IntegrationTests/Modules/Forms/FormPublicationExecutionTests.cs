@@ -19,15 +19,15 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 
 /// <summary>
-/// B11 (KAN-427, ADR 0076 §4): comprueba que la publicación de Formularios corra por el mensaje durable
+/// B11 y B12 (KAN-427, ADR 0076 §4 y §5): comprueba que la publicación de Formularios corra por el mensaje durable
 /// <see cref="ExecuteFormPublication"/> en la cola dedicada <c>forms</c> sin worker de sondeo, que dos mensajes de la misma
 /// publicación llamen a Meta una sola vez, que el próximo chequeo quede agendado a su hora en el almacén durable de Wolverine,
-/// y que con el módulo apagado la fila quede lista sin reclamarse.
+/// que con el módulo apagado la fila quede lista sin reclamarse ni reencolarse en el rescate, y que al volver a prender el
+/// módulo el rescate (<see cref="FormPublicationRescueJob"/>) la reencole y publique.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormPublicationExecutionTests(ApiFactory factory)
@@ -179,21 +179,72 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         Assert.Null(work.LeaseExpiresAtUtc);
     }
 
+    [Fact]
+    public async Task Rescue_job_does_not_enqueue_when_forms_module_is_off_and_publishes_after_turning_it_back_on()
+    {
+        var channel = new FormPublicationsTests.FakeFormChannel();
+        await using var producer = CreateHost(channel, workerEnabled: false);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, producer, "Rescate Formularios");
+        using var http = client;
+
+        var publicationId = await CreateAndStartPublicationAsync(http, "Formulario rescatado");
+
+        // Simula una publicación abierta hace más de un minuto cuyo sobre inicial ya no está en la cola, con el módulo apagado.
+        await SetFormsEnabledAsync(producer.Services, tenantId, enabled: false);
+        await using (var tamperScope = producer.Services.CreateAsyncScope())
+        {
+            var db = tamperScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var nowUtc = tamperScope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var unitOfWork = tamperScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var messageType = "forms.execute-publication";
+            var updated = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_forms;", ct);
+                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_incoming_envelopes WHERE message_type = {messageType};", ct);
+                var work = await db.Set<FormPublicationWork>().SingleAsync(row => row.Id == publicationId, ct);
+                db.Entry(work).Property(row => row.NextCheckAtUtc).CurrentValue = nowUtc.AddMinutes(-2);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(updated.IsSuccess, updated.Error.Code);
+        }
+
+        await using var consumer = CreateHost(channel, workerEnabled: true);
+        using var _ = consumer.CreateClient();
+
+        // Con forms apagado para la organización, el rescate no encola nada.
+        await using (var offRescueScope = producer.Services.CreateAsyncScope())
+        {
+            await offRescueScope.ServiceProvider.GetRequiredService<FormPublicationRescueJob>().RunAsync(Ct);
+        }
+
+        await Task.Delay(250, Ct);
+        Assert.Empty(channel.PublishCalls);
+        await using (var offVerifyScope = producer.Services.CreateAsyncScope())
+        {
+            var offDb = offVerifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var queuedWhileOff = await offDb.Database
+                .SqlQuery<long>($"SELECT count(*) AS \"Value\" FROM messaging.wolverine_queue_forms")
+                .SingleAsync(Ct);
+            Assert.Equal(0, queuedWhileOff);
+        }
+
+        // Al volver a prender forms en la organización, la siguiente vuelta del rescate la reencola y se publica en Meta.
+        await SetFormsEnabledAsync(producer.Services, tenantId, enabled: true);
+        await using (var onRescueScope = producer.Services.CreateAsyncScope())
+        {
+            await onRescueScope.ServiceProvider.GetRequiredService<FormPublicationRescueJob>().RunAsync(Ct);
+        }
+
+        await WaitForWorkStatusAsync(consumer.Services, publicationId, FormPublicationWorkStatus.Completed);
+        Assert.Equal([publicationId], channel.PublishCalls.ToArray());
+    }
+
     private WebApplicationFactory<Program> CreateHost(FormPublicationsTests.FakeFormChannel channel, bool workerEnabled) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Forms:PublicationWorkerEnabled", workerEnabled ? "true" : "false");
             builder.ConfigureTestServices(services =>
             {
-                for (var index = services.Count - 1; index >= 0; index--)
-                {
-                    if (services[index].ServiceType == typeof(IHostedService)
-                        && services[index].ImplementationType == typeof(FormPublicationWorker))
-                    {
-                        services.RemoveAt(index);
-                    }
-                }
-
                 services.RemoveAll<IStructuredFormChannel>();
                 services.AddScoped<IStructuredFormChannel>(_ => channel);
             });
@@ -233,7 +284,10 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         return (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
     }
 
-    private static async Task DisableFormsAsync(IServiceProvider services, Guid tenantId)
+    private static Task DisableFormsAsync(IServiceProvider services, Guid tenantId) =>
+        SetFormsEnabledAsync(services, tenantId, enabled: false);
+
+    private static async Task SetFormsEnabledAsync(IServiceProvider services, Guid tenantId, bool enabled)
     {
         await using var scope = services.CreateAsyncScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
@@ -244,7 +298,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             await repo.LockAsync(tenantId, "forms", ct);
             var current = await db.Set<TenantFeature>()
                 .SingleAsync(row => row.TenantId == tenantId && row.FeatureKey == "forms", ct);
-            var updated = current.Update(false, TenantFeatureSource.Manual, null);
+            var updated = current.Update(enabled, TenantFeatureSource.Manual, null);
             Assert.True(updated.IsSuccess, updated.Error.Code);
             repo.MarkUpdated(current);
             scope.ServiceProvider.GetRequiredService<ISecurityEventRepository>().Add(
@@ -252,7 +306,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
                     AuditActorKind.System,
                     Guid.Empty,
                     tenantId,
-                    "Disable forms in B11 test",
+                    "Toggle forms in B12 test",
                     scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
