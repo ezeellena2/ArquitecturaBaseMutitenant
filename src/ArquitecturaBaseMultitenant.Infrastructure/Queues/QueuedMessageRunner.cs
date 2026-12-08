@@ -1,3 +1,5 @@
+using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
@@ -17,12 +19,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// abrir cualquier conexión, posterga
 /// sin gastar intento cuando falta el anillo de claves (<see cref="IKeyRingReadiness"/>), no reintenta un
 /// <see cref="Result"/> fallido, sanea toda excepción antes de que Wolverine la persista y ejecuta
-/// <see cref="IQueuedMessageConsumer{TMessage}.GiveUpAsync"/> en un scope propio en el último intento.
+/// <see cref="IQueuedMessageConsumer{TMessage}.GiveUpAsync"/> en un scope propio en el último intento. Un mensaje con su
+/// interruptor apagado en esta copia (<see cref="QueuedMessageCopySwitch"/>) no se consume: vuelve a la cola compartida para
+/// otra copia, con un tope de devoluciones.
 /// </summary>
 public sealed partial class QueuedMessageRunner(
     TenantJobRunner tenantJobs,
     QueuedMessageCatalog catalog,
     IEnumerable<IKeyRingReadiness> keyRingReadiness,
+    IEnumerable<QueuedMessageCopySwitch> copySwitches,
     TimeProvider clock,
     IOptions<QueueOptions> options,
     ILogger<QueuedMessageRunner> logger)
@@ -30,7 +35,11 @@ public sealed partial class QueuedMessageRunner(
     private static readonly Func<ILogger, Guid, IDisposable?> BeginTenantScope =
         LoggerMessage.DefineScope<Guid>("TenantId:{TenantId}");
 
+    /// <summary>La cabecera de transporte que cuenta las devoluciones de un mensaje que esta copia no consume.</summary>
+    internal const string HandBackHeaderKey = "mt-copy-hand-backs";
+
     private readonly IKeyRingReadiness[] _keyRingChecks = [.. keyRingReadiness];
+    private readonly HashSet<Type> _notConsumedHere = [.. copySwitches.Where(static value => !value.ConsumesHere).Select(static value => value.MessageType)];
 
     public async Task ExecuteAsync<TMessage>(
         TMessage message,
@@ -48,6 +57,12 @@ public sealed partial class QueuedMessageRunner(
         {
             LogPlatformScopeRejected(logger, definition.Identity, attempt);
             throw new QueuedMessageFailedException(definition.Identity, "InvalidPlatformScope", isPermanentFailure: true);
+        }
+
+        if (_notConsumedHere.Contains(typeof(TMessage)))
+        {
+            await HandBackAsync(message, definition.Identity, context);
+            return;
         }
 
         if (definition.RequiresKeyRing && !await _keyRingChecks.AllMatchAsync(cancellationToken))
@@ -95,6 +110,31 @@ public sealed partial class QueuedMessageRunner(
 
             throw new QueuedMessageFailedException(definition.Identity, exception.GetType().Name);
         }
+    }
+
+    /// <summary>
+    /// La copia no consume este mensaje: lo manda otra vez a la cola compartida para que lo tome una copia que sí, en vez de
+    /// confirmarlo sin hacer nada. Pasado el tope lo suelta; si ninguna copia lo consume, lo retoma el rescate por minuto.
+    /// </summary>
+    private async Task HandBackAsync<TMessage>(TMessage message, string identity, IMessageContext context)
+        where TMessage : class, IQueuedMessage
+    {
+        var handBacks = 0;
+        if (context.Envelope is { } envelope
+            && envelope.TryGetHeader(HandBackHeaderKey, out var rawHandBacks)
+            && int.TryParse(rawHandBacks, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+        {
+            handBacks = parsed;
+        }
+
+        if (handBacks >= options.Value.CopySwitchHandBacks)
+        {
+            LogHandBackExhausted(logger, identity, handBacks);
+            return;
+        }
+
+        LogHandedBack(logger, identity, handBacks + 1);
+        await context.SendAsync(message, new DeliveryOptions().WithHeader(HandBackHeaderKey, VersionWireFormatter.Format(handBacks + 1L)));
     }
 
     private async Task RunGiveUpAsync<TMessage>(
@@ -174,4 +214,22 @@ public sealed partial class QueuedMessageRunner(
         ILogger logger,
         string messageIdentity,
         int attempt);
+
+    [LoggerMessage(
+        EventId = 7106,
+        Level = LogLevel.Debug,
+        Message = "Queued message '{MessageIdentity}' is not consumed by this copy; handed back to the shared queue ({HandBacks}).")]
+    private static partial void LogHandedBack(
+        ILogger logger,
+        string messageIdentity,
+        int handBacks);
+
+    [LoggerMessage(
+        EventId = 7107,
+        Level = LogLevel.Debug,
+        Message = "Queued message '{MessageIdentity}' is not consumed by this copy and reached {HandBacks} hand-backs; the minute rescue takes it over.")]
+    private static partial void LogHandBackExhausted(
+        ILogger logger,
+        string messageIdentity,
+        int handBacks);
 }

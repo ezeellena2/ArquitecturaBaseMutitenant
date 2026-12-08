@@ -28,6 +28,12 @@ public sealed record QueuedMessageListenerRegistration(
     Func<IServiceProvider, bool>? IsEnabled = null);
 
 /// <summary>
+/// Interruptor por copia de un mensaje de la cola compartida (KAN-422): donde está apagado, la copia no lo consume y lo devuelve
+/// a la cola para otra copia, como mucho <see cref="QueueOptions.CopySwitchHandBacks"/> veces (<see cref="QueuedMessageRunner"/>).
+/// </summary>
+public sealed record QueuedMessageCopySwitch(Type MessageType, bool ConsumesHere);
+
+/// <summary>
 /// Registra Wolverine sobre PostgreSQL (<c>messaging</c>, cola <c>work</c> y colas dedicadas por módulo con
 /// <c>LISTEN/NOTIFY</c> compartido y <c>AutoCreate.None</c>, ADR 0076 §2, §4, §6 y §9). No se levanta durante la
 /// exportación OpenAPI (<c>GetDocument.Insider</c>) ni cuando no hay conexión configurada.
@@ -76,6 +82,22 @@ public static class QueuesRegistration
         }
 
         services.AddSingleton(new QueuedMessageListenerRegistration(name, maxParallelMessages, isEnabled));
+        return services;
+    }
+
+    /// <summary>
+    /// Declara qué copias consumen <typeparamref name="TMessage"/> de la cola compartida (la clave de configuración que lo apaga
+    /// por copia): las demás se lo devuelven a la cola en vez de confirmarlo sin hacer nada.
+    /// </summary>
+    public static IServiceCollection AddQueuedMessageCopySwitch<TMessage>(
+        this IServiceCollection services,
+        Func<IServiceProvider, bool> consumesHere)
+        where TMessage : class, IQueuedMessage
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(consumesHere);
+
+        services.AddSingleton(provider => new QueuedMessageCopySwitch(typeof(TMessage), consumesHere(provider)));
         return services;
     }
 

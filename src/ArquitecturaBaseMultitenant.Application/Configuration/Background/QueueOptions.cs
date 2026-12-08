@@ -50,6 +50,14 @@ public sealed class QueueOptions : IValidatableObject
     [Range(1, 3600)]
     public int UnknownMessageRetrySeconds { get; init; } = 300;
 
+    /// <summary>
+    /// Cuántas veces una copia que no consume un mensaje de la cola compartida (su interruptor apagado, por ejemplo
+    /// <c>Messaging:Outbox:DrainInBackground=false</c>) lo devuelve a la cola para otra copia antes de soltarlo; lo que no llega a
+    /// una copia que consume lo despierta el rescate por minuto.
+    /// </summary>
+    [Range(0, 64)]
+    public int CopySwitchHandBacks { get; init; } = 8;
+
     [Range(1, 86400)]
     public int UnknownMessageMaxAgeSeconds { get; init; } = 3600;
 

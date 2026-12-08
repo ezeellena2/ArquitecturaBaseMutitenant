@@ -1,8 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
@@ -45,6 +47,9 @@ internal static class MessagingRegistration
         services.AddScoped<OutboxDeliveryProcessor>();
         services.AddSingleton<OutboxDrain>();
         services.AddSingleton<IOutboxDrain>(provider => provider.GetRequiredService<OutboxDrain>());
+        // Una copia con el drenaje apagado devuelve la señal a la cola para las que drenan, en vez de confirmarla sin drenar.
+        services.AddQueuedMessageCopySwitch<DrainOutbox>(
+            static provider => provider.GetRequiredService<IOptions<OutboxOptions>>().Value.DrainInBackground);
         if (DatabaseConnections.IsConfigured(configuration))
         {
             services.AddScheduledJob<OutboxRetentionJob>();
