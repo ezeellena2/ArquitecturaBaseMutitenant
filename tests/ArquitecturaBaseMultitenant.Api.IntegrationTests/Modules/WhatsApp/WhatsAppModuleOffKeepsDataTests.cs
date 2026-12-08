@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -214,8 +215,7 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         using (var received = await WhatsAppAttentionJourney.WebhookAsync(anonymous, body, Ct))
             Assert.Equal(HttpStatusCode.OK, received.StatusCode);
-        await host.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>()
-            .OfType<ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundProcessor>().Single().ProcessPendingAsync(Ct);
+        await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(Ct);
         return wamid;
     }
 

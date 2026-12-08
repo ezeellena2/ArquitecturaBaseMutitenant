@@ -26,7 +26,6 @@ internal sealed class WhatsAppOptions
     /// <summary>Los códigos que una cuenta pide desde Mi cuenta en las últimas 24 horas (ADR 0063).</summary>
     [Range(1, 10000)] public int DailyAccountCodeLimit { get; init; } = 10;
     [Range(6, 300)] public int RetryDelaySeconds { get; init; } = 6;
-    [Range(1, 3600)] public int InboundPollSeconds { get; init; } = 30;
     [Range(1, 3600)] public int InboundLeaseSeconds { get; init; } = 120;
     [Range(1, 100)] public int InboundMaxAttempts { get; init; } = 8;
     [Range(1, 3600)] public int ChannelRefreshSeconds { get; init; } = 30;

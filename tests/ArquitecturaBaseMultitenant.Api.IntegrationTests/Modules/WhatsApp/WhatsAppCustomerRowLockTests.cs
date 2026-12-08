@@ -2,9 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -59,7 +58,7 @@ public sealed class WhatsAppCustomerRowLockTests(ApiFactory factory)
         using (var received = await WhatsAppAttentionJourney.WebhookAsync(anonymous, Message(numberId, phone, "Sigo acá"), Ct))
             Assert.Equal(HttpStatusCode.OK, received.StatusCode);
         await using var other = await HoldContactAsync(tenantId, phone);
-        var processing = host.Services.GetServices<IHostedService>().OfType<WhatsAppInboundProcessor>().Single().ProcessPendingAsync(Ct);
+        var processing = host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(Ct);
         await WaitForContactLockAsync(processing);
         await other.CommitAsync(Ct);
 

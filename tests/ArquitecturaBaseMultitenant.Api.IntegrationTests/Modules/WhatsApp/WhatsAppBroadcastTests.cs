@@ -28,7 +28,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 
@@ -1233,8 +1232,7 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
         });
         using var received = await WhatsAppAttentionJourney.WebhookAsync(client, body, Ct);
         Assert.Equal(HttpStatusCode.OK, received.StatusCode);
-        await host.Services.GetServices<IHostedService>().OfType<Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundProcessor>().Single()
-            .ProcessPendingAsync(Ct);
+        await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(Ct);
     }
 
     private static async Task<IReadOnlyList<WhatsAppOutboundMessage>> OutboxAsync(WebApplicationFactory<Program> host)

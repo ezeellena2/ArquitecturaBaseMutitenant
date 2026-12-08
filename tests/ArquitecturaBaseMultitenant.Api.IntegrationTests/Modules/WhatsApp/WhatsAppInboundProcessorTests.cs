@@ -303,9 +303,9 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
         Assert.NotNull(row.ProcessedAtUtc);
     }
 
-    private WhatsAppInboundProcessor Worker(IServiceProvider provider) => new(provider.GetRequiredService<WhatsAppInboundSignal>(),
+    private WhatsAppInboundDrain Worker(IServiceProvider provider) => new(
         provider.GetRequiredService<IServiceScopeFactory>(),
-        Options.Create(new WhatsAppOptions { PhoneNumberId = "fixture-number", InboundMaxAttempts = 2 }), [], _clock, NullLogger<WhatsAppInboundProcessor>.Instance);
+        Options.Create(new WhatsAppOptions { PhoneNumberId = "fixture-number", InboundMaxAttempts = 2 }), [], _clock, NullLogger<WhatsAppInboundDrain>.Instance);
     private static IWhatsAppInboundService Service(IServiceProvider provider) => provider.GetRequiredService<IWhatsAppInboundService>();
     private static Task ResetQueueAsync(IServiceProvider services) => TransactionAsync(services, async (provider, ct) =>
     {

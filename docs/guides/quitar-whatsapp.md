@@ -36,7 +36,7 @@ Las históricas describen las entidades por nombre y deben compilar sin las clas
 
 Después del scaffolding, quitá sólo en la copia:
 
-- `Domain/WhatsApp` y `Modules/WhatsApp` de Application, Infrastructure y Api, incluidas opciones, resources propios, la tabla de tarifas (`Infrastructure/Modules/WhatsApp/ReferenceData`) y sus workers (cola de entrada, retención, limpieza de sesiones de Flow, «Chats esperando», sincronización de plantillas, difusiones, retiro de Flows deprecados y el del canal de Plataforma).
+- `Domain/WhatsApp` y `Modules/WhatsApp` de Application, Infrastructure y Api, incluidas opciones, resources propios, la tabla de tarifas (`Infrastructure/Modules/WhatsApp/ReferenceData`), el drenaje y rescate de la cola de entrada, sus trabajos recurrentes (retención, limpieza de sesiones de Flow, «Chats esperando», sincronización de plantillas, difusiones y retiro de Flows deprecados) y el estado del canal de Plataforma.
 - Los artículos de ayuda del módulo, que viven en el árbol del asistente: `Infrastructure/Modules/Assistant/Help/Articles/whatsapp/` y sus entradas `whatsapp.*` de `index.json`, junto con su guarda `ArchitectureTests/Modules/Assistant/WhatsAppHelpArticleTests.cs`, que necesita los dos módulos.
 - La excepción de `meta-rates-*.json` en la lista de catálogos generados de `ReferenceDataHardcodeTests`, que nombra solo esa carpeta: el comentario y sus dos condiciones. La lista vuelve a terminar en los cinco catálogos de referencia.
 - La línea `EmbeddedResource` de `Modules/WhatsApp` en el `.csproj` de Infrastructure (tarifas). «Chats esperando» no trae plantilla: usa el armado común de avisos del núcleo.

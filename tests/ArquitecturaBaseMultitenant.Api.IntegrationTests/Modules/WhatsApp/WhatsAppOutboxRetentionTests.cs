@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -13,13 +14,11 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -595,8 +594,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
     {
         await fixture.Factory.Services.SeedDatabaseAsync(Ct);
         var graph = new FakeGraph();
-        await using var host = WhatsAppAttentionJourney.Host(fixture.Factory, graph)
-            .WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddHostedService<WhatsAppInboundProcessor>()));
+        await using var host = WhatsAppAttentionJourney.Host(fixture.Factory, graph);
         using var client = WhatsAppAttentionJourney.Client(host);
 
         var (owner, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(fixture.Factory, host, client, Ct);
@@ -606,7 +604,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         var customerPhone = WhatsAppAttentionJourney.NewPhone();
         using var anonymous = WhatsAppAttentionJourney.Client(host);
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, numberId, customerPhone, "Hola", Ct);
-        var inboundProcessor = host.Services.GetServices<IHostedService>().OfType<WhatsAppInboundProcessor>().Single();
+        var inboundDrain = host.Services.GetRequiredService<IWhatsAppInboundDrain>();
 
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var chatWamid = "wamid.live.chat." + Guid.NewGuid().ToString("N");
@@ -666,7 +664,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
                 WhatsAppAttentionJourney.Status(chatWamid, "delivered"),
                 WhatsAppAttentionJourney.Status(bcastWamid, "delivered")), Ct))
             Assert.Equal(HttpStatusCode.OK, delivered.StatusCode);
-        await inboundProcessor.ProcessPendingAsync(Ct);
+        await inboundDrain.ProcessPendingAsync(Ct);
 
         await using (var check = host.Services.CreateAsyncScope())
         {
@@ -684,7 +682,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
                 WhatsAppAttentionJourney.Status(chatWamid, "read"),
                 WhatsAppAttentionJourney.Status(bcastWamid, "read")), Ct))
             Assert.Equal(HttpStatusCode.OK, read.StatusCode);
-        await inboundProcessor.ProcessPendingAsync(Ct);
+        await inboundDrain.ProcessPendingAsync(Ct);
 
         await using (var check = host.Services.CreateAsyncScope())
         {
@@ -698,7 +696,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
 
         // Si el cliente responde después de Read, FindLatestSentAsync lo encuentra y MarkReplied lo marca Replied.
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, numberId, customerPhone, "¡Gracias!", Ct);
-        await inboundProcessor.ProcessPendingAsync(Ct);
+        await inboundDrain.ProcessPendingAsync(Ct);
 
         await using (var checkReply = host.Services.CreateAsyncScope())
         {

@@ -198,14 +198,12 @@ internal static class WhatsAppAttentionJourney
         });
         using var received = await WebhookAsync(client, body, ct);
         Assert.Equal(System.Net.HttpStatusCode.OK, received.StatusCode);
-        await host.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>()
-            .OfType<ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundProcessor>().Single().ProcessPendingAsync(ct);
+        await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(ct);
     }
 
     /// <summary>Corre una vez el procesador de la cola durable de la entrada (lo entrante, los ecos y los fallos de una organización).</summary>
     internal static Task ProcessInboundAsync(WebApplicationFactory<Program> host, CancellationToken ct) =>
-        host.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>()
-            .OfType<ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundProcessor>().Single().ProcessPendingAsync(ct);
+        host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(ct);
 
     /// <summary>Los motivos de los fallos que el webhook dejó en la cola durable y todavía no se anotaron, por wamid.</summary>
     internal static async Task<IReadOnlyDictionary<string, string?>> PendingDeliveryFailuresAsync(WebApplicationFactory<Program> host,

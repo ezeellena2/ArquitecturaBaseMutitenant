@@ -13,11 +13,9 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrowser;
 
@@ -297,9 +295,7 @@ public sealed partial class WhatsAppBrowserControl
     /// </summary>
     private async Task<object> OrganizationProcessAsync(OrganizationNumber number, ScenarioCursor scenario, CancellationToken ct)
     {
-        var processor = _services.GetServices<IHostedService>().OfType<WhatsAppInboundProcessor>().SingleOrDefault()
-            ?? throw new InvalidOperationException("Fixture inbound worker is not registered.");
-        await processor.ProcessPendingAsync(ct);
+        await _services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(ct);
         var turns = await BotTurnsAsync(number, scenario, ct);
         var last = turns.Count == 0 ? [] : turns[^1];
         return new

@@ -18,19 +18,27 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         return context.Set<WhatsAppMessage>().SingleOrDefaultAsync(value => value.PhoneNumberId == phoneNumberId
             && value.Wamid == wamid && value.EventType == eventType, ct);
     }
+    public Task<bool> HasClaimableInboundAsync(DateTime nowUtc, CancellationToken ct) =>
+        FilterClaimableInbound(context.Set<WhatsAppMessage>().AsNoTracking(), nowUtc).AnyAsync(ct);
+
     public async Task<IReadOnlyList<WhatsAppMessage>> ListPendingAsync(DateTime nowUtc, int limit, CancellationToken ct)
     {
         context.RequireTransaction();
-        return await context.Set<WhatsAppMessage>().Where(value =>
+        return await FilterClaimableInbound(context.Set<WhatsAppMessage>(), nowUtc)
+            .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id).Take(limit).ToArrayAsync(ct);
+    }
+
+    private static IQueryable<WhatsAppMessage> FilterClaimableInbound(IQueryable<WhatsAppMessage> query, DateTime nowUtc) =>
+        query.Where(value =>
             ((value.Direction == WhatsAppMessageDirection.Inbound && value.EventType == WhatsAppMessage.InboundEventType)
                 || (value.Direction == WhatsAppMessageDirection.Outbound && (value.EventType == WhatsAppMessage.EchoEventType
                     || value.EventType == WhatsAppMessage.DeliveryFailureEventType
                     || value.EventType == WhatsAppMessage.DeliveryDeliveredEventType
                     || value.EventType == WhatsAppMessage.DeliveryReadEventType)))
-            && value.ProcessedAtUtc == null && value.NextAttemptAtUtc != null && value.NextAttemptAtUtc <= nowUtc
-            && (value.LeaseUntilUtc == null || value.LeaseUntilUtc <= nowUtc))
-            .OrderBy(value => value.ReceivedAtUtc).ThenBy(value => value.Id).Take(limit).ToArrayAsync(ct);
-    }
+            && value.ProcessedAtUtc == null
+            && value.NextAttemptAtUtc != null
+            && value.NextAttemptAtUtc <= nowUtc
+            && (value.LeaseUntilUtc == null || value.LeaseUntilUtc <= nowUtc));
 
     public async Task<IReadOnlyList<WhatsAppExpiredMessage>> ListExpiredAsync(DateTime receivedBeforeOrAtUtc, int limit,
         IReadOnlyCollection<Guid> excludedIds, CancellationToken ct)

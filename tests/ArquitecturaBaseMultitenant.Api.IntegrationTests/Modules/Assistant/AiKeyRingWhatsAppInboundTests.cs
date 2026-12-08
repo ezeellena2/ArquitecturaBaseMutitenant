@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Reflection;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -9,7 +8,6 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
-using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -17,7 +15,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 
@@ -83,13 +80,9 @@ public sealed class AiKeyRingWhatsAppInboundTests
             });
         });
 
-    /// <summary>La vuelta del worker, como la corre <c>PeriodicWorker</c>: donde vaya la guarda, la cubre.</summary>
-    private static async Task RunIterationAsync(IServiceProvider services)
-    {
-        var processor = services.GetServices<IHostedService>().OfType<WhatsAppInboundProcessor>().Single();
-        var iteration = typeof(WhatsAppInboundProcessor).GetMethod("RunIterationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        await (Task)iteration.Invoke(processor, [Ct])!;
-    }
+    /// <summary>La pasada del drenaje entrante: donde vaya la guarda del anillo, la cubre.</summary>
+    private static Task RunIterationAsync(IServiceProvider services) =>
+        services.GetRequiredService<IWhatsAppInboundDrain>().DrainAsync(Ct);
 
     private static async Task<Guid> SeedAsync(IServiceProvider services)
     {

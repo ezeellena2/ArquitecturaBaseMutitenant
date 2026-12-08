@@ -23,6 +23,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -50,7 +51,6 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
             builder.UseSetting("WhatsApp:AppSecret", Secret);
             builder.UseSetting("WhatsApp:VerifyToken", "drain-fixture-verify");
             builder.UseSetting("WhatsApp:ProcessInboundInBackground", "true");
-            builder.UseSetting("WhatsApp:InboundPollSeconds", "3600");
             builder.UseSetting("Queues:FallbackPollSeconds", "30");
             builder.ConfigureTestServices(services =>
             {
@@ -163,6 +163,62 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
 
         Assert.Equal(signalsBefore + 1, recordingQueue.Signals);
         Assert.Equal(1, consumer.Counts.GetValueOrDefault(cutoffFirst) + consumer.Counts.GetValueOrDefault(cutoffSecond));
+    }
+
+    [Fact]
+    public async Task Rescue_job_stays_silent_when_idle_or_leased_and_enqueues_drain_signal_when_claimable_or_lease_expired()
+    {
+        var phoneNumberId = "drain-rescue-" + Guid.NewGuid().ToString("N")[..12];
+        var clock = new FakeTimeProvider(new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var consumer = new CountingInboundConsumer(phoneNumberId);
+        var recordingQueue = new RecordingDrainQueue();
+
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("WhatsApp:PhoneNumberId", phoneNumberId);
+            builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
+            builder.UseSetting("WhatsApp:ProcessInboundInBackground", "true");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(clock);
+                services.RemoveAll<IWhatsAppInboundConsumer>();
+                services.AddScoped<IWhatsAppInboundConsumer>(_ => consumer);
+                services.RemoveAll<IMessageQueue>();
+                services.AddScoped<IMessageQueue>(_ => recordingQueue);
+            });
+        });
+        using var _ = host.CreateClient();
+
+        var rescueJob = host.Services.GetRequiredService<WhatsAppInboundRescueJob>();
+
+        // En reposo (sin filas reclamables a esta hora): 0 señales.
+        await rescueJob.RunAsync(Ct);
+        Assert.Equal(0, recordingQueue.Signals);
+
+        // Fila con lease vigente: todavía no es reclamable -> 0 señales.
+        var seededId = await SeedInboundAsync(host.Services, phoneNumberId, "+5491141000301");
+        await using (var claimScope = host.Services.CreateAsyncScope())
+        {
+            var claimed = await claimScope.ServiceProvider.GetRequiredService<IWhatsAppInboundService>().ClaimAsync(Ct);
+            Assert.True(claimed.IsSuccess);
+            Assert.Equal(seededId, claimed.Value?.MessageId);
+        }
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await rescueJob.RunAsync(Ct);
+        Assert.Equal(0, recordingQueue.Signals);
+
+        // Lease vencido: ahora sí es reclamable -> encola 1 señal DrainWhatsAppInbound, y tras drenar vuelve a silencio.
+        clock.Advance(TimeSpan.FromMinutes(3));
+        await rescueJob.RunAsync(Ct);
+        Assert.Equal(1, recordingQueue.Signals);
+
+        Assert.Equal(1, await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(Ct));
+        Assert.Equal(1, consumer.Counts[seededId]);
+
+        await rescueJob.RunAsync(Ct);
+        Assert.Equal(1, recordingQueue.Signals);
     }
 
     private static WhatsAppInboundDrain CreateReplicaDrain(IServiceProvider services, string phoneNumberId) =>
