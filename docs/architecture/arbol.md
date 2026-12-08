@@ -318,7 +318,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Seed/
 │   │   │   │   └── ReferenceData/  cinco JSON de salida versionados; no se editan a mano
 │   │   ├── Phones/
-│   │   ├── Queues/  Wolverine: la cola work, el outbox en la unidad de trabajo y el ejecutor de consumidores (ADR 0076)
+│   │   ├── Queues/  Wolverine: la cola work y las dedicadas de los módulos, el outbox en la unidad de trabajo y el ejecutor de consumidores (ADR 0076)
 │   │   ├── ReferenceData/
 │   │   ├── Reports/  el motor de reportes: consulta base, agrupación y tope en SQL
 │   │   ├── RequestContext/
@@ -371,6 +371,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── WhatsAppBrowser/
 │   │   └── Time/
 │   ├── ArquitecturaBaseMultitenant.Application.UnitTests/
+│   │   ├── BackgroundJobs/  la compuerta del drenaje del outbox (DrainGate)
 │   │   ├── Capabilities/  la validación de las consultas de reporte y el registro del núcleo
 │   │   ├── Common/
 │   │   ├── Features/  si un módulo está prendido en una organización (TenantFeatureRow)
@@ -573,7 +574,7 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `src/ArquitecturaBaseMultitenant.Domain/ValueObjects/` | Entidades, valores y errores de Value Objects. | [docs/rules/numeros-y-moneda.md](../rules/numeros-y-moneda.md) | `src/ArquitecturaBaseMultitenant.Domain/ValueObjects/Money.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/ValueObjects/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/ValueObjects/TaxIdValidators/` | Entidades, valores y errores de Tax Id Validators. | [docs/rules/identificacion-fiscal.md](../rules/identificacion-fiscal.md) | `src/ArquitecturaBaseMultitenant.Domain/ValueObjects/TaxIdValidators/ArgentineCuitValidator.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/ValueObjects/TaxIdValidators/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Domain/WhatsApp/` | Entidades, valores y errores de WhatsApp. | [docs/features/whatsapp.md](../features/whatsapp.md) | `src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppCodeErrors.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Domain/WhatsApp/AGENTS.md) |
-| `src/ArquitecturaBaseMultitenant.Infrastructure/` | Adaptadores técnicos y persistencia. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs/AccountDeletionWorker.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/AGENTS.md) |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/` | Adaptadores técnicos y persistencia. | [docs/rules/capas-y-flujo.md](../rules/capas-y-flujo.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Queues/QueuedMessageConsumerAdapter.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs/` | Adaptadores técnicos de Background Jobs. | [docs/rules/multitenancy.md](../rules/multitenancy.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs/TenantJobRunner.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/BackgroundJobs/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Caching/` | Adaptadores técnicos de Redis: la caché compartida y el contador de cuotas. | [docs/rules/cache.md](../rules/cache.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Caching/TenantStatusCache.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Caching/AGENTS.md) |
 | `src/ArquitecturaBaseMultitenant.Infrastructure/Features/` | Adaptadores técnicos de Features. | [docs/rules/modulos-habilitados.md](../rules/modulos-habilitados.md) | `src/ArquitecturaBaseMultitenant.Infrastructure/Features/TenantFeatureFilter.cs` | [AGENTS.md](../../src/ArquitecturaBaseMultitenant.Infrastructure/Features/AGENTS.md) |
@@ -639,6 +640,7 @@ Decisión del usuario (2026-10-11): cada raíz de capa, área, módulo, proyecto
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/` | Pruebas de integración: Tenancy. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/AccessStatusCacheTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Tenancy/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/` | Pruebas de integración: Test Features. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/Access/BusinessOnlyController.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/` | Pruebas de integración: tiempo. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/TimeZoneServiceTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Time/AGENTS.md) |
+| `tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/` | Pruebas de unidad: trabajos de fondo. | [docs/rules/trabajos-de-fondo.md](../rules/trabajos-de-fondo.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/DrainGateTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Common/` | Pruebas de unidad: uso común. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Common/CultureProfilesTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Common/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Formatting/` | Pruebas de unidad: Formatting. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Formatting/VersionWireFormatterTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Formatting/AGENTS.md) |
 | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Identity/` | Pruebas de unidad: identidad. | [docs/rules/tests.md](../rules/tests.md) | `tests/ArquitecturaBaseMultitenant.Application.UnitTests/Identity/AccountDeletionPolicyTests.cs` | [AGENTS.md](../../tests/ArquitecturaBaseMultitenant.Application.UnitTests/Identity/AGENTS.md) |
