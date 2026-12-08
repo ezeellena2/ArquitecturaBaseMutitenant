@@ -34,10 +34,7 @@ internal sealed partial class FormPublicationRunner(
 
     public async Task RunAsync(Guid publicationId, CancellationToken ct)
     {
-        foreach (var keyRing in keyRings)
-        {
-            if (!await keyRing.MatchesAsync(ct)) return;
-        }
+        if (!await keyRings.AllMatchAsync(ct)) return;
 
         FormPublicationWorkRow? candidate;
         await using (var discovery = scopes.CreateAsyncScope())

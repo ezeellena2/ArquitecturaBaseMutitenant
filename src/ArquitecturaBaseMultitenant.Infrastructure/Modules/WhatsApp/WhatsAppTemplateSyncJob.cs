@@ -38,10 +38,7 @@ internal sealed class WhatsAppTemplateSyncJob(
     internal async Task<bool> RunCycleAsync(CancellationToken ct)
     {
         // 0064 §11: una copia con otro anillo no abre lo que guardaron las demás ni escribe lo que ellas no podrían abrir.
-        foreach (var keyRing in keyRings)
-        {
-            if (!await keyRing.MatchesAsync(ct)) return false;
-        }
+        if (!await keyRings.AllMatchAsync(ct)) return false;
 
         var cycle = new ExclusiveCycle(slots, "whatsapp-template-sync", 0x5741_544D_5359_4E43UL, TimeSpan.FromHours(1), clock);
         try

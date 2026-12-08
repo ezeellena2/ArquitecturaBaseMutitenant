@@ -50,7 +50,7 @@ public sealed partial class QueuedMessageRunner(
             throw new QueuedMessageFailedException(definition.Identity, "InvalidPlatformScope", isPermanentFailure: true);
         }
 
-        if (definition.RequiresKeyRing && !await IsKeyRingReadyAsync(cancellationToken))
+        if (definition.RequiresKeyRing && !await _keyRingChecks.AllMatchAsync(cancellationToken))
         {
             if (context.Envelope is { Attempts: > 0 } envelope)
             {
@@ -95,19 +95,6 @@ public sealed partial class QueuedMessageRunner(
 
             throw new QueuedMessageFailedException(definition.Identity, exception.GetType().Name);
         }
-    }
-
-    private async Task<bool> IsKeyRingReadyAsync(CancellationToken cancellationToken)
-    {
-        foreach (var check in _keyRingChecks)
-        {
-            if (!await check.MatchesAsync(cancellationToken))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private async Task RunGiveUpAsync<TMessage>(
