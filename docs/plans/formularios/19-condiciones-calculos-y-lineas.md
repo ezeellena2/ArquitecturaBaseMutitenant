@@ -1,6 +1,6 @@
 # E19 · Condiciones, cálculos y líneas (spec)
 
-**Estado:** pendiente · spec de la etapa 19 del bloque (decisiones 53, 54, 78, 146, 168, 177, 178, 204, 206, 227, 232, 233 y 235), con el [formato](plantilla.md) de las etapas. De ArquitecturaBase se toman el cálculo en el bloque y su redondeo, no sus operaciones fijas (232 y 233). El bloque es lo que allá llaman «Renglones en los formularios». **Antes de programar** se prueba con Meta lo de «Requisitos previos» (K2 del plan).
+**Estado:** pendiente · spec de la etapa 19 del bloque (decisiones 53, 54, 78, 146, 168, 177, 178, 204, 206, 227, 232, 233, 235, 287 y 315), con el [formato](plantilla.md) de las etapas. De ArquitecturaBase se toman el cálculo en el bloque y su redondeo, no sus operaciones fijas (232 y 233). El bloque es lo que allá llaman «Renglones en los formularios». **Antes de B4** se prueba con Meta lo de «Requisitos previos» (K2 del plan).
 
 **Partes.** Esta spec no entra en un solo archivo, así que sigue en otro, con las mismas secciones. Lo que no está en la tabla está acá.
 
@@ -12,8 +12,8 @@
 
 Antes de empezar, en este orden:
 
-1. **Lo anterior:** la [spec de la E14](14-formularios.md): T9, T11, T13, T24, la §3, la §6, punto 7, y la §14; la [E15](15-respuestas.md): filtros, valores, Excel, tablero y [cómo se lee una respuesta](15-parte-datos-y-contrato.md#cómo-se-lee-una-respuesta-263-266-y-269); la [E16](16-datos-de-las-personas.md): los filtros por destinatario y sus avisos; la [E12](12-catalogos.md): C5, y la [E13](13-campos.md): los tipos de campo.
-2. **Decisiones** de la hoja de ruta: 35, 43, 53, 54, 78, 146, 157, 162, 168, 174, 177, 178, 204, 206, 207 (el número que se escribe), 226, 227, 229, 232, 233, 235, 262 (una sola pieza para elegir), 263 (nada debajo de otro dato), 264 (el orden de las tablas), 266 (la respuesta se lee como el formulario) y 269 (los principios del traspaso 17).
+1. **Lo anterior:** la [spec de la E14](14-formularios.md): T9, T11, T13, T24, §3, §6.7 y §14; la [E15](15-respuestas.md): filtros, valores, Excel, tablero y [cómo se lee una respuesta](15-parte-datos-y-contrato.md#cómo-se-lee-una-respuesta-263-266-y-269); la [E16](16-datos-de-las-personas.md): filtros por destinatario y avisos; la [E18](18-fotos-y-documentos.md): `Photo` y `Document` y su pantalla propia; la [E12](12-catalogos.md): C5, y la [E13](13-campos.md): tipos de campo.
+2. **Decisiones** de la hoja de ruta: 35, 43, 53, 54, 78, 146, 157, 162, 168, 174, 177, 178, 204, 206, 207 (el número que se escribe), 226, 227, 229, 232, 233, 235, 262 (una sola pieza para elegir), 263 (nada debajo de otro dato), 264 (el orden de las tablas), 266 (la respuesta se lee como el formulario), 269 (los principios del traspaso 17), 287 (los tableros v189) y 315 («Mostrar si» sobre Foto o Documento).
 3. **Fichas:**
 
    | Ficha | Por qué acá |
@@ -33,22 +33,22 @@ Antes de empezar, en este orden:
 ## Qué se construye
 
 **Preguntas condicionales:**
-- una pregunta puede tener «Mostrar si», con hasta 10 condiciones unidas con «y», sobre preguntas anteriores: sí/no y elegir una (`in`), elegir varias (`anyOf`), número y fecha (`equals`, `gte`, `lte`), y respondida o no (`answered`, `unanswered`). Es la gramática de la E12 (C5), con la misma regla de la E15;
-- en WhatsApp, la pregunta aparece o se oculta mientras la persona completa el formulario, con el componente `If` **[Meta]**, armado como dice la [parte](19-parte-contrato-datos-y-pasos.md#contrato). Un título de sección se oculta con sus preguntas si todas tienen la misma condición; si no, se ve siempre;
-- **lo que el canal no pueda mostrar no se publica:** la comprobación lo marca en su pregunta, y nunca se manda sin la condición. Entre eso están un número, una fecha anterior o posterior a otra, elegir varias, varias respuestas de una pregunta de catálogo y más de tres condiciones en cadena. **«Mostrar si» no se achica por eso** (235): en un formulario que va por WhatsApp, el editor lo avisa debajo de la condición, con su motivo («WhatsApp no muestra una condición con números.»), y publicar frena igual;
-- **el servidor vuelve a evaluar al capturar y nunca confía en lo que llega.** Evalúa en orden, y una pregunta oculta cuenta como sin respuesta para las que dependen de ella: una condición sobre ella se cumple solo con `unanswered`, y con los demás operadores las que dependen se ocultan en cadena. Una pregunta oculta no guarda valor, y «obligatoria» vale solo si se mostró;
-- **«No se mostró»:** la respuesta guarda qué preguntas quedaron ocultas. En la planilla se ve como «No se mostró», distinto de «Sin respuesta» y de «—». En la respuesta no aparece, como en WhatsApp (266): una zona sin nada que mostrar no se ve, y «N de M respondidas» no la cuenta. Las condiciones suman `notShown`, y `unanswered` también lo incluye; la planilla no lo filtra (143);
-- una pregunta condicional de catálogo con un problema de oferta frena el envío igual: no se sabe de antemano si se va a ver.
+- una pregunta puede tener «Mostrar si», con hasta 10 condiciones unidas con «y», sobre preguntas anteriores: sí/no y elegir una (`in`), elegir varias (`anyOf`), número y fecha (`equals`, `gte`, `lte`), y respondida o no (`answered`, `unanswered`, también sobre Foto y Documento, 315). Es la gramática C5 de la E12 con la regla de la E15;
+- en WhatsApp, la pregunta aparece o se oculta en vivo con el componente `If` **[Meta]**, armado según la [parte](19-parte-contrato-datos-y-pasos.md#contrato). Un título de sección se oculta con sus preguntas si todas comparten condición; si no, se ve siempre;
+- **lo que el canal no pueda mostrar no se publica:** `Check` lo marca en su pregunta y nunca se manda sin la condición (un número, una fecha `gte`/`lte`, elegir varias, una condición sobre Foto o Documento 315, varias opciones de un catálogo o más de tres condiciones en cadena). **«Mostrar si» no se achica por eso** (235 y 315): si el formulario va por WhatsApp, el editor avisa debajo de la condición con su motivo y publicar frena igual;
+- **el servidor reevalúa al capturar y nunca confía en lo recibido:** evalúa en orden; una pregunta oculta cuenta como sin respuesta para las siguientes (solo cumple `unanswered`, y con otro operador las dependientes se ocultan en cadena), no guarda valor y «obligatoria» rige solo si se mostró;
+- **«No se mostró»:** la respuesta guarda qué preguntas quedaron ocultas. En la planilla dice «No se mostró» (distinto de «Sin respuesta» y de «—»); en el detalle no se dibuja, como en WhatsApp (266): una zona vacía no se ve y «N de M respondidas» no la cuenta. Las condiciones suman `notShown` y `unanswered` lo incluye; la planilla no lo filtra aparte (143);
+- una pregunta condicional de catálogo con un problema de oferta frena el envío igual, porque no se sabe antes si se va a mostrar.
 
 **Cálculos:**
-- un tipo de pregunta «Cálculo», que no se ve en WhatsApp ni cuenta en sus topes;
-- su fórmula usa un número fijo, un número o un cálculo anterior de la misma respuesta, un campo numérico de la opción elegida en un catálogo y la suma de una pregunta del bloque, que puede ser un cálculo del ítem;
-- **un cálculo puede ir dentro del bloque** (233): usa solo los datos de su ítem, también el campo del catálogo elegido en ese ítem, y se calcula en cada uno («Importe = Cantidad × Precio»). Afuera, un cálculo suma una pregunta del bloque, que puede ser ese importe («Total = suma de Importe»);
-- **solo las cuatro operaciones** y paréntesis, armadas en el editor sin escribir código;
-- se calcula **al llegar la respuesta,** con los valores sellados, en `decimal`, y **se redondea al par** (`MidpointRounding.ToEven`, 232) a sus decimales: es la excepción escrita en la ficha. Si es un monto, el formulario fija su moneda, de los datos de referencia, con los decimales de esa moneda;
-- **una división por cero, un dato que falta, también el de una pregunta que no se mostró, o un número demasiado grande dejan el cálculo «Sin respuesta»,** nunca un error de la captura. En una suma del bloque, un ítem sin ese dato no cuenta. Cada cálculo se redondea por su lado, y el que suma otros suma lo ya redondeado: un importe de 2,205 queda en 2,20, y el total suma 2,20;
-- el resultado se guarda: editar el catálogo o el formulario después no lo cambia;
-- se ve en la tarjeta del chat, y en la planilla, el detalle, el Excel y el tablero, como un número que se filtra y se ordena (264). En la respuesta va en gris, de solo lectura, y su (i) dice la fórmula con los nombres de sus datos («Cantidad × Producto · Precio», 266). Un monto se ve con su moneda, y el tablero lo totaliza en ella.
+- un tipo «Cálculo», invisible en WhatsApp y fuera de sus topes;
+- su fórmula combina números fijos, un número o cálculo anterior de la misma respuesta, un campo numérico de la opción elegida en un catálogo y la suma de una pregunta del bloque (también un cálculo del ítem);
+- **puede ir dentro del bloque** (233): usa solo datos de su propio ítem (incluido el campo del catálogo elegido en él) y se evalúa por ítem («Importe = Cantidad × Precio»); afuera puede sumar esa pregunta («Total = suma de Importe»);
+- **solo las cuatro operaciones** y paréntesis, con piezas en el editor y sin código;
+- se calcula **al llegar la respuesta** con los valores sellados, en `decimal`, y **redondea al par** (`MidpointRounding.ToEven`, 232) a sus decimales (si es monto, fija moneda de los datos de referencia y usa sus decimales);
+- **división por cero, dato faltante u oculto o desborde dejan el cálculo «Sin respuesta»,** sin frenar la captura. En una suma del bloque, un ítem sin dato no suma. Cada cálculo redondea por su lado y la suma acumula lo ya redondeado (2,205 → 2,20, y el total suma 2,20);
+- el resultado queda guardado: editar después el catálogo o el formulario no lo altera;
+- aparece en la tarjeta del chat, la planilla, el detalle, el Excel y el tablero como número filtrable y ordenable (264). En el detalle va en gris, de solo lectura, con la fórmula legible en su (i) («Cantidad × Producto · Precio», 266); un monto lleva su moneda y el tablero lo totaliza en ella.
 
 **El bloque** (146, 177 y 178, que cambian la 54). Los textos, con su inglés, están en la [parte](19-parte-contrato-datos-y-pasos.md#los-textos-del-bloque):
 - **«Agregar bloque»** va en la banda «Preguntas», al lado de «Agregar pregunta». Suma el bloque al final de la lista, abierto y con «Bloque» de nombre, con su ayuda, el mínimo y el máximo de ítems y su propio «Agregar pregunta». El mínimo va de 0 al máximo y el máximo llega hasta 100; uno nuevo arranca con 1 y 20, y con mínimo 0 es opcional. Con un bloque armado, el botón se apaga con «Ya hay un bloque.» en su tooltip, y «Tipo de respuesta» no lo ofrece;
@@ -56,19 +56,19 @@ Antes de empezar, en este orden:
 - **«Se carga varias veces»,** una casilla debajo de «Obligatoria», con su (i), junta las preguntas marcadas en el bloque; si no hay uno, lo crea en el lugar de la primera, con «Bloque» de nombre. Desmarcar una la saca, y queda justo después del bloque. Una pregunta que ya existía pasa como pregunta nueva, con otra identidad: lo cargado antes conserva su columna, y publicar lo dice en «Pasan al bloque». En Foto, Documento y Elegir varias, que no entran, la casilla no aparece. En una pregunta con «Mostrar si» o con «Permitir elegir varias», sigue activa, y marcarla pregunta antes «¿Pasar «Monto» al bloque?», con «Se quitan sus condiciones.» o «Pasa a elegir una sola opción.», «Cancelar» y «Pasar al bloque» (162 y 195);
 - **qué entra:** un bloque por formulario, sin bloques adentro, con texto corto y largo, número, fecha, sí o no, elegir una, propia o de un catálogo, y cálculo, con los datos de su ítem (233). En una pregunta del bloque, «Elegir varias», «Foto» y «Documento» aparecen apagadas en «Tipo de respuesta», y «Permitir elegir varias», en su casilla, cada una con su motivo en su tooltip (43). Sus preguntas cuentan para el tope del formulario, y el bloque mismo no; un bloque sin preguntas se guarda pero no se publica;
 - **un catálogo del bloque filtra por quien lo recibe** (168), como una pregunta suelta de la E16: lleva sus filtros fijos y por destinatario, los avisos al publicar (157) y su oferta, una sola para todos los ítems y con el mismo tope;
-- **en WhatsApp, una pantalla por ítem,** hasta 10 o el máximo si es menor, con el número en el título («Productos · ítem 2»). Con mínimo 0, el bloque abre con una pantalla con su nombre y «¿Agregás un ítem?»; con 1 o más, esa pantalla no está. Desde el mínimo, cada ítem termina con «¿Agregás otro ítem?», sí o no; el último no pregunta, y la flecha vuelve al anterior. El «No» y el último ítem llevan a lo de después del bloque. **Si el bloque es lo último, llevan a una pantalla de cierre** (204), con el nombre del formulario, «Tocá «Enviar» para mandar el formulario.» (con el texto de su botón final) y ese botón. Es el Flow estático con más pantallas, sin intercambio con Meta **[Meta]**;
-- **el `routing_model`:** el Flow con bloque declara cada `navigate` de cada pantalla, con las dos ramas de cada `If`. Sin bloque, el Flow sale como en la E18;
-- **los topes de WhatsApp** (178): un mínimo de más de 10 frena al publicar, con «En WhatsApp se cargan hasta 10 ítems; el mínimo es 15.» e «Ir a la pregunta». Un máximo de más de 10 avisa sin frenar, y la (i) del máximo dice el tope;
-- **el tope de la respuesta:** al publicar se suma lo más largo que podría mandar cada pregunta, una vez por ítem de WhatsApp, con su clave `_r<n>`, de hasta 4 bytes más. Un formulario con bloque tiene el tope de uno con archivos (E18): 64 KiB al publicar y al recibir; si igual no entra, publicar frena como hoy **[Meta]**;
+- **en WhatsApp, una pantalla por ítem,** hasta 10 o el máximo si es menor, con el número en el título («Productos · ítem 2»). Con mínimo 0 abre una pantalla con el nombre del bloque y «¿Agregás un ítem?»; con 1 o más, no. Desde el mínimo, cada ítem termina con «¿Agregás otro ítem?» (sí/no); el último no pregunta y la flecha vuelve al anterior. El «No» y el último ítem llevan a lo que sigue; **si el bloque es lo último, llevan a una pantalla de cierre** (204) con el nombre del formulario, «Tocá «Enviar» para mandar el formulario.» (con el texto del botón final) y ese botón **[Meta]**;
+- **el `routing_model`:** el Flow con bloque declara cada `navigate` con las dos ramas de cada `If`; sin bloque, sale como en la E18;
+- **los topes de WhatsApp** (178): un mínimo > 10 frena al publicar («En WhatsApp se cargan hasta 10 ítems; el mínimo es 15.» e «Ir a la pregunta»); un máximo > 10 avisa sin frenar y la (i) del máximo indica el tope;
+- **el tope de la respuesta:** al publicar se suma el peor caso de cada pregunta, una vez por ítem de WhatsApp con su clave `_r<n>` (hasta 4 bytes más). Con bloque rige el tope de 64 KiB (E18) al publicar y al recibir **[Meta]**;
 - **lo que llega** de cada ítem, con sus claves, está en la [parte](19-parte-contrato-datos-y-pasos.md#contrato);
-- **la captura entiende el bloque desde el primer día.** Valida la cantidad contra el mínimo y el máximo, siempre, y por WhatsApp contra el tope, y cada ítem como preguntas sueltas: obligatorias, tipos, largos y opciones ofrecidas; después calcula los cálculos de cada ítem y los de afuera. Un ítem vacío cuenta como ítem y se guarda: la respuesta lleva la cantidad de ítems, y cada valor, la posición de su ítem. Los catálogos se sellan como en una pregunta suelta. En la tarjeta del chat, una respuesta con ítems que no se pueden leer queda «no se pudo guardar», con su motivo, y «no reconocida» queda solo para lo que no corresponde a un envío;
-- **en la tarjeta del chat,** el nombre del bloque y un ítem por línea, numerado, con sus valores separados por « · » en el orden de las preguntas y sin los que quedaron sin respuesta: «1. Caño de 1/2 pulgada · 10»;
-- **en la planilla,** una fila por respuesta. La columna del bloque dice cuántos ítems tiene, «3 ítems» o «1 ítem», sin sus valores, nunca debajo de otro dato: cada ítem se ve en la respuesta (206 y 263). No ordena, porque tiene varios valores (264), y una respuesta de antes del bloque dice «—»;
-- **en «Filtros»,** el nombre del bloque encabeza sus preguntas, que van debajo, con sangría, y una pregunta del bloque lleva debajo de su título, en gris, «En algún ítem de Productos»: se cumple si algún ítem la cumple. Varias del mismo bloque buscan un mismo ítem que las cumpla todas, también en los conteos. La búsqueda mira también los textos largos de los ítems, y el total sigue contando respuestas;
-- **en la respuesta** (266), el bloque es su control, a todo el renglón de su zona y donde lo puso el autor, con su nombre como etiqueta: su tabla, con un ítem por fila, el número en la primera columna, sin encabezado, y una columna por pregunta; cada dato del catálogo de un ítem, «Pregunta · Dato» en gris, y cada cálculo del ítem, en gris, son una columna más. La tabla no ordena: el orden de los ítems es un dato (264). Sin ítems, «Sin respuesta». En la vista rápida y en el teléfono, un recuadro por ítem, «Ítem 2» en su banda, con cada dato con su nombre (263), sin desplazarse de costado;
-- **en el Excel** (227), una sola hoja, «Respuestas», con una fila por ítem: los datos de la respuesta se repiten en cada una y, en el lugar del bloque, van «Ítem», con su número, y sus preguntas, con los tipos y la precisión de las demás. Una respuesta sin ítems ocupa una fila con «Ítem» vacío, y una de una versión sin el bloque lleva «—»;
-- **el diálogo de exportar** (226) suma «Filas», en la pieza (262): «Una por ítem de Productos» o «Una por respuesta», que no trae las columnas del ítem. El chip de un filtro sobre una pregunta del bloque dice «Estado: Dañado (en algún ítem de Productos)»;
-- **el tope del Excel:** además de las 10.000 respuestas, 100.000 filas, contadas antes de escribir (`TooManyRows`, con su motivo y su texto en la [parte](19-parte-contrato-datos-y-pasos.md#contrato)).
+- **la captura entiende el bloque desde el primer día:** valida la cantidad contra mínimo, máximo y tope de WhatsApp, y cada ítem como preguntas sueltas (obligatorias, tipos, largos y oferta); luego evalúa los cálculos de cada ítem y los de afuera. Un ítem vacío cuenta y se guarda (cantidad en la fila del bloque y posición por valor). Los catálogos se sellan igual que afuera. En la tarjeta del chat, ítems ilegibles quedan «no se pudo guardar» con motivo, y «no reconocida» queda solo para lo ajeno a un envío;
+- **en la tarjeta del chat,** el nombre del bloque y un ítem numerado por línea con valores separados por « · » sin los vacíos («1. Caño de 1/2 pulgada · 10»);
+- **en la planilla,** una fila por respuesta: la columna del bloque dice «3 ítems» o «1 ítem», sin valores ni subtítulos (se ven en el detalle, 206 y 263), no ordena (264) y antes del bloque muestra «—»;
+- **en «Filtros»,** el bloque encabeza sus preguntas con sangría y «En algún ítem de Productos» en gris: varias del mismo bloque exigen un mismo ítem que las cumpla todas, también en conteos. La búsqueda incluye textos largos de ítems y el total cuenta respuestas;
+- **en la respuesta** (266), el bloque ocupa todo el renglón de su zona con su tabla (número sin encabezado, una columna por pregunta, datos de catálogo «Pregunta · Dato» y cálculos del ítem en gris), sin ordenar (264) y «Sin respuesta» sin ítems; en vista rápida y teléfono, un recuadro por ítem («Ítem 2», 263) sin scroll horizontal;
+- **en el Excel** (227), una sola hoja «Respuestas» con una fila por ítem (repite la respuesta y ubica «Ítem» y sus preguntas en el lugar del bloque; sin ítems deja «Ítem» vacío y sin bloque en esa versión, «—»);
+- **el diálogo de exportar** (226) suma «Filas» en la pieza (262): «Una por ítem de Productos» o «Una por respuesta» (sin columnas de ítem), y el chip dice «Estado: Dañado (en algún ítem de Productos)»;
+- **el tope del Excel:** 10.000 respuestas y 100.000 filas contadas antes de escribir (`TooManyRows`).
 
 **Copiar un formulario** copia las condiciones, los cálculos y el bloque: el borrador va con sus identidades, y no hay nada que traducir.
 
@@ -79,7 +79,7 @@ Antes de empezar, en este orden:
 
 ## Pantallas
 
-Aprobados en el lienzo v175, con el recorrido guiado `un-pedido-con-renglones`. El ejemplo es «Pedido de materiales», con el bloque «Productos». Muestran solo lo que existe hasta acá (78). **Falta dibujar** en `FRM-Editor-Condiciones` y `FRM-Publicar-19` el aviso también debajo de una fecha anterior o posterior (229 y 235).
+Redibujados y aprobados en el lienzo v189 (vigente v192, decisión 287), con el recorrido guiado `un-pedido-con-renglones`. El ejemplo es «Pedido de materiales», con el bloque «Productos». Muestran solo lo que existe hasta acá (78).
 
 | Tablero | Qué muestra |
 | --- | --- |
@@ -92,16 +92,6 @@ Aprobados en el lienzo v175, con el recorrido guiado `un-pedido-con-renglones`. 
 | `WA-Chats-Respuesta-19` y `M-WA-Conversacion-Respuesta-19` | la tarjeta, con un ítem por línea y el total |
 | `FRM-Tablero-19` y `M-FRM-Tablero-19` | el tablero, con un monto y su moneda |
 | `FRM-Publicar-19` | una condición que WhatsApp no puede mostrar, más de 50 componentes, «Pasan al bloque», el bloque sin preguntas, un máximo de más de 10 que avisa y un mínimo de más de 10 que frena |
-
-**Se redibujan con el traspaso 18, tanda 3** (262 a 264 y 266):
-- `FRM-Respuesta-19` y `M-FRM-Respuesta-19`: la respuesta como el formulario, sin lo oculto, con el cálculo en gris y su fórmula en la (i), y el bloque en su tabla, con los datos del catálogo de un ítem como una columna más; en la vista rápida y en el teléfono, un recuadro por ítem (263 y 266);
-- `FRM-Respuestas-19` y su teléfono: el cálculo ordena y el bloque no (264), y en el teléfono nada debajo de otro dato (263);
-- `FRM-Editor-Condiciones` y `FRM-Editor-Calculo`, con sus teléfonos: la pregunta, la condición y el valor, el dato de la fórmula, la suma y la moneda, en la pieza, sin diálogo (262);
-- `FRM-Respuestas-Exportar-19`: «Filas» en la pieza (262);
-- `FRM-Editor-Lineas` y su teléfono: la fila del bloque, con «Bloque» en Tipo, «Sí» en Obligatoria si pide un ítem y el rango en su ✎ (263);
-- `FRM-Tablero-19` y su teléfono: los números de un monto, ninguno debajo de otro, y la tabla de una tarjeta, que ordena, como `FRM-Tablero` (263 y 264).
-
-**Redibujados y aprobados el 2026-11-26** (lienzo v188; decisión 287).
 
 **Estados que se dibujan:**
 - **Editor:** una condición con cada tipo de pregunta; una fórmula incompleta, con el motivo debajo de su pregunta; una referencia rota; el contador de componentes cerca de 50; sin preguntas anteriores que sirvan; el bloque recién agregado, uno con mínimo 0 y «Agregar bloque» apagado;
@@ -122,9 +112,9 @@ Aprobados en el lienzo v175, con el recorrido guiado `un-pedido-con-renglones`. 
 
 | Marca | Qué hay que confirmar | Qué asume esta spec |
 | --- | --- | --- |
-| [Meta] | `If` y su expresión, antes de programar: comparar un `Dropdown`, una casilla de `CheckboxGroup`, un número escrito en `TextInput` y una fecha, entre pantallas, y dónde se admite. Allá, el 2026-11-11: una sola comparación por `If`, sin `&&` ni `\|\|`, aun con paréntesis; hasta tres `If` anidados, y un control nunca en dos ramas. | Lo que no se pueda, `Check` lo frena al publicar. Los números hoy son texto (§14 de la E14), y puede no haber comparación numérica. |
-| [Meta] | Una pregunta de archivo dentro de un `If`, en su pantalla. | Si no se puede saltear, se la frena al publicar con `ConditionNotSupported`. |
-| [Meta] | Una pantalla por ítem. Allá Meta aceptó con el `routing_model` el bloque con preguntas después (6 y 7/11). **El bloque al final no pasaba,** aunque allá se escribió que sí: lo rechazó (`INVALID_PROPERTY_VALUE`) y pasó el 9/11 con la pantalla de cierre (traspaso 12, §4). | Se prueba igual acá (K2 del plan), y la respuesta grande con el número de una organización (I3). Alcanzan 10 ítems sin intercambio, con un `Footer` en cada rama del `If` dentro del `Form` y el mismo `name` en las diez pantallas; **una pantalla que manda no navega en otra rama** (204). Si los 40 KB no llegan enteros, un formulario con bloque se queda con 16 KiB. |
+| [Meta] | `If` y su expresión, antes de B4: comparar un `Dropdown`, `CheckboxGroup`, un número en `TextInput` y una fecha, entre pantallas, y dónde se admite. Allá (2026-11-11): una comparación por `If`, sin `&&` ni `\|\|`; hasta tres `If` anidados, y un control nunca en dos ramas. `PhotoPicker` y `DocumentPicker` entregan arreglos, no texto. | Lo que no se pueda, `Check` lo frena al publicar (también `answered`/`unanswered` sobre Foto o Documento: `ConditionNotSupported`, `file`, 315). |
+| [Meta] | Una pregunta de archivo con «Mostrar si» sobre una pregunta anterior soportada, en su propia pantalla. | La pantalla anterior la saltea con un `If` de un `Footer` por rama (K2); si esa anterior ya ramifica, frena con `ConditionNotSupported` (`file`). |
+| [Meta] | Una pantalla por ítem. Allá Meta aceptó con `routing_model` el bloque con preguntas después (6 y 7/11), pero rechazó el bloque al final (`INVALID_PROPERTY_VALUE`) hasta sumar la pantalla de cierre (9/11, traspaso 12 §4). | Se prueba acá en K2, y la respuesta grande con el número de una organización en la I1 (123). Alcanzan 10 ítems estáticos con un `Footer` por rama y el mismo `name`; **una pantalla que manda no navega en otra rama** (204). |
 | Allá | Renglones, programado entero y probado con Meta el 9/11: el Excel en una hoja, con su tope; «En algún ítem de…», con todas las condiciones en el mismo ítem; el cálculo del ítem, y el PDF con el bloque, que suma la E21. | Se contrasta con el código de allá, y lo que allá cambió se adopta si no choca con las reglas de acá (126). |
 | [E14] | El orden de la captura y `FormRecordValues`. | Se pueden sumar los pasos, y el texto sellado existe. |
 | [E15] | La función de filtros, la lectura en memoria de qué versiones tienen cada pregunta y `Number`. | `notShown` entra en la misma función. |
@@ -135,7 +125,7 @@ Aprobados en el lienzo v175, con el recorrido guiado `un-pedido-con-renglones`. 
 ## Decisiones tomadas (no se vuelven a preguntar)
 
 - **Un monto calculado se guarda en `NumberValue`,** con su `Currency`, y se lee como `Money`: es la columna de todos los números, y así se filtra y se ordena con la misma regla. Se redondea a los decimales de la moneda, y un monto de más de 13 dígitos enteros, el tope de un importe, cuenta como demasiado grande.
-- **Las de la hoja de ruta que esta spec desarrolla:** una etapa propia, y los cálculos al llegar la respuesta, sin el total en WhatsApp (54); el bloque (146, 177 y 178) y su pantalla de cierre (204); su catálogo, por quien lo recibe (168); «3 ítems» (206); las de los traspasos 15 (227, 232, 233 y 235) y 17 (262 a 264 y 266).
+- **Las de la hoja de ruta que esta spec desarrolla:** una etapa propia, y los cálculos al llegar la respuesta, sin el total en WhatsApp (54); el bloque (146, 177 y 178) y su pantalla de cierre (204); su catálogo, por quien lo recibe (168); «3 ítems» (206); las de los traspasos 15 (227, 232, 233 y 235) y 17 (262 a 264 y 266), y «Mostrar si» sobre Foto o Documento (315).
 - **«Ítem» en todo texto que ve el usuario** (177): el código y los documentos siguen diciendo `rows`.
 - **Genérico:** ninguna fórmula ni bloque va escrito en el código.
 
@@ -164,7 +154,7 @@ La revisión, con su lista de control; el recorrido, en la prueba integral; y un
 ## Requisitos previos
 
 - La E18 cerrada.
-- La prueba con Meta del componente `If`, de una pantalla por ítem, del bloque al final con su pantalla de cierre y de una pregunta de archivo dentro de un `If` (K2); la de una respuesta de unos 40 KB queda para la I3 (123).
+- La validación con Meta en el Flow Builder del componente `If`, de una pantalla por ítem, del bloque al final con su pantalla de cierre y del salto condicional de una pantalla de archivo (K2, antes de B4); la respuesta real de unos 40 KB desde un teléfono queda para la I1 (123).
 
 ## En el multitenant
 
