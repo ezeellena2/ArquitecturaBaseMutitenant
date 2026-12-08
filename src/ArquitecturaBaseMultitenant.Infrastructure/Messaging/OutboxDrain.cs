@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 /// <summary>
 /// Drena <c>OutboxMessages</c> despertado por <c>DrainOutbox</c> o por rescate (ADR 0076, KAN-401 y KAN-422).
 /// Usa una compuerta única por réplica (<see cref="DrainGate"/>) con corte a los 30 s, espera interna cuando el próximo
-/// vencimiento cae en 10 s o menos y agendado deduplicado por réplica cuando cae más lejos.
+/// vencimiento cae en 10 s o menos (que corta una señal nueva) y agendado deduplicado por réplica cuando cae más lejos.
 /// </summary>
 internal sealed class OutboxDrain(
     IServiceScopeFactory scopeFactory,
@@ -58,7 +58,7 @@ internal sealed class OutboxDrain(
 
     private async Task<bool> RunPassAsync(Func<bool> shouldCutOff, CancellationToken ct)
     {
-        if (!await AreKeyRingsReadyAsync(ct))
+        if (!await keyRings.AllMatchAsync(ct))
         {
             return false;
         }
@@ -94,8 +94,14 @@ internal sealed class OutboxDrain(
                     return true;
                 }
 
+                // Una señal nueva (un código que alguien acaba de pedir) corta la espera: el pase termina y la compuerta corre otro
+                // con lo nuevo, en vez de dejarlo detrás de un reintento que vence en unos segundos.
                 var wait = remaining < MinWakeupDelay ? MinWakeupDelay : remaining;
-                await Task.Delay(wait, clock, ct);
+                if (await _gate.WaitAsync(wait, clock, ct))
+                {
+                    return false;
+                }
+
                 continue;
             }
 
@@ -104,19 +110,6 @@ internal sealed class OutboxDrain(
         }
 
         return false;
-    }
-
-    private async Task<bool> AreKeyRingsReadyAsync(CancellationToken ct)
-    {
-        foreach (var ring in keyRings)
-        {
-            if (!await ring.MatchesAsync(ct))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private async Task<(string[] Channels, bool LeftMoreDue)> DrainDueBatchesAsync(Func<bool> shouldCutOff, CancellationToken ct)

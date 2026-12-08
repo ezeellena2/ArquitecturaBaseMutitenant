@@ -72,4 +72,55 @@ public sealed class DrainGateTests
         var recovered = await gate.RunAsync(clock, (_, _) => Task.FromResult(false), Ct);
         Assert.Equal(DrainGateOutcome.Drained, recovered);
     }
+
+    [Fact]
+    public async Task Signal_during_short_wait_wakes_the_pass_and_the_gate_drains_again_without_waiting_the_retry()
+    {
+        // Un reintento vence en 8 s y el pase espera; alguien pide su código: la señal corta la espera y otro pase lo drena ya.
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 5, 0, 0, TimeSpan.Zero));
+        var gate = new DrainGate();
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var passes = 0;
+        bool? wokenBySignal = null;
+
+        var running = gate.RunAsync(clock, async (_, ct) =>
+        {
+            if (Interlocked.Increment(ref passes) == 1)
+            {
+                var wait = gate.WaitAsync(TimeSpan.FromSeconds(8), clock, ct);
+                waiting.TrySetResult();
+                wokenBySignal = await wait;
+            }
+
+            return false;
+        }, Ct);
+
+        await waiting.Task.WaitAsync(TimeSpan.FromSeconds(2), Ct);
+        Assert.Equal(DrainGateOutcome.Coalesced, await gate.RunAsync(clock, (_, _) => Task.FromResult(false), Ct));
+
+        Assert.Equal(DrainGateOutcome.Drained, await running.WaitAsync(TimeSpan.FromSeconds(2), Ct));
+        Assert.True(wokenBySignal);
+        Assert.Equal(2, passes);
+    }
+
+    [Fact]
+    public async Task Short_wait_without_signal_lasts_its_delay()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 5, 0, 0, TimeSpan.Zero));
+        var gate = new DrainGate();
+        bool? wokenBySignal = null;
+
+        var running = gate.RunAsync(clock, async (_, ct) =>
+        {
+            wokenBySignal = await gate.WaitAsync(TimeSpan.FromSeconds(8), clock, ct);
+            return false;
+        }, Ct);
+
+        await Task.Delay(50, Ct);
+        Assert.False(running.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(8));
+
+        Assert.Equal(DrainGateOutcome.Drained, await running.WaitAsync(TimeSpan.FromSeconds(2), Ct));
+        Assert.False(wokenBySignal);
+    }
 }
