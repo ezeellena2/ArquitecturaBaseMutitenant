@@ -1,0 +1,318 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
+
+/// <summary>
+/// B15 (KAN-423, ADR 0076): comprueba que el webhook encole <see cref="DrainWhatsAppInbound"/> dentro de su unidad de trabajo
+/// y procese la entrada en menos de 1 s por <c>LISTEN/NOTIFY</c>, que dos drenajes simultáneos procesen cada fila exactamente
+/// una vez, que con <c>ProcessInboundInBackground=false</c> el consumidor no drene y que el corte reencole la señal.
+/// </summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
+{
+    private const string Secret = "drain-webhook-fixture-secret";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Webhook_message_is_processed_in_under_one_second_via_transactional_drain_signal()
+    {
+        var phoneNumberId = "drain-fast-" + Guid.NewGuid().ToString("N")[..12];
+        var consumer = new NotifyingInboundConsumer(phoneNumberId);
+
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("WhatsApp:PhoneNumberId", phoneNumberId);
+            builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
+            builder.UseSetting("WhatsApp:AppSecret", Secret);
+            builder.UseSetting("WhatsApp:VerifyToken", "drain-fixture-verify");
+            builder.UseSetting("WhatsApp:ProcessInboundInBackground", "true");
+            builder.UseSetting("WhatsApp:InboundPollSeconds", "3600");
+            builder.UseSetting("Queues:FallbackPollSeconds", "30");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppInboundConsumer>();
+                services.AddScoped<IWhatsAppInboundConsumer>(_ => consumer);
+            });
+        });
+        using var client = host.CreateClient();
+
+        // Calienta LISTEN/NOTIFY y la generación dinámica del adaptador de Wolverine antes de medir (< 1 s).
+        var warmupWamid = "wamid.warmup." + Guid.NewGuid().ToString("N");
+        var warmupWaiter = consumer.WaitForAsync(warmupWamid);
+        using (var warmup = await PostSignedWebhookAsync(client, phoneNumberId, "+5491140000001", warmupWamid, "Calentamiento"))
+        {
+            Assert.Equal(HttpStatusCode.OK, warmup.StatusCode);
+        }
+
+        await warmupWaiter.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+
+        var measuredWamid = "wamid.fast." + Guid.NewGuid().ToString("N");
+        var measuredWaiter = consumer.WaitForAsync(measuredWamid);
+        var stopwatch = Stopwatch.StartNew();
+
+        using (var response = await PostSignedWebhookAsync(client, phoneNumberId, "+5491140000002", measuredWamid, "Mensaje medido"))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        await measuredWaiter.WaitAsync(TimeSpan.FromSeconds(1), Ct);
+        stopwatch.Stop();
+
+        Assert.True(
+            stopwatch.Elapsed < TimeSpan.FromSeconds(1),
+            $"La entrada del webhook tardó {stopwatch.Elapsed.TotalMilliseconds:F0} ms; debía procesarse en menos de 1 s.");
+
+        await using var verify = host.Services.CreateAsyncScope();
+        var row = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppMessage>()
+            .AsNoTracking()
+            .SingleAsync(message => message.PhoneNumberId == phoneNumberId && message.Wamid == measuredWamid, Ct);
+        Assert.NotNull(row.ProcessedAtUtc);
+    }
+
+    [Fact]
+    public async Task Two_concurrent_drains_process_each_row_once_and_disabled_background_or_cutoff_behave_as_declared()
+    {
+        var phoneNumberId = "drain-conc-" + Guid.NewGuid().ToString("N")[..12];
+        var consumer = new CountingInboundConsumer(phoneNumberId);
+        var recordingQueue = new RecordingDrainQueue();
+
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("WhatsApp:PhoneNumberId", phoneNumberId);
+            builder.UseSetting("WhatsApp:AccessToken", "fixture-access");
+            builder.UseSetting("WhatsApp:ProcessInboundInBackground", "false");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IWhatsAppInboundConsumer>();
+                services.AddScoped<IWhatsAppInboundConsumer>(_ => consumer);
+                services.RemoveAll<IMessageQueue>();
+                services.AddScoped<IMessageQueue>(_ => recordingQueue);
+            });
+        });
+        using var _ = host.CreateClient();
+
+        // 1) Con ProcessInboundInBackground=false, el consumidor de DrainWhatsAppInbound no procesa la fila pendiente.
+        var disabledId = await SeedInboundAsync(host.Services, phoneNumberId, "+5491141000099");
+        await using (var disabledScope = host.Services.CreateAsyncScope())
+        {
+            var result = await disabledScope.ServiceProvider.GetRequiredService<IWhatsAppInboundDrainService>()
+                .ConsumeAsync(new DrainWhatsAppInbound(), Ct);
+            Assert.True(result.IsSuccess);
+        }
+
+        Assert.False(consumer.Counts.ContainsKey(disabledId));
+        Assert.Equal(1, await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(Ct));
+        Assert.Equal(1, consumer.Counts[disabledId]);
+
+        // 2) Dos drenajes simultáneos sobre 12 filas pendientes procesan cada fila exactamente una vez.
+        var seededIds = new Guid[12];
+        for (var i = 0; i < seededIds.Length; i++)
+        {
+            seededIds[i] = await SeedInboundAsync(host.Services, phoneNumberId, $"+54911410001{i:D2}");
+        }
+
+        var drainA = CreateReplicaDrain(host.Services, phoneNumberId);
+        var drainB = CreateReplicaDrain(host.Services, phoneNumberId);
+        await Task.WhenAll(drainA.DrainAsync(Ct), drainB.DrainAsync(Ct));
+
+        foreach (var id in seededIds)
+        {
+            Assert.Equal(1, consumer.Counts[id]);
+        }
+
+        await using (var verify = host.Services.CreateAsyncScope())
+        {
+            var remaining = await verify.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .Set<WhatsAppMessage>()
+                .AsNoTracking()
+                .CountAsync(message => seededIds.Contains(message.Id) && message.ProcessedAtUtc == null, Ct);
+            Assert.Equal(0, remaining);
+        }
+
+        // 3) Corte a los 30 s: si corta con trabajo procesado, reencola DrainWhatsAppInbound.
+        var cutoffFirst = await SeedInboundAsync(host.Services, phoneNumberId, "+5491141000201");
+        var cutoffSecond = await SeedInboundAsync(host.Services, phoneNumberId, "+5491141000202");
+        var signalsBefore = recordingQueue.Signals;
+
+        await drainA.DrainWithCutoffAsync(TimeSpan.Zero, Ct);
+
+        Assert.Equal(signalsBefore + 1, recordingQueue.Signals);
+        Assert.Equal(1, consumer.Counts.GetValueOrDefault(cutoffFirst) + consumer.Counts.GetValueOrDefault(cutoffSecond));
+    }
+
+    private static WhatsAppInboundDrain CreateReplicaDrain(IServiceProvider services, string phoneNumberId) =>
+        new(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new WhatsAppOptions { PhoneNumberId = phoneNumberId, ProcessInboundInBackground = true }),
+            services.GetServices<IKeyRingReadiness>(),
+            services.GetRequiredService<TimeProvider>(),
+            NullLogger<WhatsAppInboundDrain>.Instance);
+
+    private static async Task<Guid> SeedInboundAsync(IServiceProvider services, string phoneNumberId, string phone)
+    {
+        var id = Guid.Empty;
+        await using var scope = services.CreateAsyncScope();
+        var saved = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            var waId = PhoneNumber.Create(phone).Value;
+            var contact = await db.Set<WhatsAppContact>().SingleOrDefaultAsync(row => row.WaId == waId.Value, ct);
+            if (contact is null)
+            {
+                contact = WhatsAppContact.Create(waId, nowUtc);
+                db.Set<WhatsAppContact>().Add(contact);
+            }
+
+            var message = WhatsAppMessage.Create(
+                phoneNumberId,
+                "wamid.seed." + Guid.NewGuid().ToString("N"),
+                WhatsAppMessage.InboundEventType,
+                WhatsAppMessageDirection.Inbound,
+                WhatsAppMessageKind.Text,
+                WhatsAppMessageStatus.Pending,
+                nowUtc,
+                nowUtc,
+                contact.Id);
+            db.Set<WhatsAppMessage>().Add(message);
+            id = message.Id;
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess);
+        return id;
+    }
+
+    private static Task<HttpResponseMessage> PostSignedWebhookAsync(
+        HttpClient client,
+        string phoneNumberId,
+        string from,
+        string wamid,
+        string bodyText)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[]
+            {
+                new
+                {
+                    id = "waba-" + phoneNumberId,
+                    changes = new[]
+                    {
+                        new
+                        {
+                            field = "messages",
+                            value = new
+                            {
+                                messaging_product = "whatsapp",
+                                metadata = new { display_phone_number = "5491100000000", phone_number_id = phoneNumberId },
+                                messages = new[]
+                                {
+                                    new
+                                    {
+                                        from = from.TrimStart('+'),
+                                        id = wamid,
+                                        type = "text",
+                                        text = new { body = bodyText },
+                                        timestamp = TimeProvider.System.GetUtcNow().ToUnixTimeSeconds()
+                                            .ToString(System.Globalization.CultureInfo.InvariantCulture),
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        var request = new HttpRequestMessage(HttpMethod.Post, "/webhooks/whatsapp")
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+        };
+        var hash = HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), Encoding.UTF8.GetBytes(payload));
+        request.Headers.Add("X-Hub-Signature-256", "sha256=" + Convert.ToHexStringLower(hash));
+        return client.SendAsync(request, Ct);
+    }
+
+    private sealed class NotifyingInboundConsumer(string expectedPhoneNumberId) : IWhatsAppInboundConsumer
+    {
+        private readonly ConcurrentDictionary<string, TaskCompletionSource> waiters = new(StringComparer.Ordinal);
+
+        public Task WaitForAsync(string wamid) =>
+            waiters.GetOrAdd(wamid, static _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+
+        public Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
+        {
+            if (string.Equals(context.Message.PhoneNumberId, expectedPhoneNumberId, StringComparison.Ordinal))
+            {
+                waiters.GetOrAdd(context.Message.Wamid, static _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously))
+                    .TrySetResult();
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class CountingInboundConsumer(string expectedPhoneNumberId) : IWhatsAppInboundConsumer
+    {
+        public ConcurrentDictionary<Guid, int> Counts { get; } = new();
+
+        public async Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
+        {
+            if (!string.Equals(context.Message.PhoneNumberId, expectedPhoneNumberId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            await Task.Delay(15, ct);
+            Counts.AddOrUpdate(context.Message.Id, 1, static (_, current) => current + 1);
+        }
+    }
+
+    private sealed class RecordingDrainQueue : IMessageQueue
+    {
+        private int signals;
+
+        public int Signals => Volatile.Read(ref signals);
+
+        public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage
+        {
+            if (message is DrainWhatsAppInbound)
+            {
+                Interlocked.Increment(ref signals);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage =>
+            SendAsync(message, cancellationToken);
+    }
+}

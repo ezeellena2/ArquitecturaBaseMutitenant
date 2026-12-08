@@ -14,6 +14,10 @@ public static class WhatsAppModule
     public static IServiceCollection AddWhatsAppModule(this IServiceCollection services)
     {
         services.AddScoped<IWhatsAppWebhookService, WhatsAppWebhookService>();
+        services.AddSingleton<IQueuedMessageContributor, WhatsAppQueuedMessageContributor>();
+        services.AddScoped<IWhatsAppInboundDrainService, WhatsAppInboundDrainService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.DrainWhatsAppInbound>>(provider =>
+            provider.GetRequiredService<IWhatsAppInboundDrainService>());
         services.AddScoped<IWhatsAppMessageRetentionService, WhatsAppMessageRetentionService>();
         services.AddScoped<WhatsAppContactRemover>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppBotWriter>();

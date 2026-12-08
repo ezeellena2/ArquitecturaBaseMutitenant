@@ -3,12 +3,13 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messages, WhatsAppChannelUsageWriter usage,
     IWhatsAppChannelCache cache, IAfterCommit afterCommit, IPlatformWhatsAppChatRepository platformChats,
-    IWhatsAppChannelRepository channels, IWhatsAppInboundSignal signal) : IOutboxDeliveryObserver
+    IWhatsAppChannelRepository channels, IMessageQueue messageQueue) : IOutboxDeliveryObserver
 {
     public string Key => "whatsapp";
     public async Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc, CancellationToken cancellationToken)
@@ -50,7 +51,7 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
                         replayedFailure ?? WhatsAppSendFailures.Rejected, message.OccurredAtUtc, acceptedAtUtc)
                     : WhatsAppMessage.DeliveryStatus(receipt.ProviderScope, receipt.ProviderMessageId, messageId, channel.Id,
                         message.Status, message.OccurredAtUtc, acceptedAtUtc));
-                afterCommit.Add(_ => { signal.Notify(); return Task.CompletedTask; });
+                await messageQueue.SendAsync(new DrainWhatsAppInbound(null), cancellationToken);
             }
         }
     }

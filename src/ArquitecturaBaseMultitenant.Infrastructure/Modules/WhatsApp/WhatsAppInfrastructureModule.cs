@@ -28,6 +28,8 @@ public static class WhatsAppInfrastructureModule
         services.AddSingleton<Inbound.WhatsAppInboundSignal>();
         services.AddSingleton<IWhatsAppInboundSignal>(provider => provider.GetRequiredService<Inbound.WhatsAppInboundSignal>());
         services.AddSingleton<IWhatsAppInboundSettings, Inbound.WhatsAppInboundSettings>();
+        services.AddSingleton<Inbound.WhatsAppInboundDrain>();
+        services.AddSingleton<IWhatsAppInboundDrain>(provider => provider.GetRequiredService<Inbound.WhatsAppInboundDrain>());
         services.AddHostedService<Inbound.WhatsAppInboundProcessor>();
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();

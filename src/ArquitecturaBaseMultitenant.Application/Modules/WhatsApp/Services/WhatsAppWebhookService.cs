@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -11,7 +12,7 @@ using WhatsAppUniqueKeys = ArquitecturaBaseMultitenant.Application.Modules.Whats
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppWebhookService(IWhatsAppSignatureValidator signatures, IWhatsAppWebhookReader reader,
-    WhatsAppWebhookWriter writer, WhatsAppTemplateStateWriter templates, IWhatsAppInboundSignal signal, IWhatsAppWebhookReplay replay, IWhatsAppChannelCache channels, IUnitOfWork unitOfWork,
+    WhatsAppWebhookWriter writer, WhatsAppTemplateStateWriter templates, IMessageQueue messageQueue, IWhatsAppWebhookReplay replay, IWhatsAppChannelCache channels, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<WhatsAppWebhookService> logger) : IWhatsAppWebhookService
 {
     public Task<Result<string>> VerifyAsync(string? mode, string? verifyToken, string? challenge, CancellationToken ct) =>
@@ -39,14 +40,15 @@ internal sealed class WhatsAppWebhookService(IWhatsAppSignatureValidator signatu
                     // Estado y categoría de las plantillas (B6): por cuenta de WhatsApp, en el orden de las cuentas.
                     foreach (var account in batch.Value.TemplateUpdates.GroupBy(value => value.WabaId, StringComparer.Ordinal).OrderBy(group => group.Key, StringComparer.Ordinal))
                         await templates.ApplyAsync(account.Key, [.. account.Select(value => value.Update)], fullListAtUtc: null, c);
+                    // Lo que dejó en la cola durable (lo entrante, los ecos y los fallos/estados de entrega) despierta el drenaje con el commit.
+                    if (batch.Value.Messages.Count > 0 || batch.Value.MessageEchoes.Count > 0
+                        || batch.Value.Statuses.Any(value => value.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read or WhatsAppMessageStatus.Failed))
+                        await messageQueue.SendAsync(new DrainWhatsAppInbound(null), c);
                     return written;
                 }, CommitPolicy.OnSuccess, ct);
             }
             catch (UniqueConstraintViolationException exception) when (exception.ConstraintName is WhatsAppUniqueKeys.MessageEvent or WhatsAppUniqueKeys.ContactNumber)
             { return await replay.ReplayAsync(request, ct); }
-            // Lo que dejó en la cola durable (lo entrante, los ecos y los fallos de una organización) lo toma el procesador.
-            if (result.IsSuccess && (batch.Value.Messages.Count > 0 || batch.Value.MessageEchoes.Count > 0
-                || batch.Value.Statuses.Any(value => value.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read or WhatsAppMessageStatus.Failed))) signal.Notify();
             // Meta informó falta de pago, token vencido, restricción de cuenta o cambio de calidad: la caché de Plataforma lo ve enseguida.
             if (result.IsSuccess && (batch.Value.Statuses.Any(value => value.ErrorCode is WhatsAppChannelUsageWriter.PaymentRequiredError or 0 or 190)
                 || batch.Value.AccountUpdates.Count > 0 || batch.Value.QualityUpdates.Count > 0))

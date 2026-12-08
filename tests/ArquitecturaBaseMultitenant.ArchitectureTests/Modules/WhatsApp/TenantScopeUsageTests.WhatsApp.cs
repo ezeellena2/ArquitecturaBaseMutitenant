@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed partial class TenantScopeUsageTests
 {
     static partial void ContributeAccessInitializerCallers(HashSet<string> declared) =>
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundProcessor");
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundDrain");
 
     static partial void ContributeWhatsAppTenantJobRunnerCallers(HashSet<string> declared)
     {
