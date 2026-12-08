@@ -161,7 +161,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
                           AND c."WaitingSinceUtc" IS NOT NULL))) AS "Value"
             """).SingleAsync(ct);
 
-    public async Task<WhatsAppDueWaitingNotices> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct)
+    public async Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct)
     {
         var rows = await context.Database.SqlQuery<WaitingNoticeTargetRow>($"""
             SELECT id AS "OrganizationId", false AS "IsPlatform"

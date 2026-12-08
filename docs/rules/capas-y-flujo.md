@@ -46,7 +46,7 @@ Scheduler/Canceller/Processor/Activator son los pasos nominales de baja y activa
 - **Lo que devuelve un lector** se llama `Row`, `Response` o `Counts`; una excepción va con su motivo en la lista de `ReaderRowNamesTests` (E12), que lo controla.
 
 ## Prohibido
-- CQRS y mediadores (MediatR/ICommand), un `PeriodicWorker` nuevo, un consumidor con lógica en Infrastructure, repositorio genérico, Scrutor, AutoMapper o Minimal APIs de negocio.
+- CQRS y mediadores (MediatR/ICommand), un `BackgroundService` propio, un consumidor con lógica en Infrastructure, repositorio genérico, Scrutor, AutoMapper o Minimal APIs de negocio.
 - EF/HttpContext en Application, IQueryable/Expression públicos o repositorios/readers en controllers.
 - Servicios que escriben mediante otro servicio; helpers con UoW o sufijo ajeno a la tabla; una `ActionSource` o una herramienta del asistente que escriba: la IA prepara y guarda la ruta de siempre ([0068](../decisions/0068-acciones-del-asistente.md)).
 

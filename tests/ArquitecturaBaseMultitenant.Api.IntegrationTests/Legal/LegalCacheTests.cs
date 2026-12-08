@@ -7,7 +7,6 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -105,7 +104,7 @@ public sealed class LegalCacheTests
         {
             services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(new CommandRecorder(log)));
             foreach (var worker in services.Where(service => service.ServiceType == typeof(IHostedService)
-                         && service.ImplementationType?.IsSubclassOf(typeof(PeriodicWorker)) == true).ToArray())
+                         && service.ImplementationType?.Namespace?.StartsWith("Hangfire", StringComparison.Ordinal) == true).ToArray())
                 services.Remove(worker);
         }));
 

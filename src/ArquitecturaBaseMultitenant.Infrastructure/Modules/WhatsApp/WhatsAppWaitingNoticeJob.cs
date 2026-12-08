@@ -25,7 +25,7 @@ internal sealed class WhatsAppWaitingNoticeJob(
     internal async Task RunOnceAsync(CancellationToken ct)
     {
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        WhatsAppDueWaitingNotices due;
+        WhatsAppDueWaitingNoticesRow due;
         await using (var listing = scopes.CreateAsyncScope())
         {
             due = await listing.ServiceProvider.GetRequiredService<IWhatsAppChannelReader>()

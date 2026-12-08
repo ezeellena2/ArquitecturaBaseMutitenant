@@ -23,7 +23,7 @@
 - `Application/Common/Logging/OperationLog.cs` (E1)
 
 ## Lo verifica
-- `CA1848` (E0), `SensitiveToStringLoggingTests` (E1), `ControllerInputContractTests` (E1), `PeriodicWorkerArchitectureTests` (C7), `QueuedMessageRunnerTests` y `ScheduledJobClusterTests` (E17: fallas saneadas en trabajos y consumidores), `OperationLogTests` (E9: todo método de un `I*Service` de Application corre en `OperationLog`; lee el IL), `TenantTelemetryTests` (E9), `RequestLogScopeTests` y `MetricTagsTests` (E12: el scope con los ids y las métricas sin etiquetas de organización, empresa, teléfono, correo ni contenido)
+- `CA1848` (E0), `SensitiveToStringLoggingTests` (E1), `ControllerInputContractTests` (E1), `BackgroundExecutionArchitectureTests` (KAN-428), `QueuedMessageRunnerTests` y `ScheduledJobClusterTests` (E17: fallas saneadas en trabajos y consumidores), `OperationLogTests` (E9: todo método de un `I*Service` de Application corre en `OperationLog`; lee el IL), `TenantTelemetryTests` (E9), `RequestLogScopeTests` y `MetricTagsTests` (E12: el scope con los ids y las métricas sin etiquetas de organización, empresa, teléfono, correo ni contenido)
 
 ## Detalle
 [backend.md §17](../architecture/backend.md#17-logging-openapi-health-rate-limiting-caché)

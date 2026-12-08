@@ -98,8 +98,7 @@ el sistema; hay que confirmar que alcanza al desarrollo y que este no lo esquiva
    del disco de una copia? Mirar `Channel<T>`, `Path.GetTempPath` y lo que se escribe en disco local. Ya lo cuidan:
    [cache](../rules/cache.md) (Redis como única caché), `IFileStore` y las claves en `platform.DataProtectionKeys`.
 8. **Trabajos de fondo.** Con tres copias, ¿cada trabajo que borra o avisa corre una sola vez y se retoma si una copia se cae?
-   Mirar cada `PeriodicWorker`: lease, `SKIP LOCKED` o reserva por fila que vence ([concurrencia](../rules/concurrencia.md),
-   «Varias copias»). Ya lo cuida: `PeriodicWorkerArchitectureTests` (el ciclo común).
+   Mirar cada `IScheduledJob` y cada consumidor `IQueuedMessageConsumer<T>`: advisory lock de sesión en Hangfire, idempotencia, `SKIP LOCKED` o reserva por fila que vence ([trabajos-de-fondo](../rules/trabajos-de-fondo.md), [concurrencia](../rules/concurrencia.md), «Varias copias»). Ya lo cuidan: `BackgroundExecutionArchitectureTests` y `BackgroundCatalogTests`.
 9. **Arranque, apagado y configuración.** ¿Avisa si está viva y lista (`/alive` y `/health`), valida sus opciones al
    arrancar, se apaga sin perder lo que estaba haciendo y toma de variables lo que cambia por entorno? Mirar
    `ServiceDefaults`, `ValidateOnStart`, el token de apagado y las opciones con valores de una máquina.

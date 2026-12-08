@@ -27,7 +27,7 @@
 - `Api/Authentication/OpsDashboardGate.cs` y `Api/Hosting/OpsDashboardExtensions.cs` (E17).
 
 ## Lo verifica
-- `PeriodicWorkerArchitectureTests` (E0), `ApplicationPackagesTests` (E0), `TransactionBoundaryTests` (E0), `UnitOfWorkTests` (E2)
+- `BackgroundExecutionArchitectureTests` (KAN-428), `ApplicationPackagesTests` (E0), `TransactionBoundaryTests` (E0), `UnitOfWorkTests` (E2)
 - `QueuedMessageContractTests` (E17, KAN-436), `SpaHostingTests` (E0), `ConnectionBudgetTests` (E17, KAN-436), `BackgroundCatalogTests` (E17, KAN-404)
 - `BackgroundSchemaGrantsTests` (E17, KAN-436), `RuntimeRoleTests` (E0), `ScheduledJobClusterTests` (E17, KAN-436)
 - `OpsDashboardTests` (E17, KAN-437), `MessagingSchemaDriftTests` (E17, KAN-439), `MessagingCodegenTests` (E17, KAN-439), `MetricTagsTests` (E9), `MessageQueueOutboxTests` (E17, KAN-439)

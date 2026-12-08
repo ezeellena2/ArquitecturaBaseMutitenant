@@ -37,7 +37,7 @@ public interface IWhatsAppChannelReader
     Task<bool> HasDuePlatformWaitingNoticesAsync(DateTime nowUtc, CancellationToken ct) =>
         Task.FromResult(true);
     /// <summary>Las organizaciones y Plataforma con avisos de espera vencidos o por rearmar, en una sola consulta (B14, KAN-419).</summary>
-    async Task<WhatsAppDueWaitingNotices> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct) =>
+    async Task<WhatsAppDueWaitingNoticesRow> FindDueWaitingNoticeTargetsAsync(DateTime nowUtc, CancellationToken ct) =>
         new(await ListOrganizationIdsWithDueWaitingNoticesAsync(nowUtc, ct), await HasDuePlatformWaitingNoticesAsync(nowUtc, ct));
     /// <summary>Las organizaciones con difusiones por despachar o retirar de la cola a esa hora (B14, KAN-420).</summary>
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithDueBroadcastsAsync(DateTime nowUtc, CancellationToken ct) =>
@@ -92,4 +92,4 @@ public sealed record WhatsAppWabaOwnerRow(Guid? OrganizationId)
 }
 
 /// <summary>Destinos con avisos «Chats esperando» / «Consultas esperando» vencidos o por rearmar (B14, KAN-419).</summary>
-public sealed record WhatsAppDueWaitingNotices(IReadOnlyList<Guid> OrganizationIds, bool PlatformDue);
+public sealed record WhatsAppDueWaitingNoticesRow(IReadOnlyList<Guid> OrganizationIds, bool PlatformDue);

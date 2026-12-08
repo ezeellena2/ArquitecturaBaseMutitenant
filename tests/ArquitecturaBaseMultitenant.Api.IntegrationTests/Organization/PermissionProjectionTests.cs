@@ -14,7 +14,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -37,9 +36,9 @@ public sealed class PermissionProjectionTests : IDisposable
         host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(new CommandRecorder(log)));
-            // Sin los workers periódicos de este host: sus consultas no se mezclan con las que se cuentan.
+            // Sin el servidor de trabajos recurrentes de este host: sus consultas no se mezclan con las que se cuentan.
             foreach (var worker in services.Where(service => service.ServiceType == typeof(IHostedService)
-                         && service.ImplementationType?.IsSubclassOf(typeof(PeriodicWorker)) == true).ToArray())
+                         && service.ImplementationType?.Namespace?.StartsWith("Hangfire", StringComparison.Ordinal) == true).ToArray())
                 services.Remove(worker);
         }));
     }
