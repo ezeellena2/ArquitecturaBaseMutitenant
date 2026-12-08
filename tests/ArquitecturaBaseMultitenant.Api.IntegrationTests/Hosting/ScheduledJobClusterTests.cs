@@ -2,6 +2,7 @@ using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Hangfire;
+using Hangfire.AspNetCore;
 using Hangfire.Common;
 using Hangfire.PostgreSql;
 using Hangfire.Storage;
@@ -416,7 +417,9 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     private static BackgroundJobServer StartServer(IServiceProvider services, string serverName, int workerCount = 2, bool exactServerName = true)
     {
         var storage = services.GetRequiredService<JobStorage>();
-        var activator = services.GetRequiredService<JobActivator>();
+        // El JobActivator que inscribe AddHangfire es el estático JobActivator.Current, que pisa cualquier host que arranque su
+        // servidor en la misma corrida: el nodo activaría el despachador de ese otro host, con otro catálogo. Cada nodo usa el suyo.
+        var activator = new AspNetCoreJobActivator(services.GetRequiredService<IServiceScopeFactory>());
         var options = new BackgroundJobServerOptions
         {
             ServerName = exactServerName ? $"{serverName}-{Guid.NewGuid():N}" : serverName,
