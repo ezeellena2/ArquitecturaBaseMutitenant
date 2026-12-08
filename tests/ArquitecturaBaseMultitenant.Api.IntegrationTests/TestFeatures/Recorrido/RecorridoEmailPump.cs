@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
-using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -18,6 +17,6 @@ public static class RecorridoEmailPump
             || provider.GetRequiredService<IOptions<EmailOptions>>().Value.Delivery != EmailDelivery.PickupDirectory)
             throw new InvalidOperationException("Controlled email pump requires Testing pickup.");
         var sender = provider.GetServices<IChannelSender>().Single(value => value.Key == "email");
-        return await provider.GetRequiredService<OutboxDeliveryProcessor>().ProcessOnceAsync([sender], ct);
+        return await provider.GetRequiredService<IOutboxDrain>().ProcessOnceAsync([sender], ct);
     }
 }

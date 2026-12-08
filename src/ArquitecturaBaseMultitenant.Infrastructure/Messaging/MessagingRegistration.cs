@@ -11,11 +11,11 @@ using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 
-/// <summary>Registra el outbox y su despacho periódico. En Testing deja el despacho bajo control del test para evitar carreras con el worker.</summary>
+/// <summary>Registra el outbox, su puerto de drenaje por señal y sus trabajos recurrentes de retención y rescate.</summary>
 internal static class MessagingRegistration
 {
-    internal static IServiceCollection AddMessaging(this IServiceCollection services,
-        IConfiguration configuration, IHostEnvironment environment)
+    internal static IServiceCollection AddMessaging(this IServiceCollection services, IConfiguration configuration,
+        IHostEnvironment? _ = null)
     {
         services.AddScoped<IOutbox, Outbox>();
         services.AddSingleton<OutboxOrderingKeyHasher>();
@@ -31,20 +31,24 @@ internal static class MessagingRegistration
                 root.GetSection("HostOptions").Bind(options);
             }
         });
+        services.AddOptions<OutboxOptions>().Configure<IConfiguration, IHostEnvironment>((options, currentConfiguration, currentEnvironment) =>
+        {
+            if (currentEnvironment.IsEnvironment("Testing")
+                && currentConfiguration[$"{OutboxOptions.SectionName}:{nameof(OutboxOptions.DrainInBackground)}"] is null)
+            {
+                options.DrainInBackground = false;
+            }
+        });
         services.AddSingleton<IValidateOptions<OutboxOptions>, OutboxOptionsValidator>();
         services.AddScoped<IOutboxDispatchStore, OutboxDispatchStore>();
         services.AddScoped<IOutboxRetentionRepository, OutboxRetentionRepository>();
         services.AddScoped<OutboxDeliveryProcessor>();
         services.AddSingleton<OutboxDrain>();
         services.AddSingleton<IOutboxDrain>(provider => provider.GetRequiredService<OutboxDrain>());
-        // El host de pruebas despacha explícitamente para verificar locks y reintentos sin carreras.
         if (DatabaseConnections.IsConfigured(configuration))
         {
             services.AddScheduledJob<OutboxRetentionJob>();
-            if (!environment.IsEnvironment("Testing"))
-            {
-                services.AddHostedService<OutboxDispatcher>();
-            }
+            services.AddScheduledJob<OutboxRescueJob>();
         }
         return services;
     }

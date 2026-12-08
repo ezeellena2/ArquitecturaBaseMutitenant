@@ -10,10 +10,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed partial class PeriodicWorkerArchitectureTests
 {
-    private static readonly string[] CoreWorkers =
-    [
-        "OutboxDispatcher",
-    ];
+    private static readonly string[] CoreWorkers = [];
 
     static partial void ContributeAssistantWorkers(HashSet<string> declared);
     static partial void ContributeFormsWorkers(HashSet<string> declared);

@@ -125,6 +125,22 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         return rows.Count == 0 || rows[0] is not { } next ? null : DateTime.SpecifyKind(next, DateTimeKind.Utc);
     }
 
+    public async Task<bool> HasDueAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
+    {
+        if (channels.Count == 0) return false;
+        var channelArray = channels as string[] ?? [.. channels];
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var rows = await context.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (
+              SELECT 1 FROM platform."OutboxMessages" m
+              WHERE m."Status" IN ('Pending', 'Failed') AND m."NextAttemptAtUtc" <= {nowUtc}
+                AND (m."LeaseExpiresAtUtc" IS NULL OR m."LeaseExpiresAtUtc" <= {nowUtc})
+                AND m."Channel" = ANY({channelArray})
+            ) AS "Value"
+            """).ToListAsync(ct);
+        return rows.Count > 0 && rows[0];
+    }
+
     private async Task<OutboxMessage?> LockAsync(Guid messageId, CancellationToken ct)
     {
         context.RequireTransaction();

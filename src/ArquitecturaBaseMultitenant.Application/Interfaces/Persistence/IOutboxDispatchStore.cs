@@ -16,4 +16,6 @@ public interface IOutboxDispatchStore
     /// así el despacho no espera el sondeo completo.
     /// </summary>
     Task<DateTime?> FindNextDueAtUtcAsync(IReadOnlyCollection<string> channels, DateTime afterUtc, CancellationToken cancellationToken);
+    /// <summary>Comprueba en una sola consulta de lectura si existe alguna fila vencida y reclamable para esos canales.</summary>
+    Task<bool> HasDueAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
 }

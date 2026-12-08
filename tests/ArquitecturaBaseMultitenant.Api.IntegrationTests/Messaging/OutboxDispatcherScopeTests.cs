@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 /// <summary>SMTP conserva un scope por lote; claim y complete no comparten el scope transaccional.</summary>
@@ -19,17 +20,15 @@ public sealed class OutboxDispatcherScopeTests
     {
         var observed = new DispatchScopes();
         using var services = new ServiceCollection().AddSingleton(observed).AddSingleton(TimeProvider.System)
-            .AddSingleton(Options.Create(new OutboxOptions { BatchSize = 3, PollIntervalSeconds = 60 }))
+            .AddSingleton(Options.Create(new OutboxOptions { BatchSize = 3 }))
             .AddSingleton<IPayloadProtector>(new PayloadProtector())
             .AddSingleton<Microsoft.Extensions.Logging.ILogger<OutboxDeliveryProcessor>>(NullLogger<OutboxDeliveryProcessor>.Instance)
             .AddScoped<OutboxDeliveryProcessor>()
             .AddScoped<IChannelSender>(_ => new ScopedSender(observed))
             .AddScoped<IOutboxDispatchService>(_ => new ScopedDispatchService(observed)).BuildServiceProvider();
-        using var worker = new OutboxDispatcher(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System,
-            Options.Create(new OutboxOptions { BatchSize = 3, PollIntervalSeconds = 60 }), [new KeyRing(true)], NullLogger<OutboxDispatcher>.Instance);
-        await worker.StartAsync(TestContext.Current.CancellationToken);
-        try { await observed.Completed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken); }
-        finally { await worker.StopAsync(CancellationToken.None); }
+        var drain = new OutboxDrain(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System,
+            Options.Create(new OutboxOptions { BatchSize = 3 }), [new KeyRing(true)]);
+        await drain.DrainAsync(TestContext.Current.CancellationToken);
         Assert.Equal(2, observed.Senders.Count);
         Assert.Same(observed.Senders[0], observed.Senders[1]);
         Assert.Equal(5, observed.Services.Count);
@@ -46,41 +45,37 @@ public sealed class OutboxDispatcherScopeTests
         var observed = new DispatchScopes();
         var ring = new KeyRing(false);
         using var services = new ServiceCollection().AddSingleton(observed).AddSingleton(TimeProvider.System)
-            .AddSingleton(Options.Create(new OutboxOptions { BatchSize = 3, PollIntervalSeconds = 60 }))
+            .AddSingleton(Options.Create(new OutboxOptions { BatchSize = 3 }))
             .AddSingleton<IPayloadProtector>(new PayloadProtector())
             .AddSingleton<Microsoft.Extensions.Logging.ILogger<OutboxDeliveryProcessor>>(NullLogger<OutboxDeliveryProcessor>.Instance)
             .AddScoped<OutboxDeliveryProcessor>()
             .AddScoped<IChannelSender>(_ => new ScopedSender(observed))
             .AddScoped<IOutboxDispatchService>(_ => new ScopedDispatchService(observed)).BuildServiceProvider();
-        using var worker = new OutboxDispatcher(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System,
-            Options.Create(new OutboxOptions { BatchSize = 3, PollIntervalSeconds = 60 }), [new KeyRing(true), ring], NullLogger<OutboxDispatcher>.Instance);
-        await worker.StartAsync(TestContext.Current.CancellationToken);
-        try { await ring.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken); }
-        finally { await worker.StopAsync(CancellationToken.None); }
+        var drain = new OutboxDrain(services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System,
+            Options.Create(new OutboxOptions { BatchSize = 3 }), [new KeyRing(true), ring]);
+        await drain.DrainAsync(TestContext.Current.CancellationToken);
+        await ring.Asked.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal(0, observed.Claims);
         Assert.Empty(observed.Services);
         Assert.Empty(observed.Senders);
     }
 
     [Fact]
-    public async Task Full_batch_keeps_draining_immediately_without_waiting_for_the_poll_interval()
+    public async Task Full_batch_keeps_draining_immediately_across_consecutive_batches()
     {
         const int totalMessages = 60;
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
         var observed = new DispatchScopes(totalMessages);
         using var services = new ServiceCollection().AddSingleton(observed).AddSingleton<TimeProvider>(clock)
-            .AddSingleton(Options.Create(new OutboxOptions { BatchSize = 25, PollIntervalSeconds = 60 }))
+            .AddSingleton(Options.Create(new OutboxOptions { BatchSize = 25 }))
             .AddSingleton<IPayloadProtector>(new PayloadProtector())
             .AddSingleton<Microsoft.Extensions.Logging.ILogger<OutboxDeliveryProcessor>>(NullLogger<OutboxDeliveryProcessor>.Instance)
             .AddScoped<OutboxDeliveryProcessor>()
             .AddScoped<IChannelSender>(_ => new ScopedSender(observed))
             .AddScoped<IOutboxDispatchService>(_ => new ScopedDispatchService(observed)).BuildServiceProvider();
-        using var worker = new OutboxDispatcher(services.GetRequiredService<IServiceScopeFactory>(), clock,
-            Options.Create(new OutboxOptions { BatchSize = 25, PollIntervalSeconds = 60 }), [new KeyRing(true)],
-            NullLogger<OutboxDispatcher>.Instance);
-        await worker.StartAsync(TestContext.Current.CancellationToken);
-        try { await observed.Completed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken); }
-        finally { await worker.StopAsync(CancellationToken.None); }
+        var drain = new OutboxDrain(services.GetRequiredService<IServiceScopeFactory>(), clock,
+            Options.Create(new OutboxOptions { BatchSize = 25 }), [new KeyRing(true)]);
+        await drain.DrainAsync(TestContext.Current.CancellationToken);
         Assert.Equal(totalMessages, observed.Senders.Count);
         Assert.Equal(3, observed.Senders.Distinct().Count());
     }
@@ -96,7 +91,6 @@ public sealed class OutboxDispatcherScopeTests
         public List<IChannelSender> Senders { get; } = [];
         public List<IOutboxDispatchService> Services { get; } = [];
         public int Claims { get; set; }
-        public TaskCompletionSource Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
     private sealed class ScopedSender(DispatchScopes observed) : IChannelSender
     {
@@ -115,7 +109,6 @@ public sealed class OutboxDispatcherScopeTests
             observed.Services.Add(this);
             if (++observed.Claims > observed.MessagesToEmit)
             {
-                observed.Completed.TrySetResult();
                 return Task.FromResult(Result.Success<OutboxDispatchClaim?>(null));
             }
             return Task.FromResult(Result.Success<OutboxDispatchClaim?>(new(Guid.NewGuid(), Guid.NewGuid(), "email", "payload")));

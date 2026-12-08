@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
-using ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -24,7 +23,7 @@ internal static class PickupCodeReader
         // Cada despacho reclama un mensaje; otros tests de la fixture pueden dejar más de veinte.
         for (var attempt = 0; attempt < 100; attempt++)
         {
-            var dispatched = await services.GetRequiredService<OutboxDeliveryProcessor>().ProcessOnceAsync(
+            var dispatched = await services.GetRequiredService<IOutboxDrain>().ProcessOnceAsync(
                 services.GetServices<IChannelSender>().ToArray(), cancellationToken);
             foreach (var path in Directory.Exists(directory) ? Directory.GetFiles(directory, "*.eml") : [])
             {

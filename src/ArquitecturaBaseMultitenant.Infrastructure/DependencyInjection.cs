@@ -87,7 +87,7 @@ public static class DependencyInjection
         {
             services.AddOpenIddictServer(configuration, environment);
         }
-        services.AddMessaging(configuration, environment);
+        services.AddMessaging(configuration);
         services.AddEmail(configuration, environment);
         services.AddBackgroundJobs();
         services.AddScheduling(configuration, environment);

@@ -36,7 +36,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// <summary>
 /// Comprueba el ritmo máximo de despacho por número de WhatsApp en difusiones (KAN-108): espaciado por segundo en cola
 /// (80 MPS estándar / 20 MPS coexistencia, continuando la cola entre tandas), límite compartido sin bloquear hilos al salir
-/// con respaldo PostgreSQL y despertar temprano del <see cref="OutboxDispatcher"/> sin esperar 10 s.
+/// con respaldo PostgreSQL y despertar temprano de <see cref="IOutboxDrain"/> sin esperar una señal lejana.
 /// </summary>
 public sealed class WhatsAppBroadcastPacingTests
 {
@@ -224,7 +224,7 @@ public sealed class WhatsAppBroadcastPacingTests
     }
 
     [Fact]
-    public async Task OutboxDispatcher_wakes_on_next_second_slot_before_poll_interval()
+    public async Task OutboxDrain_wakes_on_next_second_slot_inside_short_wait_threshold()
     {
         await using var factory = new ApiFactory { BackgroundJobs = false };
         await factory.InitializeAsync();
@@ -257,36 +257,29 @@ public sealed class WhatsAppBroadcastPacingTests
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
 
-        using var dispatcher = new OutboxDispatcher(
+        var drain = new OutboxDrain(
             services.GetRequiredService<IServiceScopeFactory>(),
             clock,
-            Options.Create(new OutboxOptions { PollIntervalSeconds = 60, BatchSize = 10 }),
-            [],
-            NullLogger<OutboxDispatcher>.Instance);
+            Options.Create(new OutboxOptions { BatchSize = 10 }),
+            []);
 
-        await dispatcher.StartAsync(Ct);
-        try
+        var draining = drain.DrainAsync(Ct);
+        await handler.WaitForCountAsync(1, Ct);
+        Assert.Equal(1, handler.SentCount);
+
+        // Antes de completar el segundo :01 no sale; luego avanza el reloj simulado en pasos cortos (<= 10 s) y despierta solo.
+        clock.Advance(TimeSpan.FromMilliseconds(500));
+        await Task.Delay(50, Ct);
+        Assert.Equal(1, handler.SentCount);
+
+        for (var step = 0; step < 16 && handler.SentCount < 2; step++)
         {
-            await handler.WaitForCountAsync(1, Ct);
-            Assert.Equal(1, handler.SentCount);
-
-            // Antes de completar el segundo :01 no sale; luego avanza el reloj simulado en pasos cortos (< 60 s del poll) y despierta solo.
-            clock.Advance(TimeSpan.FromMilliseconds(500));
+            clock.Advance(TimeSpan.FromMilliseconds(250));
             await Task.Delay(50, Ct);
-            Assert.Equal(1, handler.SentCount);
-
-            for (var step = 0; step < 16 && handler.SentCount < 2; step++)
-            {
-                clock.Advance(TimeSpan.FromMilliseconds(250));
-                await Task.Delay(50, Ct);
-            }
-            Assert.Equal(2, handler.SentCount);
-            Assert.True(clock.GetUtcNow().UtcDateTime - nowUtc < TimeSpan.FromSeconds(5));
         }
-        finally
-        {
-            await dispatcher.StopAsync(CancellationToken.None);
-        }
+        await draining;
+        Assert.Equal(2, handler.SentCount);
+        Assert.True(clock.GetUtcNow().UtcDateTime - nowUtc < TimeSpan.FromSeconds(5));
     }
 
     private static async Task<(Guid TenantId, string PhoneNumberId)> SeedBroadcastScenarioAsync(

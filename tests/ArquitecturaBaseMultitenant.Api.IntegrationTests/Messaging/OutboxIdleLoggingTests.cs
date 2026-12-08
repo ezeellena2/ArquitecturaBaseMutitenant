@@ -1,38 +1,47 @@
 using System.Collections.Concurrent;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Messaging;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 
 /// <summary>
-/// Comprueba que un ciclo sin mensajes no genere registros informativos. Evita ruido periódico del
-/// dispatcher cuando no hay trabajo.
+/// Comprueba que un drenaje o un rescate sin mensajes no genere registros informativos en reposo.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class OutboxIdleLoggingTests(ApiFactory factory)
 {
     [Fact]
-    public async Task Empty_dispatch_does_not_write_information_logs()
+    public async Task Empty_drain_and_idle_rescue_do_not_write_information_logs()
     {
         var logs = new CapturingLoggerProvider();
-        using var host = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureLogging(logging => logging.AddProvider(logs)));
-        using var client = host.CreateClient();
-        await using var scope = host.Services.CreateAsyncScope();
-        var dispatch = scope.ServiceProvider.GetRequiredService<IOutboxDispatchService>();
+        await using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
+            builder.ConfigureLogging(logging => logging.AddProvider(logs));
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IChannelSender>();
+                services.AddScoped<IChannelSender, UnusedSender>();
+            });
+        });
+        using var _ = host.CreateClient();
 
-        var result = await dispatch.ClaimNextAsync(["outbox-idle-test"],
-            TestContext.Current.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        var drain = host.Services.GetRequiredService<IOutboxDrain>();
+        Assert.Equal(0, await drain.ProcessOnceAsync([new UnusedSender()], ct));
+        await ActivatorUtilities.CreateInstance<OutboxRescueJob>(host.Services).RunAsync(ct);
 
-        Assert.True(result.IsSuccess);
-        Assert.Null(result.Value);
         Assert.DoesNotContain(logs.Entries, entry =>
-            entry.Category == typeof(OutboxDispatchService).FullName
+            (entry.Category == typeof(OutboxDispatchService).FullName
+             || entry.Category == typeof(OutboxDrainService).FullName
+             || entry.Category == typeof(OutboxRescueJob).FullName)
             && entry.Level == LogLevel.Information);
     }
 

@@ -303,27 +303,32 @@ public sealed class OutboxDispatcherTests(ApiFactory factory)
     private sealed class TestDispatcher(IServiceProvider services, PayloadProtector protector, FakeTimeProvider clock, int maxAttempts,
         Action? afterClaim)
     {
-        public async Task<Result<int>> DispatchOnceAsync(IReadOnlyCollection<IChannelSender> senders, CancellationToken ct) =>
-            Result.Success(await new OutboxDeliveryProcessor(new DispatchScopeFactory(services, clock, maxAttempts, afterClaim),
-                protector, clock, Options.Create(new OutboxOptions { MaxAttempts = maxAttempts }),
-                NullLogger<OutboxDeliveryProcessor>.Instance).ProcessOnceAsync(senders, ct));
+        public async Task<Result<int>> DispatchOnceAsync(IReadOnlyCollection<IChannelSender> senders, CancellationToken ct)
+        {
+            var scopeFactory = new DispatchScopeFactory(services, protector, clock, maxAttempts, afterClaim);
+            var drain = new OutboxDrain(scopeFactory, clock, Options.Create(new OutboxOptions { MaxAttempts = maxAttempts }), []);
+            return Result.Success(await drain.ProcessOnceAsync(senders, ct));
+        }
     }
 
-    private sealed class DispatchScopeFactory(IServiceProvider services, FakeTimeProvider clock, int maxAttempts, Action? afterClaim)
+    private sealed class DispatchScopeFactory(IServiceProvider services, PayloadProtector protector, FakeTimeProvider clock, int maxAttempts, Action? afterClaim)
         : IServiceScopeFactory
     {
-        public IServiceScope CreateScope() => new DispatchScope(services.CreateScope(), clock, maxAttempts, afterClaim);
+        public IServiceScope CreateScope() => new DispatchScope(services.CreateScope(), protector, clock, maxAttempts, afterClaim, this);
     }
-    private sealed class DispatchScope(IServiceScope inner, FakeTimeProvider clock, int maxAttempts, Action? afterClaim)
+    private sealed class DispatchScope(IServiceScope inner, PayloadProtector protector, FakeTimeProvider clock, int maxAttempts, Action? afterClaim, IServiceScopeFactory scopeFactory)
         : IServiceScope, IServiceProvider
     {
         public IServiceProvider ServiceProvider => this;
-        public object? GetService(Type type) => type == typeof(IOutboxDispatchService)
-            ? new ClaimHook(new OutboxDispatchService(inner.ServiceProvider.GetRequiredService<IUnitOfWork>(),
-                new OutboxDispatchStore(inner.ServiceProvider.GetRequiredService<ApplicationDbContext>(), clock,
-                    Options.Create(new OutboxOptions { MaxAttempts = maxAttempts }), inner.ServiceProvider.GetRequiredService<IAfterCommit>(),
-                    inner.ServiceProvider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()), [], clock, NullLogger<OutboxDispatchService>.Instance), afterClaim)
-            : inner.ServiceProvider.GetService(type);
+        public object? GetService(Type type) => type == typeof(OutboxDeliveryProcessor)
+            ? new OutboxDeliveryProcessor(scopeFactory, protector, clock, Options.Create(new OutboxOptions { MaxAttempts = maxAttempts }),
+                NullLogger<OutboxDeliveryProcessor>.Instance)
+            : type == typeof(IOutboxDispatchService)
+                ? new ClaimHook(new OutboxDispatchService(inner.ServiceProvider.GetRequiredService<IUnitOfWork>(),
+                    new OutboxDispatchStore(inner.ServiceProvider.GetRequiredService<ApplicationDbContext>(), clock,
+                        Options.Create(new OutboxOptions { MaxAttempts = maxAttempts }), inner.ServiceProvider.GetRequiredService<IAfterCommit>(),
+                        inner.ServiceProvider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()), [], clock, NullLogger<OutboxDispatchService>.Instance), afterClaim)
+                : inner.ServiceProvider.GetService(type);
         public void Dispose() => inner.Dispose();
     }
 

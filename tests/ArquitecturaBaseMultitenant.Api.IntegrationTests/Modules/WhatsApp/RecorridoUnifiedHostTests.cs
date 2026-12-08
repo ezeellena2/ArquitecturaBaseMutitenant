@@ -170,8 +170,8 @@ public sealed class RecorridoUnifiedHostTests(OwnServerFixture server) : IClassF
                 part => part is TestControllerApplicationPart);
             using (var probe = await client.PostAsync("/test/whatsapp-quota/fixture-number", new StringContent("{}"), Ct))
                 Assert.Equal(HttpStatusCode.NotFound, probe.StatusCode);
-            Assert.DoesNotContain(app.Services.GetServices<IHostedService>(), service =>
-                service.GetType().Name == "OutboxDispatcher");
+            Assert.False(app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Application.Configuration.Messaging.OutboxOptions>>().Value.DrainInBackground);
+            Assert.NotNull(app.Services.GetRequiredService<Application.Interfaces.Integrations.Messaging.IOutboxDrain>());
             var ready = Path.Combine(directory, "mt-e2e-test.ready");
             var bridge = new WhatsAppFileBridge(app.Services, ready, isolated: true);
             var begin = new WhatsAppBrowserRequest("begin", "walkthrough-signup", "+5491134567850");

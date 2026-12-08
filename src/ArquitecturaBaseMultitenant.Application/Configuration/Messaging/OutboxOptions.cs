@@ -11,14 +11,11 @@ public sealed class OutboxOptions
 {
     public const string SectionName = "Messaging:Outbox";
 
-    /// <summary>Si esta copia consume las señales <c>DrainOutbox</c> en segundo plano (<c>false</c> en <c>ApiFactory</c>).</summary>
-    public bool DrainInBackground { get; init; } = true;
+    /// <summary>Si esta copia consume las señales <c>DrainOutbox</c> en segundo plano (<c>false</c> en <c>Testing</c> y <c>ApiFactory</c>).</summary>
+    public bool DrainInBackground { get; set; } = true;
 
     [Range(1, 100)]
     public int BatchSize { get; init; } = 25;
-
-    [Range(1, 60)]
-    public int PollIntervalSeconds { get; init; } = 10;
 
     [Range(1, 20)]
     public int MaxAttempts { get; init; } = 5;
