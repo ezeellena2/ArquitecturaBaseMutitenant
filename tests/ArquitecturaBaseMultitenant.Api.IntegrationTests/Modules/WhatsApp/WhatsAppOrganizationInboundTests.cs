@@ -242,7 +242,8 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         Assert.Equal(outboxBefore, await WhatsAppOutboxCountAsync(host));
 
         // El chat sin tomar queda respondido, frena «Chats esperando», conserva equipo y ventana sin cambios.
-        await host.Services.GetServices<IHostedService>().OfType<WhatsAppWaitingNoticeWorker>().Single().RunOnceAsync(Ct);
+        await using (var noticeScope = host.Services.CreateAsyncScope())
+            await noticeScope.ServiceProvider.GetRequiredService<WhatsAppWaitingNoticeJob>().RunAsync(Ct);
         Assert.Empty(await WaitingEmailsAsync(host, ownerAccount.Email.Value));
 
         var waitingDetail = await JsonAsync(await owner.GetAsync($"{customers}/conversations/{waitingChatId}", Ct));

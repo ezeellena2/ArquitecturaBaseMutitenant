@@ -1208,8 +1208,11 @@ public sealed class WhatsAppBroadcastTests(ApiFactory factory)
 
     private static (decimal, string?) Money(JsonElement money) => (money.GetProperty("amount").GetDecimal(), money.GetProperty("currency").GetString());
 
-    private static Task DispatchAsync(WebApplicationFactory<Program> host) =>
-        host.Services.GetServices<IHostedService>().OfType<WhatsAppBroadcastWorker>().Single().RunOnceAsync(Ct);
+    private static async Task DispatchAsync(WebApplicationFactory<Program> host)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<WhatsAppBroadcastJob>().RunOnceAsync(Ct);
+    }
 
     private static async Task ButtonAsync(WebApplicationFactory<Program> host, HttpClient client, string phoneNumberId, string from, string payload)
     {

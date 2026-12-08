@@ -22,7 +22,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -270,7 +269,8 @@ public sealed class WhatsAppInboxTests(ApiFactory factory)
             scheduledAtUtc = (DateTime?)null,
         }, Ct))
             Assert.Equal(HttpStatusCode.Created, broadcast.StatusCode);
-        await host.Services.GetServices<IHostedService>().OfType<WhatsAppBroadcastWorker>().Single().RunOnceAsync(Ct);
+        await using (var broadcastScope = host.Services.CreateAsyncScope())
+            await broadcastScope.ServiceProvider.GetRequiredService<WhatsAppBroadcastJob>().RunOnceAsync(Ct);
         var outboxBeforeBroadcast = await OutboxCountAsync(host);
         await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, phoneNumberId, broadcastCustomer, "Quiero la promo", Ct);
 

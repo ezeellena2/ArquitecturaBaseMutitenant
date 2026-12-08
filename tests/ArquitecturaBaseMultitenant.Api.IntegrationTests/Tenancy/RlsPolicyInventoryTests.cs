@@ -340,7 +340,13 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 break;
 
             case ("tenant.FormWorkLeases", "form_work_lease_capacity"):
-                // Solo mt_owner a través de la función SECURITY DEFINER count_form_work_leases; nunca mt_app ni public.
+            case ("tenant.WhatsAppTeams", "whatsapp_waiting_notice_discovery"):
+            case ("tenant.WhatsAppChats", "whatsapp_waiting_notice_discovery"):
+            case ("tenant.WhatsAppTeamNotices", "whatsapp_waiting_notice_discovery"):
+            case ("tenant.WhatsAppBroadcasts", "whatsapp_broadcast_discovery"):
+            case ("tenant.WhatsAppBroadcastRecipients", "whatsapp_broadcast_discovery"):
+            case ("tenant.WhatsAppFlowBindings", "whatsapp_flow_deprecation_discovery"):
+                // Solo mt_owner a través de funciones SECURITY DEFINER de conteo o descubrimiento de vencimientos; nunca mt_app ni public.
                 Assert.Equal("PERMISSIVE", policy.Permissive);
                 Assert.Equal("SELECT", policy.Command);
                 Assert.Equal(["mt_owner"], policy.Roles);

@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Reflection;
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
@@ -26,7 +25,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
@@ -448,14 +446,13 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
         services.AddSingleton<IWhatsAppFlowClient>(meta);
     }
 
-    /// <summary>El worker de una copia, con sus servicios y su anillo, procesando en segundo plano.</summary>
-    internal static WhatsAppFlowDeprecationWorker Worker(IServiceProvider services, TimeProvider clock) =>
+    /// <summary>El trabajo programado de una copia, con sus servicios y su anillo, procesando en segundo plano.</summary>
+    internal static WhatsAppFlowDeprecationJob Job(IServiceProvider services, TimeProvider clock) =>
         new(services.GetRequiredService<IServiceScopeFactory>(),
             services.GetRequiredService<TenantJobRunner>(),
             Options.Create(new WhatsAppOptions { ProcessInboundInBackground = true }),
             services.GetServices<IKeyRingReadiness>(),
-            clock,
-            NullLogger<WhatsAppFlowDeprecationWorker>.Instance);
+            clock);
 
     /// <summary>Un binding publicado en Meta, con un id de Flow único en toda la base.</summary>
     internal static WhatsAppFlowBinding PublishedBinding(string wabaId, string metaFlowId, DateTime nowUtc, Guid? versionId = null,
@@ -595,20 +592,11 @@ public sealed class WhatsAppFlowDeprecationTests(ApiFactory factory)
                 """, Ct);
         }
 
-        /// <summary>Una vuelta del worker, sin la guarda del anillo, como la corren las pruebas.</summary>
-        public async Task RunWorkerAsync()
-        {
-            using var worker = Worker(host.Services, clock);
-            await worker.RunOnceAsync(Ct);
-        }
+        /// <summary>Una vuelta del trabajo sin la guarda del anillo, como la corren las pruebas.</summary>
+        public Task RunWorkerAsync() => Job(host.Services, clock).RunOnceAsync(Ct);
 
-        /// <summary>La vuelta del worker en esa copia, como la corre <c>PeriodicWorker</c>: con la guarda del anillo.</summary>
-        public async Task RunIterationAsync(WebApplicationFactory<Program> copy)
-        {
-            using var worker = Worker(copy.Services, clock);
-            var iteration = typeof(WhatsAppFlowDeprecationWorker).GetMethod("RunIterationAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            await (Task)iteration.Invoke(worker, [Ct])!;
-        }
+        /// <summary>La ejecución programada en esa copia, con la guarda del anillo.</summary>
+        public Task RunIterationAsync(WebApplicationFactory<Program> copy) => Job(copy.Services, clock).RunAsync(Ct);
 
         /// <summary>Las veces que Meta recibió el pedido de deprecar ese Flow; los de otras organizaciones de la base no cuentan.</summary>
         public int DeprecationsOf(WhatsAppFlowBinding binding) => meta.Deprecations.Count(call => call.MetaFlowId == binding.MetaFlowId);

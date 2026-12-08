@@ -133,11 +133,8 @@ public sealed class WhatsAppModuleOffKeepsDataTests(ApiFactory factory)
         return binding!;
     }
 
-    private static async Task RunDeprecationAsync(WebApplicationFactory<Program> host)
-    {
-        using var worker = WhatsAppFlowDeprecationTests.Worker(host.Services, host.Services.GetRequiredService<TimeProvider>());
-        await worker.RunOnceAsync(Ct);
-    }
+    private static Task RunDeprecationAsync(WebApplicationFactory<Program> host) =>
+        WhatsAppFlowDeprecationTests.Job(host.Services, host.Services.GetRequiredService<TimeProvider>()).RunOnceAsync(Ct);
 
     private static async Task<WhatsAppFlowBinding> ReadBindingAsync(WebApplicationFactory<Program> host, Guid tenant, Guid bindingId)
     {

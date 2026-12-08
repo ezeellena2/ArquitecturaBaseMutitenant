@@ -16,7 +16,6 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -205,7 +204,8 @@ public sealed class WhatsAppTemplateManagementTests(ApiFactory factory)
 
         // Una que ya estaba programada con ella (la creó la versión anterior mientras convivían) tampoco sale: queda «No llegó» con el motivo.
         var stale = await AddBroadcastAsync(host, tenantId, utilityId, contact.GetProperty("id").GetGuid(), ana);
-        await host.Services.GetServices<IHostedService>().OfType<WhatsAppBroadcastWorker>().Single().RunOnceAsync(Ct);
+        await using (var broadcastScope = host.Services.CreateAsyncScope())
+            await broadcastScope.ServiceProvider.GetRequiredService<WhatsAppBroadcastJob>().RunOnceAsync(Ct);
         var recipient = Assert.Single((await JsonAsync(await owner.GetAsync($"/api/organization/whatsapp/broadcasts/{stale}", Ct)))
             .GetProperty("recipients").GetProperty("items").EnumerateArray());
         Assert.Equal(("Failed", "Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing."),

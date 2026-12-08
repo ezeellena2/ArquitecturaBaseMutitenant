@@ -31,10 +31,10 @@ public static class WhatsAppInfrastructureModule
         services.AddHostedService<Inbound.WhatsAppInboundProcessor>();
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
-        services.AddHostedService<WhatsAppWaitingNoticeWorker>();
+        services.AddScheduledJob<WhatsAppWaitingNoticeJob>();
         services.AddScheduledJob<WhatsAppTemplateSyncJob>();
-        services.AddHostedService<WhatsAppBroadcastWorker>();
-        services.AddHostedService<WhatsAppFlowDeprecationWorker>();
+        services.AddScheduledJob<WhatsAppBroadcastJob>();
+        services.AddScheduledJob<WhatsAppFlowDeprecationJob>();
         services.AddScoped<IWhatsAppBroadcastRepository, WhatsAppBroadcastRepository>();
         services.AddScoped<IWhatsAppSettingsRepository, WhatsAppSettingsRepository>();
         services.AddScoped<IWhatsAppSettingsReader, WhatsAppSettingsReader>();

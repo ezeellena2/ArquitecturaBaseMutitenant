@@ -27,7 +27,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// <item>no se sabe (la espera vencida, la respuesta cortada, un 5xx sin código o una respuesta ilegible): «Sin confirmar»,
 /// que no se repite.</item>
 /// <item>una difusión de una organización con el módulo apagado no se manda: la cola la posterga sin gastar un intento, y
-/// <see cref="WhatsAppBroadcastWorker"/> la devuelve a la difusión, que la retoma al prenderlo. Se mira después de leer el
+/// <see cref="WhatsAppBroadcastJob"/> la devuelve a la difusión, que la retoma al prenderlo. Se mira después de leer el
 /// número, así uno desconectado falla como siempre.</item>
 /// <item>tampoco sale el mensaje de una difusión en pausa o cancelada (KAN-54): sacarla de la cola saltea lo que otra copia
 /// tiene reservado y lo que no entró en la tanda, así que se mira al mandar, en el alcance de su organización

@@ -15,6 +15,9 @@ public sealed partial class BackgroundCatalogTests
         jobs.Add(new(WhatsAppMessageRetentionJob.Id, WhatsAppMessageRetentionJob.Cron, typeof(WhatsAppMessageRetentionJob)));
         jobs.Add(new(WhatsAppFlowSessionCleanupJob.Id, WhatsAppFlowSessionCleanupJob.Cron, typeof(WhatsAppFlowSessionCleanupJob)));
         jobs.Add(new(WhatsAppTemplateSyncJob.Id, WhatsAppTemplateSyncJob.Cron, typeof(WhatsAppTemplateSyncJob)));
+        jobs.Add(new(WhatsAppWaitingNoticeJob.Id, WhatsAppWaitingNoticeJob.Cron, typeof(WhatsAppWaitingNoticeJob)));
+        jobs.Add(new(WhatsAppBroadcastJob.Id, WhatsAppBroadcastJob.Cron, typeof(WhatsAppBroadcastJob)));
+        jobs.Add(new(WhatsAppFlowDeprecationJob.Id, WhatsAppFlowDeprecationJob.Cron, typeof(WhatsAppFlowDeprecationJob)));
     }
 
     [Fact]

@@ -8,7 +8,6 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 
@@ -80,8 +79,11 @@ public sealed class WhatsAppWaitingNoticeTests(ApiFactory factory)
         return Id(row);
     }
 
-    private static Task RunAsync(WebApplicationFactory<Program> host) =>
-        host.Services.GetServices<IHostedService>().OfType<WhatsAppWaitingNoticeWorker>().Single().RunOnceAsync(Ct);
+    private static async Task RunAsync(WebApplicationFactory<Program> host)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<WhatsAppWaitingNoticeJob>().RunAsync(Ct);
+    }
 
     /// <summary>Los correos encolados para esa dirección; los que cifró otro host no se pueden leer y no son de esta prueba.</summary>
     private static async Task<IReadOnlyList<EmailMessage>> EmailsAsync(WebApplicationFactory<Program> host, string address)

@@ -5,10 +5,7 @@ public sealed partial class PeriodicWorkerArchitectureTests
 {
     static partial void ContributeWhatsAppWorkers(HashSet<string> declared)
     {
-        declared.Add("WhatsAppBroadcastWorker");
-        declared.Add("WhatsAppFlowDeprecationWorker");
         declared.Add("WhatsAppInboundProcessor");
         declared.Add("WhatsAppPlatformChannelWorker");
-        declared.Add("WhatsAppWaitingNoticeWorker");
     }
 }
