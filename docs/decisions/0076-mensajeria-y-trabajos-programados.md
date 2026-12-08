@@ -68,7 +68,7 @@
 - **Al arrancar y al apagarse, cada copia sincroniza el catálogo:** agrega o actualiza los trabajos declarados y borra con `RemoveIfExists` solo los que ya no declara ninguna copia viva en Hangfire, así una copia saliente que reinicia o autoescala durante un despliegue no borra un recurrente nuevo de la versión entrante, y una vuelta atrás vuelve a poner lo suyo en cuanto se apaga la revisión nueva.
 - **No se superpone:** el filtro propio `SkipWhenRunning` toma, sin esperar, un advisory lock de sesión de PostgreSQL por cada id (`ScheduledJobLocks`), en una conexión propia sin pool. Si el trabajo ya está corriendo, la vez nueva termina salteada, sin fallar. Reemplaza a `[DisableConcurrentExecution]`, que espera y ocupa un worker.
   - **No usa el lock distribuido de Hangfire:** vence a los 10 min si nadie lo renueva, y otra copia entraba con la corrida larga todavía viva; además ocupa una conexión del pool de Hangfire mientras dura, y con los 2 workers corriendo, el pool quedaba sin lugar para el latido y la cola.
-  - El advisory lock dura lo que dure la corrida; si la copia se cae o la sesión del lock se corta a mitad de ejecución, PostgreSQL lo suelta y el vigía de `ScheduledJobLocks` cancela enseguida el token del trabajo en curso para que no siga corriendo a la par de otra copia.
+  - El advisory lock dura lo que dure la corrida; si la copia se cae o la sesión del lock se corta a mitad de ejecución, PostgreSQL lo suelta y el vigía de `ScheduledJobLocks` cancela el token del trabajo en curso (lo nota en hasta 5 s) para que no siga corriendo a la par de otra copia. Es una cancelación cooperativa: el trabajo tiene que pasar ese token a lo que hace.
   - Hangfire corre con `UseSlidingInvisibilityTimeout`: sin eso, una corrida de más de 30 min vuelve a la cola y otro worker la toma.
 - **Sin reintentos automáticos** (`AutomaticRetry` en 0): el reintento es la vez siguiente. Una falla (también al abrir el lock) se registra y se relanza saneada, como en §4, y vence a los 14 días (`ScheduledJobs:FailedRetentionDays`) para que `hangfire.job` no crezca sin límite con el tablero en solo lectura.
 - **Hangfire tiene sus usos acotados:** no hay `BackgroundJob.Enqueue`, ni trabajos con argumentos propios, ni `[DisableConcurrentExecution]`.
@@ -132,7 +132,7 @@
 
 ## Lo que deja abierto
 
-- Migrar los 23 `PeriodicWorker`, y decidir si el outbox de correo y WhatsApp y la entrada de WhatsApp pasan a Wolverine con avisos de drenaje. Es la épica KAN-398, incluida KAN-422.
+- Migrar los 23 `PeriodicWorker`, y decidir si el outbox de correo y WhatsApp y la entrada de WhatsApp pasan a Wolverine con avisos de drenaje. Es la épica KAN-398, incluida KAN-422, y va antes de la E18 (decisión 314 de la hoja de ruta, que cambia la 310).
 - El número final de conexiones y de copias, en la E10 B7.
 - Las acciones del tablero (§7), si alguna vez hacen falta.
 - Un vigía de la cola de muertos y de los trabajos que fallan: hasta KAN-398, las métricas de Wolverine y el tablero alcanzan.

@@ -193,7 +193,8 @@ La revisión, con su lista de control; el recorrido, en la prueba integral; y un
 ## Requisitos previos
 
 - La E17 cerrada.
-- **La base de mensajería y trabajos programados** (310): su ADR, Wolverine con despertar por `LISTEN/NOTIFY` y el outbox en la transacción de la UoW, y Hangfire sobre PostgreSQL, con su tablero `/ops/hangfire`. Los `PeriodicWorker` que ya existen siguen hasta la épica KAN-398, y la E18 no suma ninguno.
+- **La base de mensajería y trabajos programados** (310): su ADR, Wolverine con despertar por `LISTEN/NOTIFY` y el outbox en la transacción de la UoW, y Hangfire sobre PostgreSQL, con su tablero `/ops/hangfire`. La E18 no suma ningún `PeriodicWorker`.
+- **La migración de los 23 `PeriodicWorker`** (314), con la épica KAN-398: la E18 se contrasta con el código después de ella.
 - **De la E10:** el adaptador de nube de `IFileStore`. En desarrollo alcanza con `LocalFileStore`.
 
 ## En el multitenant
