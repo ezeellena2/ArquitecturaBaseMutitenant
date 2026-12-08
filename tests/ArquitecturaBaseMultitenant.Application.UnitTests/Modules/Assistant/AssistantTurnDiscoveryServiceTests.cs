@@ -23,31 +23,31 @@ public sealed class AssistantTurnDiscoveryServiceTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Without_ready_turns_the_discovery_opens_no_transaction()
+    public async Task Without_ready_turn_the_reserve_opens_no_transaction()
     {
         var turns = new ReadyTurns([]);
         var unitOfWork = new FakeUnitOfWork();
 
-        var reserved = await Service(turns, unitOfWork, new AssistantOptions()).ReserveReadyAsync(Ct);
+        var reserved = await Service(turns, unitOfWork, new AssistantOptions()).ReserveAsync(Guid.CreateVersion7(), Ct);
 
         Assert.True(reserved.IsSuccess);
-        Assert.Empty(reserved.Value);
+        Assert.Null(reserved.Value);
         Assert.Equal(0, unitOfWork.Transactions);
         Assert.Empty(turns.Reservations);
     }
 
     [Fact]
-    public async Task With_ready_turns_the_discovery_reserves_them_in_one_transaction()
+    public async Task With_ready_turn_the_reserve_claims_it_in_one_transaction()
     {
         var ready = Discovery();
         var turns = new ReadyTurns([ready]);
         var unitOfWork = new FakeUnitOfWork();
 
-        var reserved = await Service(turns, unitOfWork, new AssistantOptions()).ReserveReadyAsync(Ct);
+        var reserved = await Service(turns, unitOfWork, new AssistantOptions()).ReserveAsync(ready.TurnId, Ct);
 
         Assert.True(reserved.IsSuccess);
-        Assert.Equal([ready.TurnId], reserved.Value.Select(item => item.TurnId));
-        Assert.All(reserved.Value, item => Assert.NotNull(item.LeaseId));
+        Assert.Equal(ready.TurnId, reserved.Value!.TurnId);
+        Assert.NotNull(reserved.Value.LeaseId);
         Assert.Equal((1, 1), (unitOfWork.Transactions, unitOfWork.Commits));
         Assert.Single(turns.Reservations);
     }
@@ -56,9 +56,10 @@ public sealed class AssistantTurnDiscoveryServiceTests
     public async Task The_reservation_holds_a_turn_for_a_short_lease_that_the_claim_of_the_same_copy_extends()
     {
         var options = new AssistantOptions();
-        var turns = new ReadyTurns([Discovery()]);
+        var ready = Discovery();
+        var turns = new ReadyTurns([ready]);
 
-        await Service(turns, new FakeUnitOfWork(), options).ReserveReadyAsync(Ct);
+        await Service(turns, new FakeUnitOfWork(), options).ReserveAsync(ready.TurnId, Ct);
 
         var reservation = Assert.Single(turns.Reservations);
         Assert.True(reservation < options.LeaseDuration, $"The reservation lease ({reservation}) must be shorter than the claimed one.");
@@ -74,26 +75,6 @@ public sealed class AssistantTurnDiscoveryServiceTests
         Assert.Equal(NowUtc.AddSeconds(1).Add(options.LeaseDuration), work.LeaseExpiresAtUtc);
     }
 
-    [Fact]
-    public async Task Reserve_by_id_opens_no_transaction_when_not_ready_and_reserves_once_when_ready()
-    {
-        var ready = Discovery();
-        var turns = new ReadyTurns([ready]);
-        var unitOfWork = new FakeUnitOfWork();
-
-        var missing = await Service(turns, unitOfWork, new AssistantOptions()).ReserveAsync(Guid.CreateVersion7(), Ct);
-        Assert.True(missing.IsSuccess);
-        Assert.Null(missing.Value);
-        Assert.Equal(0, unitOfWork.Transactions);
-
-        var found = await Service(turns, unitOfWork, new AssistantOptions()).ReserveAsync(ready.TurnId, Ct);
-        Assert.True(found.IsSuccess);
-        Assert.Equal(ready.TurnId, found.Value!.TurnId);
-        Assert.NotNull(found.Value.LeaseId);
-        Assert.Equal((1, 1), (unitOfWork.Transactions, unitOfWork.Commits));
-        Assert.Single(turns.Reservations);
-    }
-
     private static AssistantTurnDiscoveryService Service(ReadyTurns turns, FakeUnitOfWork unitOfWork, AssistantOptions options) =>
         new(turns, Options.Create(options), unitOfWork, new FakeTimeProvider(new DateTimeOffset(NowUtc)),
             new FakeLogger<AssistantTurnDiscoveryService>());
@@ -101,17 +82,14 @@ public sealed class AssistantTurnDiscoveryServiceTests
     private static AssistantTurnDiscovery Discovery() =>
         new(Guid.CreateVersion7(), new ExecutionActor(Guid.CreateVersion7(), Access.Platform, null, "es-AR", "America/Argentina/Buenos_Aires"), true);
 
-    /// <summary>Lo listo sin lock y la reserva, que anota el lease con que retiene cada tanda.</summary>
+    /// <summary>Lo listo sin lock y la reserva por id, que anota el lease con que retiene cada turno.</summary>
     private sealed class ReadyTurns(IReadOnlyList<AssistantTurnDiscovery> ready) : IAssistantTurnRepository
     {
         public List<TimeSpan> Reservations { get; } = [];
 
         public Task<IReadOnlyList<AssistantTurnDiscovery>> ListReadyAsync(DateTime nowUtc, CancellationToken ct) => Task.FromResult(ready);
-        public Task<IReadOnlyList<AssistantTurnDiscovery>> ReserveReadyAsync(DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
-        {
-            Reservations.Add(leaseDuration);
-            return Task.FromResult<IReadOnlyList<AssistantTurnDiscovery>>([.. ready.Select(item => item with { LeaseId = Guid.CreateVersion7() })]);
-        }
+        public Task<IReadOnlyList<Guid>> ListRescuableIdsAsync(DateTime nowUtc, DateTime createdBeforeUtc, int take, CancellationToken ct) =>
+            throw new NotSupportedException();
         public Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
             Task.FromResult(ready.Any(item => item.TurnId == turnId));
         public Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)

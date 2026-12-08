@@ -31,34 +31,30 @@ public sealed class AssistantTurnDiscoveryTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Two_simultaneous_discoveries_with_for_update_skip_locked_reserve_disjoint_sets_of_four_and_expired_lease_reopens()
+    public async Task Two_simultaneous_reservations_with_for_update_skip_locked_allow_only_one_winner_and_expired_lease_reopens()
     {
         await using var factory = new ApiFactory();
         await factory.InitializeAsync();
         var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var ids = Enumerable.Range(0, 8).Select(_ => Guid.NewGuid()).ToArray();
+        var turnId = Guid.NewGuid();
         using (var seedScope = factory.Services.CreateScope())
         {
             var services = seedScope.ServiceProvider;
             var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
             {
                 var db = services.GetRequiredService<ApplicationDbContext>();
-                for (var index = 0; index < ids.Length; index++)
-                {
-                    db.Add(AssistantTurnWork.Create(ids[index], Guid.NewGuid(), Access.Platform, null, null, "es-AR",
-                        "America/Argentina/Buenos_Aires", null, Guid.NewGuid(), "fixture-model", "Low",
-                        AssistantKeyFunding.PlatformKey, nowUtc.AddMinutes(index - ids.Length), nowUtc.AddHours(1)));
-                }
+                db.Add(AssistantTurnWork.Create(turnId, Guid.NewGuid(), Access.Platform, null, null, "es-AR",
+                    "America/Argentina/Buenos_Aires", null, Guid.NewGuid(), "fixture-model", "Low",
+                    AssistantKeyFunding.PlatformKey, nowUtc.AddMinutes(-2), nowUtc.AddHours(1)));
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(saved.IsSuccess, saved.Error.Code);
         }
 
-        // First transaction reserves 4 oldest rows and holds PostgreSQL row locks before committing;
-        // a concurrent second reservation skips locked rows instead of blocking or taking the same turns.
+        // First transaction locks the row before committing; a concurrent second reservation skips it instead of blocking.
         var firstReserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        IReadOnlyList<AssistantTurnDiscovery> secondBatch = [];
+        AssistantTurnDiscovery? secondAttempt = null;
 
         var firstTask = Task.Run(async () =>
         {
@@ -67,10 +63,10 @@ public sealed class AssistantTurnDiscoveryTests
             var repo1 = scope1.ServiceProvider.GetRequiredService<IAssistantTurnRepository>();
             var res = await uow1.ExecuteInTransactionAsync(async ct =>
             {
-                var batch = await repo1.ReserveReadyAsync(nowUtc, TimeSpan.FromSeconds(45), ct);
+                var claimed = await repo1.ReserveAsync(turnId, nowUtc, TimeSpan.FromSeconds(45), ct);
                 firstReserved.TrySetResult();
                 await releaseFirst.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
-                return Result.Success(batch);
+                return Result.Success(claimed);
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(res.IsSuccess, res.Error.Code);
             return res.Value;
@@ -82,42 +78,40 @@ public sealed class AssistantTurnDiscoveryTests
         {
             using var scope2 = factory.Services.CreateScope();
             var service2 = scope2.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>();
-            var res2 = await service2.ReserveReadyAsync(Ct);
+            var res2 = await service2.ReserveAsync(turnId, Ct);
             Assert.True(res2.IsSuccess, res2.Error.Code);
-            secondBatch = res2.Value;
+            secondAttempt = res2.Value;
         }
         finally
         {
             releaseFirst.TrySetResult();
         }
 
-        var firstBatch = await firstTask;
+        var firstWinner = await firstTask;
 
-        Assert.Equal(AssistantTechnicalLimits.TurnsPerCopy, firstBatch.Count);
-        Assert.Equal(AssistantTechnicalLimits.TurnsPerCopy, secondBatch.Count);
-        Assert.Equal(ids.Take(4), firstBatch.Select(item => item.TurnId));
-        Assert.Equal(ids.Skip(4).Take(4), secondBatch.Select(item => item.TurnId));
-        Assert.All(firstBatch.Concat(secondBatch), item => Assert.NotNull(item.LeaseId));
+        Assert.NotNull(firstWinner);
+        Assert.Equal(turnId, firstWinner.TurnId);
+        Assert.NotNull(firstWinner.LeaseId);
+        Assert.Null(secondAttempt);
 
-        // While all 8 leases are active, a third pass takes nothing.
+        // While the lease is active, a third pass takes nothing.
         using (var scope3 = factory.Services.CreateScope())
         {
             var service3 = scope3.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>();
-            var empty = await service3.ReserveReadyAsync(Ct);
+            var empty = await service3.ReserveAsync(turnId, Ct);
             Assert.True(empty.IsSuccess, empty.Error.Code);
-            Assert.Empty(empty.Value);
+            Assert.Null(empty.Value);
         }
 
         // Foreign lease cannot reclaim a reserved turn, whereas an expired lease reopens for a new pass.
-        var targetId = firstBatch[0].TurnId;
-        var originalLease = firstBatch[0].LeaseId!.Value;
+        var originalLease = firstWinner.LeaseId.Value;
         using (var checkScope = factory.Services.CreateScope())
         {
             var services = checkScope.ServiceProvider;
             var check = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
                 var db = services.GetRequiredService<ApplicationDbContext>();
-                var row = await db.Set<AssistantTurnWork>().SingleAsync(item => item.Id == targetId, ct);
+                var row = await db.Set<AssistantTurnWork>().SingleAsync(item => item.Id == turnId, ct);
                 Assert.Equal(AssistantTurnStatus.Running, row.Status);
                 Assert.Equal(originalLease, row.LeaseId);
                 Assert.False(row.Claim(Guid.NewGuid(), nowUtc, TimeSpan.FromSeconds(45)));
@@ -131,18 +125,18 @@ public sealed class AssistantTurnDiscoveryTests
         using (var recoverScope = factory.Services.CreateScope())
         {
             var service4 = recoverScope.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>();
-            var reopened = await service4.ReserveReadyAsync(Ct);
+            var reopened = await service4.ReserveAsync(turnId, Ct);
             Assert.True(reopened.IsSuccess, reopened.Error.Code);
-            var item = Assert.Single(reopened.Value);
-            Assert.Equal(targetId, item.TurnId);
-            Assert.NotNull(item.LeaseId);
-            Assert.NotEqual(originalLease, item.LeaseId);
+            Assert.NotNull(reopened.Value);
+            Assert.Equal(turnId, reopened.Value.TurnId);
+            Assert.NotNull(reopened.Value.LeaseId);
+            Assert.NotEqual(originalLease, reopened.Value.LeaseId);
         }
     }
 
     /// <summary>
-    /// 0064 §6 en el SQL de la reserva (no en el LINQ de <c>ListReadyAsync</c>): un turno que selló un motor más nuevo espera a
-    /// la copia que lo conoce mientras esté en plazo, aunque sea el más viejo; vencido, esta copia lo reserva para cerrarlo.
+    /// 0064 §6 en el SQL de la reserva por id: un turno que selló un motor más nuevo espera a la copia que lo conoce
+    /// mientras esté en plazo; vencido, esta copia lo reserva para cerrarlo.
     /// </summary>
     [Fact]
     public async Task A_turn_sealed_by_a_newer_engine_is_not_reserved_while_its_deadline_has_not_passed()
@@ -177,9 +171,17 @@ public sealed class AssistantTurnDiscoveryTests
 
         using (var scope = factory.Services.CreateScope())
         {
-            var reserved = await scope.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>().ReserveReadyAsync(Ct);
-            Assert.True(reserved.IsSuccess, reserved.Error.Code);
-            Assert.Equal([(expiredNewer, false), (known, true)], reserved.Value.Select(item => (item.TurnId, item.KnownEngine)));
+            var discovery = scope.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>();
+            var newerReserved = await discovery.ReserveAsync(newer, Ct);
+            var expiredReserved = await discovery.ReserveAsync(expiredNewer, Ct);
+            var knownReserved = await discovery.ReserveAsync(known, Ct);
+
+            Assert.True(newerReserved.IsSuccess, newerReserved.Error.Code);
+            Assert.Null(newerReserved.Value);
+            Assert.True(expiredReserved.IsSuccess, expiredReserved.Error.Code);
+            Assert.Equal((expiredNewer, false), (expiredReserved.Value!.TurnId, expiredReserved.Value.KnownEngine));
+            Assert.True(knownReserved.IsSuccess, knownReserved.Error.Code);
+            Assert.Equal((known, true), (knownReserved.Value!.TurnId, knownReserved.Value.KnownEngine));
         }
 
         using var readScope = factory.Services.CreateScope();
@@ -189,11 +191,11 @@ public sealed class AssistantTurnDiscoveryTests
     }
 
     /// <summary>
-    /// El descubrimiento corre en cada vuelta del worker (cada 100 ms): una vuelta sin turnos no escribe registros informativos,
-    /// como el outbox (<c>OutboxIdleLoggingTests</c>).
+    /// En reposo el rescate por minuto (<c>assistant.turn-rescue</c>) no abre transacciones ni escribe registros informativos,
+    /// sin depender de filtros en <c>appsettings.json</c> (KAN-426, ADR 0076 §5).
     /// </summary>
     [Fact]
-    public async Task An_empty_discovery_writes_no_information_logs()
+    public async Task An_empty_rescue_pass_writes_no_information_logs()
     {
         await using var factory = new ApiFactory();
         await factory.InitializeAsync();
@@ -202,12 +204,14 @@ public sealed class AssistantTurnDiscoveryTests
         using var client = host.CreateClient();
         await using var scope = host.Services.CreateAsyncScope();
 
-        var reserved = await scope.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>().ReserveReadyAsync(Ct);
+        var rescue = scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnRescueJob>();
+        await rescue.RunAsync(Ct);
 
-        Assert.True(reserved.IsSuccess, reserved.Error.Code);
-        Assert.Empty(reserved.Value);
         Assert.DoesNotContain(logs.Entries, entry =>
-            entry.Category == typeof(AssistantTurnDiscoveryService).FullName && entry.Level == LogLevel.Information);
+            (entry.Category == typeof(AssistantTurnDiscoveryService).FullName
+             || entry.Category == typeof(AssistantTurnExecutionService).FullName
+             || entry.Category == typeof(ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnRescueJob).FullName)
+            && entry.Level == LogLevel.Information);
     }
 
     [Fact]

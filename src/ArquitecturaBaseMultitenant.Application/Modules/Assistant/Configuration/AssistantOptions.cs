@@ -15,7 +15,6 @@ public sealed class AssistantOptions
     /// lo retoma a los pocos segundos.
     /// </summary>
     public TimeSpan ReservationLeaseDuration { get; set; } = TimeSpan.FromSeconds(10);
-    public TimeSpan WorkerInterval { get; set; } = TimeSpan.FromMilliseconds(100);
     public TimeSpan ExecutionCheckInterval { get; set; } = TimeSpan.FromMilliseconds(200);
     public TimeSpan LeaseHeartbeatInterval { get; set; } = TimeSpan.FromSeconds(10);
     public TimeSpan FinalizationTimeout { get; set; } = TimeSpan.FromSeconds(15);

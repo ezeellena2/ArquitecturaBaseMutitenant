@@ -5,6 +5,6 @@ public sealed partial class PeriodicWorkerArchitectureTests
 {
     static partial void ContributeAssistantWorkers(HashSet<string> declared)
     {
-        declared.Add("AssistantTurnWorker");
+        _ = declared;
     }
 }

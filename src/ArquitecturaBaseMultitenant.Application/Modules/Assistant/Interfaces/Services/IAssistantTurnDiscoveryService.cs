@@ -5,7 +5,5 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.S
 
 public interface IAssistantTurnDiscoveryService
 {
-    Task<Result<IReadOnlyList<AssistantTurnDiscovery>>> ReserveReadyAsync(CancellationToken ct);
-
     Task<Result<AssistantTurnDiscovery?>> ReserveAsync(Guid turnId, CancellationToken ct);
 }

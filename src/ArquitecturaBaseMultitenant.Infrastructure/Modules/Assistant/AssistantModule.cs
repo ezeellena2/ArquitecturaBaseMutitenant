@@ -30,7 +30,7 @@ public static class AssistantModule
             static provider => provider.GetRequiredService<IOptions<AssistantOptions>>().Value.TurnWorkerEnabled);
         services.AddSingleton<AssistantTurnRunner>();
         services.AddSingleton<IAssistantTurnRunner>(provider => provider.GetRequiredService<AssistantTurnRunner>());
-        services.AddHostedService<AssistantTurnWorker>();
+        services.AddScheduledJob<AssistantTurnRescueJob>();
         services.AddScoped<IAssistantConversationReader, AssistantConversationReader>();
         services.AddScoped<IAssistantNoticeReader, AssistantNoticeReader>();
         services.AddScoped<IAssistantNoticeRepository, AssistantNoticeRepository>();

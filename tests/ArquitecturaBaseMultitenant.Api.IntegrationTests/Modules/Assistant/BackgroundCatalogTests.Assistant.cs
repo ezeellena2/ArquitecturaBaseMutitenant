@@ -14,6 +14,7 @@ public sealed partial class BackgroundCatalogTests
         jobs.Add(new(AssistantBudgetAlertJob.Id, AssistantBudgetAlertJob.Cron, typeof(AssistantBudgetAlertJob)));
         jobs.Add(new(AssistantRetentionJob.Id, AssistantRetentionJob.Cron, typeof(AssistantRetentionJob)));
         jobs.Add(new(AssistantSnapshotRetentionJob.Id, AssistantSnapshotRetentionJob.Cron, typeof(AssistantSnapshotRetentionJob)));
+        jobs.Add(new(AssistantTurnRescueJob.Id, AssistantTurnRescueJob.Cron, typeof(AssistantTurnRescueJob)));
 
         messages.Add(ExpectedQueuedMessage.For<ExecuteAssistantTurn>(
             "assistant.execute-turn",

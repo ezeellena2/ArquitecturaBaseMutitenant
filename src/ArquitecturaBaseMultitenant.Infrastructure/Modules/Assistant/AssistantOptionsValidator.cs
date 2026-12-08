@@ -21,7 +21,7 @@ internal sealed class AssistantOptionsValidator(IHostEnvironment environment) : 
         uploads is { ConcurrencyLimit: >= 1 and <= 1000, QueueLimit: >= 0 and <= 10_000, QueuePerOrganization: >= 1 and <= 10_000 };
 
     private static IEnumerable<TimeSpan> Durations(AssistantOptions options) =>
-        [options.TurnTimeout, options.LeaseDuration, options.ReservationLeaseDuration, options.WorkerInterval, options.ExecutionCheckInterval,
+        [options.TurnTimeout, options.LeaseDuration, options.ReservationLeaseDuration, options.ExecutionCheckInterval,
             options.LeaseHeartbeatInterval, options.FinalizationTimeout, options.ProviderTimeout,
             options.StreamHeartbeatInterval, options.StreamPollInterval, options.UnconfirmedFileGrace,
             options.Uploads.BodyTimeout];

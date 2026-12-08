@@ -73,7 +73,7 @@ public sealed class AssistantTurnRepositoryLockTests
     }
 
     [Fact]
-    public async Task ReserveReady_uses_for_update_skip_locked_with_deterministic_order_and_limit()
+    public async Task Reserve_uses_for_update_skip_locked_by_turn_id()
     {
         var connection = new CapturingDbConnection();
         await using var db = CreateDb(connection);
@@ -82,17 +82,16 @@ public sealed class AssistantTurnRepositoryLockTests
         await using var tx = await db.Database.BeginTransactionAsync(Ct);
         var repository = new AssistantTurnRepository(db, [], new UnusedAttachments(), new TenantStub(), new AssistantReportTitleBuilder(new ReportQueryPolicy([])));
         var nowUtc = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var turnId = Guid.CreateVersion7();
 
-        var rows = await repository.ReserveReadyAsync(nowUtc, TimeSpan.FromSeconds(45), Ct);
+        var row = await repository.ReserveAsync(turnId, nowUtc, TimeSpan.FromSeconds(45), Ct);
 
-        Assert.Empty(rows);
+        Assert.Null(row);
         var query = Assert.Single(connection.Queries);
         Assert.Contains("AssistantTurnWorks", query.Sql, StringComparison.Ordinal);
-        Assert.Contains("ORDER BY \"CreatedAtUtc\", \"Id\"", query.Sql, StringComparison.Ordinal);
         Assert.Contains("FOR UPDATE", query.Sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("SKIP LOCKED", query.Sql, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("LIMIT", query.Sql, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(AssistantTechnicalLimits.TurnsPerCopy, query.IntParameters);
+        Assert.Equal([turnId], query.GuidParameters);
     }
 
     private static ApplicationDbContext CreateDb(CapturingDbConnection connection)

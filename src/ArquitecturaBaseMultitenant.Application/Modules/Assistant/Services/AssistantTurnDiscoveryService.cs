@@ -23,16 +23,6 @@ internal sealed class AssistantTurnDiscoveryService(
     TimeProvider clock,
     ILogger<AssistantTurnDiscoveryService> logger) : IAssistantTurnDiscoveryService
 {
-    public Task<Result<IReadOnlyList<AssistantTurnDiscovery>>> ReserveReadyAsync(CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "AssistantTurnDiscovery", async () =>
-        {
-            if ((await turns.ListReadyAsync(clock.GetUtcNow().UtcDateTime, ct)).Count == 0)
-                return Result.Success<IReadOnlyList<AssistantTurnDiscovery>>([]);
-            return await unitOfWork.ExecuteInTransactionAsync(async innerCt =>
-                Result.Success(await turns.ReserveReadyAsync(clock.GetUtcNow().UtcDateTime, options.Value.ReservationLeaseDuration, innerCt)),
-                CommitPolicy.OnSuccess, ct);
-        });
-
     public Task<Result<AssistantTurnDiscovery?>> ReserveAsync(Guid turnId, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnReserve", async () =>
         {
