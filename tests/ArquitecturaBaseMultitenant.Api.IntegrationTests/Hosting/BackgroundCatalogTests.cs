@@ -5,6 +5,8 @@ using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
+using Wolverine.Runtime;
+using Wolverine.Runtime.Handlers;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -43,7 +45,8 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
 
     static partial void ContributeAssistantCatalog(
         List<ExpectedScheduledJob> jobs,
-        List<ExpectedQueuedMessage> messages);
+        List<ExpectedQueuedMessage> messages,
+        IServiceProvider services);
 
     static partial void ContributeFormsCatalog(
         List<ExpectedScheduledJob> jobs,
@@ -60,7 +63,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         var expectedJobs = new List<ExpectedScheduledJob>(CoreScheduledJobs);
         var expectedMessages = new List<ExpectedQueuedMessage>(CoreQueuedMessages);
 
-        ContributeAssistantCatalog(expectedJobs, expectedMessages);
+        ContributeAssistantCatalog(expectedJobs, expectedMessages, factory.Services);
         ContributeFormsCatalog(expectedJobs, expectedMessages);
         ContributeWhatsAppCatalog(expectedJobs, expectedMessages);
 
@@ -102,8 +105,20 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             Assert.Equal(expected.RequiresKeyRing, actual.RequiresKeyRing);
             Assert.Equal(expected.RunsAsPlatform, actual.RunsAsPlatform);
             Assert.Equal(expected.AllowsSystemRouting, actual.AllowsSystemRouting);
+            Assert.Equal(expected.ExecutionTimeout, actual.ExecutionTimeout);
+
+            // El plazo declarado es el que Wolverine aplica al token del consumidor; sin plazo rige el suyo, de 60 s.
+            var chain = ChainFor(actual.MessageType);
+            Assert.NotNull(chain);
+            Assert.Equal(
+                expected.ExecutionTimeout is { } timeout ? (int?)Math.Ceiling(timeout.TotalSeconds) : null,
+                chain.ExecutionTimeoutInSeconds);
         }
     }
+
+    /// <summary>La cadena que Wolverine compiló para el mensaje: su plazo es el que cancela el token del consumidor.</summary>
+    private HandlerChain? ChainFor(Type messageType) =>
+        ((WolverineRuntime)factory.Services.GetRequiredService<IWolverineRuntime>()).Handlers.ChainFor(messageType);
 
     internal sealed record ExpectedScheduledJob(string Id, string Cron, Type JobType);
 
@@ -114,7 +129,8 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         IReadOnlyList<TimeSpan> RetryDelays,
         bool RequiresKeyRing = true,
         bool RunsAsPlatform = true,
-        bool AllowsSystemRouting = false)
+        bool AllowsSystemRouting = false,
+        TimeSpan? ExecutionTimeout = null)
     {
         public static ExpectedQueuedMessage For<TMessage>(
             string identity,
@@ -122,7 +138,8 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             string queue = QueuedMessageDefinition.DefaultQueue,
             bool requiresKeyRing = true,
             bool runsAsPlatform = true,
-            bool allowsSystemRouting = false) =>
-            new(identity, typeof(TMessage), queue, retryDelays, requiresKeyRing, runsAsPlatform, allowsSystemRouting);
+            bool allowsSystemRouting = false,
+            TimeSpan? executionTimeout = null) =>
+            new(identity, typeof(TMessage), queue, retryDelays, requiresKeyRing, runsAsPlatform, allowsSystemRouting, executionTimeout);
     }
 }

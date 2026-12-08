@@ -8,7 +8,10 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Messaging;
 /// <c>&lt;área&gt;.&lt;qué&gt;</c> (ADR 0060 y 0076 §4), las esperas de sus reintentos, si requiere el anillo de claves,
 /// si puede encolarse hacia una organización desde una ingesta de sistema sin usuario ni alcance activo (ADR 0076 §3),
 /// si corre siempre en alcance de Plataforma (<see cref="RunsAsPlatform"/>, con <c>TenantId</c> nulo) y en qué cola
-/// PostgreSQL de Wolverine se publica y escucha (<see cref="Queue"/>, por defecto <c>work</c>).
+/// PostgreSQL de Wolverine se publica y escucha (<see cref="Queue"/>, por defecto <c>work</c>) y cuánto puede correr su
+/// consumidor antes de que la cola le cancele el token (<see cref="ExecutionTimeout"/>; sin valor, los 60 s de Wolverine). Un
+/// consumidor que gobierna su propio plazo (un turno del Asistente, una publicación con su lease) declara uno más largo, para que
+/// el corte de la cola no se adelante al suyo.
 /// </summary>
 public sealed partial record QueuedMessageDefinition(
     Type MessageType,
@@ -17,9 +20,13 @@ public sealed partial record QueuedMessageDefinition(
     bool RequiresKeyRing,
     bool AllowsSystemRouting = false,
     bool RunsAsPlatform = false,
-    string Queue = QueuedMessageDefinition.DefaultQueue)
+    string Queue = QueuedMessageDefinition.DefaultQueue,
+    TimeSpan? ExecutionTimeout = null)
 {
     public const string DefaultQueue = "work";
+
+    /// <summary>El plazo más largo que admite <see cref="ExecutionTimeout"/>: un día, muy por debajo del tope de los timers.</summary>
+    public static readonly TimeSpan MaxExecutionTimeout = TimeSpan.FromDays(1);
 
     /// <summary>
     /// Deja margen para <c>wolverine_queue_&lt;cola&gt;_scheduled</c> dentro del límite de 63 bytes de PostgreSQL sin
@@ -33,7 +40,8 @@ public sealed partial record QueuedMessageDefinition(
         bool requiresKeyRing = false,
         bool allowsSystemRouting = false,
         bool runsAsPlatform = false,
-        string queue = DefaultQueue)
+        string queue = DefaultQueue,
+        TimeSpan? executionTimeout = null)
         where TMessage : class, IQueuedMessage
     {
         if (!IsValidIdentity(identity))
@@ -48,6 +56,12 @@ public sealed partial record QueuedMessageDefinition(
             throw new ArgumentException(
                 $"Queue name must follow lowercase ASCII with hyphens and at most {MaxQueueNameLength} characters.",
                 nameof(queue));
+        }
+
+        if (executionTimeout is { } timeout)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.FromSeconds(1), nameof(executionTimeout));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(timeout, MaxExecutionTimeout, nameof(executionTimeout));
         }
 
         ArgumentNullException.ThrowIfNull(retryDelays);
@@ -65,7 +79,8 @@ public sealed partial record QueuedMessageDefinition(
             requiresKeyRing,
             allowsSystemRouting,
             runsAsPlatform,
-            queue);
+            queue,
+            executionTimeout);
     }
 
     /// <summary>

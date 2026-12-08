@@ -1,6 +1,9 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
@@ -9,8 +12,10 @@ public sealed partial class BackgroundCatalogTests
 {
     static partial void ContributeAssistantCatalog(
         List<ExpectedScheduledJob> jobs,
-        List<ExpectedQueuedMessage> messages)
+        List<ExpectedQueuedMessage> messages,
+        IServiceProvider services)
     {
+        var options = services.GetRequiredService<IOptions<AssistantOptions>>().Value;
         jobs.Add(new(AssistantBudgetAlertJob.Id, AssistantBudgetAlertJob.Cron, typeof(AssistantBudgetAlertJob)));
         jobs.Add(new(AssistantRetentionJob.Id, AssistantRetentionJob.Cron, typeof(AssistantRetentionJob)));
         jobs.Add(new(AssistantSnapshotRetentionJob.Id, AssistantSnapshotRetentionJob.Cron, typeof(AssistantSnapshotRetentionJob)));
@@ -19,7 +24,22 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<ExecuteAssistantTurn>(
             "assistant.execute-turn",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
-            queue: "assistant"));
+            queue: "assistant",
+            executionTimeout: options.TurnTimeout + options.FinalizationTimeout + options.FinalizationTimeout));
+    }
+
+    /// <summary>
+    /// Un turno corre hasta su plazo (3 min) y se cierra con el suyo: Wolverine no le cancela el token a los 60 s, que lo cortaría a
+    /// mitad de la respuesta y lo cerraría como incierto y cobrado.
+    /// </summary>
+    [Fact]
+    public void Assistant_turn_runs_until_its_own_deadline_before_the_queue_cancels_it()
+    {
+        var options = factory.Services.GetRequiredService<IOptions<AssistantOptions>>().Value;
+        var chain = ChainFor(typeof(ExecuteAssistantTurn));
+
+        Assert.NotNull(chain?.ExecutionTimeoutInSeconds);
+        Assert.True(TimeSpan.FromSeconds(chain.ExecutionTimeoutInSeconds!.Value) > options.TurnTimeout + options.FinalizationTimeout);
     }
 
     [Fact]

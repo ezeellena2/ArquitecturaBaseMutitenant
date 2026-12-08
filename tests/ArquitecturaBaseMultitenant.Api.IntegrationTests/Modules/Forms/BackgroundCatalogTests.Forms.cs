@@ -14,7 +14,21 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<ExecuteFormPublication>(
             "forms.execute-publication",
             [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
-            queue: "forms"));
+            queue: "forms",
+            executionTimeout: TimeSpan.FromMinutes(30)));
+    }
+
+    /// <summary>
+    /// Una publicación con varias cuentas o Meta lento sigue mientras renueva su lease: Wolverine no le corta el token a los 60 s, que
+    /// la dejaría para revisar sin que Meta haya rechazado nada.
+    /// </summary>
+    [Fact]
+    public void Form_publication_runs_past_the_queue_default_while_its_lease_holds()
+    {
+        var chain = ChainFor(typeof(ExecuteFormPublication));
+
+        Assert.NotNull(chain?.ExecutionTimeoutInSeconds);
+        Assert.True(TimeSpan.FromSeconds(chain.ExecutionTimeoutInSeconds!.Value) > TimeSpan.FromMinutes(10));
     }
 
     [Fact]

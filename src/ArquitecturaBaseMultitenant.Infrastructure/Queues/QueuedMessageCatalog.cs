@@ -256,6 +256,13 @@ internal sealed class QueuedMessageRetryPolicy(QueuedMessageCatalog catalog) : I
                 continue;
             }
 
+            // Sin plazo propio rige el de Wolverine (60 s); un consumidor que gobierna su plazo lo declara para que la cola no
+            // le cancele el token antes (ADR 0076 §4).
+            if (definition.ExecutionTimeout is { } timeout)
+            {
+                chain.ExecutionTimeoutInSeconds = (int)Math.Ceiling(timeout.TotalSeconds);
+            }
+
             chain.OnException<QueuedMessageFailedException>(static exception => exception.IsPermanentFailure)
                 .MoveToErrorQueue();
 

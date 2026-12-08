@@ -1,14 +1,17 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>
 /// Declara en el catálogo cerrado de Wolverine el mensaje <see cref="ExecuteAssistantTurn"/> sobre la cola dedicada
-/// <c>assistant</c> (KAN-426, ADR 0076 §4).
+/// <c>assistant</c> (KAN-426, ADR 0076 §4). El turno gobierna su plazo (<see cref="AssistantOptions.TurnTimeout"/>) y después se
+/// cierra con el suyo (<see cref="AssistantOptions.FinalizationTimeout"/>): la cola no le corta el token antes.
 /// </summary>
-internal sealed class AssistantQueuedMessageContributor : IQueuedMessageContributor
+internal sealed class AssistantQueuedMessageContributor(IOptions<AssistantOptions> options) : IQueuedMessageContributor
 {
     public const string QueueName = "assistant";
     public const string ExecuteTurnIdentity = "assistant.execute-turn";
@@ -22,7 +25,15 @@ internal sealed class AssistantQueuedMessageContributor : IQueuedMessageContribu
                 [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
                 requiresKeyRing: true,
                 runsAsPlatform: true,
-                queue: QueueName);
+                queue: QueueName,
+                executionTimeout: ExecutionTimeout(options.Value));
         }
+    }
+
+    /// <summary>El plazo del turno y dos cierres (el del turno y, si falla, el de rescate), sin pasar el tope de la cola.</summary>
+    internal static TimeSpan ExecutionTimeout(AssistantOptions options)
+    {
+        var turn = options.TurnTimeout + options.FinalizationTimeout + options.FinalizationTimeout;
+        return turn < QueuedMessageDefinition.MaxExecutionTimeout ? turn : QueuedMessageDefinition.MaxExecutionTimeout;
     }
 }
