@@ -1,6 +1,6 @@
 # ADR 0076 · Mensajería con Wolverine y trabajos programados con Hangfire
 
-**Estado:** aceptada el 2026-12-07. Es la decisión 310 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), que tomó el usuario ese día, puesta en reglas. La programó la base de mensajería y trabajos programados (KAN-436 a KAN-439), con el código listo el 2026-12-07 ([abajo](#el-código-listo-de-la-base)), antes de la E18, que nace sobre ella y sobre la [0075](0075-archivos-en-el-nucleo.md). Los 23 `PeriodicWorker` que ya existen se migran después, con la épica KAN-398. Precisa, sin cambiarlas, la [0060](0060-dos-versiones-conviven.md) (§8) y la [0066](0066-lo-que-no-se-sabe-si-salio.md) (su punto 8), y precisa la regla de [concurrencia](../rules/concurrencia.md) sobre los trabajos de fondo.
+**Estado:** aceptada el 2026-12-07. Es la decisión 310 de la [hoja de ruta de formularios](../plans/2026-10-12-formularios-dinamicos-hoja-de-ruta.md), que tomó el usuario ese día, puesta en reglas. La programó la base de mensajería y trabajos programados (KAN-436 a KAN-439), con el código listo el 2026-12-07 ([abajo](#el-código-listo-de-la-base)), antes de la E18, que nace sobre ella y sobre la [0075](0075-archivos-en-el-nucleo.md). Los 23 `PeriodicWorker` los migró la épica KAN-398, con el código listo el 2026-12-08 ([abajo](#el-código-listo-de-la-migración-kan-398)). Precisa, sin cambiarlas, la [0060](0060-dos-versiones-conviven.md) (§8) y la [0066](0066-lo-que-no-se-sabe-si-salio.md) (su punto 8), y precisa la regla de [concurrencia](../rules/concurrencia.md) sobre los trabajos de fondo.
 
 ## Contexto
 
@@ -16,7 +16,7 @@
 - **Lo que dispara un hecho va en un mensaje de Wolverine.** Quien lo causa lo encola en su misma unidad de trabajo (§3), y un consumidor lo procesa con su política de reintentos (§4). Ejemplos: borrar los archivos liberados o bajar de Meta un archivo del chat.
 - **Lo que corre por reloj va en un trabajo recurrente de Hangfire.** Corre una sola vez entre las copias y nunca se superpone consigo mismo (§5). Ejemplos: la red de seguridad de los archivos (0075 §7) o, con KAN-398, los vencimientos y las limpiezas.
 - **No se cruzan.** Lo que sale de un hecho no se encola en Hangfire (`BackgroundJob.Enqueue`), y lo recurrente no se arma con mensajes agendados de Wolverine.
-- **No nace ningún `PeriodicWorker`.** Los 23 de hoy quedan en una lista cerrada hasta que KAN-398 los migre.
+- **No hay ningún `PeriodicWorker`.** KAN-398 migró los 23 y borró la clase; `BackgroundExecutionArchitectureTests` impide que vuelva.
 - **Lo que no cambia:**
   - el outbox de los mensajes a personas (correo y WhatsApp, `OutboxMessage`) y su estado `Uncertain` (0066): KAN-398 decide si se mudan y cuándo;
   - el SSE del Asistente.
@@ -170,7 +170,7 @@
 - `QueuedMessageShapeTests`: la forma del mensaje y que la identidad sea única.
 - `MessagingCodegenTests`: el código que genera Wolverine compila.
 - `BannedSymbols.txt`: lo prohibido de §3 y §5.
-- `PeriodicWorkerArchitectureTests`: la lista cerrada de 23.
+- `BackgroundExecutionArchitectureTests` (antes `PeriodicWorkerArchitectureTests`): ningún `BackgroundService` de negocio fuera de la lista.
 - Además, `ApplicationPackagesTests`, `TransactionBoundaryTests`, `MetricTagsTests`, `RuntimeRoleTests`, `SpaHostingTests` y `HealthCheckTests`.
 
 ## El código listo de la base
@@ -197,3 +197,29 @@
 - **E18:** los puertos de `Interfaces/Integrations/Messaging/`, `QueuedMessageDefinition` con `DoublingDelays` e `IScheduledJob` con `AddScheduledJob<T>()`, para `DeleteStoredFiles`, `DownloadChatMedia`, el reenvío de la 300 y `StoredFileSafetyNetJob`.
 - **KAN-398:** migrar los 23 `PeriodicWorker` y decidir el outbox de correo y WhatsApp y la entrada de WhatsApp (KAN-422).
 - **E10:** `codegen write` en el paso de imagen, el instalador de Hangfire y la migración de `messaging` en el de migraciones, y el número final de conexiones y de copias (B7).
+
+## El código listo de la migración (KAN-398)
+
+**Estado:** cerrado · se cerró el 2026-12-08 con el código listo; falta la verificación (el contrato, el E2E con WhatsApp falso, el correo en menos de 1 s, `/ops/hangfire` y las consultas en reposo). Su plan, [2026-12-07-migracion-trabajos-de-fondo](../plans/2026-12-07-migracion-trabajos-de-fondo.md), sigue en su lugar con la sección «Verificación de la etapa» hasta que pase al backlog; los commits llevan `Tarea: 2026-12-07-migracion-trabajos-de-fondo/<id>`.
+
+Los 23 `PeriodicWorker` pasaron a 22 recurrentes de Hangfire y a mensajes de Wolverine: el outbox se drena con una señal desde `UnitOfWork` (`OutboxDrain`, `DrainGate`), la entrada de WhatsApp con `DrainWhatsAppInbound`, el aviso de recuperación con `NotifyAccountRecovery`, y los turnos del Asistente y las publicaciones de Formularios en sus colas dedicadas `assistant` y `forms` (migración `20261208035600_DedicatedQueues`), cada uno con su rescate por minuto. Los trabajos por minuto de WhatsApp descubren antes las organizaciones con algo vencido (`20261208154012_WhatsAppDueOrganizationDiscovery`). `PeriodicWorker.cs` ya no existe, y `Database:Pools:Messaging` sube a 4 (21 conexiones con pool por copia).
+
+| Paso | Resultado |
+| --- | --- |
+| Back: `dotnet build` | 0 errores, 0 advertencias |
+| Back: `dotnet test` con Docker | 6125 de 6130: 5 de integración en rojo, que fueron a los arreglos; uno de WhatsApp que se pasó de tiempo pasó solo |
+| Front: build, lint, tests y `contracts:check` | en verde, sin commits de la etapa; 4947 tests (uno que se pasó de tiempo pasó solo) y 332 ejemplos del contrato |
+| Detectores | `realinear-docs` y `estado-docs` con lo de la etapa al día al cerrar; `conformidad` pedía nombrar las tablas de las colas dedicadas, que el plan ya nombra |
+| Revisión | 9 revisores y los tests enteros: 30 hallazgos (5 repetidos); en el back, 14 arreglados y 6 descartados de 29, y en el front, 1 arreglado; la última revisión dejó 2 en el backlog |
+
+**Cambios al contrato de la revisión** (sin rutas HTTP nuevas, `openapi.json` igual):
+- `QueuedMessageDefinition` suma `TimeSpan? ExecutionTimeout` y la constante `MaxExecutionTimeout` (1 día); el catálogo lo lleva a `HandlerChain.ExecutionTimeoutInSeconds`. Los turnos del Asistente declaran `TurnTimeout` + 2×`FinalizationTimeout`, y las publicaciones de Formularios, 30 min.
+- `IWhatsAppChannelReader` retira `ListOrganizationIdsWithNumbersAsync`, `ListOrganizationIdsWithDueWaitingNoticesAsync` y `HasDuePlatformWaitingNoticesAsync`; `FindDueWaitingNoticeTargetsAsync` (devuelve `WhatsAppDueWaitingNoticesRow` con `OrganizationIds` y `PlatformDue`), `ListOrganizationIdsWithDueBroadcastsAsync` y `ListOrganizationIdsWithDueFlowDeprecationsAsync` pasan a abstractos, sin cuerpo por defecto.
+- `QueueOptions` suma `CopySwitchHandBacks` (`Queues:CopySwitchHandBacks`, de 0 a 64, por defecto 8). Infrastructure suma `QueuedMessageCopySwitch(Type MessageType, bool ConsumesHere)` y `AddQueuedMessageCopySwitch<TMessage>(Func<IServiceProvider,bool>)`, que registran `DrainOutbox` (`Messaging:Outbox:DrainInBackground`) y `DrainWhatsAppInbound` (`WhatsApp:ProcessInboundInBackground`): una copia con el interruptor apagado devuelve la señal a la cola compartida, con la cabecera `mt-copy-hand-backs`.
+- `IAssistantTurnRepository` e `IFormPublicationRepository` retiran `ListReadyAsync`.
+- Application suma el helper interno `AssistantTurnAdmissionGuard`; `AssistantTurnPreparationBuilder` ya no expone `LockSubjectsAsync` ni `RevalidateHistoryAsync`.
+
+**Lo que deja:**
+- **E18:** ningún `PeriodicWorker`, el patrón de drenaje y las colas dedicadas.
+- **E10:** la B2 nace como mensaje con rescate, y en la B6 el lease de los workers ya no está.
+- **Backlog:** borrar `ExclusiveCycle` y la ranura de las plantillas en la primera etapa después del primer despliegue con esta; el canal de Plataforma en `SharedCache` (KAN-425, dos despliegues); los disparos agendados de KAN-440; el filtro de KAN-413 y de KAN-419; el vigía de la cola de muertos (KAN-428); el plazo de ejecución de las señales `messaging.drain-outbox` y `whatsapp.drain-inbound`, y el pool de la conexión de `QueuedMessageBacklog`.

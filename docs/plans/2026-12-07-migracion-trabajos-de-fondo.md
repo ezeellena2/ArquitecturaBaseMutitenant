@@ -1,11 +1,11 @@
 # Migración de los trabajos de fondo a Wolverine y Hangfire · plan ejecutable
 
-**Estado:** pendiente · Decisión: la 314 de la [hoja de ruta de formularios](2026-10-12-formularios-dinamicos-hoja-de-ruta.md): va antes de la [E18](2026-11-08-etapa-18-fotos-y-documentos.md), sobre la base de la [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md). En Jira, la épica es KAN-398, con KAN-399 a KAN-404 y sus subtareas KAN-405 a KAN-428 y KAN-440. Manda el código de hoy: donde un ticket dice otra cosa, lo explica «Qué se verificó al arrancar».
+**Estado:** en curso · código listo el 2026-12-08; falta la verificación. El cierre, con los tests enteros, la revisión y los cambios al contrato, está en la [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md#el-código-listo-de-la-migración-kan-398). Este plan se retira cuando su «Verificación de la etapa» pase al [backlog](../backlog.md). Decisión: la 314 de la [hoja de ruta de formularios](2026-10-12-formularios-dinamicos-hoja-de-ruta.md): va antes de la [E18](2026-11-08-etapa-18-fotos-y-documentos.md), sobre la base de la [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md). En Jira, la épica es KAN-398, con KAN-399 a KAN-404 y sus subtareas KAN-405 a KAN-428 y KAN-440. Manda el código de hoy: donde un ticket dice otra cosa, lo explica «Qué se verificó al arrancar».
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |
-| Contrato | K0, K1 | Pendiente |
-| Back | B1–B18 | Pendiente |
+| Contrato | K0, K1 | Hecha |
+| Back | B1–B18 | Hecha |
 | Front | — | Sin tareas |
 
 ## Forma de trabajo
