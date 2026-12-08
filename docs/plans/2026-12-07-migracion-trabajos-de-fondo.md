@@ -155,7 +155,7 @@ Cada trabajo nuevo hace lo mismo que el `RunIterationAsync` de su worker, con lo
      - `QueuedMessageContractTests`: una cola no declarada no arranca.
    - KAN-422.
 2. **B2 · Las tablas de `assistant` y `forms` (R: datos).**
-   - La migración `<fecha>_DedicatedQueues.cs` trae el DDL de `db-dump` para las dos colas, con los `GRANT` DML a `mt_app`. Solo agrega. El Down se niega si queda un sobre.
+   - La migración `<fecha>_DedicatedQueues.cs` trae el DDL de `db-dump` para las dos colas, con los `GRANT` DML a `mt_app`: `messaging.wolverine_queue_assistant`, `messaging.wolverine_queue_assistant_scheduled`, `messaging.wolverine_queue_forms` y `messaging.wolverine_queue_forms_scheduled`, con las columnas de las de `work` (`id`, `body`, `message_type`, `keep_until` y `timestamp`, y en las agendadas también `execution_time`). Solo agrega. El Down se niega si queda un sobre.
    - `quitar-asistente.md` y `quitar-formularios.md`: su migración de retiro borra también las tablas de su cola.
    - Copia: `20261207185900_MessagingSchema.cs`.
    - Tests: `MessagingSchemaDriftTests`, `BackgroundSchemaGrantsTests` y `MessagingSchemaMigrationTests` suman las dos colas.
@@ -244,7 +244,7 @@ Cada trabajo nuevo hace lo mismo que el `RunIterationAsync` de su worker, con lo
     - KAN-416 a KAN-418.
 14. **B14 · WhatsApp por minuto, sin entrar a cada organización (R: efectos: Meta; aislamiento).**
     - `WhatsAppWaitingNoticeJob`, `WhatsAppBroadcastJob` y `WhatsAppFlowDeprecationJob`, con sus servicios y sus reservas intactos: hoy ya corren en todas las copias.
-    - **Antes de entrar, una consulta para todas las organizaciones.** `IWhatsAppChannelReader` suma `ListOrganizationIdsWithDueWaitingNoticesAsync`, `ListOrganizationIdsWithDueBroadcastsAsync` y `ListOrganizationIdsWithDueFlowDeprecationsAsync`. Cada una devuelve solo las organizaciones con algo vencido a esa hora, con el mismo criterio que hoy usa la reserva de cada servicio (sin reservar nada). El trabajo entra con `TenantJobRunner` solo a esas. El aviso de espera de Plataforma (`NotifyPlatformAsync`) hace lo mismo con su propia consulta.
+    - **Antes de entrar, una consulta para todas las organizaciones.** `IWhatsAppChannelReader` suma `FindDueWaitingNoticeTargetsAsync`, `ListOrganizationIdsWithDueBroadcastsAsync` y `ListOrganizationIdsWithDueFlowDeprecationsAsync`. Cada una devuelve solo las organizaciones con algo vencido a esa hora, con el mismo criterio que hoy usa la reserva de cada servicio (sin reservar nada). El trabajo entra con `TenantJobRunner` solo a esas. El aviso de espera de Plataforma (`NotifyPlatformAsync`) sale de la misma consulta: `FindDueWaitingNoticeTargetsAsync` dice también si Plataforma tiene alguno vencido.
     - Si el plan de la consulta lo pide, la migración suma un índice parcial sobre la columna de vencimiento. Solo agrega, así que convive con la versión vieja.
     - Copia: `IWhatsAppChannelReader.ListOrganizationIdsAsync` y su lector, que ya leen entre organizaciones.
     - Tests:
