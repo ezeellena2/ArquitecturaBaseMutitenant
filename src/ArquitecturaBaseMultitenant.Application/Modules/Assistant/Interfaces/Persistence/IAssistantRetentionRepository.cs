@@ -5,6 +5,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.P
 public interface IAssistantRetentionRepository
 {
     Task<IReadOnlyList<Guid>> ListTenantIdsAsync(CancellationToken ct);
+    Task<IReadOnlyList<Guid>> ListDueTenantIdsAsync(DateTime cutoffUtc, DateTime unboundBeforeUtc, CancellationToken ct);
     Task<int> RetentionDaysAsync(CancellationToken ct);
     Task<IReadOnlyList<AssistantConversationRetentionRow>> ListExpiredAsync(DateTime cutoffUtc, Guid? after, CancellationToken ct);
     Task<IReadOnlyList<AssistantFileCleanupRow>> ListCleanupAsync(CancellationToken ct);

@@ -166,6 +166,14 @@ internal sealed partial class WhatsAppFlowReplyService(
             return result;
         });
 
+    public Task<Result<IReadOnlyList<Guid>>> ListOrganizationsWithExpiredOffersAsync(CancellationToken ct) =>
+        OperationLog.RunQuietAsync<IReadOnlyList<Guid>>(logger, clock, "DiscoverExpiredWhatsAppFlowOffers", async () =>
+        {
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            var abandonedBeforeUtc = nowUtc - WhatsAppFlowReplySchedule.UnknownProfileWindow;
+            return Result.Success(await sessions.ListOrganizationIdsWithExpiredOffersAsync(nowUtc, abandonedBeforeUtc, ct));
+        });
+
     public Task<Result<int>> ClearExpiredOffersAsync(CancellationToken ct) =>
         OperationLog.RunAsync<int>(logger, clock, "ClearExpiredWhatsAppFlowOffers", () =>
             unitOfWork.ExecuteInTransactionAsync<Result<int>>(async c =>

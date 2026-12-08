@@ -84,6 +84,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TenantId", "Id");
 
+                    b.HasIndex("CreatedAtUtc", "TenantId", "Id")
+                        .HasDatabaseName("IX_AssistantAttachments_UnboundDiscovery")
+                        .HasFilter("\"MessageId\" IS NULL");
+
                     b.HasIndex("TenantId", "ConversationId", "MessageId");
 
                     b.HasIndex("TenantId", "CreatedAtUtc", "Id")
@@ -257,6 +261,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("LastActivityAtUtc", "TenantId", "Id")
+                        .HasDatabaseName("IX_AssistantConversationActivities_RetentionDiscovery");
 
                     b.HasIndex("TenantId", "LastActivityAtUtc", "Id");
 
@@ -3271,9 +3278,20 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "TokenHash")
                         .IsUnique();
 
+                    b.HasIndex("ExpiresAtUtc", "TenantId", "Id")
+                        .HasDatabaseName("IX_Invitations_UnrecordedExpiry")
+                        .HasFilter("\"ExpiryRecordedAtUtc\" IS NULL AND \"Status\" IN ('Pending', 'Revoked')");
+
+                    b.HasIndex("IssuedAtUtc", "TenantId", "Id")
+                        .HasDatabaseName("IX_Invitations_ClosedDiscovery")
+                        .HasFilter("\"Status\" <> 'Pending'");
+
                     b.HasIndex("TenantId", "IssuedAtUtc", "Id")
                         .HasDatabaseName("IX_Invitations_Closed")
                         .HasFilter("\"Status\" <> 'Pending'");
+
+                    b.HasIndex("TenantId", "MemberId", "Destination", "IssuedAtUtc", "Id")
+                        .HasDatabaseName("IX_Invitations_MemberDestinationHistory");
 
                     b.ToTable("Invitations", "tenant");
                 });
@@ -5315,6 +5333,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CustomerId");
 
+                    b.HasIndex("TenantId", "LastMessageAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppChats_RetainedPreview")
+                        .HasFilter("\"LastMessagePreview\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "ChannelId", "WaId", "Inbox")
                         .IsUnique();
 
@@ -5410,6 +5432,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Wamid")
                         .IsUnique()
                         .HasFilter("\"Wamid\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppChatMessages_RetainedContent")
+                        .HasFilter("\"Text\" IS NOT NULL OR \"AuthorName\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "ChatId", "CreatedAtUtc", "Id");
 
@@ -5575,6 +5601,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BusinessTenantId", "ChatId")
                         .IsUnique();
+
+                    b.HasIndex("BusinessTenantId", "LastMessageAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppConversationLinks_RetainedPreview")
+                        .HasFilter("\"LastMessagePreview\" IS NOT NULL OR \"LastFormName\" IS NOT NULL");
 
                     b.HasIndex("ConsumerTenantId", "LastMessageAtUtc", "Id");
 
@@ -5864,6 +5894,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_WhatsAppFlowSessions_TenantId_ResponseMessageId")
                         .HasFilter("\"ResponseMessageId\" IS NOT NULL");
 
+                    b.HasIndex("TenantId", "ExpiresAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppFlowSessions_ActiveOffer")
+                        .HasFilter("\"ProtectedOffer\" IS NOT NULL");
+
                     b.ToTable("WhatsAppFlowSessions", "tenant", t =>
                         {
                             t.HasCheckConstraint("CK_WhatsAppFlowSessions_Recipient", "(\"Inbox\" = 'Internal' AND \"RecipientContactId\" IS NULL) OR (\"Inbox\" = 'Customers' AND \"RecipientUserId\" IS NULL AND \"RecipientContactId\" IS NOT NULL)");
@@ -5908,6 +5942,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("BusinessTenantId");
 
                     b.HasIndex("ConsumerTenantId");
+
+                    b.HasIndex("BusinessTenantId", "CreatedAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppLinkedMessages_RetainedContent")
+                        .HasFilter("\"Text\" IS NOT NULL OR \"FormCard\" IS NOT NULL");
 
                     b.HasIndex("LinkId", "CreatedAtUtc", "Id");
 

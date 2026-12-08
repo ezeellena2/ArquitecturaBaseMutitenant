@@ -16,6 +16,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 /// </summary>
 internal sealed class WhatsAppChatRetentionRepository(ApplicationDbContext context, ITenantContext tenant) : IWhatsAppChatRetentionRepository
 {
+    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredChatsAsync(DateTime nowUtc, CancellationToken ct) =>
+        await context.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_chats({nowUtc}) AS id""")
+            .ToArrayAsync(ct);
     public async Task<IReadOnlyList<WhatsAppChatMessage>> ListExpiredMessagesAsync(DateTime beforeUtc, int limit, CancellationToken ct)
     {
         context.RequireTransaction();

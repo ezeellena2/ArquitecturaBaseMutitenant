@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -44,8 +45,17 @@ internal sealed partial class WhatsAppMessageRetentionJob(
             total += cleared;
         }
 
+        IReadOnlyList<Guid> dueOrganizations;
+        await using (var discovery = scopes.CreateAsyncScope())
+        {
+            var nowUtc = discovery.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            dueOrganizations = await discovery.ServiceProvider
+                .GetRequiredService<IWhatsAppChatRetentionRepository>()
+                .ListOrganizationIdsWithExpiredChatsAsync(nowUtc, ct);
+        }
+
         var organizations = 0;
-        await runner.RunBusinessesAsync(async (services, token) => organizations += await PurgeOrganizationAsync(services, token), ct);
+        await runner.RunAsync(dueOrganizations, async (services, token) => organizations += await PurgeOrganizationAsync(services, token), ct);
         total += organizations;
         if (total != 0) LogCleared(logger, total);
         return total;

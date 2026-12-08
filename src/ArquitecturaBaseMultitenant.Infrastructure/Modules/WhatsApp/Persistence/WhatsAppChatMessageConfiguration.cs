@@ -19,5 +19,9 @@ internal sealed class WhatsAppChatMessageConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(value => new { value.TenantId, value.ChatId, value.CreatedAtUtc, value.Id });
         builder.HasIndex(value => new { value.TenantId, value.Wamid }).IsUnique().HasFilter("\"Wamid\" IS NOT NULL");
         builder.HasIndex(value => new { value.TenantId, value.OutboxMessageId });
+        // KAN-456: descubrimiento y purga de mensajes con contenido retenido; CONCURRENTLY en migración.
+        builder.HasIndex(value => new { value.TenantId, value.CreatedAtUtc, value.Id })
+            .HasDatabaseName("IX_WhatsAppChatMessages_RetainedContent")
+            .HasFilter("\"Text\" IS NOT NULL OR \"AuthorName\" IS NOT NULL");
     }
 }

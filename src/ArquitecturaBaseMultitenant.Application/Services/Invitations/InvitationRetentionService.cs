@@ -21,6 +21,14 @@ internal sealed class InvitationRetentionService(
     TimeProvider timeProvider,
     ILogger<InvitationRetentionService> logger) : IInvitationRetentionService
 {
+    public Task<Result<IReadOnlyList<Guid>>> ListOrganizationsWithExpiredClosedAsync(CancellationToken cancellationToken) =>
+        OperationLog.RunQuietAsync<IReadOnlyList<Guid>>(logger, timeProvider, "DiscoverExpiredClosedInvitations", async () =>
+        {
+            var periods = await settings.FindRetentionPeriodsAsync(cancellationToken);
+            var closedBeforeUtc = IdentityRetentionPolicy.InvitationsClosedBeforeUtc(timeProvider.GetUtcNow().UtcDateTime, periods);
+            return Result.Success(await retention.ListOrganizationIdsWithExpiredClosedAsync(closedBeforeUtc, cancellationToken));
+        });
+
     public Task<Result<RetentionBatch>> PurgeClosedAsync(RetentionCursor? after, CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, timeProvider, "PurgeClosedInvitations", async () =>
         {

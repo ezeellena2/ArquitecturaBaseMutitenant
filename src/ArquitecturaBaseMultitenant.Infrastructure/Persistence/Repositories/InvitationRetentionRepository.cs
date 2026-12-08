@@ -15,6 +15,17 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 internal sealed class InvitationRetentionRepository(ApplicationDbContext context, ITenantContext tenantContext)
     : IInvitationRetentionRepository
 {
+    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithUnrecordedExpiriesAsync(
+        DateTime nowUtc, CancellationToken cancellationToken) =>
+        await context.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_organizations_with_unrecorded_invitation_expiries({nowUtc}) AS id""")
+            .ToArrayAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredClosedAsync(
+        DateTime closedBeforeUtc, CancellationToken cancellationToken) =>
+        await context.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_organizations_with_expired_closed_invitations({closedBeforeUtc}) AS id""")
+            .ToArrayAsync(cancellationToken);
     /// <summary>
     /// Recorre las cerradas por la fecha en que se mandaron, que nunca es posterior a la de cierre, con el índice parcial
     /// sobre las cerradas, y toma la página con <c>FOR UPDATE SKIP LOCKED</c>: dos copias se la reparten. Borra la que se

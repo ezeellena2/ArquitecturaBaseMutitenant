@@ -463,6 +463,7 @@ public sealed class WhatsAppFlowSessionRetentionTests(ApiFactory factory)
 
     private static WhatsAppFlowSessionCleanupJob CreateCleanupJob(IServiceProvider services) =>
         new(
+            services.GetRequiredService<IServiceScopeFactory>(),
             services.GetRequiredService<TenantJobRunner>(),
             NullLogger<WhatsAppFlowSessionCleanupJob>.Instance);
 

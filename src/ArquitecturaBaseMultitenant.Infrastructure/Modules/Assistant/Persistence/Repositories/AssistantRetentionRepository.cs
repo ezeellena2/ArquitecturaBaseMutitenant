@@ -12,6 +12,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 internal sealed class AssistantRetentionRepository(ApplicationDbContext db, ITenantContext tenant) : IAssistantRetentionRepository
 {
     public async Task<IReadOnlyList<Guid>> ListTenantIdsAsync(CancellationToken ct) => await db.Tenants.AsNoTracking().OrderBy(row => row.Id).Select(row => row.Id).ToArrayAsync(ct);
+
+    public async Task<IReadOnlyList<Guid>> ListDueTenantIdsAsync(DateTime cutoffUtc, DateTime unboundBeforeUtc, CancellationToken ct) =>
+        await db.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_assistant_tenants_with_due_retention({cutoffUtc}, {unboundBeforeUtc}) AS id""")
+            .ToArrayAsync(ct);
     public async Task<int> RetentionDaysAsync(CancellationToken ct) =>
         await db.Set<AssistantPlatformSettings>().AsNoTracking().Select(row => (int?)row.RetentionDays).SingleOrDefaultAsync(ct) ?? AssistantFeature.DefaultRetentionDays;
 

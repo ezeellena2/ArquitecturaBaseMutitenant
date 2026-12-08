@@ -56,6 +56,14 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
         return await ReloadSingleAsync(rows, ct);
     }
 
+    public async Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(
+        DateTime nowUtc,
+        DateTime abandonedBeforeUtc,
+        CancellationToken ct) =>
+        await context.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM tenant.list_whatsapp_organizations_with_expired_flow_offers({nowUtc}, {abandonedBeforeUtc}) AS id""")
+            .ToArrayAsync(ct);
+
     public async Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(
         DateTime nowUtc,
         DateTime abandonedBeforeUtc,

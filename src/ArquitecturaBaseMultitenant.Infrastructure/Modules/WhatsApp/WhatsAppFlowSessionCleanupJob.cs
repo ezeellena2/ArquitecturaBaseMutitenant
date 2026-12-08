@@ -8,10 +8,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
 /// Limpia <c>ProtectedOffer</c> de las sesiones de formularios procesadas o vencidas en cada organización (E14, §6.9 y B11),
-/// también en las suspendidas o cerradas, con <see cref="TenantJobRunner"/>, drenando por lotes cortos con
-/// <c>FOR UPDATE SKIP LOCKED</c> (KAN-417, ADR 0076 §5).
+/// también en las suspendidas o cerradas, descubriendo primero cuáles tienen ofertas para limpiar (KAN-456) y entrando con
+/// <see cref="TenantJobRunner"/> solo a esas, drenando por lotes cortos con <c>FOR UPDATE SKIP LOCKED</c> (KAN-417, ADR 0076 §5).
 /// </summary>
 internal sealed partial class WhatsAppFlowSessionCleanupJob(
+    IServiceScopeFactory scopes,
     TenantJobRunner tenants,
     ILogger<WhatsAppFlowSessionCleanupJob> logger) : IScheduledJob
 {
@@ -23,8 +24,23 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
 
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
+        IReadOnlyList<Guid> tenantIds;
+        await using (var discovery = scopes.CreateAsyncScope())
+        {
+            var discovered = await discovery.ServiceProvider
+                .GetRequiredService<IWhatsAppFlowReplyService>()
+                .ListOrganizationsWithExpiredOffersAsync(ct);
+            if (discovered.IsFailure)
+            {
+                LogFailed(logger, discovered.Error.Code);
+                return 0;
+            }
+
+            tenantIds = discovered.Value;
+        }
+
         var cleared = 0;
-        await tenants.RunBusinessesAsync(async (provider, token) =>
+        await tenants.RunAsync(tenantIds, async (provider, token) =>
         {
             var service = provider.GetRequiredService<IWhatsAppFlowReplyService>();
             while (!token.IsCancellationRequested)

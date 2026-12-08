@@ -9,6 +9,9 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 /// </summary>
 public interface IInvitationRetentionService
 {
+    /// <summary>Descubre las organizaciones que tienen invitaciones cerradas elegibles para borrarse (KAN-456).</summary>
+    Task<Result<IReadOnlyList<Guid>>> ListOrganizationsWithExpiredClosedAsync(CancellationToken cancellationToken);
+
     /// <summary>Borra un lote de invitaciones cerradas vencidas de plazo, salvo la última, desde <paramref name="after"/>.</summary>
     Task<Result<RetentionBatch>> PurgeClosedAsync(RetentionCursor? after, CancellationToken cancellationToken);
 }

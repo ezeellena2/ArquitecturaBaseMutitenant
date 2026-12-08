@@ -25,6 +25,22 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
         // ADR 0062: la retención recorre las cerradas de cada organización por la fecha en que se mandaron.
         builder.HasIndex(invitation => new { invitation.TenantId, invitation.IssuedAtUtc, invitation.Id })
             .HasDatabaseName("IX_Invitations_Closed").HasFilter("\"Status\" <> 'Pending'");
+        // KAN-456: descubrimiento global de vencimientos sin registrar y de cerradas elegibles para retención; CONCURRENTLY en migración.
+        builder.HasIndex(invitation => new { invitation.ExpiresAtUtc, invitation.TenantId, invitation.Id })
+            .HasDatabaseName("IX_Invitations_UnrecordedExpiry")
+            .HasFilter("\"ExpiryRecordedAtUtc\" IS NULL AND \"Status\" IN ('Pending', 'Revoked')");
+        builder.HasIndex(invitation => new { invitation.IssuedAtUtc, invitation.TenantId, invitation.Id })
+            .HasDatabaseName("IX_Invitations_ClosedDiscovery").HasFilter("\"Status\" <> 'Pending'");
+        builder.HasIndex(invitation => new { invitation.TenantId, invitation.MemberId });
+        builder.HasIndex(invitation => new
+            {
+                invitation.TenantId,
+                invitation.MemberId,
+                invitation.Destination,
+                invitation.IssuedAtUtc,
+                invitation.Id,
+            })
+            .HasDatabaseName("IX_Invitations_MemberDestinationHistory");
         builder.HasOne<Member>().WithMany()
             .HasForeignKey(invitation => new { invitation.TenantId, invitation.MemberId }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<TenantEntity>().WithMany()

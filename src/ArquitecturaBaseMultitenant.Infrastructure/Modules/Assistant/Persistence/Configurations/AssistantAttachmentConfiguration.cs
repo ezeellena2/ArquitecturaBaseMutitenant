@@ -22,6 +22,9 @@ internal sealed class AssistantAttachmentConfiguration : IEntityTypeConfiguratio
         // 0064 §5: los adjuntos sin confirmar (sin mensaje) se buscan por su fecha, sin recorrer los confirmados.
         builder.HasIndex(value => new { value.TenantId, value.CreatedAtUtc, value.Id }).HasDatabaseName("IX_AssistantAttachments_Unconfirmed")
             .HasFilter("\"MessageId\" IS NULL");
+        // KAN-456: descubrimiento global de alcances con adjuntos sin mensaje vencidos; CONCURRENTLY en migración.
+        builder.HasIndex(value => new { value.CreatedAtUtc, value.TenantId, value.Id }).HasDatabaseName("IX_AssistantAttachments_UnboundDiscovery")
+            .HasFilter("\"MessageId\" IS NULL");
         builder.HasOne<AssistantMessage>().WithMany().HasForeignKey(value => new { value.TenantId, value.ConversationId, value.MessageId })
             .HasPrincipalKey(value => new { value.TenantId, value.ConversationId, value.Id }).OnDelete(DeleteBehavior.Restrict);
     }

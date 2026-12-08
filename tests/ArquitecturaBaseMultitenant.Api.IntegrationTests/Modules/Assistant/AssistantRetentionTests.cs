@@ -532,6 +532,9 @@ public sealed class AssistantRetentionTests(ManualJobsFixture fixture)
     {
         public Task<IReadOnlyList<Guid>> ListTenantIdsAsync(CancellationToken ct) => inner.ListTenantIdsAsync(ct);
 
+        public Task<IReadOnlyList<Guid>> ListDueTenantIdsAsync(DateTime cutoffUtc, DateTime unboundBeforeUtc, CancellationToken ct) =>
+            inner.ListDueTenantIdsAsync(cutoffUtc, unboundBeforeUtc, ct);
+
         public Task<int> RetentionDaysAsync(CancellationToken ct) => inner.RetentionDaysAsync(ct);
 
         public Task<IReadOnlyList<AssistantConversationRetentionRow>> ListExpiredAsync(

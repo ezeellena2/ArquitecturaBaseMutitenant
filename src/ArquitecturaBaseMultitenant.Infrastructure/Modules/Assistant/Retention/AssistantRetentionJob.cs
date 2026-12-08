@@ -31,16 +31,17 @@ internal sealed class AssistantRetentionJob(
     internal async Task<int> RunOnceAsync(CancellationToken ct)
     {
         IReadOnlyList<Guid> tenantIds;
-        int retentionDays;
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        DateTime cutoffUtc;
+        var unboundBeforeUtc = nowUtc - AssistantTechnicalLimits.UnboundAttachmentLifetime;
         await using (var scope = scopes.CreateAsyncScope())
         {
             var repository = scope.ServiceProvider.GetRequiredService<IAssistantRetentionRepository>();
-            tenantIds = await repository.ListTenantIdsAsync(ct);
-            retentionDays = await repository.RetentionDaysAsync(ct);
+            var retentionDays = await repository.RetentionDaysAsync(ct);
+            cutoffUtc = nowUtc.AddDays(-retentionDays);
+            tenantIds = await repository.ListDueTenantIdsAsync(cutoffUtc, unboundBeforeUtc, ct);
         }
 
-        var cutoffUtc = clock.GetUtcNow().UtcDateTime.AddDays(-retentionDays);
-        var unboundBeforeUtc = clock.GetUtcNow().UtcDateTime - AssistantTechnicalLimits.UnboundAttachmentLifetime;
         var total = 0;
         await using (var global = scopes.CreateAsyncScope()) await PurgeScopeAsync(global.ServiceProvider, ct);
         await jobs.RunAsync(tenantIds, PurgeScopeAsync, ct);

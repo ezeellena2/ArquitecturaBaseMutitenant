@@ -25,5 +25,8 @@ internal sealed class AssistantConversationActivityConfiguration : IEntityTypeCo
         builder.Property(value => value.Access).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Throw);
         builder.HasIndex(value => new { value.TenantId, value.OwnerUserId, value.Access, value.LastActivityAtUtc, value.Id });
         builder.HasIndex(value => new { value.TenantId, value.LastActivityAtUtc, value.Id });
+        // KAN-456: descubrimiento global de alcances con conversaciones vencidas sin recorrer conversaciones recientes; CONCURRENTLY en migración.
+        builder.HasIndex(value => new { value.LastActivityAtUtc, value.TenantId, value.Id })
+            .HasDatabaseName("IX_AssistantConversationActivities_RetentionDiscovery");
     }
 }

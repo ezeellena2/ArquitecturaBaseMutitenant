@@ -346,6 +346,17 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
             case ("tenant.WhatsAppBroadcasts", "whatsapp_broadcast_discovery"):
             case ("tenant.WhatsAppBroadcastRecipients", "whatsapp_broadcast_discovery"):
             case ("tenant.WhatsAppFlowBindings", "whatsapp_flow_deprecation_discovery"):
+            case ("tenant.AssistantConversations", "assistant_retention_discovery"):
+            case ("tenant.AssistantConversationActivities", "assistant_retention_discovery"):
+            case ("tenant.AssistantAttachments", "assistant_retention_discovery"):
+            case ("tenant.AssistantFileCleanups", "assistant_retention_discovery"):
+            case ("tenant.Invitations", "invitation_discovery"):
+            case ("tenant.WhatsAppFlowSessions", "whatsapp_flow_session_cleanup_discovery"):
+            case ("tenant.WhatsAppOrganizationSettings", "whatsapp_chat_retention_discovery"):
+            case ("tenant.WhatsAppChatMessages", "whatsapp_chat_retention_discovery"):
+            case ("tenant.WhatsAppChats", "whatsapp_chat_retention_discovery"):
+            case ("engagement.WhatsAppConversationLinks", "whatsapp_chat_retention_discovery"):
+            case ("engagement.WhatsAppLinkedMessages", "whatsapp_chat_retention_discovery"):
                 // Solo mt_owner a través de funciones SECURITY DEFINER de conteo o descubrimiento de vencimientos; nunca mt_app ni public.
                 Assert.Equal("PERMISSIVE", policy.Permissive);
                 Assert.Equal("SELECT", policy.Command);

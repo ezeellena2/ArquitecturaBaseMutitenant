@@ -60,5 +60,10 @@ internal sealed class WhatsAppFlowSessionConfiguration : IEntityTypeConfiguratio
             .HasDatabaseName(WhatsAppUniqueKeys.FlowSessionResponseMessage);
 
         builder.HasIndex(row => new { row.TenantId, row.ConversationId });
+
+        // KAN-456: sesiones con oferta cifrada pendiente de limpiar por vencimiento o cierre; CONCURRENTLY en migración.
+        builder.HasIndex(row => new { row.TenantId, row.ExpiresAtUtc, row.Id })
+            .HasDatabaseName("IX_WhatsAppFlowSessions_ActiveOffer")
+            .HasFilter("\"ProtectedOffer\" IS NOT NULL");
     }
 }

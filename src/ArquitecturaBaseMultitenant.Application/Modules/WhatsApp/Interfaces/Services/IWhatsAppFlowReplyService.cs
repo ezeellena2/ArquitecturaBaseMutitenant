@@ -44,5 +44,7 @@ public interface IWhatsAppFlowReplyService
 
     Task<Result> FailAsync(WhatsAppInboundClaim claim, CancellationToken ct);
 
+    Task<Result<IReadOnlyList<Guid>>> ListOrganizationsWithExpiredOffersAsync(CancellationToken ct);
+
     Task<Result<int>> ClearExpiredOffersAsync(CancellationToken ct);
 }

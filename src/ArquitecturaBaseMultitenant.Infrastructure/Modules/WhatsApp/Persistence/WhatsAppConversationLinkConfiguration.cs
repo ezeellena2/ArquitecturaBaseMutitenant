@@ -22,6 +22,10 @@ internal sealed class WhatsAppConversationLinkConfiguration : IEntityTypeConfigu
         builder.Property(value => value.LastFormName).HasMaxLength(WhatsAppFlowLimits.ScreenTitle);
         builder.HasIndex(value => new { value.BusinessTenantId, value.ChatId }).IsUnique();
         builder.HasIndex(value => new { value.ConsumerTenantId, value.LastMessageAtUtc, value.Id });
+        // KAN-456: descubrimiento y purga de vistas previas vinculadas retenidas; CONCURRENTLY en migración.
+        builder.HasIndex(value => new { value.BusinessTenantId, value.LastMessageAtUtc, value.Id })
+            .HasDatabaseName("IX_WhatsAppConversationLinks_RetainedPreview")
+            .HasFilter("\"LastMessagePreview\" IS NOT NULL OR \"LastFormName\" IS NOT NULL");
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.ConsumerTenantId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant>().WithMany().HasForeignKey(value => value.BusinessTenantId)

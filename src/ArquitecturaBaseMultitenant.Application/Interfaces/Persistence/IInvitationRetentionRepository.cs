@@ -8,6 +8,12 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 /// </summary>
 public interface IInvitationRetentionRepository
 {
+    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithUnrecordedExpiriesAsync(
+        DateTime nowUtc, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredClosedAsync(
+        DateTime closedBeforeUtc, CancellationToken cancellationToken);
+
     /// <summary>
     /// Mira hasta <paramref name="limit"/> invitaciones cerradas que se mandaron antes de <paramref name="closedBeforeUtc"/>,
     /// después de <paramref name="after"/> en el orden en que se mandaron, y borra las que se cerraron antes de esa fecha

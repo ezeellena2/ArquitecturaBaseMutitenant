@@ -30,6 +30,10 @@ internal sealed class WhatsAppChatConfiguration : IEntityTypeConfiguration<Whats
             "IX_WhatsAppChats_Assignee");
         builder.HasIndex(value => new { value.TenantId, value.Inbox, value.TeamId, value.WaitingSinceUtc });
         builder.HasIndex(value => new { value.TenantId, value.CustomerId });
+        // KAN-456: descubrimiento y purga de vistas previas retenidas; CONCURRENTLY en migración.
+        builder.HasIndex(value => new { value.TenantId, value.LastMessageAtUtc, value.Id })
+            .HasDatabaseName("IX_WhatsAppChats_RetainedPreview")
+            .HasFilter("\"LastMessagePreview\" IS NOT NULL");
         builder.HasOne<WhatsAppCustomer>().WithMany().HasForeignKey(value => new { value.TenantId, value.CustomerId }).OnDelete(DeleteBehavior.Cascade);
     }
 }
