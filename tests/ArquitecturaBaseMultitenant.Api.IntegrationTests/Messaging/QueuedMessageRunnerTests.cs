@@ -98,20 +98,51 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
-        // Desde la organización A, con su alcance abierto, un mensaje para B no sale: la cola no es una forma de entrar a otra.
+        // Desde la organización A, un mensaje para B o para Plataforma (null) se rechaza tanto inmediato como con espera.
         await using (var scope = host.Services.CreateAsyncScope())
         {
             using var entered = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantA);
             await Assert.ThrowsAsync<InvalidOperationException>(() => SendInTransactionAsync(
                 scope.ServiceProvider, new RlsProbeMessage(tenantB, Guid.NewGuid())));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SendDelayedInTransactionAsync(
+                scope.ServiceProvider, new RlsProbeMessage(tenantB, Guid.NewGuid()), TimeSpan.FromMinutes(5)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SendInTransactionAsync(
+                scope.ServiceProvider, new RlsProbeMessage(null, Guid.NewGuid())));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SendInTransactionAsync(
+                scope.ServiceProvider, new SystemRoutedProbeMessage(tenantB, Guid.NewGuid())));
         }
 
-        // Desde Plataforma, sin ITenantScope.Enter (y sin su SecurityEvent), tampoco.
+        // Sin ITenantScope.Enter, un mensaje común con organización también se rechaza.
         await using (var scope = host.Services.CreateAsyncScope())
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => SendInTransactionAsync(
                 scope.ServiceProvider, new RlsProbeMessage(tenantB, Guid.NewGuid())));
         }
+
+        // Un operador de Plataforma sin ITenantScope.Enter (y sin su SecurityEvent) tampoco puede usar AllowsSystemRouting.
+        await using (var operatorHost = CreateRunnerHost(state, simulatedAccess: ArquitecturaBaseMultitenant.Domain.Users.Access.Platform))
+        await using (var scope = operatorHost.Services.CreateAsyncScope())
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SendInTransactionAsync(
+                scope.ServiceProvider, new SystemRoutedProbeMessage(tenantB, Guid.NewGuid())));
+        }
+
+        // Una ingesta de sistema sin usuario ni alcance activo (p. ej. webhook firmado multi-organización) sí puede encolar
+        // una definición que declaró AllowsSystemRouting, y el ejecutor corre el consumidor aislado en esa organización.
+        var widgetB = await InsertWidgetAsync(tenantB, "widget-routed");
+        var routedProbeId = Guid.NewGuid();
+        var routedWaiter = state.WaitRlsAsync(routedProbeId);
+        await using (var webhookScope = host.Services.CreateAsyncScope())
+        {
+            await SendDelayedInTransactionAsync(
+                webhookScope.ServiceProvider,
+                new SystemRoutedProbeMessage(tenantB, routedProbeId),
+                TimeSpan.FromMilliseconds(100));
+        }
+
+        var routedObservation = await routedWaiter.WaitAsync(WaitDeadline, Ct);
+        Assert.Equal(tenantB, routedObservation.BoundTenantId);
+        Assert.Equal([widgetB], routedObservation.VisibleWidgetIds);
     }
 
     [Fact]
@@ -180,6 +211,8 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
             unknownRetrySeconds: 1,
             unknownMaxAgeSeconds: 2);
 
+        // Simula un mensaje nuevo encolado con 2 horas de espera (SentAt quedó 2 horas atrás al vencer ScheduleDelay):
+        // la copia vieja no debe matarlo en el primer contacto, sino iniciar la ventana de convivencia desde el primer aviso.
         var envelope = new Envelope
         {
             Id = Guid.NewGuid(),
@@ -187,7 +220,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
             Data = Encoding.UTF8.GetBytes("{}"),
             ContentType = "application/json",
             Destination = new Uri($"postgresql://{QueuesRegistration.WorkQueueName}/"),
-            SentAt = host.Services.GetRequiredService<TimeProvider>().GetUtcNow(),
+            SentAt = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().AddHours(-2),
         };
 
         await using (var connection = new NpgsqlConnection(factory.RuntimeConnectionString))
@@ -220,7 +253,8 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         int scheduledPollSeconds = 1,
         int keyRingRetrySeconds = 30,
         int unknownRetrySeconds = 300,
-        int unknownMaxAgeSeconds = 3600) =>
+        int unknownMaxAgeSeconds = 3600,
+        ArquitecturaBaseMultitenant.Domain.Users.Access? simulatedAccess = null) =>
         factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Queues:FallbackPollSeconds", fallbackPollSeconds.ToString(CultureInfo.InvariantCulture));
@@ -233,10 +267,16 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
                 services.AddSingleton(state);
                 services.AddSingleton<IQueuedMessageContributor, RunnerProbeContributor>();
                 services.AddScoped<IQueuedMessageConsumer<RlsProbeMessage>, RlsProbeConsumer>();
+                services.AddScoped<IQueuedMessageConsumer<SystemRoutedProbeMessage>, SystemRoutedProbeConsumer>();
                 services.AddScoped<IQueuedMessageConsumer<KeyRingProbeMessage>, KeyRingProbeConsumer>();
                 services.AddScoped<IQueuedMessageConsumer<BusinessFailureProbeMessage>, BusinessFailureProbeConsumer>();
                 services.AddScoped<IQueuedMessageConsumer<ThrowingProbeMessage>, ThrowingProbeConsumer>();
                 services.AddScoped<ScopeIdentityMarker>();
+                if (simulatedAccess is { } access)
+                {
+                    services.AddScoped<ICurrentUser>(_ => new FixedAccessCurrentUser(access));
+                }
+
                 if (extraKeyRing is not null)
                 {
                     services.AddSingleton<IKeyRingReadiness>(extraKeyRing);
@@ -264,6 +304,21 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         var result = await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             await queue.SendAsync(message, ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    private static async Task SendDelayedInTransactionAsync<TMessage>(IServiceProvider scoped, TMessage message, TimeSpan delay)
+        where TMessage : class, IQueuedMessage
+    {
+        var unitOfWork = scoped.GetRequiredService<IUnitOfWork>();
+        var queue = scoped.GetRequiredService<IMessageQueue>();
+
+        var result = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await queue.SendAsync(message, delay, ct);
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
 
@@ -327,6 +382,8 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
 
     public sealed record RlsProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
 
+    public sealed record SystemRoutedProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
+
     public sealed record KeyRingProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
 
     public sealed record BusinessFailureProbeMessage(Guid? TenantId, Guid ProbeId) : IQueuedMessage;
@@ -336,6 +393,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
     public sealed class RunnerProbeContributor : IQueuedMessageContributor
     {
         public const string RlsIdentity = "probe.rls-scope";
+        public const string SystemRoutedIdentity = "probe.system-routed";
         public const string KeyRingIdentity = "probe.keyring-defer";
         public const string BusinessFailureIdentity = "probe.business-failure";
         public const string ThrowingIdentity = "probe.throwing-giveup";
@@ -345,6 +403,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
             get
             {
                 yield return QueuedMessageDefinition.For<RlsProbeMessage>(RlsIdentity, []);
+                yield return QueuedMessageDefinition.For<SystemRoutedProbeMessage>(SystemRoutedIdentity, [], allowsSystemRouting: true);
                 yield return QueuedMessageDefinition.For<KeyRingProbeMessage>(
                     KeyRingIdentity,
                     [TimeSpan.FromMilliseconds(150)],
@@ -381,6 +440,27 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
             state.CompleteRls(message.ProbeId, new RlsObservation(tenantContext.TenantId, widgets));
             return Result.Success();
         }
+    }
+
+    public sealed class SystemRoutedProbeConsumer(
+        ApplicationDbContext dbContext,
+        ITenantContext tenantContext,
+        RunnerProbeState state) : IQueuedMessageConsumer<SystemRoutedProbeMessage>
+    {
+        public async Task<Result> ConsumeAsync(SystemRoutedProbeMessage message, CancellationToken ct)
+        {
+            var widgets = await dbContext.Database
+                .SqlQuery<Guid>($"SELECT \"Id\" AS \"Value\" FROM tenant.\"Widgets\" ORDER BY \"Id\"")
+                .ToArrayAsync(ct);
+            state.CompleteRls(message.ProbeId, new RlsObservation(tenantContext.TenantId, widgets));
+            return Result.Success();
+        }
+    }
+
+    private sealed class FixedAccessCurrentUser(ArquitecturaBaseMultitenant.Domain.Users.Access access) : ICurrentUser
+    {
+        public Guid? UserId { get; } = Guid.NewGuid();
+        public ArquitecturaBaseMultitenant.Domain.Users.Access? Access { get; } = access;
     }
 
     public sealed class KeyRingProbeConsumer(RunnerProbeState state) : IQueuedMessageConsumer<KeyRingProbeMessage>

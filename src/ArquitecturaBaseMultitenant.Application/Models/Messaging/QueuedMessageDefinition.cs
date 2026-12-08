@@ -5,18 +5,22 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Messaging;
 
 /// <summary>
 /// Declaración de un mensaje durable encolado por <see cref="IMessageQueue"/>: su tipo CLR, su identidad estable
-/// <c>&lt;área&gt;.&lt;qué&gt;</c> (ADR 0060 y 0076 §4), las esperas de sus reintentos y si requiere el anillo de claves.
+/// <c>&lt;área&gt;.&lt;qué&gt;</c> (ADR 0060 y 0076 §4), las esperas de sus reintentos, si requiere el anillo de claves y
+/// si puede encolarse hacia una organización desde una ingesta de sistema sin usuario ni alcance activo (como un webhook
+/// multi-organización firmado por un proveedor, ADR 0076 §3).
 /// </summary>
 public sealed partial record QueuedMessageDefinition(
     Type MessageType,
     string Identity,
     IReadOnlyList<TimeSpan> RetryDelays,
-    bool RequiresKeyRing)
+    bool RequiresKeyRing,
+    bool AllowsSystemRouting = false)
 {
     public static QueuedMessageDefinition For<TMessage>(
         string identity,
         IReadOnlyList<TimeSpan> retryDelays,
-        bool requiresKeyRing = false)
+        bool requiresKeyRing = false,
+        bool allowsSystemRouting = false)
         where TMessage : class, IQueuedMessage
     {
         if (!IsValidIdentity(identity))
@@ -34,7 +38,7 @@ public sealed partial record QueuedMessageDefinition(
             copy[index] = retryDelays[index];
         }
 
-        return new QueuedMessageDefinition(typeof(TMessage), identity, Array.AsReadOnly(copy), requiresKeyRing);
+        return new QueuedMessageDefinition(typeof(TMessage), identity, Array.AsReadOnly(copy), requiresKeyRing, allowsSystemRouting);
     }
 
     /// <summary>

@@ -36,6 +36,7 @@ internal static class HybridCacheExtensions
             (scopes, state, read),
             static async (factory, token) =>
             {
+                using var _ = CacheReadScope.Enter();
                 await using var scope = factory.scopes.CreateAsyncScope();
                 return await factory.read(scope.ServiceProvider, factory.state, token);
             },

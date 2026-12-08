@@ -23,11 +23,15 @@ public sealed class MessagingCodegenTests(ApiFactory factory) : IClassFixture<Ap
     public void Wolverine_compiles_all_registered_adapters_without_conventional_handler_leakage()
     {
         using var codegenHost = factory.WithWebHostBuilder(builder =>
+        {
+            // ADR 0076 §9: incluso cuando appsettings trae Static, Testing compila los adaptadores dinámicamente en memoria.
+            builder.UseSetting("Queues:TypeLoadMode", "Static");
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IQueuedMessageContributor, CodegenProbeContributor>();
                 services.AddScoped<IQueuedMessageConsumer<CodegenProbeMessage>, CodegenProbeConsumer>();
-            }));
+            });
+        });
 
         var graph = codegenHost.Services.GetRequiredService<HandlerGraph>();
         Assert.NotNull(graph.ChainFor<CodegenProbeMessage>());

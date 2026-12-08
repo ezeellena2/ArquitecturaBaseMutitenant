@@ -49,7 +49,10 @@ internal static class SchedulingRegistration
         {
             services.AddHostedService(provider => provider.GetRequiredService<ScheduledJobCatalogSync>());
             services.AddHangfireServer((provider, serverOptions) =>
-                ConfigureServer(provider.GetRequiredService<IOptions<ScheduledJobOptions>>().Value, serverOptions));
+                ConfigureServer(
+                    provider.GetRequiredService<IOptions<ScheduledJobOptions>>().Value,
+                    serverOptions,
+                    provider.GetRequiredService<ScheduledJobCatalogSync>().ServerName));
         }
 
         return services;
@@ -69,19 +72,34 @@ internal static class SchedulingRegistration
             EnableLongPolling = false,
             UseSlidingInvisibilityTimeout = true,
         };
-        return CreateStorage(connections.Jobs, connections.JobLocks, storageOptions);
+        return CreateStorage(
+            connections.Jobs,
+            connections.JobLocks,
+            storageOptions,
+            TimeSpan.FromDays(options.FailedRetentionDays));
     }
 
     /// <summary>El almacenamiento sobre el pool de Hangfire, con los locks de los trabajos en conexiones propias sin pool.</summary>
     internal static ScheduledJobStorage CreateStorage(
         string jobsConnectionString,
         string jobLocksConnectionString,
-        PostgreSqlStorageOptions storageOptions) =>
+        PostgreSqlStorageOptions storageOptions,
+        TimeSpan? failedRetention = null,
+        TimeSpan? lockWatchInterval = null) =>
         new(new NpgsqlConnectionFactory(jobsConnectionString, storageOptions), storageOptions,
-            new ScheduledJobLocks(jobLocksConnectionString));
+            new ScheduledJobLocks(jobLocksConnectionString, lockWatchInterval),
+            failedRetention ?? TimeSpan.FromDays(14));
 
-    internal static void ConfigureServer(ScheduledJobOptions options, BackgroundJobServerOptions serverOptions)
+    internal static void ConfigureServer(
+        ScheduledJobOptions options,
+        BackgroundJobServerOptions serverOptions,
+        string? serverName = null)
     {
+        if (!string.IsNullOrWhiteSpace(serverName))
+        {
+            serverOptions.ServerName = serverName;
+        }
+
         serverOptions.WorkerCount = options.WorkerCount;
         serverOptions.SchedulePollingInterval = TimeSpan.FromSeconds(options.SchedulePollSeconds);
         serverOptions.HeartbeatInterval = TimeSpan.FromSeconds(options.HeartbeatSeconds);

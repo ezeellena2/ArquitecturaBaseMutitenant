@@ -27,6 +27,10 @@ public sealed class ScheduledJobOptions : IValidatableObject
     [Range(30, 3600)]
     public int ServerTimeoutSeconds { get; init; } = 300;
 
+    /// <summary>Cuánto queda visible en Hangfire una corrida fallida antes de que venza sola (tablero de solo lectura, ADR 0076 §5 y §7).</summary>
+    [Range(1, 90)]
+    public int FailedRetentionDays { get; init; } = 14;
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (ServerTimeoutSeconds <= HeartbeatSeconds)

@@ -61,9 +61,9 @@ internal sealed partial class QueuedMessageMissingHandler(
             return DateTimeOffset.FromUnixTimeMilliseconds(firstSeenUnixMs);
         }
 
-        var firstSeen = envelope.SentAt != default && envelope.SentAt <= now
-            ? envelope.SentAt
-            : now;
+        // Sin cabecera previa, el plazo de convivencia arranca en este primer contacto de la copia vieja con el sobre (y no en
+        // SentAt, que en mensajes diferidos con ScheduleDelay ya lleva consumida la espera antes de vencer).
+        var firstSeen = now;
         envelope.Headers[FirstSeenHeaderKey] = VersionWireFormatter.Format(firstSeen.ToUnixTimeMilliseconds());
         return firstSeen;
     }

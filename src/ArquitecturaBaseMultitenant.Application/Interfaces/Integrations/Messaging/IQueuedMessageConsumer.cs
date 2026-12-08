@@ -15,8 +15,9 @@ public interface IQueuedMessageConsumer<in TMessage>
     /// <summary>
     /// Procesa el mensaje en su propia unidad de trabajo y comprueba ahí, con el lock de lo que toca, si ya lo hizo antes.
     /// Un efecto con un proveedor (Meta, correo, IA) cuyo resultado no se sabe, como un plazo vencido después de mandar, no se
-    /// relanza para que se reintente: se registra como «no se sabe si salió» (ADR 0066) y se devuelve un
-    /// <see cref="Result"/> fallido, que no se reintenta. Solo se lanza lo que se puede repetir sin duplicar.
+    /// relanza para que se reintente: antes de llamar al proveedor se deja anotado el envío en curso y, ante respuesta incierta,
+    /// se registra como «no se sabe si salió» (ADR 0066) y se devuelve un <see cref="Result"/> fallido, que no se reintenta.
+    /// Solo se lanza lo que se puede repetir sin duplicar.
     /// </summary>
     Task<Result> ConsumeAsync(TMessage message, CancellationToken ct);
 

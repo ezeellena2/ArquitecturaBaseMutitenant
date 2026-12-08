@@ -29,7 +29,11 @@ public sealed class QueuedMessageContractTests
         Assert.Equal(typeof(SampleQueuedMessage), definition.MessageType);
         Assert.Equal(identity, definition.Identity);
         Assert.True(definition.RequiresKeyRing);
+        Assert.False(definition.AllowsSystemRouting);
         Assert.Equal([TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20)], definition.RetryDelays);
+
+        var routed = QueuedMessageDefinition.For<SampleQueuedMessage>(identity, [TimeSpan.FromSeconds(5)], allowsSystemRouting: true);
+        Assert.True(routed.AllowsSystemRouting);
     }
 
     [Theory]
@@ -118,7 +122,8 @@ public sealed class QueuedMessageContractTests
         var queues = defaultsProvider.GetRequiredService<IOptions<QueueOptions>>().Value;
         var jobs = defaultsProvider.GetRequiredService<IOptions<ScheduledJobOptions>>().Value;
 
-        Assert.Equal(5, pools.App);
+        Assert.Equal(10, pools.App);
+        Assert.Equal(4, pools.Cache);
         Assert.Equal(3, pools.Messaging);
         Assert.Equal(2, pools.Jobs);
         Assert.Equal(1, pools.Health);
@@ -132,6 +137,7 @@ public sealed class QueuedMessageContractTests
         Assert.Equal(60, queues.OutboxStaleSeconds);
         Assert.Equal(300, queues.UnknownMessageRetrySeconds);
         Assert.Equal(3600, queues.UnknownMessageMaxAgeSeconds);
+        Assert.Equal(14, queues.DeadLetterRetentionDays);
 
         Assert.Equal(2, jobs.WorkerCount);
         Assert.Equal(30, jobs.QueuePollSeconds);
@@ -139,6 +145,7 @@ public sealed class QueuedMessageContractTests
         Assert.Equal(30, jobs.HeartbeatSeconds);
         Assert.Equal(30, jobs.CancellationCheckSeconds);
         Assert.Equal(300, jobs.ServerTimeoutSeconds);
+        Assert.Equal(14, jobs.FailedRetentionDays);
 
         using var invalidPoolProvider = BuildProvider([new("Database:Pools:App", "0")]);
         Assert.Throws<OptionsValidationException>(() =>

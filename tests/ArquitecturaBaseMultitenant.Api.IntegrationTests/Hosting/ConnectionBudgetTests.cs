@@ -16,9 +16,10 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Hosting;
 
 /// <summary>
-/// ADR 0076 §6 (B1): comprueba que una sola pieza (<see cref="DatabaseConnections"/>) arme las cuatro cadenas con sus
-/// topes efectivos por copia (App 100, Messaging 3, Jobs 2 y Health 1 = 106), que cada consumidor use su pool aislado y
-/// que ningún otro archivo de <c>src/</c> salvo el arranque de <c>Program.cs</c> lea <c>appdb</c>.
+/// ADR 0076 §6 (B1): comprueba que una sola pieza (<see cref="DatabaseConnections"/>) arme las cinco cadenas con pool por
+/// copia (App 10, Cache 4, Messaging 3, Jobs 2 y Health 1 = 20) más la cadena sin pool de los locks, que las lecturas de
+/// <c>SharedCache</c> no se traben cuando todas las conexiones de <c>App</c> están ocupadas por transacciones de
+/// <c>UnitOfWork</c>, y que ningún otro archivo de <c>src/</c> salvo el arranque de <c>Program.cs</c> lea <c>appdb</c>.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed partial class ConnectionBudgetTests(ApiFactory factory)
@@ -31,17 +32,19 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
         var connections = factory.Services.GetRequiredService<DatabaseConnections>();
 
         var app = new NpgsqlConnectionStringBuilder(connections.App);
+        var cache = new NpgsqlConnectionStringBuilder(connections.Cache);
         var messaging = new NpgsqlConnectionStringBuilder(connections.Messaging);
         var jobs = new NpgsqlConnectionStringBuilder(connections.Jobs);
         var health = new NpgsqlConnectionStringBuilder(connections.Health);
 
-        Assert.Equal(100, app.MaxPoolSize);
+        Assert.Equal(10, app.MaxPoolSize);
+        Assert.Equal(4, cache.MaxPoolSize);
         Assert.Equal(3, messaging.MaxPoolSize);
         Assert.Equal(2, jobs.MaxPoolSize);
         Assert.Equal(1, health.MaxPoolSize);
-        Assert.Equal(106, app.MaxPoolSize + messaging.MaxPoolSize + jobs.MaxPoolSize + health.MaxPoolSize);
+        Assert.Equal(20, app.MaxPoolSize + cache.MaxPoolSize + messaging.MaxPoolSize + jobs.MaxPoolSize + health.MaxPoolSize);
 
-        Assert.All([app, messaging, jobs, health], pool =>
+        Assert.All([app, cache, messaging, jobs, health], pool =>
         {
             Assert.True(pool.Pooling);
             Assert.Equal(0, pool.MinPoolSize);
@@ -51,21 +54,65 @@ public sealed partial class ConnectionBudgetTests(ApiFactory factory)
         // La conexión del lock queda quieta mientras corre el trabajo: sin latido, un corte por inactividad de la red
         // soltaría el lock con la corrida viva y otra copia entraría.
         Assert.Equal(DatabaseConnections.JobLockKeepAliveSeconds, jobLocks.KeepAlive);
-        Assert.Equal(5, new[] { app.ApplicationName, messaging.ApplicationName, jobs.ApplicationName, health.ApplicationName, jobLocks.ApplicationName }
+        Assert.Equal(6, new[] { app.ApplicationName, cache.ApplicationName, messaging.ApplicationName, jobs.ApplicationName, health.ApplicationName, jobLocks.ApplicationName }
             .Distinct(StringComparer.Ordinal).Count());
         Assert.Same(connections, factory.Services.GetRequiredService<DatabaseConnections>());
 
         await using var scope = factory.Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.Equal(100, new NpgsqlConnectionStringBuilder(dbContext.Database.GetConnectionString()).MaxPoolSize);
+        Assert.Equal(10, new NpgsqlConnectionStringBuilder(dbContext.Database.GetConnectionString()).MaxPoolSize);
 
         var healthDataSource = factory.Services.GetRequiredService<NpgsqlDataSource>();
         Assert.Equal(1, new NpgsqlConnectionStringBuilder(healthDataSource.ConnectionString).MaxPoolSize);
 
         var idempotency = factory.Services.GetRequiredService<IIdempotencyStore>();
-        Assert.Equal(100, new NpgsqlConnectionStringBuilder(ExtractConnectionString(idempotency)).MaxPoolSize);
+        Assert.Equal(10, new NpgsqlConnectionStringBuilder(ExtractConnectionString(idempotency)).MaxPoolSize);
 
         VerifyFormsPool(scope.ServiceProvider);
+    }
+
+    [Fact]
+    public async Task Shared_cache_reads_inside_transactions_do_not_deadlock_when_app_pool_is_saturated()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var tinyPoolHost = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Database:Pools:App", "2");
+            builder.UseSetting("Database:Pools:Cache", "2");
+        });
+
+        var connections = tinyPoolHost.Services.GetRequiredService<DatabaseConnections>();
+        Assert.Equal(2, new NpgsqlConnectionStringBuilder(connections.App).MaxPoolSize);
+        Assert.Equal(2, new NpgsqlConnectionStringBuilder(connections.Cache).MaxPoolSize);
+
+        var enteredAll = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrived = 0;
+        var tenantId = Guid.NewGuid();
+
+        async Task RunSaturatedTransactionAsync()
+        {
+            await using var scope = tinyPoolHost.Services.CreateAsyncScope();
+            var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var features = scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching.ITenantFeatureCache>();
+
+            var result = await uow.ExecuteInTransactionAsync(async token =>
+            {
+                if (Interlocked.Increment(ref arrived) == 2)
+                {
+                    enteredAll.TrySetResult();
+                }
+
+                await enteredAll.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+                _ = await features.ListAsync(tenantId, token);
+                return ArquitecturaBaseMultitenant.Domain.Results.Result.Success();
+            }, CommitPolicy.OnSuccess, ct);
+
+            Assert.True(result.IsSuccess);
+        }
+
+        // Las 2 conexiones del pool App están tomadas a la vez por 2 transacciones abiertas, y otras 4 esperan turno:
+        // sin el pool Cache separado, las 2 transacciones activas se trabarían pidiendo una 3.ª conexión de App.
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => RunSaturatedTransactionAsync()));
     }
 
     [Fact]

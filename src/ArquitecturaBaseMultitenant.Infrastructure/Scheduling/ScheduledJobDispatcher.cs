@@ -14,15 +14,18 @@ public sealed partial class ScheduledJobDispatcher
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ScheduledJobCatalog _catalog;
     private readonly ILogger<ScheduledJobDispatcher> _logger;
+    private readonly JobStorage? _jobStorage;
 
     internal ScheduledJobDispatcher(
         IServiceScopeFactory scopeFactory,
         ScheduledJobCatalog catalog,
-        ILogger<ScheduledJobDispatcher> logger)
+        ILogger<ScheduledJobDispatcher> logger,
+        JobStorage? jobStorage = null)
     {
         _scopeFactory = scopeFactory;
         _catalog = catalog;
         _logger = logger;
+        _jobStorage = jobStorage;
     }
 
     [AutomaticRetry(Attempts = 0)]
@@ -35,11 +38,22 @@ public sealed partial class ScheduledJobDispatcher
             return;
         }
 
+        var leaseToken = (_jobStorage as ScheduledJobStorage)?.Locks.GetLeaseToken(jobId) ?? CancellationToken.None;
+        using var linkedCts = leaseToken.CanBeCanceled
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, leaseToken)
+            : null;
+        var effectiveToken = linkedCts?.Token ?? cancellationToken;
+
         try
         {
             await using var scope = _scopeFactory.CreateAsyncScope();
             var job = (IScheduledJob)scope.ServiceProvider.GetRequiredService(descriptor.JobType);
-            await job.RunAsync(cancellationToken);
+            await job.RunAsync(effectiveToken);
+
+            if (leaseToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                throw new InvalidOperationException("Scheduled job advisory lock session dropped before completion.");
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

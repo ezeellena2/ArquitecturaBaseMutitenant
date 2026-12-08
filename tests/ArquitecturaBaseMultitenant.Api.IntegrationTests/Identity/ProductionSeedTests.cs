@@ -224,6 +224,8 @@ public sealed partial class ProductionSeedTests
             new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Production");
+            // En dotnet test no corre el paso de imagen con codegen write (E10): los adaptadores de Wolverine compilan en memoria.
+            builder.UseSetting("Queues:TypeLoadMode", "Dynamic");
             builder.UseSetting("ConnectionStrings:appdb", runtime);
             // Production exige clave y TLS o red interna declarada (CacheOptionsValidator). El Redis de la corrida no tiene TLS:
             // pedirlo deja el handshake esperando para siempre (el servidor lee el ClientHello como un comando sin fin de línea),

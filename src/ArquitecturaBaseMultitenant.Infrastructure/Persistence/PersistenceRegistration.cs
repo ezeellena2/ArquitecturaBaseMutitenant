@@ -93,7 +93,9 @@ internal static class PersistenceRegistration
             provider.GetRequiredService<IOptions<DatabasePoolOptions>>().Value));
 
         services.AddDbContext<ApplicationDbContext>((provider, options) =>
-            options.UseNpgsql(provider.GetRequiredService<DatabaseConnections>().App)
+        {
+            var connections = provider.GetRequiredService<DatabaseConnections>();
+            options.UseNpgsql(CacheReadScope.IsActive ? connections.Cache : connections.App)
                 .UseOpenIddict<Guid>()
                 .AddInterceptors(
                     provider.GetRequiredService<TenantConnectionInterceptor>(),
@@ -105,7 +107,8 @@ internal static class PersistenceRegistration
                     provider.GetRequiredService<CacheTagCollector>(),
                     provider.GetRequiredService<CacheGenerationInterceptor>(),
                     // Lo que un helper dejó para después del commit (AGENTS.md, regla 2).
-                    provider.GetRequiredService<AfterCommitInterceptor>()));
+                    provider.GetRequiredService<AfterCommitInterceptor>());
+        });
         services.AddScoped<RecentPlatformProofContext>();
         services.AddScoped<IRecentPlatformProofContext>(provider => provider.GetRequiredService<RecentPlatformProofContext>());
         services.AddScoped<IUnitOfWork, UnitOfWork>();

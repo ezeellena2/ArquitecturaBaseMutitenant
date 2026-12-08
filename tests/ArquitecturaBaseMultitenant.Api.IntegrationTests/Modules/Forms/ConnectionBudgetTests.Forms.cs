@@ -9,6 +9,6 @@ public sealed partial class ConnectionBudgetTests
     static partial void VerifyFormsPool(IServiceProvider scopedProvider)
     {
         var formWorkLease = scopedProvider.GetRequiredService<IFormWorkLease>();
-        Assert.Equal(100, new NpgsqlConnectionStringBuilder(ExtractConnectionString(formWorkLease)).MaxPoolSize);
+        Assert.Equal(10, new NpgsqlConnectionStringBuilder(ExtractConnectionString(formWorkLease)).MaxPoolSize);
     }
 }

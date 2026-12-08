@@ -53,13 +53,18 @@ public static class QueuesRegistration
         services.AddWolverineExtension<QueuedMessageContributorsExtension>();
 
         // Wolverine se configura antes de que exista el contenedor, así que lee aquí las mismas secciones que Application
-        // inscribe y valida al arrancar; las cadenas que arma quedan como el único DatabaseConnections de DI.
+        // inscribe y valida al arrancar; el singleton DatabaseConnections de DI sigue resolviéndose perezosamente en
+        // PersistenceRegistration para respetar cualquier override posterior de configuración.
         var queueOptions = ReadOptions<QueueOptions>(configuration, QueueOptions.SectionName);
         var poolOptions = ReadOptions<DatabasePoolOptions>(configuration, DatabasePoolOptions.SectionName);
         var connections = DatabaseConnections.FromConfiguration(configuration, poolOptions);
-        services.Replace(ServiceDescriptor.Singleton(connections));
 
-        if (queueOptions.TypeLoadMode == QueueCodeGenerationMode.Dynamic)
+        // ADR 0076 §9: en Development y Testing siempre es Dynamic; Static rige en la imagen de despliegue con codegen write.
+        var useDynamicCodegen = queueOptions.TypeLoadMode == QueueCodeGenerationMode.Dynamic
+            || environment.IsDevelopment()
+            || environment.IsEnvironment(TestingEnvironment);
+
+        if (useDynamicCodegen)
         {
             services.AddRuntimeCompilation();
         }
@@ -69,7 +74,7 @@ public static class QueuesRegistration
             opts.ServiceName = ServiceName;
             opts.Discovery.DisableConventionalDiscovery();
             opts.AutoBuildMessageStorageOnStartup = AutoCreate.None;
-            opts.CodeGeneration.TypeLoadMode = queueOptions.TypeLoadMode == QueueCodeGenerationMode.Dynamic
+            opts.CodeGeneration.TypeLoadMode = useDynamicCodegen
                 ? TypeLoadMode.Dynamic
                 : TypeLoadMode.Static;
 
@@ -77,6 +82,7 @@ public static class QueuesRegistration
                 ? DurabilityMode.Solo
                 : DurabilityMode.Balanced;
             opts.Durability.OutboxStaleTime = TimeSpan.FromSeconds(queueOptions.OutboxStaleSeconds);
+            opts.Durability.ScheduledJobFirstExecution = TimeSpan.FromSeconds(queueOptions.ScheduledPollSeconds);
             opts.Durability.ScheduledJobPollingTime = TimeSpan.FromSeconds(queueOptions.ScheduledPollSeconds);
             opts.Durability.UpdateMetricsPeriod = TimeSpan.FromSeconds(queueOptions.MetricsUpdateSeconds);
             opts.Durability.HealthCheckPollingTime = TimeSpan.FromSeconds(queueOptions.HealthCheckPollSeconds);

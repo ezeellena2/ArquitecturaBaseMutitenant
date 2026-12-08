@@ -55,6 +55,22 @@ public sealed class MessageQueueOutboxTests(ApiFactory factory) : IClassFixture<
         var tracker = new OutboxProbeTracker();
         await using var host = CreateProbeHost(tracker, fallbackPollSeconds: 30, scheduledPollSeconds: 1);
 
+        // Calienta la suscripción LISTEN y la compilación dinámica Roslyn del primer sobre antes de medir latencia (< 2 s vs 30 s de sondeo).
+        var warmupId = Guid.NewGuid();
+        var warmupWaiter = tracker.WaitForAsync(warmupId);
+        await using (var warmupScope = host.Services.CreateAsyncScope())
+        {
+            var unitOfWork = warmupScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var queue = warmupScope.ServiceProvider.GetRequiredService<IMessageQueue>();
+            _ = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await queue.SendAsync(new OutboxProbeMessage(null, warmupId), ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+        }
+
+        await warmupWaiter.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+
         var immediateId = Guid.NewGuid();
         var waiter = tracker.WaitForAsync(immediateId);
         Stopwatch stopwatch;

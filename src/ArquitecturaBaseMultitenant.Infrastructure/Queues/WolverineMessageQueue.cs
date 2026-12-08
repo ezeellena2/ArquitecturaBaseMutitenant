@@ -14,13 +14,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// Implementación transaccional de <see cref="IMessageQueue"/> alistada en el <see cref="ApplicationDbContext"/> y la
 /// transacción activa de <see cref="UnitOfWork"/> (ADR 0076 §3). Cada <c>TransactionId</c> usa su propio
 /// <see cref="DbContextOutbox"/> para que un rollback descarte tanto la fila como cualquier sobre pendiente en memoria,
-/// y el despacho posterior al commit corre en <see cref="IAfterCommit"/> con un token propio con plazo. Un mensaje de una
-/// organización solo sale desde esa organización (su claim o <c>ITenantScope.Enter</c> después de autorizar): la cola no
-/// es una forma de entrar a otra.
+/// y el despacho posterior al commit corre en <see cref="IAfterCommit"/> con un token propio con plazo. Un mensaje exige
+/// coincidencia exacta con el alcance activo (<c>TenantId</c> de esa organización, o <c>null</c> solo en Plataforma),
+/// salvo las definiciones con <see cref="Application.Models.Messaging.QueuedMessageDefinition.AllowsSystemRouting"/>
+/// encoladas desde una ingesta de sistema sin usuario ni alcance activo.
 /// </summary>
 internal sealed class WolverineMessageQueue(
     ApplicationDbContext dbContext,
     ITenantContext tenantContext,
+    ICurrentUser currentUser,
+    QueuedMessageCatalog catalog,
     IAfterCommit afterCommit,
     IWolverineRuntime runtime,
     IOptions<QueueOptions> options) : IMessageQueue
@@ -61,11 +64,22 @@ internal sealed class WolverineMessageQueue(
 
     private void EnsureSameOrganization(IQueuedMessage message)
     {
-        if (message.TenantId is { } target && target != tenantContext.TenantId)
+        if (message.TenantId == tenantContext.TenantId)
         {
-            throw new InvalidOperationException(
-                "A queued message can only target the organization of the current scope: enter it with ITenantScope.Enter after authorizing.");
+            return;
         }
+
+        if (tenantContext.TenantId is null
+            && currentUser.Access is null
+            && message.TenantId is not null
+            && catalog.TryGet(message.GetType(), out var definition)
+            && definition.AllowsSystemRouting)
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            "A queued message must match the active scope (TenantId of the current organization, or null in Platform): enter it with ITenantScope.Enter after authorizing.");
     }
 
     private DbContextOutbox EnsureEnrolled()

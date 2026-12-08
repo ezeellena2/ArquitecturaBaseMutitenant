@@ -79,7 +79,8 @@ public static class ScheduledJobRegistration
         services.TryAddScoped(provider => new ScheduledJobDispatcher(
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<ScheduledJobCatalog>(),
-            provider.GetRequiredService<ILogger<ScheduledJobDispatcher>>()));
+            provider.GetRequiredService<ILogger<ScheduledJobDispatcher>>(),
+            provider.GetService<Hangfire.JobStorage>()));
         return services;
     }
 }

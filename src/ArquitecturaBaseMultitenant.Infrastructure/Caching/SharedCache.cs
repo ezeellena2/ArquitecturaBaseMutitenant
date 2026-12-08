@@ -50,6 +50,7 @@ internal sealed class SharedCache(HybridCache cache, IServiceScopeFactory scopes
         }
 
         metrics.DirectRead();
+        using var _ = CacheReadScope.Enter();
         await using var direct = scopes.CreateAsyncScope();
         return await load(direct.ServiceProvider, state, cancellationToken);
     }
@@ -61,6 +62,7 @@ internal sealed class SharedCache(HybridCache cache, IServiceScopeFactory scopes
     private static async Task<string> ReadGenerationsAsync(IServiceProvider services, string[] tags,
         CancellationToken cancellationToken)
     {
+        using var _ = CacheReadScope.Enter();
         var versions = await services.GetRequiredService<ApplicationDbContext>().CacheTagVersions.AsNoTracking()
             .Where(version => tags.Contains(version.Tag))
             .ToDictionaryAsync(version => version.Tag, version => version.Generation, StringComparer.Ordinal,
