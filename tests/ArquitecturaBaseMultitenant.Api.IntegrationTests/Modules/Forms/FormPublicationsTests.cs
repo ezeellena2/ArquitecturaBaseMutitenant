@@ -1404,11 +1404,20 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         public Func<IReadOnlyCollection<Guid>, IReadOnlyList<StructuredRetirementState>> NextRetirement { get; set; } = _ => [];
 
         public ConcurrentQueue<Guid[]> RetirementCalls { get; } = new();
+        private int _scheduleRetirementCalls;
+
+        public int ScheduleRetirementCalls => Volatile.Read(ref _scheduleRetirementCalls);
 
         public Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct)
         {
             RetirementCalls.Enqueue([.. versionIds]);
             return Task.FromResult(NextRetirement(versionIds));
+        }
+
+        public Task ScheduleRetirementCheckAsync(CancellationToken ct)
+        {
+            Interlocked.Increment(ref _scheduleRetirementCalls);
+            return Task.CompletedTask;
         }
     }
 }

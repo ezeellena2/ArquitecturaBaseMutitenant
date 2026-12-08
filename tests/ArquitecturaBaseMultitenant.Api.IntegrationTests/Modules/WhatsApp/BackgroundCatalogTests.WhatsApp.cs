@@ -23,6 +23,15 @@ public sealed partial class BackgroundCatalogTests
         messages.Add(ExpectedQueuedMessage.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)]));
+        messages.Add(ExpectedQueuedMessage.For<TriggerWhatsAppBroadcast>(
+            "whatsapp.trigger-broadcast",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            runsAsPlatform: false));
+        messages.Add(ExpectedQueuedMessage.For<CheckWhatsAppFlowDeprecation>(
+            "whatsapp.check-flow-deprecation",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            runsAsPlatform: false,
+            executionTimeout: TimeSpan.FromMinutes(2)));
     }
 
     [Fact]
@@ -31,5 +40,7 @@ public sealed partial class BackgroundCatalogTests
         var message = new DrainWhatsAppInbound();
 
         Assert.Null(message.TenantId);
+        Assert.Equal("*/5 * * * *", WhatsAppBroadcastJob.Cron);
+        Assert.Equal("*/15 * * * *", WhatsAppFlowDeprecationJob.Cron);
     }
 }

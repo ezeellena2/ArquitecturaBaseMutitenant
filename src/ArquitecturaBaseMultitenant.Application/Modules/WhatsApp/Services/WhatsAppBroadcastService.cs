@@ -21,8 +21,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// y decir si se puede reanudar usan la misma regla de envío que la manda (<see cref="WhatsAppBroadcastChannelResolver"/>).
 /// </summary>
 internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, IWhatsAppBroadcastRepository broadcasts, IWhatsAppTemplateReader templates,
-    IWhatsAppContactReader contacts, WhatsAppCostResolver costs, WhatsAppBroadcastChannelResolver channels, IOutbox outbox, IUnitOfWork unitOfWork,
-    IRequestValidator validator, TimeProvider clock, ILogger<WhatsAppBroadcastService> logger) : IWhatsAppBroadcastService
+    IWhatsAppContactReader contacts, WhatsAppCostResolver costs, WhatsAppBroadcastChannelResolver channels, IOutbox outbox,
+    WhatsAppBroadcastTriggerIssuer triggers, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock,
+    ILogger<WhatsAppBroadcastService> logger) : IWhatsAppBroadcastService
 {
     /// <summary>
     /// Tandas de la cola que saca al cancelar una pausada; lo que quede lo saca la vuelta de las difusiones, y mientras tanto no
@@ -97,12 +98,13 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
                 return WhatsAppErrors.RatesUnavailable;
             var broadcast = WhatsAppBroadcast.Create(request.Name!, template.Id, template.Name, variables, request.Audience.Kind!.Value, request.Audience.Tag,
                 request.ScheduledAtUtc, members.Count, estimate.Cost);
-            var saved = await unitOfWork.ExecuteInTransactionAsync(ct =>
+            var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 broadcasts.Add(broadcast);
                 broadcasts.AddRecipients(members.Select(member => WhatsAppBroadcastRecipient.Create(broadcast.Id, member.Id, PhoneNumber.Create(member.WaId).Value, nowUtc)));
-                return Task.FromResult(Result.Success());
+                await triggers.ScheduleAsync(broadcast.Id, broadcast.ScheduledAtUtc, ct);
+                return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;
             return await FindAsync(broadcast.Id, cancellationToken) is { } response ? response : WhatsAppErrors.BroadcastNotFound;
@@ -139,7 +141,10 @@ internal sealed class WhatsAppBroadcastService(IWhatsAppBroadcastReader reader, 
                 // La misma regla que arma «Reanudar» en la respuesta y que la manda (KAN-88).
                 var resolution = await channels.ResolveAsync(broadcast.TemplateId, ct);
                 if (resolution.Channel is null) return Result.Failure(resolution.Error ?? WhatsAppErrors.TemplateNotApproved);
-                return broadcast.Resume();
+                var resumed = broadcast.Resume();
+                if (resumed.IsFailure) return resumed;
+                await triggers.ScheduleAsync(broadcast.Id, scheduledAtUtc: null, ct);
+                return resumed;
             }, CommitPolicy.OnSuccess, cancellationToken);
             if (saved.IsFailure) return saved.Error;
             return await FindAsync(id, cancellationToken) is { } response ? response : WhatsAppErrors.BroadcastNotFound;

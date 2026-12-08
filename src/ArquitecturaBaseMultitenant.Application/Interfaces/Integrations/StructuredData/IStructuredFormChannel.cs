@@ -29,4 +29,9 @@ public interface IStructuredFormChannel
     /// Los envíos abiertos y el retiro de cada versión pedida que tiene un Flow en el canal (E17). Se lee fuera de toda transacción.
     /// </summary>
     Task<IReadOnlyList<StructuredRetirementState>> GetRetirementAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct);
+
+    /// <summary>
+    /// Agenda dentro de la transacción activa la revisión del retiro de Flows del canal para la organización actual (KAN-440).
+    /// </summary>
+    Task ScheduleRetirementCheckAsync(CancellationToken ct) => Task.CompletedTask;
 }

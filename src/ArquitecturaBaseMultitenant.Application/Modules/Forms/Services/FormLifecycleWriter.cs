@@ -59,6 +59,7 @@ internal sealed class FormLifecycleWriter(
 
         auditLog.Record(AuditAction.Updated, nameof(FormDefinition), formId,
             new Dictionary<string, object?>(StringComparer.Ordinal) { [DeactivatedAuditKey] = true });
+        await channel.ScheduleRetirementCheckAsync(ct);
         return new FormDeactivationResponse(nowUtc);
     }
 
@@ -95,6 +96,11 @@ internal sealed class FormLifecycleWriter(
         if (await publications.FindOpenIdAsync(formId, ct) is { } openId) return FormPublicationErrors.InProgress(openId);
 
         definitions.Remove(definition);
+        if ((await reader.ListVersionIdsAsync(formId, ct)).Count > 0)
+        {
+            await channel.ScheduleRetirementCheckAsync(ct);
+        }
+
         return Result.Success();
     }
 }

@@ -96,7 +96,16 @@ internal sealed class WhatsAppFlowBindingReader(
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit,
+    public Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(
+        DateTime nowUtc,
+        int limit,
+        CancellationToken ct) =>
+        ListRetirementCheckDueAsync(nowUtc, limit, includeDeferred: false, ct);
+
+    public async Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(
+        DateTime nowUtc,
+        int limit,
+        bool includeDeferred,
         CancellationToken ct)
     {
         if (limit <= 0) return [];
@@ -111,7 +120,7 @@ internal sealed class WhatsAppFlowBindingReader(
                         && (row.Step == WhatsAppFlowPublicationStep.Publish || row.Step == WhatsAppFlowPublicationStep.Verify)))
                 && row.DeprecationState == null
                 && row.MetaFlowId != null
-                && (row.DeprecationNextCheckAtUtc == null || row.DeprecationNextCheckAtUtc <= nowUtc))
+                && (includeDeferred || row.DeprecationNextCheckAtUtc == null || row.DeprecationNextCheckAtUtc <= nowUtc))
             .OrderBy(row => row.DeprecationNextCheckAtUtc != null)
             .ThenBy(row => row.DeprecationNextCheckAtUtc)
             .ThenBy(row => row.Id)

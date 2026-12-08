@@ -382,6 +382,7 @@ internal sealed partial class FormPublicationService(
                     var activated = versionCreator.Activate(state, () => publication.PublishAndActivate(state, nowUtc));
                     if (activated.IsFailure) return activated.Error;
                     work?.Complete();
+                    await channel.ScheduleRetirementCheckAsync(ct);
                     LogPublicationPublished(logger, publication.DefinitionId, publication.Id);
                     return true;
                 }
@@ -418,6 +419,7 @@ internal sealed partial class FormPublicationService(
                     var failed = publication.Fail(outcome.ErrorCode, issuesJson, nowUtc);
                     if (failed.IsFailure) return failed.Error;
                     work?.Fail();
+                    await channel.ScheduleRetirementCheckAsync(ct);
                     LogPublicationFailed(logger, publication.DefinitionId, publication.Id, outcome.ErrorCode ?? "none");
                     return true;
                 }
@@ -439,6 +441,7 @@ internal sealed partial class FormPublicationService(
 
         if (published) work?.Complete();
         else work?.Fail();
+        await channel.ScheduleRetirementCheckAsync(ct);
         return Result.Success();
     }
 
@@ -456,6 +459,7 @@ internal sealed partial class FormPublicationService(
         if (discarded.IsFailure) return discarded;
 
         work?.Fail();
+        await channel.ScheduleRetirementCheckAsync(ct);
         return Result.Success();
     }
 

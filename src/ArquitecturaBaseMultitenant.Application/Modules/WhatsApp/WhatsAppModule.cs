@@ -46,6 +46,9 @@ public static class WhatsAppModule
             WhatsAppStructuredRecordOriginSource>();
         services.AddScoped<IWhatsAppFlowPublicationService, WhatsAppFlowPublicationService>();
         services.AddScoped<IWhatsAppFlowDeprecationService, WhatsAppFlowDeprecationService>();
+        services.AddScoped<IWhatsAppFlowDeprecationTriggerService, WhatsAppFlowDeprecationTriggerService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppFlowDeprecation>>(provider =>
+            provider.GetRequiredService<IWhatsAppFlowDeprecationTriggerService>());
         services.AddScoped<IInvitationChannel, WhatsAppInvitationChannel>();
         services.AddScoped<IAccountNoticeChannel, WhatsAppAccountNoticeChannel>();
         services.AddScoped<IOutboxDeliveryObserver, WhatsAppDeliveryObserver>();
@@ -121,7 +124,11 @@ public static class WhatsAppModule
         services.AddSingleton<WhatsAppBroadcastLimitGuard>();
         services.AddScoped<WhatsAppBroadcastRecipientWriter>();
         services.AddScoped<WhatsAppAccountDataRemover>();
+        services.AddScoped<WhatsAppBroadcastTriggerIssuer>();
         services.AddScoped<IWhatsAppBroadcastDispatchService, WhatsAppBroadcastDispatchService>();
+        services.AddScoped<IWhatsAppBroadcastTriggerService, WhatsAppBroadcastTriggerService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.TriggerWhatsAppBroadcast>>(provider =>
+            provider.GetRequiredService<IWhatsAppBroadcastTriggerService>());
         services.AddScoped<IWhatsAppBroadcastService, WhatsAppBroadcastService>();
         services.AddScoped<IWhatsAppPhoneImportService, WhatsAppPhoneImportService>();
         services.AddScoped<WhatsAppPhoneImportResolver>();

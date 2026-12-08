@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
@@ -172,6 +173,7 @@ public sealed class QueuedMessageShapeTests
     private static ServiceCollection BuildApplicationAndModuleServices()
     {
         var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         services.AddApplication();
 
         var applicationAssembly = Assembly.Load("ArquitecturaBaseMultitenant.Application");

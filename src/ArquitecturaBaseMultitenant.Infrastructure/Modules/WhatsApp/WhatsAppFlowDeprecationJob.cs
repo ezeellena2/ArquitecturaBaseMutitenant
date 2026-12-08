@@ -31,7 +31,7 @@ internal sealed class WhatsAppFlowDeprecationJob(
 
     public static string Id => "whatsapp.flow-deprecation";
 
-    public static string Cron => "* * * * *";
+    public static string Cron => "*/15 * * * *";
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {

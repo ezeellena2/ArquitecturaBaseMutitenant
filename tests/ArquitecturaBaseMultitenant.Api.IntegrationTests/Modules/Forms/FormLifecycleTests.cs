@@ -276,12 +276,15 @@ public sealed partial class FormLifecycleTests(ApiFactory factory)
         Assert.True(channel.RetirementCalls.TryDequeue(out var asked));
         Assert.Equal(versionIds.Order(), asked.Order());
 
-        // Sin envíos abiertos se borra; un borrador, sin versiones, no le pregunta al canal.
+        // Sin envíos abiertos se borra y agenda el retiro en el canal; un borrador, sin versiones, no le pregunta ni agenda retiro.
         channel.NextRetirement = ids => [.. ids.Select(id => new StructuredRetirementState(id, 0, null, null, null))];
+        Assert.Equal(0, channel.ScheduleRetirementCalls);
         using (var deleted = await DeleteFormAsync(client, formId, await VersionOfAsync(client, formId)))
         {
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         }
+
+        Assert.Equal(1, channel.ScheduleRetirementCalls);
 
         using (var deletedDraft = await DeleteFormAsync(client, draft, await VersionOfAsync(client, draft)))
         {
@@ -289,6 +292,7 @@ public sealed partial class FormLifecycleTests(ApiFactory factory)
         }
 
         Assert.Single(channel.RetirementCalls);
+        Assert.Equal(1, channel.ScheduleRetirementCalls);
     }
 
     [Fact]

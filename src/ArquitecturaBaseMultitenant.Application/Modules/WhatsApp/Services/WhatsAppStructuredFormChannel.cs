@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
@@ -21,7 +23,9 @@ internal sealed class WhatsAppStructuredFormChannel(
     IWhatsAppFlowBindingReader bindingReader,
     IWhatsAppFlowPublicationService publicationService,
     IWhatsAppFlowSessionReader sessionReader,
-    TimeProvider clock) : IStructuredFormChannel
+    TimeProvider clock,
+    ITenantContext? tenantContext = null,
+    IMessageQueue? messageQueue = null) : IStructuredFormChannel
 {
     public static readonly TimeSpan PreviewTimeout = TimeSpan.FromSeconds(30);
     private const string PreviewNotAvailableCode = "StructuredData.Preview.NotAvailable";
@@ -143,6 +147,11 @@ internal sealed class WhatsAppStructuredFormChannel(
 
     public Task<Result> ResolvePublicationAsync(Guid publicationId, bool published, CancellationToken ct) =>
         publicationService.ResolveAsync(publicationId, published, ct);
+
+    public Task ScheduleRetirementCheckAsync(CancellationToken ct) =>
+        messageQueue is not null && tenantContext?.TenantId is { } tenantId && tenantId != Guid.Empty
+            ? messageQueue.SendAsync(new CheckWhatsAppFlowDeprecation(tenantId), ct)
+            : Task.CompletedTask;
 
     /// <summary>
     /// De cada versión pedida con un Flow publicado, sumado entre sus WABA: los envíos abiertos, el último vencimiento y en qué va su

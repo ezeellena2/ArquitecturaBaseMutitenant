@@ -49,37 +49,48 @@ internal sealed partial class WhatsAppFlowDeprecationService(
     private const int ReserveCandidates = 20;
 
     public Task<Result> MarkRetiredAsync(CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "MarkWhatsAppFlowsRetired", async () =>
+        OperationLog.RunAsync(logger, clock, "MarkWhatsAppFlowsRetired", () =>
+            MarkRetiredCoreAsync(includeDeferred: false, cancellationToken));
+
+    public Task<Result> MarkRetiredAsync(bool includeDeferred, CancellationToken cancellationToken) =>
+        OperationLog.RunAsync(logger, clock, "MarkWhatsAppFlowsRetired", () =>
+            MarkRetiredCoreAsync(includeDeferred, cancellationToken));
+
+    private async Task<Result> MarkRetiredCoreAsync(bool includeDeferred, CancellationToken cancellationToken)
+    {
+        if (!await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success();
+        var due = await bindingReader.ListRetirementCheckDueAsync(
+            clock.GetUtcNow().UtcDateTime,
+            RetirementBatch,
+            includeDeferred,
+            cancellationToken);
+        if (due.Count == 0) return Result.Success();
+
+        // Forms contesta fuera de toda transacción (§Puertos); la marca es definitiva porque una versión retirada no vuelve a usarse.
+        var retired = (await formSource.FilterRetiredAsync([.. due.Select(row => row.VersionId).Distinct()], cancellationToken))
+            .ToHashSet();
+
+        return await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
-            if (!await module.IsCurrentEnabledAsync(cancellationToken)) return Result.Success();
-            var due = await bindingReader.ListRetirementCheckDueAsync(clock.GetUtcNow().UtcDateTime, RetirementBatch, cancellationToken);
-            if (due.Count == 0) return Result.Success();
-
-            // Forms contesta fuera de toda transacción (§Puertos); la marca es definitiva porque una versión retirada no vuelve a usarse.
-            var retired = (await formSource.FilterRetiredAsync([.. due.Select(row => row.VersionId).Distinct()], cancellationToken))
-                .ToHashSet();
-
-            return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            var bindings = await repository.ListForUpdateAsync([.. due.Select(row => row.BindingId)], ct);
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            foreach (var binding in bindings)
             {
-                var bindings = await repository.ListForUpdateAsync([.. due.Select(row => row.BindingId)], ct);
-                var nowUtc = clock.GetUtcNow().UtcDateTime;
-                foreach (var binding in bindings)
+                // Otra copia pudo marcarlo o despublicarlo entre la lectura y el bloqueo: el binding lo rechaza o no cambia nada.
+                if (binding.DeprecationState is not null) continue;
+                if (retired.Contains(binding.VersionId))
                 {
-                    // Otra copia pudo marcarlo o despublicarlo entre la lectura y el bloqueo: el binding lo rechaza o no cambia nada.
-                    if (binding.DeprecationState is not null) continue;
-                    if (retired.Contains(binding.VersionId))
-                    {
-                        if (binding.MarkRetired(nowUtc).IsSuccess) LogBindingRetired(logger, binding.Id);
-                    }
-                    else
-                    {
-                        _ = binding.DeferDeprecationCheck(nowUtc.Add(InUseRecheck), nowUtc);
-                    }
+                    if (binding.MarkRetired(nowUtc).IsSuccess) LogBindingRetired(logger, binding.Id);
                 }
+                else
+                {
+                    _ = binding.DeferDeprecationCheck(nowUtc.Add(InUseRecheck), nowUtc);
+                }
+            }
 
-                return Result.Success();
-            }, CommitPolicy.OnSuccess, cancellationToken);
-        });
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, cancellationToken);
+    }
 
     public Task<Result<WhatsAppFlowDeprecationWork?>> ReserveAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync<WhatsAppFlowDeprecationWork?>(logger, clock, "ReserveWhatsAppFlowDeprecation", async () =>

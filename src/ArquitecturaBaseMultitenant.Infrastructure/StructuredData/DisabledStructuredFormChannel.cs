@@ -67,4 +67,10 @@ internal sealed class DisabledStructuredFormChannel : IStructuredFormChannel
         ct.ThrowIfCancellationRequested();
         return Task.FromResult<IReadOnlyList<StructuredRetirementState>>([]);
     }
+
+    public Task ScheduleRetirementCheckAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.CompletedTask;
+    }
 }

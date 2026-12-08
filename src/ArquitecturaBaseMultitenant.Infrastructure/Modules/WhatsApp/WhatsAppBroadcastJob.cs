@@ -25,7 +25,7 @@ internal sealed class WhatsAppBroadcastJob(
 
     public static string Id => "whatsapp.broadcast";
 
-    public static string Cron => "* * * * *";
+    public static string Cron => "*/5 * * * *";
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {

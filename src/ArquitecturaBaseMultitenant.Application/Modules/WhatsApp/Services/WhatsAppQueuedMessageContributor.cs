@@ -5,16 +5,32 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Declara el mensaje durable <c>whatsapp.drain-inbound</c> en la cola <c>work</c> (ADR 0076 §4, KAN-423).
+/// Declara los mensajes durables de WhatsApp en la cola <c>work</c> (ADR 0076 §4, KAN-423 y KAN-440).
 /// </summary>
 internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContributor
 {
+    private static readonly TimeSpan[] DefaultRetries =
+    [
+        TimeSpan.FromSeconds(5),
+        TimeSpan.FromSeconds(30),
+        TimeSpan.FromMinutes(2),
+    ];
+
     public IEnumerable<QueuedMessageDefinition> Messages { get; } =
     [
         QueuedMessageDefinition.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",
-            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            DefaultRetries,
             requiresKeyRing: true,
             runsAsPlatform: true),
+        QueuedMessageDefinition.For<TriggerWhatsAppBroadcast>(
+            "whatsapp.trigger-broadcast",
+            DefaultRetries,
+            requiresKeyRing: true),
+        QueuedMessageDefinition.For<CheckWhatsAppFlowDeprecation>(
+            "whatsapp.check-flow-deprecation",
+            DefaultRetries,
+            requiresKeyRing: true,
+            executionTimeout: TimeSpan.FromMinutes(2)),
     ];
 }

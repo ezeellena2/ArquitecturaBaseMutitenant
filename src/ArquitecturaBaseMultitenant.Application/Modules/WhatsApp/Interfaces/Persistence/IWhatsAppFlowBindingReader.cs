@@ -25,6 +25,13 @@ public interface IWhatsAppFlowBindingReader
     /// </summary>
     Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(DateTime nowUtc, int limit, CancellationToken ct);
 
+    Task<IReadOnlyList<WhatsAppFlowRetirementCheckRow>> ListRetirementCheckDueAsync(
+        DateTime nowUtc,
+        int limit,
+        bool includeDeferred,
+        CancellationToken ct) =>
+        ListRetirementCheckDueAsync(nowUtc, limit, ct);
+
     Task<WhatsAppFlowBindingRow?> FindByIdAsync(Guid bindingId, CancellationToken ct);
 
     /// <summary>
