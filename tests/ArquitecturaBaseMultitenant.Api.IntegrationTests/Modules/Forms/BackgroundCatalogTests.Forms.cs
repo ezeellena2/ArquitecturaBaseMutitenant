@@ -9,6 +9,11 @@ public sealed partial class BackgroundCatalogTests
         List<ExpectedScheduledJob> jobs,
         List<ExpectedQueuedMessage> messages)
     {
+        _ = jobs;
+        messages.Add(ExpectedQueuedMessage.For<ExecuteFormPublication>(
+            "forms.execute-publication",
+            [TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1)],
+            queue: "forms"));
     }
 
     [Fact]

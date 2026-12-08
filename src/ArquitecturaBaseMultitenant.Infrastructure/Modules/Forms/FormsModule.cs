@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Reports;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -34,6 +35,12 @@ public static class FormsModule
         services.AddScoped<IFormReader, FormReader>();
         services.AddScoped<IFormRecordReader, FormRecordReader>();
         services.AddScoped<IFormDashboardSettingsRepository, FormDashboardSettingsRepository>();
+        services.AddQueuedMessageListener(
+            "forms",
+            1,
+            static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.PublicationWorkerEnabled);
+        services.AddSingleton<FormPublicationRunner>();
+        services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
         services.AddHostedService<FormPublicationWorker>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();

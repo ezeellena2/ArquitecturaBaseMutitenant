@@ -1,8 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -56,6 +58,10 @@ public static class FormsModule
         services.AddScoped<FormPublicationPolicy>();
         services.AddScoped<FormPublicationChannelGuard>();
         services.AddScoped<FormVersionCreator>();
+        services.AddSingleton<IQueuedMessageContributor, FormsQueuedMessageContributor>();
+        services.AddScoped<IFormPublicationExecutionService, FormPublicationExecutionService>();
+        services.AddScoped<IQueuedMessageConsumer<ExecuteFormPublication>>(provider =>
+            provider.GetRequiredService<IFormPublicationExecutionService>());
         services.AddScoped<IFormMetaCallQuotaService, FormMetaCallQuotaService>();
         services.AddScoped<IFormPublicationService, FormPublicationService>();
         services.AddScoped<INotificationSource, FormPublicationNotificationSource>();

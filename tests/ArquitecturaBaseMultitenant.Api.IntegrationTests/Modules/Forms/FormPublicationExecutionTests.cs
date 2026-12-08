@@ -1,0 +1,317 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
+
+/// <summary>
+/// B11 (KAN-427, ADR 0076 §4): comprueba que la publicación de Formularios corra por el mensaje durable
+/// <see cref="ExecuteFormPublication"/> en la cola dedicada <c>forms</c> sin worker de sondeo, que dos mensajes de la misma
+/// publicación llamen a Meta una sola vez, que el próximo chequeo quede agendado a su hora en el almacén durable de Wolverine,
+/// y que con el módulo apagado la fila quede lista sin reclamarse.
+/// </summary>
+[Collection(ApiTestGroup.Name)]
+public sealed class FormPublicationExecutionTests(ApiFactory factory)
+{
+    private const string Root = FormsTestData.Forms;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Publication_created_publishes_via_dedicated_queue_without_polling_worker()
+    {
+        var channel = new FormPublicationsTests.FakeFormChannel();
+        await using var host = CreateHost(channel, workerEnabled: true);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, host, "Publicación por mensaje");
+        using var http = client;
+
+        var publicationId = await CreateAndStartPublicationAsync(http, "Formulario por cola");
+        await WaitForWorkStatusAsync(host.Services, publicationId, FormPublicationWorkStatus.Completed);
+
+        Assert.Equal([publicationId], channel.PublishCalls.ToArray());
+
+        await using var verifyScope = host.Services.CreateAsyncScope();
+        using var _ = verifyScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var publication = await verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<FormPublication>()
+            .AsNoTracking()
+            .SingleAsync(row => row.Id == publicationId, Ct);
+        Assert.Equal(FormPublicationState.Published, publication.State);
+    }
+
+    [Fact]
+    public async Task Two_messages_for_the_same_publication_call_meta_only_once()
+    {
+        var channel = new FormPublicationsTests.FakeFormChannel();
+        await using var producer = CreateHost(channel, workerEnabled: false);
+        var (client, _, _) = await FormsTestData.BusinessAsync(factory, producer, "Publicación duplicada");
+        using var http = client;
+
+        var publicationId = await CreateAndStartPublicationAsync(http, "Formulario duplicado");
+        Assert.Empty(channel.PublishCalls);
+
+        // Encola un segundo sobre para la misma publicación antes de abrir la réplica consumidora.
+        await using (var enqueueScope = producer.Services.CreateAsyncScope())
+        {
+            var queue = enqueueScope.ServiceProvider.GetRequiredService<IMessageQueue>();
+            var unitOfWork = enqueueScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var enqueued = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            {
+                await queue.SendAsync(new ExecuteFormPublication(publicationId), ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(enqueued.IsSuccess, enqueued.Error.Code);
+        }
+
+        await using var consumer = CreateHost(channel, workerEnabled: true);
+        using var _ = consumer.CreateClient();
+
+        await WaitForWorkStatusAsync(consumer.Services, publicationId, FormPublicationWorkStatus.Completed);
+        await Task.Delay(250, Ct);
+
+        Assert.Equal([publicationId], channel.PublishCalls.ToArray());
+    }
+
+    [Fact]
+    public async Task Pending_meta_outcome_schedules_next_check_at_next_check_at_utc()
+    {
+        var channel = new FormPublicationsTests.FakeFormChannel();
+        var nowUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        var expectedNextCheckAtUtc = new DateTime(
+            nowUtc.AddMinutes(5).Ticks - (nowUtc.AddMinutes(5).Ticks % TimeSpan.TicksPerMillisecond),
+            DateTimeKind.Utc);
+        channel.NextPublish = _ => new StructuredPublicationResult(
+            StructuredPublicationState.Pending,
+            RequiresReview: false,
+            FlowName: "Flow · v1 · pendiente",
+            ErrorCode: null,
+            Issues: [],
+            NextCheckAtUtc: expectedNextCheckAtUtc);
+
+        await using var host = CreateHost(channel, workerEnabled: true);
+        var (client, _, _) = await FormsTestData.BusinessAsync(factory, host, "Chequeo agendado");
+        using var http = client;
+
+        var publicationId = await CreateAndStartPublicationAsync(http, "Formulario pendiente");
+        await WaitForAttemptsAsync(host.Services, publicationId, expectedAttempts: 1);
+
+        Assert.Equal([publicationId], channel.PublishCalls.ToArray());
+
+        await using var verifyScope = host.Services.CreateAsyncScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var work = await db.Set<FormPublicationWork>()
+            .AsNoTracking()
+            .SingleAsync(row => row.Id == publicationId, Ct);
+        Assert.Equal(FormPublicationWorkStatus.Pending, work.Status);
+        Assert.Equal(expectedNextCheckAtUtc, work.NextCheckAtUtc);
+
+        var messageType = "forms.execute-publication";
+        var scheduledStatus = "Scheduled";
+        DateTime[] scheduledTimes = [];
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            scheduledTimes = await db.Database
+                .SqlQuery<DateTime>($"""
+                    SELECT execution_time AS "Value"
+                    FROM messaging.wolverine_queue_forms_scheduled
+                    WHERE message_type = {messageType}
+                    UNION ALL
+                    SELECT execution_time AS "Value"
+                    FROM messaging.wolverine_incoming_envelopes
+                    WHERE message_type = {messageType} AND status = {scheduledStatus} AND execution_time IS NOT NULL
+                    """)
+                .ToArrayAsync(Ct);
+            if (scheduledTimes.Any(scheduled => Math.Abs((scheduled - expectedNextCheckAtUtc).TotalSeconds) < 5))
+            {
+                break;
+            }
+
+            await Task.Delay(50, Ct);
+        }
+
+        Assert.Contains(scheduledTimes, scheduled => Math.Abs((scheduled - expectedNextCheckAtUtc).TotalSeconds) < 5);
+    }
+
+    [Fact]
+    public async Task Disabled_forms_module_leaves_publication_ready_without_claiming_or_calling_meta()
+    {
+        var channel = new FormPublicationsTests.FakeFormChannel();
+        await using var producer = CreateHost(channel, workerEnabled: false);
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, producer, "Módulo apagado");
+        using var http = client;
+
+        var publicationId = await CreateAndStartPublicationAsync(http, "Formulario en pausa");
+        await DisableFormsAsync(producer.Services, tenantId);
+
+        await using var consumer = CreateHost(channel, workerEnabled: true);
+        await using (var consumeScope = consumer.Services.CreateAsyncScope())
+        {
+            var result = await consumeScope.ServiceProvider
+                .GetRequiredService<IFormPublicationExecutionService>()
+                .ConsumeAsync(new ExecuteFormPublication(publicationId), Ct);
+            Assert.True(result.IsSuccess, result.Error.Code);
+        }
+
+        Assert.Empty(channel.PublishCalls);
+        await using var verifyScope = producer.Services.CreateAsyncScope();
+        var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var work = await db.Set<FormPublicationWork>().AsNoTracking().SingleAsync(row => row.Id == publicationId, Ct);
+        Assert.Equal(FormPublicationWorkStatus.Pending, work.Status);
+        Assert.Equal(0, work.Attempts);
+        Assert.Null(work.LeaseExpiresAtUtc);
+    }
+
+    private WebApplicationFactory<Program> CreateHost(FormPublicationsTests.FakeFormChannel channel, bool workerEnabled) =>
+        factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Forms:PublicationWorkerEnabled", workerEnabled ? "true" : "false");
+            builder.ConfigureTestServices(services =>
+            {
+                for (var index = services.Count - 1; index >= 0; index--)
+                {
+                    if (services[index].ServiceType == typeof(IHostedService)
+                        && services[index].ImplementationType == typeof(FormPublicationWorker))
+                    {
+                        services.RemoveAt(index);
+                    }
+                }
+
+                services.RemoveAll<IStructuredFormChannel>();
+                services.AddScoped<IStructuredFormChannel>(_ => channel);
+            });
+        });
+
+    private static async Task<Guid> CreateAndStartPublicationAsync(HttpClient client, string name)
+    {
+        using var createRequest = new HttpRequestMessage(HttpMethod.Post, Root)
+        {
+            Content = JsonContent.Create(new
+            {
+                name,
+                audience = "Both",
+                submitLabel = "Enviar",
+                questions = new object[]
+                {
+                    new { type = "ShortText", label = "Cliente", required = true, maxLength = 80 },
+                },
+            }),
+        };
+        createRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var created = await client.SendAsync(createRequest, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var formId = (await ReadJsonAsync(created)).GetProperty("id").GetGuid();
+
+        using var checkResponse = await client.PostAsync($"{Root}/{formId}/publication-checks", content: null, Ct);
+        Assert.Equal(HttpStatusCode.OK, checkResponse.StatusCode);
+        var contentHash = (await ReadJsonAsync(checkResponse)).GetProperty("contentHash").GetString()!;
+
+        using var pubRequest = new HttpRequestMessage(HttpMethod.Post, $"{Root}/{formId}/publications")
+        {
+            Content = JsonContent.Create(new { contentHash }),
+        };
+        pubRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var accepted = await client.SendAsync(pubRequest, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        return (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+    }
+
+    private static async Task DisableFormsAsync(IServiceProvider services, Guid tenantId)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var saved = await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var repo = scope.ServiceProvider.GetRequiredService<ITenantFeatureRepository>();
+            await repo.LockAsync(tenantId, "forms", ct);
+            var current = await db.Set<TenantFeature>()
+                .SingleAsync(row => row.TenantId == tenantId && row.FeatureKey == "forms", ct);
+            var updated = current.Update(false, TenantFeatureSource.Manual, null);
+            Assert.True(updated.IsSuccess, updated.Error.Code);
+            repo.MarkUpdated(current);
+            scope.ServiceProvider.GetRequiredService<ISecurityEventRepository>().Add(
+                SecurityEvent.ForTenantFeatures(
+                    AuditActorKind.System,
+                    Guid.Empty,
+                    tenantId,
+                    "Disable forms in B11 test",
+                    scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+        Assert.True(saved.IsSuccess, saved.Error.Code);
+    }
+
+    private static async Task WaitForWorkStatusAsync(IServiceProvider services, Guid publicationId, FormPublicationWorkStatus expected)
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            await using var scope = services.CreateAsyncScope();
+            var current = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .Set<FormPublicationWork>()
+                .AsNoTracking()
+                .SingleAsync(row => row.Id == publicationId, Ct);
+            if (current.Status == expected)
+            {
+                return;
+            }
+
+            await Task.Delay(50, Ct);
+        }
+
+        await using var finalScope = services.CreateAsyncScope();
+        var finalRow = await finalScope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<FormPublicationWork>()
+            .AsNoTracking()
+            .SingleAsync(row => row.Id == publicationId, Ct);
+        Assert.Equal(expected, finalRow.Status);
+    }
+
+    private static async Task WaitForAttemptsAsync(IServiceProvider services, Guid publicationId, int expectedAttempts)
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            await using var scope = services.CreateAsyncScope();
+            var current = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .Set<FormPublicationWork>()
+                .AsNoTracking()
+                .SingleAsync(row => row.Id == publicationId, Ct);
+            if (current.Attempts >= expectedAttempts)
+            {
+                return;
+            }
+
+            await Task.Delay(50, Ct);
+        }
+
+        await using var finalScope = services.CreateAsyncScope();
+        var finalRow = await finalScope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .Set<FormPublicationWork>()
+            .AsNoTracking()
+            .SingleAsync(row => row.Id == publicationId, Ct);
+        Assert.Equal(expectedAttempts, finalRow.Attempts);
+    }
+
+    private static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response)
+    {
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        return doc.RootElement.Clone();
+    }
+}

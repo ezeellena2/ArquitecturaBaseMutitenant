@@ -7,5 +7,5 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed partial class TenantScopeUsageTests
 {
     static partial void ContributeFormsTenantJobRunnerCallers(HashSet<string> declared) =>
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormPublicationWorker");
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormPublicationRunner");
 }

@@ -26,11 +26,7 @@ internal sealed class FormPublicationRepository(
     public async Task<IReadOnlyList<FormPublicationWorkRow>> ListReadyAsync(DateTime nowUtc, int take, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(take, 1);
-        var enabledTenants = context.Set<TenantFeature>().AsNoTracking()
-            .Where(feature => feature.FeatureKey == "forms"
-                && feature.Enabled
-                && (feature.ExpiresAtUtc == null || nowUtc < feature.ExpiresAtUtc))
-            .Select(feature => feature.TenantId);
+        var enabledTenants = EnabledFormsTenants(nowUtc);
 
         var rows = await context.Set<FormPublicationWork>().AsNoTracking()
             .Where(work => enabledTenants.Contains(work.TenantId)
@@ -42,16 +38,35 @@ internal sealed class FormPublicationRepository(
             .Take(take)
             .ToListAsync(ct);
 
-        return
-        [
-            .. rows.Select(work => new FormPublicationWorkRow(
-                work.Id,
-                new ExecutionActor(work.ActorUserId, Access.Business, work.TenantId, work.Culture, work.TimeZoneId)
-                {
-                    TenantKind = TenantKind.Business,
-                })),
-        ];
+        return [.. rows.Select(ToWorkRow)];
     }
+
+    public async Task<FormPublicationWorkRow?> FindReadyAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct)
+    {
+        var enabledTenants = EnabledFormsTenants(nowUtc);
+        var work = await context.Set<FormPublicationWork>().AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == publicationId
+                && enabledTenants.Contains(row.TenantId)
+                && ((row.Status == FormPublicationWorkStatus.Pending
+                        && (row.NextCheckAtUtc == null || row.NextCheckAtUtc <= nowUtc))
+                    || (row.Status == FormPublicationWorkStatus.Running && row.LeaseExpiresAtUtc <= nowUtc)), ct);
+        return work is null ? null : ToWorkRow(work);
+    }
+
+    private IQueryable<Guid> EnabledFormsTenants(DateTime nowUtc) =>
+        context.Set<TenantFeature>().AsNoTracking()
+            .Where(feature => feature.FeatureKey == "forms"
+                && feature.Enabled
+                && (feature.ExpiresAtUtc == null || nowUtc < feature.ExpiresAtUtc))
+            .Select(feature => feature.TenantId);
+
+    private static FormPublicationWorkRow ToWorkRow(FormPublicationWork work) =>
+        new(
+            work.Id,
+            new ExecutionActor(work.ActorUserId, Access.Business, work.TenantId, work.Culture, work.TimeZoneId)
+            {
+                TenantKind = TenantKind.Business,
+            });
 
     public async Task<FormPublicationWork?> ClaimWorkAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct)
     {

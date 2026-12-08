@@ -288,6 +288,7 @@ internal sealed partial class FormPublicationService(
         repository.AddVersion(created.Value.Version);
         repository.Add(created.Value.Publication);
         repository.AddWork(created.Value.Work);
+        await versionCreator.EnqueuePublicationAsync(created.Value.Publication.Id, ct);
 
         return new FormPublicationAcceptedResponse(created.Value.Publication.Id, created.Value.Publication.State);
     }
@@ -390,7 +391,7 @@ internal sealed partial class FormPublicationService(
                     if (publication.State == FormPublicationState.NeedsReview) return true;
                     var pending = publication.MarkPublishing();
                     if (pending.IsFailure) return pending.Error;
-                    work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
+                    await versionCreator.ScheduleNextCheckAsync(work, nowUtc, outcome.NextCheckAtUtc, ct);
                     return true;
                 }
 
@@ -407,7 +408,7 @@ internal sealed partial class FormPublicationService(
                     if (publication.State == FormPublicationState.NeedsReview) return true;
                     var unconfirmed = publication.MarkUnconfirmed(outcome.ErrorCode);
                     if (unconfirmed.IsFailure) return unconfirmed.Error;
-                    work?.ScheduleNextCheck(nowUtc, outcome.NextCheckAtUtc);
+                    await versionCreator.ScheduleNextCheckAsync(work, nowUtc, outcome.NextCheckAtUtc, ct);
                     return true;
                 }
 

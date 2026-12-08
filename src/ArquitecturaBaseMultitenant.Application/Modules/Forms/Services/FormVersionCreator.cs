@@ -1,6 +1,8 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -19,7 +21,8 @@ internal sealed record CreatedFormPublication(FormVersion Version, FormPublicati
 internal sealed class FormVersionCreator(
     IFormCatalogRepository catalogRepository,
     IExecutionActorFactory actors,
-    IAuditLog auditLog)
+    IAuditLog auditLog,
+    IMessageQueue messageQueue)
 {
     public Task LockDraftCatalogsAsync(FormDraft draft, CancellationToken ct)
     {
@@ -42,10 +45,31 @@ internal sealed class FormVersionCreator(
         if (sealedVersion.IsFailure) return sealedVersion.Error;
 
         var publication = FormPublication.Create(definition.Id, sealedVersion.Value.Id, actor.Value.OwnerUserId, nowUtc);
-        var work = FormPublicationWork.Create(publication.Id, tenantId, actor.Value.OwnerUserId, actor.Value.Culture, actor.Value.TimeZoneId);
+        var work = FormPublicationWork.Create(publication.Id, tenantId, actor.Value.OwnerUserId, actor.Value.Culture, actor.Value.TimeZoneId, nowUtc);
         state.LockPrefix(nowUtc);
 
         return new CreatedFormPublication(sealedVersion.Value, publication, work);
+    }
+
+    public Task EnqueuePublicationAsync(Guid publicationId, CancellationToken ct) =>
+        messageQueue.SendAsync(new ExecuteFormPublication(publicationId), ct);
+
+    public async Task ScheduleNextCheckAsync(FormPublicationWork? work, DateTime nowUtc, DateTime? explicitNextCheckAtUtc, CancellationToken ct)
+    {
+        if (work is null)
+        {
+            return;
+        }
+
+        work.ScheduleNextCheck(nowUtc, explicitNextCheckAtUtc);
+        if (work.NextCheckAtUtc is { } nextCheckAtUtc && nextCheckAtUtc > nowUtc)
+        {
+            await messageQueue.SendAsync(new ExecuteFormPublication(work.Id), nextCheckAtUtc - nowUtc, ct);
+        }
+        else
+        {
+            await messageQueue.SendAsync(new ExecuteFormPublication(work.Id), ct);
+        }
     }
 
     /// <summary>

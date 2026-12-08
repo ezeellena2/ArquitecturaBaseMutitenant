@@ -11,6 +11,8 @@ public interface IFormPublicationRepository
 {
     Task<IReadOnlyList<FormPublicationWorkRow>> ListReadyAsync(DateTime nowUtc, int take, CancellationToken ct);
 
+    Task<FormPublicationWorkRow?> FindReadyAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct);
+
     Task<FormPublicationWork?> ClaimWorkAsync(Guid publicationId, DateTime nowUtc, CancellationToken ct);
 
     Task<FormPublicationWork?> GetWorkForUpdateAsync(Guid publicationId, CancellationToken ct);
