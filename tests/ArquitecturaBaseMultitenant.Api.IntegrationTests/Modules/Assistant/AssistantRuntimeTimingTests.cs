@@ -12,7 +12,7 @@ public sealed class AssistantRuntimeTimingTests
         var admittedAtUtc = clock.GetUtcNow().UtcDateTime;
         var deadlineAtUtc = admittedAtUtc.AddMinutes(3);
         clock.Advance(TimeSpan.FromMinutes(2.5));
-        using var cancellation = AssistantTurnWorker.CreateDeadline(deadlineAtUtc, clock);
+        using var cancellation = AssistantTurnRunner.CreateDeadline(deadlineAtUtc, clock);
         clock.Advance(TimeSpan.FromSeconds(29));
         Assert.False(cancellation.IsCancellationRequested);
         clock.Advance(TimeSpan.FromSeconds(1));
@@ -23,7 +23,7 @@ public sealed class AssistantRuntimeTimingTests
     public void An_expired_turn_is_cancelled_before_any_provider_work()
     {
         var clock = new FakeTimeProvider();
-        using var cancellation = AssistantTurnWorker.CreateDeadline(clock.GetUtcNow().UtcDateTime.AddTicks(-1), clock);
+        using var cancellation = AssistantTurnRunner.CreateDeadline(clock.GetUtcNow().UtcDateTime.AddTicks(-1), clock);
         Assert.True(cancellation.IsCancellationRequested);
     }
 }

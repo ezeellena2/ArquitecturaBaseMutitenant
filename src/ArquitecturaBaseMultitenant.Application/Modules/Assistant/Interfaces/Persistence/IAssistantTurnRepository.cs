@@ -8,6 +8,8 @@ public interface IAssistantTurnRepository
 {
     Task<IReadOnlyList<AssistantTurnDiscovery>> ListReadyAsync(DateTime nowUtc, CancellationToken ct);
     Task<IReadOnlyList<AssistantTurnDiscovery>> ReserveReadyAsync(DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct);
+    Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct);
+    Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct);
     Task<AssistantTurnWork?> GetWorkAsync(Guid turnId, bool forUpdate, CancellationToken ct);
     Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct);
     Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct);

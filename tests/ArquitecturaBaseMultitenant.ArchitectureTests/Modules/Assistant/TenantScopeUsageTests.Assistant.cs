@@ -5,7 +5,7 @@ public sealed partial class TenantScopeUsageTests
 {
     static partial void ContributeAssistantTenantJobRunnerCallers(HashSet<string> declared)
     {
-        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnWorker");
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnRunner");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention.AssistantRetentionJob");
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Retention.AssistantSnapshotRetentionJob");
     }

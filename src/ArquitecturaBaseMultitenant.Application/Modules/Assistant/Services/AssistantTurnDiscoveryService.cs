@@ -32,4 +32,15 @@ internal sealed class AssistantTurnDiscoveryService(
                 Result.Success(await turns.ReserveReadyAsync(clock.GetUtcNow().UtcDateTime, options.Value.ReservationLeaseDuration, innerCt)),
                 CommitPolicy.OnSuccess, ct);
         });
+
+    public Task<Result<AssistantTurnDiscovery?>> ReserveAsync(Guid turnId, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "AssistantTurnReserve", async () =>
+        {
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            if (!await turns.IsReadyAsync(turnId, nowUtc, ct))
+                return Result.Success<AssistantTurnDiscovery?>(null);
+            return await unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+                Result.Success(await turns.ReserveAsync(turnId, clock.GetUtcNow().UtcDateTime, options.Value.ReservationLeaseDuration, innerCt)),
+                CommitPolicy.OnSuccess, ct);
+        });
 }

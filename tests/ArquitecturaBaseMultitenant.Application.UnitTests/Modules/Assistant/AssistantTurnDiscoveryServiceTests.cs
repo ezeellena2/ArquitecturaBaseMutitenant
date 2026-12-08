@@ -74,6 +74,26 @@ public sealed class AssistantTurnDiscoveryServiceTests
         Assert.Equal(NowUtc.AddSeconds(1).Add(options.LeaseDuration), work.LeaseExpiresAtUtc);
     }
 
+    [Fact]
+    public async Task Reserve_by_id_opens_no_transaction_when_not_ready_and_reserves_once_when_ready()
+    {
+        var ready = Discovery();
+        var turns = new ReadyTurns([ready]);
+        var unitOfWork = new FakeUnitOfWork();
+
+        var missing = await Service(turns, unitOfWork, new AssistantOptions()).ReserveAsync(Guid.CreateVersion7(), Ct);
+        Assert.True(missing.IsSuccess);
+        Assert.Null(missing.Value);
+        Assert.Equal(0, unitOfWork.Transactions);
+
+        var found = await Service(turns, unitOfWork, new AssistantOptions()).ReserveAsync(ready.TurnId, Ct);
+        Assert.True(found.IsSuccess);
+        Assert.Equal(ready.TurnId, found.Value!.TurnId);
+        Assert.NotNull(found.Value.LeaseId);
+        Assert.Equal((1, 1), (unitOfWork.Transactions, unitOfWork.Commits));
+        Assert.Single(turns.Reservations);
+    }
+
     private static AssistantTurnDiscoveryService Service(ReadyTurns turns, FakeUnitOfWork unitOfWork, AssistantOptions options) =>
         new(turns, Options.Create(options), unitOfWork, new FakeTimeProvider(new DateTimeOffset(NowUtc)),
             new FakeLogger<AssistantTurnDiscoveryService>());
@@ -91,6 +111,14 @@ public sealed class AssistantTurnDiscoveryServiceTests
         {
             Reservations.Add(leaseDuration);
             return Task.FromResult<IReadOnlyList<AssistantTurnDiscovery>>([.. ready.Select(item => item with { LeaseId = Guid.CreateVersion7() })]);
+        }
+        public Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
+            Task.FromResult(ready.Any(item => item.TurnId == turnId));
+        public Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
+        {
+            if (ready.FirstOrDefault(item => item.TurnId == turnId) is not { } match) return Task.FromResult<AssistantTurnDiscovery?>(null);
+            Reservations.Add(leaseDuration);
+            return Task.FromResult<AssistantTurnDiscovery?>(match with { LeaseId = Guid.CreateVersion7() });
         }
         public Task<AssistantTurnWork?> GetWorkAsync(Guid turnId, bool forUpdate, CancellationToken ct) => throw new NotSupportedException();
         public Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct) => throw new NotSupportedException();

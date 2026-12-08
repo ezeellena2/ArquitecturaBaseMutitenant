@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
@@ -12,15 +13,16 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
     IIdempotentRequestContext requests, AssistantConversationPolicy policy, IAssistantConfigurationPolicy configuration,
-    AssistantLimitGuard limits, AssistantSnapshotPrivacyGuard privacy, AssistantTurnPreparationBuilder preparation, TimeProvider clock)
+    AssistantLimitGuard limits, AssistantTurnPreparationBuilder preparation, IMessageQueue messageQueue, TimeProvider clock)
 {
     internal Task<Result<AssistantTurnPreparation>> PrepareAsync(Guid? conversationId, CancellationToken ct) => preparation.BuildAsync(conversationId, ct);
+
     internal async Task<Result<AssistantTurnAdmission>> AdmitAsync(Guid conversationId, SendAssistantMessageRequest input,
         AssistantTurnPreparation prepared, CancellationToken ct)
     {
         var actor = prepared.Actor;
         var request = requests.Request ?? throw new InvalidOperationException("A durable request is required.");
-        var protectedOwner = await privacy.LockAsync(actor.OwnerUserId, prepared.Subjects, ct);
+        var protectedOwner = await preparation.LockSubjectsAsync(prepared, ct);
         if (protectedOwner.IsFailure) return protectedOwner.Error;
         await durable.LockAsync(actor.OwnerUserId, actor.Access, request.Key, conversationId, ct);
         var allowed = await policy.AuthorizeAsync(ct);
@@ -33,14 +35,7 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         if (await turns.FindActiveAsync(actor.OwnerUserId, actor.Access, conversationId, ct) is not null) return AssistantErrors.TurnInProgress;
         var attachmentIds = input.AttachmentIds ?? [];
         if (!await turns.ValidateAttachmentsAsync(actor.OwnerUserId, actor.Access, conversationId, attachmentIds, ct)) return AssistantErrors.AttachmentNotFound;
-        var history = await turns.ListHistoryPrivacyAsync(actor.OwnerUserId, actor.Access, conversationId, ct);
-        if (!AssistantTurnPreparationBuilder.IsReadable(history)) return AssistantErrors.ConversationUnavailable;
-        if (!AssistantTurnPreparationBuilder.HasKnownProvenance(history)) return AssistantErrors.ConversationNotFound;
-        var subjects = history.SelectMany(message => message.SubjectUserIds).Distinct().Order().ToArray();
-        // A changed context requires a fresh preflight; never acquire new account shares after conversation locks.
-        if (!history.Select(message => message.Id).SequenceEqual(prepared.History.Select(message => message.Id)) ||
-            !subjects.SequenceEqual(prepared.Subjects)) return RequestErrors.InProgress;
-        var safe = await privacy.CheckAsync(actor.OwnerUserId, subjects, ct);
+        var safe = await preparation.RevalidateHistoryAsync(conversationId, prepared, ct);
         if (safe.IsFailure) return safe.Error;
         var resolved = await configuration.ResolveAsync(ct);
         // La clave ilegible y el proveedor desconocido son códigos del turno (0064 §6 y §7), no de HTTP: antes del stream, el
@@ -53,14 +48,14 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         var reserved = await limits.ReserveAsync(new AssistantFinanceAdmission(turn.Id,
             new AssistantFinancialBinding(actor.OwnerUserId, actor.Access, actor.TenantId), config.Mode, config.DailyMessageLimit,
             config.MonthlyBudget, prepared.OrganizationTimeZoneId, AssistantPriceSnapshotBuilder.Build(config.Model, config.Reference),
-            conversation.Title is null && history.Count == 0 ? config.TitlePrice : null), ct);
+            conversation.Title is null && prepared.History.Count == 0 ? config.TitlePrice : null), ct);
         if (reserved.IsFailure) return reserved.Error;
         var userMessage = turns.AddMessage(conversationId, actor.Access, "User", "Complete", input.Text, nowUtc);
         await turns.BindAttachmentsAsync(actor.OwnerUserId, actor.Access, conversationId, userMessage, attachmentIds, ct);
-        var assistantMessage = turns.AddMessage(conversationId, actor.Access, "Assistant", "Generating", null, nowUtc.AddTicks(10), subjects);
+        var assistantMessage = turns.AddMessage(conversationId, actor.Access, "Assistant", "Generating", null, nowUtc.AddTicks(10), prepared.Subjects);
         var reference = new IdempotentReference("assistant.turn", Guid.Empty, 200, null);
         var binding = durable.Add(actor.OwnerUserId, actor.Access, request, conversationId, reference,
-            AssistantTurnJson.Serialize(turn.Id), null, nowUtc, subjects);
+            AssistantTurnJson.Serialize(turn.Id), null, nowUtc, prepared.Subjects);
         turn.Bind(userMessage, assistantMessage, binding.Id);
         turn.CaptureContext(prepared.History.Select(message => message.Id).Append(userMessage).ToArray());
         turns.Touch(conversation, nowUtc);
@@ -75,8 +70,10 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         turns.Add(AssistantTurnWork.Create(turn.Id, actor.OwnerUserId, actor.Access, actor.TenantId, actor.TenantKind,
             actor.Culture, actor.TimeZoneId, actor.SessionStartedAtUtc, config.Model.Id, config.Model.ProviderModelId,
             config.Effort.ToString(), reserved.Value.Funding, nowUtc, nowUtc.Add(prepared.TurnTimeout), offered.Count > 0));
+        await messageQueue.SendAsync(new ExecuteAssistantTurn(turn.Id), ct);
         return new AssistantTurnAdmission(reference with { Id = binding.Id }, turn.Id);
     }
+
     internal async Task<Result> StopAsync(Guid conversationId, Guid turnId, AssistantTurnPreparation prepared, CancellationToken ct)
     {
         var actor = prepared.Actor;
@@ -90,5 +87,6 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         if (!work.IsTerminal) work.RequestStop();
         return Result.Success();
     }
+
     internal Task<Guid?> ActiveAsync(Guid owner, Domain.Users.Access access, Guid id, CancellationToken ct) => turns.FindActiveAsync(owner, access, id, ct);
 }

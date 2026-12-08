@@ -32,7 +32,7 @@
 - `BackgroundSchemaGrantsTests` (E17, KAN-436), `RuntimeRoleTests` (E0), `ScheduledJobClusterTests` (E17, KAN-436)
 - `OpsDashboardTests` (E17, KAN-437), `MessagingSchemaDriftTests` (E17, KAN-439), `MessagingCodegenTests` (E17, KAN-439), `MetricTagsTests` (E9), `MessageQueueOutboxTests` (E17, KAN-439)
 - `QueuedMessageRunnerTests` (E17, KAN-439), `QueuedMessageShapeTests` (E17, KAN-439), `MessagingSchemaMigrationTests` (E17, KAN-439)
-- `DrainGateTests` (E17, KAN-422), `OutboxDrainSignalTests` (E17, KAN-401), `OutboxRescueTests` (E17, KAN-401)
+- `DrainGateTests` (E17, KAN-422), `OutboxDrainSignalTests` (E17, KAN-401), `OutboxRescueTests` (E17, KAN-401), `AssistantTurnExecutionTests` (E17, KAN-426)
 
 ## Detalle
 [ADR 0076](../decisions/0076-mensajeria-y-trabajos-programados.md) · [concurrencia](concurrencia.md) · [guardado](guardado.md) · [multitenancy](multitenancy.md)

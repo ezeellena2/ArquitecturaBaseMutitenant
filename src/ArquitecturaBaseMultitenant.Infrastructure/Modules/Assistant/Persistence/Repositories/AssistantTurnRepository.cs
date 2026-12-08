@@ -55,6 +55,28 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         return reserved;
     }
 
+    public Task<bool> IsReadyAsync(Guid turnId, DateTime nowUtc, CancellationToken ct) =>
+        db.Set<AssistantTurnWork>().AsNoTracking()
+            .Where(row => row.Id == turnId)
+            .Where(row => row.Status == AssistantTurnStatus.Pending || row.Status == AssistantTurnStatus.Running && row.LeaseExpiresAtUtc <= nowUtc)
+            .Where(row => row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion || row.DeadlineAtUtc <= nowUtc)
+            .AnyAsync(ct);
+
+    public async Task<AssistantTurnDiscovery?> ReserveAsync(Guid turnId, DateTime nowUtc, TimeSpan leaseDuration, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        var row = await db.Set<AssistantTurnWork>().FromSqlInterpolated($"""
+            SELECT * FROM platform."AssistantTurnWorks"
+            WHERE "Id" = {turnId}
+              AND ("Status" = 'Pending' OR ("Status" = 'Running' AND "LeaseExpiresAtUtc" <= {nowUtc}))
+              AND ("EngineVersion" <= {AssistantTurnWork.CurrentEngineVersion} OR "DeadlineAtUtc" <= {nowUtc})
+            FOR UPDATE SKIP LOCKED
+            """).SingleOrDefaultAsync(ct);
+        if (row is null) return null;
+        var lease = Guid.NewGuid();
+        return row.Claim(lease, nowUtc, leaseDuration) ? ToDiscovery(row, lease) : null;
+    }
+
     private static AssistantTurnDiscovery ToDiscovery(AssistantTurnWork row, Guid? leaseId = null) =>
         new(row.Id, new ExecutionActor(row.OwnerUserId, row.Access, row.ScopeTenantId, row.Culture, row.TimeZoneId)
         { TenantKind = row.TenantKind, SessionStartedAtUtc = row.SessionStartedAtUtc },

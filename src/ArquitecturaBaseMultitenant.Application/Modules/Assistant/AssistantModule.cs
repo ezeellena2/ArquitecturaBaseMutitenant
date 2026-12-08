@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Resources;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
@@ -38,6 +40,10 @@ public static class AssistantModule
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal.IAccountDeletionParticipant, AssistantAccountDeletionParticipant>();
         services.AddScoped<IAssistantTurnService, AssistantTurnService>();
         services.AddScoped<IAssistantTurnDiscoveryService, AssistantTurnDiscoveryService>();
+        services.AddScoped<IAssistantTurnExecutionService, AssistantTurnExecutionService>();
+        services.AddScoped<IQueuedMessageConsumer<ExecuteAssistantTurn>>(provider =>
+            provider.GetRequiredService<IAssistantTurnExecutionService>());
+        services.AddSingleton<IQueuedMessageContributor, AssistantQueuedMessageContributor>();
         services.AddScoped<AssistantTurnPreparationBuilder>();
         services.AddScoped<AssistantTurnRequester>();
         services.AddScoped<AssistantTurnWriter>();

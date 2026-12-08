@@ -31,7 +31,7 @@ public sealed class AssistantTurnStreamCheckpointTests
         var worker = CreateWorker(clock);
         var service = new RecordingTurnService();
         var run = CreateTurnRun(clock, service);
-        var big = new string('x', AssistantTurnWorker.CheckpointMaxCharacters - 1);
+        var big = new string('x', AssistantTurnRunner.CheckpointMaxCharacters - 1);
         var client = new ScriptedChatClient(
         [
             Step.Usage(input: 17, output: 1),
@@ -48,7 +48,7 @@ public sealed class AssistantTurnStreamCheckpointTests
         var emitted = false;
 
         var (_, counts, pending) = await worker.StreamWithRetryAsync(run, client, [.. run.Turn.Messages],
-            new AssistantTurnWorker.TurnOutcome(), execution, () => emitted, () => emitted = true);
+            new AssistantTurnRunner.TurnOutcome(), execution, () => emitted, () => emitted = true);
 
         // El primero sale enseguida; «b» y «c» esperan (249 ms); «d» cumple los 250 ms; el texto largo espera hasta juntar 4.096.
         Assert.Equal(["a", "bcd", big + "y"], service.Checkpoints.Select(checkpoint => checkpoint.Delta));
@@ -71,7 +71,7 @@ public sealed class AssistantTurnStreamCheckpointTests
         // El plazo vence justo después del último fragmento, el del uso del cierre, y el stream termina sin error.
         var client = new ScriptedChatClient([Step.Usage(17, 1), Step.Text("Hola"), Step.Text(" mundo"), Step.Usage(null, 25)], clock,
             atEnd: execution.Cancel);
-        var outcome = new AssistantTurnWorker.TurnOutcome();
+        var outcome = new AssistantTurnRunner.TurnOutcome();
 
         await worker.RunCallsAsync(run, client, outcome, execution);
 
@@ -96,7 +96,7 @@ public sealed class AssistantTurnStreamCheckpointTests
         var run = CreateTurnRun(clock, service);
         using var execution = new CancellationTokenSource();
         var client = new ScriptedChatClient([Step.Usage(17, 1), Step.Text("Hola"), Step.Usage(null, 25)], clock);
-        var outcome = new AssistantTurnWorker.TurnOutcome();
+        var outcome = new AssistantTurnRunner.TurnOutcome();
 
         await worker.RunCallsAsync(run, client, outcome, execution);
 
@@ -104,14 +104,14 @@ public sealed class AssistantTurnStreamCheckpointTests
         Assert.Equal(AssistantErrors.TurnInProgress.Code, outcome.Code);
     }
 
-    private static AssistantTurnWorker CreateWorker(TimeProvider clock)
+    private static AssistantTurnRunner CreateWorker(TimeProvider clock)
     {
         var scopes = new EmptyScopeFactory();
         var keyRing = new AiKeyRingReadiness(scopes, NullLogger<AiKeyRingReadiness>.Instance);
-        return new AssistantTurnWorker(scopes, clock, Options.Create(new AssistantOptions()), keyRing, NullLogger<AssistantTurnWorker>.Instance);
+        return new AssistantTurnRunner(scopes, clock, Options.Create(new AssistantOptions()), keyRing, NullLogger<AssistantTurnRunner>.Instance);
     }
 
-    private static AssistantTurnWorker.TurnRun CreateTurnRun(TimeProvider clock, IAssistantTurnService service)
+    private static AssistantTurnRunner.TurnRun CreateTurnRun(TimeProvider clock, IAssistantTurnService service)
     {
         var actor = new ExecutionActor(Guid.CreateVersion7(), Access.Consumer, null, "es-AR", "America/Argentina/Buenos_Aires");
         var discovery = new AssistantTurnDiscovery(Guid.CreateVersion7(), actor, true);
@@ -119,7 +119,7 @@ public sealed class AssistantTurnStreamCheckpointTests
         var lease = Guid.CreateVersion7();
         var execution = new AssistantTurnExecution(discovery.TurnId, lease, [new ChatMessage(ChatRole.User, "Hola")],
             Array.Empty<AITool>(), binding, false, Guid.CreateVersion7(), null, clock.GetUtcNow().UtcDateTime.AddMinutes(3));
-        return new AssistantTurnWorker.TurnRun(new EmptyServiceProvider(), service, discovery, execution, lease);
+        return new AssistantTurnRunner.TurnRun(new EmptyServiceProvider(), service, discovery, execution, lease);
     }
 
     private sealed record Step(string? Fragment, long? InputTokens, long? OutputTokens, TimeSpan After)

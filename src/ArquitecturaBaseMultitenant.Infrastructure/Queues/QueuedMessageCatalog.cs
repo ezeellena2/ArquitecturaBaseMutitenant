@@ -10,6 +10,7 @@ using Wolverine;
 using Wolverine.Configuration;
 using Wolverine.ErrorHandling;
 using Wolverine.Postgresql;
+using Wolverine.Postgresql.Transport;
 using Wolverine.Runtime.Handlers;
 using Wolverine.Util;
 
@@ -154,13 +155,21 @@ public sealed class QueuedMessageCatalog
 /// </summary>
 internal sealed class QueuedMessageContributorsExtension(
     QueuedMessageCatalog catalog,
-    IConfiguration configuration) : IWolverineExtension
+    IConfiguration configuration,
+    IServiceProvider serviceProvider) : IWolverineExtension
 {
     public void Configure(WolverineOptions options)
     {
         var queueOptions = QueuesRegistration.ReadQueueOptions(configuration);
+        var transport = options.Transports.OfType<PostgresqlTransport>().FirstOrDefault();
         foreach (var listener in catalog.Listeners)
         {
+            if (listener.IsEnabled is not null && !listener.IsEnabled(serviceProvider))
+            {
+                _ = transport?.Queues[listener.QueueName];
+                continue;
+            }
+
             QueuesRegistration.ConfigureQueueListener(
                 options.ListenToPostgresqlQueue(listener.QueueName),
                 listener.MaxParallelMessages,

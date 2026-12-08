@@ -3,12 +3,14 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persi
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.Repositories;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant;
 
@@ -22,6 +24,12 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnStore, TenantAssistantTurnStore>();
         services.AddScoped<AssistantTurnStore, PlatformAssistantTurnStore>();
         services.AddScoped<IAssistantChatContext, AssistantChatContext>();
+        services.AddQueuedMessageListener(
+            "assistant",
+            AssistantTechnicalLimits.TurnsPerCopy,
+            static provider => provider.GetRequiredService<IOptions<AssistantOptions>>().Value.TurnWorkerEnabled);
+        services.AddSingleton<AssistantTurnRunner>();
+        services.AddSingleton<IAssistantTurnRunner>(provider => provider.GetRequiredService<AssistantTurnRunner>());
         services.AddHostedService<AssistantTurnWorker>();
         services.AddScoped<IAssistantConversationReader, AssistantConversationReader>();
         services.AddScoped<IAssistantNoticeReader, AssistantNoticeReader>();

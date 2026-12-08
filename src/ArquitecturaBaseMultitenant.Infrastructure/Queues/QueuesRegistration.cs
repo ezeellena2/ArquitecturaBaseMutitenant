@@ -22,7 +22,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 /// Declaración en DI de una cola PostgreSQL dedicada de Wolverine aportada por un módulo con su tope de paralelismo y
 /// recepción por copia (ADR 0076 §4 y §6, KAN-422).
 /// </summary>
-public sealed record QueuedMessageListenerRegistration(string QueueName, int MaxParallelMessages);
+public sealed record QueuedMessageListenerRegistration(
+    string QueueName,
+    int MaxParallelMessages,
+    Func<IServiceProvider, bool>? IsEnabled = null);
 
 /// <summary>
 /// Registra Wolverine sobre PostgreSQL (<c>messaging</c>, cola <c>work</c> y colas dedicadas por módulo con
@@ -41,7 +44,8 @@ public static class QueuesRegistration
     public static IServiceCollection AddQueuedMessageListener(
         this IServiceCollection services,
         string name,
-        int maxParallelMessages)
+        int maxParallelMessages,
+        Func<IServiceProvider, bool>? isEnabled = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
@@ -71,7 +75,7 @@ public static class QueuesRegistration
                 $"Dedicated queued message listener '{name}' is already registered.");
         }
 
-        services.AddSingleton(new QueuedMessageListenerRegistration(name, maxParallelMessages));
+        services.AddSingleton(new QueuedMessageListenerRegistration(name, maxParallelMessages, isEnabled));
         return services;
     }
 

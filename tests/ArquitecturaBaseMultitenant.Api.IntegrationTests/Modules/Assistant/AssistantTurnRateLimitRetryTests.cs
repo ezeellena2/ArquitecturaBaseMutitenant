@@ -111,7 +111,7 @@ public sealed class AssistantTurnRateLimitRetryTests
             return ScriptedOutcome.TextOnly(["Hola ", "mundo"]);
         });
         var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3));
-        var outcome = new AssistantTurnWorker.TurnOutcome();
+        var outcome = new AssistantTurnRunner.TurnOutcome();
         using var execution = new CancellationTokenSource();
         var emittedText = false;
 
@@ -148,7 +148,7 @@ public sealed class AssistantTurnRateLimitRetryTests
             return ScriptedOutcome.RateLimited(TimeSpan.FromSeconds(1));
         });
         var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3));
-        var outcome = new AssistantTurnWorker.TurnOutcome();
+        var outcome = new AssistantTurnRunner.TurnOutcome();
         using var execution = new CancellationTokenSource();
         var emittedText = false;
 
@@ -176,7 +176,7 @@ public sealed class AssistantTurnRateLimitRetryTests
             return ScriptedOutcome.PartialTextThenRateLimited("Primer fragmento", TimeSpan.FromMilliseconds(200));
         });
         var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3));
-        var outcome = new AssistantTurnWorker.TurnOutcome();
+        var outcome = new AssistantTurnRunner.TurnOutcome();
         using var execution = new CancellationTokenSource();
         var emittedText = false;
 
@@ -205,7 +205,7 @@ public sealed class AssistantTurnRateLimitRetryTests
             return ScriptedOutcome.UsageThenRateLimited(TimeSpan.Zero);
         });
         var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3));
-        var outcome = new AssistantTurnWorker.TurnOutcome();
+        var outcome = new AssistantTurnRunner.TurnOutcome();
         using var execution = new CancellationTokenSource();
         var emittedText = false;
 
@@ -230,7 +230,7 @@ public sealed class AssistantTurnRateLimitRetryTests
             return ScriptedOutcome.RateLimited(TimeSpan.FromSeconds(10));
         });
         var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3));
-        var outcome = new AssistantTurnWorker.TurnOutcome();
+        var outcome = new AssistantTurnRunner.TurnOutcome();
         using var execution = new CancellationTokenSource();
         var emittedText = false;
 
@@ -255,7 +255,7 @@ public sealed class AssistantTurnRateLimitRetryTests
         });
         // Mientras espera el Retry-After, la persona detiene el turno: el chequeo de antes de cada llamada da falso.
         var run = CreateTurnRun(clock.GetUtcNow().UtcDateTime.AddMinutes(3), new SucceedingTurnService(authorized: false));
-        var outcome = new AssistantTurnWorker.TurnOutcome();
+        var outcome = new AssistantTurnRunner.TurnOutcome();
         using var execution = new CancellationTokenSource();
         var emittedText = false;
 
@@ -269,14 +269,14 @@ public sealed class AssistantTurnRateLimitRetryTests
         Assert.Equal(1, attempt);
     }
 
-    private static AssistantTurnWorker CreateWorker(TimeProvider clock)
+    private static AssistantTurnRunner CreateWorker(TimeProvider clock)
     {
         var scopes = new EmptyScopeFactory();
         var keyRing = new AiKeyRingReadiness(scopes, NullLogger<AiKeyRingReadiness>.Instance);
-        return new AssistantTurnWorker(scopes, clock, Options.Create(new AssistantOptions()), keyRing, NullLogger<AssistantTurnWorker>.Instance);
+        return new AssistantTurnRunner(scopes, clock, Options.Create(new AssistantOptions()), keyRing, NullLogger<AssistantTurnRunner>.Instance);
     }
 
-    private static AssistantTurnWorker.TurnRun CreateTurnRun(DateTime deadlineAtUtc, SucceedingTurnService? service = null)
+    private static AssistantTurnRunner.TurnRun CreateTurnRun(DateTime deadlineAtUtc, SucceedingTurnService? service = null)
     {
         var actor = new ExecutionActor(Guid.CreateVersion7(), Access.Consumer, null, "es-AR", "America/Argentina/Buenos_Aires");
         var discovery = new AssistantTurnDiscovery(Guid.CreateVersion7(), actor, true);
@@ -284,7 +284,7 @@ public sealed class AssistantTurnRateLimitRetryTests
         var lease = Guid.CreateVersion7();
         var execution = new AssistantTurnExecution(discovery.TurnId, lease, [new ChatMessage(ChatRole.User, "Hola")],
             Array.Empty<AITool>(), binding, false, Guid.CreateVersion7(), null, deadlineAtUtc);
-        return new AssistantTurnWorker.TurnRun(new EmptyServiceProvider(), service ?? new SucceedingTurnService(), discovery, execution, lease);
+        return new AssistantTurnRunner.TurnRun(new EmptyServiceProvider(), service ?? new SucceedingTurnService(), discovery, execution, lease);
     }
 
     private sealed class ManualClock : TimeProvider
