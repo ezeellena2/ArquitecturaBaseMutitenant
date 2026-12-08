@@ -6,6 +6,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -30,10 +31,12 @@ internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : 
     private async IAsyncEnumerable<SseItem<JsonElement>> FramesAsync(HttpContext http, [EnumeratorCancellation] CancellationToken ct)
     {
         var service = http.RequestServices.GetRequiredService<IAssistantTurnService>();
+        var notifier = http.RequestServices.GetService<IAssistantTurnNotifier>();
         var clock = http.RequestServices.GetRequiredService<TimeProvider>();
         var options = http.RequestServices.GetRequiredService<IOptions<AssistantOptions>>().Value;
         var lastHeartbeat = clock.GetTimestamp();
         var sequence = -1;
+        await using var subscription = notifier is null ? null : await notifier.SubscribeUpdatesAsync(admission.TurnId, ct);
         while (!ct.IsCancellationRequested)
         {
             var read = await service.ReadAsync(admission.TurnId, sequence, ct);
@@ -66,8 +69,20 @@ internal sealed class AssistantStreamResult(AssistantTurnAdmission admission) : 
                 await http.Response.Body.FlushAsync(ct);
                 lastHeartbeat = clock.GetTimestamp();
             }
-            await Task.Delay(options.StreamPollInterval, clock, ct);
+            var wait = NextStreamWait(clock, lastHeartbeat, options);
+            if (wait > TimeSpan.Zero)
+            {
+                if (subscription is not null) await subscription.WaitAsync(wait, ct);
+                else await Task.Delay(wait, clock, ct);
+            }
         }
+    }
+
+    private static TimeSpan NextStreamWait(TimeProvider clock, long lastHeartbeat, AssistantOptions options)
+    {
+        var untilHeartbeat = options.StreamHeartbeatInterval - clock.GetElapsedTime(lastHeartbeat);
+        if (untilHeartbeat <= TimeSpan.Zero) return TimeSpan.Zero;
+        return untilHeartbeat < options.StreamPollInterval ? untilHeartbeat : options.StreamPollInterval;
     }
 }
 internal static class AssistantStreamResults

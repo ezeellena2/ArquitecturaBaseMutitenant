@@ -40,6 +40,7 @@ public sealed class OperationLogTests
         Assert.False(CallsOperationLog(typeof(UnloggedProbe).GetMethod(nameof(UnloggedProbe.ReadAsync))!));
         Assert.False(CallsOperationLog(typeof(UnloggedProbe).GetMethod(nameof(UnloggedProbe.DelegatedAsync))!));
         Assert.True(CallsOperationLog(typeof(LoggedProbe).GetMethod(nameof(LoggedProbe.ReadAsync))!));
+        Assert.True(CallsOperationLog(typeof(LoggedProbe).GetMethod(nameof(LoggedProbe.ReadQuietAsync))!));
         Assert.True(CallsOperationLog(typeof(LoggedProbe).GetMethod(nameof(LoggedProbe.ReadAwaitedAsync))!));
         Assert.True(CallsOperationLog(typeof(LoggedProbe).GetMethod(nameof(LoggedProbe.DelegatedAsync))!));
     }
@@ -55,7 +56,10 @@ public sealed class OperationLogTests
         visited.Add(method) && Bodies(method).SelectMany(body => body.Body.Instructions)
             .Select(instruction => instruction.Operand).OfType<MethodReference>()
             .Any(called => called.DeclaringType.FullName == typeof(OperationLog).FullName
-                    && called.Name is nameof(OperationLog.RunAsync) or nameof(OperationLog.RunValueAsync)
+                    && called.Name is nameof(OperationLog.RunAsync)
+                        or nameof(OperationLog.RunValueAsync)
+                        or nameof(OperationLog.RunQuietAsync)
+                        or nameof(OperationLog.RunQuietValueAsync)
                 || called.Resolve() is { IsPrivate: true } own && own.DeclaringType == service
                     && CallsOperationLog(own, service, visited));
 
@@ -81,6 +85,9 @@ public sealed class OperationLogTests
 
         public Task<Result> ReadAsync() =>
             OperationLog.RunAsync(Logger, TimeProvider.System, "Probe", () => Task.FromResult(Result.Success()));
+
+        public Task<Result> ReadQuietAsync() =>
+            OperationLog.RunQuietAsync(Logger, TimeProvider.System, "Probe", () => Task.FromResult(Result.Success()));
 
         public async Task<Result> ReadAwaitedAsync() =>
             await OperationLog.RunAsync(Logger, TimeProvider.System, "Probe", () => Task.FromResult(Result.Success()));

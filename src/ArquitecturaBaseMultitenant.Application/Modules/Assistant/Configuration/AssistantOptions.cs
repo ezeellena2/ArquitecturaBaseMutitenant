@@ -15,12 +15,12 @@ public sealed class AssistantOptions
     /// lo retoma a los pocos segundos.
     /// </summary>
     public TimeSpan ReservationLeaseDuration { get; set; } = TimeSpan.FromSeconds(10);
-    public TimeSpan ExecutionCheckInterval { get; set; } = TimeSpan.FromMilliseconds(200);
+    public TimeSpan ExecutionCheckInterval { get; set; } = TimeSpan.FromSeconds(2);
     public TimeSpan LeaseHeartbeatInterval { get; set; } = TimeSpan.FromSeconds(10);
     public TimeSpan FinalizationTimeout { get; set; } = TimeSpan.FromSeconds(15);
     public TimeSpan ProviderTimeout { get; set; } = TimeSpan.FromSeconds(30);
     public TimeSpan StreamHeartbeatInterval { get; set; } = TimeSpan.FromSeconds(15);
-    public TimeSpan StreamPollInterval { get; set; } = TimeSpan.FromMilliseconds(100);
+    public TimeSpan StreamPollInterval { get; set; } = TimeSpan.FromSeconds(2);
     public TimeSpan UnconfirmedFileGrace { get; set; } = TimeSpan.FromHours(24);
     public AssistantUploadOptions Uploads { get; set; } = new();
     public override string ToString() => "AssistantOptions { [REDACTED] }";

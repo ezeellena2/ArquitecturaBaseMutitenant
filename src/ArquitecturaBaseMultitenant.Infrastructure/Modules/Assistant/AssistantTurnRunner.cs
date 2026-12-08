@@ -25,7 +25,8 @@ internal sealed partial class AssistantTurnRunner(
     TimeProvider clock,
     IOptions<AssistantOptions> options,
     AiKeyRingReadiness keyRing,
-    ILogger<AssistantTurnRunner> logger) : IAssistantTurnRunner
+    ILogger<AssistantTurnRunner> logger,
+    IAssistantTurnNotifier? notifier = null) : IAssistantTurnRunner
 {
     // KAN-75: agrupa deltas en memoria antes de escribir un checkpoint (250 ms o tope de caracteres); el primer texto
     // sale enseguida para no demorar la primera respuesta en pantalla.
@@ -350,9 +351,17 @@ internal sealed partial class AssistantTurnRunner(
         var renewedAt = clock.GetTimestamp();
         try
         {
+            await using var subscription = notifier is null
+                ? null
+                : await notifier.SubscribeStopAsync(candidate.TurnId, execution.Token);
             while (!execution.IsCancellationRequested)
             {
-                await Task.Delay(options.Value.ExecutionCheckInterval, clock, execution.Token);
+                var wait = NextMonitorWait(renewedAt);
+                if (wait > TimeSpan.Zero)
+                {
+                    if (subscription is not null) await subscription.WaitAsync(wait, execution.Token);
+                    else await Task.Delay(wait, clock, execution.Token);
+                }
                 await using var scope = scopes.CreateAsyncScope();
                 var actor = await scope.ServiceProvider.GetRequiredService<IExecutionActorFactory>().RevalidateAsync(candidate.Actor, execution.Token);
                 if (actor.IsFailure) { execution.Cancel(); break; }
@@ -370,6 +379,13 @@ internal sealed partial class AssistantTurnRunner(
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) { ExceptionLog.Write(logger, "AssistantTurn", exception); execution.Cancel(); }
+    }
+
+    private TimeSpan NextMonitorWait(long renewedAt)
+    {
+        var untilHeartbeat = options.Value.LeaseHeartbeatInterval - clock.GetElapsedTime(renewedAt);
+        if (untilHeartbeat <= TimeSpan.Zero) return TimeSpan.Zero;
+        return untilHeartbeat < options.Value.ExecutionCheckInterval ? untilHeartbeat : options.Value.ExecutionCheckInterval;
     }
 
     private static async Task GenerateTitleAsync(IServiceProvider services, IAssistantTurnService service,

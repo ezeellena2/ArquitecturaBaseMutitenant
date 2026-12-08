@@ -32,6 +32,10 @@ public static class AssistantModule
             TurnQueue,
             AssistantTechnicalLimits.TurnsPerCopy,
             static provider => provider.GetRequiredService<IOptions<AssistantOptions>>().Value.TurnWorkerEnabled);
+        services.AddSingleton<IAssistantTurnNotifier>(provider => new RedisAssistantTurnNotifier(
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RedisAssistantTurnNotifier>>(),
+            provider.GetService<Caching.RedisConnection>()));
         services.AddSingleton<AssistantTurnRunner>();
         services.AddSingleton<IAssistantTurnRunner>(provider => provider.GetRequiredService<AssistantTurnRunner>());
         services.AddScheduledJob<AssistantTurnRescueJob>();

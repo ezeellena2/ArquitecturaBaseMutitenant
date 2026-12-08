@@ -106,4 +106,36 @@ public sealed class OperationLogTests
         Assert.Equal(["Handling CancelledWork"], records.Select(record => record.Message));
         Assert.DoesNotContain(records, record => record.Level == LogLevel.Error || record.Id.Id == 103);
     }
+
+    [Fact]
+    public async Task Quiet_operation_emits_no_information_logs_on_success_but_preserves_failure_and_exception_logs()
+    {
+        var logger = new FakeLogger<OperationLogTests>();
+        var clock = new FakeTimeProvider();
+
+        var ok = await OperationLog.RunQuietAsync(logger, clock, "HotRead", () => Task.FromResult(Result.Success(42)));
+        var value = await OperationLog.RunQuietValueAsync(logger, clock, "HotCheck", () => Task.FromResult(true));
+
+        Assert.True(ok.IsSuccess);
+        Assert.Equal(42, ok.Value);
+        Assert.True(value);
+        Assert.Empty(logger.Collector.GetSnapshot());
+
+        var failed = await OperationLog.RunQuietAsync(logger, clock, "HotAdmit",
+            () => Task.FromResult(Result.Failure(Error.TooManyRequests("Security.RateLimit.Exceeded", "limit"))));
+
+        Assert.True(failed.IsFailure);
+        var afterFailure = logger.Collector.GetSnapshot();
+        var warning = Assert.Single(afterFailure);
+        Assert.Equal(LogLevel.Warning, warning.Level);
+        Assert.Equal("Failed HotAdmit: Security.RateLimit.Exceeded", warning.Message);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            OperationLog.RunQuietAsync(logger, clock, "HotCrash", () => throw new InvalidOperationException("private-detail")));
+
+        var afterCrash = logger.Collector.GetSnapshot();
+        Assert.Contains(afterCrash, record => record.Level == LogLevel.Error
+            && record.Message.StartsWith("Failed HotCrash: InvalidOperationException", StringComparison.Ordinal));
+        Assert.DoesNotContain("private-detail", string.Join(' ', afterCrash.Select(record => record.Message)));
+    }
 }

@@ -1,4 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -12,8 +14,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// devuelve el error en lugar de admitir sobre un contexto viejo.
 /// </summary>
 internal sealed class AssistantTurnAdmissionGuard(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
-    AssistantSnapshotPrivacyGuard privacy, AssistantConversationPolicy policy)
+    AssistantSnapshotPrivacyGuard privacy, AssistantConversationPolicy policy, IAfterCommit afterCommit,
+    IAssistantTurnNotifier notifier)
 {
+    internal void NotifyStopAfterCommit(Guid turnId) =>
+        afterCommit.Add(ct => notifier.NotifyStopAsync(turnId, ct));
     /// <summary>Las cuentas citadas primero: nunca se toman después de los locks de la conversación.</summary>
     internal async Task<Result> LockAdmissionAsync(AssistantTurnPreparation prepared, Guid requestKey, Guid conversationId,
         CancellationToken ct)

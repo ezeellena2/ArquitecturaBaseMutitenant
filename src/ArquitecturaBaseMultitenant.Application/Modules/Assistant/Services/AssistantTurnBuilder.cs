@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -10,10 +11,16 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
     AssistantConversationPolicy policy, ICurrentUser user, AssistantSnapshotPrivacyGuard privacy, IAssistantProposalRepository proposals,
-    IAssistantReportRepository reports, TimeProvider clock)
+    IAssistantReportRepository reports, IAssistantAttachmentContentReader attachments, TimeProvider clock)
 {
     private Guid Owner => user.UserId ?? throw new InvalidOperationException("A session is required.");
     private Domain.Users.Access Access => user.Access ?? throw new InvalidOperationException("An access is required.");
+
+    internal Task<Result<IReadOnlyList<AssistantAttachmentContent>>> ReadAttachmentsAsync(
+        Guid conversationId,
+        IReadOnlyList<Guid> attachmentIds,
+        CancellationToken ct) =>
+        attachments.ReadAsync(Owner, Access, conversationId, attachmentIds, ct);
     internal async Task<Result<AssistantTurnRead>> ReadAsync(Guid id, int after, CancellationToken ct)
     {
         var allowed = await policy.AuthorizeAsync(ct);

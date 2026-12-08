@@ -80,7 +80,11 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         if (turn is null || turn.ConversationId != conversationId) return AssistantErrors.TurnNotFound;
         var work = await turns.GetWorkAsync(turnId, true, ct);
         if (work is null) return AssistantErrors.TurnNotFound;
-        if (!work.IsTerminal) work.RequestStop();
+        if (!work.IsTerminal)
+        {
+            work.RequestStop();
+            admission.NotifyStopAfterCommit(turnId);
+        }
         return Result.Success();
     }
 
