@@ -41,4 +41,7 @@ public enum SecurityEventType
     PlatformAuthenticatorReset,
     PlatformRecoveryCodeUsed,
     PlatformReauthenticated,
+    IntegrationCredentialCreatedByOperator,
+    IntegrationCredentialRotatedByOperator,
+    IntegrationCredentialRevokedByOperator,
 }
