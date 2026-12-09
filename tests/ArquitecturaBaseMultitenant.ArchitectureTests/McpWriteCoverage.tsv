@@ -1,0 +1,106 @@
+# Ruta Business y motivo de exclusión o etapa que agrega su acción. Las pendientes se retiran al agregar el adaptador.
+DELETE api/companies/{companyid}/invitations/{invitationid}	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+DELETE api/me/login-methods/{methodid}	Exclusión: la operación es de la propia cuenta e identidad humana.
+DELETE api/organization/assistant/conversations/{id}	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+DELETE api/organization/assistant/conversations/{id}/attachments/{attachmentid}	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+DELETE api/organization/forms/{id}	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+DELETE api/organization/settings/domains/{domainid}	KAN-334: nivelación de Configuración, Dominios y Página pública.
+DELETE api/organization/whatsapp/numbers/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+DELETE api/organization/whatsapp/teams/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+DELETE api/organization/whatsapp/templates/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+DELETE api/users/invitations/{invitationid}	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+POST api/companies	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+POST api/companies/{companyid}/invitations/{invitationid}/resend	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+POST api/companies/{companyid}/members	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+POST api/legal/accept	Exclusión: aceptación legal interactiva de una persona.
+POST api/me/deletion	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/me/external/google	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/me/login-methods	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/me/login-methods/{methodid}/code	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/me/login-methods/{methodid}/verify	Exclusión: la operación es de la propia cuenta e identidad humana.
+POST api/notifications/{id}/read	Exclusión: estado de lectura de la campana personal.
+POST api/organization/assistant/conversations	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/conversations/{id}/attachments	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/conversations/{id}/messages	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/conversations/{id}/turns/{turnid}/stop	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/notice	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/proposals/{proposalid}/applied	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/proposals/{proposalid}/attempts	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/quick/{key}	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/assistant/reports/{reportid}/export	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+POST api/organization/forms	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+POST api/organization/forms/catalogs	KAN-334: nivelación de alta e importación de catálogos.
+POST api/organization/forms/catalogs/previews	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/forms/catalogs/{id}/imports	KAN-334: nivelación de alta e importación de catálogos.
+POST api/organization/forms/catalogs/{id}/imports/previews	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/forms/catalogs/{id}/offer-maximums	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/forms/catalogs/{id}/offer-previews	KAN-334: nivelación de alta e importación de catálogos.
+POST api/organization/forms/person-data	E15 B14: administración de datos personales del respondente, con su propio alcance.
+POST api/organization/forms/{id}/copies	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+POST api/organization/forms/{id}/deactivation	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+POST api/organization/forms/{id}/publication-checks	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/forms/{id}/publications	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+POST api/organization/forms/{id}/publications/{publicationid}/check	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/forms/{id}/publications/{publicationid}/discard	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+POST api/organization/forms/{id}/publications/{publicationid}/resolution	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+POST api/organization/forms/{id}/records/dashboard	E15 B14: consultas de respuestas y tablero con alcance de bandeja, no son escrituras de negocio.
+POST api/organization/forms/{id}/records/export	Exclusión: el canal MCP v1 no exporta archivos.
+POST api/organization/forms/{id}/records/facet-options	E15 B14: consultas de respuestas y tablero con alcance de bandeja, no son escrituras de negocio.
+POST api/organization/forms/{id}/records/facets	E15 B14: consultas de respuestas y tablero con alcance de bandeja, no son escrituras de negocio.
+POST api/organization/forms/{id}/records/search	E15 B14: consultas de respuestas y tablero con alcance de bandeja, no son escrituras de negocio.
+POST api/organization/forms/{id}/records/{recordid}/navigation	E15 B14: consultas de respuestas y tablero con alcance de bandeja, no son escrituras de negocio.
+POST api/organization/integrations	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
+POST api/organization/integrations/{id}/revoke	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
+POST api/organization/integrations/{id}/rotate	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
+POST api/organization/public-page/publish	KAN-334: nivelación de Configuración, Dominios y Página pública.
+POST api/organization/public-page/unpublish	KAN-334: nivelación de Configuración, Dominios y Página pública.
+POST api/organization/settings/domains	KAN-334: nivelación de Configuración, Dominios y Página pública.
+POST api/organization/settings/domains/{domainid}/verify	KAN-334: nivelación de Configuración, Dominios y Página pública.
+POST api/organization/whatsapp/broadcasts	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/broadcasts/{id}/cancel	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/broadcasts/{id}/resume	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/contacts/import	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/contacts/import/preview	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/whatsapp/customers/conversations/{id}/forms	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/messages	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/messages/{messageid}/review	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/notes	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/take	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/templates	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/customers/conversations/{id}/transfer	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/forms	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/messages	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/messages/{messageid}/review	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/notes	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/take	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/templates	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/internal/conversations/{id}/transfer	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/numbers	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/numbers/{id}/check	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/whatsapp/phone-imports	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/phone-imports/preview	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
+POST api/organization/whatsapp/teams	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/organization/whatsapp/templates	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+POST api/users/invitations/{invitationid}/resend	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/companies/{companyid}	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/companies/{companyid}/members/{memberid}/roles	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/companies/{companyid}/members/{memberid}/status	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/companies/{companyid}/status	KAN-334: nivelación de Empresas, Miembros e Invitaciones.
+PUT api/me	Exclusión: la operación es de la propia cuenta e identidad humana.
+PUT api/me/login-methods/{methodid}/primary	Exclusión: la operación es de la propia cuenta e identidad humana.
+PUT api/organization/assistant/conversations/{id}	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+PUT api/organization/assistant/conversations/{id}/messages/{messageid}/feedback	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+PUT api/organization/assistant/settings	Exclusión: ciclo de vida del chat, sus adjuntos, reportes o sus confirmaciones interactivas.
+PUT api/organization/forms/person-data/members/{memberid}	E15 B14: administración de datos personales del respondente, con su propio alcance.
+PUT api/organization/forms/person-data/{id}	E15 B14: administración de datos personales del respondente, con su propio alcance.
+PUT api/organization/forms/{id}/dashboard-settings	E15 B14: preferencias del tablero de respuestas.
+PUT api/organization/forms/{id}/draft	ADR 0074: ciclo de vida de formularios y publicaciones, pendiente de su acción.
+PUT api/organization/integrations/{id}	Exclusión: administrar credenciales requiere una persona y puede emitir o revocar un secreto.
+PUT api/organization/public-page	KAN-334: nivelación de Configuración, Dominios y Página pública.
+PUT api/organization/settings	KAN-334: nivelación de Configuración, Dominios y Página pública.
+PUT api/organization/whatsapp/contacts/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/numbers/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/numbers/{id}/bot	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/settings	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/organization/whatsapp/teams/{id}	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/users/{memberid}/status	KAN-334: nivelación de Empresas, Miembros e Invitaciones.

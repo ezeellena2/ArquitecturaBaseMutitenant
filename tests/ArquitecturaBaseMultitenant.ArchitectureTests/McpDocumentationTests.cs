@@ -1,0 +1,64 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+
+namespace ArquitecturaBaseMultitenant.ArchitectureTests;
+
+/// <summary>La ficha MCP documenta las capacidades Business que puede descubrir una credencial.</summary>
+public sealed class McpDocumentationTests
+{
+    [Fact]
+    public void Every_mcp_tool_has_a_documented_call_and_response()
+    {
+        var path = Path.Combine(SolutionRoot.FullPath, "docs", "features", "mcp.md");
+        var doc = File.ReadAllText(path);
+        var reads = CreateSources<IReadCapabilitySource>(typeof(IReadCapabilitySource).Assembly)
+            .SelectMany(source => source.Capabilities).Where(read => read.Access == Access.Business)
+            .Select(read => Name(read.Key, read.Version));
+        var reports = CreateSources<IReportDatasetSource>(typeof(ApplicationDbContext).Assembly)
+            .SelectMany(source => source.Datasets).Where(report => report.Access == Access.Business)
+            .Select(report => Name(report.Key, report.Version));
+        var writers = CapabilityCoverageTests.McpWriters();
+        var writes = AssistantActionDeclarationTests.DeclaredBusinessMcpActions()
+            .Where(action => writers.Contains(action.SaveRoute)).Select(action => Name(action.Id, action.Version));
+        var tools = reads.Concat(reports).Concat(writes).Append("submit_feedback_v1").ToArray();
+        Assert.Equal(tools.Length, tools.Distinct(StringComparer.Ordinal).Count());
+
+        foreach (var tool in tools)
+        {
+            var heading = "### `" + tool + "`";
+            var start = doc.IndexOf(heading, StringComparison.Ordinal);
+            Assert.True(start >= 0, $"Missing section for {tool}.");
+            var end = doc.IndexOf("\n##", start, StringComparison.Ordinal);
+            var section = end < 0 ? doc[start..] : doc[start..end];
+            var call = Example(section, "Llamada");
+            using var arguments = JsonDocument.Parse(call);
+            Assert.Equal(tool, arguments.RootElement.GetProperty("name").GetString());
+            Assert.Equal(JsonValueKind.Object, arguments.RootElement.GetProperty("arguments").ValueKind);
+            using var response = JsonDocument.Parse(Example(section, "Respuesta"));
+            Assert.Equal(JsonValueKind.Object, response.RootElement.ValueKind);
+        }
+    }
+
+    private static string Example(string section, string label)
+    {
+        var prefix = label + " `";
+        var start = section.IndexOf(prefix, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Missing {label} in {section}.");
+        start += prefix.Length;
+        return section[start..section.IndexOf('`', start)];
+    }
+
+    private static IEnumerable<T> CreateSources<T>(Assembly assembly) =>
+        assembly.GetTypes().Where(type => !type.IsAbstract && typeof(T).IsAssignableFrom(type)).Select(type =>
+        {
+            var ctor = type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).Single();
+            return (T)ctor.Invoke(new object?[ctor.GetParameters().Length]);
+        });
+
+    private static string Name(string key, int version) =>
+        key.Replace('.', '_') + "_v" + version.ToString(CultureInfo.InvariantCulture);
+}
