@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
@@ -8,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -18,7 +20,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 
 /// <summary>Autoriza, resuelve y valida antes de delegar la escritura al mismo servicio de la ruta HTTP.</summary>
 internal sealed class McpActionInvoker(IEnumerable<IMcpActionWriter> writers, ICapabilityReadOnlyScope readOnly,
-    IIdempotencyStore store, ICurrentUser currentUser, ITenantContext tenant)
+    IIdempotencyStore store, ICurrentUser currentUser, ITenantContext tenant, IDurableIdempotencyService durable,
+    IdempotentRequestContext binding)
 {
     internal async Task<Result<object>> InvokeAsync(IAssistantActionSource source, AssistantActionDefinition action, string toolName,
         JsonElement arguments, ICapabilityCaller caller, CancellationToken ct)
@@ -37,20 +40,25 @@ internal sealed class McpActionInvoker(IEnumerable<IMcpActionWriter> writers, IC
             return await ExecuteAsync(source, writer, input.Value, caller, null, ct);
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(arguments.GetRawText())));
-        var reservation = await store.ReserveAsync(tenantId, credentialId, key, hash, $"mcp:{toolName}", ct);
+        var request = new IdempotentRequest(key, hash, $"mcp:{toolName}");
+        var recovered = await RecoverAsync(request, ct);
+        if (recovered is not null) return recovered;
+
+        var reservation = await store.ReserveAsync(tenantId, credentialId, key, hash, request.Route, ct);
         return reservation.State switch
         {
-            IdempotencyReservationState.Reserved => await ExecuteAsync(source, writer, input.Value, caller, reservation.Id, ct),
+            IdempotencyReservationState.Reserved => await ExecuteAsync(source, writer, input.Value, caller, (reservation.Id, request), ct),
             IdempotencyReservationState.Reused => RequestErrors.IdempotencyKeyReused,
-            IdempotencyReservationState.InProgress => RequestErrors.InProgress,
-            IdempotencyReservationState.Replay when reservation.Reference is { } reference => McpActionWriteResult.FromReference(reference).Value,
+            IdempotencyReservationState.InProgress => await RecoverAsync(request, ct) ?? RequestErrors.InProgress,
+            IdempotencyReservationState.Replay when reservation.Reference is { } reference => await ReplayAsync(reference, ct),
             _ => throw new InvalidOperationException("Unknown or incomplete MCP idempotency reservation."),
         };
     }
 
     private async Task<Result<object>> ExecuteAsync(IAssistantActionSource source, IMcpActionWriter writer, McpActionArguments input,
-        ICapabilityCaller caller, Guid? reservation, CancellationToken ct)
+        ICapabilityCaller caller, (Guid Id, IdempotentRequest Request)? reserved, CancellationToken ct)
     {
+        var reservation = reserved?.Id;
         Result<AssistantActionSaveRequest> prepared;
         Error? denied;
         try
@@ -69,24 +77,46 @@ internal sealed class McpActionInvoker(IEnumerable<IMcpActionWriter> writers, IC
         if (denied is not null) return await RejectAsync(reservation, denied);
 
         Result<McpActionWriteResult> result;
+        if (reserved is { } active) binding.Request = active.Request;
         try
         {
-            result = await writer.WriteAsync(prepared.Value.Request, ct);
+            try
+            {
+                result = await writer.WriteAsync(prepared.Value.Request, ct);
+            }
+            catch (ConcurrencyConflictException)
+            {
+                return await RejectAsync(reservation, RequestErrors.ConcurrencyConflict);
+            }
+            if (result.IsFailure) return await RejectAsync(reservation, result.Error);
+            if (reservation is { } completed)
+            {
+                var reference = result.Value.Reference;
+                if (reference is null || binding.CommittedBinding != (reference.Kind, reference.Id))
+                    throw new InvalidOperationException("An idempotent MCP write requires a confirmed binding.");
+                await store.CompleteReferenceAsync(completed, reference, CancellationToken.None);
+            }
         }
-        catch (ConcurrencyConflictException)
+        finally
         {
-            return await RejectAsync(reservation, RequestErrors.ConcurrencyConflict);
-        }
-        // Una excepción incierta del servicio o del Complete conserva la reserva: el efecto pudo haberse guardado.
-        if (result.IsFailure) return await RejectAsync(reservation, result.Error);
-        if (reservation is { } completed)
-        {
-            var reference = result.Value.Reference
-                ?? throw new InvalidOperationException("An idempotent MCP write must return a reference.");
-            await store.CompleteReferenceAsync(completed, reference, CancellationToken.None);
+            if (reserved is not null) binding.Request = null;
         }
         if (await AuthorizeAsync(caller, input.Draft.Action, prepared.Value.CompanyId, ct) is { } revoked) return revoked;
         return result.Value.Value;
+    }
+
+    private async Task<Result<object>?> RecoverAsync(IdempotentRequest request, CancellationToken ct)
+    {
+        var recovered = await durable.ValidateAsync(request, ct);
+        if (recovered.IsFailure) return Result.Failure<object>(recovered.Error);
+        return recovered.Value is { } reference ? await ReplayAsync(reference, ct) : null;
+    }
+
+    private async Task<Result<object>> ReplayAsync(IdempotentReference reference, CancellationToken ct)
+    {
+        var replay = await durable.ReplayAsync(reference.Kind, reference.Id, ct);
+        if (replay.IsFailure) return replay.Error;
+        return McpActionWriteResult.FromReceipt(replay.Value).Value;
     }
 
     private async Task<Result<object>> RejectAsync(Guid? reservation, Error error)

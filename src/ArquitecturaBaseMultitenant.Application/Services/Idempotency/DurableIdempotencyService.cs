@@ -66,12 +66,12 @@ internal sealed class DurableIdempotencyService : IDurableIdempotencyService
         OperationLog.RunQuietAsync<IdempotentReference?>(logger, clock, "ValidateDurableIdempotency", async () =>
         {
             ArgumentNullException.ThrowIfNull(request);
-            if (currentUser.UserId is not { } ownerUserId || ownerUserId == Guid.Empty)
+            if ((currentUser.IntegrationCredentialId ?? currentUser.UserId) is not { } ownerId || ownerId == Guid.Empty)
             {
                 return AccessErrors.Wrong;
             }
 
-            var row = await reader.FindByKeyAsync(ownerUserId, request.Key, cancellationToken);
+            var row = await reader.FindByKeyAsync(ownerId, request.Key, cancellationToken);
             if (row is null)
             {
                 return Result.Success<IdempotentReference?>(null);

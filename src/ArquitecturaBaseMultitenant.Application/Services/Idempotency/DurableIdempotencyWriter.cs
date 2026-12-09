@@ -21,6 +21,11 @@ internal sealed class DurableIdempotencyWriter(
 {
     private readonly HashSet<string> declaredKinds = contributors.Select(contributor => contributor.Kind).ToHashSet(StringComparer.Ordinal);
 
+    public void BindIntegration(string kind, Guid targetId)
+    {
+        if (currentUser.IntegrationCredentialId is not null) Bind(kind, targetId);
+    }
+
     public void Bind(string kind, Guid targetId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(kind);
@@ -37,12 +42,14 @@ internal sealed class DurableIdempotencyWriter(
         if (requestContext.Request is not { } request)
         {
             throw new InvalidOperationException(
-                "Durable idempotency binding requires an active [Idempotent(Mode = IdempotencyMode.DurableReference)] HTTP request.");
+                "Durable idempotency binding requires an active durable request.");
         }
 
-        if (currentUser.UserId is not { } ownerUserId || ownerUserId == Guid.Empty)
+        // La columna física OwnerUserId identifica al actor autenticado en este alcance.
+        var ownerId = currentUser.IntegrationCredentialId ?? currentUser.UserId;
+        if (ownerId is null || ownerId == Guid.Empty)
         {
-            throw new InvalidOperationException("Durable idempotency binding requires an authenticated owner user.");
+            throw new InvalidOperationException("Durable idempotency binding requires an authenticated owner.");
         }
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
@@ -50,7 +57,7 @@ internal sealed class DurableIdempotencyWriter(
         if (tenantContext.TenantId is not null && currentUser.Access != Access.Platform)
         {
             repository.Add(DurableIdempotencyBinding.Create(
-                ownerUserId,
+                ownerId.Value,
                 request.Key,
                 kind,
                 request.Route,
@@ -61,7 +68,7 @@ internal sealed class DurableIdempotencyWriter(
         else
         {
             repository.AddPlatform(PlatformDurableIdempotencyBinding.Create(
-                ownerUserId,
+                ownerId.Value,
                 request.Key,
                 kind,
                 request.Route,

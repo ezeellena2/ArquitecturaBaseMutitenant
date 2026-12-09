@@ -53,6 +53,7 @@ internal sealed class OrganizationUserRemover(
             }
             await assignments.NotifyAccessLostAsync(removedUserId, ct);
         }
+        accessCleaner.RecordRemoval(memberId);
         return Result.Success();
     }
 }

@@ -1,6 +1,8 @@
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
@@ -23,6 +25,7 @@ internal sealed class OrganizationUserInvitationWriter(
     ICurrentUser currentUser,
     OrganizationUserAccessRemover accessCleaner,
     OrganizationUserAssignmentWriter assignmentManager,
+    IDurableIdempotencyWriter idempotency,
     TimeProvider timeProvider)
 {
     internal async Task<Result<OrganizationInvitationIssuedResponse>> InviteAsync(InviteOrganizationUserRequest request,
@@ -38,9 +41,9 @@ internal sealed class OrganizationUserInvitationWriter(
         if (issued.IsFailure) return issued.Error;
         var assigned = await assignmentManager.SetAsync(issued.Value.MemberId, desired, ct,
             memberInUnitOfWork: issued.Value.Member);
-        return assigned.IsFailure ? assigned.Error
-            : Result<OrganizationInvitationIssuedResponse>.Success(
-                new OrganizationInvitationIssuedResponse(issued.Value.InvitationId, issued.Value.ExpiresAtUtc));
+        if (assigned.IsFailure) return assigned.Error;
+        idempotency.BindIntegration(IntegrationWriteReceipts.Invitation, issued.Value.InvitationId);
+        return new OrganizationInvitationIssuedResponse(issued.Value.InvitationId, issued.Value.ExpiresAtUtc);
     }
 
     /// <summary>

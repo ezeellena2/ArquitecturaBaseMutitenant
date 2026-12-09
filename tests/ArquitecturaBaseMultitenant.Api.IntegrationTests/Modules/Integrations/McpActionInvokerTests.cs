@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
@@ -103,8 +104,12 @@ public sealed class McpActionInvokerTests
         ["name"] = [ValidationError.ErrorCode],
     });
 
-    private static McpActionInvoker Create(Source source, Writer writer, Store store) =>
-        new([writer], new ReadOnly(source), store, new CurrentIntegration(), new CurrentTenant());
+    private static McpActionInvoker Create(Source source, Writer writer, Store store)
+    {
+        var binding = new IdempotentRequestContext();
+        writer.Binding = binding;
+        return new McpActionInvoker([writer], new ReadOnly(source), store, new CurrentIntegration(), new CurrentTenant(), store, binding);
+    }
 
     private static AssistantActionDefinition Action(string id, string route, AssistantActionKind kind, AssistantActionEffect effect) =>
         new()
@@ -187,15 +192,17 @@ public sealed class McpActionInvokerTests
     {
         public IReadOnlyList<string> SaveRoutes { get; } = [route];
         internal int Writes { get; private set; }
+        internal IdempotentRequestContext? Binding { get; set; }
         public Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken ct)
         {
             Writes++;
-            return Task.FromResult<Result<McpActionWriteResult>>(
-                McpActionWriteResult.FromReference(new("mcp.role", TargetId, 201, null)));
+            var receipt = IntegrationWriteReceipts.RoleCreated(TargetId);
+            Binding?.CommitBinding(receipt.Reference.Kind, receipt.Reference.Id);
+            return Task.FromResult<Result<McpActionWriteResult>>(McpActionWriteResult.FromReceipt(receipt));
         }
     }
 
-    private sealed class Store : IIdempotencyStore
+    private sealed class Store : IIdempotencyStore, IDurableIdempotencyService
     {
         private IdempotentReference? _reference;
         internal (Guid? Tenant, Guid Actor, Guid Key, string Route) Scope { get; private set; }
@@ -219,5 +226,15 @@ public sealed class McpActionInvokerTests
             throw new InvalidOperationException("The global store cannot hold tool output.");
         public Task ReleaseAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
         public Task<int> CleanupExpiredAsync(CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<Result<IdempotentReference?>> ValidateAsync(IdempotentRequest request, CancellationToken ct) =>
+            Task.FromResult(Result.Success<IdempotentReference?>(_reference));
+
+        public Task<Result<IdempotentReplayResponse>> ReplayAsync(string kind, Guid targetId, CancellationToken ct) =>
+            Task.FromResult(Result.Success(IntegrationWriteReceipts.RoleCreated(targetId)));
+
+        public Task<Result<IReadOnlyList<Guid>>> ListTenantsWithExpiredAsync(CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<Result<int>> PurgeExpiredBatchAsync(int batchSize, CancellationToken ct) => throw new NotSupportedException();
     }
 }

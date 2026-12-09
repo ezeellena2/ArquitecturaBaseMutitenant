@@ -1,5 +1,7 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -15,7 +17,8 @@ internal sealed class OrganizationUserAccessRemover(
     IInvitationRepository invitations,
     IMemberRepository members,
     OrganizationUserAssignmentWriter assignments,
-    IEnumerable<IMembershipEndParticipant> membershipEnd)
+    IEnumerable<IMembershipEndParticipant> membershipEnd,
+    IDurableIdempotencyWriter idempotency)
 {
     /// <summary>
     /// Al revocar, la membresía termina si el miembro queda invitado sin otra invitación pendiente: sin cuenta, se quita; con
@@ -49,6 +52,8 @@ internal sealed class OrganizationUserAccessRemover(
             pending.Revoke(nowUtc);
         assignments.Clear(snapshot);
     }
+
+    internal void RecordRemoval(Guid memberId) => idempotency.BindIntegration(IntegrationWriteReceipts.MemberRemoval, memberId);
 
     /// <summary>Avisa el fin de la membresía a cada módulo, en el alcance de su organización y sin abrir otra UoW.</summary>
     internal async Task NotifyEndedAsync(Member member, CancellationToken cancellationToken)

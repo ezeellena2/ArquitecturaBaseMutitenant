@@ -5,7 +5,17 @@ namespace ArquitecturaBaseMultitenant.Api.Idempotency;
 
 internal sealed class IdempotentRequestContext : IIdempotentRequestContext
 {
-    public IdempotentRequest? Request { get; internal set; }
+    private IdempotentRequest? _request;
+
+    public IdempotentRequest? Request
+    {
+        get => _request;
+        internal set
+        {
+            _request = value;
+            CommittedBinding = null;
+        }
+    }
     internal Guid? ReservationId { get; set; }
     internal bool HasReference { get; set; }
     internal (string Kind, Guid TargetId)? CommittedBinding { get; private set; }

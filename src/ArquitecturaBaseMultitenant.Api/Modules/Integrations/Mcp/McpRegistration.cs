@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
-using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using Microsoft.AspNetCore.Authentication;
 using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Protocol;
@@ -20,7 +19,6 @@ internal static class McpRegistration
     {
         // No registrar cuerpos JSON-RPC ni excepciones del SDK con datos de las herramientas.
         services.AddLogging(logging => logging.AddFilter("ModelContextProtocol", LogLevel.None));
-        services.AddScoped<IntegrationCapabilityCaller>();
         services.AddScoped<McpCapabilityCatalog>();
         services.AddScoped<McpToolEndpoint>();
         services.AddScoped<McpFeedbackTool>();

@@ -2,9 +2,11 @@ using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -24,7 +26,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Roles;
 internal sealed class RoleService(IRoleReader roles, IRoleRepository repository, ICompanyReader companies,
     DelegationPermissionsResolver delegationPermissions, OrganizationDelegationGuard delegation,
     IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider timeProvider, ILogger<RoleService> logger,
-    MemberAccessNotifier? accessNotifier = null)
+    MemberAccessNotifier? accessNotifier = null, IDurableIdempotencyWriter? idempotency = null)
     : IRoleService
 {
     public Task<Result<RoleFilterCountsResponse>> GetFilterCountsAsync(string? search, CancellationToken cancellationToken) =>
@@ -162,6 +164,7 @@ internal sealed class RoleService(IRoleReader roles, IRoleRepository repository,
         if (await roles.ExistsByNameAsync(role.Name, role.CompanyId, excludedRoleId: null, cancellationToken))
             return RoleErrors.AlreadyExists;
         repository.Add(role);
+        idempotency?.BindIntegration(IntegrationWriteReceipts.Role, role.Id);
         return role.Id;
     }
 

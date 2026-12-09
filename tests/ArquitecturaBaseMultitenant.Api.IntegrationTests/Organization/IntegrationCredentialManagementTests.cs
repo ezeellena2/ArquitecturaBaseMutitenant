@@ -1,9 +1,11 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -11,6 +13,7 @@ using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -151,6 +154,104 @@ public sealed class IntegrationCredentialManagementTests(ApiFactory factory)
         using var rejected = await PostAsync(manager, Organization,
             new { name = "Transferencia indebida", expiresInDays = 90, roles = new[] { new { roleId = highRole } } });
         await HasCodeAsync(rejected, HttpStatusCode.Forbidden, RoleErrors.PermissionsNotHeld.Code);
+    }
+
+    [Fact]
+    public async Task Replays_a_committed_mcp_write_after_its_transport_completion_was_lost()
+    {
+        using var owner = CreateClient();
+        var tenantId = await StartOrganizationAsync(owner, "Escrituras MCP recuperables");
+        await EnableAsync(tenantId);
+        using var createdRole = await PostAsync(owner, "/api/roles", new
+        {
+            name = "Administración MCP", scope = "Organization", permissions = new[] { Permissions.Roles.Manage, Permissions.Users.Read },
+        });
+        Assert.Equal(HttpStatusCode.Created, createdRole.StatusCode);
+        var roleId = await createdRole.Content.ReadFromJsonAsync<Guid>(Ct);
+        using var createdCredential = await PostAsync(owner, Organization, new
+        {
+            name = "Agente recuperable", expiresInDays = 90, roles = new[] { new { roleId } },
+        });
+        Assert.Equal(HttpStatusCode.Created, createdCredential.StatusCode);
+        using var body = await createdCredential.Content.ReadFromJsonAsync<JsonDocument>(Ct);
+        var credentialId = body!.RootElement.GetProperty("id").GetGuid();
+        var secret = body.RootElement.GetProperty("secret").GetString();
+
+        var store = new InterruptedCompletionStore(factory.Services.GetRequiredService<IIdempotencyStore>());
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IIdempotencyStore>(store)));
+        using var mcp = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        mcp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+        mcp.DefaultRequestHeaders.Accept.ParseAdd("application/json, text/event-stream");
+        var key = Guid.CreateVersion7();
+        var write = new { name = "Lectura recuperada", scope = "Organization", permissions = new[] { Permissions.Users.Read }, idempotencyKey = key };
+
+        using var interrupted = await CallRoleToolAsync(mcp, write);
+        Assert.NotEqual(Guid.Empty, store.InterruptedReservationId);
+        var before = await ReadCreatedRoleAsync(owner, "Lectura recuperada");
+        // Pierde la fila de recepción después de que el caso de uso confirmó la escritura.
+        await store.ReleaseAsync(store.InterruptedReservationId, Ct);
+
+        using var retry = await CallRoleToolAsync(mcp, write);
+        retry.EnsureSuccessStatusCode();
+        using var reply = await ReadMcpReplyAsync(retry);
+        var replay = reply.RootElement.GetProperty("result").GetProperty("structuredContent");
+        Assert.True(replay.TryGetProperty("id", out var id), "El vínculo durable devuelve el id original sin una reserva de transporte.");
+        Assert.Equal(before, id.GetGuid());
+        Assert.Equal(before, await ReadCreatedRoleAsync(owner, "Lectura recuperada"));
+
+        using var changed = await CallRoleToolAsync(mcp, write with { name = "Otro cuerpo" });
+        using var rejection = await ReadMcpReplyAsync(changed);
+        Assert.Equal("Request.IdempotencyKeyReused",
+            rejection.RootElement.GetProperty("result").GetProperty("structuredContent").GetProperty("code").GetString());
+        await using var verification = factory.Services.CreateAsyncScope();
+        using var lease = verification.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = verification.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(credentialId, await db.DurableIdempotencyBindings.AsNoTracking().Where(row => row.Key == key)
+            .Select(row => row.OwnerUserId).SingleAsync(Ct));
+    }
+
+    private static async Task<Guid> ReadCreatedRoleAsync(HttpClient client, string name)
+    {
+        using var list = await client.GetFromJsonAsync<JsonDocument>("/api/roles/paged?search=" + Uri.EscapeDataString(name), Ct);
+        var row = Assert.Single(list!.RootElement.GetProperty("items").EnumerateArray());
+        return row.GetProperty("id").GetGuid();
+    }
+
+    private static Task<HttpResponseMessage> CallRoleToolAsync<T>(HttpClient client, T arguments) =>
+        client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method = "tools/call", @params = new { name = "roles_create_v1", arguments } }, Ct);
+
+    private static async Task<JsonDocument> ReadMcpReplyAsync(HttpResponseMessage response)
+    {
+        var message = await response.Content.ReadAsStringAsync(Ct);
+        if (response.Content.Headers.ContentType?.MediaType == "text/event-stream")
+            message = message.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last(line => line.StartsWith("data:", StringComparison.Ordinal))[5..];
+        return JsonDocument.Parse(message);
+    }
+
+    private sealed class InterruptedCompletionStore(IIdempotencyStore inner) : IIdempotencyStore
+    {
+        internal Guid InterruptedReservationId { get; private set; }
+
+        public Task<IdempotencyReservation> ReserveAsync(Guid? tenantId, Guid ownerId, Guid key, string bodyHash, string route,
+            CancellationToken ct) => inner.ReserveAsync(tenantId, ownerId, key, bodyHash, route, ct);
+
+        public Task CompleteReferenceAsync(Guid id, IdempotentReference reference, CancellationToken ct)
+        {
+            if (InterruptedReservationId == Guid.Empty && reference.Kind == "mcp.role")
+            {
+                InterruptedReservationId = id;
+                throw new IOException("The MCP transport completion was interrupted.");
+            }
+            return inner.CompleteReferenceAsync(id, reference, ct);
+        }
+
+        public Task CompleteAsync(Guid id, int statusCode, string responseBody, string? responseLocation, CancellationToken ct) =>
+            inner.CompleteAsync(id, statusCode, responseBody, responseLocation, ct);
+
+        public Task ReleaseAsync(Guid id, CancellationToken ct) => inner.ReleaseAsync(id, ct);
+
+        public Task<int> CleanupExpiredAsync(CancellationToken ct) => inner.CleanupExpiredAsync(ct);
     }
 
     private async Task<Guid> StartOrganizationAsync(HttpClient client, string name)

@@ -152,7 +152,7 @@ Una credencial de integración explícitamente autorizada puede guardar por MCP.
 
 Cada `McpWriter` adapta el pedido validado de su `SaveRoute` y llama al mismo servicio que el controller. El adaptador del área quitable se registra en ese módulo mediante el puerto `IMcpActionWriter` de la Api. La fuente conserva la validación y el servicio conserva las reglas transaccionales, el permiso de delegación y la auditoría. La confirmación en la pantalla sigue siendo parte de las acciones del Asistente.
 
-Crear o producir un efecto requiere `idempotencyKey`. El borde reserva la clave por organización y credencial, para la ruta `mcp:<herramienta>`. Después del commit completa la reserva con una referencia técnica. Una repetición devuelve el mismo recibo y conserva la autorización vigente. Solo se guardan los datos técnicos necesarios para reconstruir el recibo.
+Crear o producir un efecto requiere `idempotencyKey`. El borde reserva la clave por organización y credencial, para la ruta `mcp:<herramienta>`. El caso de uso guarda el vínculo durable en la misma transacción del cambio. Después del commit, el borde completa la reserva con una referencia técnica. Una repetición vuelve a autorizar y recupera el mismo recibo incluso si se perdió la reserva de transporte. Solo se guardan los datos técnicos necesarios para reconstruir el recibo.
 
 ## Modelo de amenazas
 

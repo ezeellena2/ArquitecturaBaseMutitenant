@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -20,8 +21,7 @@ internal sealed class RoleMcpWriter(IRoleService service) : IMcpActionWriter
     private async Task<Result<McpActionWriteResult>> CreateAsync(CreateRoleRequest request, CancellationToken ct)
     {
         var result = await service.CreateAsync(request, ct);
-        return result.IsFailure ? result.Error : McpActionWriteResult.FromReference(
-            new(McpActionWriteResult.Role, result.Value, StatusCodes.Status201Created, null));
+        return result.IsFailure ? result.Error : McpActionWriteResult.FromReceipt(IntegrationWriteReceipts.RoleCreated(result.Value));
     }
 
     private async Task<Result<McpActionWriteResult>> RemoveAsync(DeleteRoleRequest request, CancellationToken ct)

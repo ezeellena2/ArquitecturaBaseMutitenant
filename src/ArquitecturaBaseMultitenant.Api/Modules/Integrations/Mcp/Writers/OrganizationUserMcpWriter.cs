@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.OrganizationUsers;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
@@ -21,14 +22,14 @@ internal sealed class OrganizationUserMcpWriter(IOrganizationUserService service
     private async Task<Result<McpActionWriteResult>> InviteAsync(InviteOrganizationUserRequest request, CancellationToken ct)
     {
         var result = await service.InviteAsync(request, ct);
-        return result.IsFailure ? result.Error : McpActionWriteResult.FromReference(
-            new(McpActionWriteResult.Invitation, result.Value.InvitationId, StatusCodes.Status201Created, null));
+        return result.IsFailure ? result.Error
+            : McpActionWriteResult.FromReceipt(IntegrationWriteReceipts.InvitationIssued(result.Value.InvitationId));
     }
 
     private async Task<Result<McpActionWriteResult>> RemoveAsync(RemoveOrganizationUserRequest request, CancellationToken ct)
     {
         var result = await service.RemoveAsync(request.MemberId, request.Version, ct);
-        return result.IsFailure ? result.Error : McpActionWriteResult.FromReference(
-            new(McpActionWriteResult.MemberRemoval, request.MemberId, StatusCodes.Status200OK, null));
+        return result.IsFailure ? result.Error
+            : McpActionWriteResult.FromReceipt(IntegrationWriteReceipts.MemberRemoved(request.MemberId));
     }
 }

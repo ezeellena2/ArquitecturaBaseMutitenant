@@ -7,4 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempo
 public interface IDurableIdempotencyWriter
 {
     void Bind(string kind, Guid targetId);
+
+    /// <summary>Registra un efecto confirmado por MCP. Los pedidos de una persona conservan su propio protocolo.</summary>
+    void BindIntegration(string kind, Guid targetId);
 }
