@@ -2,6 +2,7 @@ using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
@@ -19,12 +20,14 @@ public sealed class WhatsAppFailureTextTests
             Assert.Equal("WhatsApp frenó esta promoción por su límite de mensajes comerciales por persona. Probá más adelante.",
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.MarketingLimit));
             Assert.Equal("No se pudo mandar por un motivo que no conocemos.", WhatsAppConversationResponseBuilder.FailureText("Http.Unexpected"));
+            Assert.Equal("Venció antes de poder enviarse.", WhatsAppConversationResponseBuilder.FailureText(OutboxMessage.ExpiredCode));
             Assert.Null(WhatsAppConversationResponseBuilder.FailureText(null));
             // Una tanda de difusión que no salió guarda el código de su error y muestra su texto (KAN-45).
             Assert.Equal("Esa plantilla no sirve para difusiones: Meta la pasó a Marketing y no tiene el botón «No recibir más». Creá una plantilla de Marketing.",
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppErrors.BroadcastTemplateWithoutUnsubscribeCode));
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
             Assert.Equal("WhatsApp couldn't deliver it to that number.", WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.Undeliverable"));
+            Assert.Equal("Expired before it could be sent.", WhatsAppConversationResponseBuilder.FailureText(OutboxMessage.ExpiredCode));
             Assert.Equal("WhatsApp held back this promotion because of its marketing message limit per person. Try again later.",
                 WhatsAppConversationResponseBuilder.FailureText(WhatsAppSendFailures.MarketingLimit));
         }

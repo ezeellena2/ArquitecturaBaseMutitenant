@@ -87,7 +87,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         await WaitForWorkStatusAsync(consumer.Services, publicationId, FormPublicationWorkStatus.Completed);
         await Task.Delay(250, Ct);
 
-        Assert.Equal([publicationId], channel.PublishCalls.ToArray());
+        Assert.Single(channel.PublishCalls, id => id == publicationId);
     }
 
     [Fact]

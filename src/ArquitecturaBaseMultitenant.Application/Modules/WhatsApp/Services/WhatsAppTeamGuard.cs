@@ -9,8 +9,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppTeamGuard(IWhatsAppTeamRepository teams, IPlatformWhatsAppTeamRepository platformTeams,
     IWhatsAppTeamReader reader, WhatsAppWaitingNoticeTriggerIssuer? waitingNoticeTriggers = null)
 {
-    internal Task ScheduleWaitingNoticeAsync(bool platform, WhatsAppChatBase chat, CancellationToken ct) =>
-        waitingNoticeTriggers is null ? Task.CompletedTask : waitingNoticeTriggers.ScheduleForChatAsync(platform, chat, ct);
+    internal Task ScheduleWaitingNoticeAsync(bool platform, WhatsAppChatBase chat, Guid? previousTeamId,
+        DateTime? previousWaitingSinceUtc, CancellationToken ct) =>
+        waitingNoticeTriggers is null ? Task.CompletedTask :
+            waitingNoticeTriggers.ScheduleForChangeAsync(platform, chat, previousTeamId, previousWaitingSinceUtc, ct);
 
     internal Task<IReadOnlyList<WhatsAppTeamMemberRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>
         reader.ListActiveMembersAsync(memberIds, ct);

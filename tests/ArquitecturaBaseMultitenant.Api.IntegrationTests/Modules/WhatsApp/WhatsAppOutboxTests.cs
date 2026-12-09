@@ -81,13 +81,15 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
     [Fact]
     public async Task Queue_delayed_past_inbound_window_rejects_terminally_and_erases_payload_without_HTTP()
     {
-        using var api = factory.CreateClient();
-        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 8, 12, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock)));
+        using var api = host.CreateClient();
         using var handler = new Handler(factory, "wamid.must-not-send");
         using var http = new HttpClient(handler) { BaseAddress = new Uri("https://graph.example.test/") };
         var sender = new WhatsAppChannelSender(new WhatsAppCloudClient(http, Options.Create(new WhatsAppOptions { AccessToken = "fixture-token" }), clock));
         Guid id;
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = host.Services.CreateAsyncScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var outbox = new Outbox(context, scope.ServiceProvider.GetRequiredService<IPayloadProtector>(), clock, [sender], scope.ServiceProvider.GetRequiredService<OutboxOrderingKeyHasher>());
@@ -97,10 +99,10 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
             id = Assert.Single(context.OutboxMessages.Local).Id;
         }
         clock.Advance(TimeSpan.FromHours(25));
-        var processor = new OutboxDeliveryProcessor(factory.Services.GetRequiredService<IServiceScopeFactory>(), factory.Services.GetRequiredService<IPayloadProtector>(), clock, Options.Create(new OutboxOptions()), NullLogger<OutboxDeliveryProcessor>.Instance);
+        await using var read = host.Services.CreateAsyncScope();
+        var processor = read.ServiceProvider.GetRequiredService<OutboxDeliveryProcessor>();
         Assert.Equal(1, await processor.ProcessOnceAsync([sender], Ct)); Assert.Equal(0, await processor.ProcessOnceAsync([sender], Ct));
         Assert.Equal(0, handler.Calls);
-        await using var read = factory.Services.CreateAsyncScope();
         var saved = await read.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.AsNoTracking().SingleAsync(value => value.Id == id, Ct);
         Assert.Equal(OutboxStatus.Failed, saved.Status); Assert.Equal(WhatsAppSendFailures.WindowClosed, saved.LastErrorCode);
         Assert.Null(saved.NextAttemptAtUtc); Assert.Empty(saved.EncryptedPayload);

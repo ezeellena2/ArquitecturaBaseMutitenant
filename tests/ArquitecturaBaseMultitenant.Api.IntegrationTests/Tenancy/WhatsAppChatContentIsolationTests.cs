@@ -172,12 +172,15 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
         Assert.True(Hides(platformCipher, [platformText]));
 
         // La copia vinculada: la guarda la organización y la lee la persona desde su espacio personal.
+        var linkedMessageId = Guid.Empty;
         await InScopeAsync(a.TenantId, (services, db) =>
         {
             var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var link = WhatsAppConversationLink.Create(a.PersonalTenantId, a.ChatId, a.OwnerUserId, "Persona", "Organización A", a.Customer, now);
             link.RecordMessage(now, linkedText);
-            db.AddRange(link, WhatsAppLinkedMessage.Copy(link, WhatsAppMessageDirection.Inbound, linkedText, null, now));
+            var message = WhatsAppLinkedMessage.Copy(link, WhatsAppMessageDirection.Inbound, linkedText, null, now);
+            linkedMessageId = message.Id;
+            db.AddRange(link, message);
             return Task.CompletedTask;
         }, TenantKind.Business);
         await using (var scope = host.Services.CreateAsyncScope())
@@ -187,10 +190,11 @@ public sealed class WhatsAppChatContentIsolationTests(ApiFactory factory)
             Assert.Equal(linkedText, await db.Set<WhatsAppLinkedMessage>().Select(message => message.Text).SingleAsync(Ct));
             Assert.Equal(linkedText, await db.Set<WhatsAppConversationLink>().Select(link => link.LastMessagePreview).SingleAsync(Ct));
         }
-        Assert.True(Hides(await ScalarAsync(a.PersonalTenantId, """SELECT "Text" FROM engagement."WhatsAppLinkedMessages" """), [linkedText]));
+        var linkedCipher = await ScalarAsync(a.PersonalTenantId,
+            """SELECT "Text" FROM engagement."WhatsAppLinkedMessages" WHERE "Id" = @message""", ("message", linkedMessageId));
+        Assert.True(Hides(linkedCipher, [linkedText]));
 
         // Un cifrado de Plataforma copiado a una organización, o de la copia vinculada, se lee vacío: el propósito es otro.
-        var linkedCipher = await ScalarAsync(a.PersonalTenantId, """SELECT "Text" FROM engagement."WhatsAppLinkedMessages" """);
         var firstMessage = (await ContentAsync(a.TenantId, a.ChatId)).Ids[0];
         await RawAsync(a.TenantId, """UPDATE tenant."WhatsAppChatMessages" SET "Text" = @cipher WHERE "Id" = @id""",
             ("cipher", platformCipher), ("id", firstMessage));

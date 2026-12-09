@@ -29,6 +29,8 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         if (await chats.HasInboundAsync(message.Wamid, ct)) { message.ClearPersonalData(); return; }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var entry = await LocateAsync(channel, contact, message, nowUtc, ct);
+        var previousTeamId = entry.Chat?.TeamId;
+        var previousWaitingSinceUtc = entry.Chat?.WaitingSinceUtc;
         if (message.IsEcho) ConsumeEcho(channel, entry, message);
         else await ConsumeInboundAsync(context, channel, entry, nowUtc, ct);
         await links.CopyAsync(entry.Chat!.Id, message.Direction, entry.Text, entry.Media, entry.OccurredAtUtc,
@@ -41,6 +43,7 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
                 await recipients.RecordInboundAsync(entry.Customer, isUnsubscribe, entry.OccurredAtUtc, ct);
             await bot.RespondAsync(context, entry.Chat, entry.Customer, entry.StartsWithBot, entry.OccurredAtUtc, isUnsubscribe, ct);
         }
+        context.WaitingChange = (entry.Chat, previousTeamId, previousWaitingSinceUtc);
         message.ClearPersonalData();
     }
 

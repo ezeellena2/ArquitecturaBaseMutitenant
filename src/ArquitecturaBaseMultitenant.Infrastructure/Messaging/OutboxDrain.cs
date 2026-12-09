@@ -167,16 +167,14 @@ internal sealed class OutboxDrain(
 
         var keys = channelSenders.Select(static sender => sender.Key).ToArray();
         var delivery = batchScope.ServiceProvider.GetRequiredService<OutboxDeliveryProcessor>();
-        if (await delivery.ExpireDueAsync(keys, shouldCutOff, ct))
-        {
-            return (keys, 0, true);
-        }
+        // El reclamo excluye lo vencido. Permití un intento aunque el vencimiento haya agotado el corte.
+        var expirationCutOff = await delivery.ExpireDueAsync(keys, shouldCutOff, ct);
 
         var delivered = 0;
 
         while (delivered < maxItems && !ct.IsCancellationRequested)
         {
-            if (delivered > 0 && shouldCutOff())
+            if (delivered > 0 && (expirationCutOff || shouldCutOff()))
             {
                 return (keys, delivered, true);
             }
@@ -189,7 +187,7 @@ internal sealed class OutboxDrain(
             delivered++;
         }
 
-        return (keys, delivered, false);
+        return (keys, delivered, expirationCutOff);
     }
 
     private async Task<DateTime?> FindNextDueAsync(string[] channels, DateTime afterUtc, CancellationToken ct)

@@ -17,9 +17,21 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
     IMessageQueue messageQueue,
     TimeProvider clock)
 {
-    public async Task ScheduleForChatAsync(bool platform, WhatsAppChatBase chat, CancellationToken ct)
+    public async Task ScheduleForChangeAsync(bool platform, WhatsAppChatBase chat, Guid? previousTeamId,
+        DateTime? previousWaitingSinceUtc, CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(chat);
+        if (chat.TeamId == previousTeamId && chat.WaitingSinceUtc == previousWaitingSinceUtc)
+        {
+            return;
+        }
+
+        // Al salir de la espera, el consumidor vuelve a habilitar el aviso si el equipo quedó sin chats esperando.
+        if (previousTeamId is not null && previousWaitingSinceUtc is not null &&
+            (chat.TeamId != previousTeamId || chat.WaitingSinceUtc is null))
+        {
+            await ScheduleAtAsync(platform, clock.GetUtcNow().UtcDateTime, ct);
+        }
+
         if (chat.TeamId is not { } teamId || chat.IsTaken || chat.WaitingSinceUtc is not { } waitingSinceUtc)
         {
             return;
@@ -53,33 +65,32 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
         await ScheduleAtAsync(platform, waiting.OldestWaitingSinceUtc.AddMinutes(minutes), ct);
     }
 
-    public async Task ScheduleDueForScopeAsync(bool platform, CancellationToken ct)
+    public async Task ScheduleForReleasedChatsAsync(bool platform, IReadOnlyCollection<WhatsAppChatBase> chats, CancellationToken ct)
     {
-        var notifyingTeams = await teams.ListNotifyingAsync(platform, ct);
-        if (notifyingTeams.Count == 0)
+        // Las consultas sin seguimiento todavía ven la asignación anterior. Usá los chats modificados en esta transacción.
+        var waitingByTeam = chats.Where(chat => chat.TeamId.HasValue && !chat.IsTaken && chat.WaitingSinceUtc.HasValue)
+            .GroupBy(chat => chat.TeamId!.Value)
+            .ToDictionary(group => group.Key, group => group.Min(chat => chat.WaitingSinceUtc!.Value));
+        if (waitingByTeam.Count == 0)
         {
             return;
         }
 
-        var waitingByTeam = (await conversations.ListWaitingAsync(platform, ct)).ToDictionary(row => row.TeamId);
-        DateTime? earliestDueAtUtc = null;
-        foreach (var team in notifyingTeams)
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var scheduledAtUtc = new HashSet<DateTime>();
+        foreach (var team in await teams.ListNotifyingAsync(platform, ct))
         {
-            if (team.NotifyAfterMinutes is not { } minutes || !waitingByTeam.TryGetValue(team.Id, out var row))
+            if (team.NotifyAfterMinutes is not { } minutes || !waitingByTeam.TryGetValue(team.Id, out var waitingSinceUtc))
             {
                 continue;
             }
 
-            var dueAtUtc = row.OldestWaitingSinceUtc.AddMinutes(minutes);
-            if (earliestDueAtUtc is null || dueAtUtc < earliestDueAtUtc.Value)
+            var dueAtUtc = waitingSinceUtc.AddMinutes(minutes);
+            var targetUtc = dueAtUtc > nowUtc ? dueAtUtc : nowUtc;
+            if (scheduledAtUtc.Add(targetUtc))
             {
-                earliestDueAtUtc = dueAtUtc;
+                await ScheduleAtAsync(platform, targetUtc, ct);
             }
-        }
-
-        if (earliestDueAtUtc is { } targetUtc)
-        {
-            await ScheduleAtAsync(platform, targetUtc, ct);
         }
     }
 

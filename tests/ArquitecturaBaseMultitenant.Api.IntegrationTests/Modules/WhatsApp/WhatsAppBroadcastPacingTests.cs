@@ -91,8 +91,10 @@ public sealed class WhatsAppBroadcastPacingTests
             using (tenantScope.Enter(stdTenantId))
                 await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
                 {
+                    var notBeforeUtc = nowUtc.AddMinutes(10);
                     scope.ServiceProvider.GetRequiredService<IOutbox>().Enqueue("whatsapp", "{}",
-                        options: new OutboxEnqueueOptions(TenantId: stdTenantId, NotBeforeUtc: nowUtc.AddMinutes(10)));
+                        options: new OutboxEnqueueOptions(TenantId: stdTenantId,
+                            NotBeforeUtc: notBeforeUtc, DiscardAfterUtc: notBeforeUtc.AddDays(1)));
                     return Task.FromResult(Result.Success());
                 }, CommitPolicy.OnSuccess, Ct);
 

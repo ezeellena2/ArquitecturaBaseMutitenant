@@ -28,6 +28,8 @@ internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatReposit
         var text = message.EncryptedText is { } cipher ? protector.Unprotect(cipher) : null;
         await chats.LockAsync(channel.Id, waId.Value, ct);
         var chat = await chats.GetAsync(channel.Id, waId.Value, ct);
+        var previousTeamId = chat?.TeamId;
+        var previousWaitingSinceUtc = chat?.WaitingSinceUtc;
         var newConversation = chat is null || !chat.IsWindowOpen(occurredAtUtc);
         var continuesWithOperator = chat is not null && newConversation && chat.IsAttended
             && await chats.HasOperatorTemplateSinceAsync(chat.Id, occurredAtUtc - WhatsAppChatBase.Window, ct);
@@ -42,5 +44,6 @@ internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatReposit
             WhatsAppOrganizationInboundWriter.MediaKind(message.ContentType), occurredAtUtc));
         chat.RecordInbound(occurredAtUtc, text);
         await bot.RespondAsync(context, chat, startsWithBot, ct);
+        context.WaitingChange = (chat, previousTeamId, previousWaitingSinceUtc);
     }
 }

@@ -42,8 +42,9 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
                 var context = await guard.LockAsync(claim, c);
                 if (context is null) return Result.Success();
                 foreach (var consumer in consumers) await consumer.ConsumeAsync(context, c);
-                if (!context.Message.IsDeliveryStatus && !context.Message.IsEcho)
-                    await waitingNoticeTriggers.ScheduleDueForScopeAsync(context.Channel?.OrganizationId is null, c);
+                if (context.WaitingChange is { } change)
+                    await waitingNoticeTriggers.ScheduleForChangeAsync(context.Channel?.OrganizationId is null,
+                        change.Chat, change.PreviousTeamId, change.PreviousWaitingSinceUtc, c);
                 // La fila sigue bloqueada, pero el consumidor también puede agotar el lease.
                 if (!context.Message.Complete(claim.LeaseId, clock.GetUtcNow().UtcDateTime))
                     return Result.Failure(Domain.WhatsApp.WhatsAppErrors.LeaseExpired);

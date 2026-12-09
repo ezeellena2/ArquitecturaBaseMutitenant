@@ -1,12 +1,15 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
@@ -14,8 +17,10 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
@@ -176,6 +181,51 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
         var emptied = await CustomerAsync(host, tenant, phone);
         Assert.Null(emptied.Name);
         Assert.Equal(kept.ProfileNameTakenAtUtc, emptied.ProfileNameTakenAtUtc);
+    }
+
+    [Fact]
+    public async Task A_phone_echo_and_a_new_message_wake_the_waiting_notices_without_the_rescue_job()
+    {
+        const string customers = "/api/organization/whatsapp/customers";
+        var queue = new WaitingNoticeQueue();
+        await using var baseHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var host = baseHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.Replace(ServiceDescriptor.Singleton<IMessageQueue>(queue))));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenant) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await ConnectCoexistenceAsync(owner, number))
+            Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var ownerMemberId = (await JsonAsync(await owner.GetAsync("/api/organization/whatsapp/teams/member-options", Ct)))
+            .GetProperty("items")[0].GetProperty("id").GetGuid();
+        var teamId = (await JsonAsync(await WhatsAppAttentionJourney.PostAsync(owner, "/api/organization/whatsapp/teams",
+            new { name = "Ventas", inbox = "Customers", memberIds = new[] { ownerMemberId }, notifyAfterMinutes = 10 }, Ct)))
+            .GetProperty("id").GetGuid();
+
+        using var anonymous = WhatsAppAttentionJourney.Client(host);
+        var phone = NewPhone();
+        var now = TimeProvider.System.GetUtcNow();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, phone, "Primera consulta", Ct, now.AddMinutes(-3));
+        var row = ConversationRow(await JsonAsync(await owner.GetAsync($"{customers}/conversations", Ct)), phone);
+        var chatId = row.GetProperty("id").GetGuid();
+        using (var transfer = await WhatsAppAttentionJourney.PostAsync(owner, $"{customers}/conversations/{chatId}/transfer",
+            new { teamId, version = row.GetProperty("version").GetUInt32() }, Ct))
+            Assert.Equal(HttpStatusCode.OK, transfer.StatusCode);
+
+        using (var echo = await WhatsAppAttentionJourney.WebhookAsync(anonymous,
+            EchoWebhook(number, TextEcho(phone, "wamid.echo.wake." + Guid.NewGuid().ToString("N"), "Ya respondimos", now.AddMinutes(-2))), Ct))
+            Assert.Equal(HttpStatusCode.OK, echo.StatusCode);
+        await ProcessAsync(host);
+        await WhatsAppAttentionJourney.ReceiveAsync(host, anonymous, number, phone, "Vuelvo a consultar", Ct, now.AddMinutes(-1));
+        using (var take = await owner.PostAsync($"{customers}/conversations/{chatId}/take", null, Ct))
+            Assert.Equal(HttpStatusCode.OK, take.StatusCode);
+
+        var delays = queue.Notices.Where(notice => notice.TenantId == tenant).Select(notice => notice.Delay).ToArray();
+        Assert.Equal(4, delays.Length);
+        Assert.True(delays[0] > TimeSpan.Zero);
+        Assert.Null(delays[1]);
+        Assert.True(delays[2] > TimeSpan.Zero);
+        Assert.Null(delays[3]);
     }
 
     [Fact]
@@ -597,6 +647,24 @@ public sealed class WhatsAppOrganizationInboundTests(ApiFactory factory)
             } } },
         }).ToArray(),
     });
+
+    private sealed class WaitingNoticeQueue : IMessageQueue
+    {
+        public ConcurrentQueue<(Guid? TenantId, TimeSpan? Delay)> Notices { get; } = new();
+
+        public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage => Record(message, null);
+
+        public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken)
+            where TMessage : class, IQueuedMessage => Record(message, delay);
+
+        private Task Record(IQueuedMessage message, TimeSpan? delay)
+        {
+            if (message is CheckWhatsAppWaitingNotices notice)
+                Notices.Enqueue((notice.TenantId, delay));
+            return Task.CompletedTask;
+        }
+    }
 
     private static Task<HttpResponseMessage> ConnectCoexistenceAsync(HttpClient client, string phoneNumberId) =>
         WhatsAppAttentionJourney.PostAsync(client, "/api/organization/whatsapp/numbers",

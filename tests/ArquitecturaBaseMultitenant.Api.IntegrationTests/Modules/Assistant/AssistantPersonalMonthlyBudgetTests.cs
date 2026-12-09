@@ -204,6 +204,29 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         var nextMonth = await ReserveAsync(factory, secondBinding, smallPrice, Guid.CreateVersion7(), budget: 10m, expectedReset);
         Assert.True(nextMonth.IsSuccess, nextMonth.Error.Code);
 
+        // Verify unique Personal 80% & 100% alerts in outbox targeting support email linking /plataforma/asistente/uso.
+        using (var read = factory.Services.CreateScope())
+        {
+            var db = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var alerts = await db.Set<AssistantBudgetAlert>().AsNoTracking()
+                .Where(row => row.Scope == AssistantBudgetScope.Personal)
+                .OrderBy(row => row.Threshold)
+                .ToArrayAsync(Ct);
+            Assert.Equal(2, alerts.Length);
+            Assert.Equal([80, 100], alerts.Select(a => a.Threshold).ToArray());
+            Assert.All(alerts, a => Assert.NotNull(a.EnqueuedAtUtc));
+
+            var protector = read.ServiceProvider.GetRequiredService<IPayloadProtector>();
+            var supportEmails = (await db.OutboxMessages.AsNoTracking()
+                    .Where(row => row.UserId == null && row.Channel == "email" && row.EncryptedPayload != "")
+                    .ToArrayAsync(Ct))
+                .Select(row => JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(row.EncryptedPayload))!)
+                .Where(email => email.TextBody.Contains("/plataforma/asistente/uso", StringComparison.Ordinal))
+                .ToArray();
+            Assert.Contains(supportEmails, email => email.Subject.Contains("Personas", StringComparison.Ordinal)
+                && !email.TextBody.Contains("organización", StringComparison.OrdinalIgnoreCase));
+        }
+
         // Consumer GET /api/me/assistant pinned to February 2027 hides global USD numbers while exposing monthlyLimitReached and monthlyResetAtUtc.
         using var clockHost = factory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
@@ -238,29 +261,6 @@ public sealed class AssistantPersonalMonthlyBudgetTests
         using var problemJson = JsonDocument.Parse(await limitedHttp.Content.ReadAsStringAsync(Ct));
         Assert.Equal(AssistantErrors.LimitPersonalMonthlyReachedCode, problemJson.RootElement.GetProperty("code").GetString());
         Assert.Equal(expectedReset, problemJson.RootElement.GetProperty("monthlyResetAtUtc").GetDateTime());
-
-        // Verify unique Personal 80% & 100% alerts in outbox targeting support email linking /plataforma/asistente/uso.
-        using (var read = factory.Services.CreateScope())
-        {
-            var db = read.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var alerts = await db.Set<AssistantBudgetAlert>().AsNoTracking()
-                .Where(row => row.Scope == AssistantBudgetScope.Personal)
-                .OrderBy(row => row.Threshold)
-                .ToArrayAsync(Ct);
-            Assert.Equal(2, alerts.Length);
-            Assert.Equal([80, 100], alerts.Select(a => a.Threshold).ToArray());
-            Assert.All(alerts, a => Assert.NotNull(a.EnqueuedAtUtc));
-
-            var protector = read.ServiceProvider.GetRequiredService<IPayloadProtector>();
-            var supportEmails = (await db.OutboxMessages.AsNoTracking()
-                    .Where(row => row.UserId == null && row.Channel == "email" && row.EncryptedPayload != "")
-                    .ToArrayAsync(Ct))
-                .Select(row => JsonSerializer.Deserialize<EmailMessage>(protector.Unprotect(row.EncryptedPayload))!)
-                .Where(email => email.TextBody.Contains("/plataforma/asistente/uso", StringComparison.Ordinal))
-                .ToArray();
-            Assert.Contains(supportEmails, email => email.Subject.Contains("Personas", StringComparison.Ordinal)
-                && !email.TextBody.Contains("organización", StringComparison.OrdinalIgnoreCase));
-        }
 
         // Verify Plataforma › Uso returns the Personas aggregate row with MonthlyBudget=10.00 and BudgetProgress.
         using var usageDoc = await operatorClient.GetFromJsonAsync<JsonDocument>("/api/platform/assistant/usage?month=2027-02", Ct);

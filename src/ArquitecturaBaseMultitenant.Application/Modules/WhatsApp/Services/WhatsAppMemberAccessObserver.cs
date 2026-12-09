@@ -23,16 +23,16 @@ internal sealed class WhatsAppMemberAccessObserver(IWhatsAppChatRepository chats
         if (limited.Length == 0) return;
         await chats.LockAssigneesAsync(limited, ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var releasedAny = false;
+        var released = new List<WhatsAppChat>();
         foreach (var chat in await chats.ListTakenByAsync(limited, ct))
         {
             if (chat.AssigneeUserId is { } userId && !CanAttend(effectivePermissionsByUser[userId], chat.Inbox))
             {
                 chat.Transfer(null, null, nowUtc);
-                releasedAny = true;
+                released.Add(chat);
             }
         }
-        if (releasedAny) await waitingNoticeTriggers.ScheduleDueForScopeAsync(platform: false, ct);
+        await waitingNoticeTriggers.ScheduleForReleasedChatsAsync(platform: false, released, ct);
     }
 
     /// <summary>La misma regla que para tomar un chat: «whatsapp.customers» o «whatsapp.internal», según la bandeja.</summary>

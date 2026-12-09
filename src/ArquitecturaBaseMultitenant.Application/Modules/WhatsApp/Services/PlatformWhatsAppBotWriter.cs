@@ -40,10 +40,7 @@ internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository b
             if (option.Action == WhatsAppBotAction.Team && option.TeamId is { } teamId)
             {
                 if (await teamGuard.LockAndExistsAsync(platform: true, teamId, ct))
-                {
                     chat.RouteToTeam(teamId);
-                    await teamGuard.ScheduleWaitingNoticeAsync(platform: true, chat, ct);
-                }
             }
             else await SendAsync(channel, chat, option.Reply!, window, profile, nowUtc, ct);
             return;

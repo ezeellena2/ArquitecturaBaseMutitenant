@@ -21,7 +21,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
 {
     internal async Task<Result> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
         await GetForTakeAsync(inbox, id, ct) is { } chat
-            ? await TakeAsync(chat, ct)
+            ? await TakeAsync(inbox, chat, ct)
             : Result.Failure(WhatsAppErrors.ConversationNotFound);
 
     internal async Task<Result<WhatsAppChatMessageResponse>> SendAsync(WhatsAppInbox? inbox, Guid id, SendWhatsAppMessageRequest request,
@@ -29,7 +29,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
     {
         var text = request.Text!.Trim();
         if (await GetForTakeAsync(inbox, id, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
-        var taken = await TakeAsync(chat, ct);
+        var taken = await TakeAsync(inbox, chat, ct);
         if (taken.IsFailure) return taken.Error;
         var issued = await replies.IssueAsync(chat, text, ct);
         if (issued.IsFailure) return issued.Error;
@@ -90,8 +90,10 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         // Un equipo de la otra bandeja, o de la organización en Plataforma, no existe para esta conversación.
         if (request.TeamId is { } teamId && !await teamGuard.ExistsInScopeAsync(inbox, teamId, ct))
             return Result.Failure(WhatsAppErrors.TeamNotFound);
+        var previousTeamId = chat.TeamId;
+        var previousWaitingSinceUtc = chat.WaitingSinceUtc;
         chat.Transfer(request.TeamId, assigneeUserId, clock.GetUtcNow().UtcDateTime);
-        await teamGuard.ScheduleWaitingNoticeAsync(inbox is null, chat, ct);
+        await teamGuard.ScheduleWaitingNoticeAsync(inbox is null, chat, previousTeamId, previousWaitingSinceUtc, ct);
         return Result.Success();
     }
 
@@ -100,7 +102,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
     {
         var variables = request.Variables?.Select(value => value.Trim()).ToList() ?? [];
         if (await GetForTakeAsync(inbox, id, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
-        var taken = await TakeAsync(chat, ct);
+        var taken = await TakeAsync(inbox, chat, ct);
         if (taken.IsFailure) return taken.Error;
         var issued = await replies.IssueTemplateAsync(chat, inbox is null, request.TemplateId!.Value, variables, ct);
         if (issued.IsFailure) return issued.Error;
@@ -125,9 +127,14 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
     private Task<string?> MyNameAsync(CancellationToken ct) => responses.NameAsync(Me, ct);
 
     /// <summary>Lo toma quien escribe; si ya es de otra persona, TakenByOther con su nombre y nada sale.</summary>
-    private async Task<Result> TakeAsync(WhatsAppChatBase chat, CancellationToken ct)
+    private async Task<Result> TakeAsync(WhatsAppInbox? inbox, WhatsAppChatBase chat, CancellationToken ct)
     {
-        if (chat.Take(Me, clock.GetUtcNow().UtcDateTime).IsSuccess) return Result.Success();
+        var previousWaitingSinceUtc = chat.WaitingSinceUtc;
+        if (chat.Take(Me, clock.GetUtcNow().UtcDateTime).IsSuccess)
+        {
+            await teamGuard.ScheduleWaitingNoticeAsync(inbox is null, chat, chat.TeamId, previousWaitingSinceUtc, ct);
+            return Result.Success();
+        }
         var taker = chat.AssigneeUserId!.Value;
         return Result.Failure(WhatsAppErrors.ConversationTakenByOther(await responses.NameAsync(taker, ct) ?? string.Empty));
     }

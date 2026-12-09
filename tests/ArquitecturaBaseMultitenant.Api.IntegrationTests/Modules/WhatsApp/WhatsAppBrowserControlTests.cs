@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrow
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Legal;
@@ -170,7 +171,10 @@ public sealed class WhatsAppBrowserControlTests(ApiFactory factory) : IAsyncLife
         var provider = scope.ServiceProvider;
         await provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
         {
-            provider.GetRequiredService<IOutbox>().Enqueue("whatsapp", JsonSerializer.Serialize(new { To = phone, TemplateName = "codigo_ingreso", BodyParameters = new[] { code } }));
+            var nowUtc = provider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            provider.GetRequiredService<IOutbox>().Enqueue("whatsapp",
+                JsonSerializer.Serialize(new { To = phone, TemplateName = "codigo_ingreso", BodyParameters = new[] { code } }),
+                options: new OutboxEnqueueOptions(DiscardAfterUtc: nowUtc.AddMinutes(10)));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
     }

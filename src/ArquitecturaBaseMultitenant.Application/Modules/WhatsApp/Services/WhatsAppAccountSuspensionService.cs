@@ -28,7 +28,7 @@ internal sealed class WhatsAppAccountSuspensionService(IWhatsAppChatRepository c
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
                 var taken = await chats.ListTakenByAsync([userId], ct);
                 foreach (var chat in taken) chat.Transfer(null, null, nowUtc);
-                if (taken.Count > 0) await waitingNoticeTriggers.ScheduleDueForScopeAsync(platform: false, ct);
+                await waitingNoticeTriggers.ScheduleForReleasedChatsAsync(platform: false, taken, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken));
 }

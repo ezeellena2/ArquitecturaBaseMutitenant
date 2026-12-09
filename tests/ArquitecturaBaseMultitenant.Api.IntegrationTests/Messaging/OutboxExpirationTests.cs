@@ -107,13 +107,15 @@ public sealed partial class OutboxExpirationTests(ApiFactory factory)
         Assert.Empty(validRow.EncryptedPayload);
     }
 
-    [Fact]
-    public async Task Observer_failure_on_expired_messages_neither_reverts_expiration_nor_blocks_valid_delivery()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Observer_failure_on_expired_messages_neither_reverts_expiration_nor_blocks_valid_delivery(bool expirationExceedsCutoff)
     {
         var channel = $"exp-obs-{Guid.NewGuid():N}"[..36];
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero));
         var delivered = new ConcurrentBag<string>();
-        var observer = new ThrowingExpiredObserver(channel);
+        var observer = new ThrowingExpiredObserver(channel, expirationExceedsCutoff ? clock : null);
 
         await using var host = factory.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
@@ -157,7 +159,7 @@ public sealed partial class OutboxExpirationTests(ApiFactory factory)
             clock,
             Options.Create(new OutboxOptions { BatchSize = 25, DrainInBackground = true }),
             []);
-        await drain.DrainAsync(Ct);
+        await drain.DrainWithCutoffAsync(expirationExceedsCutoff ? TimeSpan.FromSeconds(1) : null, Ct);
 
         Assert.Equal(1, observer.ExpiredCalls);
         Assert.Equal(["valid-after-throw"], delivered.ToArray());
@@ -174,7 +176,7 @@ public sealed partial class OutboxExpirationTests(ApiFactory factory)
         Assert.Equal(OutboxStatus.Sent, validRow.Status);
     }
 
-    private sealed class ThrowingExpiredObserver(string key) : IOutboxDeliveryObserver
+    private sealed class ThrowingExpiredObserver(string key, FakeTimeProvider? clock) : IOutboxDeliveryObserver
     {
         private int _expiredCalls;
 
@@ -188,6 +190,7 @@ public sealed partial class OutboxExpirationTests(ApiFactory factory)
         public Task RecordExpiredAsync(Guid messageId, DateTime expiredAtUtc, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _expiredCalls);
+            clock?.Advance(TimeSpan.FromSeconds(2));
             throw new InvalidOperationException("Simulated observer failure during RecordExpiredAsync.");
         }
     }

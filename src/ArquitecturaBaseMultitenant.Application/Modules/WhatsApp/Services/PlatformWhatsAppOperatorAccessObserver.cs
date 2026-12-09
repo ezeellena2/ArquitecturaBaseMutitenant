@@ -20,6 +20,6 @@ internal sealed class PlatformWhatsAppOperatorAccessObserver(IPlatformWhatsAppCh
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var taken = await chats.ListTakenByAsync(userId, ct);
         foreach (var chat in taken) chat.Transfer(null, null, nowUtc);
-        if (taken.Count > 0) await waitingNoticeTriggers.ScheduleDueForScopeAsync(platform: true, ct);
+        await waitingNoticeTriggers.ScheduleForReleasedChatsAsync(platform: true, taken, ct);
     }
 }

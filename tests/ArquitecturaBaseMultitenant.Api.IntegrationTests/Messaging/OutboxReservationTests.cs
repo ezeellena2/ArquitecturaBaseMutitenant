@@ -100,7 +100,8 @@ public sealed class OutboxReservationTests(ApiFactory factory)
         using var client = factory.CreateClient();
         var channel = Channel("hmac");
         const string destination = "+5491134567890";
-        var id = await EnqueueAsync(channel, "payload", new OutboxEnqueueOptions(destination));
+        var discardAfterUtc = _clock.GetUtcNow().UtcDateTime.AddDays(1);
+        var id = await EnqueueAsync(channel, "payload", new OutboxEnqueueOptions(destination, DiscardAfterUtc: discardAfterUtc));
         var otherChannel = await EnqueueAsync(Channel("hmac-other"), "payload", new OutboxEnqueueOptions(destination));
 
         var saved = await ReadAsync(id);
@@ -108,7 +109,7 @@ public sealed class OutboxReservationTests(ApiFactory factory)
         Assert.Equal(OutboxMessage.OrderingKeyMaxLength, saved.OrderingKey.Length);
         Assert.DoesNotContain("34567890", saved.OrderingKey, StringComparison.Ordinal);
         Assert.Equal(OutboxPriority.Notice, saved.Priority);
-        Assert.Null(saved.DiscardAfterUtc);
+        Assert.Equal(discardAfterUtc, saved.DiscardAfterUtc);
         // El canal va dentro del HMAC: dos canales no comparten la espera.
         Assert.NotEqual(saved.OrderingKey, (await ReadAsync(otherChannel)).OrderingKey);
     }

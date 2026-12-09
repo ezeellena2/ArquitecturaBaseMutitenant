@@ -367,9 +367,11 @@ public sealed class RecorridoWhatsAppFormsTests(ApiFactory factory)
         var services = scope.ServiceProvider;
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
         {
+            var nowUtc = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             services.GetRequiredService<IOutbox>().Enqueue(
                 "whatsapp",
-                JsonSerializer.Serialize(new { To = phone, TemplateName = "codigo_ingreso", BodyParameters = new[] { "654321" } }));
+                JsonSerializer.Serialize(new { To = phone, TemplateName = "codigo_ingreso", BodyParameters = new[] { "654321" } }),
+                options: new Application.Models.Messaging.OutboxEnqueueOptions(DiscardAfterUtc: nowUtc.AddMinutes(10)));
             await Task.CompletedTask;
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);

@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.WhatsAppBrow
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -60,7 +61,9 @@ public sealed class WhatsAppBrowserPrivateCommandsTests(ApiFactory factory) : IC
             await provider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
                 var foreignUser = await provider.GetRequiredService<IUserRepository>().CreateAsync(null, "es-AR", "UTC", ct);
-                provider.GetRequiredService<IOutbox>().Enqueue("email", JsonSerializer.Serialize(new { To = email, TextBody = foreignCode + "\n" }), foreignUser.Id);
+                provider.GetRequiredService<IOutbox>().Enqueue("email",
+                    JsonSerializer.Serialize(new { To = email, TextBody = foreignCode + "\n" }), foreignUser.Id,
+                    new OutboxEnqueueOptions(DiscardAfterUtc: clock.GetUtcNow().UtcDateTime.AddMinutes(10)));
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
         }

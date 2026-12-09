@@ -549,6 +549,9 @@
   <data name="Send.Failure.Other" xml:space="preserve">
     <value>No se pudo mandar por un motivo que no conocemos.</value>
   </data>
+  <data name="Outbox.Delivery.Expired" xml:space="preserve">
+    <value>Venció antes de poder enviarse.</value>
+  </data>
   <data name="Bot.EnterAccount" xml:space="preserve">
     <value>Hola, {0}. Para entrar a {1}, tocá «Entrar a mi cuenta» y pedí el código en la página.</value>
   </data>
