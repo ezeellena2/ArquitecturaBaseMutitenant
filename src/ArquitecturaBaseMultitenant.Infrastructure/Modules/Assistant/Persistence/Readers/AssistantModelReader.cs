@@ -22,9 +22,15 @@ internal sealed class AssistantModelReader(ApplicationDbContext context) : IAssi
 
     public async Task<PagedResult<AssistantModelPriceResponse>> ListAsync(AssistantModelListRequest request, CancellationToken ct)
     {
-        var query = Known().ApplySearch(request.Search, value => value.DisplayName, value => value.ProviderModelId);
-        if (request.Active is { } active) query = query.Where(value => value.IsEnabled == active);
-        return await query.OrderBy(value => value.DisplayName).ThenBy(value => value.Id)
+        var candidates = Known();
+        if (request.Active is { } active) candidates = candidates.Where(value => value.IsEnabled == active);
+        var matching = candidates.ApplySearch(request.Search, value => value.DisplayName, value => value.ProviderModelId);
+        // El selector recupera los modelos guardados por ID sin recorrer todo el catálogo.
+        var ordered = Guid.TryParse(request.Search, out var modelId)
+            ? candidates.Where(value => value.Id == modelId || matching.Select(item => item.Id).Contains(value.Id))
+                .OrderByDescending(value => value.Id == modelId).ThenBy(value => value.DisplayName)
+            : matching.OrderBy(value => value.DisplayName);
+        return await ordered.ThenBy(value => value.Id)
             .Select(value => AssistantModelReferenceBuilder.WithRevision(new AssistantModelPriceResponse(value.Id, value.DisplayName, Enum.Parse<AssistantProvider>(value.Provider),
                 value.ProviderModelId, value.InputPrice, value.OutputPrice, value.IsEnabled, value.Version,
                 AssistantModelReferenceBuilder.ToResponse(value.Technical))))

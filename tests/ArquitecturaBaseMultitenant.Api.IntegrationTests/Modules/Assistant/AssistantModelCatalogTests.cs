@@ -58,6 +58,11 @@ public sealed class AssistantModelCatalogTests
         Assert.Equal("Precio editado", saved.GetProperty("name").GetString());
         Assert.Equal(version, saved.GetProperty("version").GetUInt32());
         Assert.Equal("renamed-preloaded-model", saved.GetProperty("providerModelId").GetString());
+
+        using var byId = await client.GetFromJsonAsync<JsonDocument>($"/api/platform/assistant/models?page=1&pageSize=10&search={id:D}", AssistantTestData.Ct);
+        Assert.Equal(id, Assert.Single(byId!.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        using var byName = await client.GetFromJsonAsync<JsonDocument>("/api/platform/assistant/models?page=1&pageSize=10&search=editado", AssistantTestData.Ct);
+        Assert.Equal(id, Assert.Single(byName!.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
         Assert.Equal(4, after.RootElement.GetProperty("items").GetArrayLength());
         Assert.Equal(1000000, saved.GetProperty("technical").GetProperty("maxInputTokens").GetInt32());
         using var configuration = await client.GetAsync("/api/platform/assistant/settings", AssistantTestData.Ct);
