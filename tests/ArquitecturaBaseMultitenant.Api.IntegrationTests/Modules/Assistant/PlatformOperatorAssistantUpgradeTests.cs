@@ -23,9 +23,10 @@ public sealed class PlatformOperatorAssistantUpgradeTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private static readonly string[] Added =
         [PlatformPermissions.Assistant.Use, PlatformPermissions.Assistant.Configure, PlatformPermissions.Assistant.Read];
-    // Lo que sumaron a los gestores los upgrades posteriores de otros módulos instalados (en la E11, WhatsApp); llega al
-    // migrar hasta la última migración. Sin esos módulos no queda nada: su retiro también lo saca.
-    private static readonly string[] LaterUpgrades = [.. PlatformPermissions.All.Except(PlatformPermissions.LegacyBootstrap).Except(Added)];
+    // Los upgrades posteriores agregan los permisos de WhatsApp instalado y la lectura incluida por Settings.Manage.
+    // El catálogo también tiene permisos que requieren una asignación explícita, como Integraciones.
+    private static readonly string[] LaterUpgrades = [.. PlatformPermissions.All.Where(permission =>
+        permission is "platform.whatsapp.manage" or "platform.whatsapp.attend" or PlatformPermissions.Settings.Read)];
 
     [Fact]
     public async Task Upgrade_appends_only_missing_permissions_preserves_accounts_and_audits_once_per_changed_assignment()
@@ -35,7 +36,8 @@ public sealed class PlatformOperatorAssistantUpgradeTests
             "platform.tenants.read", "platform.tenants.manage", "platform.accounts.read", "platform.accounts.manage",
             "platform.recoveries.manage", "platform.legal.manage", "platform.operators.manage", "platform.audit.read", "platform.settings.manage",
         }, PlatformPermissions.LegacyBootstrap);
-        Assert.Equal(PlatformPermissions.LegacyBootstrap.Concat(Added).Concat(LaterUpgrades), PlatformPermissions.All);
+        Assert.All(PlatformPermissions.LegacyBootstrap.Concat(Added).Concat(LaterUpgrades),
+            permission => Assert.Contains(permission, PlatformPermissions.All));
         await using var factory = new ApiFactory();
         await factory.InitializeAsync();
         var ids = new List<Guid>();
