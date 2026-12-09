@@ -424,3 +424,12 @@ Corre sobre una copia del corte, mientras se programa la siguiente, las costuras
 
 - **Retención a gran escala.** El borrado usa lotes de 1.000 por organización. Si se acumula un gran volumen de comentarios, medir y acotar también el descubrimiento inicial de organizaciones con filas vencidas.
 - **Métricas de Wolverine.** La suite general detectó la etiqueta interna `tenant.id` con valor `*DEFAULT*`. La instrumentación y la versión de Wolverine son anteriores a KAN-341. Revisar la eliminación de esa dimensión en la exportación y comprobarla con `MetricTagsTests`.
+
+## Verificación de KAN-475
+
+| Comprobación | Resultado |
+|---|---|
+| Back | Build limpio, configuración de Plataforma y plazos del outbox comprobados con PostgreSQL. |
+| Front | Contrato, TypeScript, lint y pruebas de Configuración. |
+| Diseño | 25 comparaciones con los tableros aprobados a 1440, 390 y 320 px. |
+| Aplicación | Recorrido real de los cinco campos, guardado con motivo, Auditoría y recuperación de un 409. Tres pasos en cada ancho, 1440 y 390 px. |

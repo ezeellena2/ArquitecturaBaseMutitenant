@@ -8,7 +8,7 @@
 2. **Decisiones:** enmiendas del 2026-12-08 a [0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md), [0076](../../decisions/0076-mensajeria-y-trabajos-programados.md) y [0077](../../decisions/0077-patrones-transversales-pre-e18.md) en el [índice](../../decisions/README.md).
 3. **Fichas:** [trabajos-de-fondo](../../rules/trabajos-de-fondo.md), [guardado](../../rules/guardado.md), [modulos](../../rules/modulos.md), [modulos-habilitados](../../rules/modulos-habilitados.md), [configuracion](../../operations/configuracion.md) y [tests](../../rules/tests.md).
 4. **Código para copiar:** `Infrastructure/Messaging/OutboxDispatchStore.cs`, `Infrastructure/Messaging/OutboxDrain.cs`, `Application/Services/Messaging/OutboxDispatchService.cs`, `Application/Modules/WhatsApp/Services/WhatsAppDeliveryObserver.cs`, `Infrastructure/Messaging/Email/EmailLoginCodeChannel.cs` y `Infrastructure/Persistence/PostgresHealthCheck.cs`.
-5. **Referencia de producto:** decisión 1 del usuario del 2026-12-08 (ningún envío sale tarde; vigencias por categoría y estado `Failed` visible). La edición visual en Configuración de Plataforma queda en `KAN-475` para cuando Diseño entregue su tablero.
+5. **Referencia de producto:** decisión 1 del usuario del 2026-12-08 (ningún envío sale tarde; vigencias por categoría y estado `Failed` visible). La edición visual de `KAN-475` está en [Configuración de Plataforma](../../features/plataforma.md#vigencia-máxima-de-la-cola-de-salida).
 
 ## Qué se construye
 
