@@ -58,6 +58,24 @@ public sealed class OpenApiTests(ApiFactory factory)
             category.GetProperty("schema").GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
     }
 
+    [Theory]
+    [InlineData("/api/live-notices")]
+    [InlineData("/api/platform/live-notices")]
+    public async Task Live_notice_endpoints_describe_event_stream_and_problem_details(string path)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var development = factory.WithWebHostBuilder(builder => builder.UseDevelopmentTestOwner());
+        using var client = development.CreateClient();
+        using var response = await client.GetAsync("/openapi/v1.json", ct);
+        response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(ct));
+        var responses = document.RootElement.GetProperty("paths").GetProperty(path).GetProperty("get").GetProperty("responses");
+
+        Assert.True(responses.GetProperty("200").GetProperty("content").TryGetProperty("text/event-stream", out _));
+        foreach (var status in new[] { "401", "403", "429" })
+            Assert.True(IsProblemDetails(responses.GetProperty(status)), status);
+    }
+
     private static readonly string[] ReferencePaths =
     [
         "/api/reference-data",

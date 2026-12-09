@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api;
 using ArquitecturaBaseMultitenant.Api.Hosting;
 using ArquitecturaBaseMultitenant.Api.Features;
@@ -91,6 +92,8 @@ app.UseStatusCodePages();
 app.UseMiddleware<InstalledModuleRouteMiddleware>();
 
 app.UseAuthentication();
+app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<PlatformLiveNoticeSessionAttribute>() is not null,
+    branch => branch.UseMiddleware<PlatformLiveNoticeSessionMiddleware>());
 app.UseOpsDashboard();
 // E9 + KAN-470 (tramo 1): IP, PublicIp, identidad firmada y cuotas de ruta por IP/identidad antes de consultar organización o sitio público.
 app.UseMiddleware<RateLimitMiddleware>(RateLimitStage.PreTenancy);

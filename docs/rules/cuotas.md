@@ -7,6 +7,9 @@
    - la IP real (`ip`, o `publicIp` en una ruta `[PublicSite]`);
    - la identidad firmada (`identity`), si hay sesión;
    - la organización del claim (`tenant`), nunca la del subdominio.
+
+   Los dos `GET` de avisos en vivo (`/api/live-notices` y `/api/platform/live-notices`) cuentan la apertura y cada reconexión en esos perfiles. Persona y Empresa cuentan IP, identidad y organización validada. Plataforma cuenta IP e identidad de la sesión de operador.
+
 2. **Perfil de una ruta.** Va en la acción, con `[RateLimit(RateLimitProfile.LoginCode)]`. Las rutas de ingreso, invitaciones y webhook cuentan por IP; las del Asistente, por persona. Un pedido sin sesión no cuenta en una cuota de persona: lo cuenta la IP y el acceso lo rechaza con 401. Un módulo declara los perfiles en sus rutas y se van con ellas:
    - `assistantQuickQuery` en `quick`;
    - `assistantConversation` al crear una conversación y en cada turno;

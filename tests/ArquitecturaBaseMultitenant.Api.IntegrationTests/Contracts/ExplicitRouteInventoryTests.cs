@@ -103,6 +103,8 @@ public sealed partial class ExplicitRouteInventoryTests(ApiFactory factory)
         "POST /api/legal/accept",
         "GET /api/me",
         "PUT /api/me",
+        "GET /api/live-notices",
+        "GET /api/platform/live-notices",
         "GET /api/notifications",
         "POST /api/notifications/{id}/read",
         "GET /api/platform/settings",
