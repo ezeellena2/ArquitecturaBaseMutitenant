@@ -411,3 +411,16 @@ Corre sobre una copia del corte, mientras se programa la siguiente, las costuras
 
 - **Rearmar el aviso de espera al vaciar un equipo en la misma transacción.** El despertador revisa el estado confirmado al tomar o responder un chat. Si entra otro chat entre el vaciado y la ejecución del despertador, el consumidor puede observar un equipo que ya quedó ocupado de nuevo y mantener el aviso del ciclo anterior. Para eliminar esa ventana, registrar el cambio de ciclo con el mismo lock que protege el aviso en `WhatsAppWaitingNoticeService`.
 - **Acotar las publicaciones que se despiertan al habilitar Formularios.** `FormsModuleActivationObserver` encola todos los trabajos abiertos de la organización dentro de la edición de la funcionalidad. Si quedaron muchas publicaciones pendientes, paginar con cursor para reducir el tiempo de la transacción de Plataforma.
+
+## Verificación de KAN-341
+
+| Comprobación | Resultado |
+|---|---|
+| Código listo | Build del back sin advertencias. Pruebas de KAN-341, lint y contrato verificados. La suite general señaló un caso de telemetría de Wolverine anterior a la etapa. |
+| Aplicación y SDK | Once casos del plan recorridos con el SDK oficial contra la app aislada. |
+| Diseño F0 | 66 comparaciones a 1440, 390 y 320 px. |
+| Recorrido de usuario | 3 pasos a 1440 y 3 a 390 px, aprobados. |
+| Actualización de Plataforma | Concesión inicial auditada a administradores de operadores. Se comprobó que una revocación posterior se conserva al reiniciar. |
+
+- **Retención a gran escala.** El borrado usa lotes de 1.000 por organización. Si se acumula un gran volumen de comentarios, medir y acotar también el descubrimiento inicial de organizaciones con filas vencidas.
+- **Métricas de Wolverine.** La suite general detectó la etiqueta interna `tenant.id` con valor `*DEFAULT*`. La instrumentación y la versión de Wolverine son anteriores a KAN-341. Revisar la eliminación de esa dimensión en la exportación y comprobarla con `MetricTagsTests`.
