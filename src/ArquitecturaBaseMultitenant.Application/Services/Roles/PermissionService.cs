@@ -64,14 +64,11 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
                 || await integrationPermissions.FindActiveGrantsAsync(credentialId, cancellationToken) is not { } grants)
                 return new BusinessPermissions([], new Dictionary<Guid, IReadOnlyList<string>>(), []);
 
-            var organization = IntegrationEffective(grants.Organization);
-            var byCompany = grants.ByCompany.ToDictionary(company => company.Key, company => IntegrationEffective(company.Value));
+            var organization = Permissions.IntegrationEffective(grants.Organization);
+            var byCompany = grants.ByCompany.ToDictionary(company => company.Key, company => Permissions.IntegrationEffective(company.Value));
             return new BusinessPermissions(Permissions.OrganizationEffective(organization, byCompany.Values),
                 PerCompany(organization, byCompany), organization) { TenantId = tenant };
         });
-
-    internal static IReadOnlyList<string> IntegrationEffective(IEnumerable<string> grants) =>
-        [.. Effective(grants).Where(permission => permission != Permissions.Integrations.Manage)];
 
     public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>
         OperationLog.RunQuietValueAsync(logger, timeProvider, "HasPermission", async () =>

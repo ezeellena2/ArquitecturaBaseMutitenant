@@ -1,12 +1,11 @@
-using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.RateLimiting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Settings;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -17,15 +16,15 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 
 /// <summary>Fija el alcance RLS y las cuotas antes de que el transporte lea el cuerpo del pedido MCP.</summary>
-internal sealed partial class IntegrationCredentialMiddleware(RequestDelegate next, ILogger<IntegrationCredentialMiddleware> logger)
+internal sealed class IntegrationCredentialMiddleware(RequestDelegate next)
 {
     internal const string Path = "/mcp";
     private static readonly RateLimitProfile[] CredentialProfiles = [RateLimitProfile.Tenant, RateLimitProfile.IntegrationCall];
     private static readonly RateLimitProfile[] IpProfile = [RateLimitProfile.Ip];
 
     public async Task InvokeAsync(HttpContext context, ITenantStatusCache tenants, ITenantAccessInitializer tenant,
-        IFeatureService features, IRateLimitService rateLimits, IIntegrationCredentialSecretRepository secrets,
-        IUnitOfWork unitOfWork, TimeProvider clock, ProblemDetailsFactory problems)
+        IFeatureService features, IRateLimitService rateLimits, IIntegrationCredentialActivityService activity,
+        ProblemDetailsFactory problems)
     {
         context.Response.Headers.CacheControl = "no-store";
         var ip = context.Connection.RemoteIpAddress?.ToString();
@@ -65,23 +64,7 @@ internal sealed partial class IntegrationCredentialMiddleware(RequestDelegate ne
             return;
         }
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        if (credential.Row.LastUsedAtUtc is not { } lastUsed || lastUsed <= now.AddHours(-1))
-        {
-            try
-            {
-                await unitOfWork.ExecuteInTransactionAsync(async inner =>
-                {
-                    await secrets.RecordUseAsync(credential.Row.CredentialId, credential.Prefix, now, inner);
-                    return Result.Success();
-                }, CommitPolicy.OnSuccess, ct);
-            }
-            catch (Exception) when (!ct.IsCancellationRequested)
-            {
-                LastUseFailed(logger);
-            }
-        }
-
+        await activity.RecordUseAsync(credential.Row.CredentialId, credential.Prefix, credential.Row.LastUsedAtUtc, ct);
         await next(context);
     }
 
@@ -94,7 +77,4 @@ internal sealed partial class IntegrationCredentialMiddleware(RequestDelegate ne
             await context.Response.WriteAsJsonAsync(problem, options: (System.Text.Json.JsonSerializerOptions?)null,
                 contentType: "application/problem+json", cancellationToken: context.RequestAborted);
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not update the last use of an integration credential.")]
-    private static partial void LastUseFailed(ILogger logger);
 }

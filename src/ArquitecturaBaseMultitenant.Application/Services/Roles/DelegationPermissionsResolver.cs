@@ -24,8 +24,8 @@ internal sealed class DelegationPermissionsResolver(ICurrentUser currentUser, IR
             if (integrationPermissions is null
                 || await integrationPermissions.FindActiveGrantsAsync(credentialId, cancellationToken) is not { } grants)
                 return PermissionsByPlace.None;
-            return PermissionsByPlace.Of(PermissionService.IntegrationEffective(grants.Organization), grants.ByCompany.ToDictionary(
-                company => company.Key, company => (IEnumerable<string>)PermissionService.IntegrationEffective(company.Value)));
+            return PermissionsByPlace.Of(Permissions.IntegrationEffective(grants.Organization), grants.ByCompany.ToDictionary(
+                company => company.Key, company => (IEnumerable<string>)Permissions.IntegrationEffective(company.Value)));
         }
         if (currentUser.UserId is not { } actorId || actorId == Guid.Empty) return PermissionsByPlace.None;
         var organizationRoleIds = await roles.ListOrganizationRoleIdsAsync(actorId, cancellationToken);

@@ -40,7 +40,7 @@ public sealed class IntegrationFeedbackTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
 
         await using var global = factory.Services.CreateAsyncScope();
-        var maintenance = global.ServiceProvider.GetRequiredService<IIntegrationFeedbackRetentionJobWork>();
+        var maintenance = global.ServiceProvider.GetRequiredService<IIntegrationFeedbackRetentionService>();
         var due = await maintenance.ListOrganizationIdsAsync(Ct);
         Assert.Contains(one.Tenant, due);
         Assert.Contains(two.Tenant, due);
@@ -49,7 +49,7 @@ public sealed class IntegrationFeedbackTests(ApiFactory factory)
         {
             var services = scope.ServiceProvider;
             using var tenant = services.GetRequiredService<ITenantScope>().Enter(one.Tenant);
-            var purged = await services.GetRequiredService<IIntegrationFeedbackRetentionJobWork>().PurgeExpiredAsync(Ct);
+            var purged = await services.GetRequiredService<IIntegrationFeedbackRetentionService>().PurgeExpiredAsync(Ct);
             Assert.Equal(1, purged.Value);
             var context = services.GetRequiredService<ApplicationDbContext>();
             Assert.False(await context.Set<AuditEntry>().AnyAsync(row => row.EntityType == nameof(IntegrationFeedback), Ct));

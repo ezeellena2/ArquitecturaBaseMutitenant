@@ -8,5 +8,5 @@ internal static class IntegrationFeedbackRegistration
 {
     internal static IServiceCollection AddIntegrationFeedback(this IServiceCollection services) =>
         services.AddScoped<IIntegrationFeedbackService, IntegrationFeedbackService>()
-            .AddScoped<IIntegrationFeedbackRetentionJobWork, IntegrationFeedbackRetentionService>();
+            .AddScoped<IIntegrationFeedbackRetentionService, IntegrationFeedbackRetentionService>();
 }

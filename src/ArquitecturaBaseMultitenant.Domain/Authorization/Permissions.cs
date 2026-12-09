@@ -171,4 +171,8 @@ public static class Permissions
             granted.UnionWith(Inclusions.Effective(company).Intersect(OrganizationProjectedFromCompany, StringComparer.Ordinal));
         return [.. granted];
     }
+
+    /// <summary>Proyecta lo que puede ejercer o delegar una credencial en el alcance de sus roles.</summary>
+    public static IReadOnlyList<string> IntegrationEffective(IEnumerable<string> grants) =>
+        [.. Inclusions.Effective(grants).Where(permission => permission != Integrations.Manage).Order(StringComparer.Ordinal)];
 }

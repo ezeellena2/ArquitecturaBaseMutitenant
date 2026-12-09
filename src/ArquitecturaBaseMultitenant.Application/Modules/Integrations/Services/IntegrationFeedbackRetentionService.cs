@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 
 internal sealed class IntegrationFeedbackRetentionService(IIntegrationFeedbackReader reader,
     IIntegrationFeedbackRepository repository, IUnitOfWork unitOfWork, TimeProvider clock,
-    ILogger<IntegrationFeedbackRetentionService> logger) : IIntegrationFeedbackRetentionJobWork
+    ILogger<IntegrationFeedbackRetentionService> logger) : IIntegrationFeedbackRetentionService
 {
     private const int BatchSize = 1000;
 
