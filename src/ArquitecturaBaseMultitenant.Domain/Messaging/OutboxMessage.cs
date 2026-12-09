@@ -57,7 +57,9 @@ public sealed class OutboxMessage : Entity
         ArgumentException.ThrowIfNullOrWhiteSpace(channel);
         ArgumentException.ThrowIfNullOrWhiteSpace(encryptedPayload);
         RequireUtc(nowUtc, nameof(nowUtc));
-        if (discardAfterUtc is { } discardAt) RequireUtc(discardAt, nameof(discardAfterUtc));
+        if (discardAfterUtc is not { } discardAt)
+            throw new ArgumentException("DiscardAfterUtc is required.", nameof(discardAfterUtc));
+        RequireUtc(discardAt, nameof(discardAfterUtc));
         if (notBeforeUtc is { } notBefore) RequireUtc(notBefore, nameof(notBeforeUtc));
         if (orderingKey is not null && (orderingKey.Length is 0 or > OrderingKeyMaxLength))
             throw new ArgumentException("The ordering key must be a short technical hash.", nameof(orderingKey));

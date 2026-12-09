@@ -67,10 +67,10 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     }
     /// <summary>
     /// Cómo se encola (ADR 0066): detrás de lo anterior del mismo chat (el número que manda y el que recibe, que la cola guarda
-    /// solo como HMAC) y con su turno: lo que contesta antes que los avisos.
+    /// solo como HMAC), con su turno (lo que contesta antes que los avisos) y su vencimiento obligatorio (<paramref name="discardAfterUtc"/>).
     /// </summary>
-    public OutboxEnqueueOptions QueueOptions(OutboxPriority priority, DateTime? notBeforeUtc = null) =>
-        new(PhoneNumberId + "|" + To, priority, TenantId: BroadcastOrganizationId, NotBeforeUtc: notBeforeUtc);
+    public OutboxEnqueueOptions QueueOptions(OutboxPriority priority, DateTime discardAfterUtc, DateTime? notBeforeUtc = null) =>
+        new(PhoneNumberId + "|" + To, priority, DiscardAfterUtc: discardAfterUtc, TenantId: BroadcastOrganizationId, NotBeforeUtc: notBeforeUtc);
 
     public override string ToString() => nameof(WhatsAppOutboundMessage);
 }

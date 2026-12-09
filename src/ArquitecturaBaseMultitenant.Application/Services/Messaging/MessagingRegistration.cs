@@ -15,6 +15,7 @@ internal static class MessagingRegistration
             .BindConfiguration(OutboxOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddScoped<IOutboxValidityPolicy, OutboxValidityPolicy>();
         services.AddScoped<IOutboxDispatchService, OutboxDispatchService>();
         services.AddScoped<IOutboxDrainService, OutboxDrainService>();
         services.AddScoped<IQueuedMessageConsumer<DrainOutbox>>(provider =>

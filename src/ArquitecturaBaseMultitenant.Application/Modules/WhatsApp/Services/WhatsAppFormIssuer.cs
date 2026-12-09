@@ -81,11 +81,15 @@ internal sealed class WhatsAppFormIssuer(
         }
 
         sessions.Add(built.Session);
+        var discardAfterUtc = built.Outbound.ReplyExpiresAtUtc is { } windowExpiresAtUtc
+            && windowExpiresAtUtc < built.Session.ExpiresAtUtc
+                ? windowExpiresAtUtc
+                : built.Session.ExpiresAtUtc;
         var outboxMessageId = outbox.Enqueue(
             "whatsapp",
             JsonSerializer.Serialize(built.Outbound),
             locked.SenderUserId,
-            built.Outbound.QueueOptions(OutboxPriority.Reply));
+            built.Outbound.QueueOptions(OutboxPriority.Reply, discardAfterUtc));
 
         var message = WhatsAppChatMessage.OutboundForm(
             locked.Chat.Id,

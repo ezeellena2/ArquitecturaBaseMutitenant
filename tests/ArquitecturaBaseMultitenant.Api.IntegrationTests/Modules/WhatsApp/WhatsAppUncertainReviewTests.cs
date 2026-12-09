@@ -194,13 +194,14 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
         var channel = "whatsapp-b7-" + Guid.NewGuid().ToString("N")[..8];
         var now = clock.GetUtcNow().UtcDateTime;
         WhatsAppOutboundMessage To(string phone) => new("pn-b7", phone, "", "", [], Body: "Hola", ReplyExpiresAtUtc: now.AddHours(24));
-        var broadcast = await EnqueueAsync(clock, channel, To("+5491130000001").QueueOptions(OutboxPriority.Notice));
+        var deadline = now.AddHours(24);
+        var broadcast = await EnqueueAsync(clock, channel, To("+5491130000001").QueueOptions(OutboxPriority.Notice, deadline));
         clock.Advance(TimeSpan.FromSeconds(1));
-        var firstInChat = await EnqueueAsync(clock, channel, To("+5491130000002").QueueOptions(OutboxPriority.Notice));
+        var firstInChat = await EnqueueAsync(clock, channel, To("+5491130000002").QueueOptions(OutboxPriority.Notice, deadline));
         clock.Advance(TimeSpan.FromSeconds(1));
-        var replyInChat = await EnqueueAsync(clock, channel, To("+5491130000002").QueueOptions(OutboxPriority.Reply));
+        var replyInChat = await EnqueueAsync(clock, channel, To("+5491130000002").QueueOptions(OutboxPriority.Reply, deadline));
         clock.Advance(TimeSpan.FromSeconds(1));
-        var bot = await EnqueueAsync(clock, channel, To("+5491130000003").QueueOptions(OutboxPriority.Reply));
+        var bot = await EnqueueAsync(clock, channel, To("+5491130000003").QueueOptions(OutboxPriority.Reply, deadline));
 
         // El bot contesta antes que la difusión; la respuesta del chat espera al aviso anterior de ese mismo chat.
         var claimedBot = (await ClaimAsync(clock, channel))!;
@@ -378,7 +379,7 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
             foreach (var text in new[] { "Hola", "¿Me confirmás?" })
             {
                 var message = new WhatsAppOutboundMessage(phoneNumberId, phone, "", "", [], Body: text, ReplyExpiresAtUtc: now.AddHours(1), ChannelId: channelId);
-                var outboxId = outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply));
+                var outboxId = outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply, now.AddHours(1)));
                 messages.Add(WhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, memberUserId, "Dueño", text, outboxId, null, now));
             }
             context.AddRange(messages);
@@ -418,9 +419,12 @@ public sealed class WhatsAppUncertainReviewTests(ApiFactory factory)
         var outbox = new Outbox(services.GetRequiredService<ApplicationDbContext>(), services.GetRequiredService<IPayloadProtector>(), clock,
             [new Sender(channel)], services.GetRequiredService<OutboxOrderingKeyHasher>());
         var id = Guid.Empty;
+        var effectiveOptions = options.DiscardAfterUtc is null
+            ? options with { DiscardAfterUtc = (options.NotBeforeUtc ?? clock.GetUtcNow().UtcDateTime).AddDays(1) }
+            : options;
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            id = outbox.Enqueue(channel, "payload", options: options);
+            id = outbox.Enqueue(channel, "payload", options: effectiveOptions);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         return id;

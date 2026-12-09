@@ -847,8 +847,10 @@ public sealed class WhatsAppFormSendTests(ApiFactory factory)
             var now = sp.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var protectedPayload = sp.GetRequiredService<IPayloadProtector>().Protect("{}");
             // Programado en el futuro para que el despachador de fondo no lo tome mientras probamos SendPending.
+            var notBeforeUtc = status == OutboxStatus.Pending ? now.AddHours(1) : (DateTime?)null;
             var outbox = OutboxMessage.Enqueue("whatsapp", protectedPayload, now,
-                notBeforeUtc: status == OutboxStatus.Pending ? now.AddHours(1) : null);
+                discardAfterUtc: (notBeforeUtc ?? now).AddHours(24),
+                notBeforeUtc: notBeforeUtc);
             if (status == OutboxStatus.Uncertain)
             {
                 var lease = Guid.NewGuid();

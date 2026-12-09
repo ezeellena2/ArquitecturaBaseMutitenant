@@ -141,7 +141,7 @@ public sealed class ListSortTests(ApiFactory factory)
             var member = Member.Invite(user.Id);
             var invitation = Invitation.Issue(member.Id, ana.Id, Email.Create($"{item.Name}.{Guid.NewGuid():N}@example.test").Value,
                 "email", "hash-" + Guid.NewGuid().ToString("N"), NowUtc, TimeSpan.FromDays(item.Days));
-            var outbox = item.Status is null ? null : OutboxMessage.Enqueue("email", "payload", NowUtc);
+            var outbox = item.Status is null ? null : OutboxMessage.Enqueue("email", "payload", NowUtc, discardAfterUtc: NowUtc.AddDays(7));
             if (outbox is not null) invitation.AttachOutboxMessage(outbox.Id);
             return (User: user, Member: member, Invitation: invitation, Outbox: outbox, item.Status);
         }).ToArray();
@@ -197,7 +197,7 @@ public sealed class ListSortTests(ApiFactory factory)
         Assert.True(beto.Suspend().IsSuccess);
         ceci.InvitePlatformOperator(NowUtc.AddDays(1));
         dani.InvitePlatformOperator(NowUtc.AddDays(-1));
-        var invitation = OutboxMessage.Enqueue("email", "payload", NowUtc);
+        var invitation = OutboxMessage.Enqueue("email", "payload", NowUtc, discardAfterUtc: NowUtc.AddDays(7));
         ceci.RecordOperatorInvitationDelivery(invitation.Id);
         var anaEmail = LoginMethod.CreateEmail(ana.Id, Email.Create(ana.Email).Value);
         Assert.True(anaEmail.Verify(NowUtc).IsSuccess);

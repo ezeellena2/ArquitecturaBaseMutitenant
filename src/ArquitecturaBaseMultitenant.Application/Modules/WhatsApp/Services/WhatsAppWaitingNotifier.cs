@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -21,7 +22,8 @@ internal sealed class WhatsAppWaitingNotifier(IWhatsAppTeamReader teams, IUserRe
     private const string OrganizationInbox = "org/whatsapp/chats";
     private const string PlatformInbox = "plataforma/whatsapp";
 
-    internal async Task EnqueueAsync(WhatsAppTeamRow team, int waiting, TimeSpan oldestWaiting, bool platform, CancellationToken ct)
+    internal async Task EnqueueAsync(WhatsAppTeamRow team, int waiting, TimeSpan oldestWaiting, bool platform,
+        DateTime discardAfterUtc, CancellationToken ct)
     {
         var accounts = platform ? team.MemberIds
             : [.. (await teams.ListActiveMembersAsync(team.MemberIds, ct)).Select(member => member.UserId)];
@@ -30,12 +32,13 @@ internal sealed class WhatsAppWaitingNotifier(IWhatsAppTeamReader teams, IUserRe
         var place = platform ? (await settings.FindBrandingAsync(ct)).AppName
             : (await tenants.FindByIdAsync(tenant.RequiredTenantId, ct))?.Name
                 ?? throw new InvalidOperationException("The organization of the waiting notice is missing.");
+        var options = new OutboxEnqueueOptions(DiscardAfterUtc: discardAfterUtc);
         foreach (var userId in accounts.Distinct())
         {
             if (await users.GetByIdAsync(userId, ct) is not { Status: UserStatus.Active, PrimaryEmail: { } email } account) continue;
             var message = await renderer.RenderAsync(new WhatsAppWaitingNotice(email.Value, account.DisplayName, team.Name, waiting,
                 oldestWaiting, place, url, platform, account.Culture, account.TimeZoneId), ct);
-            outbox.Enqueue(OutboxChannel.Email, JsonSerializer.Serialize(message), userId);
+            outbox.Enqueue(OutboxChannel.Email, JsonSerializer.Serialize(message), userId, options);
         }
     }
 }

@@ -19,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// dueño posterior del número.
 /// </summary>
 internal sealed class WhatsAppSignInReplyIssuer(IWhatsAppChannelSettings settings, IOutbox outbox, IPublicOrigin origin,
-    IPlatformSettingsReader platform, WhatsAppBotReplyBuilder replies, WhatsAppSettingsResolver configuration)
+    IPlatformSettingsReader platform, WhatsAppBotReplyBuilder replies, WhatsAppSettingsResolver configuration,
+    IOutboxValidityPolicy validity, TimeProvider clock)
 {
     internal async Task IssueAsync(WhatsAppInboundContext context, string destination, DateTime expiresAtUtc, bool consultations, CancellationToken ct)
     {
@@ -57,7 +58,10 @@ internal sealed class WhatsAppSignInReplyIssuer(IWhatsAppChannelSettings setting
         var appName = (await platform.FindBrandingAsync(ct)).AppName;
         var reply = await replies.BuildAsync(numberId, destination, appName, account?.Culture, body, expiresAtUtc, ct,
             name, url, label, choices, footer: !consultations);
-        outbox.Enqueue("whatsapp", JsonSerializer.Serialize(reply), context.Message.OriginalUserId, reply.QueueOptions(OutboxPriority.Reply));
+        var discardAfterUtc = await validity.ResolveDeadlineUtcAsync(
+            OutboxValidityCategory.BotAutoReply, clock.GetUtcNow().UtcDateTime, ct, capAtUtc: expiresAtUtc);
+        outbox.Enqueue("whatsapp", JsonSerializer.Serialize(reply), context.Message.OriginalUserId,
+            reply.QueueOptions(OutboxPriority.Reply, discardAfterUtc));
     }
 
     private string Url(string path) => new Uri(origin.Value ?? throw new InvalidOperationException("Public origin required."), path).AbsoluteUri;

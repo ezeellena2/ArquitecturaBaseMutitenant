@@ -133,6 +133,7 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
         var slotSecondUtc = queueWindow.TailAtUtc is { } tail ? WhatsAppFeature.TruncateToSecond(tail) : currentSecondStartUtc;
         var countInSlot = queueWindow.TailAtUtc is null ? 0 : queueWindow.TailCount;
         var consents = await contacts.ListConsentsAsync([.. pending.Select(recipient => recipient.CustomerId)], ct);
+        var validity = await channels.BroadcastValidityAsync(ct);
         foreach (var recipient in pending)
         {
             if (!consents.TryGetValue(recipient.CustomerId, out var consent) || consent != WhatsAppConsent.Accepted)
@@ -146,13 +147,14 @@ internal sealed partial class WhatsAppBroadcastDispatchService(IWhatsAppBroadcas
                 countInSlot = 0;
             }
             var notBeforeUtc = slotSecondUtc <= currentSecondStartUtc ? nowUtc : slotSecondUtc;
+            var discardAfterUtc = OutboxValidityPeriods.ComputeDeadlineUtc(nowUtc, validity, notBeforeUtc);
             // Lleva la organización: la cola no lo manda mientras su módulo esté apagado o su canal bloqueado.
             var message = new WhatsAppOutboundMessage(channel.PhoneNumberId, recipient.WaId, template.MetaName, template.MetaLanguage,
                 broadcast.Variables, ChannelId: channel.Id,
                 QuickReplyPayload: template.HasUnsubscribeButton ? BotButtons.Unsubscribe : null, BroadcastOrganizationId: broadcast.TenantId,
                 BroadcastId: broadcast.Id);
             recipient.MarkSent(outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message),
-                options: message.QueueOptions(OutboxPriority.Notice, notBeforeUtc)), nowUtc);
+                options: message.QueueOptions(OutboxPriority.Notice, discardAfterUtc, notBeforeUtc)), nowUtc);
             countInSlot++;
         }
     }

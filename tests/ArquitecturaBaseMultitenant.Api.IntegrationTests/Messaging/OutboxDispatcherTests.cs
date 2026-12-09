@@ -363,8 +363,9 @@ public sealed class OutboxDispatcherTests(ApiFactory factory)
         Guid id = Guid.Empty;
         await unitOfWork.ExecuteInTransactionAsync(ct =>
         {
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
             var message = OutboxMessage.Enqueue(channel, protector.Protect(payload),
-                clock.GetUtcNow().UtcDateTime);
+                nowUtc, discardAfterUtc: nowUtc.AddDays(1));
             id = message.Id;
             context.OutboxMessages.Add(message);
             return Task.FromResult(Result.Success());

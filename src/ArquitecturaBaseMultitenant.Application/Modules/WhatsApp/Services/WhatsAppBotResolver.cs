@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
@@ -11,11 +12,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// de la organización, de lunes a viernes de 9 a 18 en su zona y sin menú. En Plataforma, la cultura es la predeterminada
 /// del catálogo y la zona, la de su país. No se guarda hasta que alguien lo edita.
 /// </summary>
-internal sealed class WhatsAppBotResolver(ITenantSettingsReader settings, ICultureCatalog cultures, ICountryCatalog countries)
+internal sealed class WhatsAppBotResolver(ITenantSettingsReader settings, ICultureCatalog cultures, ICountryCatalog countries,
+    IOutboxValidityPolicy validity)
 {
     private static readonly DayOfWeek[] Weekdays = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
     private static readonly TimeOnly Opens = new(9, 0);
     private static readonly TimeOnly Closes = new(18, 0);
+
+    internal ValueTask<DateTime> ReplyDeadlineUtcAsync(DateTime nowUtc, DateTime windowExpiresAtUtc, CancellationToken ct) =>
+        validity.ResolveDeadlineUtcAsync(OutboxValidityCategory.BotAutoReply, nowUtc, ct, capAtUtc: windowExpiresAtUtc);
 
     internal async Task<WhatsAppBot> OrganizationAsync(Guid channelId, CancellationToken ct)
     {

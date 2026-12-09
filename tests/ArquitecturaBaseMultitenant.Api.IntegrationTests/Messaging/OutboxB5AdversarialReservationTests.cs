@@ -56,9 +56,12 @@ public sealed class OutboxB5AdversarialReservationTests(ApiFactory factory)
             scope.ServiceProvider.GetRequiredService<IPayloadProtector>(), _clock, [new Sender(channel)],
             scope.ServiceProvider.GetRequiredService<OutboxOrderingKeyHasher>());
         var id = Guid.Empty;
+        var effectiveOptions = options.DiscardAfterUtc is null
+            ? options with { DiscardAfterUtc = (options.NotBeforeUtc ?? _clock.GetUtcNow().UtcDateTime).AddDays(1) }
+            : options;
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            id = outbox.Enqueue(channel, payload, options: options);
+            id = outbox.Enqueue(channel, payload, options: effectiveOptions);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         return id;

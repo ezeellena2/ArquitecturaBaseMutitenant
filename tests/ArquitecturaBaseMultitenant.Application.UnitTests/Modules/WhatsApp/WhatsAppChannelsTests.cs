@@ -6,72 +6,84 @@ using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Application.Services.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
 
 public sealed class WhatsAppChannelsTests
 {
+    private static readonly DateTime NowUtc = new(2026, 10, 8, 12, 0, 0, DateTimeKind.Utc);
+
     [Fact]
     public async Task Disabled_channels_enqueue_nothing_and_operator_is_email_only()
     {
+        var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));
         var settings = new WhatsAppCodeQuotaTests.Settings { IsEnabled = false };
         var templates = new Templates(); var outbox = new Outbox();
-        var login = new WhatsAppLoginCodeChannel(settings, null!, templates, outbox);
+        var login = new WhatsAppLoginCodeChannel(settings, null!, templates, outbox, clock);
         await login.EnqueueSignupAsync("+5491134567890", "123456", 10, null!, TestContext.Current.CancellationToken);
         await login.EnqueueVerificationAsync(Guid.NewGuid(), "+5491134567890", "123456", 10, null!, TestContext.Current.CancellationToken);
-        await new WhatsAppAccountNoticeChannel(settings, templates, outbox).EnqueueAsync(null, "+5491134567890", new AccountNotice.AccountDeleted(), null!, TestContext.Current.CancellationToken);
-        await new WhatsAppInvitationChannel(settings, templates, outbox).EnqueueAsync(InvitationDeliveryDestination.ForPhone(PhoneNumber.Create("+5491134567890").Value), null!, null!, null, TestContext.Current.CancellationToken);
+        await new WhatsAppAccountNoticeChannel(settings, templates, outbox, OutboxValidityPolicy.Default, clock).EnqueueAsync(null, "+5491134567890", new AccountNotice.AccountDeleted(), null!, TestContext.Current.CancellationToken);
+        await new WhatsAppInvitationChannel(settings, templates, outbox).EnqueueAsync(InvitationDeliveryDestination.ForPhone(PhoneNumber.Create("+5491134567890").Value), Notice(), null!, null, TestContext.Current.CancellationToken);
         Assert.Equal(0, outbox.Calls);
         settings.IsEnabled = true;
-        await new WhatsAppAccountNoticeChannel(settings, templates, outbox).EnqueueAsync(null, "+5491134567890",
+        await new WhatsAppAccountNoticeChannel(settings, templates, outbox, OutboxValidityPolicy.Default, clock).EnqueueAsync(null, "+5491134567890",
             new AccountNotice.OperatorInvited(null, [], new DateTime(2026, 10, 8, 12, 0, 0, DateTimeKind.Utc), "UTC", "https://example.test/"), null!, TestContext.Current.CancellationToken);
         Assert.Equal(0, outbox.Calls);
     }
     [Fact]
     public async Task Verified_existing_phone_bypasses_new_country_policy_and_user_correlation_is_preserved()
     {
+        var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));
         var settings = new WhatsAppCodeQuotaTests.Settings(); var templates = new Templates(); var outbox = new Outbox();
         var userId = Guid.NewGuid();
-        var login = new WhatsAppLoginCodeChannel(settings, null!, templates, outbox);
+        var login = new WhatsAppLoginCodeChannel(settings, null!, templates, outbox, clock);
         login.EnqueueRenderedLoginCode(await login.RenderLoginCodeAsync("+14155552671", "123456", 10, null!, TestContext.Current.CancellationToken), 10, userId);
         Assert.Equal(userId, outbox.UserId);
         var invitation = new WhatsAppInvitationChannel(settings, templates, outbox);
-        await invitation.EnqueueAsync(InvitationDeliveryDestination.ForPhone(PhoneNumber.Create("+14155552671").Value), null!, null!, userId, TestContext.Current.CancellationToken);
-        await new WhatsAppAccountNoticeChannel(settings, templates, outbox).EnqueueAsync(userId, "+14155552671", new AccountNotice.AccountDeleted(), null!, TestContext.Current.CancellationToken);
+        await invitation.EnqueueAsync(InvitationDeliveryDestination.ForPhone(PhoneNumber.Create("+14155552671").Value), Notice(), null!, userId, TestContext.Current.CancellationToken);
+        await new WhatsAppAccountNoticeChannel(settings, templates, outbox, OutboxValidityPolicy.Default, clock).EnqueueAsync(userId, "+14155552671", new AccountNotice.AccountDeleted(), null!, TestContext.Current.CancellationToken);
         Assert.Equal(3, outbox.Calls);
         Assert.Equal(userId, outbox.UserId);
         Assert.Equal("whatsapp", outbox.Channel);
-        await invitation.EnqueueAsync(InvitationDeliveryDestination.ForEmail(Email.Create("identity@example.test").Value), null!, null!, userId, TestContext.Current.CancellationToken);
+        await invitation.EnqueueAsync(InvitationDeliveryDestination.ForEmail(Email.Create("identity@example.test").Value), Notice(), null!, userId, TestContext.Current.CancellationToken);
         Assert.Equal(3, outbox.Calls);
     }
     /// <summary>
     /// ADR 0066: cada envío va detrás de lo anterior del mismo chat (el número que manda y el que recibe); el código contesta y
-    /// sale antes que los avisos, y la invitación y los avisos de la cuenta esperan su turno.
+    /// sale antes que los avisos, y la invitación y los avisos de la cuenta esperan su turno con su vigencia obligatoria.
     /// </summary>
     [Fact]
     public async Task Each_send_is_ordered_by_its_chat_and_a_code_goes_before_the_notices()
     {
+        var clock = new FakeTimeProvider(new DateTimeOffset(NowUtc, TimeSpan.Zero));
         var settings = new WhatsAppCodeQuotaTests.Settings(); var templates = new Templates(); var outbox = new Outbox();
-        var login = new WhatsAppLoginCodeChannel(settings, null!, templates, outbox);
+        var login = new WhatsAppLoginCodeChannel(settings, null!, templates, outbox, clock);
         login.EnqueueRenderedLoginCode(await login.RenderLoginCodeAsync("+14155552671", "123456", 10, null!, TestContext.Current.CancellationToken), 10);
+        var invitationNotice = Notice();
         await new WhatsAppInvitationChannel(settings, templates, outbox).EnqueueAsync(
-            InvitationDeliveryDestination.ForPhone(PhoneNumber.Create("+14155552671").Value), null!, null!, null, TestContext.Current.CancellationToken);
-        await new WhatsAppAccountNoticeChannel(settings, templates, outbox).EnqueueAsync(null, "+14155552671", new AccountNotice.AccountDeleted(), null!,
+            InvitationDeliveryDestination.ForPhone(PhoneNumber.Create("+14155552671").Value), invitationNotice, null!, null, TestContext.Current.CancellationToken);
+        await new WhatsAppAccountNoticeChannel(settings, templates, outbox, OutboxValidityPolicy.Default, clock).EnqueueAsync(null, "+14155552671", new AccountNotice.AccountDeleted(), null!,
             TestContext.Current.CancellationToken);
         Assert.Equal([OutboxPriority.Reply, OutboxPriority.Notice, OutboxPriority.Notice], outbox.Options.Select(value => value.Priority));
         Assert.All(outbox.Options, value => Assert.Equal("id|+14155552671", value.Destination));
-        Assert.All(outbox.Options, value => Assert.Null(value.DiscardAfterUtc));
+        Assert.Equal([NowUtc.AddMinutes(10), invitationNotice.ExpiresAtUtc, NowUtc.AddHours(72)], outbox.Options.Select(value => value.DiscardAfterUtc));
     }
 
     [Fact]
     public void A_different_number_or_destination_is_another_chat()
     {
+        var deadline = NowUtc.AddHours(24);
         var message = new WhatsAppOutboundMessage("pn-1", "+14155552671", "aviso", "es", []);
-        Assert.NotEqual(message.QueueOptions(OutboxPriority.Reply).Destination, (message with { PhoneNumberId = "pn-2" }).QueueOptions(OutboxPriority.Reply).Destination);
-        Assert.NotEqual(message.QueueOptions(OutboxPriority.Reply).Destination, (message with { To = "+14155552672" }).QueueOptions(OutboxPriority.Reply).Destination);
-        Assert.Equal(OutboxPriority.Notice, message.QueueOptions(OutboxPriority.Notice).Priority);
+        Assert.NotEqual(message.QueueOptions(OutboxPriority.Reply, deadline).Destination, (message with { PhoneNumberId = "pn-2" }).QueueOptions(OutboxPriority.Reply, deadline).Destination);
+        Assert.NotEqual(message.QueueOptions(OutboxPriority.Reply, deadline).Destination, (message with { To = "+14155552672" }).QueueOptions(OutboxPriority.Reply, deadline).Destination);
+        Assert.Equal(OutboxPriority.Notice, message.QueueOptions(OutboxPriority.Notice, deadline).Priority);
     }
+
+    private static InvitationNotice Notice() =>
+        new("Delta", "Ana", NowUtc.AddDays(7), "UTC", "https://example.test/inv", false);
 
     private sealed class Outbox : IOutbox
     {

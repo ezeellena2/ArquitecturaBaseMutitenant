@@ -9,7 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppLoginCodeChannel(IWhatsAppChannelSettings settings, WhatsAppSettingsResolver configuration,
-    IWhatsAppTemplateRenderer templates, IOutbox outbox) : ILoginCodeChannel
+    IWhatsAppTemplateRenderer templates, IOutbox outbox, TimeProvider clock) : ILoginCodeChannel
 {
     public string Key => "whatsapp";
     public LoginMethodType SupportedMethodType => LoginMethodType.Phone;
@@ -23,14 +23,15 @@ internal sealed class WhatsAppLoginCodeChannel(IWhatsAppChannelSettings settings
         CancellationToken ct) => Task.FromResult(Render(destination, code, lifetimeMinutes, culture));
     private string Render(string destination, string code, int lifetimeMinutes, CultureProfile culture) =>
         JsonSerializer.Serialize(templates.RenderCode(destination, code, lifetimeMinutes, culture));
-    // WhatsApp encola el código sin plazo en la cola: la vigencia solo la usa el correo para descartar un código vencido. Un
-    // código contesta a quien lo pidió: sale antes que los avisos, detrás de lo anterior a ese número (ADR 0066).
+    // Un código contesta a quien lo pidió: sale antes que los avisos, detrás de lo anterior a ese número y con su vigencia en la cola (ADR 0066, KAN-471).
     public void EnqueueRenderedLoginCode(string payload, int lifetimeMinutes, Guid? userId = null)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(lifetimeMinutes, 1);
         if (!IsAvailable) return;
         var message = JsonSerializer.Deserialize<WhatsAppOutboundMessage>(payload)
             ?? throw new InvalidOperationException("A rendered WhatsApp code is required.");
-        outbox.Enqueue(Key, payload, userId, message.QueueOptions(OutboxPriority.Reply));
+        var discardAfterUtc = clock.GetUtcNow().UtcDateTime.AddMinutes(lifetimeMinutes);
+        outbox.Enqueue(Key, payload, userId, message.QueueOptions(OutboxPriority.Reply, discardAfterUtc));
     }
     public Task EnqueueSignupAsync(string destination, string code, int lifetimeMinutes, CultureProfile culture,
         CancellationToken ct)

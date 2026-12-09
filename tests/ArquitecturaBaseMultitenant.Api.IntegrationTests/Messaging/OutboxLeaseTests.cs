@@ -111,7 +111,8 @@ public sealed class OutboxLeaseTests(ApiFactory factory)
             provider.GetRequiredService<OutboxMetrics>(), new OutboxFairnessCursor()), observers, _clock, NullLogger<OutboxDispatchService>.Instance);
     private async Task<Guid> SeedAsync(string channel)
     {
-        var row = OutboxMessage.Enqueue(channel, "encrypted-secret", _clock.GetUtcNow().UtcDateTime);
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var row = OutboxMessage.Enqueue(channel, "encrypted-secret", nowUtc, discardAfterUtc: nowUtc.AddDays(1));
         await InTransactionAsync((provider, _) =>
         { provider.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(row); return Task.CompletedTask; });
         return row.Id;

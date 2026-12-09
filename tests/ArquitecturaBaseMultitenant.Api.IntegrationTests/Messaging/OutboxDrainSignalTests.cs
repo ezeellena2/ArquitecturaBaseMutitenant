@@ -58,9 +58,11 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         {
             var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var single = await unitOfWork.ExecuteInTransactionAsync(_ =>
             {
-                outbox.Enqueue(OutboxChannel.Email, "{\"To\":\"uno@example.test\",\"Subject\":\"S\",\"TextBody\":\"1\"}");
+                outbox.Enqueue(OutboxChannel.Email, "{\"To\":\"uno@example.test\",\"Subject\":\"S\",\"TextBody\":\"1\"}",
+                    options: new OutboxEnqueueOptions(DiscardAfterUtc: nowUtc.AddDays(1)));
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(single.IsSuccess);
@@ -73,10 +75,12 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         {
             var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var pair = await unitOfWork.ExecuteInTransactionAsync(_ =>
             {
-                outbox.Enqueue(OutboxChannel.Email, "{\"To\":\"dos@example.test\",\"Subject\":\"S\",\"TextBody\":\"2\"}");
-                outbox.Enqueue(OutboxChannel.Email, "{\"To\":\"tres@example.test\",\"Subject\":\"S\",\"TextBody\":\"3\"}");
+                var options = new OutboxEnqueueOptions(DiscardAfterUtc: nowUtc.AddDays(1));
+                outbox.Enqueue(OutboxChannel.Email, "{\"To\":\"dos@example.test\",\"Subject\":\"S\",\"TextBody\":\"2\"}", options: options);
+                outbox.Enqueue(OutboxChannel.Email, "{\"To\":\"tres@example.test\",\"Subject\":\"S\",\"TextBody\":\"3\"}", options: options);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(pair.IsSuccess);
@@ -100,7 +104,8 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
 
             var failed = await unitOfWork.ExecuteInTransactionAsync(_ =>
             {
-                db.OutboxMessages.Add(OutboxMessage.Enqueue(rolledBackChannel, "ciphertext", clock.GetUtcNow().UtcDateTime));
+                var nowUtc = clock.GetUtcNow().UtcDateTime;
+                db.OutboxMessages.Add(OutboxMessage.Enqueue(rolledBackChannel, "ciphertext", nowUtc, discardAfterUtc: nowUtc.AddDays(1)));
                 return Task.FromResult(Result.Failure(Error.Conflict("Test.Rollback", "Rollback.")));
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(failed.IsFailure);
@@ -108,7 +113,8 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 unitOfWork.ExecuteInTransactionAsync<Result>(_ =>
                 {
-                    db.OutboxMessages.Add(OutboxMessage.Enqueue(rolledBackChannel, "ciphertext", clock.GetUtcNow().UtcDateTime));
+                    var nowUtc = clock.GetUtcNow().UtcDateTime;
+                    db.OutboxMessages.Add(OutboxMessage.Enqueue(rolledBackChannel, "ciphertext", nowUtc, discardAfterUtc: nowUtc.AddDays(1)));
                     throw new InvalidOperationException("Simulated commit failure.");
                 }, CommitPolicy.OnSuccess, Ct));
         }
@@ -206,9 +212,12 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+        var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var result = await unitOfWork.ExecuteInTransactionAsync(_ =>
         {
-            outbox.Enqueue(channel, payload, options: new OutboxEnqueueOptions(NotBeforeUtc: notBeforeUtc));
+            outbox.Enqueue(channel, payload, options: new OutboxEnqueueOptions(
+                DiscardAfterUtc: (notBeforeUtc ?? nowUtc).AddDays(1),
+                NotBeforeUtc: notBeforeUtc));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(result.IsSuccess);

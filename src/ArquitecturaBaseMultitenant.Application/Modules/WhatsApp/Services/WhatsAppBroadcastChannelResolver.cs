@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -14,8 +15,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// mandarlas; en una conversación sí.
 /// </summary>
 internal sealed class WhatsAppBroadcastChannelResolver(IWhatsAppBroadcastReader broadcasts, IWhatsAppTemplateReader templates,
-    TimeProvider clock)
+    IOutboxValidityPolicy validity, TimeProvider clock)
 {
+    internal ValueTask<TimeSpan> BroadcastValidityAsync(CancellationToken ct) =>
+        validity.ForAsync(OutboxValidityCategory.Broadcasts, ct);
+
     internal async Task<WhatsAppBroadcastResolution> ResolveAsync(Guid templateId, CancellationToken ct) =>
         Decide(await templates.FindAsync(false, templateId, ct), await broadcasts.ListSendingChannelsAsync(ct), clock.GetUtcNow().UtcDateTime);
 

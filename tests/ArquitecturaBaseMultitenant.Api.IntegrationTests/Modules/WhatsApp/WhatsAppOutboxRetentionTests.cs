@@ -47,19 +47,19 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
             PhoneNumber.Create("+5491130000011").Value, "Plat Consolidation", false, true, WhatsAppChannelSource.Configuration,
             WhatsAppChannel.PlatformUsageTimeZoneId, oldAtUtc);
 
-        var platUncertainOutbox = OutboxMessage.Enqueue("whatsapp", "p1", oldAtUtc);
-        var platReadOutbox = OutboxMessage.Enqueue("whatsapp", "p2", oldAtUtc);
-        var orgDeliveredOutbox = OutboxMessage.Enqueue("whatsapp", "o1", oldAtUtc, tenantId: tenantId);
-        var orgUncertainOutbox = OutboxMessage.Enqueue("whatsapp", "o2", oldAtUtc, tenantId: tenantId);
-        var orgFailedOutbox = OutboxMessage.Enqueue("whatsapp", "o3", oldAtUtc, tenantId: tenantId);
-        var orgPreserveFailedOutbox = OutboxMessage.Enqueue("whatsapp", "o4", oldAtUtc, tenantId: tenantId);
+        var platUncertainOutbox = EnqueueTest("whatsapp", "p1", oldAtUtc);
+        var platReadOutbox = EnqueueTest("whatsapp", "p2", oldAtUtc);
+        var orgDeliveredOutbox = EnqueueTest("whatsapp", "o1", oldAtUtc, tenantId: tenantId);
+        var orgUncertainOutbox = EnqueueTest("whatsapp", "o2", oldAtUtc, tenantId: tenantId);
+        var orgFailedOutbox = EnqueueTest("whatsapp", "o3", oldAtUtc, tenantId: tenantId);
+        var orgPreserveFailedOutbox = EnqueueTest("whatsapp", "o4", oldAtUtc, tenantId: tenantId);
 
-        var bDeliveredOutbox = OutboxMessage.Enqueue("whatsapp", "b1", oldAtUtc, tenantId: tenantId);
-        var bReadOutbox = OutboxMessage.Enqueue("whatsapp", "b2", oldAtUtc, tenantId: tenantId);
-        var bFailedOutbox = OutboxMessage.Enqueue("whatsapp", "b3", oldAtUtc, tenantId: tenantId);
-        var bUncertainOutbox = OutboxMessage.Enqueue("whatsapp", "b4", oldAtUtc, tenantId: tenantId);
-        var bRepliedOutbox = OutboxMessage.Enqueue("whatsapp", "b5", oldAtUtc, tenantId: tenantId);
-        var bUnsubscribedOutbox = OutboxMessage.Enqueue("whatsapp", "b6", oldAtUtc, tenantId: tenantId);
+        var bDeliveredOutbox = EnqueueTest("whatsapp", "b1", oldAtUtc, tenantId: tenantId);
+        var bReadOutbox = EnqueueTest("whatsapp", "b2", oldAtUtc, tenantId: tenantId);
+        var bFailedOutbox = EnqueueTest("whatsapp", "b3", oldAtUtc, tenantId: tenantId);
+        var bUncertainOutbox = EnqueueTest("whatsapp", "b4", oldAtUtc, tenantId: tenantId);
+        var bRepliedOutbox = EnqueueTest("whatsapp", "b5", oldAtUtc, tenantId: tenantId);
+        var bUnsubscribedOutbox = EnqueueTest("whatsapp", "b6", oldAtUtc, tenantId: tenantId);
 
         platReadOutbox.MarkSent(oldAtUtc);
         orgDeliveredOutbox.MarkSent(oldAtUtc);
@@ -242,7 +242,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         // Un código vencido, rechazado o incierto: sin organización (desde KAN-113, la de una organización la lleva) y sin
         // «accepted» que lo ubique. Es el más viejo, así entra en el primer lote.
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var unscoped = OutboxMessage.Enqueue("whatsapp", "expired-code", nowUtc.AddDays(-4000));
+        var unscoped = EnqueueTest("whatsapp", "expired-code", nowUtc.AddDays(-4000));
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
             services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(unscoped);
@@ -292,7 +292,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         var channel = WhatsAppChannel.Connect(null, null, numberId, "waba-" + numberId,
             PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, "Plataforma en vivo", false, true,
             WhatsAppChannelSource.Configuration, WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc);
-        var outbox = OutboxMessage.Enqueue("whatsapp", "platform-live", nowUtc);
+        var outbox = EnqueueTest("whatsapp", "platform-live", nowUtc);
         outbox.MarkSent(nowUtc);
         var chat = PlatformWhatsAppChat.Create(channel.Id, PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, nowUtc);
         var reply = PlatformWhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, null, null, "Hola", outbox.Id, null, nowUtc);
@@ -343,7 +343,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         var channel = WhatsAppChannel.Connect(null, null, numberId, "waba-" + numberId,
             PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, "Plataforma temprana", false, true,
             WhatsAppChannelSource.Configuration, WhatsAppChannel.PlatformUsageTimeZoneId, nowUtc);
-        var outbox = OutboxMessage.Enqueue("whatsapp", "platform-early", nowUtc);
+        var outbox = EnqueueTest("whatsapp", "platform-early", nowUtc);
         outbox.MarkSent(nowUtc);
         var chat = PlatformWhatsAppChat.Create(channel.Id, PhoneNumber.Create(WhatsAppAttentionJourney.NewPhone()).Value, nowUtc);
         var reply = PlatformWhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, null, null, "Hola", outbox.Id, null, nowUtc);
@@ -507,7 +507,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         (await WhatsAppAttentionJourney.ConnectAsync(client, numberId, Ct)).Dispose();
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var wamid = "wamid.race." + Guid.NewGuid().ToString("N");
-        var outbox = OutboxMessage.Enqueue("whatsapp", "race", nowUtc, tenantId: tenantId);
+        var outbox = EnqueueTest("whatsapp", "race", nowUtc, tenantId: tenantId);
         outbox.MarkSent(nowUtc);
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
@@ -617,8 +617,8 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
             var db = services.GetRequiredService<ApplicationDbContext>();
-            var cOb = OutboxMessage.Enqueue("whatsapp", "c", nowUtc, tenantId: tenantId);
-            var bOb = OutboxMessage.Enqueue("whatsapp", "b", nowUtc, tenantId: tenantId);
+            var cOb = EnqueueTest("whatsapp", "c", nowUtc, tenantId: tenantId);
+            var bOb = EnqueueTest("whatsapp", "b", nowUtc, tenantId: tenantId);
             cOb.MarkSent(nowUtc);
             bOb.MarkSent(nowUtc);
             chatOutboxId = cOb.Id;
@@ -706,4 +706,7 @@ public sealed class WhatsAppOutboxRetentionTests(ManualJobsFixture fixture)
                 (await db.Set<WhatsAppBroadcastRecipient>().AsNoTracking().SingleAsync(r => r.Id == broadcastRecipientId, Ct)).Status);
         }
     }
+
+    private static OutboxMessage EnqueueTest(string channel, string payload, DateTime createdAtUtc, Guid? tenantId = null) =>
+        OutboxMessage.Enqueue(channel, payload, createdAtUtc, discardAfterUtc: createdAtUtc.AddDays(3650), tenantId: tenantId);
 }

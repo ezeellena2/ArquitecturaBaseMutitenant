@@ -45,9 +45,11 @@ public sealed class OutboxRescueTests(ApiFactory factory) : IClassFixture<ApiFac
             await using var scope = silentHost.Services.CreateAsyncScope();
             var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
             var seeded = await unitOfWork.ExecuteInTransactionAsync(_ =>
             {
-                messageId = outbox.Enqueue(isolatedChannel, "rescued-payload");
+                messageId = outbox.Enqueue(isolatedChannel, "rescued-payload",
+                    options: new Application.Models.Messaging.OutboxEnqueueOptions(DiscardAfterUtc: nowUtc.AddDays(1)));
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
             Assert.True(seeded.IsSuccess);

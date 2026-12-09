@@ -28,7 +28,7 @@ public sealed class WhatsAppRetentionTests(ApiFactory factory) : IClassFixture<A
     {
         await using var host = WhatsAppPrivacyFixture.Host(factory);
         var messages = Enumerable.Range(0, 205).Select(index => Message(91, index % 2 == 0)).Concat([Message(89, true), Message(90, true), Message(91, false)]).ToArray();
-        var pending = OutboxMessage.Enqueue("whatsapp", "keep-encrypted-delivery", WhatsAppPrivacyFixture.NowUtc.AddDays(-100));
+        var pending = OutboxMessage.Enqueue("whatsapp", "keep-encrypted-delivery", WhatsAppPrivacyFixture.NowUtc.AddDays(-100), discardAfterUtc: WhatsAppPrivacyFixture.NowUtc.AddDays(1));
         await WhatsAppPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         { var db = services.GetRequiredService<ApplicationDbContext>(); db.AddRange(messages); db.Add(pending); return Task.CompletedTask; }, Ct);
         var expected = Snapshot(messages[205]);

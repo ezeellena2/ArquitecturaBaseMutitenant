@@ -18,6 +18,7 @@ internal sealed class WhatsAppInvitationChannel(IWhatsAppChannelSettings setting
     {
         if (!IsAvailable || destination.Type != SupportedMethodType) return null;
         var message = await templates.RenderInvitationAsync(destination.Value, notice, culture, cancellationToken);
-        return outbox.Enqueue(Key, JsonSerializer.Serialize(message), recipientUserId, message.QueueOptions(OutboxPriority.Notice));
+        return outbox.Enqueue(Key, JsonSerializer.Serialize(message), recipientUserId,
+            message.QueueOptions(OutboxPriority.Notice, notice.ExpiresAtUtc));
     }
 }

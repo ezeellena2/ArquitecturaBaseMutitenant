@@ -9,13 +9,29 @@ namespace ArquitecturaBaseMultitenant.Domain.UnitTests.Messaging;
 public sealed class OutboxMessageTests
 {
     private static readonly DateTime NowUtc = new(2026, 9, 29, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime DefaultDeadlineUtc = NowUtc.AddDays(1);
+
+    private static OutboxMessage EnqueueDefault(
+        string channel,
+        string encryptedPayload,
+        DateTime? nowUtc = null,
+        DateTime? notBeforeUtc = null)
+    {
+        var created = nowUtc ?? NowUtc;
+        return OutboxMessage.Enqueue(
+            channel,
+            encryptedPayload,
+            created,
+            discardAfterUtc: (notBeforeUtc ?? created).AddDays(1),
+            notBeforeUtc: notBeforeUtc);
+    }
 
     [Fact]
     public void Enqueued_message_is_due_and_does_not_expose_payload_in_text()
     {
         const string secret = "protected-code-123456";
 
-        var message = OutboxMessage.Enqueue(OutboxChannel.Email, secret, NowUtc);
+        var message = EnqueueDefault(OutboxChannel.Email, secret);
 
         Assert.Equal(OutboxChannel.Email, message.Channel);
         Assert.Equal(secret, message.EncryptedPayload);
@@ -28,7 +44,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void Sent_message_is_not_dispatched_again()
     {
-        var message = OutboxMessage.Enqueue(OutboxChannel.Email, "encrypted", NowUtc);
+        var message = EnqueueDefault(OutboxChannel.Email, "encrypted");
 
         message.MarkSent(NowUtc.AddMinutes(1));
 
@@ -41,7 +57,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void Failed_message_retries_with_exponential_backoff_until_limit()
     {
-        var message = OutboxMessage.Enqueue(OutboxChannel.Email, "encrypted", NowUtc);
+        var message = EnqueueDefault(OutboxChannel.Email, "encrypted");
         var delay = TimeSpan.FromMinutes(1);
 
         message.RecordFailure(NowUtc, delay, 3);
@@ -65,7 +81,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void An_abandoned_lease_becomes_uncertain_and_is_never_claimed_again()
     {
-        var message = OutboxMessage.Enqueue("email", "encrypted", NowUtc);
+        var message = EnqueueDefault("email", "encrypted");
         var first = Guid.NewGuid(); var second = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(first, NowUtc, TimeSpan.FromMinutes(5), 3));
         Assert.Equal(OutboxClaimResult.NotDue, message.TryClaim(second, NowUtc.AddMinutes(1), TimeSpan.FromMinutes(5), 3));
@@ -91,7 +107,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void Old_completion_cannot_resurrect_a_sent_message()
     {
-        var message = OutboxMessage.Enqueue("email", "encrypted", NowUtc);
+        var message = EnqueueDefault("email", "encrypted");
         var lease = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 3));
         Assert.False(message.TryComplete(Guid.NewGuid(), OutboxAttemptOutcome.Accepted, "other", null, NowUtc, TimeSpan.FromSeconds(30), 3));
@@ -108,7 +124,7 @@ public sealed class OutboxMessageTests
     [InlineData(OutboxAttemptOutcome.Uncertain, OutboxStatus.Uncertain)]
     public void Each_outcome_of_an_attempt_has_its_transition(OutboxAttemptOutcome outcome, OutboxStatus expected)
     {
-        var message = OutboxMessage.Enqueue("email", "encrypted", NowUtc);
+        var message = EnqueueDefault("email", "encrypted");
         var lease = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 3));
 
@@ -135,7 +151,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void A_retry_on_the_last_attempt_fails()
     {
-        var message = OutboxMessage.Enqueue("email", "encrypted", NowUtc);
+        var message = EnqueueDefault("email", "encrypted");
         var lease = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 1));
         Assert.True(message.TryComplete(lease, OutboxAttemptOutcome.Retry, null, "Email.Smtp.NotSent", NowUtc, TimeSpan.FromSeconds(30), 1));
@@ -147,7 +163,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void Release_gives_the_claim_back_without_spending_the_attempt()
     {
-        var message = OutboxMessage.Enqueue("email", "encrypted", NowUtc);
+        var message = EnqueueDefault("email", "encrypted");
         var lease = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 3));
         Assert.False(message.TryRelease(Guid.NewGuid()));
@@ -165,7 +181,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void A_deferred_attempt_waits_its_turn_without_spending_the_attempt()
     {
-        var message = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc);
+        var message = EnqueueDefault("whatsapp", "encrypted");
         var lease = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 1));
 
@@ -183,24 +199,24 @@ public sealed class OutboxMessageTests
     [Fact]
     public void Withdraw_takes_out_only_what_is_waiting_without_a_claim()
     {
-        var waiting = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc);
+        var waiting = EnqueueDefault("whatsapp", "encrypted");
         Assert.True(waiting.TryWithdraw());
         Assert.Equal((OutboxStatus.Cancelled, OutboxMessage.WithdrawnCode, (DateTime?)null), (waiting.Status, waiting.LastErrorCode, waiting.NextAttemptAtUtc));
         Assert.Empty(waiting.EncryptedPayload);
         Assert.False(waiting.TryWithdraw());
 
         // Lo reservado pudo haber llegado al transporte, y lo enviado ya terminó.
-        var claimed = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc);
+        var claimed = EnqueueDefault("whatsapp", "encrypted");
         Assert.Equal(OutboxClaimResult.Claimed, claimed.TryClaim(Guid.NewGuid(), NowUtc, TimeSpan.FromMinutes(5), 3));
         Assert.False(claimed.TryWithdraw());
         Assert.Equal(OutboxStatus.Pending, claimed.Status);
-        var sent = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc);
+        var sent = EnqueueDefault("whatsapp", "encrypted");
         sent.MarkSent(NowUtc);
         Assert.False(sent.TryWithdraw());
         Assert.Equal(OutboxStatus.Sent, sent.Status);
 
         // Lo que espera un reintento todavía no salió.
-        var retrying = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc);
+        var retrying = EnqueueDefault("whatsapp", "encrypted");
         retrying.RecordFailure(NowUtc, TimeSpan.FromSeconds(30), 3);
         Assert.True(retrying.TryWithdraw());
     }
@@ -228,8 +244,9 @@ public sealed class OutboxMessageTests
         Assert.Equal(key, message.OrderingKey);
         Assert.Equal(OutboxPriority.Reply, message.Priority);
         Assert.Equal(NowUtc.AddMinutes(5), message.DiscardAfterUtc);
-        Assert.Equal(OutboxPriority.Notice, OutboxMessage.Enqueue("email", "encrypted", NowUtc).Priority);
-        Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue("email", "encrypted", NowUtc, orderingKey: key + "a"));
+        Assert.Equal(OutboxPriority.Notice, EnqueueDefault("email", "encrypted").Priority);
+        Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue("email", "encrypted", NowUtc, discardAfterUtc: null));
+        Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue("email", "encrypted", NowUtc, orderingKey: key + "a", discardAfterUtc: DefaultDeadlineUtc));
         Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue("email", "encrypted", NowUtc,
             discardAfterUtc: new DateTime(2026, 9, 29, 12, 0, 0, DateTimeKind.Local)));
     }
@@ -237,7 +254,7 @@ public sealed class OutboxMessageTests
     [Fact]
     public void Cancel_and_exhausted_attempts_clear_payload_and_prevent_completion()
     {
-        var message = OutboxMessage.Enqueue("email", "encrypted", NowUtc);
+        var message = EnqueueDefault("email", "encrypted");
         var lease = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 1));
         message.Cancel();
@@ -245,7 +262,7 @@ public sealed class OutboxMessageTests
         Assert.Equal(OutboxStatus.Cancelled, message.Status);
         Assert.Empty(message.EncryptedPayload);
         // Una versión con un tope más bajo no le da otro intento.
-        var retried = OutboxMessage.Enqueue("email", "encrypted", NowUtc);
+        var retried = EnqueueDefault("email", "encrypted");
         retried.RecordFailure(NowUtc, TimeSpan.FromSeconds(30), 5);
         Assert.Equal(OutboxClaimResult.Exhausted, retried.TryClaim(Guid.NewGuid(), NowUtc.AddMinutes(1), TimeSpan.FromMinutes(5), 1));
         Assert.Equal(OutboxStatus.Failed, retried.Status);
@@ -257,23 +274,23 @@ public sealed class OutboxMessageTests
     public void Enqueue_with_future_not_before_defers_due_time_and_clamps_past_values()
     {
         var future = NowUtc.AddSeconds(3);
-        var scheduled = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc, notBeforeUtc: future);
+        var scheduled = EnqueueDefault("whatsapp", "encrypted", notBeforeUtc: future);
         Assert.Equal(future, scheduled.NextAttemptAtUtc);
         Assert.False(scheduled.IsDue(NowUtc));
         Assert.True(scheduled.IsDue(future));
 
-        var past = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc, notBeforeUtc: NowUtc.AddSeconds(-5));
+        var past = EnqueueDefault("whatsapp", "encrypted", notBeforeUtc: NowUtc.AddSeconds(-5));
         Assert.Equal(NowUtc, past.NextAttemptAtUtc);
         Assert.True(past.IsDue(NowUtc));
 
         var local = new DateTime(2026, 9, 29, 12, 0, 5, DateTimeKind.Local);
-        Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc, notBeforeUtc: local));
+        Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc, discardAfterUtc: DefaultDeadlineUtc, notBeforeUtc: local));
     }
 
     [Fact]
     public void Deferred_completion_uses_explicit_delay_without_spending_attempts()
     {
-        var message = OutboxMessage.Enqueue("whatsapp", "encrypted", NowUtc);
+        var message = EnqueueDefault("whatsapp", "encrypted");
         var lease = Guid.NewGuid();
         Assert.Equal(OutboxClaimResult.Claimed, message.TryClaim(lease, NowUtc, TimeSpan.FromMinutes(5), 3));
 
@@ -295,6 +312,6 @@ public sealed class OutboxMessageTests
     {
         var local = new DateTime(2026, 9, 29, 12, 0, 0, DateTimeKind.Local);
 
-        Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue(OutboxChannel.Email, "encrypted", local));
+        Assert.Throws<ArgumentException>(() => OutboxMessage.Enqueue(OutboxChannel.Email, "encrypted", local, discardAfterUtc: DefaultDeadlineUtc));
     }
 }

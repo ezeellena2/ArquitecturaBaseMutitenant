@@ -81,8 +81,8 @@ public sealed class AccountDeletionParticipantsTests(ApiFactory factory)
                     TenantSettings.Create("es-AR", "America/Argentina/Buenos_Aires", "ARS"), [account.UserId]);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
-        var ownedMessage = OutboxMessage.Enqueue("test", "owned", nowUtc, account.UserId);
-        var otherMessage = OutboxMessage.Enqueue("test", "other", nowUtc, Guid.CreateVersion7());
+        var ownedMessage = OutboxMessage.Enqueue("test", "owned", nowUtc, account.UserId, discardAfterUtc: nowUtc.AddDays(1));
+        var otherMessage = OutboxMessage.Enqueue("test", "other", nowUtc, Guid.CreateVersion7(), discardAfterUtc: nowUtc.AddDays(1));
         var newEmail = Email.Create("nuevo-" + Guid.NewGuid().ToString("N") + "@example.test").Value;
         var ownedRecovery = AccountRecoveryRequest.Submit(Guid.CreateVersion7(), LoginMethodType.Email,
             account.Email.Value, newEmail, account.UserId, nowUtc);

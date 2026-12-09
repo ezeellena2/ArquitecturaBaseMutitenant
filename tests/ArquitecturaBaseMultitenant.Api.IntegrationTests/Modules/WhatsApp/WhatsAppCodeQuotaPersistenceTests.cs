@@ -69,7 +69,7 @@ public sealed class WhatsAppCodeQuotaPersistenceTests(ApiFactory factory) : IAsy
             if (code.IsFailure) return Result.Failure(code.Error);
             var admitted = await issuer.AdmitAsync(Destination, code.Value, ct);
             if (admitted.IsFailure) return admitted;
-            var channel = new WhatsAppLoginCodeChannel(_settings, null!, provider.GetRequiredService<IWhatsAppTemplateRenderer>(), provider.GetRequiredService<IOutbox>());
+            var channel = new WhatsAppLoginCodeChannel(_settings, null!, provider.GetRequiredService<IWhatsAppTemplateRenderer>(), provider.GetRequiredService<IOutbox>(), _clock);
             await channel.EnqueueVerificationAsync(userId, Destination.Value, code.Value.Code, code.Value.LifetimeMinutes,
                 await provider.GetRequiredService<UserCultureResolver>().ResolveAsync(null, null, ct), ct);
             code.Value.LoginCode.MarkSent(code.Value.IssuedAtUtc);

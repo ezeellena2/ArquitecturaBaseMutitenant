@@ -177,11 +177,11 @@ public sealed class WhatsAppBroadcastPacingTests
                 var payload = new WhatsAppOutboundMessage(phoneNumberId, $"+549115551{i:D4}", "promo_pacer", "es_AR", [],
                     ChannelId: channelId, BroadcastOrganizationId: tenantId);
                 outbox.Enqueue("whatsapp", JsonSerializer.Serialize(payload),
-                    options: payload.QueueOptions(OutboxPriority.Notice));
+                    options: payload.QueueOptions(OutboxPriority.Notice, nowUtc.AddHours(24)));
             }
             var reply = new WhatsAppOutboundMessage(phoneNumberId, "+5491155599999", string.Empty, string.Empty, [],
                 Body: "Respuesta directa", ReplyExpiresAtUtc: nowUtc.AddHours(1), ChannelId: channelId);
-            outbox.Enqueue("whatsapp", JsonSerializer.Serialize(reply), options: reply.QueueOptions(OutboxPriority.Reply));
+            outbox.Enqueue("whatsapp", JsonSerializer.Serialize(reply), options: reply.QueueOptions(OutboxPriority.Reply, nowUtc.AddHours(1)));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         var processor = new OutboxDeliveryProcessor(services.GetRequiredService<IServiceScopeFactory>(), protector,
@@ -252,8 +252,8 @@ public sealed class WhatsAppBroadcastPacingTests
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
             var outbox = new Outbox(db, protector, clock, [new StaticChannelSender("email", handler)], ordering);
-            outbox.Enqueue("email", "first", options: new OutboxEnqueueOptions(NotBeforeUtc: nowUtc));
-            outbox.Enqueue("email", "second", options: new OutboxEnqueueOptions(NotBeforeUtc: secondSlot));
+            outbox.Enqueue("email", "first", options: new OutboxEnqueueOptions(DiscardAfterUtc: nowUtc.AddHours(24), NotBeforeUtc: nowUtc));
+            outbox.Enqueue("email", "second", options: new OutboxEnqueueOptions(DiscardAfterUtc: secondSlot.AddHours(24), NotBeforeUtc: secondSlot));
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
 

@@ -38,8 +38,8 @@ public sealed class PickupCodeReaderTests(ApiFactory factory) : IClassFixture<Ap
                 "https://example.test/invitacion#fixture123456token", false), profile, Ct);
         var authentication = await renderer.RenderLoginCodeAsync(recipient, expectedCode, 10, profile, Ct);
         var protector = services.GetRequiredService<IPayloadProtector>();
-        var first = OutboxMessage.Enqueue("email", protector.Protect(JsonSerializer.Serialize(invitation)), nowUtc.AddMinutes(-1));
-        var second = OutboxMessage.Enqueue("email", protector.Protect(JsonSerializer.Serialize(authentication)), nowUtc);
+        var first = OutboxMessage.Enqueue("email", protector.Protect(JsonSerializer.Serialize(invitation)), nowUtc.AddMinutes(-1), discardAfterUtc: nowUtc.AddDays(1));
+        var second = OutboxMessage.Enqueue("email", protector.Protect(JsonSerializer.Serialize(authentication)), nowUtc, discardAfterUtc: nowUtc.AddMinutes(10));
         var database = services.GetRequiredService<ApplicationDbContext>();
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {

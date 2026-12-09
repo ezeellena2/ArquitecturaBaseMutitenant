@@ -34,26 +34,26 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         var nowUtc = clock.GetUtcNow().UtcDateTime;
 
         var oldSentBatch = Enumerable.Range(0, 105)
-            .Select(_ => OutboxMessage.Enqueue("email", "old-sent", nowUtc.AddDays(-35)))
+            .Select(_ => EnqueueTest("email", "old-sent", nowUtc.AddDays(-35)))
             .ToArray();
         foreach (var item in oldSentBatch) item.MarkSent(nowUtc.AddDays(-34));
 
-        var oldCancelled = OutboxMessage.Enqueue("email", "old-cancelled", nowUtc.AddDays(-31));
+        var oldCancelled = EnqueueTest("email", "old-cancelled", nowUtc.AddDays(-31));
         Assert.True(oldCancelled.TryWithdraw());
 
-        var oldUncertain = OutboxMessage.Enqueue("email", "old-uncertain", nowUtc.AddDays(-31));
-        var oldFailedTerminal = OutboxMessage.Enqueue("email", "old-failed-terminal", nowUtc.AddDays(-31));
+        var oldUncertain = EnqueueTest("email", "old-uncertain", nowUtc.AddDays(-31));
+        var oldFailedTerminal = EnqueueTest("email", "old-failed-terminal", nowUtc.AddDays(-31));
 
         // Creada hace 40 días pero enviada hace 29 días: COALESCE(SentAtUtc, CreatedAtUtc) la conserva.
-        var createdOldSentRecent = OutboxMessage.Enqueue("email", "sent-recent", nowUtc.AddDays(-40));
+        var createdOldSentRecent = EnqueueTest("email", "sent-recent", nowUtc.AddDays(-40));
         createdOldSentRecent.MarkSent(nowUtc.AddDays(-29));
 
-        var recentCancelled = OutboxMessage.Enqueue("email", "recent-cancelled", nowUtc.AddDays(-29));
+        var recentCancelled = EnqueueTest("email", "recent-cancelled", nowUtc.AddDays(-29));
         Assert.True(recentCancelled.TryWithdraw());
 
-        var oldPending = OutboxMessage.Enqueue("email", "old-pending", nowUtc.AddDays(-60));
-        var oldRetriableFailed = OutboxMessage.Enqueue("email", "old-retriable", nowUtc.AddDays(-60));
-        var oldLeased = OutboxMessage.Enqueue("email", "old-leased", nowUtc.AddDays(-60));
+        var oldPending = EnqueueTest("email", "old-pending", nowUtc.AddDays(-60));
+        var oldRetriableFailed = EnqueueTest("email", "old-retriable", nowUtc.AddDays(-60));
+        var oldLeased = EnqueueTest("email", "old-leased", nowUtc.AddDays(-60));
 
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
@@ -133,8 +133,8 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         }, Ct);
 
         var oldAtUtc = nowUtc.AddDays(-45);
-        var orgOutbox = OutboxMessage.Enqueue("email", "org-invite-failed", oldAtUtc);
-        var opOutbox = OutboxMessage.Enqueue("email", "op-invite-failed", oldAtUtc);
+        var orgOutbox = EnqueueTest("email", "org-invite-failed", oldAtUtc);
+        var opOutbox = EnqueueTest("email", "op-invite-failed", oldAtUtc);
 
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
@@ -235,7 +235,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenantId = await OrganizationJourney.StageAsync(fixture.Factory, owner, "Probe " + Guid.NewGuid().ToString("N")[..6], Ct);
 
-        var okOutbox = OutboxMessage.Enqueue("email", "ok", nowUtc.AddDays(-40), tenantId: tenantId);
+        var okOutbox = EnqueueTest("email", "ok", nowUtc.AddDays(-40), tenantId: tenantId);
         okOutbox.MarkSent(nowUtc.AddDays(-39));
         probe.TargetOrganizationId = tenantId;
         probe.FailOrganizationConsolidation = true;
@@ -268,13 +268,13 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
 
         // Las de la organización que falla son las más viejas y llenan el primer lote entero, y algunas más.
         var failing = Enumerable.Range(0, 105)
-            .Select(_ => Sent(OutboxMessage.Enqueue("email", "failing", nowUtc.AddDays(-60), tenantId: participant.FailingOrganizationId), nowUtc.AddDays(-59)))
+            .Select(_ => Sent(EnqueueTest("email", "failing", nowUtc.AddDays(-60), tenantId: participant.FailingOrganizationId), nowUtc.AddDays(-59)))
             .ToArray();
         var working = Enumerable.Range(0, 3)
-            .Select(_ => Sent(OutboxMessage.Enqueue("email", "working", nowUtc.AddDays(-40), tenantId: participant.WorkingOrganizationId), nowUtc.AddDays(-39)))
+            .Select(_ => Sent(EnqueueTest("email", "working", nowUtc.AddDays(-40), tenantId: participant.WorkingOrganizationId), nowUtc.AddDays(-39)))
             .ToArray();
         var platform = Enumerable.Range(0, 2)
-            .Select(_ => Sent(OutboxMessage.Enqueue("email", "platform", nowUtc.AddDays(-40)), nowUtc.AddDays(-39)))
+            .Select(_ => Sent(EnqueueTest("email", "platform", nowUtc.AddDays(-40)), nowUtc.AddDays(-39)))
             .ToArray();
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
@@ -310,8 +310,8 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
     {
         await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var locked = Sent(OutboxMessage.Enqueue("email", "locked", nowUtc.AddDays(-40)), nowUtc.AddDays(-39));
-        var free = Sent(OutboxMessage.Enqueue("email", "free", nowUtc.AddDays(-40)), nowUtc.AddDays(-39));
+        var locked = Sent(EnqueueTest("email", "locked", nowUtc.AddDays(-40)), nowUtc.AddDays(-39));
+        var free = Sent(EnqueueTest("email", "free", nowUtc.AddDays(-40)), nowUtc.AddDays(-39));
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
             services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AddRange(locked, free);
@@ -355,10 +355,10 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         // Lo más viejo de la cola llena un lote entero (100) y lo tiene tomado otra transacción; lo que sigue está libre.
         var held = Enumerable.Range(0, 100)
-            .Select(_ => Sent(OutboxMessage.Enqueue("email", "held", nowUtc.AddDays(-4000)), nowUtc.AddDays(-3999)))
+            .Select(_ => Sent(EnqueueTest("email", "held", nowUtc.AddDays(-4000)), nowUtc.AddDays(-3999)))
             .ToArray();
         var free = Enumerable.Range(0, 2)
-            .Select(_ => Sent(OutboxMessage.Enqueue("email", "free", nowUtc.AddDays(-40)), nowUtc.AddDays(-39)))
+            .Select(_ => Sent(EnqueueTest("email", "free", nowUtc.AddDays(-40)), nowUtc.AddDays(-39)))
             .ToArray();
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
@@ -396,8 +396,8 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
     {
         await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var pending = OutboxMessage.Enqueue("email", "pending", nowUtc.AddDays(-60));
-        var sent = Sent(OutboxMessage.Enqueue("email", "sent", nowUtc.AddDays(-60)), nowUtc.AddDays(-59));
+        var pending = EnqueueTest("email", "pending", nowUtc.AddDays(-60));
+        var sent = Sent(EnqueueTest("email", "sent", nowUtc.AddDays(-60)), nowUtc.AddDays(-59));
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
             services.GetRequiredService<ApplicationDbContext>().OutboxMessages.AddRange(pending, sent);
@@ -430,7 +430,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
         await using var host = fixture.Factory.WithWebHostBuilder(_ => { });
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var expired = Enumerable.Range(0, 40)
-            .Select(_ => Sent(OutboxMessage.Enqueue("email", "concurrent", nowUtc.AddDays(-50)), nowUtc.AddDays(-49)))
+            .Select(_ => Sent(EnqueueTest("email", "concurrent", nowUtc.AddDays(-50)), nowUtc.AddDays(-49)))
             .ToArray();
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
@@ -458,7 +458,7 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
                 (IOutboxRetentionService)ActivatorUtilities.CreateInstance(provider, original.ImplementationType!), failures));
         }));
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
-        var expired = Sent(OutboxMessage.Enqueue("email", "retry-after-fail", nowUtc.AddDays(-45)), nowUtc.AddDays(-44));
+        var expired = Sent(EnqueueTest("email", "retry-after-fail", nowUtc.AddDays(-45)), nowUtc.AddDays(-44));
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         {
             services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(expired);
@@ -540,6 +540,9 @@ public sealed class OutboxRetentionTests(ManualJobsFixture fixture)
 
         public Task ConsolidateGlobalAsync(IReadOnlyList<OutboxRetentionItem> batch, CancellationToken ct) => Task.CompletedTask;
     }
+
+    private static OutboxMessage EnqueueTest(string channel, string payload, DateTime createdAtUtc, Guid? tenantId = null) =>
+        OutboxMessage.Enqueue(channel, payload, createdAtUtc, discardAfterUtc: createdAtUtc.AddDays(3650), tenantId: tenantId);
 
     private sealed class ProbeParticipant : IOutboxRetentionParticipant
     {

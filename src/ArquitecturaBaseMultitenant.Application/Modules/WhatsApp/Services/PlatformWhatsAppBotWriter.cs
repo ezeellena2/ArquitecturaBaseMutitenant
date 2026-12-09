@@ -41,23 +41,24 @@ internal sealed class PlatformWhatsAppBotWriter(IPlatformWhatsAppBotRepository b
             {
                 if (await teamGuard.LockAndExistsAsync(platform: true, teamId, ct)) chat.RouteToTeam(teamId);
             }
-            else Send(channel, chat, option.Reply!, window, profile, nowUtc);
+            else await SendAsync(channel, chat, option.Reply!, window, profile, nowUtc, ct);
             return;
         }
         if (!newConversation) return;
         var body = bot.IsOpenAt(zones.ConvertToLocal(nowUtc, bot.TimeZoneId)) ? bot.Welcome : bot.OutOfHours;
-        Send(channel, chat, body, window, profile, nowUtc,
+        await SendAsync(channel, chat, body, window, profile, nowUtc, ct,
             [new(BotButtons.Option(PlatformWhatsAppBot.SignInOptionId), WhatsAppTexts.Get("Bot.SignInOption", profile)),
                 .. WhatsAppBotReplyBuilder.Rows(bot.Options)]);
     }
 
     /// <summary>Lo que dice el bot: a la cola y a la conversación. Sin poder mandar, nada de eso.</summary>
-    private void Send(WhatsAppInboundChannel channel, PlatformWhatsAppChat chat, string body, WhatsAppBotReplyWindow window,
-        Common.Formatting.CultureProfile profile, DateTime nowUtc, IReadOnlyList<WhatsAppReplyButton>? rows = null)
+    private async Task SendAsync(WhatsAppInboundChannel channel, PlatformWhatsAppChat chat, string body, WhatsAppBotReplyWindow window,
+        Common.Formatting.CultureProfile profile, DateTime nowUtc, CancellationToken ct, IReadOnlyList<WhatsAppReplyButton>? rows = null)
     {
         if (!window.CanSend) return;
         var message = WhatsAppBotReplyBuilder.Attention(channel, chat.WaId, body, window.ExpiresAtUtc, profile, rows);
-        var outboxId = outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply));
+        var discardAfterUtc = await resolver.ReplyDeadlineUtcAsync(nowUtc, window.ExpiresAtUtc, ct);
+        var outboxId = outbox.Enqueue("whatsapp", JsonSerializer.Serialize(message), options: message.QueueOptions(OutboxPriority.Reply, discardAfterUtc));
         chats.Add(PlatformWhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, null, null, body, outboxId, null, nowUtc));
         chat.RecordBotReply(nowUtc, body);
     }

@@ -35,12 +35,16 @@ internal sealed class Outbox(
             throw new ArgumentException("The outbox channel is not registered.", nameof(channel));
         }
 
-        options ??= new OutboxEnqueueOptions();
+        if (options?.DiscardAfterUtc is not { } discardAfterUtc)
+        {
+            throw new ArgumentException("DiscardAfterUtc is required.", nameof(options));
+        }
+
         var orderingKey = options.Destination is null ? null : orderingKeys.Hash(channel, options.Destination);
         var encryptedPayload = protector.Protect(payload);
         var tenantId = options.TenantId ?? (tenantContext?.TenantId is { } active && active != Guid.Empty ? active : null);
         var message = OutboxMessage.Enqueue(channel, encryptedPayload, timeProvider.GetUtcNow().UtcDateTime, userId,
-            orderingKey, options.Priority, options.DiscardAfterUtc, tenantId, options.NotBeforeUtc);
+            orderingKey, options.Priority, discardAfterUtc, tenantId, options.NotBeforeUtc);
         context.OutboxMessages.Add(message);
         return message.Id;
     }

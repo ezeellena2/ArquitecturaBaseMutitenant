@@ -46,9 +46,10 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
             var outbox = new Outbox(context, seed.ServiceProvider.GetRequiredService<IPayloadProtector>(), TimeProvider.System, [sender], seed.ServiceProvider.GetRequiredService<OutboxOrderingKeyHasher>());
             await seed.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>
             {
-                if (authentication) await new WhatsAppLoginCodeChannel(new Settings(), null!, WhatsAppTemplateTests.Renderer(), outbox)
+                if (authentication) await new WhatsAppLoginCodeChannel(new Settings(), null!, WhatsAppTemplateTests.Renderer(), outbox, TimeProvider.System)
                     .EnqueueVerificationAsync(null, "+5491134567890", "483920", 10, culture, ct);
-                else await new WhatsAppAccountNoticeChannel(new Settings(), WhatsAppTemplateTests.Renderer(), outbox)
+                else await new WhatsAppAccountNoticeChannel(new Settings(), WhatsAppTemplateTests.Renderer(), outbox,
+                    seed.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging.IOutboxValidityPolicy>(), TimeProvider.System)
                     .EnqueueAsync(null, "+5491134567890", new AccountNotice.RecoveryApproved("https://example.test/login#transient-secret"), culture, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, Ct);
@@ -92,7 +93,7 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
             var outbox = new Outbox(context, scope.ServiceProvider.GetRequiredService<IPayloadProtector>(), clock, [sender], scope.ServiceProvider.GetRequiredService<OutboxOrderingKeyHasher>());
             var reply = new WhatsAppOutboundMessage("number", "+5491134567890", "", "es", [], Body: "Reply", ReplyExpiresAtUtc: clock.GetUtcNow().UtcDateTime.AddHours(24));
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
-            { outbox.Enqueue("whatsapp", JsonSerializer.Serialize(reply)); return Task.FromResult(Result.Success()); }, CommitPolicy.OnSuccess, Ct);
+            { outbox.Enqueue("whatsapp", JsonSerializer.Serialize(reply), options: new Application.Models.Messaging.OutboxEnqueueOptions(DiscardAfterUtc: clock.GetUtcNow().UtcDateTime.AddHours(48))); return Task.FromResult(Result.Success()); }, CommitPolicy.OnSuccess, Ct);
             id = Assert.Single(context.OutboxMessages.Local).Id;
         }
         clock.Advance(TimeSpan.FromHours(25));
@@ -116,7 +117,7 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
         var sender = new WhatsAppChannelSender(new WhatsAppCloudClient(http, Options.Create(new WhatsAppOptions()), TimeProvider.System));
         var outbox = new Outbox(context, scope.ServiceProvider.GetRequiredService<IPayloadProtector>(), TimeProvider.System, [sender], scope.ServiceProvider.GetRequiredService<OutboxOrderingKeyHasher>());
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
-        { outbox.Enqueue("whatsapp", "transient-secret"); return Task.FromResult(Result.Failure(Error.Conflict("Test.Flow.Rollback", "Rollback."))); }, CommitPolicy.OnSuccess, Ct);
+        { outbox.Enqueue("whatsapp", "transient-secret", options: new Application.Models.Messaging.OutboxEnqueueOptions(DiscardAfterUtc: TimeProvider.System.GetUtcNow().UtcDateTime.AddHours(24))); return Task.FromResult(Result.Failure(Error.Conflict("Test.Flow.Rollback", "Rollback."))); }, CommitPolicy.OnSuccess, Ct);
         await using var restart = factory.Services.CreateAsyncScope();
         Assert.Equal(before, await restart.ServiceProvider.GetRequiredService<ApplicationDbContext>().OutboxMessages.CountAsync(Ct));
         Assert.Equal(0, handler.Calls);
@@ -155,8 +156,10 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
             {
                 var orgMessage = new WhatsAppOutboundMessage(orgNumberId, "+5491134567890", "codigo_ingreso", "es", ["123456"], "123456", true, ChannelId: orgChannelId);
                 var platMessage = new WhatsAppOutboundMessage(platformNumberId, "+5491134567891", "codigo_ingreso", "es", ["654321"], "654321", true);
-                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(orgMessage));
-                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(platMessage));
+                var deadlineUtc = TimeProvider.System.GetUtcNow().UtcDateTime.AddHours(24);
+                var options = new Application.Models.Messaging.OutboxEnqueueOptions(DiscardAfterUtc: deadlineUtc);
+                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(orgMessage), options: options);
+                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(platMessage), options: options);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
@@ -209,8 +212,10 @@ public sealed class WhatsAppOutboxTests(ApiFactory factory) : IClassFixture<ApiF
             {
                 var orgMessage = new WhatsAppOutboundMessage(orgNumberId, "+5491134567890", "codigo_ingreso", "es", ["123456"], "123456", true, ChannelId: orgChannelId);
                 var platMessage = new WhatsAppOutboundMessage(platformNumberId, "+5491134567891", "codigo_ingreso", "es", ["654321"], "654321", true);
-                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(orgMessage));
-                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(platMessage));
+                var deadlineUtc = TimeProvider.System.GetUtcNow().UtcDateTime.AddHours(24);
+                var options = new Application.Models.Messaging.OutboxEnqueueOptions(DiscardAfterUtc: deadlineUtc);
+                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(orgMessage), options: options);
+                outbox.Enqueue("whatsapp", JsonSerializer.Serialize(platMessage), options: options);
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }

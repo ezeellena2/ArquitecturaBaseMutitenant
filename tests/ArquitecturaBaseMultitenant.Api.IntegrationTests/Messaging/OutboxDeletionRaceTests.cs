@@ -24,7 +24,7 @@ public sealed class OutboxDeletionRaceTests(ApiFactory factory) : IClassFixture<
         await using var host = OutboxPrivacyFixture.Host(factory).WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services => services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(barrier))));
         var user = Guid.CreateVersion7(); var channel = "race-" + Guid.NewGuid().ToString("N");
-        var row = OutboxMessage.Enqueue(channel, "encrypted-notice", OutboxPrivacyFixture.NowUtc, user);
+        var row = OutboxMessage.Enqueue(channel, "encrypted-notice", OutboxPrivacyFixture.NowUtc, user, discardAfterUtc: OutboxPrivacyFixture.NowUtc.AddDays(1));
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         { services.GetRequiredService<ApplicationDbContext>().Add(row); return Task.CompletedTask; }, Ct);
         await using var dispatch = host.Services.CreateAsyncScope();
@@ -58,7 +58,7 @@ public sealed class OutboxDeletionRaceTests(ApiFactory factory) : IClassFixture<
     {
         await using var host = OutboxPrivacyFixture.Host(factory);
         var user = Guid.CreateVersion7(); var channel = "sent-" + Guid.NewGuid().ToString("N");
-        var row = OutboxMessage.Enqueue(channel, "encrypted-notice", OutboxPrivacyFixture.NowUtc, user);
+        var row = OutboxMessage.Enqueue(channel, "encrypted-notice", OutboxPrivacyFixture.NowUtc, user, discardAfterUtc: OutboxPrivacyFixture.NowUtc.AddDays(1));
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         { services.GetRequiredService<ApplicationDbContext>().Add(row); return Task.CompletedTask; }, Ct);
         await using var deletion = host.Services.CreateAsyncScope(); var database = deletion.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -81,7 +81,7 @@ public sealed class OutboxDeletionRaceTests(ApiFactory factory) : IClassFixture<
     {
         await using var host = OutboxPrivacyFixture.Host(factory);
         var user = Guid.CreateVersion7(); var channel = "reload-" + Guid.NewGuid().ToString("N");
-        var row = OutboxMessage.Enqueue(channel, "encrypted-notice", OutboxPrivacyFixture.NowUtc, user);
+        var row = OutboxMessage.Enqueue(channel, "encrypted-notice", OutboxPrivacyFixture.NowUtc, user, discardAfterUtc: OutboxPrivacyFixture.NowUtc.AddDays(1));
         await OutboxPrivacyFixture.TransactionAsync(host.Services, (services, _) =>
         { services.GetRequiredService<ApplicationDbContext>().Add(row); return Task.CompletedTask; }, Ct);
         await using var deletion = host.Services.CreateAsyncScope(); var database = deletion.ServiceProvider.GetRequiredService<ApplicationDbContext>();

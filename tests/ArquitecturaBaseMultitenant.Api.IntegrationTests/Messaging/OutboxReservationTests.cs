@@ -170,7 +170,7 @@ public sealed class OutboxReservationTests(ApiFactory factory)
             await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
             {
                 for (var index = 0; index < 200; index++)
-                    outbox.Enqueue(isolated, $"broadcast-{index}", options: new OutboxEnqueueOptions(Priority: OutboxPriority.Notice));
+                    outbox.Enqueue(isolated, $"broadcast-{index}", options: new OutboxEnqueueOptions(Priority: OutboxPriority.Notice, DiscardAfterUtc: _clock.GetUtcNow().UtcDateTime.AddDays(1)));
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
@@ -224,7 +224,7 @@ public sealed class OutboxReservationTests(ApiFactory factory)
             {
                 for (var index = 0; index < 200; index++)
                     outbox.Enqueue(channel, $"broadcast-a-{index}",
-                        options: new OutboxEnqueueOptions(Priority: OutboxPriority.Notice, TenantId: tenantA));
+                        options: new OutboxEnqueueOptions(Priority: OutboxPriority.Notice, DiscardAfterUtc: _clock.GetUtcNow().UtcDateTime.AddDays(1), TenantId: tenantA));
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
@@ -238,10 +238,11 @@ public sealed class OutboxReservationTests(ApiFactory factory)
             var outbox = CreateOutbox(services, channel);
             await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
             {
+                var deadlineUtc = _clock.GetUtcNow().UtcDateTime.AddDays(1);
                 tenantBIds[0] = outbox.Enqueue(channel, "notice-b-0",
-                    options: new OutboxEnqueueOptions(Priority: OutboxPriority.Notice, TenantId: tenantB));
+                    options: new OutboxEnqueueOptions(Priority: OutboxPriority.Notice, DiscardAfterUtc: deadlineUtc, TenantId: tenantB));
                 tenantBIds[1] = outbox.Enqueue(channel, "notice-b-1",
-                    options: new OutboxEnqueueOptions(Priority: OutboxPriority.Notice, TenantId: tenantB));
+                    options: new OutboxEnqueueOptions(Priority: OutboxPriority.Notice, DiscardAfterUtc: deadlineUtc, TenantId: tenantB));
                 return Task.FromResult(Result.Success());
             }, CommitPolicy.OnSuccess, Ct);
         }
@@ -295,11 +296,12 @@ public sealed class OutboxReservationTests(ApiFactory factory)
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
+            var deadlineUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(1);
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
             {
                 foreach (var payload in expectedPayloads)
                 {
-                    ids.Add(outbox.Enqueue(isolated, payload));
+                    ids.Add(outbox.Enqueue(isolated, payload, options: new OutboxEnqueueOptions(DiscardAfterUtc: deadlineUtc)));
                 }
 
                 return Task.FromResult(Result.Success());
@@ -346,9 +348,12 @@ public sealed class OutboxReservationTests(ApiFactory factory)
         await using var scope = factory.Services.CreateAsyncScope();
         var outbox = CreateOutbox(scope.ServiceProvider, channel);
         var id = Guid.Empty;
+        var effectiveOptions = options.DiscardAfterUtc is null
+            ? options with { DiscardAfterUtc = (options.NotBeforeUtc ?? _clock.GetUtcNow().UtcDateTime).AddDays(1) }
+            : options;
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            id = outbox.Enqueue(channel, payload, options: options);
+            id = outbox.Enqueue(channel, payload, options: effectiveOptions);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         return id;

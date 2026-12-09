@@ -114,7 +114,7 @@ public static class WhatsAppDeliveryControl
             }
             chats.Add(PlatformWhatsAppChatMessage.Inbound(chat.Id, $"wamid.recorrido.{Guid.NewGuid():N}", ConsultationText, null, nowUtc));
             chat.RecordInbound(nowUtc, ConsultationText);
-            var outbox = OutboxMessage.Enqueue("whatsapp", provider.GetRequiredService<IPayloadProtector>().Protect("{}"), nowUtc);
+            var outbox = OutboxMessage.Enqueue("whatsapp", provider.GetRequiredService<IPayloadProtector>().Protect("{}"), nowUtc, discardAfterUtc: nowUtc.AddHours(24));
             db.OutboxMessages.Add(outbox);
             var repliedAtUtc = nowUtc.AddSeconds(1);
             chats.Add(PlatformWhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, null, null, ConsultationReply,

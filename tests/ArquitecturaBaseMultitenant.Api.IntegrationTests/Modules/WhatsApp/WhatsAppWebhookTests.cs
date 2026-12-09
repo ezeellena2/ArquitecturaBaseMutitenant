@@ -239,7 +239,8 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(ct =>
             {
                 var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                var outbox = OutboxMessage.Enqueue("observer-fixture", "ciphertext", new DateTime(2026, 10, 8, 12, 0, 0, DateTimeKind.Utc), owner);
+                var sentAtUtc = new DateTime(2026, 10, 8, 12, 0, 0, DateTimeKind.Utc);
+                var outbox = OutboxMessage.Enqueue("observer-fixture", "ciphertext", sentAtUtc, owner, discardAfterUtc: sentAtUtc.AddHours(24));
                 context.OutboxMessages.Add(outbox);
                 // Guardar primero como lo hace Complete en un caso posterior.
                 return Task.FromResult(Result.Success(outbox.Id));
@@ -362,7 +363,7 @@ public sealed class WhatsAppWebhookTests(ApiFactory factory) : IClassFixture<Api
             await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
             {
                 var db = services.GetRequiredService<ApplicationDbContext>();
-                var outbox = OutboxMessage.Enqueue("whatsapp", "ciphertext", nowUtc, owner.UserId);
+                var outbox = OutboxMessage.Enqueue("whatsapp", "ciphertext", nowUtc, owner.UserId, discardAfterUtc: nowUtc.AddHours(24));
                 db.OutboxMessages.Add(outbox);
                 outboxId = outbox.Id;
                 return Task.FromResult(Result.Success());

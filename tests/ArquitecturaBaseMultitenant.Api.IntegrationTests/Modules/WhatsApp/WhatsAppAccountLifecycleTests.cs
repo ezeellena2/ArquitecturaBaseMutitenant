@@ -50,7 +50,7 @@ public sealed class WhatsAppAccountLifecycleTests(ApiFactory factory) : IClassFi
         {
             Assert.True((await services.GetRequiredService<IUserRepository>().RequestDeletionAsync(original.UserId, "Fixture privacy deletion",
                 WhatsAppPrivacyFixture.NowUtc.AddDays(-31), 30, ct)).IsSuccess);
-            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(OutboxMessage.Enqueue("whatsapp", "old-encrypted-notice", WhatsAppPrivacyFixture.NowUtc, original.UserId));
+            services.GetRequiredService<ApplicationDbContext>().OutboxMessages.Add(OutboxMessage.Enqueue("whatsapp", "old-encrypted-notice", WhatsAppPrivacyFixture.NowUtc, original.UserId, discardAfterUtc: WhatsAppPrivacyFixture.NowUtc.AddHours(72)));
         }, Ct);
         await using (var claimScope = host.Services.CreateAsyncScope())
         {

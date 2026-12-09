@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integ
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -12,7 +13,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>Los avisos del 80 % y del tope del mes (D23): una vez por organización, financiación y mes, por el outbox.</summary>
 internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository alerts, IAssistantFinanceRepository finance,
-    AssistantBudgetAlertNoticeBuilder notices, IOutbox outbox, IAssistantBudgetEmailRenderer renderer, TimeProvider clock)
+    AssistantBudgetAlertNoticeBuilder notices, IOutbox outbox, IAssistantBudgetEmailRenderer renderer,
+    IOutboxValidityPolicy validity, TimeProvider clock)
 {
     internal async Task StageAsync(AssistantFinancialOperation operation, CancellationToken ct)
     {
@@ -37,8 +39,11 @@ internal sealed class AssistantBudgetNotifier(IAssistantBudgetAlertRepository al
         if (alert.EnqueuedAtUtc is not null) return;
         var recipients = await notices.BuildAsync(alert, ct);
         if (recipients.Count == 0) return;
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var discardAfterUtc = await validity.ResolveDeadlineUtcAsync(OutboxValidityCategory.AccountNoticesAndAlerts, nowUtc, ct);
+        var options = new OutboxEnqueueOptions(DiscardAfterUtc: discardAfterUtc);
         foreach (var (userId, notice) in recipients)
-            outbox.Enqueue(OutboxChannel.Email, JsonSerializer.Serialize(await renderer.RenderAsync(notice, ct)), userId);
-        alert.MarkEnqueued(clock.GetUtcNow().UtcDateTime);
+            outbox.Enqueue(OutboxChannel.Email, JsonSerializer.Serialize(await renderer.RenderAsync(notice, ct)), userId, options);
+        alert.MarkEnqueued(nowUtc);
     }
 }

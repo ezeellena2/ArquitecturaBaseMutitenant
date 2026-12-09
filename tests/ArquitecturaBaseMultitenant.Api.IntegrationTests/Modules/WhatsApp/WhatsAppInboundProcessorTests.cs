@@ -379,7 +379,8 @@ public sealed class WhatsAppInboundProcessorTests(ApiFactory factory) : IClassFi
     {
         public Task ConsumeAsync(WhatsAppInboundContext value, CancellationToken ct)
         {
-            context.OutboxMessages.Add(OutboxMessage.Enqueue(probe.Channel, "encrypted-test-effect", clock.GetUtcNow().UtcDateTime));
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            context.OutboxMessages.Add(OutboxMessage.Enqueue(probe.Channel, "encrypted-test-effect", nowUtc, discardAfterUtc: nowUtc.AddHours(24)));
             if (value.Message.Id == probe.Poison) throw new InvalidOperationException("Fixture poison.");
             if (value.Message.Id == probe.ExpireDuringConsumer) ((FakeTimeProvider)clock).Advance(TimeSpan.FromMinutes(3));
             probe.Contexts.Add(value); return Task.CompletedTask;
