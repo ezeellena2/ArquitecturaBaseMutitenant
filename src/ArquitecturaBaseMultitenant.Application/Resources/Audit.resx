@@ -156,7 +156,6 @@
   <data name="Target.UnknownAccount" xml:space="preserve"><value>Cuenta sin datos</value></data>
   <data name="Actor.Integration" xml:space="preserve"><value>Integración {0}</value></data>
   <data name="Actor.IntegrationGeneric" xml:space="preserve"><value>Integración</value></data>
-  <data name="Platform.IntegrationReadReason" xml:space="preserve"><value>Consulta de integraciones de la organización.</value></data>
   <data name="Entity.IntegrationCredential" xml:space="preserve"><value>Integración</value></data>
   <data name="Entity.IntegrationCredentialRole" xml:space="preserve"><value>Rol de integración</value></data>
   <data name="SecurityEvent.IntegrationCredentialCreatedByOperator" xml:space="preserve"><value>Creó una integración a pedido</value></data>

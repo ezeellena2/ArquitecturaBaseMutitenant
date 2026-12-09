@@ -1,4 +1,6 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Resources;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -72,22 +74,25 @@ internal sealed class IntegrationsContractContributor : IHttpContractContributor
     {
         List<HttpContractError> errors = [];
         if (platform)
-            errors.Add(HttpContractDocumentation.CoreError(409, IntegrationCredentialErrors.ModuleDisabledCode));
+            errors.Add(IntegrationError(409, IntegrationCredentialErrors.ModuleDisabledCode));
         if (path.Contains("/{id}", StringComparison.Ordinal))
-            errors.Add(HttpContractDocumentation.CoreError(404, IntegrationCredentialErrors.NotFoundCode));
+            errors.Add(IntegrationError(404, IntegrationCredentialErrors.NotFoundCode));
         if (method == HttpMethod.Put || method == HttpMethod.Post && (path == Organization || path == Platform))
         {
-            errors.Add(HttpContractDocumentation.CoreError(409, IntegrationCredentialErrors.NameTakenCode));
-            errors.Add(HttpContractDocumentation.CoreError(422, IntegrationCredentialErrors.OwnerRoleNotAllowedCode, "roles"));
+            errors.Add(IntegrationError(409, IntegrationCredentialErrors.NameTakenCode));
+            errors.Add(IntegrationError(422, IntegrationCredentialErrors.OwnerRoleNotAllowedCode, "roles"));
         }
         if (path.EndsWith("/rotate", StringComparison.Ordinal) || path.EndsWith("/revoke", StringComparison.Ordinal))
-            errors.Add(HttpContractDocumentation.CoreError(409, IntegrationCredentialErrors.AlreadyRevokedCode));
+            errors.Add(IntegrationError(409, IntegrationCredentialErrors.AlreadyRevokedCode));
         if (idempotent)
         {
             errors.Add(HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"));
             errors.Add(HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"));
-            errors.Add(HttpContractDocumentation.CoreError(409, IntegrationCredentialErrors.SecretAlreadyIssuedCode));
+            errors.Add(IntegrationError(409, IntegrationCredentialErrors.SecretAlreadyIssuedCode));
         }
         return errors;
     }
+
+    private static HttpContractError IntegrationError(int status, string code, string? field = null) => new(status, code, field,
+        IntegrationsTexts.Get(code, CultureInfo.GetCultureInfo("es")), IntegrationsTexts.Get(code, CultureInfo.GetCultureInfo("en")));
 }

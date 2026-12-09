@@ -115,6 +115,4 @@
   <data name="LoginMethodPrimaryPhone.Subject" xml:space="preserve"><value>You changed your primary sign-in method</value></data>
   <data name="LoginMethodPrimaryPhone.Title" xml:space="preserve"><value>You changed your primary method</value></data>
   <data name="LoginMethodPrimaryPhone.Body" xml:space="preserve"><value>{0} On {1} at {2}, you chose the phone {3} as your primary sign-in method for your {4} account. Notices will now arrive there.</value></data>
-  <data name="IntegrationCredentialExpiring.Title" xml:space="preserve"><value>An integration is about to expire</value></data>
-  <data name="IntegrationCredentialExpiring.Body" xml:space="preserve"><value>The integration {0} expires on {1}. If you still use it, rotate its secret.</value></data>
 </root>

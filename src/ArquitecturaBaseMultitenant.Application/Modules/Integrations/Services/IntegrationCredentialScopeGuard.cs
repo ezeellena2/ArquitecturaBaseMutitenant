@@ -1,7 +1,9 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Resources;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -16,7 +18,7 @@ internal sealed class IntegrationCredentialScopeGuard(PlatformActionGuard platfo
     IPermissionService permissions, IFeatureService features, IPlatformTenantFeatureAvailability platformFeatures)
 {
     internal Task<Result<PlatformActionGuard.Lease?>> EnterForReadAsync(Guid? tenantId, bool manages,
-        CancellationToken cancellationToken) => EnterAsync(tenantId, AuditTexts.IntegrationReadReason(),
+        CancellationToken cancellationToken) => EnterAsync(tenantId, IntegrationsTexts.Get("Platform.IntegrationReadReason", CultureInfo.CurrentUICulture),
             manages ? PlatformPermissions.Integrations.Manage : PlatformPermissions.Integrations.Read, cancellationToken);
 
     internal Task<Result<PlatformActionGuard.Lease?>> EnterForWriteAsync(Guid? tenantId, string? reason,

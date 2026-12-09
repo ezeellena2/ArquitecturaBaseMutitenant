@@ -232,12 +232,4 @@
   <data name="Reports.Query.TooComplex" xml:space="preserve"><value>The report asks for too much at once. Simplify it.</value></data>
   <data name="Reports.Query.Timeout" xml:space="preserve"><value>The query took too long. Try a narrower filter.</value></data>
   <data name="Title.UnprocessableEntity" xml:space="preserve"><value>The request cannot be processed</value></data>
-  <data name="Integrations.Credential.NotFound" xml:space="preserve"><value>The integration was not found.</value></data>
-  <data name="Integrations.Credential.NameTaken" xml:space="preserve"><value>An active integration already uses that name.</value></data>
-  <data name="Integrations.Credential.AlreadyRevoked" xml:space="preserve"><value>This integration was already revoked.</value></data>
-  <data name="Integrations.Credential.OwnerRoleNotAllowed" xml:space="preserve"><value>An integration cannot have the Owner role.</value></data>
-  <data name="Integrations.Credential.Invalid" xml:space="preserve"><value>The integration credential is invalid.</value></data>
-  <data name="Integrations.ModuleDisabled" xml:space="preserve"><value>The Integrations module is turned off for this organization.</value></data>
-  <data name="Integrations.Credential.SecretAlreadyIssued" xml:space="preserve"><value>The secret has already been shown. If you did not save it, generate a new one.</value></data>
-  <data name="Integrations.Tool.NotFound" xml:space="preserve"><value>The tool is unavailable to this integration.</value></data>
 </root>

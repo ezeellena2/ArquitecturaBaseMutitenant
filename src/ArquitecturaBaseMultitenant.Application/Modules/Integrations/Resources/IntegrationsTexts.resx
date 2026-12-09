@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Integrations.Credential.NotFound" xml:space="preserve"><value>No encontramos la integración.</value></data>
+  <data name="Integrations.Credential.NameTaken" xml:space="preserve"><value>Ya hay una integración activa con ese nombre.</value></data>
+  <data name="Integrations.Credential.AlreadyRevoked" xml:space="preserve"><value>La integración ya se dio de baja.</value></data>
+  <data name="Integrations.Credential.OwnerRoleNotAllowed" xml:space="preserve"><value>Una integración no puede tener el rol Dueño.</value></data>
+  <data name="Integrations.Credential.Invalid" xml:space="preserve"><value>La credencial de integración no es válida.</value></data>
+  <data name="Integrations.ModuleDisabled" xml:space="preserve"><value>El módulo Integraciones está apagado para esta organización.</value></data>
+  <data name="Integrations.Credential.SecretAlreadyIssued" xml:space="preserve"><value>El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.</value></data>
+  <data name="Integrations.Tool.NotFound" xml:space="preserve"><value>La herramienta no está disponible para esta integración.</value></data>
+  <data name="Platform.IntegrationReadReason" xml:space="preserve"><value>Consulta de integraciones de la organización.</value></data>
+  <data name="IntegrationCredentialExpiring.Title" xml:space="preserve"><value>Está por vencer una integración</value></data>
+  <data name="IntegrationCredentialExpiring.Body" xml:space="preserve"><value>La integración {0} vence el {1}. Si la seguís usando, rotá su secreto.</value></data>
+</root>

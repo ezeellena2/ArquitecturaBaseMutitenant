@@ -20,6 +20,7 @@ public sealed partial class ErrorCodeTests
         "Title.Forbidden",
         "Title.NotFound",
         "Title.Conflict",
+        "Title.UnprocessableEntity",
         "Title.TooManyRequests",
         "Title.MethodNotAllowed",
         "Title.ServiceUnavailable",
@@ -42,12 +43,15 @@ public sealed partial class ErrorCodeTests
         "Legal.AcceptanceRequired",
     ];
 
+    // Códigos documentados por un módulo cuyo formato debe seguir siendo compatible con sus clientes.
+    private static readonly HashSet<string> ModuleContractKeys = ["Integrations.ModuleDisabled"];
+
     [Fact]
     public void Error_codes_follow_the_area_entity_reason_format()
     {
         var malformed = ReadErrorKeys()
             .Where(key => !ReservedKeys.Contains(key, StringComparer.Ordinal))
-            .Where(key => !ErrorCodeFormat().IsMatch(key));
+            .Where(key => !IsModuleErrorKey(key));
 
         Assert.Empty(malformed);
     }
@@ -90,7 +94,7 @@ public sealed partial class ErrorCodeTests
         Assert.Equal(["Probe.Module.Missing"], MissingModuleErrorTranslations(["Probe.Module.Missing"], []));
     }
     private static string[] MissingModuleErrorTranslations(IEnumerable<string> neutral, IEnumerable<string> english) =>
-        neutral.Where(value => ErrorCodeFormat().IsMatch(value)).Except(english, StringComparer.Ordinal).ToArray();
+        neutral.Where(IsModuleErrorKey).Except(english, StringComparer.Ordinal).ToArray();
 
     [Fact]
     public void Probe_static_error_field_is_not_ignored()
@@ -130,7 +134,7 @@ public sealed partial class ErrorCodeTests
                 ((Error?)field.GetValue(null) ?? throw new InvalidOperationException($"{field.Name} is null.")).Code));
 
     private static string[] MalformedFieldCodes(IEnumerable<(string Field, string Code)> fields) =>
-        fields.Where(field => !ReservedKeys.Contains(field.Code, StringComparer.Ordinal) && !ErrorCodeFormat().IsMatch(field.Code))
+        fields.Where(field => !ReservedKeys.Contains(field.Code, StringComparer.Ordinal) && !IsModuleErrorKey(field.Code))
             .Select(field => $"{field.Field}: {field.Code}")
             .ToArray();
 
@@ -150,7 +154,9 @@ public sealed partial class ErrorCodeTests
     private static string[] ReadErrorKeys() =>
         ReadCoreErrorKeys().Concat(ModuleResources(Path.Combine(SolutionRoot.FullPath, "src", "ArquitecturaBaseMultitenant.Application", "Modules"))
             .SelectMany(path => XDocument.Load(path).Root!.Elements("data").Select(data => data.Attribute("name")!.Value))
-            .Where(key => ErrorCodeFormat().IsMatch(key))).Distinct(StringComparer.Ordinal).ToArray();
+            .Where(IsModuleErrorKey)).Distinct(StringComparer.Ordinal).ToArray();
+
+    private static bool IsModuleErrorKey(string key) => ModuleContractKeys.Contains(key) || ErrorCodeFormat().IsMatch(key);
 
     private static IEnumerable<string> ModuleResources(string root) => Directory.Exists(root)
         ? Directory.EnumerateFiles(root, "*.resx", SearchOption.AllDirectories).Where(path => !path.EndsWith(".en.resx", StringComparison.Ordinal)) : [];

@@ -15,7 +15,16 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed partial class CoreTextsNeutralTests
 {
     // `formcatalog` y `formrecord` son los prefijos de los tipos y los permisos de Formularios. Cada módulo instalado tiene que tener la suya.
-    private static readonly string[] ModuleWords = ["whatsapp", "asistente", "assistant", "formularios", "formcatalog", "formrecord"];
+    private static readonly string[] ModuleWords =
+        ["whatsapp", "asistente", "assistant", "formularios", "formcatalog", "formrecord", "integration", "integración", "integraciones"];
+
+    // La auditoría persistida conserva sus textos al retirar Integraciones.
+    private static readonly HashSet<string> PersistedAuditKeys =
+    [
+        "Actor.Integration", "Actor.IntegrationGeneric", "Entity.IntegrationCredential", "Entity.IntegrationCredentialRole",
+        "SecurityEvent.IntegrationCredentialCreatedByOperator", "SecurityEvent.IntegrationCredentialRotatedByOperator",
+        "SecurityEvent.IntegrationCredentialRevokedByOperator", "Field.integrationFeedbackRetentionDays",
+    ];
 
     private const string AllModules = "all";
 
@@ -230,9 +239,13 @@ public sealed partial class CoreTextsNeutralTests
     private static List<string> FindOffenders(IEnumerable<ResourceEntry> entries, PermissionCatalogExceptions exceptions) =>
         entries
             .Where(entry => !(IsPermissionCatalog(entry.File) && exceptions.Allows(entry.Key)))
+            .Where(entry => !IsPersistedText(entry))
             .Where(entry => NamesModule(entry.Key) || NamesModule(entry.Value))
             .Select(entry => $"{entry.File}: {entry.Key}")
             .ToList();
+
+    private static bool IsPersistedText(ResourceEntry entry) =>
+        entry.File is "Audit.resx" or "Audit.en.resx" && PersistedAuditKeys.Contains(entry.Key);
 
     private static List<string> FindPermissionCatalogIssues(
         IReadOnlySet<string> spanishKeys,
