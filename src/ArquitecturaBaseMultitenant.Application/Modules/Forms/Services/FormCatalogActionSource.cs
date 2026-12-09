@@ -125,7 +125,7 @@ internal sealed class FormCatalogActionSource(
                 errors[input.Field] = [ValidationError.ErrorCode];
                 continue;
             }
-            var ops = await ResolveOptionsAsync(catalog, fields, [.. input.Value.EnumerateArray()], errors, cancellationToken);
+            var ops = await ResolveOptionsAsync(catalog, fields, [.. input.Value.EnumerateArray()], errors, draft.RequireExactReferences, cancellationToken);
             var doubt = ops.Any(op => op.Doubt is not null) ? AssistantActionDoubts.Similar : null;
             values.Add(new(OptionsField, input.Value, JsonSerializer.SerializeToElement(ops, AssistantActionInputs.Json), doubt));
         }
@@ -273,7 +273,7 @@ internal sealed class FormCatalogActionSource(
     // Las filas que escribió el modelo, en orden. Los parecidos de todas las claves se leen juntos, en una sola consulta: hasta 500
     // filas no hacen una lectura cada una.
     private async Task<List<OptionOp>> ResolveOptionsAsync(FormCatalogStoredRow catalog, IReadOnlyList<ActionField> fields,
-        IReadOnlyList<JsonElement> elements, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
+        IReadOnlyList<JsonElement> elements, Dictionary<string, string[]> errors, bool requireExact, CancellationToken cancellationToken)
     {
         var byColumn = fields.ToDictionary(field => field.Column, StringComparer.Ordinal);
         var records = new List<RecordValue>();
@@ -298,7 +298,7 @@ internal sealed class FormCatalogActionSource(
             string? doubt = null;
             if (key is not null)
             {
-                if (AssistantActionInputs.Match([.. candidates[AssistantActionInputs.SearchOf(key)]], OptionNames, key) is not { } match)
+                if (AssistantActionInputs.Match([.. candidates[AssistantActionInputs.SearchOf(key)]], OptionNames, key, requireExact) is not { } match)
                 {
                     errors[path] = [FormCatalogErrors.ItemNotFoundCode];
                     continue;
@@ -318,7 +318,7 @@ internal sealed class FormCatalogActionSource(
             resolved.Add(new OptionOp(op, itemId, row, doubt));
         }
 
-        var doubtful = await ResolveRecordsAsync(records, errors, cancellationToken);
+        var doubtful = await ResolveRecordsAsync(records, errors, requireExact, cancellationToken);
         return [.. resolved.Select(op => op.Doubt is null && op.Row is not null && doubtful.Contains(op.Row)
             ? op with { Doubt = AssistantActionDoubts.Similar } : op)];
     }
@@ -326,7 +326,7 @@ internal sealed class FormCatalogActionSource(
     // La opción de la fuente que nombra el modelo en un campo «De un catálogo», por su código o su texto: los parecidos de cada fuente
     // se leen juntos, en una sola consulta por fuente. Sin parecidos vuelve al modelo; con varios, o ninguno igual, queda con su duda.
     private async Task<HashSet<OptionRow>> ResolveRecordsAsync(List<RecordValue> records, Dictionary<string, string[]> errors,
-        CancellationToken cancellationToken)
+        bool requireExact, CancellationToken cancellationToken)
     {
         var doubtful = new HashSet<OptionRow>(ReferenceEqualityComparer.Instance);
         foreach (var source in records.GroupBy(record => record.Target.Field.SourceCatalogId!.Value))
@@ -336,7 +336,8 @@ internal sealed class FormCatalogActionSource(
                 .ToLookup(candidate => candidate.Search, StringComparer.Ordinal);
             foreach (var record in source)
             {
-                if (AssistantActionInputs.Match([.. candidates[AssistantActionInputs.SearchOf(record.Text)]], OptionNames, record.Text) is not { } match)
+                if (AssistantActionInputs.Match([.. candidates[AssistantActionInputs.SearchOf(record.Text)]], OptionNames,
+                    record.Text, requireExact) is not { } match)
                 {
                     errors[$"{record.Path}.{record.Target.Column}"] = [FormCatalogErrors.FieldValueInvalidCode];
                     continue;

@@ -127,7 +127,7 @@ internal sealed class RoleActionSource(
             RoleScope? scope = null;
             if (!string.IsNullOrWhiteSpace(request.DependsOnValue))
             {
-                if (MatchScope(request.Action, request.DependsOnValue) is not { } match) return Invalid(ScopeField, RoleErrors.InvalidScopeCode);
+                if (MatchScope(request.Action, request.DependsOnValue, requireExact: false) is not { } match) return Invalid(ScopeField, RoleErrors.InvalidScopeCode);
                 scope = match.Item;
             }
             var held = await delegation.ReadHeldAsync(cancellationToken);
@@ -171,7 +171,7 @@ internal sealed class RoleActionSource(
         var scope = target?.Scope;
         if (inputs.TryGetValue(ScopeField, out var scopeInput))
         {
-            if (scopeInput.Value.ValueKind != JsonValueKind.String || MatchScope(action, scopeInput.Value.GetString()!) is not { } match)
+            if (scopeInput.Value.ValueKind != JsonValueKind.String || MatchScope(action, scopeInput.Value.GetString()!, draft.RequireExactReferences) is not { } match)
                 errors[ScopeField] = [RoleErrors.InvalidScopeCode];
             else
             {
@@ -202,7 +202,7 @@ internal sealed class RoleActionSource(
         else if (action.Kind == AssistantActionKind.Create && scope == RoleScope.SpecificCompany) errors[CompanyField] = [RoleErrors.CompanyRequiredCode];
 
         if (inputs.TryGetValue(PermissionsField, out var permissions) && scope is { } place)
-            ResolvePermissions(permissions, place, target?.Permissions ?? [], action.Kind, held, values, errors);
+            ResolvePermissions(permissions, place, target?.Permissions ?? [], action.Kind, held, values, errors, draft.RequireExactReferences);
 
         if (draft.RequireExactReferences && errors.Values.Any(codes => codes.Contains(RoleErrors.PermissionsNotHeldCode, StringComparer.Ordinal)))
             return RoleErrors.PermissionsNotHeld;
@@ -333,7 +333,8 @@ internal sealed class RoleActionSource(
     // Sumar elige entre los permisos del catálogo del alcance; quitar, solo entre los que el rol tiene. Cada uno, si quien pide
     // lo puede dar o quitar.
     private static void ResolvePermissions(AssistantActionInput input, RoleScope scope, IReadOnlyCollection<string> current,
-        AssistantActionKind kind, PermissionsByPlace held, List<AssistantActionResolvedValue> values, Dictionary<string, string[]> errors)
+        AssistantActionKind kind, PermissionsByPlace held, List<AssistantActionResolvedValue> values, Dictionary<string, string[]> errors,
+        bool requireExact)
     {
         if (input.Value.ValueKind != JsonValueKind.Array)
         {
@@ -349,7 +350,8 @@ internal sealed class RoleActionSource(
             var path = $"{input.Field}[{index++}]";
             if (!AssistantActionInputs.TryReadOp(element, out var op, out var text) || (op == AssistantActionInputs.Remove && kind != AssistantActionKind.Edit))
                 errors[path] = [ValidationError.ErrorCode];
-            else if (AssistantActionInputs.Match(op == AssistantActionInputs.Remove ? assigned : catalog, Names, text) is not { } match)
+            else if (AssistantActionInputs.Match(op == AssistantActionInputs.Remove ? assigned : catalog, Names, text,
+                requireExact) is not { } match)
                 errors[path] = [RoleErrors.PermissionNotFoundCode];
             else if (!CanGive(held, match.Item))
                 errors[path] = [RoleErrors.PermissionsNotHeldCode];
@@ -394,11 +396,11 @@ internal sealed class RoleActionSource(
     // (docs/features/roles.md), así que una propuesta con ese alcance no se podría confirmar en la pantalla de siempre.
     private static readonly RoleScope[] OfferedScopes = [RoleScope.Organization, RoleScope.SpecificCompany];
 
-    private static (RoleScope Item, string? Doubt)? MatchScope(AssistantActionDefinition action, string text) =>
+    private static (RoleScope Item, string? Doubt)? MatchScope(AssistantActionDefinition action, string text, bool requireExact) =>
         AssistantActionInputs.Match(OfferedScopes, scope => new[]
         {
             ScopeLabel(action, scope), ActionTexts.OptionIn(action, ScopeField, scope.ToString(), CultureInfo.InvariantCulture), scope.ToString(),
-        }.Distinct(StringComparer.Ordinal), text);
+        }.Distinct(StringComparer.Ordinal), text, requireExact);
 
     private static string ScopeLabel(AssistantActionDefinition action, RoleScope scope) => ActionTexts.Option(action, ScopeField, scope.ToString());
 

@@ -193,7 +193,7 @@ internal sealed class OrganizationUserActionSource(
             }
         }
 
-        var context = new RoleInputContext(held, action.Kind, values, errors);
+        var context = new RoleInputContext(held, action.Kind, values, errors, draft.RequireExactReferences);
         if (inputs.TryGetValue(RolesField, out var organizationRoles))
             await ResolveRolesAsync(organizationRoles, null, target?.Roles, context, cancellationToken);
         if (inputs.TryGetValue(CompanyRolesField, out var companyRoles))
@@ -373,7 +373,7 @@ internal sealed class OrganizationUserActionSource(
             }
             var candidates = op == AssistantActionInputs.Remove ? assigned
                 : (await roles.SearchAsync(text, Place(companyId is null, companyId), cancellationToken)).Where(role => FitsPlace(role, companyId)).ToArray();
-            if (AssistantActionInputs.Match(candidates, RoleActionResolver.Names, text) is not { } match)
+            if (AssistantActionInputs.Match(candidates, RoleActionResolver.Names, text, context.RequireExactReferences) is not { } match)
                 context.Errors[path] = [RoleErrors.NotFoundCode];
             else if (!CanGrant(context.Held, match.Item, companyId))
                 context.Errors[path] = [MemberErrors.RolesNotHeldCode];
@@ -435,7 +435,7 @@ internal sealed class OrganizationUserActionSource(
 
     /// <summary>Lo que lee una vez la resolución para cada <c>Choices</c>: lo que tiene quien pide, la acción y dónde anota.</summary>
     private sealed record RoleInputContext(PermissionsByPlace Held, AssistantActionKind Kind, List<AssistantActionResolvedValue> Values,
-        Dictionary<string, string[]> Errors);
+        Dictionary<string, string[]> Errors, bool RequireExactReferences);
 
     /// <summary>Lo que pide la pantalla: los roles de organización, los de cada empresa y cada par rol y empresa.</summary>
     private sealed record DesiredRoles(HashSet<Guid> Organization, InviteCompanyRolesRequest[] Companies,

@@ -19,6 +19,20 @@ public sealed class AssistantActionInputsTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public void A_direct_write_uses_a_unique_exact_reference_even_with_similar_names()
+    {
+        string[] roles = ["Ventas", "Ventas Mayoristas"];
+        var exact = AssistantActionInputs.Match(roles, role => [role], "Ventas", requireExact: true);
+
+        Assert.NotNull(exact);
+        Assert.Equal("Ventas", exact.Value.Item);
+        Assert.Null(exact.Value.Doubt);
+        Assert.Null(AssistantActionInputs.Match(roles, role => [role], "Venta", requireExact: true));
+        Assert.Null(AssistantActionInputs.Match(["Ventas", "Ventas"], (string role) => [role], "Ventas", requireExact: true));
+        Assert.Equal(AssistantActionDoubts.Similar, AssistantActionInputs.Match(roles, role => [role], "Ventas")?.Doubt);
+    }
+
+    [Fact]
     public async Task What_the_role_validator_rejects_returns_on_the_fields_of_the_role_action()
     {
         var failure = await RequestValidator.ValidateAsync(new CreateRoleRequest("", new string('x', 10_000), null, null, ["no.such"]),

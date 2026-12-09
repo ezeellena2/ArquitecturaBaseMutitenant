@@ -33,9 +33,9 @@ internal static class AssistantActionInputs
     }
 
     /// <summary>
-    /// Igual gana; parecido (lo contiene) también. La duda: varios parecidos, o ninguno igual. Sin parecidos, null.
+    /// Una acción directa exige un solo nombre igual. En el chat se ofrece también un parecido, con una duda para revisar.
     /// </summary>
-    internal static (T Item, string? Doubt)? Match<T>(IReadOnlyList<T> candidates, Func<T, IEnumerable<string>> names, string text)
+    internal static (T Item, string? Doubt)? Match<T>(IReadOnlyList<T> candidates, Func<T, IEnumerable<string>> names, string text, bool requireExact = false)
     {
         var trimmed = text.Trim();
         if (trimmed.Length == 0) return null;
@@ -43,6 +43,7 @@ internal static class AssistantActionInputs
             .OrderBy(item => names(item).First(), StringComparer.CurrentCulture).ToArray();
         if (similar.Length == 0) return null;
         var exact = similar.Where(item => names(item).Any(name => Same(name, trimmed))).ToArray();
+        if (requireExact) return exact.Length == 1 ? (exact[0], null) : null;
         var chosen = exact.Length > 0 ? exact[0] : similar[0];
         return (chosen, exact.Length == 1 && similar.Length == 1 ? null : AssistantActionDoubts.Similar);
     }
