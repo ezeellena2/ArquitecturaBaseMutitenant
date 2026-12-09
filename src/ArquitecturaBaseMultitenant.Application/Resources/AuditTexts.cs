@@ -16,6 +16,10 @@ public static class AuditTexts
 
     public static string Actor(AuditActorKind actorKind) => Get("Actor." + actorKind);
 
+    public static string Actor(AuditActorKind actorKind, string? name) => actorKind != AuditActorKind.Integration
+        ? Actor(actorKind)
+        : name is null ? Get("Actor.IntegrationGeneric") : string.Format(CultureInfo.CurrentCulture, Actor(actorKind), name);
+
     public static string Field(string field) => Get("Field." + field);
 
     /// <summary>El nombre de un campo del detalle; null si no tiene, y entonces el campo no se muestra.</summary>

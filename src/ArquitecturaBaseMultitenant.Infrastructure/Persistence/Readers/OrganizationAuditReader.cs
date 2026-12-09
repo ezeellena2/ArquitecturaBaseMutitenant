@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
+using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -99,6 +100,15 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
         // «Quién» del detalle: nombre · correo (el verificado, primero el principal). Quien ya no es miembro de la
         // organización se muestra solo con su nombre (D7).
         var tenantId = tenantContext.RequiredTenantId;
+        var credentialIds = page.Where(entry => entry.ActorKind == AuditActorKind.Integration && entry.ActorId != null)
+            .Select(entry => entry.ActorId!.Value).Distinct().ToArray();
+        if (credentialIds.Length > 0)
+        {
+            var credentials = await context.Set<IntegrationCredential>().AsNoTracking()
+                .Where(credential => credential.TenantId == tenantId && credentialIds.Contains(credential.Id))
+                .Select(credential => new { credential.Id, credential.Name }).ToArrayAsync(cancellationToken);
+            foreach (var credential in credentials) actors[credential.Id] = credential.Name;
+        }
         var memberActorIds = actorIds.Length == 0
             ? []
             : await context.Members.AsNoTracking()
@@ -334,7 +344,8 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
             .Select(entry => new
             {
                 ActorId = entry.ActorKind == AuditActorKind.User ? entry.ActorId : null,
-                Order = entry.ActorKind == AuditActorKind.User ? 0 : entry.ActorKind == AuditActorKind.System ? 1 : 2
+                Order = entry.ActorKind == AuditActorKind.User ? 0 : entry.ActorKind == AuditActorKind.System ? 1
+                    : entry.ActorKind == AuditActorKind.PlatformOperator ? 2 : 3
             });
         if (ShowsPlatformActions(unfiltered))
             keys = keys.Concat(PlatformActionsOf(tenantContext.RequiredTenantId, startUtc, endUtc)
@@ -343,6 +354,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
         var deletedAccount = FormattingTexts.DeletedAccount;
         var system = AuditTexts.Actor(AuditActorKind.System);
         var platform = AuditTexts.Actor(AuditActorKind.PlatformOperator);
+        var integration = AuditTexts.Actor(AuditActorKind.Integration, null);
         var options = from actor in keys
                       join user in context.Users.AsNoTracking() on actor.ActorId equals (Guid?)user.Id into identities
                       from user in identities.DefaultIfEmpty()
@@ -350,7 +362,7 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
                       {
                           ActorId = actor.ActorId,
                           Order = actor.Order,
-                          DisplayName = actor.Order != 0 ? actor.Order == 1 ? system : platform
+                          DisplayName = actor.Order != 0 ? actor.Order == 1 ? system : actor.Order == 2 ? platform : integration
                               : user == null ? null : user.Status == UserStatus.Deleted ? deletedAccount : user.DisplayName,
                       };
         options = options.ApplySearch(page.Search, actor => actor.DisplayName);
@@ -360,7 +372,8 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
             ? grouped.ThenByDescending(actor => actor.DisplayName) : grouped.ThenBy(actor => actor.DisplayName);
         var result = await ordered.ThenBy(actor => actor.ActorId).ToPagedResultAsync(page, cancellationToken);
         return result.Map(actor => new OrganizationAuditActorRow(
-            actor.ActorId, actor.Order == 0 ? AuditActorKind.User : actor.Order == 1 ? AuditActorKind.System : AuditActorKind.PlatformOperator,
+            actor.ActorId, actor.Order == 0 ? AuditActorKind.User : actor.Order == 1 ? AuditActorKind.System
+                : actor.Order == 2 ? AuditActorKind.PlatformOperator : AuditActorKind.Integration,
             actor.Order == 0 ? actor.DisplayName : null));
     }
 

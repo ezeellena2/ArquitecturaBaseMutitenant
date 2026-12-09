@@ -42,7 +42,7 @@ internal sealed class OrganizationAuditService(IOrganizationAuditReader reader,
                 var actors = await reader.ListActorsAsync(request, startUtc, endUtc, cancellationToken);
                 return Result.Success<IReadOnlyList<OrganizationAuditActorResponse>>(actors.Select(actor =>
                     new OrganizationAuditActorResponse(actor.ActorId, actor.ActorKind.ToString(),
-                        AuditTexts.Actor(actor.ActorKind), actor.DisplayName)).ToArray());
+                        AuditTexts.Actor(actor.ActorKind, actor.DisplayName), actor.DisplayName)).ToArray());
             });
     }
 
@@ -57,7 +57,7 @@ internal sealed class OrganizationAuditService(IOrganizationAuditReader reader,
             var (startUtc, endUtc) = await GetPeriodAsync(filters, cancellationToken);
             var page = await reader.ListActorsPagedAsync(filters, request, startUtc, endUtc, cancellationToken);
             return Result.Success(page.Map(actor =>
-                new OrganizationAuditActorResponse(actor.ActorId, actor.ActorKind.ToString(), AuditTexts.Actor(actor.ActorKind), actor.DisplayName)));
+                new OrganizationAuditActorResponse(actor.ActorId, actor.ActorKind.ToString(), AuditTexts.Actor(actor.ActorKind, actor.DisplayName), actor.DisplayName)));
         });
 
     private async Task<(DateTime? StartUtc, DateTime? EndUtc)> GetPeriodAsync(

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -26,7 +27,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next, ITenantStat
             return;
         }
 
-        if (context.User.Identity?.IsAuthenticated != true)
+        // El borde MCP ya autenticó el secreto y fijó el tenant sin una membresía humana.
+        if (IntegrationCredentialEndpoint.IsPost(context) || context.User.Identity?.IsAuthenticated != true)
         {
             await next(context);
             return;

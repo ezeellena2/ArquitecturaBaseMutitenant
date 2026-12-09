@@ -3,6 +3,8 @@ using System.Security.Claims;
 using ArquitecturaBaseMultitenant.Application.Configuration.Auth;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Api.Tenancy;
+using ArquitecturaBaseMultitenant.Api.Authentication;
 
 namespace ArquitecturaBaseMultitenant.Api.RequestContext;
 
@@ -16,6 +18,11 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor, IExe
     public Guid? PlatformSessionId => httpContextAccessor.HttpContext is { } context
         && Guid.TryParse(context.User.FindFirstValue(BrowserSessionKeys.PlatformSessionId), CultureInfo.InvariantCulture, out var sessionId)
         ? sessionId : null;
+
+    public Guid? IntegrationCredentialId => httpContextAccessor.HttpContext?.User.Identity?.AuthenticationType
+        == IntegrationCredentialEndpoint.SchemeName
+        && Guid.TryParse(httpContextAccessor.HttpContext.User.FindFirstValue(TenantClaimTypes.IntegrationCredentialId),
+            CultureInfo.InvariantCulture, out var credentialId) ? credentialId : null;
 
     public Guid? UserId
     {

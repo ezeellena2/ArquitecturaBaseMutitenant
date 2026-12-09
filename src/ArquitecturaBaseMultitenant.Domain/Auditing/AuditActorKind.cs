@@ -9,4 +9,5 @@ public enum AuditActorKind
     User,
     PlatformOperator,
     System,
+    Integration,
 }

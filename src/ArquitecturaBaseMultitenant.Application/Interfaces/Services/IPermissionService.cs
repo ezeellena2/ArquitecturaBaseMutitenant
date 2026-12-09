@@ -30,6 +30,10 @@ public interface IPermissionService
     /// </summary>
     Task<BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>Permisos vigentes de la credencial dentro de su organización.</summary>
+    Task<BusinessPermissions> GetIntegrationPermissionsAsync(Guid credentialId, CancellationToken cancellationToken) =>
+        Task.FromResult(new BusinessPermissions([], new Dictionary<Guid, IReadOnlyList<string>>(), []));
+
     Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken);
 
     Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission,

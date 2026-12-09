@@ -59,7 +59,7 @@ public sealed class IdempotencyFilter(
 
         var reservation = await store.ReserveAsync(
             tenantContext.TenantId,
-            currentUser.UserId ?? Guid.Empty,
+            currentUser.UserId ?? currentUser.IntegrationCredentialId ?? Guid.Empty,
             key,
             bodyHash,
             route,

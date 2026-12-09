@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Home;
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using Microsoft.Extensions.Logging;
@@ -89,6 +90,9 @@ internal sealed class HomeService(OrganizationHomeAreasBuilder areas, MemberHome
     public Task<Result<HomeResponse>> GetAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync<HomeResponse>(logger, timeProvider, "GetHome", async () =>
         {
+            if (currentUser.IntegrationCredentialId is { } integration)
+                return await IntegrationPendingAsync(integration, cancellationToken);
+
             if (currentUser.UserId is not { } userId || userId == Guid.Empty) return AccessErrors.NotMember;
             var (context, byCompany, assigned) = await ContextAsync(userId, cancellationToken);
             var organization = assigned ? await areas.SummarizeAsync(context, cancellationToken) : null;
@@ -104,4 +108,30 @@ internal sealed class HomeService(OrganizationHomeAreasBuilder areas, MemberHome
                 if (await source.CanResolveAsync(item, userId, cancellationToken)) pending.Add(item);
             return new HomeResponse(organization, cards, PendingItemOrder.Sort(pending));
         });
+    private async Task<Result<HomeResponse>> IntegrationPendingAsync(Guid credentialId, CancellationToken ct)
+    {
+        var initial = await permissions.GetIntegrationPermissionsAsync(credentialId, ct);
+        if (initial.TenantId is null) return AccessErrors.NotMember;
+        var context = PendingContext(initial);
+        var read = new List<(IPendingGroupSource Source, IReadOnlyList<PendingGroup> Groups)>();
+        foreach (var source in sources.OfType<IPendingGroupSource>())
+            read.Add((source, await source.ListGroupsAsync(context, ct)));
+
+        var live = await permissions.GetIntegrationPermissionsAsync(credentialId, ct);
+        if (live.TenantId != initial.TenantId) return AccessErrors.NotMember;
+        var refreshed = PendingContext(live);
+        var pending = new List<PendingItem>();
+        foreach (var (source, groups) in read)
+        {
+            var visible = await source.RevalidateGroupsAsync(groups, refreshed, ct);
+            pending.AddRange(visible.SelectMany(group => group.Items));
+        }
+        return new HomeResponse(null, [], PendingItemOrder.Sort(pending).Take(PendingItemLimit).ToArray());
+    }
+
+    private const int PendingItemLimit = 50;
+
+    private static PendingItemContext PendingContext(BusinessPermissions granted) =>
+        new(Guid.Empty, granted.Assigned, granted.Assigned.Count > 0 ? null : granted.ByCompany);
+
 }

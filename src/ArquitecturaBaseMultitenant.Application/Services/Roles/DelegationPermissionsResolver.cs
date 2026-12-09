@@ -13,11 +13,20 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Roles;
 /// activa donde tiene la membresía activa), y no de lo que el pedido ya memorizó. Cuenta solo lo efectivo del catálogo
 /// vigente (decisión 260): un permiso de un módulo quitado no da ni pide nada.
 /// </summary>
-internal sealed class DelegationPermissionsResolver(ICurrentUser currentUser, IRoleReader roles)
+internal sealed class DelegationPermissionsResolver(ICurrentUser currentUser, IRoleReader roles,
+    IIntegrationPermissionReader? integrationPermissions = null)
 {
     /// <summary>Lo que tiene quien pide, en la organización y en cada empresa, leído ahora; sin sesión, nada.</summary>
     internal async Task<PermissionsByPlace> ReadHeldAsync(CancellationToken cancellationToken)
     {
+        if (currentUser.IntegrationCredentialId is { } credentialId)
+        {
+            if (integrationPermissions is null
+                || await integrationPermissions.FindActiveGrantsAsync(credentialId, cancellationToken) is not { } grants)
+                return PermissionsByPlace.None;
+            return PermissionsByPlace.Of(PermissionService.IntegrationEffective(grants.Organization), grants.ByCompany.ToDictionary(
+                company => company.Key, company => (IEnumerable<string>)PermissionService.IntegrationEffective(company.Value)));
+        }
         if (currentUser.UserId is not { } actorId || actorId == Guid.Empty) return PermissionsByPlace.None;
         var organizationRoleIds = await roles.ListOrganizationRoleIdsAsync(actorId, cancellationToken);
         var companyRoleIds = await roles.ListCompanyRoleIdsAsync(actorId, cancellationToken);

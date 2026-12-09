@@ -53,7 +53,7 @@ internal sealed class OrganizationAuditEntryBuilder(DisplayFormatter formatter)
             row.EntityType, AuditTexts.Entity(row.EntityType), affected,
             row.CompanyName ?? AuditTexts.WholeOrganization(),
             // Solo una persona va con su identificador: qué operador de Plataforma actuó es un dato de Plataforma.
-            row.ActorKind.ToString(), AuditTexts.Actor(row.ActorKind),
+            row.ActorKind.ToString(), AuditTexts.Actor(row.ActorKind, row.ActorDisplayName),
             row.ActorKind == AuditActorKind.User ? row.ActorId : null,
             row.ActorKind == AuditActorKind.User ? row.ActorDisplayName : null,
             await ChangesAsync(row, changes, context, cancellationToken),

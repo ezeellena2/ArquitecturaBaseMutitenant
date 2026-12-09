@@ -19,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Roles;
 /// convive (ADR 0060).
 /// </summary>
 internal sealed class PermissionService(IRolePermissionCache cache, ITenantContext tenantContext,
-    ICompanyReader companies, TimeProvider timeProvider, ILogger<PermissionService> logger) : IPermissionService
+    ICompanyReader companies, TimeProvider timeProvider, ILogger<PermissionService> logger,
+    IIntegrationPermissionReader? integrationPermissions = null) : IPermissionService
 {
     public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId,
         CancellationToken cancellationToken) =>
@@ -55,6 +56,22 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
                 organization)
             { TenantId = ActiveBusinessTenant() };
         });
+
+    public Task<BusinessPermissions> GetIntegrationPermissionsAsync(Guid credentialId, CancellationToken cancellationToken) =>
+        OperationLog.RunValueAsync(logger, timeProvider, "GetIntegrationPermissions", async () =>
+        {
+            if (ActiveBusinessTenant() is not { } tenant || integrationPermissions is null
+                || await integrationPermissions.FindActiveGrantsAsync(credentialId, cancellationToken) is not { } grants)
+                return new BusinessPermissions([], new Dictionary<Guid, IReadOnlyList<string>>(), []);
+
+            var organization = IntegrationEffective(grants.Organization);
+            var byCompany = grants.ByCompany.ToDictionary(company => company.Key, company => IntegrationEffective(company.Value));
+            return new BusinessPermissions(Permissions.OrganizationEffective(organization, byCompany.Values),
+                PerCompany(organization, byCompany), organization) { TenantId = tenant };
+        });
+
+    internal static IReadOnlyList<string> IntegrationEffective(IEnumerable<string> grants) =>
+        [.. Effective(grants).Where(permission => permission != Permissions.Integrations.Manage)];
 
     public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>
         OperationLog.RunQuietValueAsync(logger, timeProvider, "HasPermission", async () =>
