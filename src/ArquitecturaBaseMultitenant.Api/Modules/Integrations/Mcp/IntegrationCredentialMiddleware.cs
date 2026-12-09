@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 internal sealed partial class IntegrationCredentialMiddleware(RequestDelegate next, ILogger<IntegrationCredentialMiddleware> logger)
 {
     internal const string Path = "/mcp";
-    private static readonly RateLimitProfile[] AuthenticatedProfiles = [RateLimitProfile.Ip, RateLimitProfile.Tenant, RateLimitProfile.IntegrationCall];
+    private static readonly RateLimitProfile[] CredentialProfiles = [RateLimitProfile.Tenant, RateLimitProfile.IntegrationCall];
     private static readonly RateLimitProfile[] IpProfile = [RateLimitProfile.Ip];
 
     public async Task InvokeAsync(HttpContext context, ITenantStatusCache tenants, ITenantAccessInitializer tenant,
@@ -28,20 +28,22 @@ internal sealed partial class IntegrationCredentialMiddleware(RequestDelegate ne
         IUnitOfWork unitOfWork, TimeProvider clock, ProblemDetailsFactory problems)
     {
         context.Response.Headers.CacheControl = "no-store";
-        var token = await context.AuthenticateAsync(IntegrationCredentialEndpoint.SchemeName);
         var ip = context.Connection.RemoteIpAddress?.ToString();
         var ct = context.RequestAborted;
+        // Corta antes de tocar el índice de credenciales, también con el módulo apagado.
+        var admittedIp = await rateLimits.AdmitAsync(new RateLimitRequest(IpProfile, ip, null, null), ct);
+        if (admittedIp.IsFailure)
+        {
+            await RateLimitMiddleware.RejectAsync(context, admittedIp.Error, null);
+            return;
+        }
+
+        var token = await context.AuthenticateAsync(IntegrationCredentialEndpoint.SchemeName);
         if (!token.Succeeded || token.Principal is null
             || context.Items[IntegrationCredentialAuthenticationHandler.CredentialKey] is not
                 IntegrationCredentialAuthenticationHandler.VerifiedCredential credential
             || await tenants.GetStatusAsync(credential.Row.TenantId, ct) != TenantStatus.Active)
         {
-            var admittedIp = await rateLimits.AdmitAsync(new RateLimitRequest(IpProfile, ip, null, null), ct);
-            if (admittedIp.IsFailure)
-            {
-                await RateLimitMiddleware.RejectAsync(context, admittedIp.Error, null);
-                return;
-            }
             context.Response.Headers.WWWAuthenticate = "Bearer";
             await RejectAsync(context, problems, IntegrationCredentialErrors.Invalid);
             return;
@@ -55,7 +57,7 @@ internal sealed partial class IntegrationCredentialMiddleware(RequestDelegate ne
             return;
         }
 
-        var admitted = await rateLimits.AdmitAsync(new RateLimitRequest(AuthenticatedProfiles, ip, null,
+        var admitted = await rateLimits.AdmitAsync(new RateLimitRequest(CredentialProfiles, null, null,
             credential.Row.TenantId, credential.Row.CredentialId), ct);
         if (admitted.IsFailure)
         {
