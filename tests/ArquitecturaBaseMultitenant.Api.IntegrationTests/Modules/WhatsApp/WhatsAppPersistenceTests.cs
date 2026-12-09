@@ -49,6 +49,8 @@ public sealed class WhatsAppPersistenceTests(ApiFactory factory) : IClassFixture
         Assert.Single(services.GetServices<IInvitationChannel>(), value => value.Key == "whatsapp");
         Assert.Single(services.GetServices<IAccountNoticeChannel>(), value => value.Key == "whatsapp");
         Assert.Single(services.GetServices<IChannelSender>(), value => value.Key == "whatsapp");
+        Assert.NotNull(await services.GetRequiredService<IWhatsAppChannelCache>()
+            .GetCurrentAsync(TestContext.Current.CancellationToken));
         Assert.True(services.GetRequiredService<IWhatsAppAvailability>().IsEnabled);
         Assert.True(Assert.Single(services.GetServices<IInstalledModuleRouteAvailability>(), value => value.Key == "WhatsApp.Webhook").IsAvailable);
         using var core = Context([]); using var baseline = Context();
