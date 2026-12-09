@@ -153,7 +153,7 @@ Revisión y cierre con el conductor ([conducir una etapa](../../guides/conducir-
 
 - La E17 cerrada.
 - **Base de Wolverine y Hangfire** (310, [0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)) y **migración de los 23 `PeriodicWorker`** (314, `KAN-398`, [cierre](../../decisions/0076-mensajeria-y-trabajos-programados.md#el-código-listo-de-la-migración-kan-398)).
-- **Costuras transversales previas a la E18** ([0077](../../decisions/0077-patrones-transversales-pre-e18.md), [plan](../2026-12-08-patrones-transversales-pre-e18.md) y [backlog](../../backlog.md#para-cerrar-al-terminar-kan-398-antes-de-la-e18-revisión-de-patrones-2026-12-08), `KAN-455` a `KAN-459`).
+- **Costuras transversales previas a la E18** ([0077](../../decisions/0077-patrones-transversales-pre-e18.md), [plan](../2026-12-08-patrones-transversales-pre-e18.md) y [backlog](../../backlog.md#costuras-previas-a-la-e18), `KAN-455` a `KAN-459`).
 - **De la E10:** el adaptador de nube de `IFileStore`; en desarrollo alcanza `LocalFileStore`.
 
 ## En el multitenant

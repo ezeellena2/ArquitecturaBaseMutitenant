@@ -1,6 +1,6 @@
 # ADR 0078 · Avisos en vivo por SSE entre copias con respaldo sin Redis y retiro de sondeos del front
 
-**Estado:** aceptada el 2026-12-08 por el usuario (`KAN-474`). **Código listo el 2026-12-09** en la Parte 3 previa a la E18. La [spec](../plans/formularios/rendimiento-y-avisos-sse.md) detalla el alcance y el [backlog](../backlog.md#verificación-de-la-etapa-2026-12-08-rendimiento-y-avisos-sse) conserva la verificación operativa.
+**Estado:** aceptada el 2026-12-08 por el usuario (`KAN-474`). **Verificada el 2026-12-09** en la Parte 3. [Spec y verificación operativa](../plans/formularios/rendimiento-y-avisos-sse.md#verificación-operativa).
 
 ## Contexto
 

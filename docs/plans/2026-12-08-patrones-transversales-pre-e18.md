@@ -1,6 +1,6 @@
 # Costuras transversales previas a la E18 · plan ejecutable
 
-**Estado:** pendiente · Spec: `docs/plans/formularios/patrones-transversales-pre-e18.md`. Decisión: [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md) (pedido del usuario del 2026-12-08: va apenas cierre la migración de los 23 workers `KAN-398` y antes de programar la [E18](2026-11-08-etapa-18-fotos-y-documentos.md)). En Jira: `KAN-455` a `KAN-459` (y deja listas las costuras que consumen `KAN-460` en la E18, `KAN-461` antes de la E23 y `KAN-462` en la E10). Sin pantallas nuevas.
+**Estado:** **Verificada el 2026-12-09** · Spec: `docs/plans/formularios/patrones-transversales-pre-e18.md`. Decisión: [ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md) (pedido del usuario del 2026-12-08: va apenas cierre la migración de los 23 workers `KAN-398` y antes de programar la [E18](2026-11-08-etapa-18-fotos-y-documentos.md)). En Jira: `KAN-455` a `KAN-459` (y deja listas las costuras que consumen `KAN-460` en la E18, `KAN-461` antes de la E23 y `KAN-462` en la E10). Sin pantallas nuevas.
 
 | Parte | Tareas | Estado |
 | --- | --- | --- |

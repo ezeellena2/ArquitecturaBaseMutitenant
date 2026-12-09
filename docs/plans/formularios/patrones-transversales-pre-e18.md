@@ -1,6 +1,6 @@
 # Costuras transversales previas a la E18 (spec)
 
-**Estado:** pendiente · etapa técnica sin pantallas que corre apenas cierra `KAN-398` y antes de la E18 ([ADR 0077](../../decisions/0077-patrones-transversales-pre-e18.md); tickets `KAN-455` a `KAN-459`). Se contrasta con el código que deja `KAN-398` en el [plan ejecutable](../2026-12-08-patrones-transversales-pre-e18.md).
+**Estado:** **Verificada el 2026-12-09**. Parte 1 de las costuras previas a la E18. [ADR 0077](../../decisions/0077-patrones-transversales-pre-e18.md), `KAN-455` a `KAN-459`, `KAN-440` y `KAN-470`. La siguen la [Parte 2](outbox-vigencia-y-despertadores.md) y la [Parte 3](rendimiento-y-avisos-sse.md).
 
 ## Qué leer ✓
 
@@ -112,3 +112,14 @@ Revisión en paralelo del conductor (`etapa.js`), con las suites completas de lo
 ## Requisitos previos
 
 - `KAN-398` (migración de los 23 trabajos de fondo a Wolverine y Hangfire) con el código listo en `main`.
+
+## Verificación operativa
+
+Corte inicial del back `61dc6801` y del front `2204aec1`, con los ajustes de verificación en `main`.
+
+| Paso | Resultado |
+| --- | --- |
+| Contrato y guardas | Build del back sin advertencias, contrato del front con 332 ejemplos y guardas dirigidas en verde. |
+| Asistente y trabajos de fondo | Señal entre réplicas en menos de 200 ms, respaldo sin Redis y descubrimiento de vencidos en los cinco trabajos. |
+| Idempotencia, cuotas y Redis | Idempotencia durable y RLS, cuotas por tramo, caché y respaldo en PostgreSQL, tolerancia a JSON corrupto y pérdida de lease. |
+| Proveedores y agenda | Fallos HTTP con proveedores de prueba, difusión entre 30 y 35 s con el intervalo operativo de 5 s, y retiro de Flows por Wolverine con Meta simulado. |

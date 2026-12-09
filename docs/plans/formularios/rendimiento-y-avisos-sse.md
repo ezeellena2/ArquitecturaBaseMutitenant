@@ -1,6 +1,6 @@
 # Costuras transversales previas a la E18 · Parte 3: nivelación de rendimiento E12–E17 y avisos en vivo por SSE (spec)
 
-**Estado:** **Código listo el 2026-12-09**. Tercera etapa técnica previa a [E18](18-fotos-y-documentos.md), sin pantallas nuevas. [ADR 0077](../../decisions/0077-patrones-transversales-pre-e18.md) y [ADR 0078](../../decisions/0078-avisos-en-vivo-por-sse.md). Jira `KAN-473` y `KAN-474`. [Verificación operativa](../../backlog.md#verificación-de-la-etapa-2026-12-08-rendimiento-y-avisos-sse).
+**Estado:** **Verificada el 2026-12-09**. Parte 3 de las costuras previas a la [E18](18-fotos-y-documentos.md). `KAN-473` y `KAN-474`. [ADR 0078](../../decisions/0078-avisos-en-vivo-por-sse.md).
 
 ## Qué leer ✓
 
@@ -74,3 +74,13 @@ Confirmar que las Partes 1 y 2 ya cerraron en `main`.
 ## Cierre del código ✓
 
 La revisión y las verificaciones incluyeron las suites de ambos repos, `RlsTests`, `QueryIndexPlanTests`, `ConstantQueryCountTests`, `LiveNoticesMultiCopyTests`, `NoSyncOverAsyncTests` en `0`, `datos-y-api-guard.test.ts` en `0` y `contracts:check`. Al cerrar queda listo el terreno limpio para iniciar la [E18](18-fotos-y-documentos.md).
+
+## Verificación operativa
+
+Corte inicial del back `61dc6801` y del front `2204aec1`, con los ajustes de verificación en `main`.
+
+| Paso | Resultado |
+| --- | --- |
+| Contrato y navegador | 332 ejemplos válidos. Playwright abrió Empresa y Persona con bearer y Plataforma con cookie. En una pestaña cambió de acceso y cerró la conexión anterior, a 1440 y 390 px. |
+| Dos réplicas y Redis | Avisos de chat y campana después del commit, filtro vivo por empresa y permisos, revocación, respaldo de treinta segundos y recuperación de los avisos. |
+| Datos y volumen | Backfill sobre datos anteriores, convivencia de escritores y planes SQL indexados con cantidad constante de consultas para catálogos, formularios y respuestas. |

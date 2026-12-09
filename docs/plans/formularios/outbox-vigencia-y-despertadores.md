@@ -1,6 +1,6 @@
 # Costuras transversales previas a la E18 · Parte 2: outbox, vigencia, despertadores y cola de muertos (spec)
 
-**Estado:** cerrado · código listo el 2026-12-09 · segunda de las tres etapas técnicas sin pantallas previas a la E18 (enmiendas del 2026-12-08 a [ADR 0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md) y [ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md); tickets `KAN-471` y `KAN-472`, cerrando `KAN-427` y `KAN-428`). Corre apenas cierra la [Parte 1](patrones-transversales-pre-e18.md), y antes de la [Parte 3 (Rendimiento y SSE)](rendimiento-y-avisos-sse.md).
+**Estado:** **Verificada el 2026-12-09**. Parte 2 de las costuras previas a la E18. `KAN-471`, `KAN-472`, `KAN-427` y `KAN-428`. [ADR 0066](../../decisions/0066-lo-que-no-se-sabe-si-salio.md) y [ADR 0076](../../decisions/0076-mensajeria-y-trabajos-programados.md).
 
 ## Qué leer ✓
 
@@ -64,4 +64,14 @@ Confirmar que `KAN-440` (`B7` de la Parte 1) ya dejó `WhatsAppBroadcastJob` y `
 | B4 | `/health` lee una muestra de 60 s. Las fallas históricas quedan fuera de la ventana y el muestreo usa Messaging. |
 | Pruebas | Build sin advertencias. Suites completas de back y front, con repetición dirigida de sus fallos y las pruebas nuevas. |
 
-La [verificación de la etapa](../../backlog.md#verificación-de-la-etapa-2026-12-08-outbox-vigencia-y-despertadores) queda en el backlog. El código listo habilita la [Parte 3 (Rendimiento y SSE)](rendimiento-y-avisos-sse.md).
+El código listo habilita la [Parte 3 (Rendimiento y SSE)](rendimiento-y-avisos-sse.md).
+
+## Verificación operativa
+
+Corte inicial del back `61dc6801` y del front `2204aec1`, con los ajustes de verificación en `main`.
+
+| Paso | Resultado |
+| --- | --- |
+| Contrato | El OpenAPI conserva el mismo blob durante la Parte 2. Pasó la traducción de la falla por vigencia en español e inglés. |
+| Drenaje con dependencias reales | Los vencidos quedaron fallidos y el vigente salió en el mismo pase. Se verificaron la señal de falta de pago, el despertar al habilitar Formularios y el reintento con el anillo de claves. |
+| Operación | El tablero autentica al operador y muestra la red cada quince minutos. Una falla reciente de Wolverine degrada `/health` con HTTP 200 y conserva `/alive` saludable. |
