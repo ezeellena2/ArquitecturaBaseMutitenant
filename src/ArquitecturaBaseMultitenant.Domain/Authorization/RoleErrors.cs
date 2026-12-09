@@ -18,6 +18,7 @@ public static class RoleErrors
     public const string AlreadyExistsCode = "Roles.Role.AlreadyExists";
     public const string HasUsersCode = "Roles.Role.HasUsers";
     public const string ScopeChangeHasUsersCode = "Roles.Role.ScopeChangeHasUsers";
+    public const string HasModuleAssignmentsCode = "Roles.Role.HasModuleAssignments";
     public const string PermissionsNotHeldCode = "Roles.Role.PermissionsNotHeld";
     /// <summary>Quitar un permiso que sigue incluido por otro que queda (260): solo vuelve al asistente como dato, nunca como HTTP.</summary>
     public const string PermissionIncludedCode = "Roles.Role.PermissionIncluded";
@@ -42,6 +43,8 @@ public static class RoleErrors
 
     /// <summary>ADR 0061: nadie da ni quita en un rol un permiso que no tiene en ese alcance.</summary>
     public static readonly Error PermissionsNotHeld = Error.Forbidden(PermissionsNotHeldCode, "You cannot give or take away permissions you do not have.");
+    public static readonly Error HasModuleAssignments = Error.Conflict(HasModuleAssignmentsCode,
+        "The role still has assignments in a module and cannot be deleted or moved.");
 
     public static Error HasUsers(int userCount) => Error.Conflict(HasUsersCode,
         "The role still has users assigned.", new Dictionary<string, object?> { [UserCountKey] = userCount });

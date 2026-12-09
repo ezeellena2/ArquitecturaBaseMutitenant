@@ -701,6 +701,7 @@ public sealed class WhatsAppFormSendServiceTests
         public Task<IReadOnlyList<RoleRow>> ListByIdsAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<bool> ExistsByNameAsync(string name, Guid? companyId, Guid? excludedRoleId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<int> CountUsersAsync(Guid roleId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasModuleAssignmentsAsync(Guid roleId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListOrganizationRoleIdsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> ListCompanyRoleIdsAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<RoleHolderRow>> ListActiveHoldersAsync(Guid roleId, CancellationToken cancellationToken) => throw new NotSupportedException();

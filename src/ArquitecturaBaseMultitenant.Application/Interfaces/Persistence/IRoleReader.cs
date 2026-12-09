@@ -22,6 +22,8 @@ public interface IRoleReader
 
     Task<int> CountUsersAsync(Guid roleId, CancellationToken cancellationToken);
 
+    Task<bool> HasModuleAssignmentsAsync(Guid roleId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Los roles de organización asignados a la persona con su miembro activo (E9, ADR 0052). Valen en la organización y
     /// en cada empresa activa.

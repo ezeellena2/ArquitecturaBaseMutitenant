@@ -92,6 +92,7 @@
   <data name="Roles.Role.SystemRoleCannotChange" xml:space="preserve"><value>Los roles del sistema no se pueden renombrar, borrar ni cambiarles los permisos.</value></data>
   <data name="Roles.Role.HasUsers" xml:space="preserve"><value>El rol tiene usuarios asignados. Reasignalos antes de borrarlo.</value></data>
   <data name="Roles.Role.ScopeChangeHasUsers" xml:space="preserve"><value>El rol tiene usuarios asignados. Reasignalos antes de cambiar dónde vale.</value></data>
+  <data name="Roles.Role.HasModuleAssignments" xml:space="preserve"><value>El rol todavía está asignado en un módulo. Quitá esas asignaciones antes de borrarlo o cambiar dónde vale.</value></data>
   <data name="Roles.Role.PermissionsNotHeld" xml:space="preserve"><value>No podés dar ni quitar permisos que no tenés.</value></data>
   <data name="Roles.Role.PermissionIncluded" xml:space="preserve"><value>Ese permiso lo incluye otro que el rol sigue teniendo: quitá también el que lo incluye.</value></data>
   <data name="Roles.Role.Ambiguous" xml:space="preserve"><value>Ese nombre coincide con más de un rol: decí cuál.</value></data>

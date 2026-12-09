@@ -19,8 +19,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Organization;
 
 /// <summary>
-/// Asignar un rol mientras otro pedido lo borra choca con la clave foránea de la base (<c>ForeignKeys</c>). El que
-/// guarda segundo recibe la misma respuesta que si hubiera llegado después, nunca un 500.
+/// El borrado de un rol y su asignación se ordenan por el lock del rol. El que guarda segundo recibe la misma
+/// respuesta que si hubiera llegado después.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class ForeignKeyRaceTests(ApiFactory factory)
@@ -28,7 +28,7 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Deleting_a_role_that_another_request_just_assigned_answers_that_it_has_people()
+    public async Task Assigning_a_role_while_it_is_being_deleted_waits_and_answers_not_found()
     {
         var afterCount = new Hold();
         var owner = new Owner();
@@ -40,18 +40,27 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
         }));
         var staged = await StageAsync(host.Services, owner, "Rol asignado al borrar", "rol-asignado-al-borrar");
 
-        // El borrado contó cero personas; antes de su commit, otro pedido asigna el rol y guarda.
+        // El borrado ya tomó el lock y contó cero personas. La asignación espera su commit.
         afterCount.Arm();
         var deletion = Task.Run(() => DeleteRoleAsync(host.Services, staged), Ct);
         await afterCount.Reached.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
-        var added = await AddMemberAsync(host.Services, staged);
-        afterCount.Release();
+        Task<Result> assignment;
+        bool assignmentWaited;
+        try
+        {
+            assignment = Task.Run(() => AddMemberAsync(host.Services, staged), Ct);
+            assignmentWaited = await WaitsOnLockAsync(host.Services, afterCount.ProcessId, assignment);
+        }
+        finally
+        {
+            afterCount.Release();
+        }
         var deleted = await deletion;
+        var added = await assignment;
 
-        Assert.True(added.IsSuccess, added.IsFailure ? added.Error.Code : null);
-        Assert.Equal(RoleErrors.HasUsersCode, deleted.Error.Code);
-        Assert.Equal(ErrorType.Conflict, deleted.Error.Type);
-        Assert.Equal(1, deleted.Error.Metadata![RoleErrors.UserCountKey]);
+        Assert.True(assignmentWaited, "Asignar el rol no esperó al borrado en curso.");
+        Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Code : null);
+        Assert.Equal(RoleErrors.NotFound, added.Error);
     }
 
     [Fact]
@@ -67,8 +76,7 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
         }));
         var staged = await StageAsync(host.Services, owner, "Rol borrado al asignar", "rol-borrado-al-asignar");
 
-        // La asignación tomó el rol para compartir y lo leyó (KAN-300): el borrado espera su commit, en vez de borrarlo
-        // debajo de ella, y después choca con la clave foránea como si hubiera llegado después.
+        // La asignación tiene el lock compartido del rol. El borrado espera y comprueba la asignación ya guardada.
         afterFind.Arm();
         var adding = Task.Run(() => AddMemberAsync(host.Services, staged), Ct);
         await afterFind.Reached.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
@@ -96,7 +104,7 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
 
     /// <summary>
     /// Si, antes de terminar, <paramref name="pending"/> queda esperando a la sesión <paramref name="holder"/>: un borrado de
-    /// esta base aparece bloqueado por ella, como mira <see cref="CommitHold"/>. Otra sesión bloqueada no cuenta.
+    /// esta base aparece bloqueado por ella. Otra sesión bloqueada no cuenta.
     /// </summary>
     private static async Task<bool> WaitsOnLockAsync(IServiceProvider services, int holder, Task pending)
     {
@@ -105,7 +113,7 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
         {
             await using var scope = services.CreateAsyncScope();
             var blocked = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.SqlQuery<int>(
-                $"""SELECT count(*)::int AS "Value" FROM pg_stat_activity WHERE {holder} = ANY(pg_blocking_pids(pid)) AND query ILIKE '%DELETE FROM%Roles%'""")
+                $"""SELECT count(*)::int AS "Value" FROM pg_stat_activity WHERE datname = current_database() AND {holder} = ANY(pg_blocking_pids(pid))""")
                 .SingleAsync(Ct);
             if (blocked > 0) return true;
             await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
@@ -244,6 +252,9 @@ public sealed class ForeignKeyRaceTests(ApiFactory factory)
             if (afterCount is not null) await afterCount.PassAsync(SessionAsync, cancellationToken);
             return count;
         }
+
+        public Task<bool> HasModuleAssignmentsAsync(Guid roleId, CancellationToken cancellationToken) =>
+            inner.HasModuleAssignmentsAsync(roleId, cancellationToken);
 
         public Task<bool> ExistsByNameAsync(string name, Guid? companyId, Guid? excludedRoleId,
             CancellationToken cancellationToken) =>

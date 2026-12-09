@@ -155,6 +155,8 @@ public sealed class DelegationPermissionsResolverTests
             CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<int> CountUsersAsync(Guid roleId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+        public Task<bool> HasModuleAssignmentsAsync(Guid roleId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
         public Task<IReadOnlyList<RoleHolderRow>> ListActiveHoldersAsync(Guid roleId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
         public Task<IReadOnlyList<RoleHolderRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>

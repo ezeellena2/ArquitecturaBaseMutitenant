@@ -10,8 +10,8 @@ public interface IRoleRepository
     Task<Role?> GetByNameAsync(string name, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Bloquea la fila del rol para cambiar su alcance (<c>FOR NO KEY UPDATE</c>): espera a quien lo está asignando y lo
-    /// hace esperar, así las personas se cuentan con lo confirmado (KAN-300).
+    /// Bloquea la fila del rol para cambiar su alcance o borrarlo (<c>FOR NO KEY UPDATE</c>). Las asignaciones
+    /// en curso y las nuevas se ordenan con este cambio (KAN-300).
     /// </summary>
     Task LockForScopeChangeAsync(Guid roleId, CancellationToken cancellationToken);
 

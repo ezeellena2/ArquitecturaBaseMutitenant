@@ -157,6 +157,7 @@ public sealed class RoleServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult(NameExists);
         public Task<int> CountUsersAsync(Guid roleId, CancellationToken cancellationToken) => Task.FromResult(UserCount);
+        public Task<bool> HasModuleAssignmentsAsync(Guid roleId, CancellationToken cancellationToken) => Task.FromResult(false);
         public Task<IReadOnlyList<Guid>> ListOrganizationRoleIdsAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Guid>>([heldRoleId]);
         public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> ListCompanyRoleIdsAsync(Guid userId,

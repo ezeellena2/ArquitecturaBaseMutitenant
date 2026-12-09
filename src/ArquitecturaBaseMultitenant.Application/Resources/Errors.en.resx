@@ -92,6 +92,7 @@
   <data name="Roles.Role.SystemRoleCannotChange" xml:space="preserve"><value>System roles can't be renamed, deleted or have their permissions changed.</value></data>
   <data name="Roles.Role.HasUsers" xml:space="preserve"><value>The role still has users assigned. Reassign them before deleting it.</value></data>
   <data name="Roles.Role.ScopeChangeHasUsers" xml:space="preserve"><value>The role still has users assigned. Reassign them before changing where it applies.</value></data>
+  <data name="Roles.Role.HasModuleAssignments" xml:space="preserve"><value>The role is still assigned in a module. Remove those assignments before deleting it or changing where it applies.</value></data>
   <data name="Roles.Role.PermissionsNotHeld" xml:space="preserve"><value>You can't give or take away permissions you don't have.</value></data>
   <data name="Roles.Role.PermissionIncluded" xml:space="preserve"><value>Another permission the role keeps includes that one: remove the one that includes it too.</value></data>
   <data name="Roles.Role.Ambiguous" xml:space="preserve"><value>That name matches more than one role: say which one.</value></data>

@@ -10,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 
 /// <summary>Proyecta roles del tenant activo y mantiene el orden y búsqueda del catálogo.</summary>
-internal sealed class RoleReader(ApplicationDbContext context, ITenantContext tenantContext) : IRoleReader
+internal sealed class RoleReader(ApplicationDbContext context, ITenantContext tenantContext,
+    IEnumerable<IRoleUsageReader> moduleUsage) : IRoleReader
 {
     private static readonly SortMap<RoleSortRow> Sort = new()
     {
@@ -144,6 +145,13 @@ internal sealed class RoleReader(ApplicationDbContext context, ITenantContext te
     /// <summary>La misma cuenta que muestran la lista y la ficha (<see cref="Project"/>).</summary>
     public async Task<int> CountUsersAsync(Guid roleId, CancellationToken cancellationToken) =>
         (await FindByIdAsync(roleId, cancellationToken))?.UserCount ?? 0;
+
+    public async Task<bool> HasModuleAssignmentsAsync(Guid roleId, CancellationToken cancellationToken)
+    {
+        foreach (var usage in moduleUsage)
+            if (await usage.HasAssignmentsAsync(roleId, cancellationToken)) return true;
+        return false;
+    }
 
     public async Task<IReadOnlyList<Guid>> ListOrganizationRoleIdsAsync(Guid userId,
         CancellationToken cancellationToken)
