@@ -70,13 +70,16 @@ internal sealed class OrganizationUserService(
         return OperationLog.RunAsync(logger, timeProvider, "InviteOrganizationUser", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            if (currentUser.UserId is not { } inviterId || inviterId == Guid.Empty) return AccessErrors.NotMember;
+            var inviterId = currentUser.UserId;
+            var credentialId = currentUser.IntegrationCredentialId;
+            if (inviterId == Guid.Empty || credentialId == Guid.Empty || inviterId.HasValue == credentialId.HasValue)
+                return AccessErrors.NotMember;
             var desired = await assignments.ValidateAsync(request.RoleIds!, request.Companies!, cancellationToken);
             if (desired.IsFailure) return desired.Error;
             try
             {
                 return await unitOfWork.ExecuteInTransactionAsync(
-                    ct => invitations.InviteAsync(request, desired.Value, inviterId, ct), CommitPolicy.OnSuccess,
+                    ct => invitations.InviteAsync(request, desired.Value, inviterId, credentialId, ct), CommitPolicy.OnSuccess,
                     cancellationToken);
             }
             catch (ForeignKeyViolationException exception)

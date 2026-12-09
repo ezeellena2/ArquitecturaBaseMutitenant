@@ -45,7 +45,8 @@ internal sealed class InvitationIssuer(IInvitationRepository invitations, IMembe
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Destination);
-        if (request.InviterUserId == Guid.Empty) throw new ArgumentException("An inviter is required.", nameof(request));
+        if ((request.InviterUserId ?? request.InviterIntegrationCredentialId) is not { } actorId || actorId == Guid.Empty)
+            throw new ArgumentException("An inviter is required.", nameof(request));
         if (request.MemberId == Guid.Empty) throw new ArgumentException("The member id cannot be empty.", nameof(request));
         var tenantId = tenantContext.RequiredTenantId;
         if (!await delivery.IsAvailableAsync(request.Channel, cancellationToken)) return InvitationErrors.ChannelUnavailable;
@@ -68,7 +69,7 @@ internal sealed class InvitationIssuer(IInvitationRepository invitations, IMembe
         if (!request.ReservedByCaller)
             foreach (var admission in admissions.Where(value => value.Channel == request.Channel))
             {
-                var allowed = await admission.ReserveAsync(request.InviterUserId, tenantId, cancellationToken);
+                var allowed = await admission.ReserveAsync(actorId, tenantId, cancellationToken);
                 if (allowed.IsFailure) return allowed.Error;
             }
         if (member is null)
@@ -83,7 +84,7 @@ internal sealed class InvitationIssuer(IInvitationRepository invitations, IMembe
         var secret = tokens.GenerateSecret();
         var invitation = Invitation.Issue(member.Id, request.InviterUserId, request.Destination, request.Channel,
             tokens.Hash(secret), timeProvider.GetUtcNow().UtcDateTime, TimeSpan.FromDays(options.Value.LifetimeDays),
-            request.Consent);
+            request.Consent, request.InviterIntegrationCredentialId);
         invitations.Add(invitation);
         var token = tokens.Protect(new InvitationTokenData(tenantId, invitation.Id, secret));
         // B6: la invitación guarda el mensaje de la cola que la lleva; su estado de entrega sale de ahí al leer.

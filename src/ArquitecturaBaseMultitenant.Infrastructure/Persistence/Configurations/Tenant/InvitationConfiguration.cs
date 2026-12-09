@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
@@ -47,6 +48,11 @@ internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitat
             .HasForeignKey(invitation => invitation.TenantId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ApplicationUser>().WithMany()
             .HasForeignKey(invitation => invitation.InviterUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<IntegrationCredential>().WithMany()
+            .HasForeignKey(invitation => new { invitation.TenantId, invitation.InviterIntegrationCredentialId })
+            .HasConstraintName("FK_Invitations_IntegrationCredential").OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(invitation => new { invitation.TenantId, invitation.InviterIntegrationCredentialId })
+            .HasDatabaseName("IX_Invitations_IntegrationIssuer").HasFilter("\"InviterIntegrationCredentialId\" IS NOT NULL");
         builder.HasOne<ApplicationUser>().WithMany()
             .HasForeignKey(invitation => invitation.AcceptedByUserId).OnDelete(DeleteBehavior.Restrict);
     }

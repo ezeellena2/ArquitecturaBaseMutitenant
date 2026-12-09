@@ -9,6 +9,33 @@ public sealed class InvitationTests
     private static readonly DateTime IssuedAtUtc = new(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public void An_integration_issues_in_its_own_name_and_the_invitation_can_be_accepted()
+    {
+        var credentialId = Guid.CreateVersion7();
+        var recipient = Email.Create("recipient@example.test").Value;
+        var invitation = Invitation.Issue(Guid.CreateVersion7(), null, recipient, InvitationChannel.Email,
+            "hash", IssuedAtUtc, TimeSpan.FromDays(7), inviterIntegrationCredentialId: credentialId);
+
+        Assert.Null(invitation.InviterUserId);
+        Assert.Equal(credentialId, invitation.InviterIntegrationCredentialId);
+        Assert.True(invitation.AcceptVerifiedEmail(Guid.CreateVersion7(), recipient, IssuedAtUtc.AddMinutes(1)).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Issuing_an_invitation_requires_exactly_one_actor(bool both)
+    {
+        var userId = both ? Guid.CreateVersion7() : (Guid?)null;
+        var credentialId = both ? Guid.CreateVersion7() : (Guid?)null;
+        var recipient = Email.Create("recipient@example.test").Value;
+
+        Assert.Throws<ArgumentException>(() => Invitation.Issue(Guid.CreateVersion7(), userId, recipient,
+            InvitationChannel.Email, "hash", IssuedAtUtc, TimeSpan.FromDays(7),
+            inviterIntegrationCredentialId: credentialId));
+    }
+
+    [Fact]
     public void Preview_does_not_consume_and_acceptance_can_only_happen_once()
     {
         var invitation = Issue();

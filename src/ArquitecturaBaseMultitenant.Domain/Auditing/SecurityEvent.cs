@@ -47,8 +47,10 @@ public sealed class SecurityEvent : Entity
     }
 
     public static SecurityEvent ForOrganizationMembershipEnded(Guid actorId, Guid tenantId, Guid accountId,
-        DateTime occurredAtUtc)
+        DateTime occurredAtUtc, AuditActorKind actorKind = AuditActorKind.User)
     {
+        if (actorKind is not (AuditActorKind.User or AuditActorKind.Integration))
+            throw new ArgumentOutOfRangeException(nameof(actorKind));
         if (actorId == Guid.Empty) throw new ArgumentException("The actor id cannot be empty.", nameof(actorId));
         if (tenantId == Guid.Empty) throw new ArgumentException("The tenant id cannot be empty.", nameof(tenantId));
         if (accountId == Guid.Empty) throw new ArgumentException("The account id cannot be empty.", nameof(accountId));
@@ -58,7 +60,7 @@ public sealed class SecurityEvent : Entity
         return new SecurityEvent
         {
             Type = SecurityEventType.OrganizationMembershipEnded,
-            ActorKind = AuditActorKind.User,
+            ActorKind = actorKind,
             ActorId = actorId,
             TargetTenantId = tenantId,
             TargetAccountId = accountId,
@@ -111,7 +113,9 @@ public sealed class SecurityEvent : Entity
             or SecurityEventType.OrganizationApproved or SecurityEventType.OrganizationCreated
             or SecurityEventType.OrganizationProvisioningRetried
             or SecurityEventType.PublicPageUnpublished or SecurityEventType.PublicPagePublicationAllowed
-            or SecurityEventType.OrganizationDomainVerified or SecurityEventType.OrganizationDomainRemoved))
+            or SecurityEventType.OrganizationDomainVerified or SecurityEventType.OrganizationDomainRemoved
+            or SecurityEventType.IntegrationCredentialCreatedByOperator or SecurityEventType.IntegrationCredentialRotatedByOperator
+            or SecurityEventType.IntegrationCredentialRevokedByOperator))
             throw new ArgumentOutOfRangeException(nameof(type));
         if (tenantId == Guid.Empty) throw new ArgumentException("A target organization is required.", nameof(tenantId));
         var ev = ForPlatformAction(type, AuditActorKind.PlatformOperator, operatorId, reason, occurredAtUtc);

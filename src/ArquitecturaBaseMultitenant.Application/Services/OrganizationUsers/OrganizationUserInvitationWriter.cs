@@ -26,12 +26,15 @@ internal sealed class OrganizationUserInvitationWriter(
     TimeProvider timeProvider)
 {
     internal async Task<Result<OrganizationInvitationIssuedResponse>> InviteAsync(InviteOrganizationUserRequest request,
-        DesiredOrganizationUserAssignments desired, Guid inviterId, CancellationToken ct)
+        DesiredOrganizationUserAssignments desired, Guid? inviterId, Guid? credentialId, CancellationToken ct)
     {
         var email = EmailInput.Parse(request.Email, "email");
         if (email.IsFailure) return email.Error;
-        var issued = await issuer.IssueWithMemberAsync(
-            new IssueInvitationRequest(email.Value, inviterId, InvitationChannel.Email), ct, grant: Grant(desired));
+        var issue = new IssueInvitationRequest(email.Value, inviterId, InvitationChannel.Email)
+        {
+            InviterIntegrationCredentialId = credentialId,
+        };
+        var issued = await issuer.IssueWithMemberAsync(issue, ct, grant: Grant(desired));
         if (issued.IsFailure) return issued.Error;
         var assigned = await assignmentManager.SetAsync(issued.Value.MemberId, desired, ct,
             memberInUnitOfWork: issued.Value.Member);

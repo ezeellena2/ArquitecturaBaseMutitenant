@@ -18,7 +18,8 @@ public sealed class Invitation : Entity, ITenantOwned, IAuditable
 
     public Guid TenantId { get; private set; }
     public Guid MemberId { get; private set; }
-    public Guid InviterUserId { get; private set; }
+    public Guid? InviterUserId { get; private set; }
+    public Guid? InviterIntegrationCredentialId { get; private set; }
     /// <summary>El correo o el teléfono invitado: lo que hay que probar para aceptarla.</summary>
     [NotAudited]
     public InvitationIdentity Destination { get; private set; }
@@ -53,11 +54,14 @@ public sealed class Invitation : Entity, ITenantOwned, IAuditable
     public DateTime? ModifiedAtUtc { get; private set; }
     public Guid? ModifiedBy { get; private set; }
 
-    public static Invitation Issue(Guid memberId, Guid inviterUserId, InvitationIdentity destination, string channel,
-        string tokenHash, DateTime nowUtc, TimeSpan lifetime, InvitationConsent? consent = null)
+    public static Invitation Issue(Guid memberId, Guid? inviterUserId, InvitationIdentity destination, string channel,
+        string tokenHash, DateTime nowUtc, TimeSpan lifetime, InvitationConsent? consent = null,
+        Guid? inviterIntegrationCredentialId = null)
     {
         if (memberId == Guid.Empty) throw new ArgumentException("A member ID is required.", nameof(memberId));
-        if (inviterUserId == Guid.Empty) throw new ArgumentException("An inviter ID is required.", nameof(inviterUserId));
+        if (inviterUserId == Guid.Empty || inviterIntegrationCredentialId == Guid.Empty
+            || inviterUserId.HasValue == inviterIntegrationCredentialId.HasValue)
+            throw new ArgumentException("Exactly one inviter is required.", nameof(inviterUserId));
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentException.ThrowIfNullOrWhiteSpace(channel);
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
@@ -68,6 +72,7 @@ public sealed class Invitation : Entity, ITenantOwned, IAuditable
         {
             MemberId = memberId,
             InviterUserId = inviterUserId,
+            InviterIntegrationCredentialId = inviterIntegrationCredentialId,
             Destination = destination,
             Channel = channel,
             TokenHash = tokenHash,

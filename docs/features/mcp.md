@@ -10,8 +10,142 @@ El servidor enumera las herramientas disponibles en cada llamada según los role
 
 ## Herramientas
 
-La etapa KAN-341 incorpora lecturas de la organización, reportes semánticos, acciones y comentarios. Cada ficha de herramienta documentará el permiso, los argumentos y un ejemplo de llamada y respuesta al implementar el servidor.
+`tools/list` publica el esquema exacto de lo que esta credencial puede usar. Los ejemplos muestran los argumentos y una respuesta ilustrativa abreviada. Los reportes reciben `metrics` y, opcionalmente, `filters`, `groupBy` y `sort`. La lista de métricas, dimensiones y operadores depende de cada dataset. Devuelven hasta 50 filas agregadas con sus columnas, el total y el indicador `truncated`.
+
+Los destinos y las referencias de empresa usan identificadores UUID. Las acciones validan los campos con los mismos servicios que las pantallas. Una versión desactualizada da un conflicto. Repetir una acción con la misma clave de idempotencia y los mismos argumentos recupera el recibo sin repetir el efecto.
+
+### `org_users_v1`
+
+Lista personas de la organización, con `users.read`. `page` y `pageSize` son obligatorios. `status` es opcional.
+
+Llamada `{"name":"org_users_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_find_person_v1`
+
+Busca personas de la organización por `search`, con `users.read`. También indica `page` y `pageSize`.
+
+Llamada `{"name":"org_find_person_v1","arguments":{"search":"Ana","page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_invitations_v1`
+
+Lista invitaciones, con `users.read`. Indica `status` como `Pending` o `Expired`, además de `page` y `pageSize`.
+
+Llamada `{"name":"org_invitations_v1","arguments":{"status":"Pending","page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_pending_v1`
+
+Muestra los pendientes cuyo manejo permiten los roles y el alcance de la credencial. Se llama sin argumentos. Cada área comprueba sus permisos.
+
+Llamada `{"name":"org_pending_v1","arguments":{}}`. Respuesta `{"value":[]}`.
+
+### `org_companies_v1`
+
+Lista empresas con `companies.read`. Recibe `page` y `pageSize`, con `status` o `search` opcionales.
+
+Llamada `{"name":"org_companies_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_company_members_v1`
+
+Lista las personas de la empresa indicada en `companyId`, con `company.members.read` para esa empresa. Recibe `page` y `pageSize`, con `status` opcional.
+
+Llamada `{"name":"org_company_members_v1","arguments":{"companyId":"00000000-0000-4000-8000-000000000001","page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_roles_v1`
+
+Lista roles, con `roles.read`. Recibe `page` y `pageSize`, con `roleId` y `companyId` opcionales.
+
+Llamada `{"name":"org_roles_v1","arguments":{"page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_role_members_v1`
+
+Lista personas asignadas al `roleId`, con `roles.read` y `users.read`. Recibe `page` y `pageSize`.
+
+Llamada `{"name":"org_role_members_v1","arguments":{"roleId":"00000000-0000-4000-8000-000000000001","page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
+
+### `org_audit_v1`
+
+Lee las entradas de auditoría, con `audit.read`. Recibe `cursor`, `fromUtc` y `toUtc` opcionales.
+
+Llamada `{"name":"org_audit_v1","arguments":{"fromUtc":"2026-12-01T00:00:00Z"}}`. Respuesta `{"value":{"items":[],"nextCursor":null,"hasMore":false}}`.
+
+### `members_v1`
+
+Ejecuta el reporte `members@1` con `users.read`. Admite contar personas y agrupar por estado, fecha de alta, rol, empresa o persona.
+
+Llamada `{"name":"members_v1","arguments":{"metrics":[{"key":"count"}]}}`. Respuesta `{"columns":[{"key":"count"}],"rows":[[3]],"totalRows":1,"truncated":false}`.
+
+### `audit_entries_v1`
+
+Ejecuta `audit_entries@1` con `audit.read`. Las métricas incluyen `count` y `actors`.
+
+Llamada `{"name":"audit_entries_v1","arguments":{"metrics":[{"key":"actors"}]}}`. Respuesta `{"columns":[{"key":"actors"}],"rows":[[1]],"totalRows":1,"truncated":false}`.
+
+### `whatsapp_chats_v1`
+
+Ejecuta `whatsapp_chats@1` si WhatsApp está habilitado y la credencial tiene `whatsapp.customers` y `whatsapp.internal`. La métrica es `count`.
+
+Llamada `{"name":"whatsapp_chats_v1","arguments":{"metrics":[{"key":"count"}]}}`. Respuesta `{"columns":[{"key":"count"}],"rows":[[2]],"totalRows":1,"truncated":false}`.
+
+### `form_catalogs_v1`
+
+Ejecuta `form_catalogs@1` con Formularios habilitado y `formcatalogs.read`. Las métricas `count` y `options` cuentan catálogos y opciones.
+
+Llamada `{"name":"form_catalogs_v1","arguments":{"metrics":[{"key":"count"},{"key":"options"}]}}`. Respuesta `{"columns":[{"key":"count"},{"key":"options"}],"rows":[[1,2]],"totalRows":1,"truncated":false}`.
+
+### `roles_create_v1`
+
+Crea un rol con `roles.manage`. Pide `name`, `scope`, `permissions` e `idempotencyKey`. Admite `description` y `companyId` según el alcance.
+
+Llamada `{"name":"roles_create_v1","arguments":{"name":"Lectura operativa","scope":"Organization","permissions":["users.read"],"idempotencyKey":"00000000-0000-4000-8000-000000000002"}}`. Respuesta `{"id":"00000000-0000-4000-8000-000000000001"}`.
+
+### `roles_edit_v1`
+
+Edita un rol con `roles.manage`. Recibe `target`, `version` y los campos a cambiar `name`, `description` o `permissions`.
+
+Llamada `{"name":"roles_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"permissions":[{"op":"add","value":"users.invite"}]}}`. Respuesta `{"version":8}`.
+
+### `roles_remove_v1`
+
+Quita un rol con `roles.manage`. Recibe `target` y `version`.
+
+Llamada `{"name":"roles_remove_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":8}}`. Respuesta `{"removed":true}`.
+
+### `users_invite_v1`
+
+Invita a una persona con `users.invite`. Pide `email` e `idempotencyKey`, y admite `roles` o `companyId` con `companyRoles`.
+
+Llamada `{"name":"users_invite_v1","arguments":{"email":"ana@example.com","idempotencyKey":"00000000-0000-4000-8000-000000000002"}}`. Respuesta `{"invitationId":"00000000-0000-4000-8000-000000000001"}`.
+
+### `users_edit_v1`
+
+Edita las asignaciones de una persona con `users.manage`. Recibe `target`, `version`, `roles` o `companyId` con `companyRoles`.
+
+Llamada `{"name":"users_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"roles":["00000000-0000-4000-8000-000000000003"]}}`. Respuesta `{"version":8}`.
+
+### `users_remove_v1`
+
+Quita a una persona con `users.manage`. Pide `target`, `version` e `idempotencyKey` por el aviso que genera.
+
+Llamada `{"name":"users_remove_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":8,"idempotencyKey":"00000000-0000-4000-8000-000000000002"}}`. Respuesta `{"removed":true}`.
+
+### `catalogoptions_edit_v1`
+
+Edita opciones de un catálogo con Formularios habilitado y `formcatalogs.manage`. Recibe `target`, `version` y `options` con operaciones `add`, `change` o `remove`. Indica `key` al cambiar o quitar, y `row` al agregar o cambiar según las columnas del catálogo.
+
+Llamada `{"name":"catalogoptions_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"options":[{"op":"remove","key":"00000000-0000-4000-8000-000000000003"}]}}`. Respuesta `{"version":8}`.
+
+### `submit_feedback_v1`
+
+Recibe comentarios sin permiso adicional para una credencial válida. `kind` admite `missing`, `unexpected`, `error`, `unclear` u `other`. `detail` admite entre 1 y 500 caracteres. Si enviás `tool`, tiene que ser una de tus herramientas en vivo. `traceId` es opcional.
+
+Llamada `{"name":"submit_feedback_v1","arguments":{"kind":"unclear","tool":"org_users_v1","detail":"Necesito un ejemplo del filtro de estado."}}`. Respuesta `{"received":true}`.
 
 ## Comentarios del agente
 
 `submit_feedback_v1` permite que una integración explique qué le faltó o qué resultado no esperaba. La organización ve el comentario en la ficha de la credencial que lo mandó. Plataforma recibe cantidades por tipo y herramienta. El plazo de conservación se configura en Privacidad y retención.
+
+## Primer despliegue
+
+Dejá `integrations` apagado en el primer despliegue que incorpora el actor de integración. Habilitalo después de desplegar una versión que ya conviva con esos lectores en todas las copias, incluida la imagen disponible para la vuelta atrás. [ADR 0060](../decisions/0060-dos-versiones-conviven.md)
+
+Las invitaciones hechas por una credencial se presentan al destinatario a nombre de la organización. La auditoría conserva qué integración invitó. La migración se niega a borrar ese dato al volver al esquema anterior.

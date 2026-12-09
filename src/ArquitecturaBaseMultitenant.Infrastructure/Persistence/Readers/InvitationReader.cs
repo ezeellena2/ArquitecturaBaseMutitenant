@@ -18,13 +18,15 @@ internal sealed class InvitationReader(ApplicationDbContext context, ITenantCont
                 join member in context.Members.AsNoTracking()
                     on new { invitation.TenantId, Id = invitation.MemberId } equals new { member.TenantId, member.Id }
                 join tenant in context.Tenants.AsNoTracking() on invitation.TenantId equals tenant.Id
-                join inviter in context.Users.AsNoTracking() on invitation.InviterUserId equals inviter.Id
+                join account in context.Users.AsNoTracking()
+                    on invitation.InviterUserId equals (Guid?)account.Id into inviters
+                from inviter in inviters.DefaultIfEmpty()
                 select new InvitationRow(invitation.Id, invitation.MemberId, member.UserId, member.Status,
                     invitation.TenantId, tenant.Kind, tenant.Status, tenant.Name, invitation.Destination,
                     invitation.Channel, invitation.TokenHash, invitation.Status, invitation.IssuedAtUtc,
                     invitation.ExpiresAtUtc, invitation.AcceptedAtUtc, invitation.AcceptedByUserId,
-                    invitation.BootstrapNonceHash, inviter.Status == UserStatus.Deleted ? null : inviter.DisplayName,
-                    inviter.Status == UserStatus.Deleted, invitation.InviterUserId))
+                    invitation.BootstrapNonceHash, inviter == null || inviter.Status == UserStatus.Deleted ? null : inviter.DisplayName,
+                    inviter != null && inviter.Status == UserStatus.Deleted, invitation.InviterUserId))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

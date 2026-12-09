@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Services.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
+using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -82,29 +83,45 @@ public sealed class InvitationsTests(ApiFactory factory)
     [InlineData("none")]
     [InlineData("email")]
     [InlineData("google")]
+    [InlineData("integration")]
     public async Task Issuer_enqueues_a_real_encrypted_email_without_creating_an_identity(string existingAccount)
     {
         using var client = factory.CreateClient();
         var (tenantId, inviterId) = await CreateOrganizationAsync();
         var email = Email.Create($"invite-{Guid.NewGuid():N}@example.test").Value;
         Guid? recipientId = null;
-        if (existingAccount != "none") recipientId = await CreateRecipientAsync(email, existingAccount == "google");
+        if (existingAccount is "email" or "google") recipientId = await CreateRecipientAsync(email, existingAccount == "google");
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var context = services.GetRequiredService<ApplicationDbContext>();
         var beforeUsers = await context.Users.CountAsync(Ct);
         var beforeOutboxIds = await context.OutboxMessages.Select(row => row.Id).ToArrayAsync(Ct);
         using var tenantScope = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var credential = existingAccount == "integration"
+            ? IntegrationCredential.Create("ERP de la organización", null, Guid.CreateVersion7().ToString("N")[..8], "TEST",
+                services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddDays(30), inviterId,
+                IntegrationCredentialCreatorKind.User)
+            : null;
+        var request = new IssueInvitationRequest(email, credential is null ? inviterId : null, InvitationChannel.Email)
+        {
+            InviterIntegrationCredentialId = credential?.Id,
+        };
 
         var issued = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(
-            ct => services.GetRequiredService<InvitationIssuer>().IssueAsync(
-                new IssueInvitationRequest(email, inviterId, InvitationChannel.Email), ct), CommitPolicy.OnSuccess, Ct);
+            ct =>
+            {
+                if (credential is not null) context.Set<IntegrationCredential>().Add(credential);
+                return services.GetRequiredService<InvitationIssuer>().IssueAsync(request, ct);
+            }, CommitPolicy.OnSuccess, Ct);
 
         Assert.True(issued.IsSuccess);
         Assert.Equal(beforeUsers, await context.Users.CountAsync(Ct));
         Assert.Equal(beforeOutboxIds.Length + 1, await context.OutboxMessages.CountAsync(Ct));
         var invitation = await services.GetRequiredService<IInvitationReader>().FindByIdAsync(issued.Value, Ct);
         Assert.NotNull(invitation);
+        var saved = await context.Invitations.AsNoTracking().SingleAsync(row => row.Id == issued.Value, Ct);
+        Assert.Equal(credential?.Id, saved.InviterIntegrationCredentialId);
+        Assert.Equal(request.InviterUserId, invitation.InviterUserId);
         Assert.Equal(recipientId, invitation.MemberUserId);
         Assert.Equal(MemberStatus.Invited, invitation.MemberStatus);
         var outbox = await context.OutboxMessages.AsNoTracking()

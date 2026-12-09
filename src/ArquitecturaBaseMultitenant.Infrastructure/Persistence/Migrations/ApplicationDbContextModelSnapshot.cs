@@ -3577,7 +3577,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ExpiryRecordedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("InviterUserId")
+                    b.Property<Guid?>("InviterIntegrationCredentialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("InviterUserId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("IssuedAtUtc")
@@ -3617,6 +3620,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Destination")
                         .IsUnique()
                         .HasFilter("\"Status\" = 'Pending'");
+
+                    b.HasIndex("TenantId", "InviterIntegrationCredentialId")
+                        .HasDatabaseName("IX_Invitations_IntegrationIssuer")
+                        .HasFilter("\"InviterIntegrationCredentialId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "MemberId");
 
@@ -10262,14 +10269,19 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasOne("ArquitecturaBaseMultitenant.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("InviterUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Integrations.IntegrationCredential", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "InviterIntegrationCredentialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_Invitations_IntegrationCredential");
 
                     b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Member", null)
                         .WithMany()

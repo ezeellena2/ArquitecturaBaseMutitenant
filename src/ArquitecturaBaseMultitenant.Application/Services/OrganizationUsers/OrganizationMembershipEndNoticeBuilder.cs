@@ -29,10 +29,12 @@ internal sealed class OrganizationMembershipEndNoticeBuilder(
     internal async Task<Result<OrganizationMembershipEndNoticeContext?>> PrepareAsync(Guid userId,
         CancellationToken cancellationToken)
     {
-        if (currentUser.UserId is not { } actorId || actorId == Guid.Empty) return AccessErrors.NotMember;
+        var credentialId = currentUser.IntegrationCredentialId;
+        if ((credentialId ?? currentUser.UserId) is not { } actorId || actorId == Guid.Empty) return AccessErrors.NotMember;
+        var actorKind = credentialId.HasValue ? AuditActorKind.Integration : AuditActorKind.User;
         var tenantId = tenantContext.RequiredTenantId;
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-        securityEvents.Add(SecurityEvent.ForOrganizationMembershipEnded(actorId, tenantId, userId, nowUtc));
+        securityEvents.Add(SecurityEvent.ForOrganizationMembershipEnded(actorId, tenantId, userId, nowUtc, actorKind));
 
         var account = await users.GetByIdAsync(userId, cancellationToken);
         if (account is null || account.Status == UserStatus.Deleted)

@@ -5,7 +5,6 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Resources;
-using ArquitecturaBaseMultitenant.Application.Services.Auth;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -16,9 +15,9 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 
 /// <summary>Usa datos actuales y cultura/zona explícitas para encolar el canal disponible.</summary>
-internal sealed class InvitationDeliveryIssuer(IEnumerable<IInvitationChannel> channels, UserCultureResolver cultures,
-    ITenantSettingsReader settings, IUserRepository users, ILoginMethodReader methods, IPublicOrigin origin,
-    IInvitationReader invitations, ILoginMethodRepository methodLocks)
+internal sealed class InvitationDeliveryIssuer(IEnumerable<IInvitationChannel> channels, IUserRepository users,
+    ILoginMethodReader methods, IPublicOrigin origin, IInvitationReader invitations, ILoginMethodRepository methodLocks,
+    InvitationIdentityDefaultsResolver defaults)
 {
     internal async ValueTask<bool> IsAvailableAsync(string key, CancellationToken ct)
     {
@@ -64,15 +63,14 @@ internal sealed class InvitationDeliveryIssuer(IEnumerable<IInvitationChannel> c
         TenantSettings? preparedSettings = null, InvitationGrantRow? grant = null)
     {
         var channel = channels.Single(value => value.Key == invitation.Channel);
-        var inviter = await users.GetByIdAsync(invitation.InviterUserId, ct)
-            ?? throw new InvalidOperationException("The inviter must exist.");
-        var tenantSettings = preparedSettings is null ? await settings.FindCurrentAsync(ct) : null;
-        var profile = await cultures.ResolveAsync(null, preparedSettings?.DefaultCulture ?? tenantSettings?.DefaultCulture ?? inviter.Culture, ct);
-        var timeZoneId = preparedSettings?.DefaultTimeZoneId ?? tenantSettings?.DefaultTimeZoneId ?? inviter.TimeZoneId;
+        var inviter = invitation.InviterUserId is { } inviterId
+            ? await users.GetByIdAsync(inviterId, ct) ?? throw new InvalidOperationException("The inviter must exist.")
+            : null;
+        var (profile, timeZoneId) = await defaults.ReadDeliveryAsync(preparedSettings, inviter?.Culture, inviter?.TimeZoneId, ct);
         _ = origin.Value ?? throw new InvalidOperationException("The public origin is required for invitation links.");
         var url = origin.Absolute(ReturnUrls.InvitationPath) + "#" + token;
-        var inviterName = inviter.Status == UserStatus.Deleted
-            ? FormattingTexts.DeletedAccount : inviter.DisplayName ?? organization.Name;
+        var inviterName = inviter?.Status == UserStatus.Deleted
+            ? FormattingTexts.DeletedAccount : inviter?.DisplayName ?? organization.Name;
         var usesEmailCode = recipientId is { } userId && (await methods.ListByUserIdAsync(userId, ct))
             .Any(method => method.Type == LoginMethodType.Email && method.VerifiedAtUtc is not null
                 && method.Value == invitation.Destination.Value);

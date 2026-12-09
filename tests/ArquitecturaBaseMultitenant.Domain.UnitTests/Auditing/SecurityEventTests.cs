@@ -39,18 +39,20 @@ public sealed class SecurityEventTests
             SecurityEventType.AccountDeletionRequested, Guid.CreateVersion7(), local));
     }
 
-    [Fact]
-    public void Organization_membership_event_records_actor_and_target_without_personal_data()
+    [Theory]
+    [InlineData(AuditActorKind.User)]
+    [InlineData(AuditActorKind.Integration)]
+    public void Organization_membership_event_records_actor_and_target_without_personal_data(AuditActorKind actorKind)
     {
         var actorId = Guid.CreateVersion7();
         var tenantId = Guid.CreateVersion7();
         var accountId = Guid.CreateVersion7();
         var occurredAtUtc = new DateTime(2026, 10, 2, 13, 0, 0, DateTimeKind.Utc);
 
-        var securityEvent = SecurityEvent.ForOrganizationMembershipEnded(actorId, tenantId, accountId, occurredAtUtc);
+        var securityEvent = SecurityEvent.ForOrganizationMembershipEnded(actorId, tenantId, accountId, occurredAtUtc, actorKind);
 
         Assert.Equal(SecurityEventType.OrganizationMembershipEnded, securityEvent.Type);
-        Assert.Equal(AuditActorKind.User, securityEvent.ActorKind);
+        Assert.Equal(actorKind, securityEvent.ActorKind);
         Assert.Equal(actorId, securityEvent.ActorId);
         Assert.Equal(tenantId, securityEvent.TargetTenantId);
         // La ficha de Plataforma muestra cuándo terminó la membresía de esa cuenta.
