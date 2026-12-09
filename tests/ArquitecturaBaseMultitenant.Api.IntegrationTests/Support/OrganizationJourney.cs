@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,7 +16,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 /// <summary>Arma una organización con su Dueño y le suma miembros, empresas e invitaciones por la API real.</summary>
 internal static class OrganizationJourney
 {
-    internal static async Task<Guid> StageAsync(ApiFactory factory, AccountJourney owner, string name,
+    internal static async Task<Guid> StageAsync(WebApplicationFactory<Program> factory, AccountJourney owner, string name,
         CancellationToken ct, string timeZoneId = "America/Argentina/Buenos_Aires")
     {
         var tenant = Tenant.CreateBusiness(name, requiresApproval: false);

@@ -42,7 +42,6 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
                 settings: new Dictionary<string, string>(StringComparer.Ordinal)
                 {
                     ["WhatsApp:ProcessInboundInBackground"] = "true",
-                    ["Queues:ScheduledPollSeconds"] = "2",
                 },
                 templates: templates)
             .WithFakeCloud();
@@ -116,12 +115,15 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
         // 2. Difusión programada a +30 s: sin ningún barrido de Hangfire (BackgroundJobs apagado en ApiFactory), sigue
         //    Scheduled antes de cumplirse el plazo y arranca entre los 30 y 35 s por el sobre agendado de Wolverine.
         var clock = host.Services.GetRequiredService<TimeProvider>();
-        var watch = Stopwatch.StartNew();
         var scheduledAtUtc = clock.GetUtcNow().UtcDateTime.AddSeconds(30);
         var scheduled = await CreateBroadcastAsync(owner, promo, scheduledAtUtc);
         var scheduledId = scheduled.GetProperty("id").GetGuid();
 
-        await Task.Delay(TimeSpan.FromSeconds(27), Ct);
+        var waitUntilBeforeDue = scheduledAtUtc.AddSeconds(-3) - clock.GetUtcNow().UtcDateTime;
+        if (waitUntilBeforeDue > TimeSpan.Zero)
+        {
+            await Task.Delay(waitUntilBeforeDue, clock, Ct);
+        }
         var beforeDue = await GetDetailAsync(owner, scheduledId);
         Assert.Equal("Scheduled", beforeDue.GetProperty("broadcast").GetProperty("status").GetString());
         Assert.Equal(0, await CountOutboxForBroadcastAsync(host.Services, scheduledId));
@@ -131,25 +133,37 @@ public sealed class WhatsAppScheduledTriggersTests(ApiFactory factory)
             var detail = await GetDetailAsync(owner, scheduledId);
             return detail.GetProperty("broadcast").GetProperty("status").GetString() == "Sent";
         }, TimeSpan.FromSeconds(10));
-        watch.Stop();
-
-        Assert.InRange(watch.Elapsed.TotalSeconds, 29.5, 36.5);
+        // Medí el inicio registrado en la misma transacción que encola, con la precisión de los timestamps de PostgreSQL.
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
+        var dispatch = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppBroadcast>()
+            .Where(broadcast => broadcast.Id == scheduledId)
+            .Select(broadcast => new { broadcast.ScheduledAtUtc, broadcast.StartedAtUtc })
+            .SingleAsync(Ct);
+        Assert.NotNull(dispatch.ScheduledAtUtc);
+        Assert.NotNull(dispatch.StartedAtUtc);
+        var dueUtc = dispatch.ScheduledAtUtc.GetValueOrDefault();
+        Assert.InRange(dispatch.StartedAtUtc.GetValueOrDefault(), dueUtc, dueUtc.AddSeconds(5));
         Assert.Equal(2, await CountOutboxForBroadcastAsync(host.Services, scheduledId));
     }
 
     [Fact]
     public async Task Schedule_retirement_check_on_neutral_port_deprecates_retired_flows_via_wolverine_even_if_in_use_recheck_was_deferred()
     {
+        // La misma copia prepara los datos y consume la cola con los dobles instalados.
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
         var forms = new WhatsAppFlowDeprecationTests.FakeFormSource();
         var meta = new WhatsAppFlowDeprecationTests.FakeFlowClient();
-        await using var host = factory.WithWebHostBuilder(builder =>
+        await using var host = isolated.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("WhatsApp:ProcessInboundInBackground", "true");
             builder.ConfigureTestServices(services => WhatsAppFlowDeprecationTests.UseFakes(services, forms, meta));
-        });
+        }).WithFakeCloud();
 
         using var ownerClient = WhatsAppAttentionJourney.Client(host);
-        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, ownerClient, Ct);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(host, host, ownerClient, Ct);
         var nowUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var channel = await ConnectDirectChannelAsync(host.Services, tenantId, nowUtc);
         var retiredVersionId = Guid.CreateVersion7();

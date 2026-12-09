@@ -70,7 +70,7 @@ internal static class WhatsAppAttentionJourney
         host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
 
     /// <summary>Una organización con su Dueño (que recibe los permisos de WhatsApp) y el módulo prendido.</summary>
-    internal static async Task<(AccountJourney Owner, Guid TenantId)> OrganizationAsync(ApiFactory factory, WebApplicationFactory<Program> host,
+    internal static async Task<(AccountJourney Owner, Guid TenantId)> OrganizationAsync(WebApplicationFactory<Program> factory, WebApplicationFactory<Program> host,
         HttpClient client, CancellationToken ct, bool enable = true)
     {
         var owner = await AccountJourney.RegisterAsync(host, client, ct);
@@ -80,7 +80,7 @@ internal static class WhatsAppAttentionJourney
         return (owner, tenant);
     }
 
-    internal static async Task EnableAsync(ApiFactory factory, Guid tenantId, CancellationToken ct)
+    internal static async Task EnableAsync(WebApplicationFactory<Program> factory, Guid tenantId, CancellationToken ct)
     {
         using var scope = factory.Services.CreateScope();
         var services = scope.ServiceProvider;
