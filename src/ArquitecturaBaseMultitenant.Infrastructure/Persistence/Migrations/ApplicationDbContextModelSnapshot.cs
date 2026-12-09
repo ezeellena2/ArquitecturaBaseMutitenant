@@ -2363,6 +2363,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("ActiveOptionCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2372,6 +2377,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
+
+                    b.Property<string>("FieldOptionCounts")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'{}'::jsonb");
 
                     b.Property<string>("FieldsJson")
                         .IsRequired()
@@ -2395,6 +2406,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<int>("OptionCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("Presentation")
                         .IsRequired()
@@ -2515,6 +2531,27 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_FormCatalogItems_ValueType_Value", "(\"ValueType\" = 'Text' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'WholeNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"NumberValue\" = trunc(\"NumberValue\") AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'DecimalNumber' AND \"NumberValue\" IS NOT NULL AND \"NumberValue\" <> 'NaN' AND \"DateValue\" IS NULL) OR (\"ValueType\" = 'Date' AND \"NumberValue\" IS NULL AND \"DateValue\" IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogUsageReference", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CatalogId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FormId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActiveVersion")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("TenantId", "CatalogId", "FormId", "IsActiveVersion");
+
+                    b.HasIndex("TenantId", "FormId");
+
+                    b.ToTable("FormCatalogReferences", "tenant");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormDashboardSettings", b =>
@@ -9757,6 +9794,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "CatalogId", "ValueType")
                         .HasPrincipalKey("TenantId", "Id", "ValueType")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogUsageReference", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FormId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

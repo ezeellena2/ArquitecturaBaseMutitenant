@@ -115,8 +115,9 @@ public sealed class FormCatalogConcurrencyTests(ApiFactory factory)
         }
 
         // Zonas suma un campo que toma sus valores de Proveedores: cada uno es fuente del otro.
+        var currentZones = Value(await RunAsync(tenantId, service => service.GetAsync(zones.Id, Ct)));
         var zonesVersion = Value(await RunAsync(tenantId, service => service.UpdateAsync(new UpdateFormCatalogRequest(zones.Id, "Zonas",
-            null, true, zones.Version, null, null, null, null, null, null, null,
+            null, true, currentZones.Version, null, null, null, null, null, null, null,
             [new FormCatalogFieldInput(null, "proveedor", null, "Proveedor", FormCatalogFieldType.Catalog, catalog.Id, false, false, null,
                 null, null)]), Ct))).Version;
         var proveedor = Value(await RunAsync(tenantId, service => service.GetAsync(zones.Id, Ct))).Fields[0].Id;

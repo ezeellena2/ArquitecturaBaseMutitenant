@@ -27,6 +27,92 @@ public sealed class FormCatalogsMigrationTests
     private const string Catalogs = "20261127123346_FormCatalogs";
     private const string BeforeFields = "20261128073616_WhatsAppMessageFailureReason";
     private const string Fields = "20261128085938_FormCatalogFields";
+    private const string BeforeReferences = "20261209131212_DeadLetterHealthIndex";
+
+    [Fact]
+    public async Task References_and_option_counters_backfill_and_track_writes_from_the_previous_release()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(isolated, client, ct);
+        var tenantId = await OrganizationJourney.StageAsync(isolated, owner, "Proyección " + Guid.NewGuid().ToString("N")[..8], ct);
+
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(BeforeReferences, ct);
+
+        var catalogId = Guid.NewGuid();
+        await InTenantAsync(isolated, tenantId, """
+            INSERT INTO tenant."FormCatalogs" ("Id", "TenantId", "Name", "Source", "ValueType", "IsActive", "CreatedAtUtc")
+            VALUES (@id, @tenant, 'Talles', 'Manual', 'Text', true, now());
+            INSERT INTO tenant."FormCatalogItems" ("Id", "TenantId", "CatalogId", "Position", "Code", "CodeNormalized", "Text", "IsActive", "ValueType", "FieldValuesJson", "CreatedAtUtc")
+            VALUES (gen_random_uuid(), @tenant, @id, 0, 'S', 'S', 'Chico', true, 'Text', '{"color":"rojo","empty":"","null":null}', now());
+            SELECT 1;
+            """, catalogId, ct);
+        await InTenantAsync(isolated, tenantId, """
+            WITH definition AS (
+                INSERT INTO tenant."FormDefinitions" ("Id", "TenantId", "CreatedAtUtc", "Name", "Prefix", "Audience", "Draft")
+                VALUES (gen_random_uuid(), @tenant, now(), 'Formulario', 'ABC', 'OnBehalf',
+                    jsonb_build_object('questions', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid),
+                        jsonb_build_object('catalogId', @id::uuid)))) RETURNING "Id"
+            ), version AS (
+                INSERT INTO tenant."FormVersions" ("Id", "TenantId", "DefinitionId", "Number", "Name", "Audience", "Questions", "SubmitLabel", "ContentHash", "CreatedAtUtc", "CreatedByUserId")
+                SELECT gen_random_uuid(), @tenant, "Id", 1, 'Formulario', 'OnBehalf', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid)),
+                    'Enviar', 'hash', now(), gen_random_uuid() FROM definition RETURNING "Id", "DefinitionId"
+            )
+            INSERT INTO tenant."FormDefinitionStates" ("TenantId", "DefinitionId", "ActiveVersionId", "LastRecordNumber")
+            SELECT @tenant, "DefinitionId", "Id", 0 FROM version RETURNING 1;
+            """, catalogId, ct);
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        const string references = """SELECT count(*) FROM tenant."FormCatalogReferences" WHERE "CatalogId" = @id""";
+        Assert.True(await RlsForcedAsync(isolated, "FormCatalogReferences", ct));
+        Assert.Equal(2L, await InTenantAsync(isolated, tenantId, references, catalogId, ct));
+        Assert.Equal(0L, await InTenantAsync(isolated, Guid.NewGuid(), references, catalogId, ct));
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
+            SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND "OptionCount" = 1 AND "ActiveOptionCount" = 1
+                AND "FieldOptionCounts" = '{"color":1}';
+            """, catalogId, ct));
+
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
+            BEGIN;
+            SAVEPOINT previous_release_save_changes;
+            UPDATE tenant."FormDefinitions" SET "Draft" = '{"questions":[]}';
+            UPDATE tenant."FormDefinitionStates" SET "DeactivatedAtUtc" = now();
+            UPDATE tenant."FormCatalogItems" SET "FieldValuesJson" = '{"size":0}', "IsActive" = false WHERE "CatalogId" = @id;
+            WITH saved AS (
+                UPDATE tenant."FormCatalogs" SET "Description" = 'Edición de la versión anterior' WHERE "Id" = @id RETURNING xmin
+            ) SELECT set_config('app.test_saved_catalog_version', xmin::text, false)::bigint FROM saved;
+            UPDATE tenant."FormCatalogItems" SET "FieldValuesJson" = '{"size":0,"color":"azul"}' WHERE "CatalogId" = @id;
+            RELEASE SAVEPOINT previous_release_save_changes;
+            COMMIT;
+            SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND xmin::text = current_setting('app.test_saved_catalog_version');
+            """, catalogId, ct, useLastResult: true));
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, references, catalogId, ct));
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
+            SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND "OptionCount" = 1 AND "ActiveOptionCount" = 0
+                AND "FieldOptionCounts" = '{"size":1,"color":1}';
+            """, catalogId, ct));
+
+        await InTenantAsync(isolated, tenantId, """
+            UPDATE tenant."FormDefinitions" SET "IsDeleted" = true, "DeletedAtUtc" = now();
+            DELETE FROM tenant."FormCatalogItems" WHERE "CatalogId" = @id;
+            SELECT 1;
+            """, catalogId, ct);
+        Assert.Equal(0L, await InTenantAsync(isolated, tenantId, references, catalogId, ct));
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
+            SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND "OptionCount" = 0 AND "ActiveOptionCount" = 0
+                AND "FieldOptionCounts" = '{}';
+            """, catalogId, ct));
+        await migrator.MigrateAsync(BeforeReferences, ct);
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
+            SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id;
+            """, catalogId, ct));
+    }
 
     [Fact]
     public async Task Down_refuses_to_lose_a_catalog_and_goes_back_and_up_without_one()
@@ -175,7 +261,8 @@ public sealed class FormCatalogsMigrationTests
     }
 
     // El dueño también pasa por la RLS forzada: para ver o tocar una fila entra a su organización, como la app.
-    private static async Task<long> InTenantAsync(ApiFactory factory, Guid tenantId, string sql, Guid id, CancellationToken ct)
+    private static async Task<long> InTenantAsync(ApiFactory factory, Guid tenantId, string sql, Guid id, CancellationToken ct,
+        bool useLastResult = false)
     {
         await using var connection = new NpgsqlConnection(factory.AdminConnectionString);
         await connection.OpenAsync(ct);
@@ -187,7 +274,16 @@ public sealed class FormCatalogsMigrationTests
         await using var command = new NpgsqlCommand(sql, connection);
         command.Parameters.AddWithValue("id", id);
         command.Parameters.AddWithValue("tenant", tenantId);
-        return Convert.ToInt64(await command.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+        if (!useLastResult) return Convert.ToInt64(await command.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
+
+        long result = 0;
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        do
+        {
+            if (await reader.ReadAsync(ct)) result = reader.GetInt64(0);
+        }
+        while (await reader.NextResultAsync(ct));
+        return result;
     }
 
     private sealed class NoTenant : ITenantContext

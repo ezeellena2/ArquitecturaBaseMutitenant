@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Configurations;
@@ -33,6 +34,11 @@ internal sealed class FormCatalogConfiguration : IEntityTypeConfiguration<FormCa
         builder.Property(value => value.Source).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.ValueType).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(value => value.Filters).HasColumnType("jsonb");
+        // Exclusivos de los triggers de la migración, también cuando un repositorio marca toda la entidad para guardar.
+        builder.Property(value => value.OptionCount).HasDefaultValue(0).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+        builder.Property(value => value.ActiveOptionCount).HasDefaultValue(0).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+        builder.Property(value => value.FieldOptionCounts).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb").IsRequired()
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
         builder.Property(value => value.FieldsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
         builder.Property(value => value.Presentation).HasColumnType("jsonb")
             .HasDefaultValueSql($"'{FormCatalogPresentation.Default.ToJson()}'::jsonb").IsRequired();

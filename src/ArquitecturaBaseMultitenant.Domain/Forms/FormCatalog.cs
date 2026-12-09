@@ -26,6 +26,10 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
     /// <summary>Los filtros como jsonb (<see cref="FormCatalogFilters"/>): solo en miembros y contactos.</summary>
     public string? Filters { get; private set; }
     public bool IsActive { get; private set; } = true;
+    public int OptionCount { get; private set; }
+    public int ActiveOptionCount { get; private set; }
+    /// <summary>Cuántas opciones tienen valor en cada campo, incluso opciones dadas de baja.</summary>
+    public string FieldOptionCounts { get; private set; } = "{}";
     /// <summary>Los campos de las opciones como jsonb (<see cref="FormCatalogField"/>), activos y quitados; vacío si no es a mano.</summary>
     public string FieldsJson { get; private set; } = EmptyFields;
     /// <summary>Qué arma el título y la descripción en WhatsApp, como jsonb (<see cref="FormCatalogPresentation"/>).</summary>

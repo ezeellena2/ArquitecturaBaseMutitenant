@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
@@ -58,7 +59,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             ? ProjectWithStatus(tenantId, catalogs, contactsChannelAvailable)
             : string.Equals(sort?.Field, "usedByCount", StringComparison.OrdinalIgnoreCase)
                 ? ProjectWithUsedBy(tenantId, catalogs)
-                : Project(tenantId, catalogs);
+                : Project(catalogs);
         var page = await projected
             .ApplySort(sort, Sort, DefaultSort, catalog => catalog.Id)
             .ToPagedResultAsync(request, ct);
@@ -78,7 +79,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
     {
         var tenantId = tenantContext.RequiredTenantId;
         var catalogs = context.Set<FormCatalog>().AsNoTracking().Where(catalog => catalog.TenantId == tenantId && catalog.Id == catalogId);
-        var row = await Project(tenantId, catalogs).SingleOrDefaultAsync(ct);
+        var row = await Project(catalogs).SingleOrDefaultAsync(ct);
         return row is null ? null : ToSummary(row);
     }
 
@@ -87,22 +88,12 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         var tenantId = tenantContext.RequiredTenantId;
         var stored = await context.Set<FormCatalog>().AsNoTracking()
             .Where(catalog => catalog.TenantId == tenantId && catalog.Id == catalogId)
-            .Select(catalog => new { catalog.FieldsJson, catalog.Presentation })
+            .Select(catalog => new { catalog.FieldsJson, catalog.Presentation, catalog.FieldOptionCounts })
             .SingleOrDefaultAsync(ct);
         if (stored is null) return null;
-        if (FormCatalogField.ListFromJson(stored.FieldsJson).Count == 0)
-            return new FormCatalogFieldsRow(stored.FieldsJson, stored.Presentation, new Dictionary<string, int>());
 
-        // Las opciones con valor de cada clave, activas y dadas de baja, en una sola pasada por las del catálogo.
-        var counts = await context.Database.SqlQuery<ValuesCountProjection>($"""
-            SELECT value.key AS "Key", count(*)::int AS "Count"
-            FROM tenant."FormCatalogItems" AS item
-            CROSS JOIN LATERAL jsonb_each_text(item."FieldValuesJson") AS value(key, text)
-            WHERE item."TenantId" = {tenantId} AND item."CatalogId" = {catalogId} AND value.text <> ''
-            GROUP BY value.key
-            """).ToListAsync(ct);
-        return new FormCatalogFieldsRow(stored.FieldsJson, stored.Presentation,
-            counts.ToDictionary(row => row.Key, row => row.Count, StringComparer.Ordinal));
+        var counts = JsonSerializer.Deserialize<Dictionary<string, int>>(stored.FieldOptionCounts) ?? [];
+        return new FormCatalogFieldsRow(stored.FieldsJson, stored.Presentation, counts);
     }
 
     public async Task<FormCatalogPresentationRow?> FindPresentationAsync(Guid catalogId, CancellationToken ct)
@@ -390,26 +381,28 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         items.Select(item => new FormCatalogOptionRow(item.Id, item.Code, item.CodeNormalized, item.Text, item.Position, item.IsActive));
 
     // Sin ordenar por estado ni por Lo usan, esas columnas no se calculan: se resuelven al leer solo las filas de la página.
-    private IQueryable<CatalogProjection> Project(Guid tenantId, IQueryable<FormCatalog> catalogs) =>
-        Project(tenantId, catalogs.Select(catalog => new CatalogWithStatus { Catalog = catalog, Status = 0, UsedByCount = 0 }));
+    private static IQueryable<CatalogProjection> Project(IQueryable<FormCatalog> catalogs) =>
+        Project(catalogs.Select(catalog => new CatalogWithStatus { Catalog = catalog, Status = 0, UsedByCount = 0 }));
 
     private IQueryable<CatalogProjection> ProjectWithStatus(Guid tenantId, IQueryable<FormCatalog> catalogs,
         bool contactsChannelAvailable) =>
-        Project(tenantId, from catalog in catalogs
+        Project(from catalog in catalogs
                           join status in CatalogStatuses(tenantId, contactsChannelAvailable) on catalog.Id equals status.Id
                           select new CatalogWithStatus { Catalog = catalog, Status = status.Status, UsedByCount = 0 });
 
     private IQueryable<CatalogProjection> ProjectWithUsedBy(Guid tenantId, IQueryable<FormCatalog> catalogs) =>
-        Project(tenantId, from catalog in catalogs
-                          join used in CatalogUsedByCounts(tenantId) on catalog.Id equals used.Id
-                          select new CatalogWithStatus
-                          {
-                              Catalog = catalog,
-                              Status = 0,
-                              UsedByCount = used.UsedByCount,
-                          });
+        Project(catalogs.Select(catalog => new CatalogWithStatus
+        {
+            Catalog = catalog,
+            Status = 0,
+            UsedByCount = context.Set<FormCatalogUsageReference>().Count(reference =>
+                reference.TenantId == tenantId && reference.CatalogId == catalog.Id &&
+                (reference.IsActiveVersion || !context.Set<FormCatalogUsageReference>().Any(active =>
+                    active.TenantId == reference.TenantId && active.CatalogId == reference.CatalogId &&
+                    active.FormId == reference.FormId && active.IsActiveVersion))),
+        }));
 
-    private IQueryable<CatalogProjection> Project(Guid tenantId, IQueryable<CatalogWithStatus> catalogs) =>
+    private static IQueryable<CatalogProjection> Project(IQueryable<CatalogWithStatus> catalogs) =>
         catalogs.Select(row => new CatalogProjection
         {
             Id = row.Catalog.Id,
@@ -419,59 +412,15 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
             ValueType = row.Catalog.ValueType,
             Filters = row.Catalog.Filters,
             IsActive = row.Catalog.IsActive,
-            TotalItems = context.Set<FormCatalogItem>().Count(item => item.TenantId == tenantId && item.CatalogId == row.Catalog.Id),
-            ActiveItems = context.Set<FormCatalogItem>()
-                .Count(item => item.TenantId == tenantId && item.CatalogId == row.Catalog.Id && item.IsActive),
-            OptionsCount = row.Catalog.Source == FormCatalogSource.Manual
-                ? context.Set<FormCatalogItem>().Count(item => item.TenantId == tenantId && item.CatalogId == row.Catalog.Id)
-                : null,
+            TotalItems = row.Catalog.OptionCount,
+            ActiveItems = row.Catalog.ActiveOptionCount,
+            OptionsCount = row.Catalog.Source == FormCatalogSource.Manual ? row.Catalog.OptionCount : null,
             UsedByCount = row.UsedByCount,
             Status = row.Status,
             ModifiedAtUtc = row.Catalog.ModifiedAtUtc ?? row.Catalog.CreatedAtUtc,
             ModifiedBy = row.Catalog.ModifiedBy ?? row.Catalog.CreatedBy,
             Version = row.Catalog.Version,
         });
-
-    private IQueryable<CatalogUsedByProjection> CatalogUsedByCounts(Guid tenantId) =>
-        context.Database.SqlQuery<CatalogUsedByProjection>($"""
-            SELECT
-                c."Id" AS "Id",
-                COALESCE(counts.used_by_count, 0)::int AS "UsedByCount"
-            FROM tenant."FormCatalogs" AS c
-            LEFT JOIN (
-                SELECT
-                    u.catalog_id,
-                    count(DISTINCT u.form_id)::int AS used_by_count
-                FROM (
-                    SELECT
-                        CASE WHEN btrim(q ->> 'catalogId') ~* {UuidPattern} THEN btrim(q ->> 'catalogId')::uuid ELSE NULL END AS catalog_id,
-                        d."Id" AS form_id
-                    FROM tenant."FormDefinitions" AS d
-                    CROSS JOIN LATERAL jsonb_array_elements(
-                        CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
-                            THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END
-                    ) AS q
-                    WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted" AND (q ->> 'catalogId') IS NOT NULL
-                    UNION
-                    SELECT
-                        CASE WHEN btrim(q ->> 'catalogId') ~* {UuidPattern} THEN btrim(q ->> 'catalogId')::uuid ELSE NULL END AS catalog_id,
-                        d."Id" AS form_id
-                    FROM tenant."FormDefinitions" AS d
-                    INNER JOIN tenant."FormDefinitionStates" AS s
-                        ON s."TenantId" = d."TenantId" AND s."DefinitionId" = d."Id"
-                    INNER JOIN tenant."FormVersions" AS v
-                        ON v."TenantId" = s."TenantId" AND v."Id" = s."ActiveVersionId"
-                    CROSS JOIN LATERAL jsonb_array_elements(
-                        CASE WHEN jsonb_typeof(v."Questions") = 'array'
-                            THEN v."Questions" ELSE '[]'::jsonb END
-                    ) AS q
-                    WHERE d."TenantId" = {tenantId} AND NOT d."IsDeleted" AND (q ->> 'catalogId') IS NOT NULL
-                ) AS u
-                WHERE u.catalog_id IS NOT NULL
-                GROUP BY u.catalog_id
-            ) AS counts ON counts.catalog_id = c."Id"
-            WHERE c."TenantId" = {tenantId}
-            """);
 
     /// <summary>
     /// Calcula en PostgreSQL el orden por estado de cada catálogo de la organización (0 activo y usable, 1 no se puede usar,
@@ -484,10 +433,7 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
                 CASE
                     WHEN NOT c."IsActive" THEN 2
                     WHEN c."Source" = {ManualSource} THEN
-                        CASE WHEN EXISTS (
-                            SELECT 1 FROM tenant."FormCatalogItems" AS item
-                            WHERE item."TenantId" = {tenantId} AND item."CatalogId" = c."Id" AND item."IsActive"
-                        ) THEN 0 ELSE 1 END
+                        CASE WHEN c."ActiveOptionCount" > 0 THEN 0 ELSE 1 END
                     WHEN c."Source" = {ContactsSource} THEN
                         CASE WHEN {contactsChannelAvailable}
                             AND c."Filters" IS NOT NULL
@@ -592,23 +538,10 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
         public string LowerText { get; init; } = null!;
     }
 
-    /// <summary>Un parecido de una búsqueda, como lo devuelve el SQL.</summary>
-    private sealed class ValuesCountProjection
-    {
-        public string Key { get; init; } = null!;
-        public int Count { get; init; }
-    }
-
     private sealed class CatalogStatusProjection
     {
         public Guid Id { get; init; }
         public int Status { get; init; }
-    }
-
-    private sealed class CatalogUsedByProjection
-    {
-        public Guid Id { get; init; }
-        public int UsedByCount { get; init; }
     }
 
     /// <summary>El catálogo con su orden por estado o por «Lo usan», para armar las proyecciones del listado con una sola.</summary>
