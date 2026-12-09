@@ -50,7 +50,14 @@ public static class PlatformPermissions
 
     public static class Settings
     {
+        public const string Read = "platform.settings.read";
         public const string Manage = "platform.settings.manage";
+    }
+
+    public static class Integrations
+    {
+        public const string Read = "platform.integrations.read";
+        public const string Manage = "platform.integrations.manage";
     }
 
     /// <summary>
@@ -58,7 +65,8 @@ public static class PlatformPermissions
     /// factor (E9). Atender chats, usar el Asistente y consultar no la piden.
     /// </summary>
     public static IReadOnlyCollection<string> RequiringRecentProof { get; } =
-    [Tenants.Manage, Accounts.Manage, Recoveries.Manage, Legal.Manage, Operators.Manage, Settings.Manage, Assistant.Configure, WhatsApp.Manage];
+    [Tenants.Manage, Accounts.Manage, Recoveries.Manage, Legal.Manage, Operators.Manage, Settings.Manage,
+        Assistant.Configure, WhatsApp.Manage, Integrations.Manage];
 
     /// <summary>Permisos iniciales anteriores a módulos opcionales; solo para reparar indicadores de operador legados.</summary>
     public static IReadOnlyCollection<string> LegacyBootstrap { get; } =
@@ -80,6 +88,9 @@ public static class PlatformPermissions
         Assistant.Read,
         WhatsApp.Manage,
         WhatsApp.Attend,
+        Settings.Read,
+        Integrations.Read,
+        Integrations.Manage,
     ];
 
     /// <summary>
@@ -93,6 +104,8 @@ public static class PlatformPermissions
             [Tenants.Manage] = [Tenants.Read],
             [Accounts.Manage] = [Accounts.Read],
             [Assistant.Configure] = [Assistant.Read],
+            [Settings.Manage] = [Settings.Read],
+            [Integrations.Manage] = [Integrations.Read],
         }.AsReadOnly();
 
     /// <summary>El catálogo de Plataforma con lo que incluye cada permiso; lo efectivo es <see cref="PermissionInclusions.Effective"/>.</summary>

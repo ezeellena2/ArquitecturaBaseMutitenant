@@ -1,12 +1,12 @@
 # Etapa MCP: integraciones por organización (KAN-341)
 
-**Estado:** pendiente · planificada el 2026-12-05 · espera a KAN-335 (el catálogo neutral de lecturas y datasets) · ticket [KAN-341](https://ezequielellena0003.atlassian.net/browse/KAN-341) (épico KAN-7) · [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), pilar 3 y §5.3.
+**Estado:** en implementación · planificada el 2026-12-05 · ticket [KAN-341](https://ezequielellena0003.atlassian.net/browse/KAN-341) (épico KAN-7) · [ADR 0074](../decisions/0074-ia-integral-reportes-y-mcp.md), pilar 3 y §5.3.
 
 | Parte | Tareas | Estado |
 |---|---|---|
 | Decisiones de producto | D1–D6 | Hechas por el usuario (2026-12-05; D6, 2026-12-06) |
-| Tablero | F0 | Pendiente: lo dibuja «Multitenant · Diseño» antes de F1 |
-| Contrato | K0, K1 | Pendiente |
+| Tablero | F0 | Aprobado por el usuario el 2026-12-08, [lienzo v3](https://claude.ai/artifact/8RbHmRz43Kdrb9YU28Ua9i) |
+| Contrato | K0, K1 | Hechos |
 | Back | B1–B8 | Pendiente |
 | Front | F1–F4 | Pendiente |
 
@@ -73,6 +73,8 @@ Todas con `[Access(Access.Business)]`, `[FeatureGate("integrations")]` y `[HasPe
 | `POST api/organization/integrations/{id}/rotate` `[Idempotent]` | `{ expiresInDays, version }` | `IntegrationCredentialCreated` |
 | `POST api/organization/integrations/{id}/revoke` | `{ version }` | 204 |
 | `GET api/organization/integrations/{id}/feedback?page&pageSize` | — | `PagedResult<IntegrationFeedbackRow>`, lo más nuevo primero (D6) |
+| `GET api/organization/integrations/companies?page&pageSize&search` | — | `PagedResult<IntegrationCompanyOption>` |
+| `GET api/organization/integrations/roles?page&pageSize&search&companyId` | — | `PagedResult<IntegrationRoleOption>` |
 
 - `IntegrationCredentialRow`: `id`, `name`, `prefix`, `last4`, `status` (`active`, `expired` o `revoked`), `expiresAtUtc`, `lastUsedAtUtc` (nulo si nunca se usó), `roles: [{ roleId, roleName, companyId, companyName }]` y `version`.
 - `IntegrationCredentialDetail` suma `description`, `createdAtUtc`, `createdBy: { kind: "user"|"platformOperator", name }` y `revokedAtUtc`.
@@ -80,10 +82,11 @@ Todas con `[Access(Access.Business)]`, `[FeatureGate("integrations")]` y `[HasPe
 - `expiresInDays` vale 30, 90, 180 o 365.
 - `name` es un texto libre de 1 a 80 caracteres ([textos-libres](../rules/textos-libres.md)), único entre las credenciales activas de la organización.
 - Un rol con `companyId` sigue `RoleAssignment.Check`.
+- Los dos selectores devuelven `{ id, name }` por opción. Sin `companyId` se ofrecen los roles de la organización. El listado de roles aplica el mismo límite de asignación que el guardado, incluido el rol Dueño.
 
 ### Rutas de Plataforma
 
-Todas con `[Access(Access.Platform)]`. Listar pide `platform.integrations.read`; crear, rotar y dar de baja piden `platform.integrations.manage` y un `reason` obligatorio (texto libre de 1 a 500). Cada una deja su `SecurityEvent` (`IntegrationCredentialCreatedByOperator`, `…RotatedByOperator`, `…RevokedByOperator`) y entra con `ITenantScope.Enter` después de autorizar.
+Todas con `[Access(Access.Platform)]`. Listar credenciales pide `platform.integrations.read` y los selectores piden `platform.integrations.manage`. Crear, rotar y dar de baja piden `platform.integrations.manage` y un `reason` obligatorio (texto libre de 1 a 500). Cada escritura deja su `SecurityEvent` (`IntegrationCredentialCreatedByOperator`, `…RotatedByOperator`, `…RevokedByOperator`). Las rutas entran con `ITenantScope.Enter` después de autorizar.
 
 | Ruta | Cuerpo |
 |---|---|
@@ -91,6 +94,8 @@ Todas con `[Access(Access.Platform)]`. Listar pide `platform.integrations.read`;
 | `POST api/platform/tenants/{tenantId}/integrations` `[Idempotent]` | `{ name, description?, roles, expiresInDays, reason }` |
 | `POST api/platform/tenants/{tenantId}/integrations/{id}/rotate` `[Idempotent]` | `{ expiresInDays, version, reason }` |
 | `POST api/platform/tenants/{tenantId}/integrations/{id}/revoke` | `{ version, reason }` |
+| `GET api/platform/tenants/{tenantId}/integrations/companies?page&pageSize&search` | — |
+| `GET api/platform/tenants/{tenantId}/integrations/roles?page&pageSize&search&companyId` | — |
 
 El operador puede dar cualquier rol de la organización menos el Dueño: no tiene permisos de organización con los que compararlos (ADR 0042), y su permiso de Plataforma es el control. Una organización con el módulo apagado responde 409 `Integrations.ModuleDisabled` en Plataforma, porque el operador sí la ve, y 404 en la organización.
 
@@ -133,6 +138,7 @@ Tres familias de herramientas y una fija:
 | `AlreadyRevoked` | 409 |
 | `OwnerRoleNotAllowed` | 422 |
 | `Invalid` | 401 |
+| `SecretAlreadyIssued` | 409 al reintentar un alta o rotación confirmada con la misma clave |
 | `Integrations.ModuleDisabled` | 409, solo en Plataforma |
 | Los heredados de roles | `Roles.Role.PermissionsNotHeld` 403; los de `RoleAssignmentErrors` 422 |
 | Los estándar de validación y concurrencia | 400 y 409 |
@@ -262,6 +268,7 @@ No hay acciones nuevas. Crear, rotar o dar de baja una credencial muestra un sec
 
 ## Cambios al contrato
 
+- **K1 (2026-12-09):** selectores paginados de empresa y rol con el permiso propio de Integraciones en cada acceso. Alta y rotación usan `DurableReference` y devuelven `Integrations.Credential.SecretAlreadyIssued` al repetir una operación confirmada con la misma clave, para no guardar ni volver a entregar el secreto. El F0 aprobado agrega `platform.settings.read` al GET de configuración, incluido por `platform.settings.manage`. `integrationFeedbackRetentionDays` se publica en la respuesta; es opcional al actualizar, con 90 días por defecto y persistencia en B8.
 - **B5 (2026-12-06):** `ReportTexts.Name(definition, culture)` y `ReportTexts.Column(definition, key, culture)` piden la cultura (ya no hay versión sin ella: el turno corre fuera del pedido). `ReportDatasetDefinition.ToCapability()` da la `ReadCapability` con que `CapabilityInvoker` autoriza un dataset (sin parámetros) y `ReportQueryPolicy.All` lista los registrados: el MCP los usa igual. La herramienta del Asistente es `report` `{dataset: "members@1", query: {filters, groupBy, metrics, sort}}`, con la lista precargada `report_datasets` `{datasets: [{dataset, name, dimensions, metrics}]}`; un segundo reporte del turno es `Assistant.Report.OnePerTurn`. El reporte guardado es `tenant."AssistantReports"` (`Dataset`, `DatasetVersion`, `Query` jsonb, `SubjectUserIds`).
 
 ## Para decidir

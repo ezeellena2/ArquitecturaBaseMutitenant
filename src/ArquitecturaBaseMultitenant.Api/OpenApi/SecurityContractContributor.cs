@@ -87,9 +87,9 @@ internal sealed class SecurityContractContributor : IHttpContractContributor
     private static void DescribeSettings(OpenApiDocument document)
     {
         Append(document, Settings, HttpMethod.Get,
-            "rateLimits (E9): los doce perfiles cerrados de cuotas compartidas, con ventanas fijas UTC y sin cola.");
+            "rateLimits (E9): los trece perfiles cerrados de cuotas compartidas, con ventanas fijas UTC y sin cola.");
         Append(document, Settings, HttpMethod.Put,
-            "rateLimits (E9) es opcional: omitirlo conserva las cuotas guardadas y enviarlo exige los doce perfiles completos, permitLimit entre 1 y 1.000.000 y windowSeconds entre 1 y 86.400, sin cero para apagar una cuota. Conserva version, reason, la respuesta {version} y el permiso; además pide prueba reciente.");
+            "rateLimits (E9) es opcional: omitirlo conserva las cuotas guardadas y enviarlo exige los doce perfiles previos completos y permite omitir integrationCall si conserva su valor, permitLimit entre 1 y 1.000.000 y windowSeconds entre 1 y 86.400, sin cero para apagar una cuota. Conserva version, reason, la respuesta {version} y el permiso; además pide prueba reciente.");
         HttpContractDocumentation.AddErrors(document, Settings, HttpMethod.Put, [E(400, ValidationError.ErrorCode)]);
     }
 
@@ -166,7 +166,8 @@ internal sealed class SecurityContractContributor : IHttpContractContributor
                 var quota = name.EndsWith("Input", StringComparison.Ordinal) ? "RateLimitQuotaInput" : "RateLimitQuotaResponse";
                 foreach (var key in limits.Properties!.Keys.ToArray()) limits.Properties[key] = new OpenApiSchemaReference(quota, document);
                 limits.Required = limits.Properties.Keys.ToHashSet(StringComparer.Ordinal);
-                limits.Description = "Los doce perfiles cerrados (E9): ip, publicIp, identity, tenant, loginCode, loginVerify, invitationPreview, invitationAccept, assistantQuickQuery, assistantConversation, assistantNewKey y whatsAppWebhook.";
+                if (name == "PlatformRateLimitsInput") limits.Required.Remove("integrationCall");
+                limits.Description = "Los trece perfiles cerrados (E9, KAN-341). integrationCall se parte por credencial.";
             }
         foreach (var name in new[] { "RateLimitQuotaResponse", "RateLimitQuotaInput" })
             if (Schema(schemas, name) is { } quota)

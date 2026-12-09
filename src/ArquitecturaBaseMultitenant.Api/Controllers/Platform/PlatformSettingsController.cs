@@ -16,10 +16,10 @@ namespace ArquitecturaBaseMultitenant.Api.Controllers.Platform;
 [Route("api/platform/settings")]
 [Tags("Configuración de Plataforma")]
 [Access(Access.Platform)]
-[HasPlatformPermission(PlatformPermissions.Settings.Manage)]
 public sealed class PlatformSettingsController(IPlatformSettingsService service) : ControllerBase
 {
     [HttpGet]
+    [HasPlatformPermission(PlatformPermissions.Settings.Read)]
     [ProducesResponseType<PlatformSettingsResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
@@ -28,6 +28,7 @@ public sealed class PlatformSettingsController(IPlatformSettingsService service)
         (await service.GetAsync(cancellationToken)).ToActionResult(this);
 
     [HttpPut]
+    [HasPlatformPermission(PlatformPermissions.Settings.Manage)]
     [ProducesResponseType<VersionResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]

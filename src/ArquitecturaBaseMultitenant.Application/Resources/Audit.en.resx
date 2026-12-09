@@ -154,4 +154,5 @@
   <data name="ActorRole.System" xml:space="preserve"><value>Automatic</value></data>
   <data name="Target.Platform" xml:space="preserve"><value>Platform</value></data>
   <data name="Target.UnknownAccount" xml:space="preserve"><value>Unknown account</value></data>
+  <data name="Actor.Integration" xml:space="preserve"><value>Integration {0}</value></data>
 </root>

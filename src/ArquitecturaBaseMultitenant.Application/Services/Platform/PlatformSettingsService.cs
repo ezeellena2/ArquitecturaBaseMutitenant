@@ -61,7 +61,7 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                 if (settings.SalesEmail != salesEmail.Value) changes.AddBoolean("salesEmailChanged", false, true);
                 if (settings.SupportEmail != supportEmail.Value) changes.AddBoolean("supportEmailChanged", false, true);
                 // Sin rateLimits se conservan las cuotas; con ellas, el diff nombra cada valor que cambió.
-                var rateLimits = request.RateLimits?.ToLimits();
+                var rateLimits = request.RateLimits?.ToLimits(settings.RateLimits.IntegrationCall);
                 if (rateLimits is not null) AddRateLimitChanges(changes, settings.RateLimits, rateLimits);
                 AddRuleChanges(changes, settings, request);
                 var changed = settings.Update(request.ConsumerSignup!.Value, request.BusinessSignup!.Value,

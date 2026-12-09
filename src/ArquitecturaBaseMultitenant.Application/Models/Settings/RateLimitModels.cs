@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Settings;
 /// la organización del claim, si las hay. El servicio arma con ellas las particiones y nunca guarda la IP completa.
 /// </summary>
 public sealed record RateLimitRequest(IReadOnlyList<RateLimitProfile> Profiles, string? IpAddress, Guid? UserId,
-    Guid? TenantId)
+    Guid? TenantId, Guid? IntegrationCredentialId = null)
 {
     public override string ToString() => nameof(RateLimitRequest);
 }

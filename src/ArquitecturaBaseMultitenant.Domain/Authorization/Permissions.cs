@@ -73,6 +73,11 @@ public static class Permissions
         public const string Manage = "publicpage.manage";
     }
 
+    public static class Integrations
+    {
+        public const string Manage = "integrations.manage";
+    }
+
     public static class Company
     {
         public static class Members
@@ -111,6 +116,7 @@ public static class Permissions
         Forms.CatalogsRead,
         Forms.CatalogsManage,
         Forms.PersonDataManage,
+        Integrations.Manage,
     ];
 
     public static IReadOnlyCollection<string> CompanyScoped { get; } =

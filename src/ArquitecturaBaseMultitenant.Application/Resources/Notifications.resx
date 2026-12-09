@@ -115,4 +115,6 @@
   <data name="LoginMethodPrimaryPhone.Subject" xml:space="preserve"><value>Cambiaste el método principal de tu cuenta</value></data>
   <data name="LoginMethodPrimaryPhone.Title" xml:space="preserve"><value>Cambiaste tu método principal</value></data>
   <data name="LoginMethodPrimaryPhone.Body" xml:space="preserve"><value>{0} El {1} a las {2} elegiste el teléfono {3} como método principal de tu cuenta de {4}. Desde ahora, los avisos llegan ahí.</value></data>
+  <data name="IntegrationCredentialExpiring.Title" xml:space="preserve"><value>Está por vencer una integración</value></data>
+  <data name="IntegrationCredentialExpiring.Body" xml:space="preserve"><value>La integración {0} vence el {1}. Si la seguís usando, rotá su secreto.</value></data>
 </root>

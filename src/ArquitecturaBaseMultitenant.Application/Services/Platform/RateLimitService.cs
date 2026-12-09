@@ -80,6 +80,9 @@ internal sealed class RateLimitService(IPlatformSettingsReader settings, IOption
         RateLimitPartitionKind.Tenant => (request.TenantId
             ?? throw new ArgumentException("An organization quota needs the organization of the claim.", nameof(request)))
             .ToString("N", CultureInfo.InvariantCulture),
+        RateLimitPartitionKind.IntegrationCredential => (request.IntegrationCredentialId
+            ?? throw new ArgumentException("An integration quota needs the signed credential.", nameof(request)))
+            .ToString("N", CultureInfo.InvariantCulture),
         _ => ipHasher.Hash(request.IpAddress),
     };
 

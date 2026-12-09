@@ -11,10 +11,13 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Platform;
 public sealed record PlatformSettingsResponse(ConsumerSignupMode ConsumerSignup, BusinessSignupMode BusinessSignup,
     int MaxOwnedOrganizations, Email? SalesEmail, Email? SupportEmail, uint Version, PlatformRateLimitsResponse RateLimits,
     int LoginAuditRetentionMonths, int LoginCodeRetentionDays, int ClosedInvitationRetentionDays,
-    string AppName, string SenderName, string? EmailLogoUrl, string? SenderAddress);
+    string AppName, string SenderName, string? EmailLogoUrl, string? SenderAddress)
+{
+    public int IntegrationFeedbackRetentionDays { get; init; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
+}
 
 /// <summary>
-/// Sin <see cref="RateLimits"/> se conservan las cuotas guardadas; con ellas, van los doce perfiles completos. Cada plazo y el
+/// Sin <see cref="RateLimits"/> se conservan las cuotas guardadas. El perfil nuevo de integraciones se puede omitir durante la convivencia. Cada plazo y el
 /// nombre, el remitente y el logo, si faltan, conservan lo guardado; un logo vacío lo quita.
 /// </summary>
 public sealed record UpdatePlatformSettingsRequest(ConsumerSignupMode? ConsumerSignup, BusinessSignupMode? BusinessSignup,
@@ -24,6 +27,7 @@ public sealed record UpdatePlatformSettingsRequest(ConsumerSignupMode? ConsumerS
     public int? LoginAuditRetentionMonths { get; init; }
     public int? LoginCodeRetentionDays { get; init; }
     public int? ClosedInvitationRetentionDays { get; init; }
+    public int? IntegrationFeedbackRetentionDays { get; init; }
     public string? AppName { get; init; }
     public string? SenderName { get; init; }
     public string? EmailLogoUrl { get; init; }
@@ -44,13 +48,15 @@ public sealed record RateLimitQuotaResponse(int PermitLimit, int WindowSeconds)
     }
 }
 
-/// <summary>Los doce perfiles cerrados de cuotas compartidas que edita Plataforma (E9).</summary>
+/// <summary>Los trece perfiles cerrados de cuotas compartidas que edita Plataforma (E9).</summary>
 public sealed record PlatformRateLimitsResponse(RateLimitQuotaResponse Ip, RateLimitQuotaResponse PublicIp,
     RateLimitQuotaResponse Identity, RateLimitQuotaResponse Tenant, RateLimitQuotaResponse LoginCode,
     RateLimitQuotaResponse LoginVerify, RateLimitQuotaResponse InvitationPreview, RateLimitQuotaResponse InvitationAccept,
     RateLimitQuotaResponse AssistantQuickQuery, RateLimitQuotaResponse AssistantConversation,
     RateLimitQuotaResponse AssistantNewKey, RateLimitQuotaResponse WhatsAppWebhook)
 {
+    public required RateLimitQuotaResponse IntegrationCall { get; init; }
+
     public static PlatformRateLimitsResponse From(PlatformRateLimits limits)
     {
         ArgumentNullException.ThrowIfNull(limits);
@@ -59,24 +65,28 @@ public sealed record PlatformRateLimitsResponse(RateLimitQuotaResponse Ip, RateL
             RateLimitQuotaResponse.From(limits.LoginCode), RateLimitQuotaResponse.From(limits.LoginVerify),
             RateLimitQuotaResponse.From(limits.InvitationPreview), RateLimitQuotaResponse.From(limits.InvitationAccept),
             RateLimitQuotaResponse.From(limits.AssistantQuickQuery), RateLimitQuotaResponse.From(limits.AssistantConversation),
-            RateLimitQuotaResponse.From(limits.AssistantNewKey), RateLimitQuotaResponse.From(limits.WhatsAppWebhook));
+            RateLimitQuotaResponse.From(limits.AssistantNewKey), RateLimitQuotaResponse.From(limits.WhatsAppWebhook))
+        { IntegrationCall = RateLimitQuotaResponse.From(limits.IntegrationCall) };
     }
 }
 
 /// <summary>Una cuota editada: los dos valores son obligatorios, entre 1 y 1.000.000 pedidos y entre 1 y 86.400 segundos.</summary>
 public sealed record RateLimitQuotaInput(int? PermitLimit, int? WindowSeconds);
 
-/// <summary>Los doce perfiles editados; si llegan, llegan todos.</summary>
+/// <summary>Las cuotas editadas. Los clientes anteriores pueden omitir la de integraciones.</summary>
 public sealed record PlatformRateLimitsInput(RateLimitQuotaInput? Ip, RateLimitQuotaInput? PublicIp,
     RateLimitQuotaInput? Identity, RateLimitQuotaInput? Tenant, RateLimitQuotaInput? LoginCode,
     RateLimitQuotaInput? LoginVerify, RateLimitQuotaInput? InvitationPreview, RateLimitQuotaInput? InvitationAccept,
     RateLimitQuotaInput? AssistantQuickQuery, RateLimitQuotaInput? AssistantConversation,
     RateLimitQuotaInput? AssistantNewKey, RateLimitQuotaInput? WhatsAppWebhook)
 {
-    /// <summary>Las cuotas pedidas, ya validadas: los doce perfiles con sus dos valores.</summary>
-    public PlatformRateLimits ToLimits() => new(Quota(Ip), Quota(PublicIp), Quota(Identity), Quota(Tenant),
+    public RateLimitQuotaInput? IntegrationCall { get; init; }
+
+    /// <summary>Las cuotas validadas, conservando la de integraciones si el cliente no la envió.</summary>
+    public PlatformRateLimits ToLimits(RateLimitQuota existingIntegrationCall) => new(Quota(Ip), Quota(PublicIp), Quota(Identity), Quota(Tenant),
         Quota(LoginCode), Quota(LoginVerify), Quota(InvitationPreview), Quota(InvitationAccept),
-        Quota(AssistantQuickQuery), Quota(AssistantConversation), Quota(AssistantNewKey), Quota(WhatsAppWebhook));
+        Quota(AssistantQuickQuery), Quota(AssistantConversation), Quota(AssistantNewKey), Quota(WhatsAppWebhook))
+    { IntegrationCall = IntegrationCall is { } input ? Quota(input) : existingIntegrationCall };
 
     private static RateLimitQuota Quota(RateLimitQuotaInput? input) =>
         new(input?.PermitLimit ?? 0, input?.WindowSeconds ?? 0);

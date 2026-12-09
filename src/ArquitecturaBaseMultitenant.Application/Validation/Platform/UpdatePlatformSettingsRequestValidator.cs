@@ -35,7 +35,7 @@ internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator
         RuleFor(request => request.EmailLogoUrl)
             .Must(url => string.IsNullOrEmpty(url) || PlatformSettings.IsSecureUrl(url))
             .WithMessage(_ => ValidationTexts.SecureUrlInvalid);
-        // Sin rateLimits se conservan las cuotas; con ellas, van los doce perfiles completos (E9).
+        // La cuota de integraciones es aditiva. Los clientes anteriores siguen enviando los otros doce perfiles.
         When(request => request.RateLimits is not null, () =>
         {
             var quota = new RateLimitQuotaInputValidator();
@@ -51,6 +51,7 @@ internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator
             RuleFor(request => request.RateLimits!.AssistantConversation).Quota(quota);
             RuleFor(request => request.RateLimits!.AssistantNewKey).Quota(quota);
             RuleFor(request => request.RateLimits!.WhatsAppWebhook).Quota(quota);
+            RuleFor(request => request.RateLimits!.IntegrationCall).SetValidator(quota!);
         });
     }
 }

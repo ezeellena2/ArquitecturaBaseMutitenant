@@ -16,4 +16,5 @@ public enum ErrorType
     ServiceUnavailable = 7,
     NotImplemented = 8,
     PayloadTooLarge = 9,
+    UnprocessableEntity = 10,
 }

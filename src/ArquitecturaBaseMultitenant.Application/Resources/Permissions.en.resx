@@ -106,4 +106,13 @@
   <data name="Area.formpersondata" xml:space="preserve"><value>People data</value></data>
   <data name="Permission.formpersondata.manage" xml:space="preserve"><value>Manage people data</value></data>
   <data name="PermissionDescription.formpersondata.manage" xml:space="preserve"><value>Define people data, such as Zone.</value></data>
+  <data name="Area.integrations" xml:space="preserve"><value>Integrations</value></data>
+  <data name="Permission.integrations.manage" xml:space="preserve"><value>Manage integrations</value></data>
+  <data name="PermissionDescription.integrations.manage" xml:space="preserve"><value>Create, edit, rotate and revoke integration credentials and view their feedback.</value></data>
+  <data name="Permission.platform.integrations.read" xml:space="preserve"><value>View organization integrations</value></data>
+  <data name="PermissionDescription.platform.integrations.read" xml:space="preserve"><value>View an organization's integration credentials.</value></data>
+  <data name="Permission.platform.integrations.manage" xml:space="preserve"><value>Manage organization integrations</value></data>
+  <data name="PermissionDescription.platform.integrations.manage" xml:space="preserve"><value>Create, rotate and revoke an organization's integration credentials with a reason.</value></data>
+  <data name="Permission.platform.settings.read" xml:space="preserve"><value>View platform settings</value></data>
+  <data name="PermissionDescription.platform.settings.read" xml:space="preserve"><value>View global platform settings.</value></data>
 </root>

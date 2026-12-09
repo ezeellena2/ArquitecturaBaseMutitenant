@@ -1,7 +1,7 @@
 namespace ArquitecturaBaseMultitenant.Domain.Settings;
 
 /// <summary>
-/// Los doce perfiles cerrados de cuotas compartidas (E9). Los cuatro primeros son generales: cada petición de la API cuenta
+/// Los trece perfiles cerrados de cuotas compartidas (E9). Los cuatro primeros son generales: cada petición de la API cuenta
 /// en los que le tocan. Los demás son de una ruta, que los declara con su metadata.
 /// </summary>
 public enum RateLimitProfile
@@ -18,6 +18,7 @@ public enum RateLimitProfile
     AssistantConversation,
     AssistantNewKey,
     WhatsAppWebhook,
+    IntegrationCall,
 }
 
 /// <summary>Lo que separa los pedidos de una cuota: la IP real, la identidad firmada o la organización del claim.</summary>
@@ -26,6 +27,7 @@ public enum RateLimitPartitionKind
     Ip,
     Identity,
     Tenant,
+    IntegrationCredential,
 }
 
 /// <summary>El nombre estable de cada perfil, el mismo del contrato, y la partición que usa.</summary>
@@ -45,6 +47,7 @@ public static class RateLimitProfiles
         RateLimitProfile.AssistantConversation => "assistantConversation",
         RateLimitProfile.AssistantNewKey => "assistantNewKey",
         RateLimitProfile.WhatsAppWebhook => "whatsAppWebhook",
+        RateLimitProfile.IntegrationCall => "integrationCall",
         _ => throw new ArgumentOutOfRangeException(nameof(profile)),
     };
 
@@ -54,6 +57,7 @@ public static class RateLimitProfiles
         RateLimitProfile.Identity or RateLimitProfile.AssistantQuickQuery or RateLimitProfile.AssistantConversation
             or RateLimitProfile.AssistantNewKey => RateLimitPartitionKind.Identity,
         RateLimitProfile.Tenant => RateLimitPartitionKind.Tenant,
+        RateLimitProfile.IntegrationCall => RateLimitPartitionKind.IntegrationCredential,
         _ when Enum.IsDefined(profile) => RateLimitPartitionKind.Ip,
         _ => throw new ArgumentOutOfRangeException(nameof(profile)),
     };

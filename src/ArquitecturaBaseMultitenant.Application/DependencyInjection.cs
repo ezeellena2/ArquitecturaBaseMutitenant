@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Application.Services.Home;
 using ArquitecturaBaseMultitenant.Application.Services.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
+using ArquitecturaBaseMultitenant.Application.Services.Integrations;
 using ArquitecturaBaseMultitenant.Application.Services.Invitations;
 using ArquitecturaBaseMultitenant.Application.Services.Legal;
 using ArquitecturaBaseMultitenant.Application.Services.Messaging;
@@ -55,6 +56,7 @@ public static class DependencyInjection
             .AddLegal()
             .AddInvitations()
             .AddIdentity()
+            .AddIntegrations()
             .AddDurableIdempotency();
         services.AddScoped<DisplayFormatter>();
         // Los topes de los módulos (ADR 0069 §4): cada módulo suma su IModuleLimitContributor en su propio registro.

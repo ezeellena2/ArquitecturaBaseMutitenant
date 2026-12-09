@@ -42,6 +42,8 @@ public sealed class PermissionInclusionsTests
             ["platform.tenants.manage"] = ["platform.tenants.read"],
             ["platform.accounts.manage"] = ["platform.accounts.read"],
             ["platform.assistant.configure"] = ["platform.assistant.read"],
+            ["platform.settings.manage"] = ["platform.settings.read"],
+            ["platform.integrations.manage"] = ["platform.integrations.read"],
         }, PlatformPermissions.All.Where(code => PlatformPermissions.Inclusions.Of(code).Count > 0)
             .ToDictionary(code => code, code => PlatformPermissions.Inclusions.Of(code).ToArray()));
         Assert.Equal(Permissions.All, Permissions.Inclusions.All);

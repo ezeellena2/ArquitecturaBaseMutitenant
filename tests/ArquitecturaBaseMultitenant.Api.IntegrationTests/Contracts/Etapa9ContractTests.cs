@@ -38,6 +38,7 @@ public sealed class Etapa9ContractTests(ApiFactory factory)
     private static readonly string[] RateLimitProfiles =
     [
         "ip", "publicIp", "identity", "tenant", "loginCode", "loginVerify", "invitationPreview", "invitationAccept",
+        "integrationCall",
         "assistantQuickQuery", "assistantConversation", "assistantNewKey", "whatsAppWebhook",
     ];
 
@@ -131,8 +132,10 @@ public sealed class Etapa9ContractTests(ApiFactory factory)
         var schemas = Contract()["components"]!["schemas"]!;
         Assert.Contains("rateLimits", Strings(schemas["PlatformSettingsResponse"]!["required"]!));
         Assert.DoesNotContain("rateLimits", Strings(schemas["UpdatePlatformSettingsHttpRequest"]!["required"] ?? new JsonArray()));
-        foreach (var name in new[] { "PlatformRateLimitsResponse", "PlatformRateLimitsInput" })
-            Assert.Equal(RateLimitProfiles.Order(StringComparer.Ordinal), Strings(schemas[name]!["required"]!));
+        var profiles = RateLimitProfiles.Order(StringComparer.Ordinal);
+        Assert.Equal(profiles, Strings(schemas["PlatformRateLimitsResponse"]!["required"]!));
+        Assert.Equal(profiles.Where(profile => profile != "integrationCall"), Strings(schemas["PlatformRateLimitsInput"]!["required"]!));
+        Assert.NotNull(schemas["PlatformRateLimitsInput"]!["properties"]!["integrationCall"]);
         var quota = schemas["RateLimitQuotaInput"]!["properties"]!;
         Assert.Equal("1", quota["permitLimit"]!["minimum"]!.ToString());
         Assert.Equal("1000000", quota["permitLimit"]!["maximum"]!.ToString());

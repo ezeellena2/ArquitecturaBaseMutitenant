@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 namespace ArquitecturaBaseMultitenant.Domain.UnitTests.Settings;
 
 /// <summary>
-/// Las cuotas compartidas de E9: doce perfiles cerrados con los nombres del contrato, cotas sin cero, ventanas fijas UTC
+/// Las cuotas compartidas de E9: trece perfiles cerrados con los nombres del contrato, cotas sin cero, ventanas fijas UTC
 /// alineadas para todas las réplicas y una configuración que conserva sus cuotas si no le llegan otras.
 /// </summary>
 public sealed class PlatformRateLimitsTests
@@ -13,13 +13,14 @@ public sealed class PlatformRateLimitsTests
     private static readonly Email Support = Email.Create("soporte@example.com").Value;
 
     [Fact]
-    public void The_twelve_profiles_keep_the_contract_names_and_their_partition()
+    public void The_thirteen_profiles_keep_the_contract_names_and_their_partition()
     {
         Assert.Equal(
         [
             "ip", "publicIp", "identity", "tenant", "loginCode", "loginVerify", "invitationPreview", "invitationAccept",
-            "assistantQuickQuery", "assistantConversation", "assistantNewKey", "whatsAppWebhook",
+            "assistantQuickQuery", "assistantConversation", "assistantNewKey", "whatsAppWebhook", "integrationCall",
         ], Enum.GetValues<RateLimitProfile>().Select(RateLimitProfiles.Name));
+        Assert.Equal(RateLimitPartitionKind.IntegrationCredential, RateLimitProfiles.PartitionOf(RateLimitProfile.IntegrationCall));
         Assert.Equal(RateLimitPartitionKind.Tenant, RateLimitProfiles.PartitionOf(RateLimitProfile.Tenant));
         Assert.All([RateLimitProfile.Identity, RateLimitProfile.AssistantQuickQuery, RateLimitProfile.AssistantConversation,
             RateLimitProfile.AssistantNewKey], profile =>
@@ -47,6 +48,7 @@ public sealed class PlatformRateLimitsTests
         Assert.Equal(new RateLimitQuota(10, 60), initial.For(RateLimitProfile.AssistantConversation));
         Assert.Equal(new RateLimitQuota(3, 900), initial.For(RateLimitProfile.AssistantNewKey));
         Assert.Equal(new RateLimitQuota(3_000, 60), initial.For(RateLimitProfile.WhatsAppWebhook));
+        Assert.Equal(new RateLimitQuota(120, 60), initial.For(RateLimitProfile.IntegrationCall));
     }
 
     [Theory]
@@ -68,7 +70,7 @@ public sealed class PlatformRateLimitsTests
     }
 
     [Fact]
-    public void Updating_without_limits_keeps_them_and_with_limits_replaces_the_twelve()
+    public void Updating_without_limits_keeps_them_and_with_limits_replaces_the_thirteen()
     {
         var custom = PlatformRateLimits.Initial with { LoginCode = new(5, 300) };
         var settings = PlatformSettings.Create(ConsumerSignupMode.Open, BusinessSignupMode.Open, 1, custom);

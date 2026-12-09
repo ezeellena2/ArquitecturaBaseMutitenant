@@ -25,10 +25,12 @@ public sealed class RateLimitOptions : IValidatableObject
     public RateLimitQuotaOptions AssistantNewKey { get; set; } = new(PlatformRateLimits.Initial.AssistantNewKey);
     public RateLimitQuotaOptions WhatsAppWebhook { get; set; } = new(PlatformRateLimits.Initial.WhatsAppWebhook);
 
+    public RateLimitQuotaOptions IntegrationCall { get; set; } = new(PlatformRateLimits.Initial.IntegrationCall);
+
     public PlatformRateLimits ToLimits() => new(Ip.ToQuota(), PublicIp.ToQuota(), Identity.ToQuota(), Tenant.ToQuota(),
         LoginCode.ToQuota(), LoginVerify.ToQuota(), InvitationPreview.ToQuota(), InvitationAccept.ToQuota(),
         AssistantQuickQuery.ToQuota(), AssistantConversation.ToQuota(), AssistantNewKey.ToQuota(),
-        WhatsAppWebhook.ToQuota());
+        WhatsAppWebhook.ToQuota()) { IntegrationCall = IntegrationCall.ToQuota() };
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

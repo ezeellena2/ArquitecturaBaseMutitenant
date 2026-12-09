@@ -14,6 +14,9 @@ public record Error(string Code, string Description, ErrorType Type, IReadOnlyDi
     public static Error Validation(string code, string description, IReadOnlyDictionary<string, object?>? metadata = null) =>
         new(code, description, ErrorType.Validation, metadata);
 
+    public static Error UnprocessableEntity(string code, string description) =>
+        new(code, description, ErrorType.UnprocessableEntity);
+
     public static Error Unauthorized(string code, string description, IReadOnlyDictionary<string, object?>? metadata = null) =>
         new(code, description, ErrorType.Unauthorized, metadata);
 

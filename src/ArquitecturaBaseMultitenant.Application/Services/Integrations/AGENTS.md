@@ -1,0 +1,1 @@
+Casos de uso de Integraciones. Leé [la ficha MCP](../../../../docs/features/mcp.md), [permisos](../../../../docs/rules/permisos.md), [multitenancy](../../../../docs/rules/multitenancy.md) y [guardado](../../../../docs/rules/guardado.md).

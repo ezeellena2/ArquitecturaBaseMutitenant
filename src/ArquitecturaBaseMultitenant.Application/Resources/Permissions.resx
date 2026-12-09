@@ -106,4 +106,13 @@
   <data name="Area.formpersondata" xml:space="preserve"><value>Datos de las personas</value></data>
   <data name="Permission.formpersondata.manage" xml:space="preserve"><value>Administrar los datos de las personas</value></data>
   <data name="PermissionDescription.formpersondata.manage" xml:space="preserve"><value>Definir los datos de las personas, como «Zona».</value></data>
+  <data name="Area.integrations" xml:space="preserve"><value>Integraciones</value></data>
+  <data name="Permission.integrations.manage" xml:space="preserve"><value>Administrar integraciones</value></data>
+  <data name="PermissionDescription.integrations.manage" xml:space="preserve"><value>Crear, editar, rotar y dar de baja credenciales y ver sus comentarios.</value></data>
+  <data name="Permission.platform.integrations.read" xml:space="preserve"><value>Ver integraciones de organizaciones</value></data>
+  <data name="PermissionDescription.platform.integrations.read" xml:space="preserve"><value>Ver las credenciales de integración de una organización.</value></data>
+  <data name="Permission.platform.integrations.manage" xml:space="preserve"><value>Administrar integraciones de organizaciones</value></data>
+  <data name="PermissionDescription.platform.integrations.manage" xml:space="preserve"><value>Crear, rotar y dar de baja credenciales de una organización con motivo.</value></data>
+  <data name="Permission.platform.settings.read" xml:space="preserve"><value>Ver configuración de plataforma</value></data>
+  <data name="PermissionDescription.platform.settings.read" xml:space="preserve"><value>Consultar los ajustes globales de la plataforma.</value></data>
 </root>

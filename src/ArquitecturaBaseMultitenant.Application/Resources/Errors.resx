@@ -230,4 +230,13 @@
   <data name="Reports.Query.MixedCurrencies" xml:space="preserve"><value>Para sumar montos, el reporte tiene que agrupar o filtrar por su moneda.</value></data>
   <data name="Reports.Query.TooComplex" xml:space="preserve"><value>El reporte pide demasiadas cosas a la vez. Simplificalo.</value></data>
   <data name="Reports.Query.Timeout" xml:space="preserve"><value>La consulta tardó demasiado. Probá con un filtro más acotado.</value></data>
+  <data name="Title.UnprocessableEntity" xml:space="preserve"><value>El pedido no se puede aplicar</value></data>
+  <data name="Integrations.Credential.NotFound" xml:space="preserve"><value>No encontramos la integración.</value></data>
+  <data name="Integrations.Credential.NameTaken" xml:space="preserve"><value>Ya hay una integración activa con ese nombre.</value></data>
+  <data name="Integrations.Credential.AlreadyRevoked" xml:space="preserve"><value>La integración ya se dio de baja.</value></data>
+  <data name="Integrations.Credential.OwnerRoleNotAllowed" xml:space="preserve"><value>Una integración no puede tener el rol Dueño.</value></data>
+  <data name="Integrations.Credential.Invalid" xml:space="preserve"><value>La credencial de integración no es válida.</value></data>
+  <data name="Integrations.ModuleDisabled" xml:space="preserve"><value>El módulo Integraciones está apagado para esta organización.</value></data>
+  <data name="Integrations.Credential.SecretAlreadyIssued" xml:space="preserve"><value>El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.</value></data>
+  <data name="Integrations.Tool.NotFound" xml:space="preserve"><value>La herramienta no está disponible para esta integración.</value></data>
 </root>

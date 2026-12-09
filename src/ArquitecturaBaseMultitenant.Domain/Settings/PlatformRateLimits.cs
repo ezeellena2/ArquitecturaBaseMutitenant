@@ -13,7 +13,7 @@ public sealed record RateLimitQuota(int PermitLimit, int WindowSeconds)
 }
 
 /// <summary>
-/// Las doce cuotas compartidas que edita Plataforma con motivo (E9). <see cref="Initial"/> son los valores de
+/// Las trece cuotas compartidas que edita Plataforma con motivo (E9). <see cref="Initial"/> son los valores de
 /// arranque (P3 moderados, y los cinco perfiles que ya existían con sus valores): sirven solo al crear la
 /// configuración y cambiarlos no pisa lo guardado.
 /// </summary>
@@ -22,6 +22,9 @@ public sealed record PlatformRateLimits(RateLimitQuota Ip, RateLimitQuota Public
     RateLimitQuota InvitationAccept, RateLimitQuota AssistantQuickQuery, RateLimitQuota AssistantConversation,
     RateLimitQuota AssistantNewKey, RateLimitQuota WhatsAppWebhook)
 {
+    // Las filas y las entradas de caché de la versión anterior usan el valor de arranque.
+    public RateLimitQuota IntegrationCall { get; init; } = new(120, 60);
+
     public static PlatformRateLimits Initial { get; } = new(
         Ip: new(300, 60), PublicIp: new(60, 60), Identity: new(120, 60), Tenant: new(600, 60),
         LoginCode: new(20, 900), LoginVerify: new(30, 900), InvitationPreview: new(60, 900),
@@ -42,9 +45,10 @@ public sealed record PlatformRateLimits(RateLimitQuota Ip, RateLimitQuota Public
         RateLimitProfile.AssistantConversation => AssistantConversation,
         RateLimitProfile.AssistantNewKey => AssistantNewKey,
         RateLimitProfile.WhatsAppWebhook => WhatsAppWebhook,
+        RateLimitProfile.IntegrationCall => IntegrationCall,
         _ => throw new ArgumentOutOfRangeException(nameof(profile)),
     };
 
-    /// <summary>Los doce perfiles presentes y dentro de sus cotas.</summary>
+    /// <summary>Los trece perfiles presentes y dentro de sus cotas.</summary>
     public bool IsValid() => Enum.GetValues<RateLimitProfile>().All(profile => For(profile) is { } quota && quota.IsValid());
 }

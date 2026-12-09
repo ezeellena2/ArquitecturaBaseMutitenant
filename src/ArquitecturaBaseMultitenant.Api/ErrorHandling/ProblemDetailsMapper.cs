@@ -30,6 +30,7 @@ internal static class ProblemDetailsMapper
         ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
         ErrorType.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
         ErrorType.PayloadTooLarge => StatusCodes.Status413PayloadTooLarge,
+        ErrorType.UnprocessableEntity => StatusCodes.Status422UnprocessableEntity,
         ErrorType.NotImplemented => StatusCodes.Status501NotImplemented,
         _ => StatusCodes.Status500InternalServerError,
     };
