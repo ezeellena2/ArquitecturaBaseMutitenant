@@ -190,6 +190,7 @@ internal static class PersistenceRegistration
         services.AddScoped<IMessageQuotaRepository, MessageQuotaRepository>();
         services.AddScoped<IDurableIdempotencyReader, DurableIdempotencyReader>();
         services.AddScoped<IDurableIdempotencyRepository, DurableIdempotencyRepository>();
+        services.AddScoped<IStoredFileRepository, StoredFileRepository>();
         services.AddSingleton<JsonReferenceDataCatalog>();
         services.AddScoped<ReferenceDataSeeder>();
         services.AddScoped<DatabaseSeeder>();

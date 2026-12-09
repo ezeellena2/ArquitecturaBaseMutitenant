@@ -1,0 +1,28 @@
+namespace ArquitecturaBaseMultitenant.Application.Models.Files;
+
+public sealed record DeclaredFile(string Name, string? MediaType = null, long? ByteLength = null, string? Sha256 = null)
+{
+    public override string ToString() => nameof(DeclaredFile);
+}
+
+public sealed record FileContentInspection(string MediaType, int? Width = null, int? Height = null);
+
+public enum FileIntakeRejection { TooLarge, UnsupportedType, HashMismatch, InvalidLength, Damaged }
+
+public sealed record VerifiedFile(string Use, string StorageKey, string? ThumbnailKey, string FileName, string MediaType,
+    long ByteLength, string Sha256, int? Width, int? Height, Guid? OrganizationId)
+{
+    public override string ToString() => nameof(VerifiedFile);
+}
+
+/// <summary>Los rechazos esperables no conocen los mensajes ni los errores de un módulo.</summary>
+public sealed record FileIntakeResult
+{
+    private FileIntakeResult(VerifiedFile? file, FileIntakeRejection? rejection) => (File, Rejection) = (file, rejection);
+
+    public VerifiedFile? File { get; }
+    public FileIntakeRejection? Rejection { get; }
+
+    public static FileIntakeResult Accepted(VerifiedFile file) => new(file, null);
+    public static FileIntakeResult Rejected(FileIntakeRejection reason) => new(null, reason);
+}

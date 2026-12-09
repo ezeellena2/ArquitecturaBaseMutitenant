@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
@@ -49,9 +50,11 @@ public static class DependencyInjection
         services.AddOptions<Files.LocalFileStoreOptions>()
             .Configure(options => options.RootPath = Path.Combine(environment.ContentRootPath, ".local", "private-files"))
             .BindConfiguration("Files");
-        services.AddSingleton<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files.IFileStore, Files.LocalFileStore>();
-        services.AddSingleton<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files.IFileStoreMaintenance>(provider =>
-            (Files.LocalFileStore)provider.GetRequiredService<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files.IFileStore>());
+        services.AddSingleton<IFileStore, Files.LocalFileStore>();
+        services.AddSingleton<IFileStoreMaintenance>(provider => (Files.LocalFileStore)provider.GetRequiredService<IFileStore>());
+        services.AddSingleton<IFileContentInspector, Files.FileContentInspector>();
+        services.AddSingleton<IFileStorageStatus, Files.LocalFileStorageStatus>();
+        services.AddScoped<IFileIntake, Files.FileIntake>();
         services.AddSingleton<ITimeZoneService, TimeZoneService>();
         services.AddSingleton<IPhoneNumberDisplayFormatter, LibPhoneNumberDisplayFormatter>();
         services.AddSingleton<IPhoneNumberParser, LibPhoneNumberParser>();

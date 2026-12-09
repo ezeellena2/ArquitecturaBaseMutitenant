@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -75,6 +76,7 @@ internal static class TenantIsolationModelValidator
         type == typeof(PlatformSession) ||
         type == typeof(PlatformFactorOperation) ||
         type == typeof(PlatformDurableIdempotencyBinding) ||
+        type == typeof(PlatformStoredFile) ||
         type == typeof(Domain.Users.NotificationRead) ||
         type == typeof(UserTenantAccess) ||
         type == typeof(LoginInvitation) ||

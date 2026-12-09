@@ -19,5 +19,19 @@ public static class FileMediaTypes
     public const string Jpeg = "image/jpeg";
     public const string Webp = "image/webp";
     public const string Pdf = "application/pdf";
+    public const string Word = "application/msword";
+    public const string Excel = "application/vnd.ms-excel";
+    public const string PowerPoint = "application/vnd.ms-powerpoint";
+    public const string WordOpenXml = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    public const string ExcelOpenXml = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    public const string PowerPointOpenXml = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    public const string PlainText = "text/plain";
+    public const string AudioAac = "audio/aac";
+    public const string AudioAmr = "audio/amr";
+    public const string AudioMpeg = "audio/mpeg";
+    public const string AudioMp4 = "audio/mp4";
+    public const string AudioOgg = "audio/ogg";
+    public const string VideoMp4 = "video/mp4";
+    public const string Video3Gpp = "video/3gpp";
     public static IReadOnlyList<string> Images { get; } = Array.AsReadOnly(new[] { Png, Jpeg, Webp });
 }

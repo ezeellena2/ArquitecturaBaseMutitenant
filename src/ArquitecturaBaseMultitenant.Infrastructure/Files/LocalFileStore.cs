@@ -11,7 +11,10 @@ public sealed class LocalFileStoreOptions
 
 internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : IFileStore, IFileStoreMaintenance
 {
-    public async Task<StoredFile> PutAsync(FileObject file, Stream content, CancellationToken cancellationToken)
+    private const int JournalPageSize = 100;
+    private const string PlatformOwner = "platform";
+
+    public async Task<StoredObject> PutAsync(FileObject file, Stream content, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(file.ByteLength);
         var key = Guid.NewGuid().ToString("N");
@@ -19,9 +22,12 @@ internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : 
         var temporary = path + ".pending";
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var journal = Journal(key, file.Category);
-        await File.WriteAllTextAsync(journal, string.Empty, cancellationToken);
+        var pendingJournal = journal + ".pending";
         try
         {
+            var owner = file.Category == FileJournal.Category ? file.OrganizationId?.ToString("N") ?? PlatformOwner : string.Empty;
+            await File.WriteAllTextAsync(pendingJournal, owner, cancellationToken);
+            File.Move(pendingJournal, journal);
             await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
                 var buffer = new byte[81920];
@@ -37,9 +43,9 @@ internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : 
                 await output.FlushAsync(cancellationToken);
             }
             File.Move(temporary, path);
-            return new StoredFile(key);
+            return new StoredObject(key);
         }
-        catch { File.Delete(temporary); File.Delete(journal); throw; }
+        catch { File.Delete(temporary); File.Delete(journal); File.Delete(pendingJournal); throw; }
     }
 
     public Task<Stream?> OpenReadAsync(string storageKey, CancellationToken cancellationToken)
@@ -59,7 +65,7 @@ internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : 
         File.Delete(path + ".pending");
         var root = Path.GetDirectoryName(path)!;
         if (Directory.Exists(root))
-            foreach (var journal in Directory.EnumerateFiles(root, storageKey + ".*.unconfirmed")) File.Delete(journal);
+            foreach (var journal in Directory.EnumerateFiles(root, storageKey + ".*.unconfirmed*")) File.Delete(journal);
         return Task.CompletedTask;
     }
 
@@ -75,9 +81,40 @@ internal sealed class LocalFileStore(IOptions<LocalFileStoreOptions> options) : 
         ct.ThrowIfCancellationRequested();
         var root = Path.GetDirectoryName(Journal(Guid.Empty.ToString("N"), category))!;
         if (!Directory.Exists(root)) return Task.FromResult<IReadOnlyList<string>>([]);
-        return Task.FromResult<IReadOnlyList<string>>(Directory.EnumerateFiles(root, "*." + category + ".unconfirmed")
-            .Where(path => File.GetLastWriteTimeUtc(path) <= cutoffUtc).Order(StringComparer.Ordinal).Take(100)
+        return Task.FromResult<IReadOnlyList<string>>(OldJournalPaths(root, category, cutoffUtc).Order(StringComparer.Ordinal).Take(JournalPageSize)
             .Select(path => Path.GetFileName(path)[..32]).ToArray());
+    }
+
+    public async Task<IReadOnlyList<UnconfirmedFile>> ListUnconfirmedFilesAsync(DateTime cutoffUtc, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var root = Path.GetDirectoryName(Journal(Guid.Empty.ToString("N"), FileJournal.Category))!;
+        if (!Directory.Exists(root)) return [];
+
+        var page = new List<UnconfirmedFile>(JournalPageSize);
+        foreach (var path in OldJournalPaths(root, FileJournal.Category, cutoffUtc))
+        {
+            var owner = await ReadOwnerAsync(path, ct);
+            if (owner is null) continue;
+            page.Add(new UnconfirmedFile(Path.GetFileName(path)[..32],
+                owner == PlatformOwner ? null : Guid.ParseExact(owner, "N")));
+            if (page.Count == JournalPageSize) break;
+        }
+        return page;
+    }
+
+    private static IEnumerable<string> OldJournalPaths(string root, string category, DateTime cutoffUtc) =>
+        Directory.EnumerateFiles(root, "*." + category + ".unconfirmed")
+            .Where(path => File.GetLastWriteTimeUtc(path) <= cutoffUtc);
+
+    private static async Task<string?> ReadOwnerAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            var value = await File.ReadAllTextAsync(path, ct);
+            return value == PlatformOwner || Guid.TryParseExact(value, "N", out var id) && id != Guid.Empty ? value : null;
+        }
+        catch (FileNotFoundException) { return null; }
     }
 
     private string Journal(string key, string category)
