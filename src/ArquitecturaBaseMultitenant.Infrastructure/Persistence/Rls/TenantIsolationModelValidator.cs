@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
@@ -78,6 +79,7 @@ internal static class TenantIsolationModelValidator
         type == typeof(Domain.Users.NotificationRead) ||
         type == typeof(UserTenantAccess) ||
         type == typeof(LoginInvitation) ||
+        type == typeof(IntegrationCredentialSecret) ||
         type == typeof(MemberAccessRole) ||
         type == typeof(Tenant) ||
         type == typeof(TenantCounters) ||

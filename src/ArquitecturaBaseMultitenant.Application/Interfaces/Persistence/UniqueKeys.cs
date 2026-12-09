@@ -17,6 +17,9 @@ public static class UniqueKeys
     /// </summary>
     public const string RoleName = "IX_Roles_TenantId_CompanyId_NormalizedName";
 
+    // El prefijo localiza un secreto en toda la instalación, antes de que exista un alcance de organización.
+    public const string IntegrationCredentialPrefix = "IX_IntegrationCredentialSecrets_Prefix";
+
     /// <summary>La dirección pública (slug) de una organización es única en todo el sistema.</summary>
     public const string TenantSlug = "IX_Tenants_Slug";
 

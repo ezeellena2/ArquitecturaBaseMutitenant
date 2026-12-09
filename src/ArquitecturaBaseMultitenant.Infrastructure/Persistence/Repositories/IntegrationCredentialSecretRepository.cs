@@ -1,0 +1,40 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Integrations;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Extensions;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
+
+internal sealed class IntegrationCredentialSecretRepository(ApplicationDbContext context, ITenantContext tenantContext)
+    : IIntegrationCredentialSecretRepository
+{
+    public void Add(IntegrationCredentialSecret secret)
+    {
+        ArgumentNullException.ThrowIfNull(secret);
+        context.RequireTransaction();
+        if (secret.TenantId != tenantContext.RequiredTenantId)
+            throw new InvalidOperationException("The secret belongs to a different organization.");
+        context.Set<IntegrationCredentialSecret>().Add(secret);
+    }
+
+    public Task<IntegrationCredentialSecret> GetForCredentialAsync(Guid credentialId, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.Set<IntegrationCredentialSecret>().SingleAsync(
+            row => row.TenantId == tenantId && row.CredentialId == credentialId, cancellationToken);
+    }
+
+    public Task RecordUseAsync(Guid credentialId, string prefix, DateTime utcNow, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        var beforeUtc = utcNow.AddHours(-1);
+        return context.Set<IntegrationCredentialSecret>()
+            .Where(row => row.TenantId == tenantId && row.CredentialId == credentialId && row.Prefix == prefix
+                && row.RevokedAtUtc == null && row.ExpiresAtUtc > utcNow
+                && (row.LastUsedAtUtc == null || row.LastUsedAtUtc <= beforeUtc))
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.LastUsedAtUtc, utcNow), cancellationToken);
+    }
+}
