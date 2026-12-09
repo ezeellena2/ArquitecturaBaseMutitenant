@@ -8,6 +8,7 @@
 - **Escritura:** el `*HttpRequest` de edición o de borrado trae `version`, **obligatorio**. El repositorio carga la entidad y fija la versión original: `repository.Get…(id, expectedVersion: request.Version)`.
 - **Respuesta del guardado:** un `PUT` o `POST` con `version` responde 200 con `VersionResponse` (`{ version }`): la versión que quedó después del commit, la que EF trae del mismo `UPDATE` o `INSERT`. El trabajo de la transacción devuelve la entidad guardada y el servicio arma la respuesta después de `ExecuteInTransactionAsync`, con `VersionResponse.Of(result)`; nunca la relee. Un `DELETE` responde 204.
 - **Respuesta compuesta:** cuando el contrato aprobado incluye el recurso y su versión dentro de una respuesta mayor, la acción declara `[ResponseVersion("Conversation.Version")]` (ruta de propiedades CLR). La guarda exige 200, que esa ruta exista en el tipo de éxito y termine en `uint`, y rechaza 204, rutas inexistentes o tipos distintos. Sigue siendo la versión devuelta después del commit; no se oculta ni se renombra `Version`. Los namespaces de contratos incluyen `Api.Modules.<Nombre>.Contracts` con forma exacta.
+  La baja definitiva por `POST …/integrations/{id}/revoke` de Organización y Plataforma (KAN-341) comprueba la versión y responde 204 como un borrado. La credencial deja de poder editarse o rotarse. `VersionedContractTests` limita la excepción a esas dos acciones y comprueba que su único éxito sea 204.
 - **Guardado sin cambios:** también compara la versión. Una entidad `IAuditable` se escribe sola (`ModifiedAtUtc`), `MarkUpdated` escribe todo y el perfil de la cuenta sube su versión. Sin una columna escrita, EF no manda el `UPDATE`, no compara la versión y la respuesta llevaría una que la pantalla no vio.
   - **Cuando guardar sin cambios no tiene que escribir ni auditar** (los valores de una persona, E16): el servicio compara la versión leída con la pedida antes de cualquier regla, también sin cambios, y responde la leída, que es la misma que mandó la pantalla; con cambios, el `UPDATE` la vuelve a comparar. Una fila que puede no existir todavía lleva `version` nula: nula con fila, o con versión y sin fila, es 409, y dos primeras filas a la vez chocan en su índice único, que el servicio traduce a `ConcurrencyConflictException` (`FormPersonDataValueEditor`, `FormPersonDataTests`).
 - **Conflicto:**
@@ -35,7 +36,7 @@
 - Un `PUT` o `DELETE` de una entidad `IVersioned` sin `version` en el contrato.
 - Atrapar `DbUpdateConcurrencyException` en un servicio para "reintentar": se pierde el cambio del otro.
 - "El último que guarda gana" en silencio.
-- Responder 204 a un guardado con `version`, o responder una versión releída después del commit: si otra persona guardó en el medio, la pantalla tomaría como base una versión que no vio.
+- Responder 204 a un guardado con `version` que deja el recurso editable, o responder una versión releída después del commit: si otra persona guardó en el medio, la pantalla tomaría como base una versión que no vio.
 - En el front, guardar lo que la persona empezó a editar con la versión de una relectura posterior: pisa el cambio de la otra persona sin 409.
 
 ## Copiá de

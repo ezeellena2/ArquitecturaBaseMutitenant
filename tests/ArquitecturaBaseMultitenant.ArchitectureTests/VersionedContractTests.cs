@@ -12,6 +12,17 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// </summary>
 public sealed partial class VersionedContractTests
 {
+    private static readonly HashSet<MethodInfo> TerminalVersionedActions = CreateTerminalVersionedActions();
+
+    private static HashSet<MethodInfo> CreateTerminalVersionedActions()
+    {
+        var actions = new HashSet<MethodInfo>();
+        ContributeIntegrationRevocations(actions);
+        return actions;
+    }
+
+    static partial void ContributeIntegrationRevocations(HashSet<MethodInfo> actions);
+
     [Fact]
     public void Versioned_entity_edits_expose_a_version_in_the_http_contract()
     {
@@ -43,8 +54,8 @@ public sealed partial class VersionedContractTests
     }
 
     /// <summary>
-    /// Un <c>PUT</c> o <c>POST</c> que recibe <c>version</c> responde 200 con la versión nueva (<see cref="VersionResponse"/>), no
-    /// 204: el front la toma como base del próximo guardado, sin relectura (docs/rules/concurrencia.md).
+    /// Un <c>PUT</c> o <c>POST</c> que deja el recurso editable responde 200 con la versión nueva: el front la toma como
+    /// base del próximo guardado, sin relectura (docs/rules/concurrencia.md).
     /// </summary>
     [Fact]
     public void Versioned_saves_answer_the_new_version()
@@ -54,7 +65,7 @@ public sealed partial class VersionedContractTests
             .Where(type => !type.IsAbstract && typeof(ControllerBase).IsAssignableFrom(type))
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
             .Where(IsVersionedSave)
-            .Where(method => !AnswersTheNewVersion(method))
+            .Where(method => !AnswersTheNewVersion(method) && !CompletesWithoutNewVersion(method))
             .Select(method => $"{method.DeclaringType?.Name}.{method.Name}")
             .ToArray();
 
@@ -71,6 +82,7 @@ public sealed partial class VersionedContractTests
         Assert.True(AnswersTheNewVersion(actions["Answers"]));
         Assert.False(AnswersTheNewVersion(actions["Silent"]));
         Assert.False(AnswersTheNewVersion(actions["PostSilent"]));
+        Assert.False(CompletesWithoutNewVersion(actions["PostSilent"]));
     }
 
     private static bool IsVersionedSave(MethodInfo method) =>
@@ -86,6 +98,11 @@ public sealed partial class VersionedContractTests
                 && (attribute.Type == typeof(VersionResponse) || path is not null && VersionType(attribute.Type, path) == typeof(uint)))
             && declared.All(attribute => attribute.StatusCode != StatusCodes.Status204NoContent);
     }
+
+    private static bool CompletesWithoutNewVersion(MethodInfo method) =>
+        TerminalVersionedActions.Contains(method) && method.GetCustomAttributes<ProducesResponseTypeAttribute>(inherit: true)
+            .Where(attribute => attribute.StatusCode is >= 200 and < 300).ToArray()
+            is [{ StatusCode: StatusCodes.Status204NoContent, Type: var type }] && type == typeof(void);
 
     private static Type? VersionType(Type response, string propertyPath)
     {

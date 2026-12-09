@@ -35,6 +35,11 @@ public sealed class ContractMappingTests
         ["OrganizationUserListHttpQuery→ListOrganizationUsersRequest.RoleId"] = "filtro interno por rol; no se expone por HTTP",
         ["OrganizationUserListHttpQuery→ListOrganizationUsersRequest.PendingPreview"] = "vista previa interna de Inicio; no se expone por HTTP",
         ["OrganizationUserListHttpQuery→ListOrganizationUsersRequest.OnlyCompanyInvitations"] = "alcance interno; no se expone por HTTP",
+        ["IntegrationCredentialListHttpQuery→ListIntegrationCredentialsRequest.Sort"] = "KAN-341: orden fijo por nombre e identificador",
+        ["PlatformIntegrationCredentialListHttpQuery→ListIntegrationCredentialsRequest.Sort"] = "KAN-341: orden fijo por nombre e identificador",
+        ["PlatformIntegrationCredentialListHttpQuery→ListIntegrationCredentialsRequest.Search"] = "KAN-341: la pestaña de Plataforma solamente filtra por estado",
+        ["IntegrationCompanyListHttpQuery→ListIntegrationCompaniesRequest.Sort"] = "KAN-341: el selector ordena por nombre e identificador",
+        ["IntegrationRoleListHttpQuery→ListIntegrationRolesRequest.Sort"] = "KAN-341: el selector ordena por nombre e identificador",
     };
 
     // Los value objects no se arman con un constructor: se crean desde un texto válido. Dos valores distintos por tipo.

@@ -185,6 +185,7 @@ public sealed partial class ExplicitRouteInventoryTests(ApiFactory factory)
         "POST /connect/logout",
         "GET /connect/userinfo",
         "POST /connect/userinfo",
+        "POST /mcp",
     ];
         AddWhatsAppRoutes(routes);
         AddAssistantRoutes(routes);

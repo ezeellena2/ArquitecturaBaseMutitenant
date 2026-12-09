@@ -51,6 +51,19 @@ public sealed class IntegrationsHttpContractTests
             .TryGetProperty("secret", out _));
     }
 
+    [Theory]
+    [InlineData("IntegrationCredentialRow")]
+    [InlineData("IntegrationCompanyOption")]
+    [InlineData("IntegrationRoleOption")]
+    [InlineData("IntegrationFeedbackRow")]
+    public void Paged_integration_responses_preserve_their_published_schema_names(string itemName)
+    {
+        using var contract = LoadContract();
+        var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+        var items = schemas.GetProperty("PagedResultOf" + itemName).GetProperty("properties").GetProperty("items");
+        Assert.Equal("#/components/schemas/" + itemName, items.GetProperty("items").GetProperty("$ref").GetString());
+    }
+
     private static JsonDocument LoadContract() => JsonDocument.Parse(
         File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs", "contracts", "openapi.json")));
 }

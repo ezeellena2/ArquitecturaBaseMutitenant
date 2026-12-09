@@ -46,10 +46,10 @@ internal static class IntegrationCredentialHttpModels
     internal static UpdateIntegrationCredentialRequest ToModel(this UpdateIntegrationCredentialHttpRequest request, Guid id) =>
         new(id, request.Name, request.Description, ToRoles(request.Roles), request.Version);
 
-    internal static IntegrationCredentialRow ToContract(Application.Modules.Integrations.Models.IntegrationCredentialRow row) =>
+    internal static IntegrationCredentialRowHttpResponse ToContract(IntegrationCredentialRow row) =>
         new(row.Id, row.Name, row.Prefix, row.Last4, row.Status, row.ExpiresAtUtc, row.LastUsedAtUtc, ToRoles(row), row.Version);
 
-    internal static IntegrationCredentialDetail ToContract(IntegrationCredentialResponse value)
+    internal static IntegrationCredentialDetailHttpResponse ToContract(IntegrationCredentialResponse value)
     {
         var row = value.Credential;
         return new(row.Id, row.Name, row.Prefix, row.Last4, row.Status, row.ExpiresAtUtc, row.LastUsedAtUtc, ToRoles(row),
@@ -57,22 +57,22 @@ internal static class IntegrationCredentialHttpModels
             row.RevokedAtUtc);
     }
 
-    internal static IntegrationCredentialCreated ToContract(IssuedIntegrationCredentialResponse value)
+    internal static IntegrationCredentialCreatedHttpResponse ToContract(IssuedIntegrationCredentialResponse value)
     {
         var row = ToContract(value.Credential);
         return new(row.Id, row.Name, row.Prefix, row.Last4, row.Status, row.ExpiresAtUtc, row.LastUsedAtUtc, row.Roles,
             row.Version, row.Description, row.CreatedAtUtc, row.CreatedBy, row.RevokedAtUtc, value.Secret);
     }
 
-    internal static Result<IntegrationCredentialCreated> ToContract(Result<IssuedIntegrationCredentialResponse> value) =>
+    internal static Result<IntegrationCredentialCreatedHttpResponse> ToContract(Result<IssuedIntegrationCredentialResponse> value) =>
         value.IsSuccess ? ToContract(value.Value) : value.Error;
 
-    internal static IntegrationCompanyOption ToContract(IntegrationCompanyOptionRow option) => new(option.Id, option.Name);
+    internal static IntegrationCompanyOptionHttpResponse ToContract(IntegrationCompanyOptionRow option) => new(option.Id, option.Name);
 
-    internal static IntegrationRoleOption ToContract(IntegrationRoleOptionRow option) =>
+    internal static IntegrationRoleOptionHttpResponse ToContract(IntegrationRoleOptionRow option) =>
         new(option.Id, RoleTexts.Name(option.Name));
 
-    private static IReadOnlyList<IntegrationCredentialRole> ToRoles(Application.Modules.Integrations.Models.IntegrationCredentialRow row) =>
+    private static IReadOnlyList<IntegrationCredentialRole> ToRoles(IntegrationCredentialRow row) =>
         [.. row.Roles.Select(role => new IntegrationCredentialRole(role.RoleId, RoleTexts.Name(role.RoleName),
             role.CompanyId, role.CompanyName))];
 

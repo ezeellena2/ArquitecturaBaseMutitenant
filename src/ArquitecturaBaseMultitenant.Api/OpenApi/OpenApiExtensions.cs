@@ -28,11 +28,7 @@ internal static class OpenApiExtensions
         services.AddSingleton<SharedContractRules>();
         services.AddOpenApi(options =>
         {
-            // El enum de Plataforma conserva el esquema de siempre aunque el dominio sume orígenes (ADR 0069).
-            options.CreateSchemaReferenceId = type =>
-                (Nullable.GetUnderlyingType(type.Type) ?? type.Type) == typeof(PlatformFeatureSource)
-                    ? PlatformFeatureSourceSchemaId
-                    : OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+            options.CreateSchemaReferenceId = SchemaReferenceId;
             options.AddSchemaTransformer((schema, context, _) =>
             {
                 // Per-property input converters can otherwise leave string schemas empty.
@@ -147,6 +143,18 @@ internal static class OpenApiExtensions
         });
         services.Configure<MvcOptions>(options => options.Conventions.Add(new ProblemResponsesConvention()));
         return services;
+    }
+
+    private static string? SchemaReferenceId(JsonTypeInfo typeInfo)
+    {
+        var type = Nullable.GetUnderlyingType(typeInfo.Type) ?? typeInfo.Type;
+        // El enum de Plataforma conserva el esquema de siempre aunque el dominio sume orígenes (ADR 0069).
+        if (type == typeof(PlatformFeatureSource)) return PlatformFeatureSourceSchemaId;
+        if (HttpContractSchemaNameAttribute.Read(type) is { } name) return name;
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(PagedResult<>)
+            && HttpContractSchemaNameAttribute.Read(type.GenericTypeArguments[0]) is { } itemName)
+            return "PagedResultOf" + itemName;
+        return OpenApiOptions.CreateDefaultSchemaReferenceId(typeInfo);
     }
 
     private static OpenApiSchema CreatePageSizeSchema() => new()

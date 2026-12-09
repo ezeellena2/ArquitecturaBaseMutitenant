@@ -24,7 +24,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Controllers;
 public sealed class BusinessIntegrationsController(IIntegrationCredentialService service, IIntegrationFeedbackService feedback) : ControllerBase
 {
     [HttpGet]
-    [ProducesResponseType<PagedResult<IntegrationCredentialRow>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<PagedResult<IntegrationCredentialRowHttpResponse>>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
@@ -34,7 +34,7 @@ public sealed class BusinessIntegrationsController(IIntegrationCredentialService
             .ToActionResult(this, value => value.Map(IntegrationCredentialHttpModels.ToContract));
 
     [HttpGet("{id:guid}")]
-    [ProducesResponseType<IntegrationCredentialDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<IntegrationCredentialDetailHttpResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
@@ -45,7 +45,7 @@ public sealed class BusinessIntegrationsController(IIntegrationCredentialService
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [IdempotencyDurable]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [ProducesResponseType<IntegrationCredentialCreated>(StatusCodes.Status201Created)]
+    [ProducesResponseType<IntegrationCredentialCreatedHttpResponse>(StatusCodes.Status201Created)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
@@ -57,7 +57,8 @@ public sealed class BusinessIntegrationsController(IIntegrationCredentialService
             .ToCreatedResult(this, nameof(Get), value => new { value.Id });
 
     [HttpPut("{id:guid}")]
-    [ProducesResponseType<IntegrationCredentialDetail>(StatusCodes.Status200OK)]
+    [ResponseVersion("Version")]
+    [ProducesResponseType<IntegrationCredentialDetailHttpResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
@@ -72,7 +73,8 @@ public sealed class BusinessIntegrationsController(IIntegrationCredentialService
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
     [IdempotencyDurable]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [ProducesResponseType<IntegrationCredentialCreated>(StatusCodes.Status200OK)]
+    [ResponseVersion("Version")]
+    [ProducesResponseType<IntegrationCredentialCreatedHttpResponse>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
@@ -96,7 +98,7 @@ public sealed class BusinessIntegrationsController(IIntegrationCredentialService
         (await service.RevokeAsync(null, null, new(id, request.Version), ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/feedback")]
-    [ProducesResponseType<PagedResult<IntegrationFeedbackRow>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<PagedResult<IntegrationFeedbackRowHttpResponse>>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
@@ -106,11 +108,11 @@ public sealed class BusinessIntegrationsController(IIntegrationCredentialService
         {
             Page = query.Page ?? PagedRequest.DefaultPage,
             PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
-        }, ct)).ToActionResult(this, value => value.Map(row => new IntegrationFeedbackRow(row.Id, row.Kind, row.Tool,
+        }, ct)).ToActionResult(this, value => value.Map(row => new IntegrationFeedbackRowHttpResponse(row.Id, row.Kind, row.Tool,
             row.Detail, row.TraceId, row.CreatedAtUtc)));
 
     [HttpGet("companies")]
-    [ProducesResponseType<PagedResult<IntegrationCompanyOption>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<PagedResult<IntegrationCompanyOptionHttpResponse>>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
@@ -120,7 +122,7 @@ public sealed class BusinessIntegrationsController(IIntegrationCredentialService
             .ToActionResult(this, value => value.Map(IntegrationCredentialHttpModels.ToContract));
 
     [HttpGet("roles")]
-    [ProducesResponseType<PagedResult<IntegrationRoleOption>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<PagedResult<IntegrationRoleOptionHttpResponse>>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
