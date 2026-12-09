@@ -9,7 +9,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messages, WhatsAppChannelUsageWriter usage,
     IWhatsAppChannelCache cache, IAfterCommit afterCommit, IPlatformWhatsAppChatRepository platformChats,
-    IWhatsAppChannelRepository channels, IMessageQueue messageQueue) : IOutboxDeliveryObserver
+    IWhatsAppChannelRepository channels, IMessageQueue messageQueue, WhatsAppOutboxRetentionWriter retention) : IOutboxDeliveryObserver
 {
     public string Key => "whatsapp";
     public async Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc, CancellationToken cancellationToken)
@@ -68,4 +68,7 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
         if (updated is { OrganizationId: null })
             afterCommit.Add(ct => cache.RefreshAsync(ct));
     }
+
+    public Task RecordExpiredAsync(Guid messageId, DateTime expiredAtUtc, CancellationToken cancellationToken) =>
+        retention.ConsolidateExpiredAsync(messageId, expiredAtUtc, cancellationToken);
 }

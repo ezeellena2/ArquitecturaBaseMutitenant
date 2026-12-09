@@ -6,6 +6,10 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 public interface IOutboxDispatchStore
 {
     Task<OutboxDispatchClaim?> ClaimNextAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
+    /// <summary>Comprueba en una sola lectura si existe alguna fila sin lease cuyo plazo ya venció para esos canales.</summary>
+    Task<bool> HasExpiredAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
+    /// <summary>Marca en bloque un lote de filas sin lease vencidas como <c>Failed</c> con <c>Outbox.Delivery.Expired</c>.</summary>
+    Task<IReadOnlyList<OutboxExpiredMessage>> ExpireNextBatchAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
     /// <returns>El canal si se aplicó el resultado al lease actual; null si ya no corresponde.</returns>
     Task<string?> CompleteAsync(Guid messageId, Guid leaseId, OutboxDeliveryReceipt receipt, CancellationToken cancellationToken);
     /// <summary>Devuelve a pendiente una reserva que no llegó al transporte, sin gastar el intento.</summary>

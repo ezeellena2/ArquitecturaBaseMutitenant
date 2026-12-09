@@ -112,8 +112,25 @@ public sealed class OutboxMessage : Entity
     }
 
     /// <summary>
+    /// Marca como fallido con <see cref="ExpiredCode"/> un mensaje sin lease activo cuyo <see cref="DiscardAfterUtc"/> ya venció.
+    /// </summary>
+    public bool TryExpire(DateTime nowUtc)
+    {
+        RequireUtc(nowUtc, nameof(nowUtc));
+        if (LeaseId is not null || Status is not (OutboxStatus.Pending or OutboxStatus.Failed) || NextAttemptAtUtc is null)
+            return false;
+        if (DiscardAfterUtc is not { } discardAtUtc || discardAtUtc > nowUtc)
+            return false;
+        Status = OutboxStatus.Failed;
+        LastErrorCode = ExpiredCode;
+        NextAttemptAtUtc = null;
+        EncryptedPayload = string.Empty;
+        return true;
+    }
+
+    /// <summary>
     /// Cada reserva consume un intento. Una reserva anterior que venció sin respuesta deja el mensaje «Sin confirmar»: pudo
-    /// haber salido, así que no se vuelve a reclamar. Lo que venció su plazo se descarta sin salir.
+    /// haber salido, así que no se vuelve a reclamar. Lo que venció su plazo falla con <see cref="ExpiredCode"/> sin salir.
     /// </summary>
     public OutboxClaimResult TryClaim(Guid leaseId, DateTime nowUtc, TimeSpan leaseDuration, int maxAttempts)
     {
@@ -128,12 +145,8 @@ public sealed class OutboxMessage : Entity
             MarkUncertain(InterruptedCode);
             return OutboxClaimResult.Interrupted;
         }
-        if (DiscardAfterUtc is { } discardAtUtc && discardAtUtc <= nowUtc)
+        if (TryExpire(nowUtc))
         {
-            Status = OutboxStatus.Cancelled;
-            LastErrorCode = ExpiredCode;
-            NextAttemptAtUtc = null;
-            EncryptedPayload = string.Empty;
             return OutboxClaimResult.Expired;
         }
         if (Attempts >= maxAttempts)

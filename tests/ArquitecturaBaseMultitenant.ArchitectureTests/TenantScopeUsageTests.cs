@@ -166,6 +166,8 @@ public sealed partial class TenantScopeUsageTests
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationRetentionJob";
     private const string OutboxRetentionJob =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.OutboxRetentionJob";
+    private const string OutboxDeliveryProcessor =
+        "ArquitecturaBaseMultitenant.Infrastructure.Messaging.OutboxDeliveryProcessor";
     private const string IdempotencyCleanupJob =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.IdempotencyCleanupJob";
 
@@ -180,6 +182,7 @@ public sealed partial class TenantScopeUsageTests
             InvitationExpiryJob,
             InvitationRetentionJob,
             OutboxRetentionJob,
+            OutboxDeliveryProcessor,
             IdempotencyCleanupJob,
             QueuedMessageRunner,
         };

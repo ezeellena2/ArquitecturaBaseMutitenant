@@ -8,4 +8,6 @@ public interface IOutboxDeliveryObserver
         CancellationToken cancellationToken);
     Task RecordRejectedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime rejectedAtUtc,
         CancellationToken cancellationToken) => Task.CompletedTask;
+    Task RecordExpiredAsync(Guid messageId, DateTime expiredAtUtc,
+        CancellationToken cancellationToken) => Task.CompletedTask;
 }

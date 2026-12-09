@@ -104,6 +104,10 @@ public sealed class OutboxDispatcherScopeTests
     }
     private sealed class ScopedDispatchService(DispatchScopes observed) : IOutboxDispatchService
     {
+        public Task<Result<IReadOnlyList<OutboxExpiredMessage>>> ExpireNextBatchAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
+        { observed.Services.Add(this); return Task.FromResult(Result.Success<IReadOnlyList<OutboxExpiredMessage>>([])); }
+        public Task<Result> RecordExpiredAsync(string channel, Guid messageId, DateTime expiredAtUtc, CancellationToken ct)
+        { observed.Services.Add(this); return Task.FromResult(Result.Success()); }
         public Task<Result<OutboxDispatchClaim?>> ClaimNextAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
         {
             observed.Services.Add(this);

@@ -3624,6 +3624,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("DiscardAfterUtc", "Id")
+                        .HasDatabaseName("IX_OutboxMessages_Expiration")
+                        .HasFilter("\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL AND \"LeaseId\" IS NULL AND \"DiscardAfterUtc\" IS NOT NULL");
+
                     b.HasIndex("OrderingKey", "CreatedAtUtc", "Id")
                         .HasDatabaseName("IX_OutboxMessages_OrderingStillToGo")
                         .HasFilter("\"Status\" IN ('Pending', 'Failed') AND \"NextAttemptAtUtc\" IS NOT NULL");

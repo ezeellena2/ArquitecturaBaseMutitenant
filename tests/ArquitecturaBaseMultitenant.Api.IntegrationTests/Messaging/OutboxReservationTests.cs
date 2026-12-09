@@ -90,7 +90,7 @@ public sealed class OutboxReservationTests(ApiFactory factory)
 
         Assert.Equal(later, (await ClaimAsync(channel))!.MessageId);
         var saved = await ReadAsync(expired);
-        Assert.Equal(OutboxStatus.Cancelled, saved.Status);
+        Assert.Equal(OutboxStatus.Failed, saved.Status);
         Assert.Equal(OutboxMessage.ExpiredCode, saved.LastErrorCode);
     }
 
@@ -149,7 +149,7 @@ public sealed class OutboxReservationTests(ApiFactory factory)
         Assert.Null(await ClaimAsync(isolated));
 
         saved = await ReadAsync(id);
-        Assert.Equal(OutboxStatus.Cancelled, saved.Status);
+        Assert.Equal(OutboxStatus.Failed, saved.Status);
         Assert.Equal(OutboxMessage.ExpiredCode, saved.LastErrorCode);
         Assert.Equal(0, saved.Attempts);
         Assert.Empty(saved.EncryptedPayload);
@@ -359,6 +359,11 @@ public sealed class OutboxReservationTests(ApiFactory factory)
 
     private async Task<OutboxDispatchClaim?> ClaimAsync(string channel)
     {
+        await using (var expireScope = factory.Services.CreateAsyncScope())
+        {
+            await Dispatch(expireScope.ServiceProvider).ExpireNextBatchAsync([channel], Ct);
+        }
+
         await using var scope = factory.Services.CreateAsyncScope();
         return (await Dispatch(scope.ServiceProvider).ClaimNextAsync([channel], Ct)).Value;
     }

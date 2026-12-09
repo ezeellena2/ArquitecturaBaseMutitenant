@@ -37,6 +37,7 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
         SELECT m."Id" FROM platform."OutboxMessages" m
         WHERE m."Status" IN ('Pending', 'Failed') AND m."NextAttemptAtUtc" <= @nowUtc
           AND (m."LeaseExpiresAtUtc" IS NULL OR m."LeaseExpiresAtUtc" <= @nowUtc)
+          AND (m."DiscardAfterUtc" IS NULL OR m."DiscardAfterUtc" > @nowUtc OR m."LeaseId" IS NOT NULL)
           AND m."Channel" = ANY(@channels)
           AND NOT (m."Id" = ANY(@skipped))
           AND (m."OrderingKey" IS NULL OR NOT EXISTS (
@@ -46,6 +47,30 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
               AND (e."DiscardAfterUtc" IS NULL OR e."DiscardAfterUtc" > @nowUtc OR e."LeaseId" IS NOT NULL)
               AND (e."CreatedAtUtc", e."Id") < (m."CreatedAtUtc", m."Id")))
           AND m."Priority" = @priority
+        """;
+
+    private const string ExpireBatchSql = """
+        WITH due AS (
+            SELECT x."Id"
+            FROM platform."OutboxMessages" x
+            WHERE x."Status" IN ('Pending', 'Failed')
+              AND x."NextAttemptAtUtc" IS NOT NULL
+              AND x."LeaseId" IS NULL
+              AND x."DiscardAfterUtc" IS NOT NULL
+              AND x."DiscardAfterUtc" <= @nowUtc
+              AND x."Channel" = ANY(@channels)
+            ORDER BY x."DiscardAfterUtc", x."Id"
+            LIMIT @batchSize
+            FOR UPDATE OF x SKIP LOCKED
+        )
+        UPDATE platform."OutboxMessages" u
+        SET "Status" = 'Failed',
+            "LastErrorCode" = @expiredCode,
+            "NextAttemptAtUtc" = NULL,
+            "EncryptedPayload" = ''
+        FROM due
+        WHERE u."Id" = due."Id"
+        RETURNING u."Id", u."Channel", u."TenantId"
         """;
 
     private const string InIndexOrder = """
@@ -63,6 +88,55 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
     private const string WithoutOrganizationSql = Claimable + """
          AND m."TenantId" IS NULL
         """ + InIndexOrder;
+
+    public async Task<bool> HasExpiredAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
+    {
+        if (channels.Count == 0) return false;
+        var channelArray = channels as string[] ?? [.. channels];
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var rows = await context.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (
+              SELECT 1 FROM platform."OutboxMessages" x
+              WHERE x."Status" IN ('Pending', 'Failed')
+                AND x."NextAttemptAtUtc" IS NOT NULL
+                AND x."LeaseId" IS NULL
+                AND x."DiscardAfterUtc" IS NOT NULL
+                AND x."DiscardAfterUtc" <= {nowUtc}
+                AND x."Channel" = ANY({channelArray})
+            ) AS "Value"
+            """).ToListAsync(ct);
+        return rows.Count > 0 && rows[0];
+    }
+
+    public async Task<IReadOnlyList<OutboxExpiredMessage>> ExpireNextBatchAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        if (channels.Count == 0) return [];
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var channelArray = channels as string[] ?? [.. channels];
+        var batchSize = Math.Max(1, options.Value.BatchSize);
+        var expired = new List<OutboxExpiredMessage>();
+
+        await using var command = context.Database.GetDbConnection().CreateCommand();
+        command.Transaction = context.Database.CurrentTransaction!.GetDbTransaction();
+        command.CommandText = ExpireBatchSql;
+        AddParameter(command, "nowUtc", nowUtc);
+        AddParameter(command, "channels", channelArray);
+        AddParameter(command, "batchSize", batchSize);
+        AddParameter(command, "expiredCode", OutboxMessage.ExpiredCode);
+
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var id = reader.GetGuid(0);
+            var channel = reader.GetString(1);
+            Guid? tenantId = await reader.IsDBNullAsync(2, ct) ? null : reader.GetGuid(2);
+            expired.Add(new OutboxExpiredMessage(id, channel, tenantId, nowUtc));
+            afterCommit.Add(() => metrics.Discarded(channel));
+        }
+
+        return expired;
+    }
 
     public async Task<OutboxDispatchClaim?> ClaimNextAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
     {
@@ -82,11 +156,6 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
             {
                 fairness.Record(message.Priority, message.TenantId);
                 return new OutboxDispatchClaim(message.Id, message.LeaseId!.Value, message.Channel, message.EncryptedPayload);
-            }
-            if (claimed == OutboxClaimResult.Expired)
-            {
-                var channel = message.Channel;
-                afterCommit.Add(() => metrics.Discarded(channel));
             }
             skipped.Add(message.Id);
         }
@@ -136,6 +205,14 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
               WHERE m."Status" IN ('Pending', 'Failed') AND m."NextAttemptAtUtc" <= {nowUtc}
                 AND (m."LeaseExpiresAtUtc" IS NULL OR m."LeaseExpiresAtUtc" <= {nowUtc})
                 AND m."Channel" = ANY({channelArray})
+            ) OR EXISTS (
+              SELECT 1 FROM platform."OutboxMessages" x
+              WHERE x."Status" IN ('Pending', 'Failed')
+                AND x."NextAttemptAtUtc" IS NOT NULL
+                AND x."LeaseId" IS NULL
+                AND x."DiscardAfterUtc" IS NOT NULL
+                AND x."DiscardAfterUtc" <= {nowUtc}
+                AND x."Channel" = ANY({channelArray})
             ) AS "Value"
             """).ToListAsync(ct);
         return rows.Count > 0 && rows[0];

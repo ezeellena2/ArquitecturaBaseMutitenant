@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -14,8 +15,8 @@ internal sealed record WhatsAppConsolidatedOutcome(
     DateTime OccurredAtUtc);
 
 /// <summary>
-/// Consolida el último estado conocido de los chats y difusiones antes de purgar el outbox (30 días) o los
-/// mensajes de Meta (90 días), compartiendo la resolución entre Plataforma y cada organización (KAN-63).
+/// Consolida el último estado conocido de los chats y difusiones al vencer el outbox en la cola (KAN-471) o antes de purgar
+/// el outbox (30 días) o los mensajes de Meta (90 días), compartiendo la resolución entre Plataforma y cada organización (KAN-63).
 /// </summary>
 internal sealed class WhatsAppOutboxRetentionWriter(
     IWhatsAppMessageRepository messages,
@@ -23,9 +24,35 @@ internal sealed class WhatsAppOutboxRetentionWriter(
     IWhatsAppChatRepository chats,
     IWhatsAppBroadcastRepository broadcasts,
     IWhatsAppChannelRepository channels,
+    ITenantContext tenantContext,
     TimeProvider clock)
 {
     internal const string WhatsAppOutboxChannel = "whatsapp";
+
+    internal async Task ConsolidateExpiredAsync(Guid outboxMessageId, DateTime expiredAtUtc, CancellationToken ct)
+    {
+        if (await platformChats.GetOutboundAsync(outboxMessageId, ct) is { } platformChat)
+        {
+            platformChat.ConsolidateOutbox(WhatsAppChatMessageStatus.Failed, wamid: null, OutboxMessage.ExpiredCode);
+        }
+
+        if (tenantContext.TenantId is null)
+        {
+            return;
+        }
+
+        if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } chatMessage)
+        {
+            chatMessage.ConsolidateOutbox(WhatsAppChatMessageStatus.Failed, wamid: null, OutboxMessage.ExpiredCode);
+        }
+
+        if (await broadcasts.GetByOutboxMessageForUpdateAsync(outboxMessageId, ct) is { } recipient)
+        {
+            var nowUtc = clock.GetUtcNow().UtcDateTime;
+            var changedAtUtc = expiredAtUtc > nowUtc ? nowUtc : expiredAtUtc;
+            recipient.ConsolidateOutbox(WhatsAppRecipientStatus.Failed, changedAtUtc, OutboxMessage.ExpiredCode);
+        }
+    }
 
     /// <summary>
     /// El mapa de fila a organización de un lote del outbox. Desde KAN-113 una fila de una organización lleva su <c>TenantId</c>

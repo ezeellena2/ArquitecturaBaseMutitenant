@@ -335,6 +335,10 @@ public sealed class OutboxDispatcherTests(ApiFactory factory)
     /// <summary>Deja hacer algo (como apagar la Api) justo después de confirmar la reserva y antes del transporte.</summary>
     private sealed class ClaimHook(IOutboxDispatchService inner, Action? afterClaim) : IOutboxDispatchService
     {
+        public Task<Result<IReadOnlyList<OutboxExpiredMessage>>> ExpireNextBatchAsync(IReadOnlyCollection<string> channels, CancellationToken ct) =>
+            inner.ExpireNextBatchAsync(channels, ct);
+        public Task<Result> RecordExpiredAsync(string channel, Guid messageId, DateTime expiredAtUtc, CancellationToken ct) =>
+            inner.RecordExpiredAsync(channel, messageId, expiredAtUtc, ct);
         public async Task<Result<OutboxDispatchClaim?>> ClaimNextAsync(IReadOnlyCollection<string> channels, CancellationToken ct)
         {
             var claim = await inner.ClaimNextAsync(channels, ct);

@@ -159,6 +159,11 @@ internal sealed class OutboxDrain(
 
         var keys = channelSenders.Select(static sender => sender.Key).ToArray();
         var delivery = batchScope.ServiceProvider.GetRequiredService<OutboxDeliveryProcessor>();
+        if (await delivery.ExpireDueAsync(keys, shouldCutOff, ct))
+        {
+            return (keys, 0, true);
+        }
+
         var delivered = 0;
 
         while (delivered < maxItems && !ct.IsCancellationRequested)
@@ -168,7 +173,7 @@ internal sealed class OutboxDrain(
                 return (keys, delivered, true);
             }
 
-            if (await delivery.ProcessOnceAsync(channelSenders, ct) == 0)
+            if (await delivery.DeliverOneAsync(channelSenders, keys, ct) == 0)
             {
                 break;
             }

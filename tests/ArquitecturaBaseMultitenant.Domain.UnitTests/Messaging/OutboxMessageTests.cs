@@ -210,7 +210,7 @@ public sealed class OutboxMessageTests
     {
         var message = OutboxMessage.Enqueue("email", "encrypted", NowUtc, discardAfterUtc: NowUtc.AddMinutes(10));
         Assert.Equal(OutboxClaimResult.Expired, message.TryClaim(Guid.NewGuid(), NowUtc.AddMinutes(10), TimeSpan.FromMinutes(5), 3));
-        Assert.Equal(OutboxStatus.Cancelled, message.Status);
+        Assert.Equal(OutboxStatus.Failed, message.Status);
         Assert.Equal(OutboxMessage.ExpiredCode, message.LastErrorCode);
         Assert.Equal(0, message.Attempts);
         Assert.Null(message.NextAttemptAtUtc);

@@ -9,6 +9,8 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 /// </summary>
 public interface IOutboxDispatchService
 {
+    Task<Result<IReadOnlyList<OutboxExpiredMessage>>> ExpireNextBatchAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
+    Task<Result> RecordExpiredAsync(string channel, Guid messageId, DateTime expiredAtUtc, CancellationToken cancellationToken);
     Task<Result<OutboxDispatchClaim?>> ClaimNextAsync(IReadOnlyCollection<string> channels, CancellationToken cancellationToken);
     Task<Result> CompleteAsync(Guid messageId, Guid leaseId, OutboxDeliveryReceipt receipt, CancellationToken cancellationToken);
     Task<Result> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken cancellationToken);

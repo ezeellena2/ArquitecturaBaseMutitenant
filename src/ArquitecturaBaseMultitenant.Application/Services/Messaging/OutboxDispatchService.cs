@@ -11,6 +11,24 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 internal sealed class OutboxDispatchService(IUnitOfWork unitOfWork, IOutboxDispatchStore store,
     IEnumerable<IOutboxDeliveryObserver> observers, TimeProvider clock, ILogger<OutboxDispatchService> logger) : IOutboxDispatchService
 {
+    public Task<Result<IReadOnlyList<OutboxExpiredMessage>>> ExpireNextBatchAsync(IReadOnlyCollection<string> channels, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "ExpireOutbox", async () =>
+        {
+            ArgumentNullException.ThrowIfNull(channels);
+            return await unitOfWork.ExecuteInTransactionAsync(async c =>
+                Result.Success(await store.ExpireNextBatchAsync(channels, c)), CommitPolicy.OnSuccess, ct);
+        });
+
+    public Task<Result> RecordExpiredAsync(string channel, Guid messageId, DateTime expiredAtUtc, CancellationToken ct) =>
+        OperationLog.RunAsync(logger, clock, "RecordExpiredOutbox", () =>
+            unitOfWork.ExecuteInTransactionAsync(async c =>
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(channel);
+                foreach (var observer in observers.Where(value => value.Key == channel))
+                    await observer.RecordExpiredAsync(messageId, expiredAtUtc, c);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct));
+
     public Task<Result<OutboxDispatchClaim?>> ClaimNextAsync(IReadOnlyCollection<string> channels, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "ClaimOutbox", async () =>
         {
