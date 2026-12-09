@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 
 /// <summary>
 /// Las cuotas de la suite (E9). Todas las pruebas comparten la IP del TestServer y el Redis de la corrida, así que cada host
-/// arranca con el tope máximo en los doce perfiles y la configuración que siembra los hereda. Las pruebas de cuotas fijan
+/// arranca con el tope máximo en los trece perfiles y la configuración que siembra los hereda. Las pruebas de cuotas fijan
 /// las suyas en una base y un ambiente de Redis propios.
 /// </summary>
 internal static class TestRateLimits
@@ -23,7 +23,7 @@ internal static class TestRateLimits
         Max(PlatformRateLimits.Initial.LoginVerify), Max(PlatformRateLimits.Initial.InvitationPreview),
         Max(PlatformRateLimits.Initial.InvitationAccept), Max(PlatformRateLimits.Initial.AssistantQuickQuery),
         Max(PlatformRateLimits.Initial.AssistantConversation), Max(PlatformRateLimits.Initial.AssistantNewKey),
-        Max(PlatformRateLimits.Initial.WhatsAppWebhook));
+        Max(PlatformRateLimits.Initial.WhatsAppWebhook)) { IntegrationCall = Max(PlatformRateLimits.Initial.IntegrationCall) };
 
     /// <summary>Las opciones de arranque con el tope máximo, para la configuración de un host de prueba.</summary>
     internal static IEnumerable<KeyValuePair<string, string?>> Settings =>

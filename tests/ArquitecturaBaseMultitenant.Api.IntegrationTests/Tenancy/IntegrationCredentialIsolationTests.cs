@@ -8,7 +8,9 @@ using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Integrations;
+using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -119,12 +121,71 @@ public sealed class IntegrationCredentialIsolationTests(ApiFactory factory)
         Assert.True(disabled.Headers.CacheControl?.NoStore);
     }
 
-    private static HttpRequestMessage PostMcp(string? token)
+    [Fact]
+    public async Task Mcp_lists_live_permissions_without_session_affinity_and_shares_the_credential_quota()
+    {
+        const string prefix = "kan341R2";
+        var token = IntegrationCredentialToken.Compose(prefix, new string('C', ISecureTokenGenerator.TokenLength));
+        var tenant = await SeedAsync("MCP activo", prefix, token);
+        await EnableMcpAsync(tenant.Id);
+        var limits = TestRateLimits.Unlimited with { IntegrationCall = new(2, 3600) };
+        await TestRateLimits.SetAsync(factory.Services, limits, Ct);
+        try
+        {
+            using var first = factory.CreateClient(new() { AllowAutoRedirect = false });
+            await using var replica = factory.WithWebHostBuilder(_ => { });
+            using var second = replica.CreateClient(new() { AllowAutoRedirect = false });
+            using var init = PostMcp(token, "initialize", new
+            {
+                protocolVersion = "2025-11-25", capabilities = new { },
+                clientInfo = new { name = "kan341-test", version = "1.0.0" },
+            });
+            using var reply = await first.SendAsync(init, Ct);
+            Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
+            Assert.False(reply.Headers.Contains("Mcp-Session-Id"));
+
+            using var list = PostMcp(token);
+            using var response = await second.SendAsync(list, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadAsStringAsync(Ct);
+            Assert.Contains("org_users_v1", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("org_audit_v1", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("roles_create_v1", body, StringComparison.Ordinal);
+
+            using var excessive = PostMcp(token);
+            using var limited = await first.SendAsync(excessive, Ct);
+            Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+            Assert.NotNull(limited.Headers.RetryAfter);
+        }
+        finally
+        {
+            await TestRateLimits.SetAsync(factory.Services, TestRateLimits.Unlimited, Ct);
+        }
+    }
+
+    private async Task EnableMcpAsync(Guid tenantId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+            services.GetRequiredService<ITenantFeatureRepository>().Add(
+                TenantFeature.Create(tenantId, IntegrationsFeature.Key, true, TenantFeatureSource.Manual, null).Value);
+            services.GetRequiredService<ISecurityEventRepository>().Add(SecurityEvent.ForTenantFeatures(
+                AuditActorKind.System, Guid.Empty, tenantId, "Habilitación MCP para el test", now));
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
+    private static HttpRequestMessage PostMcp(string? token, string method = "tools/list", object? arguments = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
         {
-            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "tools/list" }),
+            Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method, @params = arguments }),
         };
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
     }
@@ -143,7 +204,7 @@ public sealed class IntegrationCredentialIsolationTests(ApiFactory factory)
             : Convert.FromHexString(services.GetRequiredService<ISecureTokenGenerator>().Hash(token));
         var credential = IntegrationCredential.Create("Datos de prueba", null, prefix, "TEST", expiresAtUtc,
             Guid.CreateVersion7(), IntegrationCredentialCreatorKind.User);
-        var role = Role.Create("Lectura de prueba", null, RoleScope.Organization, null, []).Value;
+        var role = Role.Create("Lectura de prueba", null, RoleScope.Organization, null, [Permissions.Users.Read]).Value;
         var assignment = IntegrationCredentialRole.Assign(credential.Id, role.Id, role.Scope, role.CompanyId, role.Name, null).Value;
 
         await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
