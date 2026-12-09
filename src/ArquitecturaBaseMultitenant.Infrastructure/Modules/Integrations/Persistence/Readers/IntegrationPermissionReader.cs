@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.Persis
 internal sealed class IntegrationPermissionReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock)
     : IIntegrationPermissionReader
 {
-    public async Task<IntegrationPermissionGrants?> FindActiveGrantsAsync(Guid credentialId, CancellationToken cancellationToken)
+    public async Task<IntegrationPermissionGrantsRow?> FindActiveGrantsAsync(Guid credentialId, CancellationToken cancellationToken)
     {
         if (tenant.TenantId is not { } organization || tenant.TenantKind != TenantKind.Business) return null;
 
@@ -33,7 +33,7 @@ internal sealed class IntegrationPermissionReader(ApplicationDbContext context, 
                                         && company.Id == assignment.CompanyId && company.Status == CompanyStatus.Active))
                           select new { assignment.CompanyId, role.Permissions }).ToArrayAsync(cancellationToken);
 
-        return new IntegrationPermissionGrants(
+        return new IntegrationPermissionGrantsRow(
             [.. rows.Where(row => row.CompanyId is null).SelectMany(row => row.Permissions)],
             rows.Where(row => row.CompanyId is not null).GroupBy(row => row.CompanyId!.Value)
                 .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.SelectMany(row => row.Permissions)]));

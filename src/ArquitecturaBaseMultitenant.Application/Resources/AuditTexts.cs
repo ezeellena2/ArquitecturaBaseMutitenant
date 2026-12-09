@@ -18,7 +18,7 @@ public static class AuditTexts
 
     public static string Actor(AuditActorKind actorKind, string? name) => actorKind != AuditActorKind.Integration
         ? Actor(actorKind)
-        : name is null ? Get("Actor.IntegrationGeneric") : string.Format(CultureInfo.CurrentCulture, Actor(actorKind), name);
+        : name is null ? Get("Actor.IntegrationGeneric") : Actor(actorKind).Replace("{0}", name, StringComparison.Ordinal);
 
     public static string Field(string field) => Get("Field." + field);
 

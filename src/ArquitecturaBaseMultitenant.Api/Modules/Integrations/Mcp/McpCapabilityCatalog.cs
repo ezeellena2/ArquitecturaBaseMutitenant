@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
@@ -96,7 +97,7 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
     }
 
     internal static string Name(string key, int version) => string.Concat(key.Replace('.', '_'), "_v",
-        version.ToString(CultureInfo.InvariantCulture));
+        VersionWireFormatter.Format(version));
 }
 
 internal sealed record McpCapability(Tool Tool, CapabilityInvoker? Invoker = null, ReadCapability? Read = null,
