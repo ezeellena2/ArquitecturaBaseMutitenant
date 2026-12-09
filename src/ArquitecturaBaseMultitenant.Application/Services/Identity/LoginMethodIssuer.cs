@@ -19,7 +19,8 @@ internal sealed class LoginMethodIssuer(LoginMethodGuard guard, ILoginMethodRepo
     IEnumerable<ILoginCodeChannel> channels, UserCultureResolver cultures,
     TimeProvider timeProvider, LoginMethodLinker linker, LoginDestinationResolver destinations)
 {
-    internal Result<LoginCodeDestination> Resolve(AddLoginMethodRequest request) => destinations.Resolve(request.Email, request.Phone, request.Channel);
+    internal Task<Result<LoginCodeDestination>> ResolveAsync(AddLoginMethodRequest request, CancellationToken ct) =>
+        destinations.ResolveAsync(request.Email, request.Phone, request.Channel, ct);
 
     public async Task<Result<LoginMethodCodeResponse>> AddAsync(Guid userId, LoginCodeDestination destination, CancellationToken ct)
     {
@@ -59,7 +60,7 @@ internal sealed class LoginMethodIssuer(LoginMethodGuard guard, ILoginMethodRepo
         var method = await methods.GetByIdForUserAsync(userId, methodId, ct);
         if (method is null) return LoginMethodErrors.NotFound;
         if (method.VerifiedAtUtc is not null) return LoginMethodErrors.AlreadyVerified;
-        var resolved = destinations.FromMethod(method);
+        var resolved = await destinations.FromMethodAsync(method, ct);
         if (resolved.IsFailure) return resolved.Error;
         var destination = resolved.Value;
         var validNew = await destinations.ValidateNewAsync(destination, ct);
@@ -99,10 +100,10 @@ internal sealed class LoginMethodIssuer(LoginMethodGuard guard, ILoginMethodRepo
     private async Task<Result<LoginMethodCodeResponse>> SendAsync(Guid userId, LoginMethod method,
         string culture, CancellationToken ct)
     {
-        var resolved = destinations.FromMethod(method);
+        var resolved = await destinations.FromMethodAsync(method, ct);
         if (resolved.IsFailure) return resolved.Error;
-        var channel = channels.FirstOrDefault(value => value.Key == resolved.Value.Channel && value.IsAvailable);
-        if (channel is null) return LoginChannelErrors.Unavailable;
+        var channel = channels.FirstOrDefault(value => value.Key == resolved.Value.Channel);
+        if (channel is null || !await channel.IsAvailableAsync(ct)) return LoginChannelErrors.Unavailable;
         var issued = await codes.IssueAccountCodeAsync(resolved.Value,
             LoginCodePurpose.VerifyDestination, userId, ct);
         if (issued.IsFailure) return issued.Error;

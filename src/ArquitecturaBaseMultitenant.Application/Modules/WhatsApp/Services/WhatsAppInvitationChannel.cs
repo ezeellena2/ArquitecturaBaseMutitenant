@@ -13,10 +13,11 @@ internal sealed class WhatsAppInvitationChannel(IWhatsAppChannelSettings setting
     public string Key => ChannelKey;
     public LoginMethodType SupportedMethodType => LoginMethodType.Phone;
     public bool IsAvailable => settings.IsEnabled;
+    public async ValueTask<bool> IsAvailableAsync(CancellationToken ct) => (await settings.GetSnapshotAsync(ct)).IsEnabled;
     public async Task<Guid?> EnqueueAsync(InvitationDeliveryDestination destination, InvitationNotice notice, CultureProfile culture,
         Guid? recipientUserId, CancellationToken cancellationToken)
     {
-        if (!IsAvailable || destination.Type != SupportedMethodType) return null;
+        if (destination.Type != SupportedMethodType || !await IsAvailableAsync(cancellationToken)) return null;
         var message = await templates.RenderInvitationAsync(destination.Value, notice, culture, cancellationToken);
         return outbox.Enqueue(Key, JsonSerializer.Serialize(message), recipientUserId,
             message.QueueOptions(OutboxPriority.Notice, notice.ExpiresAtUtc));

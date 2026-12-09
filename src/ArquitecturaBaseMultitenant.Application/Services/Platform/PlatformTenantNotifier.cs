@@ -28,6 +28,11 @@ internal sealed class PlatformTenantNotifier(IPlatformReader reader, IUserReposi
         Guid? stagedOwnerId = null, bool useCurrentMethods = false)
     {
         var ownerIds = await reader.ListActiveTenantOwnerIdsAsync(tenant.Id, ct);
+        var availableTypes = new HashSet<LoginMethodType>();
+        foreach (var capability in deliveryCapabilities)
+            if (channels.Any(channel => channel.Key == capability.Key && channel.MethodType == capability.SupportedMethodType)
+                && await capability.IsAvailableAsync(ct))
+                availableTypes.Add(capability.SupportedMethodType);
         // El índice se actualiza con el commit. La aprobación ya preparó este Dueño en la misma UoW.
         foreach (var id in ownerIds.Concat(stagedOwnerId is { } staged ? [staged] : Array.Empty<Guid>()).Distinct())
         {
@@ -35,7 +40,7 @@ internal sealed class PlatformTenantNotifier(IPlatformReader reader, IUserReposi
             if (user?.Status != UserStatus.Active) continue;
             var currentMethods = await methods.ListByUserIdAsync(id, ct);
             var primary = currentMethods
-                .FirstOrDefault(method => method.IsPrimary && CanReceive(method, tenant.Id));
+                .FirstOrDefault(method => method.IsPrimary && CanReceive(method, tenant.Id, availableTypes));
             IReadOnlyList<LoginMethod> recipients;
             if (primary is not null) recipients = [primary];
             else
@@ -43,19 +48,18 @@ internal sealed class PlatformTenantNotifier(IPlatformReader reader, IUserReposi
                 // Aprobar conserva los métodos propios; rechazo y moderación usan el resolver de salida.
                 var candidates = useCurrentMethods ? currentMethods : await availableMethods.ResolveAsync(id, tenant.Id, ct);
                 recipients = candidates
-                    .Where(method => CanReceive(method, tenant.Id)).ToArray();
+                    .Where(method => CanReceive(method, tenant.Id, availableTypes)).ToArray();
             }
             await notices.EnqueueAsync(id, recipients, notice with { RecipientName = user.DisplayName },
                 user.Culture, principalOnly: false, ct);
         }
     }
 
-    private bool CanReceive(LoginMethod method, Guid tenantId)
+    private static bool CanReceive(LoginMethod method, Guid tenantId, HashSet<LoginMethodType> availableTypes)
     {
         if (method.VerifiedAtUtc is null || (method.ManagedByTenantId is not null && method.ManagedByTenantId != tenantId)
             || (method.Type == LoginMethodType.Google && method.ContactEmail is null)) return false;
         var type = method.Type == LoginMethodType.Google ? LoginMethodType.Email : method.Type;
-        return channels.Any(channel => channel.MethodType == type && deliveryCapabilities.Any(capability =>
-            capability.IsAvailable && capability.SupportedMethodType == type && capability.Key == channel.Key));
+        return availableTypes.Contains(type);
     }
 }

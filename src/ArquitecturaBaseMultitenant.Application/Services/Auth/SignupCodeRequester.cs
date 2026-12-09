@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -13,8 +12,8 @@ internal sealed class SignupCodeRequester(SignupPolicy policy, LoginCodeIssuer i
     ILoginCodeRepository codes, UserCultureResolver userCultures, IEnumerable<ILoginCodeChannel> channels,
     LoginDestinationResolver destinations, SignupExistingMethodVerifier existing)
 {
-    internal Result<LoginCodeDestination> Resolve(string? email,
-        PhoneInputRequest? phone, string? channel) => destinations.Resolve(email, phone, channel);
+    internal Task<Result<LoginCodeDestination>> ResolveAsync(SignupRequest request, IRequestValidator validator,
+        CancellationToken ct) => destinations.ResolveValidatedAsync(request, validator, ct);
 
     internal async Task<Result<RequestLoginCodeResponse>> RequestAsync(SignupRequest request, LoginCodeDestination destination,
         CancellationToken cancellationToken)
@@ -34,8 +33,8 @@ internal sealed class SignupCodeRequester(SignupPolicy policy, LoginCodeIssuer i
         if (issued.IsFailure) return issued.Error;
 
         var culture = await userCultures.ResolveAsync(null, request.Culture, cancellationToken);
-        var channel = channels.SingleOrDefault(value => value.Key == destination.Channel && value.IsAvailable);
-        if (channel is null) return LoginChannelErrors.Unavailable;
+        var channel = channels.SingleOrDefault(value => value.Key == destination.Channel);
+        if (channel is null || !await channel.IsAvailableAsync(cancellationToken)) return LoginChannelErrors.Unavailable;
         var admitted = await issuer.AdmitAsync(destination, issued.Value, cancellationToken);
         if (admitted.IsFailure) return admitted.Error;
         await channel.EnqueueSignupAsync(destination.Value, issued.Value.Code, issued.Value.LifetimeMinutes, culture,
@@ -63,8 +62,8 @@ internal sealed class SignupCodeRequester(SignupPolicy policy, LoginCodeIssuer i
         if (issued.IsFailure) return issued.Error;
 
         var culture = await userCultures.ResolveAsync(null, request.Culture, cancellationToken);
-        var channel = channels.SingleOrDefault(value => value.Key == destination.Channel && value.IsAvailable);
-        if (channel is null) return LoginChannelErrors.Unavailable;
+        var channel = channels.SingleOrDefault(value => value.Key == destination.Channel);
+        if (channel is null || !await channel.IsAvailableAsync(cancellationToken)) return LoginChannelErrors.Unavailable;
         // ADR 0033: un correo administrado cuya membresía terminó no recibe códigos de alta, sin revelar el motivo.
         if (owner is { VerifiedAtUtc: not null } && !await existing.CanReceiveCodeAsync(owner, cancellationToken))
         {

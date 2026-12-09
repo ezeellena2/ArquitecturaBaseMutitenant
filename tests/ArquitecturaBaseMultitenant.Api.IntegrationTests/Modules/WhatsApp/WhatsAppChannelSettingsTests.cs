@@ -25,7 +25,7 @@ public sealed class WhatsAppChannelSettingsTests
         var reader = new Reader();
         var (settings, state) = Settings(reader, new WhatsAppOptions());
         reader.Row = status is { } value ? new WhatsAppPlatformChannelRow(Guid.NewGuid(), "fixture-number", "+15551234567", value, true) : null;
-        await state.RefreshAsync(Ct);
+        await state.LoadAsync(Ct);
         var channel = new WhatsAppLoginCodeChannel(settings, null!, null!, null!, TimeProvider.System);
         Assert.Equal("whatsapp", channel.Key);
         Assert.Equal(LoginMethodType.Phone, channel.SupportedMethodType);

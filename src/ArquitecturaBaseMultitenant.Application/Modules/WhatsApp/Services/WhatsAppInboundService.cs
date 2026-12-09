@@ -29,7 +29,7 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
             if (!consumers.Any()) return Result.Success();
             var postpone = claim.OrganizationId is { } organizationId
                 ? !await module.IsEnabledAsync(organizationId, ct)
-                : !settings.IsEnabled;
+                : !await settings.IsEnabledAsync(ct);
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
                 // El número de Plataforma solo se atiende mientras está vigente; con el módulo apagado tampoco se descarta.

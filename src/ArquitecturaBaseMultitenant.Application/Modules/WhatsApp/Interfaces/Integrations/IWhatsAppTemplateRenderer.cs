@@ -6,7 +6,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.In
 
 public interface IWhatsAppTemplateRenderer
 {
-    WhatsAppOutboundMessage RenderCode(string destination, string code, int lifetimeMinutes, CultureProfile culture);
+    ValueTask<WhatsAppOutboundMessage> RenderCodeAsync(string destination, string code, int lifetimeMinutes,
+        CultureProfile culture, CancellationToken ct);
     Task<WhatsAppOutboundMessage> RenderInvitationAsync(string destination, InvitationNotice notice, CultureProfile culture, CancellationToken ct);
     Task<WhatsAppOutboundMessage?> RenderNoticeAsync(string destination, AccountNotice notice, CultureProfile culture, CancellationToken ct);
 }

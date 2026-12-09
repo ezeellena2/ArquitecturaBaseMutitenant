@@ -9,14 +9,10 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 /// <summary>
 /// ADR 0077 §5 y <c>docs/rules/rendimiento.md</c> (KAN-459): prohíbe bloqueo síncrono sobre código asíncrono
 /// (<c>.Result</c>, <c>.Wait()</c>, <c>Task.WaitAll</c>/<c>WaitAny</c> y <c>.GetAwaiter().GetResult()</c>) en <c>src/</c>,
-/// con <c>WhatsAppPlatformChannelState</c> como única excepción congelada (<c>&lt;= 1</c>) hasta su retiro en la Parte 3.
+/// sin excepciones para el código de la aplicación.
 /// </summary>
 public sealed class NoSyncOverAsyncTests
 {
-    private const int FrozenSyncOverAsyncCeiling = 1;
-    private const string FrozenCeilingOwner =
-        "ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.WhatsAppPlatformChannelState";
-
     private static readonly Assembly[] ProductionAssemblies =
     [
         Assembly.Load("ArquitecturaBaseMultitenant.Domain"),
@@ -36,7 +32,7 @@ public sealed class NoSyncOverAsyncTests
     ];
 
     [Fact]
-    public void Production_code_does_not_block_synchronously_on_tasks_beyond_the_single_frozen_exception()
+    public void Production_code_does_not_block_synchronously_on_tasks()
     {
         var violations = ProductionAssemblies
             .SelectMany(FindSyncOverAsyncViolations)
@@ -44,12 +40,9 @@ public sealed class NoSyncOverAsyncTests
             .ToArray();
 
         Assert.True(
-            violations.Length <= FrozenSyncOverAsyncCeiling,
-            $"Se encontraron {violations.Length} bloqueos sync-over-async (techo congelado <= {FrozenSyncOverAsyncCeiling}):"
+            violations.Length == 0,
+            $"Se encontraron {violations.Length} bloqueos sync-over-async (techo 0):"
             + Environment.NewLine + string.Join(Environment.NewLine, violations));
-        Assert.All(
-            violations,
-            violation => Assert.StartsWith(FrozenCeilingOwner + ".", violation, StringComparison.Ordinal));
     }
 
     [Fact]

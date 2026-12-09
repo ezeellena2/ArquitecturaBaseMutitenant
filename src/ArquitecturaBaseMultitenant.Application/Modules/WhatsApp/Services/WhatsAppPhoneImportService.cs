@@ -48,7 +48,7 @@ internal sealed class WhatsAppPhoneImportService(IRequestValidator validator, IC
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (request.ConsentConfirmed is not true) return WhatsAppErrors.PhoneImportConsentRequired;
             if (currentUser.UserId is not { } inviterId || inviterId == Guid.Empty) return AccessErrors.NotMember;
-            if (!resolver.CanInvite) return InvitationErrors.ChannelUnavailableForNow();
+            if (!await resolver.CanInviteAsync(cancellationToken)) return InvitationErrors.ChannelUnavailableForNow();
             var desired = await assignments.ValidateAsync([],
                 request.CompanyId is { } companyId ? [new InviteCompanyRolesRequest(companyId, request.RoleIds)] : [], cancellationToken);
             if (desired.IsFailure) return desired.Error;

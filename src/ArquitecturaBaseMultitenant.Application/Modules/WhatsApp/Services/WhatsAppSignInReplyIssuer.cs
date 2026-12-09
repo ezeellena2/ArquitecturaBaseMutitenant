@@ -24,7 +24,7 @@ internal sealed class WhatsAppSignInReplyIssuer(IWhatsAppChannelSettings setting
 {
     internal async Task IssueAsync(WhatsAppInboundContext context, string destination, DateTime expiresAtUtc, bool consultations, CancellationToken ct)
     {
-        if (settings.PhoneNumberId is not { } numberId) return;
+        if (await settings.GetSnapshotAsync(ct) is not { IsAttending: true, PhoneNumberId: { } numberId }) return;
         var account = context.OriginalAccount;
         string body; string? label = null; string? url = null; string? name = null; var choices = false;
         if (context.Message.OriginalUserId is not null)

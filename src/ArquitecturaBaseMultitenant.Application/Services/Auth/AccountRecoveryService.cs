@@ -49,7 +49,7 @@ internal sealed class AccountRecoveryService(
         {
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var resolved = destinations.Resolve(request.Email, request.Phone, request.Channel);
+            var resolved = await destinations.ResolveAsync(request.Email, request.Phone, request.Channel, cancellationToken);
             if (resolved.IsFailure) return resolved.Error;
             var destination = resolved.Value;
             var nonceHash = secrets.Hash(request.Nonce!);
@@ -73,7 +73,7 @@ internal sealed class AccountRecoveryService(
         {
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var resolved = destinations.Resolve(request.Email, request.Phone, request.Channel);
+            var resolved = await destinations.ResolveAsync(request.Email, request.Phone, request.Channel, cancellationToken);
             if (resolved.IsFailure) return resolved.Error;
             var destination = resolved.Value;
             var nonceHash = secrets.Hash(request.Nonce!);
@@ -97,7 +97,7 @@ internal sealed class AccountRecoveryService(
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var previous = guard.Previous(request.PreviousEmail, request.PreviousPhone);
             if (previous.IsFailure) return previous.Error;
-            var resolved = destinations.Resolve(request.Email, request.Phone, request.Channel);
+            var resolved = await destinations.ResolveAsync(request.Email, request.Phone, request.Channel, cancellationToken);
             if (resolved.IsFailure) return resolved.Error;
             var destination = resolved.Value;
             if (previous.Value.Type == LoginDestinationResolver.Type(destination) && previous.Value.Value == destination.Value)

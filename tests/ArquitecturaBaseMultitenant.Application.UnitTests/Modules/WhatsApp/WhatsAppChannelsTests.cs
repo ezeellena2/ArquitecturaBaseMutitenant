@@ -101,7 +101,9 @@ public sealed class WhatsAppChannelsTests
     }
     private sealed class Templates : IWhatsAppTemplateRenderer
     {
-        public WhatsAppOutboundMessage RenderCode(string destination, string code, int lifetimeMinutes, CultureProfile culture) => new("id", destination, "codigo_ingreso", "es", [code], code, true);
+        public ValueTask<WhatsAppOutboundMessage> RenderCodeAsync(string destination, string code, int lifetimeMinutes,
+            CultureProfile culture, CancellationToken ct) =>
+            ValueTask.FromResult(new WhatsAppOutboundMessage("id", destination, "codigo_ingreso", "es", [code], code, true));
         public Task<WhatsAppOutboundMessage> RenderInvitationAsync(string destination, InvitationNotice notice, CultureProfile culture, CancellationToken ct) => Task.FromResult(new WhatsAppOutboundMessage("id", destination, "invitacion_organizacion", "es", []));
         public Task<WhatsAppOutboundMessage?> RenderNoticeAsync(string destination, AccountNotice notice, CultureProfile culture, CancellationToken ct) => Task.FromResult<WhatsAppOutboundMessage?>(new("id", destination, "cuenta_eliminada", "es", []));
     }

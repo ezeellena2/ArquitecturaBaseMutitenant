@@ -7,14 +7,16 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantHelpAvailabilityPolicy(IFeatureService features, IFeatureCatalog catalog,
     IEnumerable<ILoginCodeChannel> channels)
 {
-    internal Task<bool> IsAvailableAsync(string key, CancellationToken ct)
+    internal async Task<bool> IsAvailableAsync(string key, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ct.ThrowIfCancellationRequested();
         // A defined feature remains authoritative even when a channel happens to share its key.
-        return catalog.All.Any(feature => string.Equals(feature.Key, key, StringComparison.Ordinal))
-            ? features.IsEnabledAsync(key, ct)
-            : Task.FromResult(channels.Any(channel => string.Equals(channel.Key, key, StringComparison.Ordinal)
-                && channel.IsAvailable));
+        if (catalog.All.Any(feature => string.Equals(feature.Key, key, StringComparison.Ordinal)))
+            return await features.IsEnabledAsync(key, ct);
+        foreach (var channel in channels)
+            if (string.Equals(channel.Key, key, StringComparison.Ordinal) && await channel.IsAvailableAsync(ct))
+                return true;
+        return false;
     }
 }

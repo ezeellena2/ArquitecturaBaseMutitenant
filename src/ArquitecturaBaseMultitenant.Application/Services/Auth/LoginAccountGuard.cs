@@ -15,8 +15,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 internal sealed class LoginAccountGuard(IUserLookup lookup, IUserRepository users, ILoginMethodRepository methods,
     TimeProvider clock, LoginMethodLinker linker, LoginDestinationResolver destinations)
 {
-    internal Result<LoginCodeDestination> Resolve(string? email,
-        PhoneInputRequest? phone, string? channel) => destinations.Resolve(email, phone, channel);
+    internal Task<Result<LoginCodeDestination>> ResolveAsync(string? email,
+        PhoneInputRequest? phone, string? channel, CancellationToken ct) => destinations.ResolveAsync(email, phone, channel, ct);
 
     internal async Task<Guid?> LockAsync(LoginCodeDestination destination, CancellationToken ct)
     {

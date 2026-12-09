@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Phones;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
@@ -12,7 +13,15 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Auth;
 /// <summary>Normaliza el contacto y resuelve su canal sin conocer módulos; la política de alta pertenece al canal.</summary>
 internal sealed class LoginDestinationResolver(IPhoneNumberParser phones, IEnumerable<ILoginCodeChannel> channels)
 {
-    internal Result<LoginCodeDestination> Resolve(string? email, PhoneInputRequest? phone, string? channel)
+    internal async Task<Result<LoginCodeDestination>> ResolveValidatedAsync<TRequest>(TRequest request,
+        IRequestValidator validator, CancellationToken ct) where TRequest : class, ILoginCodeDestinationRequest
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+        return await ResolveAsync(request.Email, request.Phone, request.Channel, ct);
+    }
+
+    internal async Task<Result<LoginCodeDestination>> ResolveAsync(string? email, PhoneInputRequest? phone, string? channel, CancellationToken ct)
     {
         var hasEmail = !string.IsNullOrWhiteSpace(email);
         if (hasEmail == (phone is not null))
@@ -22,28 +31,36 @@ internal sealed class LoginDestinationResolver(IPhoneNumberParser phones, IEnume
             var parsedEmail = EmailInput.Parse(email, "email");
             if (parsedEmail.IsFailure) return parsedEmail.Error;
             if (channel is not null && channel != LoginCodeChannel.Email) return LoginChannelErrors.Unavailable;
-            return channels.Any(value => value.Key == LoginCodeChannel.Email && value.IsAvailable)
+            return await FindAvailableAsync(LoginCodeChannel.Email, ct) is not null
                 ? LoginCodeDestination.ForEmail(parsedEmail.Value) : LoginChannelErrors.Unavailable;
         }
-        if (!channels.Any(value => value.Key == channel && value.SupportedMethodType == LoginMethodType.Phone && value.IsAvailable))
-            return LoginChannelErrors.Unavailable;
+        var phoneChannel = await FindAvailableAsync(channel, ct);
+        if (phoneChannel?.SupportedMethodType != LoginMethodType.Phone) return LoginChannelErrors.Unavailable;
         var parsed = phones.Parse(phone.Country, phone.Number, PhoneUsage.Mobile);
         return parsed.IsSuccess ? LoginCodeDestination.ForPhone(parsed.Value, channel!) : FieldErrors.On(parsed.Error, "phone");
     }
 
-    internal Result<LoginCodeDestination> FromMethod(LoginMethod method) => FromContact(method.Type, method.Value);
+    internal Task<Result<LoginCodeDestination>> FromMethodAsync(LoginMethod method, CancellationToken ct) =>
+        FromContactAsync(method.Type, method.Value, ct);
 
-    internal Result<LoginCodeDestination> FromContact(LoginMethodType type, string value)
+    internal async Task<Result<LoginCodeDestination>> FromContactAsync(LoginMethodType type, string value, CancellationToken ct)
     {
-        if (type == LoginMethodType.Email) return Resolve(value, null, null);
-        var channel = channels.FirstOrDefault(channel => channel.SupportedMethodType == type && channel.IsAvailable);
-        return channel is null ? LoginChannelErrors.Unavailable
-            : LoginCodeDestination.ForPhone(PhoneNumber.Create(value).Value, channel.Key);
+        if (type == LoginMethodType.Email) return await ResolveAsync(value, null, null, ct);
+        foreach (var channel in channels)
+            if (channel.SupportedMethodType == type && await channel.IsAvailableAsync(ct))
+                return LoginCodeDestination.ForPhone(PhoneNumber.Create(value).Value, channel.Key);
+        return LoginChannelErrors.Unavailable;
+    }
+
+    private async ValueTask<ILoginCodeChannel?> FindAvailableAsync(string? key, CancellationToken ct)
+    {
+        var channel = channels.SingleOrDefault(value => value.Key == key);
+        return channel is not null && await channel.IsAvailableAsync(ct) ? channel : null;
     }
 
     internal async Task<Result> ValidateNewAsync(LoginCodeDestination destination, CancellationToken ct)
     {
-        var channel = channels.SingleOrDefault(value => value.Key == destination.Channel && value.IsAvailable);
+        var channel = await FindAvailableAsync(destination.Channel, ct);
         if (channel is null) return LoginChannelErrors.Unavailable;
         var valid = await channel.ValidateNewDestinationAsync(destination, null, ct);
         return valid.IsFailure ? FieldErrors.On(valid.Error, Field(destination)) : Result.Success();

@@ -192,21 +192,22 @@ public sealed class FormRecordExportTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Two_hundred_fifty_rows_come_in_order_reading_each_batch_of_values_once_and_without_offset()
+    public async Task Two_thousand_five_hundred_rows_come_in_order_reading_each_batch_of_values_once_and_without_offset()
     {
+        const int rows = 2_500;
         var log = new ConcurrentQueue<string>();
         using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(new CommandRecorder(log)))));
-        var world = await SeedAsync(host, "Lotes", filler: 248);
+        var world = await SeedAsync(host, "Lotes", filler: rows - 2);
         log.Clear();
 
         using var response = await world.Client.PostAsJsonAsync(world.Export, new { sort = "number" }, Ct);
         Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         using var workbook = new XLWorkbook(await response.Content.ReadAsStreamAsync(Ct));
         var sheet = Assert.Single(workbook.Worksheets);
-        Assert.Equal(251, sheet.LastRowUsed()!.RowNumber());
-        Assert.Equal(Enumerable.Range(1, 250).Select(number => FormRecord.FormatDisplayNumber("VIS", number)),
-            Enumerable.Range(2, 250).Select(row => sheet.Cell(row, 1).GetString()));
+        Assert.Equal(rows + 1, sheet.LastRowUsed()!.RowNumber());
+        Assert.Equal(Enumerable.Range(1, rows).Select(number => FormRecord.FormatDisplayNumber("VIS", number)),
+            Enumerable.Range(2, rows).Select(row => sheet.Cell(row, 1).GetString()));
 
         string[] commands = [.. log];
         Assert.Equal(3, commands.Count(command => command.Contains("FROM tenant.\"FormRecordValues\"", StringComparison.Ordinal)));

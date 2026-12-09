@@ -20,8 +20,11 @@ internal sealed class LoginMethodsService(
         {
             cancellationToken.ThrowIfCancellationRequested();
             var available = new List<LoginChannelAvailability>();
-            foreach (var channel in channels.Where(channel => channel.IsAvailable))
+            foreach (var channel in channels)
+            {
+                if (!await channel.IsAvailableAsync(cancellationToken)) continue;
                 available.Add(new LoginChannelAvailability(channel.Key, await channel.CountriesAsync(cancellationToken), channel.ContactPhone));
+            }
             if (google.IsEnabled)
             {
                 available.Add(new LoginChannelAvailability("google", []));

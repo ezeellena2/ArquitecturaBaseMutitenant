@@ -34,9 +34,7 @@ internal sealed class LoginCodeService(
         RequestLoginCodeRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<RequestLoginCodeResponse>(logger, timeProvider, "RequestLoginCode", async () =>
         {
-            ArgumentNullException.ThrowIfNull(request);
-            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var destination = requester.Resolve(request.Email, request.Phone, request.Channel);
+            var destination = await requester.ResolveAsync(request, validator, cancellationToken);
             if (destination.IsFailure) return destination.Error;
             return await unitOfWork.ExecuteInTransactionAsync(
                 ct => requester.RequestAsync(request, destination.Value, ct), CommitPolicy.OnSuccess, cancellationToken);
@@ -50,7 +48,7 @@ internal sealed class LoginCodeService(
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             if (!ReturnUrls.TryReadLoginCodeSelection(request.ReturnUrl, request.Access, out var selection))
                 throw new InvalidOperationException("A validated login code return became invalid.");
-            var destination = verification.Resolve(request.Email, request.Phone, request.Channel);
+            var destination = await verification.ResolveAsync(request.Email, request.Phone, request.Channel, cancellationToken);
             if (destination.IsFailure) return destination.Error;
             var invitation = await invitations.PrepareAsync(LoginDestinationResolver.Identity(destination.Value), selection, cancellationToken);
             using var scope = invitation is null ? null : tenantScope.Enter(invitation.DefaultsTenantId);

@@ -24,7 +24,9 @@ internal sealed class WhatsAppCodeQuotaIssuer(IWhatsAppCodeQuotaRepository quota
     public string Channel => "whatsapp";
     public async Task<Result> ReserveAsync(LoginCodeDestination destination, LoginCodePurpose purpose, Guid? ownerId, CancellationToken ct)
     {
-        if (!settings.IsEnabled || destination.Channel != Channel) return LoginChannelErrors.Unavailable;
+        if (destination.Channel != Channel
+            || await settings.GetSnapshotAsync(ct) is not { IsEnabled: true, PhoneNumberId: { } phoneNumberId })
+            return LoginChannelErrors.Unavailable;
         // El llamador ya adquirió identidad → cuenta → destino. Nunca alcanza un UserId o propósito del cliente.
         var protectedLogin = false;
         if (purpose == LoginCodePurpose.Login && ownerId is { } userId)
@@ -35,7 +37,6 @@ internal sealed class WhatsAppCodeQuotaIssuer(IWhatsAppCodeQuotaRepository quota
         }
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var dayUtc = DateOnly.FromDateTime(nowUtc);
-        var phoneNumberId = settings.PhoneNumberId!;
         while (true)
         {
             await quotas.LockAsync(phoneNumberId, dayUtc, ct);

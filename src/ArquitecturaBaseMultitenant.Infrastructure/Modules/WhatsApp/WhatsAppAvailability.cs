@@ -7,6 +7,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 /// </summary>
 internal sealed class WhatsAppAvailability(WhatsAppPlatformChannelState state, IOptions<WhatsAppOptions> options) : IWhatsAppAvailability
 {
-    public bool IsEnabled => state.Current is not null;
+    public bool IsEnabled => state.Snapshot is not null;
     public bool IsWebhookEnabled => options.Value.HasWebhookSecrets;
 }

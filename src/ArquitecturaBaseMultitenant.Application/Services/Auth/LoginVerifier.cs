@@ -23,8 +23,8 @@ internal sealed class LoginVerifier(
     IConnectService connect,
     LoginInvitationAcceptanceWriter invitations)
 {
-    internal Result<LoginCodeDestination> Resolve(string? email,
-        PhoneInputRequest? phone, string? channel) => accounts.Resolve(email, phone, channel);
+    internal Task<Result<LoginCodeDestination>> ResolveAsync(string? email,
+        PhoneInputRequest? phone, string? channel, CancellationToken ct) => accounts.ResolveAsync(email, phone, channel, ct);
 
     internal async Task<Result<LoginVerification>> VerifyAsync(
         VerifyLoginCodeRequest request, LoginCodeDestination destination, AccessSelectionRequest? selection,

@@ -17,7 +17,8 @@ internal sealed class WhatsAppBotWriter(IWhatsAppChannelSettings settings, Whats
     {
         // Los números de las organizaciones los atiende su propio escritor; las consultas, el de Plataforma.
         if (context.Channel is { OrganizationId: not null } or { ConsultationsEnabled: true }) return;
-        if (!settings.IsAttending || settings.PhoneNumberId is null || context.Contact is not { } contact
+        if (await settings.GetSnapshotAsync(ct) is not { IsAttending: true, PhoneNumberId: not null }
+            || context.Contact is not { } contact
             || context.Message.Kind is not (WhatsAppMessageKind.Text or WhatsAppMessageKind.Interactive)
             || context.Message.Direction != WhatsAppMessageDirection.Inbound) return;
         var nowUtc = clock.GetUtcNow().UtcDateTime;

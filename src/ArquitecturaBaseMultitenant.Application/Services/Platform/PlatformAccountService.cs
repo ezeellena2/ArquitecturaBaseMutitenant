@@ -28,7 +28,7 @@ internal sealed class PlatformAccountService(IPlatformAccountReader reader, ILog
         {
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
-            var page = await reader.ListAsync(request, availability.SignInTypes(), clock.GetUtcNow().UtcDateTime, ct);
+            var page = await reader.ListAsync(request, await availability.SignInTypesAsync(ct), clock.GetUtcNow().UtcDateTime, ct);
             return page.Map(ToResponse);
         });
 
@@ -37,13 +37,13 @@ internal sealed class PlatformAccountService(IPlatformAccountReader reader, ILog
         {
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
-            return await reader.CountAsync(request, availability.SignInTypes(), clock.GetUtcNow().UtcDateTime, ct);
+            return await reader.CountAsync(request, await availability.SignInTypesAsync(ct), clock.GetUtcNow().UtcDateTime, ct);
         });
 
     public Task<Result<PlatformAccountDetailResponse>> FindAsync(Guid accountId, CancellationToken ct) =>
         OperationLog.RunAsync<PlatformAccountDetailResponse>(logger, clock, "FindPlatformAccount", async () =>
         {
-            var row = await reader.FindAsync(accountId, availability.SignInTypes(), clock.GetUtcNow().UtcDateTime, ct);
+            var row = await reader.FindAsync(accountId, await availability.SignInTypesAsync(ct), clock.GetUtcNow().UtcDateTime, ct);
             if (row is null) return UserErrors.NotFound;
             var account = row.Account;
             var state = row.LastStateChange;

@@ -44,7 +44,7 @@ internal sealed class PlatformRecoveryDecisionService(
             {
                 var hint = await recoveries.GetIdentityHintAsync(id, work);
                 if (hint is null) return AccountRecoveryErrors.NotFound;
-                var resolved = destinations.FromContact(hint.NewMethodType, hint.NewMethodValue);
+                var resolved = await destinations.FromContactAsync(hint.NewMethodType, hint.NewMethodValue, work);
                 if (resolved.IsFailure) return resolved.Error;
                 var destination = resolved.Value;
                 await guard.LockAsync(destination, hint.UserId, work);

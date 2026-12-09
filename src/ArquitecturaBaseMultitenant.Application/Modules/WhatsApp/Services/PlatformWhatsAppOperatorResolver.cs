@@ -20,7 +20,7 @@ internal sealed class PlatformWhatsAppOperatorResolver(IPlatformAccountReader ac
             Search = request.Search,
             Kind = PlatformAccountKind.Operator,
             State = PlatformAccountState.Active,
-        }, availability.SignInTypes(), clock.GetUtcNow().UtcDateTime, ct);
+        }, await availability.SignInTypesAsync(ct), clock.GetUtcNow().UtcDateTime, ct);
         return page.Map(account => new WhatsAppReferenceResponse(account.Id, Label(account.DisplayName, account.PrimaryEmail)));
     }
 

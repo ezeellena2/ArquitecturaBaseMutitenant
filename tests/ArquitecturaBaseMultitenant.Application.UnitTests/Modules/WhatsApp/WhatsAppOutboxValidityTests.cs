@@ -645,8 +645,9 @@ public sealed class WhatsAppOutboxValidityTests
 
     private sealed class StubTemplateRenderer : IWhatsAppTemplateRenderer
     {
-        public WhatsAppOutboundMessage RenderCode(string destination, string code, int lifetimeMinutes, CultureProfile culture) =>
-            new("pn-plat", destination, "codigo_ingreso", "es", [code], code, true);
+        public ValueTask<WhatsAppOutboundMessage> RenderCodeAsync(string destination, string code, int lifetimeMinutes,
+            CultureProfile culture, CancellationToken ct) =>
+            ValueTask.FromResult(new WhatsAppOutboundMessage("pn-plat", destination, "codigo_ingreso", "es", [code], code, true));
 
         public Task<WhatsAppOutboundMessage> RenderInvitationAsync(string destination, InvitationNotice notice, CultureProfile culture, CancellationToken ct) =>
             Task.FromResult(new WhatsAppOutboundMessage("pn-plat", destination, "invitacion_organizacion", "es", []));

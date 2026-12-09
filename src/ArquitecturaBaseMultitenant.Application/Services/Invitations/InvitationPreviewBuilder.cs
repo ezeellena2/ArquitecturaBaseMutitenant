@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -18,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Invitations;
 /// <summary>Lee exclusivamente dentro del alcance probado y no consume ni modifica la invitación.</summary>
 internal sealed class InvitationPreviewBuilder(IInvitationReader invitations, IUserLookup lookup,
     ILoginMethodReader methods, LoginMethodAvailabilityPolicy availability, IInvitationFlowContext flow,
-    TimeProvider timeProvider, IInvitationTokenProtector tokens, IEnumerable<ILoginCodeChannel> codeChannels,
+    TimeProvider timeProvider, IInvitationTokenProtector tokens,
     IUserStatusReader accounts)
 {
     internal async Task<InvitationPreviewResponse> BuildAsync(InvitationTokenData proof, string tokenHash, CancellationToken ct)
@@ -56,7 +55,7 @@ internal sealed class InvitationPreviewBuilder(IInvitationReader invitations, IU
         var emailCode = false;
         var google = false;
         // Una invitación por teléfono se acepta con el código por WhatsApp; sin canal (o sin medio de pago) no se puede.
-        var phoneCode = row.Destination.IsPhone && codeChannels.Any(channel => channel.SupportedMethodType == LoginMethodType.Phone && channel.IsAvailable);
+        var phoneCode = row.Destination.IsPhone && await availability.HasCodeChannelAsync(LoginMethodType.Phone, ct);
         if (owner is { } existing)
         {
             var ownerPhone = false;

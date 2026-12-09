@@ -29,12 +29,13 @@ public sealed class LoginMethodsCapabilitiesTests
     }
 
     [Fact]
-    public void Destination_resolver_requires_exactly_one_contact_via_field_errors()
+    public async Task Destination_resolver_requires_exactly_one_contact_via_field_errors()
     {
+        var ct = TestContext.Current.CancellationToken;
         var resolver = new LoginDestinationResolver(new UnusedPhoneParser(), []);
-        var missing = Assert.IsType<ValidationError>(resolver.Resolve(null, null, null).Error);
-        var both = Assert.IsType<ValidationError>(resolver.Resolve("audit@example.test",
-            new ArquitecturaBaseMultitenant.Application.Models.Common.PhoneInputRequest("AR", "1123456789"), "email").Error);
+        var missing = Assert.IsType<ValidationError>((await resolver.ResolveAsync(null, null, null, ct)).Error);
+        var both = Assert.IsType<ValidationError>((await resolver.ResolveAsync("audit@example.test",
+            new ArquitecturaBaseMultitenant.Application.Models.Common.PhoneInputRequest("AR", "1123456789"), "email", ct)).Error);
 
         Assert.Equal(["email", "phone"], missing.Errors.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(["email", "phone"], both.Errors.Keys.Order(StringComparer.Ordinal));

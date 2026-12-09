@@ -1,4 +1,8 @@
+using System.Net.Http.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Auth;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -22,6 +26,65 @@ public sealed class WhatsAppPlatformChannelStateTests
 {
     private static readonly AsyncLocal<Guid?> AmbientCallerMarker = new();
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Login_methods_load_the_platform_number_without_the_startup_service()
+    {
+        await using var factory = new ApiFactory { BackgroundJobs = false };
+        await factory.InitializeAsync();
+        await using var host = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("WhatsApp:PhoneNumberId", "fixture-cold-number")
+            .UseSetting("WhatsApp:BusinessAccountId", "fixture-waba")
+            .UseSetting("WhatsApp:DisplayPhoneNumber", "+5491100000001")
+            .UseSetting("WhatsApp:AccessToken", "fixture-token"));
+        using var client = host.CreateClient();
+        Assert.False(host.Services.GetRequiredService<IWhatsAppAvailability>().IsEnabled);
+
+        var response = await client.GetFromJsonAsync<LoginMethodsResponse>("/api/auth/methods", Ct);
+
+        var channel = Assert.Single(response!.Channels, channel => channel.Key == "whatsapp");
+        Assert.Equal("+5491100000001", channel.ContactPhone);
+        Assert.True(host.Services.GetRequiredService<IWhatsAppAvailability>().IsEnabled);
+    }
+
+    [Fact]
+    public async Task Concurrent_cold_reads_share_one_async_load_and_health_only_reads_the_snapshot()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero));
+        var bootstrap = new RecordingBootstrapService();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reader = new ControlledChannelReader
+        {
+            Row = new WhatsAppPlatformChannelRow(Guid.NewGuid(), "plat-1", "+5491100000001", WhatsAppNumberStatus.Connected, true),
+            OnReadAsync = async () =>
+            {
+                entered.SetResult();
+                await release.Task.WaitAsync(Ct);
+            },
+        };
+        await using var provider = BuildProvider(clock, reader, bootstrap, refreshSeconds: 30);
+        var cache = provider.GetRequiredService<IWhatsAppChannelCache>();
+        var first = cache.GetCurrentAsync(Ct).AsTask();
+        await entered.Task.WaitAsync(Ct);
+        var second = cache.GetCurrentAsync(Ct).AsTask();
+        try
+        {
+            Assert.False(first.IsCompleted);
+            Assert.False(second.IsCompleted);
+            Assert.False(provider.GetRequiredService<IWhatsAppAvailability>().IsEnabled);
+            Assert.Equal(1, reader.ReadCalls);
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        var snapshots = await Task.WhenAll(first, second);
+        Assert.All(snapshots, snapshot => Assert.Equal("plat-1", snapshot?.PhoneNumberId));
+        Assert.Equal(1, reader.ReadCalls);
+        Assert.Equal(1, bootstrap.EnsureCalls);
+    }
 
     [Fact]
     public async Task Startup_bootstrap_loads_once_and_idle_host_performs_zero_background_queries()

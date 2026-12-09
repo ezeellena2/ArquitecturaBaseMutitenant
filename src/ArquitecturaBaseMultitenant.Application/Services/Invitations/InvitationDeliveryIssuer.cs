@@ -20,14 +20,18 @@ internal sealed class InvitationDeliveryIssuer(IEnumerable<IInvitationChannel> c
     ITenantSettingsReader settings, IUserRepository users, ILoginMethodReader methods, IPublicOrigin origin,
     IInvitationReader invitations, ILoginMethodRepository methodLocks)
 {
-    internal bool IsAvailable(string channel) => channels.Any(value => value.Key == channel && value.IsAvailable);
+    internal async ValueTask<bool> IsAvailableAsync(string key, CancellationToken ct)
+    {
+        var channel = channels.SingleOrDefault(value => value.Key == key);
+        return channel is not null && await channel.IsAvailableAsync(ct);
+    }
 
     /// <summary>Se decide después del lock de identidad y antes de agregar miembro, invitación u outbox.</summary>
     internal async Task<Result<InvitationDeliveryDestination>> ResolveAsync(string key, InvitationIdentity destination,
         Guid? recipientId, CancellationToken ct)
     {
-        var channel = channels.SingleOrDefault(value => value.Key == key && value.IsAvailable);
-        if (channel is null) return InvitationErrors.ChannelUnavailable;
+        var channel = channels.SingleOrDefault(value => value.Key == key);
+        if (channel is null || !await channel.IsAvailableAsync(ct)) return InvitationErrors.ChannelUnavailable;
         if (channel.SupportedMethodType == LoginMethodType.Email)
             return destination.Email is { } email ? InvitationDeliveryDestination.ForEmail(email) : InvitationErrors.ChannelUnavailable;
         // Una invitación por teléfono (decisión 11 de la E11) va a ese mismo teléfono: es lo que hay que probar.

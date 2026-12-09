@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppPhoneImportResolver(IPhoneNumberParser phones, IWhatsAppChannelSettings settings,
     WhatsAppSettingsResolver configuration, IActiveMemberPhoneReader members)
 {
-    internal bool CanInvite => settings.IsEnabled;
+    internal async ValueTask<bool> CanInviteAsync(CancellationToken ct) => (await settings.GetSnapshotAsync(ct)).IsEnabled;
 
     internal async Task<IReadOnlyList<Row>> ResolveAsync(IReadOnlyList<PhoneInputRequest> inputs, CancellationToken ct)
     {

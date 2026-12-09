@@ -20,8 +20,8 @@ internal sealed class AccountRecoveryNotifier(IEnumerable<ILoginCodeChannel> cod
     public async Task<Result> SendCodeAsync(LoginCodeDestination destination, IssuedLoginCode issued,
         CancellationToken cancellationToken)
     {
-        var channel = codeChannels.SingleOrDefault(value => value.Key == destination.Channel && value.IsAvailable);
-        if (channel is null) return LoginChannelErrors.Unavailable;
+        var channel = codeChannels.SingleOrDefault(value => value.Key == destination.Channel);
+        if (channel is null || !await channel.IsAvailableAsync(cancellationToken)) return LoginChannelErrors.Unavailable;
         await channel.EnqueueVerificationAsync(null, destination.Value, issued.Code, issued.LifetimeMinutes,
             await cultures.ResolveAsync(null, null, cancellationToken), cancellationToken);
         issued.LoginCode.MarkSent(issued.IssuedAtUtc);

@@ -27,7 +27,7 @@ internal sealed class LoginMethodVerifier(LoginMethodGuard guard, ILoginMethodRe
         var method = await methods.GetByIdForUserAsync(userId, request.MethodId, ct);
         if (method is null || method.Type is not (LoginMethodType.Email or LoginMethodType.Phone)) return LoginMethodErrors.NotFound;
         if (method.VerifiedAtUtc is not null) return LoginMethodErrors.AlreadyVerified;
-        var resolved = destinations.FromMethod(method);
+        var resolved = await destinations.FromMethodAsync(method, ct);
         if (resolved.IsFailure) return resolved.Error;
         var destination = resolved.Value;
         var validNew = await destinations.ValidateNewAsync(destination, ct);

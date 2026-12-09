@@ -31,9 +31,7 @@ internal sealed class BusinessSignupService(SignupCodeRequester codes, SignupCod
         CancellationToken cancellationToken) =>
         OperationLog.RunAsync<RequestLoginCodeResponse>(logger, timeProvider, "RequestBusinessSignupCode", async () =>
         {
-            ArgumentNullException.ThrowIfNull(request);
-            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var destination = codes.Resolve(request.Email, request.Phone, request.Channel);
+            var destination = await codes.ResolveAsync(request, validator, cancellationToken);
             if (destination.IsFailure) return destination.Error;
             return await unitOfWork.ExecuteInTransactionAsync(
                 ct => codes.RequestBusinessSignupAsync(request, destination.Value, ct), CommitPolicy.OnSuccess, cancellationToken);
@@ -44,7 +42,7 @@ internal sealed class BusinessSignupService(SignupCodeRequester codes, SignupCod
         {
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var destination = verification.Resolve(request.Email, request.Phone, request.Channel);
+            var destination = await verification.ResolveAsync(request.Email, request.Phone, request.Channel, cancellationToken);
             if (destination.IsFailure) return destination.Error;
             var draft = await defaults.PrepareAsync(request.Culture, request.TimeZoneId, cancellationToken);
             Result<Guid> verified;

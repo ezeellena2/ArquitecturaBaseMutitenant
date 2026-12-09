@@ -8,6 +8,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.In
 /// </summary>
 public interface IWhatsAppChannelSettings
 {
+    /// <summary>Carga el estado inicial en consumidores que pueden correr antes que el arranque del host.</summary>
+    ValueTask<WhatsAppChannelSnapshot> GetSnapshotAsync(CancellationToken ct) =>
+        ValueTask.FromResult(new WhatsAppChannelSnapshot(IsEnabled, IsAttending, PhoneNumberId, PlatformChannelId));
     /// <summary>El número de Plataforma está conectado con medio de pago: salen códigos, invitaciones y avisos.</summary>
     bool IsEnabled { get; }
     /// <summary>El identificador de Meta del número de Plataforma mientras atiende (conectado o sin medio de pago).</summary>

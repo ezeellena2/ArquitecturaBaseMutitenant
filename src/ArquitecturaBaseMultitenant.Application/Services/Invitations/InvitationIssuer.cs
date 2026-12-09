@@ -48,7 +48,7 @@ internal sealed class InvitationIssuer(IInvitationRepository invitations, IMembe
         if (request.InviterUserId == Guid.Empty) throw new ArgumentException("An inviter is required.", nameof(request));
         if (request.MemberId == Guid.Empty) throw new ArgumentException("The member id cannot be empty.", nameof(request));
         var tenantId = tenantContext.RequiredTenantId;
-        if (!delivery.IsAvailable(request.Channel)) return InvitationErrors.ChannelUnavailable;
+        if (!await delivery.IsAvailableAsync(request.Channel, cancellationToken)) return InvitationErrors.ChannelUnavailable;
         var checkedRequest = await guard.CheckAsync(tenantId, request, cancellationToken);
         if (checkedRequest.IsFailure) return checkedRequest.Error;
         var pendingInvitation = await invitations.GetPendingByDestinationAsync(request.Destination, cancellationToken);

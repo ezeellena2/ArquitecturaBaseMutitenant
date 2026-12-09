@@ -35,7 +35,7 @@ internal sealed class FormRecordExportService(
     TimeProvider clock,
     ILogger<FormRecordExportService> logger) : IFormRecordExportService
 {
-    internal const int BatchSize = 100;
+    internal const int BatchSize = 1_000;
 
     public Task<Result<FormRecordFileResponse>> ExportAsync(Guid formId, ExportFormRecordsRequest request,
         CancellationToken cancellationToken)

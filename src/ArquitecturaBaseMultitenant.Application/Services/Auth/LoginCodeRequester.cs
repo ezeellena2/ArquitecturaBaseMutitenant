@@ -1,5 +1,4 @@
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
-using ArquitecturaBaseMultitenant.Application.Models.Common;
 using ArquitecturaBaseMultitenant.Application.Services.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
@@ -19,8 +18,8 @@ internal sealed class LoginCodeRequester(
     TimeProvider clock, LoginDestinationResolver destinations, LoginMethodLinker linker,
     ILoginMethodRepository methods)
 {
-    internal Result<LoginCodeDestination> Resolve(string? email,
-        PhoneInputRequest? phone, string? channel) => destinations.Resolve(email, phone, channel);
+    internal Task<Result<LoginCodeDestination>> ResolveAsync(RequestLoginCodeRequest request,
+        IRequestValidator validator, CancellationToken ct) => destinations.ResolveValidatedAsync(request, validator, ct);
 
     internal async Task<Result<RequestLoginCodeResponse>> RequestAsync(
         RequestLoginCodeRequest request, LoginCodeDestination destination, CancellationToken cancellationToken)

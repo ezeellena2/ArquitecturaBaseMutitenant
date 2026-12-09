@@ -18,8 +18,8 @@ internal sealed class LoginCodeDeliveryIssuer(IUserRepository users, ILoginMetho
     {
         var account = userId is { } id ? await users.GetByIdAsync(id, ct) : null;
         var culture = await cultures.ResolveAsync(account?.Culture, null, ct);
-        var channel = channels.SingleOrDefault(value => value.Key == destination.Channel && value.IsAvailable);
-        if (channel is null) return LoginChannelErrors.Unavailable;
+        var channel = channels.SingleOrDefault(value => value.Key == destination.Channel);
+        if (channel is null || !await channel.IsAvailableAsync(ct)) return LoginChannelErrors.Unavailable;
         var payload = await channel.RenderLoginCodeAsync(destination.Value, issued.Code, issued.LifetimeMinutes, culture, ct);
         if (userId is { } knownUserId)
         {

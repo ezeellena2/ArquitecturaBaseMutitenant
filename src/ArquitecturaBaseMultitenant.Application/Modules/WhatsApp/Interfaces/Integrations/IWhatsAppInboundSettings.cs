@@ -3,6 +3,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.In
 public interface IWhatsAppInboundSettings
 {
     bool IsEnabled { get; }
+    ValueTask<bool> IsEnabledAsync(CancellationToken ct) => ValueTask.FromResult(IsEnabled);
     TimeSpan LeaseLifetime { get; }
     TimeSpan RetryDelay { get; }
     int MaxAttempts { get; }

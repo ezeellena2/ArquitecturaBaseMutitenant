@@ -23,9 +23,7 @@ internal sealed class AccountService(SignupCodeRequester requester, IPersonalSpa
         CancellationToken cancellationToken) =>
         OperationLog.RunAsync<RequestLoginCodeResponse>(logger, timeProvider, "RequestSignupCode", async () =>
         {
-            ArgumentNullException.ThrowIfNull(request);
-            if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var destination = requester.Resolve(request.Email, request.Phone, request.Channel);
+            var destination = await requester.ResolveAsync(request, validator, cancellationToken);
             if (destination.IsFailure) return destination.Error;
             return await unitOfWork.ExecuteInTransactionAsync(
                 ct => requester.RequestAsync(request, destination.Value, ct), CommitPolicy.OnSuccess, cancellationToken);
@@ -36,7 +34,7 @@ internal sealed class AccountService(SignupCodeRequester requester, IPersonalSpa
         {
             ArgumentNullException.ThrowIfNull(request);
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var destination = verification.Resolve(request.Email, request.Phone, request.Channel);
+            var destination = await verification.ResolveAsync(request.Email, request.Phone, request.Channel, cancellationToken);
             if (destination.IsFailure) return destination.Error;
             var draft = await personalSpaces.PrepareAsync(request.Culture, request.TimeZoneId, cancellationToken);
             using var scope = tenantScope.Enter(draft.Tenant.Id);

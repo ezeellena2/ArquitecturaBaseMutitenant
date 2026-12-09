@@ -14,7 +14,7 @@ internal sealed class WhatsAppAccountNoticeChannel(IWhatsAppChannelSettings sett
     public LoginMethodType MethodType => LoginMethodType.Phone;
     public async Task<Guid?> EnqueueAsync(Guid? userId, string destination, AccountNotice notice, CultureProfile culture, CancellationToken cancellationToken)
     {
-        if (!settings.IsEnabled || notice is AccountNotice.OperatorInvited) return null;
+        if (notice is AccountNotice.OperatorInvited || !(await settings.GetSnapshotAsync(cancellationToken)).IsEnabled) return null;
         var message = await templates.RenderNoticeAsync(destination, notice, culture, cancellationToken);
         if (message is null) return null;
         var discardAfterUtc = await validity.ResolveNoticeDeadlineUtcAsync(notice, clock.GetUtcNow().UtcDateTime, cancellationToken);

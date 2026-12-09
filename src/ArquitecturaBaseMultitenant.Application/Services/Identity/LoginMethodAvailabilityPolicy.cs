@@ -24,40 +24,46 @@ internal sealed class LoginMethodAvailabilityPolicy(IEnumerable<ILoginCodeChanne
     }
 
     /// <summary>Tipos de método con canal configurado; Plataforma deriva NeedsRecovery en SQL con esta misma regla.</summary>
-    public IReadOnlyCollection<LoginMethodType> SignInTypes() =>
-        [.. Enum.GetValues<LoginMethodType>().Where(HasChannel)];
+    public async Task<IReadOnlyCollection<LoginMethodType>> SignInTypesAsync(CancellationToken ct)
+    {
+        var available = new HashSet<LoginMethodType>();
+        if (google.IsEnabled) available.Add(LoginMethodType.Google);
+        foreach (var channel in channels)
+            if (await channel.IsAvailableAsync(ct)) available.Add(channel.SupportedMethodType);
+        return available;
+    }
 
-    private bool HasChannel(LoginMethodType type) => type == LoginMethodType.Google ? google.IsEnabled
-        : channels.Any(channel => channel.SupportedMethodType == type && channel.IsAvailable);
+    internal async ValueTask<bool> HasCodeChannelAsync(LoginMethodType type, CancellationToken ct)
+    {
+        foreach (var channel in channels)
+            if (channel.SupportedMethodType == type && await channel.IsAvailableAsync(ct)) return true;
+        return false;
+    }
 
-    public bool CanReceiveCode(LoginMethod method) => LoginMethodNotifier.Contact(method) is not null
-        && channels.Any(channel => channel.IsAvailable && channel.SupportedMethodType == (method.Type == LoginMethodType.Google ? LoginMethodType.Email : method.Type));
-
-    public bool CanReceiveCode(LoginMethodRow method) => (method.Type != LoginMethodType.Google || method.ContactEmail is not null)
-        && channels.Any(channel => channel.IsAvailable && channel.SupportedMethodType == (method.Type == LoginMethodType.Google ? LoginMethodType.Email : method.Type));
+    private ValueTask<bool> HasChannelAsync(LoginMethodType type, CancellationToken ct) =>
+        type == LoginMethodType.Google ? ValueTask.FromResult(google.IsEnabled) : HasCodeChannelAsync(type, ct);
 
     /// <summary>El OTP usa el canal de correo; una reserva vigente sólo rehabilita su organización administradora.</summary>
     public async Task<bool> CanReceiveCodeAsync(Guid userId, LoginMethodRow method,
         IReadOnlyCollection<Guid> invitedTenantIds, CancellationToken ct) =>
-        method.VerifiedAtUtc is not null && CanReceiveCode(method)
+        method.VerifiedAtUtc is not null && (method.Type != LoginMethodType.Google || method.ContactEmail is not null)
+        && await HasCodeChannelAsync(method.Type == LoginMethodType.Google ? LoginMethodType.Email : method.Type, ct)
         && (method.ManagedByTenantId is not { } manager || invitedTenantIds.Contains(manager)
             || await memberships.IsActiveAsync(userId, manager, ct));
 
     public async Task<bool> CanReceiveCodeAsync(LoginMethod method,
         IReadOnlyCollection<Guid> invitedTenantIds, CancellationToken ct) =>
-        method.VerifiedAtUtc is not null && CanReceiveCode(method)
+        method.VerifiedAtUtc is not null && LoginMethodNotifier.Contact(method) is not null
+        && await HasCodeChannelAsync(method.Type == LoginMethodType.Google ? LoginMethodType.Email : method.Type, ct)
         && (method.ManagedByTenantId is not { } manager || invitedTenantIds.Contains(manager)
             || await memberships.IsActiveAsync(method.UserId, manager, ct));
 
-    public async Task<bool> IsAvailableAsync(Guid userId, LoginMethodRow method, CancellationToken ct)
-    {
-        var channelAvailable = HasChannel(method.Type);
-        return method.VerifiedAtUtc is not null && channelAvailable
-            && (method.ManagedByTenantId is not { } tenantId || await memberships.IsActiveAsync(userId, tenantId, ct));
-    }
+    public async Task<bool> IsAvailableAsync(Guid userId, LoginMethodRow method, CancellationToken ct) =>
+        method.VerifiedAtUtc is not null && await HasChannelAsync(method.Type, ct)
+        && (method.ManagedByTenantId is not { } tenantId || await memberships.IsActiveAsync(userId, tenantId, ct));
 
     public async Task<bool> IsAvailableAsync(LoginMethod method, CancellationToken ct) =>
-        HasChannel(method.Type) && await IsManagedActiveAsync(method, ct);
+        await HasChannelAsync(method.Type, ct) && await IsManagedActiveAsync(method, ct);
 
     /// <summary>Comprueba verificación y membresía administradora (ADR 0033) cuando el canal ya está verificado por el flujo.</summary>
     public async Task<bool> IsManagedActiveAsync(LoginMethod method, CancellationToken ct)

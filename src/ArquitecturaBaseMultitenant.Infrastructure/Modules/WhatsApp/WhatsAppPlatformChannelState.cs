@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
-/// El número vigente de Plataforma en memoria, para las preguntas sincrónicas de ingreso, códigos y avisos. La primera
+/// El número vigente de Plataforma en memoria, para ingreso, códigos y avisos. La primera
 /// vez, en el arranque o en el primer uso, crea el número desde la configuración si hace falta (decisión 3) y lo lee;
 /// después se relee tras cada cambio confirmado en esta instancia y de forma perezosa en segundo plano cuando una lectura
 /// supera <see cref="WhatsAppOptions.ChannelRefreshSeconds"/> (KAN-425, sin sondeo en reposo).
@@ -31,16 +31,23 @@ internal sealed class WhatsAppPlatformChannelState(
     private int refreshing;
     private int disposed;
 
-    public WhatsAppPlatformChannelRow? Current
+    internal WhatsAppPlatformChannelRow? Snapshot => Volatile.Read(ref current);
+
+    internal WhatsAppPlatformChannelRow? Current
     {
         get
         {
-            // Una sola vez por proceso si se consulta antes de StartAsync; el pedido no tiene contexto de sincronización que bloquear.
-            if (!loaded) LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
-            var snapshot = Volatile.Read(ref current);
-            TriggerRefreshIfStale();
+            var snapshot = Snapshot;
+            if (loaded) TriggerRefreshIfStale();
             return snapshot;
         }
+    }
+
+    public async ValueTask<WhatsAppPlatformChannelRow?> GetCurrentAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!loaded) await LoadAsync(ct);
+        return Current;
     }
 
     public async Task LoadAsync(CancellationToken ct)

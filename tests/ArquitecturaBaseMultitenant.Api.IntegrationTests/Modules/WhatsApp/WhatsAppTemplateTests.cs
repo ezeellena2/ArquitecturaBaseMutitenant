@@ -41,7 +41,7 @@ public sealed class WhatsAppTemplateTests
         Assert.Equal(16, catalog.Definitions.Select(value => value.Name).Distinct(StringComparer.Ordinal).Count());
         var messages = new List<WhatsAppOutboundMessage>
         {
-            renderer.RenderCode(Phone, "483920", 10, culture),
+            await renderer.RenderCodeAsync(Phone, "483920", 10, culture, Ct),
             await renderer.RenderInvitationAsync(Phone, new InvitationNotice("Delta", "Lucía", Instant, Zone,
                 "https://example.test/invitacion#protected-secret", true), culture, Ct),
         };
@@ -86,14 +86,14 @@ public sealed class WhatsAppTemplateTests
     public async Task Authentication_uses_same_code_in_body_and_copy_button_and_only_transient_payload()
     {
         var culture = await new CultureProfiles(new JsonReferenceDataCatalog()).LoadAsync("es-AR", Ct);
-        var message = Renderer().RenderCode(Phone, "483920", 10, culture);
+        var message = await Renderer().RenderCodeAsync(Phone, "483920", 10, culture, Ct);
         using var payload = JsonDocument.Parse(JsonSerializer.Serialize(WhatsAppCloudClient.BuildPayload(message)));
         var components = payload.RootElement.GetProperty("template").GetProperty("components");
         Assert.Equal(2, components.GetArrayLength());
         Assert.Equal("483920", components[0].GetProperty("parameters")[0].GetProperty("text").GetString());
         Assert.Equal("483920", components[1].GetProperty("parameters")[0].GetProperty("text").GetString());
         Assert.Equal("url", components[1].GetProperty("sub_type").GetString());
-        Assert.Throws<InvalidOperationException>(() => Renderer().RenderCode(Phone, "483920", 5, culture));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Renderer().RenderCodeAsync(Phone, "483920", 5, culture, Ct).AsTask());
         await Assert.ThrowsAsync<ArgumentException>(() => Renderer().RenderNoticeAsync(Phone, new AccountNotice.RecoveryApproved("https://foreign.test/login"), culture, Ct));
     }
     private static IEnumerable<AccountNotice> Notices()

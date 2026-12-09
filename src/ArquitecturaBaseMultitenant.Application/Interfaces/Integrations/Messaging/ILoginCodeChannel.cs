@@ -12,6 +12,7 @@ public interface ILoginCodeChannel
     /// <summary>Método técnico para la auditoría de éxito o fallo; un canal heredado conserva Code.</summary>
     LoginAuditMethod AuditMethod => LoginAuditMethod.Code;
     bool IsAvailable { get; }
+    ValueTask<bool> IsAvailableAsync(CancellationToken ct) => ValueTask.FromResult(IsAvailable);
     /// <summary>Los países cuyos números admite el canal, leídos en cada pedido (270); vacío si no pide país.</summary>
     Task<IReadOnlyList<string>> CountriesAsync(CancellationToken ct);
     /// <summary>Número público E.164, nunca un identificador técnico del proveedor.</summary>

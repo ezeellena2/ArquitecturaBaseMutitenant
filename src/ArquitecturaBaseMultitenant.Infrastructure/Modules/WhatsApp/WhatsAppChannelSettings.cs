@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
@@ -10,7 +11,17 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 internal sealed class WhatsAppChannelSettings(IOptions<WhatsAppOptions> options, WhatsAppPlatformChannelState state,
     TimeProvider clock) : IWhatsAppChannelSettings
 {
-    public bool IsEnabled => state.Current is { } current
+    public bool IsEnabled => CanSend(state.Current);
+
+    public async ValueTask<WhatsAppChannelSnapshot> GetSnapshotAsync(CancellationToken ct)
+    {
+        var current = await state.GetCurrentAsync(ct);
+        var attending = current is { Status: not WhatsAppNumberStatus.Disconnected };
+        return new WhatsAppChannelSnapshot(CanSend(current), attending,
+            attending ? current?.PhoneNumberId : null, attending ? current?.Id : null);
+    }
+
+    private bool CanSend(WhatsAppPlatformChannelRow? current) => current is not null
         && WhatsAppChannel.ResolveStatus(current.Status, current.RestrictedUntilUtc, current.IsPermanentlyRestricted,
             clock.GetUtcNow().UtcDateTime) == WhatsAppNumberStatus.Connected;
     public bool IsAttending => state.Current is { Status: not WhatsAppNumberStatus.Disconnected };

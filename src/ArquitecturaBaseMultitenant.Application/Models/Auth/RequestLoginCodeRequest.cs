@@ -7,6 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Auth;
 /// existe una cuenta con ese correo.
 /// </summary>
 public sealed record RequestLoginCodeRequest(string? Email, PhoneInputRequest? Phone = null, string? Channel = null)
+    : ILoginCodeDestinationRequest
 {
     public override string ToString() => nameof(RequestLoginCodeRequest);
 }

@@ -15,14 +15,14 @@ internal sealed class WhatsAppLoginCodeChannel(IWhatsAppChannelSettings settings
     public LoginMethodType SupportedMethodType => LoginMethodType.Phone;
     public LoginAuditMethod AuditMethod => LoginAuditMethod.WhatsAppCode;
     public bool IsAvailable => settings.IsEnabled;
+    public async ValueTask<bool> IsAvailableAsync(CancellationToken ct) => (await settings.GetSnapshotAsync(ct)).IsEnabled;
     public Task<IReadOnlyList<string>> CountriesAsync(CancellationToken ct) => configuration.AllowedCountriesAsync(ct);
     public string? ContactPhone => settings.ContactPhone;
     public async Task<Result> ValidateNewDestinationAsync(LoginCodeDestination destination, string? country, CancellationToken ct) =>
-        settings.ValidateNewDestination(destination, await configuration.AllowedCountriesAsync(ct));
-    public Task<string> RenderLoginCodeAsync(string destination, string code, int lifetimeMinutes, CultureProfile culture,
-        CancellationToken ct) => Task.FromResult(Render(destination, code, lifetimeMinutes, culture));
-    private string Render(string destination, string code, int lifetimeMinutes, CultureProfile culture) =>
-        JsonSerializer.Serialize(templates.RenderCode(destination, code, lifetimeMinutes, culture));
+        await IsAvailableAsync(ct) ? settings.ValidateNewDestination(destination, await configuration.AllowedCountriesAsync(ct))
+            : LoginChannelErrors.Unavailable;
+    public async Task<string> RenderLoginCodeAsync(string destination, string code, int lifetimeMinutes, CultureProfile culture,
+        CancellationToken ct) => JsonSerializer.Serialize(await templates.RenderCodeAsync(destination, code, lifetimeMinutes, culture, ct));
     // Un código contesta a quien lo pidió: sale antes que los avisos, detrás de lo anterior a ese número y con su vigencia en la cola (ADR 0066, KAN-471).
     public void EnqueueRenderedLoginCode(string payload, int lifetimeMinutes, Guid? userId = null)
     {
@@ -34,15 +34,12 @@ internal sealed class WhatsAppLoginCodeChannel(IWhatsAppChannelSettings settings
         outbox.Enqueue(Key, payload, userId, message.QueueOptions(OutboxPriority.Reply, discardAfterUtc));
     }
     public Task EnqueueSignupAsync(string destination, string code, int lifetimeMinutes, CultureProfile culture,
-        CancellationToken ct)
-    {
-        if (IsAvailable) EnqueueRenderedLoginCode(Render(destination, code, lifetimeMinutes, culture), lifetimeMinutes);
-        return Task.CompletedTask;
-    }
-    public Task EnqueueVerificationAsync(Guid? userId, string destination, string code, int lifetimeMinutes,
+        CancellationToken ct) => EnqueueVerificationAsync(null, destination, code, lifetimeMinutes, culture, ct);
+
+    public async Task EnqueueVerificationAsync(Guid? userId, string destination, string code, int lifetimeMinutes,
         CultureProfile culture, CancellationToken ct)
     {
-        if (IsAvailable) EnqueueRenderedLoginCode(Render(destination, code, lifetimeMinutes, culture), lifetimeMinutes, userId);
-        return Task.CompletedTask;
+        if (!await IsAvailableAsync(ct)) return;
+        EnqueueRenderedLoginCode(await RenderLoginCodeAsync(destination, code, lifetimeMinutes, culture, ct), lifetimeMinutes, userId);
     }
 }
