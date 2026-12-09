@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -30,8 +31,8 @@ internal sealed class IntegrationCredentialExpiryNotificationSource(IFeatureServ
         new Dictionary<string, string>
         {
             ["name"] = row.Name,
-            ["expiresAtUtc"] = row.ExpiresAtUtc.ToString("O", CultureInfo.InvariantCulture),
+            ["expiresAtUtc"] = VersionWireFormatter.FormatUtcInstant(row.ExpiresAtUtc),
         },
         row.ExpiresAtUtc.AddDays(-IntegrationCredential.ExpiryNoticeDays),
-        $"/org/configuracion/integraciones/{row.CredentialId:D}", Read: false);
+        ReturnUrls.CredentialDetail(row.CredentialId), Read: false);
 }
