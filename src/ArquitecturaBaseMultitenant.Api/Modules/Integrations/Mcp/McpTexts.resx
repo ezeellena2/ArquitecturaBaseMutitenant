@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Read.org_users" xml:space="preserve"><value>Lista personas de la organización.</value></data>
+  <data name="Read.org_find_person" xml:space="preserve"><value>Busca una persona de la organización.</value></data>
+  <data name="Read.org_invitations" xml:space="preserve"><value>Lista invitaciones pendientes o vencidas.</value></data>
+  <data name="Read.org_pending" xml:space="preserve"><value>Consulta los pendientes de la organización.</value></data>
+  <data name="Read.org_companies" xml:space="preserve"><value>Lista las empresas de la organización.</value></data>
+  <data name="Read.org_company_members" xml:space="preserve"><value>Lista las personas de una empresa.</value></data>
+  <data name="Read.org_roles" xml:space="preserve"><value>Lista los roles y sus permisos.</value></data>
+  <data name="Read.org_role_members" xml:space="preserve"><value>Lista las personas que tienen un rol.</value></data>
+  <data name="Read.org_audit" xml:space="preserve"><value>Lee las entradas de auditoría de la organización.</value></data>
+  <data name="ToolNotFound" xml:space="preserve"><value>La herramienta no está disponible.</value></data>
+</root>

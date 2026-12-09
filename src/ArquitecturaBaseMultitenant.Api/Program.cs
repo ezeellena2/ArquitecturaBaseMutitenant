@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api;
 using ArquitecturaBaseMultitenant.Api.Hosting;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.Localization;
 using ArquitecturaBaseMultitenant.Api.Legal;
@@ -36,6 +37,7 @@ ArquitecturaBaseMultitenant.Api.Modules.Assistant.AssistantApiModule.AddAssistan
         ArquitecturaBaseMultitenant.Application.Modules.Assistant.AssistantModule.AddAssistantModule(builder.Services)));
 
 builder.Services.AddRequestTimeouts();
+builder.Services.AddIntegrationCredentialAuthentication().AddIntegrationsMcp();
 
 ArquitecturaBaseMultitenant.Api.Modules.Forms.FormsApiModule.AddFormsModule(
     ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormsModule.AddFormsModule(
@@ -91,7 +93,8 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseMiddleware<InstalledModuleRouteMiddleware>();
 
-app.UseAuthentication();
+app.UseWhen(context => !IntegrationCredentialEndpoint.IsPost(context), branch => branch.UseAuthentication());
+app.UseWhen(IntegrationCredentialEndpoint.IsPost, branch => branch.UseMiddleware<IntegrationCredentialMiddleware>());
 app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<PlatformLiveNoticeSessionAttribute>() is not null,
     branch => branch.UseMiddleware<PlatformLiveNoticeSessionMiddleware>());
 app.UseOpsDashboard();
@@ -127,6 +130,7 @@ if (Directory.Exists(app.Environment.WebRootPath))
 
 app.MapDefaultEndpoints();
 app.MapControllers();
+app.MapIntegrationsMcp();
 app.UseSpaFallback();
 
 await app.RunAsync();

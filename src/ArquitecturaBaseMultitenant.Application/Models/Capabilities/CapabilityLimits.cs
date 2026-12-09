@@ -7,6 +7,8 @@ public static class CapabilityLimits
     public const int PageRows = 20;
     /// <summary>El otro tamaño de página que acepta una lectura.</summary>
     public const int SmallPageRows = 10;
+    /// <summary>Las filas agregadas que devuelve el reporte en un turno o llamada MCP.</summary>
+    public const int ReportRows = 50;
     /// <summary>El mayor entero que acepta un parámetro <c>integer</c>.</summary>
     public const int MaxInteger = 1_000_000;
     /// <summary>El largo máximo de un parámetro de texto; un <c>cursor</c> acepta <see cref="MaxCursorLength"/>.</summary>

@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 
 public static class AssistantTechnicalLimits
@@ -21,7 +23,7 @@ public static class AssistantTechnicalLimits
     public const long MaxProviderPayloadBytes = 32L * 1024 * 1024;
     public const int QuickRows = Application.Models.Capabilities.CapabilityLimits.PageRows;
     /// <summary>Las filas de un reporte que ve el modelo en el turno, como mucho (ADR 0074, pilar 2); la tarjeta muestra <see cref="QuickRows"/>.</summary>
-    public const int ReportRows = 50;
+    public const int ReportRows = CapabilityLimits.ReportRows;
     /// <summary>Las filas de la descarga de un reporte, como mucho (D4, como el Excel de la E15); más es <c>Assistant.Report.TooManyRows</c>.</summary>
     public const int ReportExportRows = 10_000;
     /// <summary>

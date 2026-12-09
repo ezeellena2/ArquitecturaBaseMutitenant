@@ -32,6 +32,13 @@ public sealed class CapabilityInvoker(ICapabilityCaller caller, ICapabilityReadO
         InvokeAsync(capability, arguments, (parsed, ct) => readOnly.RunAsync<IEnumerable<IReadCapabilitySource>, Result<CapabilityData>>(
             (sources, inner) => SourceOf(sources, capability).ExecuteAsync(capability, parsed, inner), ct), cancellationToken);
 
+    /// <summary>Autoriza el reporte y ejecuta su motor en un alcance de solo lectura propio.</summary>
+    public Task<Result<ReportResult>> InvokeReportAsync(ReportDatasetDefinition dataset, ReportQuery query, CancellationToken cancellationToken) =>
+        InvokeAsync(dataset.ToCapability(), EmptyArguments, (_, ct) => readOnly.RunAsync<IReportExecutor, Result<ReportResult>>(
+            (executor, inner) => executor.RunAsync(query, new ReportRun(CapabilityLimits.ReportRows), inner), ct), cancellationToken);
+
+    private static readonly JsonElement EmptyArguments = JsonSerializer.SerializeToElement(new { });
+
     /// <summary>
     /// El mismo camino con una ejecución dada, para un canal que ya corre dentro de <see cref="ICapabilityReadOnlyScope"/> (el
     /// turno del Asistente abre uno por herramienta) y no debe abrir otro.

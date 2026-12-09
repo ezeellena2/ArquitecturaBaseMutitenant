@@ -70,6 +70,7 @@ public sealed class SpaHostingTests(ApiFactory factory)
     [InlineData("empresa.localtest.me", "/openapi/no-existe")]
     [InlineData("app.localtest.me", "/ops/no-existe")]
     [InlineData("empresa.localtest.me", "/ops/no-existe")]
+    [InlineData("app.localtest.me", "/mcp/no-existe")]
     public async Task Backend_prefixes_return_problem_details_instead_of_spa(string host, string path)
     {
         using var webRoot = new TestWebRoot();

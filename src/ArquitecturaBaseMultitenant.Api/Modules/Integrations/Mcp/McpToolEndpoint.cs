@@ -1,0 +1,97 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using Microsoft.Extensions.Options;
+using MvcJsonOptions = Microsoft.AspNetCore.Mvc.JsonOptions;
+
+namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
+
+internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContextAccessor accessor,
+    IOptions<MvcJsonOptions> jsonOptions)
+{
+    private static readonly JsonSerializerOptions ArgumentsJson = new(JsonSerializerDefaults.Web)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
+    };
+
+    public async ValueTask<ListToolsResult> ListAsync(CancellationToken ct) =>
+        new() { Tools = [.. (await catalog.ListAsync(ct)).Select(entry => entry.Tool)] };
+
+    public async ValueTask<CallToolResult> CallAsync(CallToolRequestParams? request, CancellationToken ct)
+    {
+        var entry = (await catalog.ListAsync(ct)).SingleOrDefault(item => item.Tool.Name == request?.Name);
+        if (entry is null)
+            throw new McpProtocolException(McpTexts.Get("ToolNotFound"), McpErrorCode.InvalidParams)
+            {
+                Data = { ["code"] = "Integrations.Tool.NotFound" },
+            };
+
+        // El tenant viene solamente del principal autenticado. Conservamos todos los demás campos para que los valide el núcleo.
+        var arguments = JsonSerializer.SerializeToElement(request?.Arguments?
+            .Where(argument => argument.Key != "tenant_id")
+            .ToDictionary(argument => argument.Key, argument => argument.Value, StringComparer.Ordinal)
+            ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal));
+        if (entry.Read is { } read)
+        {
+            var result = await entry.Invoker.InvokeAsync(read, arguments, ct);
+            return result.IsSuccess ? Success(result.Value) : Error(result.Error);
+        }
+
+        return await ReportAsync(entry, arguments, ct);
+    }
+
+    private async Task<CallToolResult> ReportAsync(McpCapability entry, JsonElement arguments, CancellationToken ct)
+    {
+        var dataset = entry.Report!;
+        ReportInput? input;
+        try
+        {
+            input = arguments.Deserialize<ReportInput>(ArgumentsJson);
+        }
+        catch (JsonException)
+        {
+            return Error(InvalidReport);
+        }
+        if (input?.Metrics is null) return Error(InvalidReport);
+
+        var query = new ReportQuery(dataset.Key, dataset.Version, input.Filters ?? [], input.GroupBy ?? [], input.Metrics,
+            input.Sort ?? []);
+        var result = await entry.Invoker.InvokeReportAsync(dataset, query, ct);
+        if (result.IsFailure) return Error(result.Error);
+        return Success(new { result.Value.Columns, result.Value.Rows, result.Value.TotalRows, result.Value.Truncated });
+    }
+
+    private static readonly Error InvalidReport = Domain.Results.Error.Validation(ReportQueryErrors.InvalidValueCode,
+        "The report query is not valid for its dataset.");
+
+    private CallToolResult Success(object? value) => Pack(value, false);
+
+    private CallToolResult Error(Error error)
+    {
+        var context = accessor.HttpContext!;
+        var details = ProblemDetailsMapper.Create(error.Type, error.Code, ErrorTexts.Get(error.Code));
+        ProblemDetailsMapper.AddTraceId(details, context);
+        return Pack(new { error.Code, detail = details.Detail, traceId = details.Extensions[ProblemDetailsMapper.TraceIdExtension] }, true);
+    }
+
+    private CallToolResult Pack(object? value, bool failed)
+    {
+        var structured = JsonSerializer.SerializeToElement(value, jsonOptions.Value.JsonSerializerOptions);
+        return new CallToolResult
+        {
+            IsError = failed,
+            StructuredContent = structured,
+            Content = [new TextContentBlock { Text = structured.GetRawText() }],
+        };
+    }
+
+    private sealed record ReportInput(IReadOnlyList<ReportFilter>? Filters, IReadOnlyList<ReportGrouping>? GroupBy,
+        IReadOnlyList<ReportMetricSelection>? Metrics, IReadOnlyList<ReportSort>? Sort);
+}
