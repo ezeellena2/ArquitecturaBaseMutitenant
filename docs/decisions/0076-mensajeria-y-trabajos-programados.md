@@ -28,7 +28,7 @@
 - **`mt_app` recibe permisos uno por uno:** `USAGE` en cada esquema, `SELECT`, `INSERT`, `UPDATE` y `DELETE` en cada tabla, y `USAGE`, `SELECT` y `UPDATE` en cada secuencia. No hay permisos por defecto (`pg_default_acl` sigue en 0).
 - **Ninguna de esas tablas entra al modelo de EF ni a `Schemas.All`.** No llevan RLS, porque un mensaje no guarda datos de nadie (§4).
 - **Cómo se crean:**
-  - **Wolverine:** su DDL se saca con la herramienta de la librería (`db-dump`) y va en una migración de EF, que corre como `mt_owner` con las demás. Wolverine arranca con `AutoCreate.None`. Un test compara la base con lo que la librería espera (`db-assert`), y así una versión nueva del paquete que cambie las tablas no pasa en silencio.
+  - **Wolverine:** su DDL se saca con la herramienta de la librería (`db-dump`) y va en una migración de EF, que corre como `mt_owner` con las demás. Wolverine arranca con `AutoCreate.None`. `MessagingSchemaDriftTests` usa el mismo comparador de esquema que `db-assert` y agrega a la expectativa el índice parcial de `failed_at` que usa el chequeo de salud de KAN-428. Una versión nueva del paquete que cambie las tablas hace fallar esa comparación.
   - **Hangfire:** su instalador (`PostgreSqlObjectsInstaller`) corre como `mt_owner` donde hoy corren las migraciones, en el arranque de Development y en el paso de migraciones del despliegue, y después aplica los permisos. Hangfire arranca con `PrepareSchemaIfNecessary = false`.
 
 ### 3. El outbox, en la transacción de la unidad de trabajo
