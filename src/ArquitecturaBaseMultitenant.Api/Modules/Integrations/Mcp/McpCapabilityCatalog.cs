@@ -20,35 +20,44 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
 {
     public async Task<IReadOnlyList<McpCapability>> ListAsync(CancellationToken ct, string? toolName = null)
     {
+        var discovery = toolName is null ? await caller.ForDiscoveryAsync(ct) : null;
+        if (toolName is null && discovery is null) return [];
+
+        var liveCompany = caller.ForRequiredCompany();
+        var organization = discovery?.Organization ?? caller;
+        var company = discovery?.RequiredCompany ?? liveCompany;
+        var liveInvoker = new CapabilityInvoker(caller, readOnly);
+        var liveCompanyInvoker = new CapabilityInvoker(liveCompany, readOnly);
+        var available = discovery is null ? liveInvoker : new CapabilityInvoker(organization, readOnly);
+        var availableForCompany = discovery is null ? liveCompanyInvoker : new CapabilityInvoker(company, readOnly);
+
         var list = new List<McpCapability>();
         foreach (var read in reads.SelectMany(source => source.Capabilities).Where(read => read.Access == Access.Business))
         {
             var name = Name(read.Key, read.Version);
             if (toolName is not null && toolName != name) continue;
-            var authorizer = read.Parameters.Any(parameter => parameter is { Name: "companyId", Required: true })
-                ? caller.ForRequiredCompany() : caller;
-            var invoker = new CapabilityInvoker(authorizer, readOnly);
-            if (await invoker.IsAvailableAsync(read, ct))
+            var needsCompany = read.Parameters.Any(parameter => parameter is { Name: "companyId", Required: true });
+            var availability = needsCompany ? availableForCompany : available;
+            if (await availability.IsAvailableAsync(read, ct))
                 list.Add(new McpCapability(new Tool
                 {
                     Name = name,
                     Description = McpTexts.Get("Read." + read.Key),
                     InputSchema = CapabilitySchema.Of(read.Parameters),
-                }, invoker, Read: read));
+                }, needsCompany ? liveCompanyInvoker : liveInvoker, Read: read));
         }
 
         foreach (var report in reports.All.Where(dataset => dataset.Access == Access.Business))
         {
             var name = Name(report.Key, report.Version);
             if (toolName is not null && toolName != name) continue;
-            var invoker = new CapabilityInvoker(caller, readOnly);
-            if (await invoker.IsAvailableAsync(report.ToCapability(), ct))
+            if (await available.IsAvailableAsync(report.ToCapability(), ct))
                 list.Add(new McpCapability(new Tool
                 {
                     Name = name,
                     Description = ReportTexts.Name(report, CultureInfo.CurrentUICulture),
                     InputSchema = McpSchemas.Report(report),
-                }, invoker, Report: report));
+                }, liveInvoker, Report: report));
         }
 
         foreach (var source in actions.OfType<IAssistantActionSaveSource>())
@@ -57,7 +66,7 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                 var name = Name(action.Id, action.Version);
                 if (toolName is not null && toolName != name) continue;
                 if (!writers.Any(writer => writer.SaveRoutes.Contains(action.SaveRoute, StringComparer.Ordinal))
-                    || !await CanDiscoverAsync(action, ct)) continue;
+                    || !await CanDiscoverAsync(action, organization, company, ct)) continue;
                 list.Add(new McpCapability(new Tool
                 {
                     Name = name,
@@ -67,22 +76,23 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
             }
 
         if ((toolName is null or McpFeedbackTool.Name)
-            && await caller.CanInvokeAsync(Access.Business, [], null, null, ct))
+            && await organization.CanInvokeAsync(Access.Business, [], null, null, ct))
             list.Add(new McpCapability(McpFeedbackTool.Describe()));
 
         return list.OrderBy(entry => entry.Tool.Name, StringComparer.Ordinal).ToArray();
     }
 
-    private async Task<bool> CanDiscoverAsync(AssistantActionDefinition action, CancellationToken ct)
+    private static async Task<bool> CanDiscoverAsync(AssistantActionDefinition action, ICapabilityCaller organization,
+        ICapabilityCaller company, CancellationToken ct)
     {
         var requirement = action.Requirement;
         if (requirement.Permission is not { } permission) return false;
         if (requirement.Kind == AssistantActionRequirementKind.Organization)
-            return await caller.CanInvokeAsync(Access.Business, [permission], action.Module, null, ct);
+            return await organization.CanInvokeAsync(Access.Business, [permission], action.Module, null, ct);
         if (requirement.Kind != AssistantActionRequirementKind.Company) return false;
-        return await caller.ForRequiredCompany().CanInvokeAsync(Access.Business, [permission], action.Module, null, ct)
-            || (requirement.OrganizationPermission is { } organization
-                && await caller.CanInvokeAsync(Access.Business, [organization], action.Module, null, ct));
+        return await company.CanInvokeAsync(Access.Business, [permission], action.Module, null, ct)
+            || (requirement.OrganizationPermission is { } organizationPermission
+                && await organization.CanInvokeAsync(Access.Business, [organizationPermission], action.Module, null, ct));
     }
 
     internal static string Name(string key, int version) => string.Concat(key.Replace('.', '_'), "_v",

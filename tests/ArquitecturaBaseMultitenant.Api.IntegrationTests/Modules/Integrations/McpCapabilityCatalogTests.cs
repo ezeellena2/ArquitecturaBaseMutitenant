@@ -1,0 +1,172 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Companies;
+using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
+
+public sealed class McpCapabilityCatalogTests
+{
+    private static readonly Guid Tenant = Guid.NewGuid();
+    private static readonly Guid Company = Guid.NewGuid();
+    private static readonly Guid Credential = Guid.NewGuid();
+    private static readonly IReadOnlyList<string> OrganizationGrant = ["users.read"];
+
+    [Fact]
+    public async Task Listing_reuses_one_projection_and_execution_checks_live_permissions_before_and_after_reading()
+    {
+        var permissions = new CountingPermissions(Projection(includeCompany: true));
+        var source = new Source();
+        var caller = new IntegrationCapabilityCaller(new CurrentIntegration(), permissions, new Companies(), new Features());
+        var catalog = new McpCapabilityCatalog([source], new ReportQueryPolicy([new Dataset()]), caller,
+            new ReadOnly(source), [], []);
+        var ct = TestContext.Current.CancellationToken;
+
+        var listed = await catalog.ListAsync(ct);
+        Assert.Equal(1, permissions.Reads);
+        Assert.Contains(listed, entry => entry.Tool.Name == "org_users_v1");
+        Assert.Contains(listed, entry => entry.Tool.Name == "organization_audit_v1");
+        Assert.Contains(listed, entry => entry.Tool.Name == "company_users_v1");
+        Assert.Contains(listed, entry => entry.Tool.Name == "members_v1");
+        Assert.DoesNotContain(listed, entry => entry.Tool.Name == "another_area_v1");
+        Assert.DoesNotContain(listed, entry => entry.Tool.Name == "disabled_area_v1");
+
+        permissions.Granted = Projection(includeCompany: false);
+        var reloaded = await catalog.ListAsync(ct);
+        Assert.Equal(2, permissions.Reads);
+        Assert.DoesNotContain(reloaded, entry => entry.Tool.Name == "company_users_v1");
+
+        var read = Assert.Single(listed, entry => entry.Tool.Name == "org_users_v1");
+        source.BeforeReturn = () => permissions.Granted = new([], new Dictionary<Guid, IReadOnlyList<string>>(), []);
+        var result = await read.Invoker!.InvokeAsync(read.Read!, JsonSerializer.SerializeToElement(new { }), ct);
+
+        Assert.Equal(1, source.Reads);
+        Assert.Equal(4, permissions.Reads);
+        Assert.Equal(CapabilityErrors.NotAvailable, result.Error);
+
+        var denied = await read.Invoker!.InvokeAsync(read.Read!, JsonSerializer.SerializeToElement(new { }), ct);
+
+        Assert.Equal(1, source.Reads);
+        Assert.Equal(5, permissions.Reads);
+        Assert.Equal(CapabilityErrors.NotAvailable, denied.Error);
+    }
+
+    private static BusinessPermissions Projection(bool includeCompany) => new(OrganizationGrant,
+        includeCompany ? new Dictionary<Guid, IReadOnlyList<string>> { [Company] = ["company.users.read"] }
+            : new Dictionary<Guid, IReadOnlyList<string>>(), OrganizationGrant) { TenantId = Tenant };
+
+    private sealed class Source : IReadCapabilitySource
+    {
+        public IReadOnlyList<ReadCapability> Capabilities { get; } =
+        [
+            new("org_users", 1, Access.Business, OrganizationGrant, null, []),
+            new("organization_audit", 1, Access.Business, OrganizationGrant, null, []),
+            new("company_users", 1, Access.Business, ["company.users.read"], null, [new("companyId", "uuid", true)]),
+            new("another_area", 1, Access.Business, ["other.read"], null, []),
+            new("disabled_area", 1, Access.Business, OrganizationGrant, "disabled", []),
+        ];
+
+        internal Action? BeforeReturn { get; set; }
+        internal int Reads { get; private set; }
+
+        public Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments,
+            CancellationToken cancellationToken)
+        {
+            Reads++;
+            BeforeReturn?.Invoke();
+            return Task.FromResult(Result.Success<CapabilityData>(new Sample()));
+        }
+    }
+
+    private sealed record Sample : CapabilityData;
+
+    private sealed class Dataset : IReportDatasetSource
+    {
+        public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } =
+        [
+            new() { Key = "members", Version = 1, Access = Access.Business, Permissions = OrganizationGrant, Dimensions = [], Metrics = [] },
+        ];
+    }
+
+    private sealed class ReadOnly(Source source) : ICapabilityReadOnlyScope
+    {
+        public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,
+            CancellationToken cancellationToken) where TService : notnull =>
+            work((TService)(object)new IReadCapabilitySource[] { source }, cancellationToken);
+
+        public bool IsStatementTimeout(Exception exception) => false;
+    }
+
+    private sealed class CurrentIntegration : ICurrentUser
+    {
+        public Guid? UserId => null;
+        public Guid? IntegrationCredentialId => Credential;
+        public Access? Access => Domain.Users.Access.Business;
+    }
+
+    private sealed class Features : IFeatureService
+    {
+        public Task<bool> IsEnabledAsync(string key, CancellationToken cancellationToken) =>
+            Task.FromResult(key == "integrations");
+
+        public Task<IReadOnlyList<string>> ListEnabledAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class CountingPermissions(BusinessPermissions granted) : IPermissionService
+    {
+        internal BusinessPermissions Granted { get; set; } = granted;
+        internal int Reads { get; private set; }
+
+        public Task<BusinessPermissions> GetIntegrationPermissionsAsync(Guid credentialId, CancellationToken cancellationToken)
+        {
+            Assert.Equal(Credential, credentialId);
+            Reads++;
+            return Task.FromResult(Granted);
+        }
+
+        public Task<IReadOnlyList<string>> GetAssignedOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> GetOrganizationPermissionsAsync(Guid userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<string>> GetCompanyPermissionsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<Guid, IReadOnlyList<string>>> GetPermissionsByCompanyAsync(Guid userId,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<BusinessPermissions> GetBusinessPermissionsAsync(Guid userId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<bool> HasCompanyPermissionAsync(BusinessPermissions granted, Guid companyId, string permission,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasCompanyRequirementAsync(Guid userId, Guid companyId, string permission, string? organizationPermission,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class Companies : ICompanyReader
+    {
+        public Task<bool> IsActiveAsync(Guid companyId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<PagedResult<CompanyRow>> ListAsync(ListCompaniesRequest request, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<CompanyRow?> FindByIdAsync(Guid companyId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<CompanyFilterCountsResponse> CountFiltersAsync(ListCompaniesRequest request, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<bool> ExistsTaxIdAsync(string country, string type, string number, Guid? excludedCompanyId,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+}
