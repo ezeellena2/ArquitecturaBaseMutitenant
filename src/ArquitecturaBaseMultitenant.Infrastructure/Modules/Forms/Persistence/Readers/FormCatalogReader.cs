@@ -14,7 +14,6 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.R
 /// <summary>Proyecta los catálogos de la organización activa y sus opciones, con orden estable y búsqueda sin acentos.</summary>
 internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantContext tenantContext) : IFormCatalogReader
 {
-    private const string UuidPattern = "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})$";
     private static readonly string ManualSource = nameof(FormCatalogSource.Manual);
     private static readonly string MembersSource = nameof(FormCatalogSource.Members);
     private static readonly string ContactsSource = nameof(FormCatalogSource.Contacts);
@@ -443,44 +442,18 @@ internal sealed class FormCatalogReader(ApplicationDbContext context, ITenantCon
                         CASE WHEN c."Filters" IS NOT NULL
                             AND (c."Filters" -> 'sourceVersion') = to_jsonb({MembersCatalogSource.Version})
                             AND NOT EXISTS (
-                                SELECT 1
-                                FROM jsonb_array_elements(
-                                    CASE WHEN jsonb_typeof(c."Filters" -> 'conditions') = 'array'
-                                        THEN c."Filters" -> 'conditions' ELSE '[]'::jsonb END
-                                ) AS cond
-                                CROSS JOIN LATERAL jsonb_array_elements_text(
-                                    CASE WHEN jsonb_typeof(cond -> 'values') = 'array'
-                                        THEN cond -> 'values' ELSE '[]'::jsonb END
-                                ) AS val
-                                WHERE cond ->> 'column' = {MembersCatalogSource.Role}
-                                  AND NOT EXISTS (
-                                      SELECT 1 FROM tenant."Roles" AS role
-                                      WHERE role."TenantId" = {tenantId}
-                                        AND role."Id" = CASE
-                                            WHEN btrim(val) ~* {UuidPattern} THEN btrim(val)::uuid
-                                            ELSE NULL
-                                        END
-                                  )
+                                SELECT 1 FROM unnest(c."MemberFilterRoleIds") AS wanted(id)
+                                WHERE NOT EXISTS (
+                                    SELECT 1 FROM tenant."Roles" AS role
+                                    WHERE role."TenantId" = {tenantId} AND role."Id" = wanted.id
+                                )
                             )
                             AND NOT EXISTS (
-                                SELECT 1
-                                FROM jsonb_array_elements(
-                                    CASE WHEN jsonb_typeof(c."Filters" -> 'conditions') = 'array'
-                                        THEN c."Filters" -> 'conditions' ELSE '[]'::jsonb END
-                                ) AS cond
-                                CROSS JOIN LATERAL jsonb_array_elements_text(
-                                    CASE WHEN jsonb_typeof(cond -> 'values') = 'array'
-                                        THEN cond -> 'values' ELSE '[]'::jsonb END
-                                ) AS val
-                                WHERE cond ->> 'column' = {MembersCatalogSource.Company}
-                                  AND NOT EXISTS (
-                                      SELECT 1 FROM tenant."Companies" AS company
-                                      WHERE company."TenantId" = {tenantId}
-                                        AND company."Id" = CASE
-                                            WHEN btrim(val) ~* {UuidPattern} THEN btrim(val)::uuid
-                                            ELSE NULL
-                                        END
-                                  )
+                                SELECT 1 FROM unnest(c."MemberFilterCompanyIds") AS wanted(id)
+                                WHERE NOT EXISTS (
+                                    SELECT 1 FROM tenant."Companies" AS company
+                                    WHERE company."TenantId" = {tenantId} AND company."Id" = wanted.id
+                                )
                             )
                         THEN 0 ELSE 1 END
                     ELSE 0

@@ -53,15 +53,26 @@ public sealed class FormCatalogsMigrationTests
             VALUES (gen_random_uuid(), @tenant, @id, 0, 'S', 'S', 'Chico', true, 'Text', '{"color":"rojo","empty":"","null":null}', now());
             SELECT 1;
             """, catalogId, ct);
+        var memberCatalogId = Guid.NewGuid();
+        await InTenantAsync(isolated, tenantId, """
+            INSERT INTO tenant."FormCatalogs" ("Id", "TenantId", "Name", "Source", "ValueType", "IsActive", "CreatedAtUtc", "Filters")
+            VALUES (@id, @tenant, 'Miembros', 'Members', 'Text', true, now(), jsonb_build_object('conditions', jsonb_build_array(
+                jsonb_build_object('column', 'role', 'values', jsonb_build_array(@tenant::uuid)),
+                jsonb_build_object('column', 'company', 'values', jsonb_build_array(@id::uuid, 'inválido'))))) RETURNING 1;
+            """, memberCatalogId, ct);
         await InTenantAsync(isolated, tenantId, """
             WITH definition AS (
                 INSERT INTO tenant."FormDefinitions" ("Id", "TenantId", "CreatedAtUtc", "Name", "Prefix", "Audience", "Draft")
                 VALUES (gen_random_uuid(), @tenant, now(), 'Formulario', 'ABC', 'OnBehalf',
-                    jsonb_build_object('questions', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid),
+                    jsonb_build_object('questions', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid,
+                        'fieldId', gen_random_uuid(), 'label', 'Talle',
+                        'presentation', jsonb_build_object('title', jsonb_build_array('field:' || @id::uuid::text))),
                         jsonb_build_object('catalogId', @id::uuid)))) RETURNING "Id"
             ), version AS (
                 INSERT INTO tenant."FormVersions" ("Id", "TenantId", "DefinitionId", "Number", "Name", "Audience", "Questions", "SubmitLabel", "ContentHash", "CreatedAtUtc", "CreatedByUserId")
-                SELECT gen_random_uuid(), @tenant, "Id", 1, 'Formulario', 'OnBehalf', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid)),
+                SELECT gen_random_uuid(), @tenant, "Id", 1, 'Formulario', 'OnBehalf',
+                    jsonb_build_array(jsonb_build_object('catalogId', @id::uuid, 'fieldId', gen_random_uuid(), 'label', 'Talle publicado',
+                        'recipientFilters', jsonb_build_array(jsonb_build_object('fieldId', @id::uuid)))),
                     'Enviar', 'hash', now(), gen_random_uuid() FROM definition RETURNING "Id", "DefinitionId"
             )
             INSERT INTO tenant."FormDefinitionStates" ("TenantId", "DefinitionId", "ActiveVersionId", "LastRecordNumber")
@@ -70,9 +81,18 @@ public sealed class FormCatalogsMigrationTests
 
         await migrator.MigrateAsync(cancellationToken: ct);
         const string references = """SELECT count(*) FROM tenant."FormCatalogReferences" WHERE "CatalogId" = @id""";
+        const string fieldReferences = """SELECT count(*) FROM tenant."FormCatalogFieldReferences" WHERE "CatalogId" = @id AND "CatalogFieldId" = @id""";
         Assert.True(await RlsForcedAsync(isolated, "FormCatalogReferences", ct));
+        Assert.True(await RlsForcedAsync(isolated, "FormCatalogFieldReferences", ct));
         Assert.Equal(2L, await InTenantAsync(isolated, tenantId, references, catalogId, ct));
         Assert.Equal(0L, await InTenantAsync(isolated, Guid.NewGuid(), references, catalogId, ct));
+        Assert.Equal(2L, await InTenantAsync(isolated, tenantId, fieldReferences, catalogId, ct));
+        Assert.Equal(0L, await InTenantAsync(isolated, Guid.NewGuid(), fieldReferences, catalogId, ct));
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
+            SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND "MemberFilterRoleIds" = ARRAY[@tenant::uuid]
+                AND @id = ANY("MemberFilterCompanyIds") AND cardinality("MemberFilterCompanyIds") = 2
+                AND array_position("MemberFilterCompanyIds", NULL::uuid) IS NOT NULL;
+            """, memberCatalogId, ct));
         Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
             SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND "OptionCount" = 1 AND "ActiveOptionCount" = 1
                 AND "FieldOptionCounts" = '{"color":1}';
@@ -93,6 +113,7 @@ public sealed class FormCatalogsMigrationTests
             SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND xmin::text = current_setting('app.test_saved_catalog_version');
             """, catalogId, ct, useLastResult: true));
         Assert.Equal(1L, await InTenantAsync(isolated, tenantId, references, catalogId, ct));
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, fieldReferences, catalogId, ct));
         Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
             SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND "OptionCount" = 1 AND "ActiveOptionCount" = 0
                 AND "FieldOptionCounts" = '{"size":1,"color":1}';
@@ -104,6 +125,7 @@ public sealed class FormCatalogsMigrationTests
             SELECT 1;
             """, catalogId, ct);
         Assert.Equal(0L, await InTenantAsync(isolated, tenantId, references, catalogId, ct));
+        Assert.Equal(0L, await InTenantAsync(isolated, tenantId, fieldReferences, catalogId, ct));
         Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
             SELECT count(*) FROM tenant."FormCatalogs" WHERE "Id" = @id AND "OptionCount" = 0 AND "ActiveOptionCount" = 0
                 AND "FieldOptionCounts" = '{}';

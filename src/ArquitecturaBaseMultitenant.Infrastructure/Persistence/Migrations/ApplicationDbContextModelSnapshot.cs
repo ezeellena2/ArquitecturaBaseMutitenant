@@ -2396,6 +2396,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.PrimitiveCollection<Guid?[]>("MemberFilterCompanyIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("ARRAY[]::uuid[]");
+
+                    b.PrimitiveCollection<Guid?[]>("MemberFilterRoleIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("ARRAY[]::uuid[]");
+
                     b.Property<DateTime?>("ModifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2448,6 +2460,44 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_FormCatalogs_ValueType_Source", "\"Source\" = 'Manual' OR \"ValueType\" = 'Text'");
                         });
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogFieldReference", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CatalogId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CatalogFieldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ByFilter")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("FormId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("QuestionFieldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActiveVersion")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("QuestionLabel")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("QuestionPosition")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TenantId", "CatalogId", "CatalogFieldId", "ByFilter", "FormId", "QuestionFieldId", "IsActiveVersion");
+
+                    b.HasIndex("TenantId", "CatalogId", "FormId", "IsActiveVersion")
+                        .HasDatabaseName("IX_FormCatalogFieldReferences_FormVersion");
+
+                    b.ToTable("FormCatalogFieldReferences", "tenant");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogItem", b =>
@@ -9780,6 +9830,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogFieldReference", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogUsageReference", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CatalogId", "FormId", "IsActiveVersion")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_FormCatalogFieldReferences_FormCatalogReferences");
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormCatalogItem", b =>

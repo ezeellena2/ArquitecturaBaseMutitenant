@@ -221,7 +221,10 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
     [Fact]
     public async Task Field_in_use_and_catalog_usage_respect_forms_read_permission_across_detail_list_and_update()
     {
-        var (ownerClient, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, "Permisos FieldInUse");
+        var capture = new SqlReadCapture();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddDbContext<ApplicationDbContext>(options => options.AddInterceptors(capture))));
+        var (ownerClient, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, host, "Permisos FieldInUse");
         using var owner = ownerClient;
         using var catalogManagerOnly = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.CatalogsManage);
 
@@ -299,6 +302,15 @@ public sealed class FormCatalogQuestionsAndUsageTests(ApiFactory factory)
         {
             Assert.Equal(HttpStatusCode.OK, clearDraft.StatusCode);
         }
+
+        // Las dos rutas consultan el índice y los contadores incluso cuando necesitan ordenar o detallar el uso.
+        capture.Clear();
+        _ = await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}?sort=status", Ct);
+        _ = await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}/{catalog.Id}", Ct);
+        var catalogQueries = capture.Reads().Where(read => read.Sql.Contains("FormCatalog", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(catalogQueries);
+        Assert.DoesNotContain(catalogQueries, read => read.Sql.Contains("jsonb_array_elements", StringComparison.OrdinalIgnoreCase)
+            || read.Sql.Contains("jsonb_each_text", StringComparison.OrdinalIgnoreCase) || read.Sql.Contains("~*", StringComparison.Ordinal));
 
         // Con forms.read (Dueño): ve usedByCount=2, ordena por -usedByCount y ve usedIn con Draft y Active.
         var ownerList = await owner.GetFromJsonAsync<JsonElement>($"{CatalogsRoot}?sort=-usedByCount", Ct);

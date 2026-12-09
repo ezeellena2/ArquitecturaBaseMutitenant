@@ -278,96 +278,44 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         IReadOnlyCollection<Guid>? fieldIds = null, int maxPerField = FormCatalogLimits.MaxFieldUsages, CancellationToken ct = default)
     {
         if (maxPerField <= 0 || fieldIds is { Count: 0 }) return [];
-        HashSet<Guid>? targetFields = fieldIds is null ? null : [.. fieldIds];
+
         var tenantId = tenantContext.RequiredTenantId;
-        var usedFormIds = FormsUsingCatalog(tenantId, catalogId);
-        var formsQuery = from form in context.Set<FormDefinition>().AsNoTracking()
-                         where form.TenantId == tenantId && usedFormIds.Contains(form.Id)
-                         join state in context.Set<FormDefinitionState>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                             on form.Id equals state.DefinitionId into stateGroup
-                         from state in stateGroup.DefaultIfEmpty()
-                         join version in context.Set<FormVersion>().AsNoTracking().Where(row => row.TenantId == tenantId)
-                             on state.ActiveVersionId equals version.Id into versionGroup
-                         from version in versionGroup.DefaultIfEmpty()
-                         orderby form.Name, form.Id
-                         select new
-                         {
-                             form.Id,
-                             form.Name,
-                             form.Draft,
-                             ActiveQuestionsJson = version != null ? version.QuestionsJson : null,
-                         };
-
-        // Los filtros por destinatario van primero (E16): de ellos sale el motivo de un campo que no cambia de papel, tipo o fuente.
-        var usages = new List<FormCatalogFieldUsageRow>(await FilterUsagesAsync(tenantId, catalogId, targetFields, maxPerField, ct));
-        var seen = new HashSet<(Guid CatalogFieldId, Guid FormId, Guid QuestionFieldId)>();
-        var counts = new Dictionary<Guid, int>();
-        await foreach (var form in formsQuery.AsAsyncEnumerable().WithCancellation(ct))
-        {
-            AppendFieldUsages(catalogId, form.Id, form.Name, FormDraft.FromJson(form.Draft).Questions,
-                FormCatalogFieldUsageVersion.Draft, targetFields, maxPerField, counts, seen, usages);
-            if (form.ActiveQuestionsJson is not null)
-            {
-                AppendFieldUsages(catalogId, form.Id, form.Name, FormDraft.QuestionsFromJson(form.ActiveQuestionsJson),
-                    FormCatalogFieldUsageVersion.Active, targetFields, maxPerField, counts, seen, usages);
-            }
-
-            if (targetFields is not null && targetFields.All(id => counts.GetValueOrDefault(id) >= maxPerField))
-            {
-                break;
-            }
-        }
-
-        return usages;
-    }
-
-    // Los filtros por destinatario se buscan sólo en los borradores o versiones activas que referencian el catálogo.
-    private async Task<IReadOnlyList<FormCatalogFieldUsageRow>> FilterUsagesAsync(Guid tenantId, Guid catalogId,
-        HashSet<Guid>? targetFields, int maxPerField, CancellationToken ct)
-    {
-        var catalogText = catalogId.ToString("D");
-        var everyField = targetFields is null;
-        string[] wanted = [.. (targetFields ?? []).Select(id => id.ToString("D"))];
-        var rows = await context.Database.SqlQuery<FilterUsageProjection>($"""
-            SELECT ranked.catalog_field_id::uuid AS "CatalogFieldId", ranked.form_id AS "FormId", ranked.form_name AS "FormName",
-                   ranked.field_id AS "FieldId", ranked.label AS "QuestionLabel", ranked.version AS "Version"
+        var everyField = fieldIds is null;
+        Guid[] wanted = [.. (fieldIds ?? []).Distinct()];
+        // Los filtros van primero. Para una presentación repetida en las dos versiones se conserva el borrador.
+        var rows = await context.Database.SqlQuery<CatalogFieldUsageProjection>($"""
+            SELECT fields.field_id AS "CatalogFieldId", picked."FormId", picked."FormName", picked."FieldId",
+                   picked."QuestionLabel", picked."IsActiveVersion", kind.by_filter AS "ByFilter"
             FROM (
-                SELECT used.catalog_field_id, used.form_id, d."Name" AS form_name, used.field_id, used.label, used.version,
-                       row_number() OVER (PARTITION BY used.catalog_field_id
-                           ORDER BY d."Name", d."Id", used.version, used.field_id) AS n
-                FROM (
-                    SELECT lower(btrim(f ->> 'fieldId')) AS catalog_field_id, d."Id" AS form_id, (q ->> 'fieldId')::uuid AS field_id,
-                           coalesce(q ->> 'label', '') AS label, 0 AS version
-                    FROM tenant."FormCatalogReferences" AS r
-                    INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = r."TenantId" AND d."Id" = r."FormId"
-                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(d."Draft" -> 'questions') = 'array'
-                        THEN d."Draft" -> 'questions' ELSE '[]'::jsonb END) AS q
-                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(q -> 'recipientFilters') = 'array'
-                        THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
-                    WHERE r."TenantId" = {tenantId} AND r."CatalogId" = {catalogId} AND NOT r."IsActiveVersion"
-                      AND lower(btrim(q ->> 'catalogId')) = {catalogText}
-                      AND ({everyField} OR lower(btrim(f ->> 'fieldId')) = ANY({wanted}::text[]))
-                    UNION
-                    SELECT lower(btrim(f ->> 'fieldId')), d."Id", (q ->> 'fieldId')::uuid, coalesce(q ->> 'label', ''), 1
-                    FROM tenant."FormCatalogReferences" AS r
-                    INNER JOIN tenant."FormDefinitionStates" AS s ON s."TenantId" = r."TenantId" AND s."DefinitionId" = r."FormId"
-                    INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = r."TenantId" AND d."Id" = r."FormId"
-                    INNER JOIN tenant."FormVersions" AS v ON v."TenantId" = s."TenantId" AND v."Id" = s."ActiveVersionId"
-                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(v."Questions") = 'array'
-                        THEN v."Questions" ELSE '[]'::jsonb END) AS q
-                    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(q -> 'recipientFilters') = 'array'
-                        THEN q -> 'recipientFilters' ELSE '[]'::jsonb END) AS f
-                    WHERE r."TenantId" = {tenantId} AND r."CatalogId" = {catalogId} AND r."IsActiveVersion"
-                      AND lower(btrim(q ->> 'catalogId')) = {catalogText}
-                      AND ({everyField} OR lower(btrim(f ->> 'fieldId')) = ANY({wanted}::text[]))
-                ) AS used
-                INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = {tenantId} AND d."Id" = used.form_id AND NOT d."IsDeleted"
-            ) AS ranked
-            WHERE ranked.n <= {maxPerField}
-            ORDER BY ranked.catalog_field_id, ranked.n
+                SELECT requested.field_id FROM unnest({wanted}::uuid[]) AS requested(field_id)
+                UNION ALL
+                SELECT DISTINCT r."CatalogFieldId" FROM tenant."FormCatalogFieldReferences" AS r
+                WHERE {everyField} AND r."TenantId" = {tenantId} AND r."CatalogId" = {catalogId}
+            ) AS fields
+            CROSS JOIN (VALUES (true), (false)) AS kind(by_filter)
+            CROSS JOIN LATERAL (
+                SELECT r."FormId", d."Name" AS "FormName", r."QuestionFieldId" AS "FieldId",
+                       r."QuestionLabel", r."QuestionPosition", r."IsActiveVersion"
+                FROM tenant."FormCatalogFieldReferences" AS r
+                INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = r."TenantId" AND d."Id" = r."FormId"
+                WHERE r."TenantId" = {tenantId} AND r."CatalogId" = {catalogId} AND r."CatalogFieldId" = fields.field_id
+                  AND r."ByFilter" = kind.by_filter AND NOT d."IsDeleted"
+                  AND (kind.by_filter OR NOT r."IsActiveVersion" OR NOT EXISTS (
+                      SELECT 1 FROM tenant."FormCatalogFieldReferences" AS draft
+                      WHERE draft."TenantId" = r."TenantId" AND draft."CatalogId" = r."CatalogId"
+                        AND draft."CatalogFieldId" = r."CatalogFieldId" AND draft."ByFilter" = false
+                        AND draft."FormId" = r."FormId" AND draft."QuestionFieldId" = r."QuestionFieldId"
+                        AND draft."IsActiveVersion" = false
+                  ))
+                ORDER BY d."Name", r."FormId", r."IsActiveVersion", r."QuestionPosition", r."QuestionFieldId"
+                LIMIT {maxPerField}
+            ) AS picked
+            ORDER BY kind.by_filter DESC, fields.field_id, picked."FormName", picked."FormId", picked."IsActiveVersion",
+                     picked."QuestionPosition", picked."FieldId"
             """).ToListAsync(ct);
         return [.. rows.Select(row => new FormCatalogFieldUsageRow(row.CatalogFieldId, new FormCatalogFieldUsage(row.FormId, row.FormName,
-            row.FieldId, row.QuestionLabel, (FormCatalogFieldUsageVersion)row.Version), ByFilter: true))];
+            row.FieldId, row.QuestionLabel, row.IsActiveVersion ? FormCatalogFieldUsageVersion.Active : FormCatalogFieldUsageVersion.Draft),
+            row.ByFilter))];
     }
 
     public async Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId,
@@ -556,33 +504,6 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         context.Set<FormCatalogUsageReference>().AsNoTracking()
             .Where(reference => reference.TenantId == tenantId && reference.CatalogId == catalogId)
             .Select(reference => reference.FormId);
-
-    private static void AppendFieldUsages(Guid catalogId, Guid formId, string formName,
-        IReadOnlyList<FormDraftQuestion> questions, FormCatalogFieldUsageVersion version,
-        HashSet<Guid>? targetFields, int maxPerField, Dictionary<Guid, int> counts,
-        HashSet<(Guid CatalogFieldId, Guid FormId, Guid QuestionFieldId)> seen, List<FormCatalogFieldUsageRow> usages)
-    {
-        foreach (var question in questions)
-        {
-            if (question.CatalogId != catalogId || question.Presentation is not { } presentation) continue;
-            var fieldIds = presentation.Title.Concat(presentation.Description)
-                .Select(FormCatalogPresentation.FieldIdOf)
-                .OfType<Guid>()
-                .Distinct();
-            foreach (var catalogFieldId in fieldIds)
-            {
-                if (targetFields is not null && !targetFields.Contains(catalogFieldId)) continue;
-                var currentCount = counts.GetValueOrDefault(catalogFieldId);
-                if (currentCount >= maxPerField) continue;
-                if (seen.Add((catalogFieldId, formId, question.FieldId)))
-                {
-                    counts[catalogFieldId] = currentCount + 1;
-                    usages.Add(new FormCatalogFieldUsageRow(catalogFieldId,
-                        new FormCatalogFieldUsage(formId, formName, question.FieldId, question.Label, version)));
-                }
-            }
-        }
-    }
 
     // Los filtros de la lista y de overview, en una sola función (E15, B10, precisión 3): los formularios de la organización activa,
     // con la búsqueda sobre el nombre que muestra cada ruta, el estado pedido y, en la misma consulta paginada, la última respuesta (la
@@ -876,13 +797,14 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         public int VersionNumber { get; init; }
     }
 
-    private sealed class FilterUsageProjection
+    private sealed class CatalogFieldUsageProjection
     {
         public Guid CatalogFieldId { get; init; }
         public Guid FormId { get; init; }
         public string FormName { get; init; } = string.Empty;
         public Guid FieldId { get; init; }
         public string QuestionLabel { get; init; } = string.Empty;
-        public int Version { get; init; }
+        public bool IsActiveVersion { get; init; }
+        public bool ByFilter { get; init; }
     }
 }

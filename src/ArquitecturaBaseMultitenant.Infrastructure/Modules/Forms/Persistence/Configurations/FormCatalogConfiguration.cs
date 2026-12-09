@@ -39,6 +39,10 @@ internal sealed class FormCatalogConfiguration : IEntityTypeConfiguration<FormCa
         builder.Property(value => value.ActiveOptionCount).HasDefaultValue(0).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
         builder.Property(value => value.FieldOptionCounts).HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb").IsRequired()
             .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+        builder.PrimitiveCollection(value => value.MemberFilterRoleIds).HasDefaultValueSql("ARRAY[]::uuid[]").IsRequired()
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+        builder.PrimitiveCollection(value => value.MemberFilterCompanyIds).HasDefaultValueSql("ARRAY[]::uuid[]").IsRequired()
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
         builder.Property(value => value.FieldsJson).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
         builder.Property(value => value.Presentation).HasColumnType("jsonb")
             .HasDefaultValueSql($"'{FormCatalogPresentation.Default.ToJson()}'::jsonb").IsRequired();

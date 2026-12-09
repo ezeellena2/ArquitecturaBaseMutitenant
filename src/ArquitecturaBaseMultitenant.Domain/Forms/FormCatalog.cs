@@ -30,6 +30,9 @@ public sealed class FormCatalog : Entity, ITenantOwned, IAuditable, IVersioned
     public int ActiveOptionCount { get; private set; }
     /// <summary>Cuántas opciones tienen valor en cada campo, incluso opciones dadas de baja.</summary>
     public string FieldOptionCounts { get; private set; } = "{}";
+    /// <summary>Dependencias de los filtros de miembros que mantiene la base para ordenar por estado.</summary>
+    public Guid?[] MemberFilterCompanyIds { get; private set; } = [];
+    public Guid?[] MemberFilterRoleIds { get; private set; } = [];
     /// <summary>Los campos de las opciones como jsonb (<see cref="FormCatalogField"/>), activos y quitados; vacío si no es a mano.</summary>
     public string FieldsJson { get; private set; } = EmptyFields;
     /// <summary>Qué arma el título y la descripción en WhatsApp, como jsonb (<see cref="FormCatalogPresentation"/>).</summary>
