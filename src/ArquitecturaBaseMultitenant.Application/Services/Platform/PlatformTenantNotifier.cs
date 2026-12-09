@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
@@ -13,13 +14,22 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 internal sealed class PlatformTenantNotifier(IPlatformReader reader, IUserRepository users,
     ILoginMethodRepository methods, AccountNoticeIssuer notices,
     OrganizationAvailableLoginMethodsResolver availableMethods, IEnumerable<IAccountNoticeChannel> channels,
-    IEnumerable<ILoginCodeChannel> deliveryCapabilities)
+    IEnumerable<ILoginCodeChannel> deliveryCapabilities, ILiveNoticeOutbox liveNotices)
 {
-    internal Task EnqueueRejectedAsync(Tenant tenant, CancellationToken ct) =>
-        EnqueueAsync(tenant, new AccountNotice.OrganizationRejected(tenant.Name), ct);
+    internal Task EnqueueRejectedAsync(Tenant tenant, CancellationToken ct)
+    {
+        StageChanged(tenant.Id);
+        return EnqueueAsync(tenant, new AccountNotice.OrganizationRejected(tenant.Name), ct);
+    }
 
-    internal Task EnqueueApprovedAsync(Tenant tenant, Guid? stagedOwnerId, CancellationToken ct) =>
-        EnqueueAsync(tenant, new AccountNotice.OrganizationApproved(tenant.Name), ct, stagedOwnerId, useCurrentMethods: true);
+    internal Task EnqueueApprovedAsync(Tenant tenant, Guid? stagedOwnerId, CancellationToken ct)
+    {
+        StageChanged(tenant.Id);
+        return EnqueueAsync(tenant, new AccountNotice.OrganizationApproved(tenant.Name), ct, stagedOwnerId, useCurrentMethods: true);
+    }
+
+    private void StageChanged(Guid tenantId) =>
+        liveNotices.Add(LiveNoticeAddress.Platform, new LiveNotice(LiveNoticeKind.PlatformOrganization, tenantId));
 
     internal Task EnqueuePageModerationAsync(Tenant tenant, bool blocked, CancellationToken ct) =>
         EnqueueAsync(tenant, new AccountNotice.PublicPageModerated(tenant.Name, blocked), ct);

@@ -10,6 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 /// </summary>
 public interface IWhatsAppConversationReader
 {
+    /// <summary>Las rutas de chats propios para publicar un aviso sin leer texto, números ni nombres.</summary>
+    Task<IReadOnlyList<WhatsAppLiveNoticeRouteRow>> ListLiveNoticeRoutesAsync(IReadOnlyCollection<Guid> chatIds, CancellationToken ct);
     /// <summary>Las más recientes primero; search busca en el nombre del contacto y en el número.</summary>
     Task<PagedResult<WhatsAppConversationRow>> ListAsync(WhatsAppInbox? inbox, WhatsAppConversationListRequest request, Guid userId,
         CancellationToken ct);
@@ -29,6 +31,8 @@ public interface IWhatsAppConversationReader
     /// <summary>Los <c>RecordId</c> asociados a sesiones de formulario completadas, en una sola consulta (E14, B10).</summary>
     Task<IReadOnlyDictionary<Guid, Guid>> ListSessionRecordIdsAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct);
 }
+
+public sealed record WhatsAppLiveNoticeRouteRow(Guid ChatId, WhatsAppInbox Inbox, Guid? CompanyId);
 
 public sealed record WhatsAppWaitingRow(Guid TeamId, int Count, DateTime OldestWaitingSinceUtc);
 

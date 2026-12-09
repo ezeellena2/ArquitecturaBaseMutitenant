@@ -280,7 +280,8 @@ public sealed class WhatsAppOutboxValidityTests
                 InterfaceStub.Of<IUserTenantAccessReader>([]),
                 InterfaceStub.Of<ITenantSettingsReader>([]),
                 channelRepo,
-                InterfaceStub.Of<IUserLookup>([])),
+                InterfaceStub.Of<IUserLookup>([]),
+                null!),
             clock);
 
         var customer = WhatsAppCustomer.Create(PhoneNumber.Create("+5491134567890").Value, NowUtc);
@@ -404,13 +405,20 @@ public sealed class WhatsAppOutboxValidityTests
                 ["get_UserId"] = _ => (Guid?)memberId,
             }),
             clock);
-        var flowIssuer = new WhatsAppFormIssuer(
-            InterfaceStub.Of<IWhatsAppChatRepository>(new()
+        var flowChats = InterfaceStub.Of<IWhatsAppChatRepository>(new()
+        {
+            [nameof(IWhatsAppChatRepository.LockAssigneesAsync)] = _ => Task.CompletedTask,
+            [nameof(IWhatsAppChatRepository.GetForUpdateAsync)] = _ => Task.FromResult<WhatsAppChat?>(flowChat),
+            [nameof(IWhatsAppChatRepository.Add)] = _ => null,
+        });
+        var flowNotices = new WhatsAppLiveNoticeIssuer(new RecordingWhatsAppLiveNoticeOutbox(), tenantContext,
+            InterfaceStub.Of<IWhatsAppConversationReader>(new()
             {
-                [nameof(IWhatsAppChatRepository.LockAssigneesAsync)] = _ => Task.CompletedTask,
-                [nameof(IWhatsAppChatRepository.GetForUpdateAsync)] = _ => Task.FromResult<WhatsAppChat?>(flowChat),
-                [nameof(IWhatsAppChatRepository.Add)] = _ => null,
-            }),
+                [nameof(IWhatsAppConversationReader.ListLiveNoticeRoutesAsync)] = _ =>
+                    Task.FromResult<IReadOnlyList<WhatsAppLiveNoticeRouteRow>>([]),
+            }));
+        var flowIssuer = new WhatsAppFormIssuer(
+            flowChats,
             InterfaceStub.Of<IWhatsAppFlowSessionRepository>(new()
             {
                 [nameof(IWhatsAppFlowSessionRepository.Add)] = _ => null,
@@ -432,7 +440,7 @@ public sealed class WhatsAppOutboxValidityTests
                 }),
                 tenantContext),
             flowSettings,
-            new WhatsAppConversationLinkWriter(
+            new WhatsAppConversationMessageWriter(flowChats, null!, new WhatsAppConversationLinkWriter(
                 InterfaceStub.Of<IWhatsAppConversationLinkRepository>(new()
                 {
                     [nameof(IWhatsAppConversationLinkRepository.GetByChatAsync)] = _ => Task.FromResult<WhatsAppConversationLink?>(null),
@@ -440,7 +448,7 @@ public sealed class WhatsAppOutboxValidityTests
                 InterfaceStub.Of<IUserTenantAccessReader>([]),
                 InterfaceStub.Of<ITenantSettingsReader>([]),
                 InterfaceStub.Of<IWhatsAppChannelRepository>([]),
-                InterfaceStub.Of<IUserLookup>([])),
+                InterfaceStub.Of<IUserLookup>([]), flowNotices), flowNotices),
             outbox);
 
         var version = new StructuredFormVersion(

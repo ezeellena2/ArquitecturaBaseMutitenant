@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// borra de las dos partes; un vínculo ajeno no existe (404).
 /// </summary>
 internal sealed class PersonalWhatsAppService(IWhatsAppConversationLinkReader reader, IWhatsAppConversationLinkRepository links,
-    ITenantContext tenant, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock, ILogger<PersonalWhatsAppService> logger)
+    ITenantContext tenant, WhatsAppLiveNoticeIssuer liveNotices, IUnitOfWork unitOfWork, IRequestValidator validator, TimeProvider clock, ILogger<PersonalWhatsAppService> logger)
     : IPersonalWhatsAppService
 {
     public Task<Result<PagedResult<PersonalWhatsAppConversationResponse>>> ListAsync(PersonalWhatsAppConversationListRequest request,
@@ -49,6 +49,7 @@ internal sealed class PersonalWhatsAppService(IWhatsAppConversationLinkReader re
                     || ActivePartyPolicy.Require(tenant, link, Party.Consumer).IsFailure)
                     return Result.Failure(WhatsAppErrors.LinkNotFound);
                 links.Remove(link);
+                liveNotices.Personal(link.AccountId, link.Id);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken));
 }

@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
@@ -13,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
     IIdempotentRequestContext requests, IAssistantConfigurationPolicy configuration, AssistantLimitGuard limits,
-    AssistantTurnPreparationBuilder preparation, AssistantTurnAdmissionGuard admission, IMessageQueue messageQueue, TimeProvider clock)
+    AssistantTurnPreparationBuilder preparation, AssistantTurnAdmissionGuard admission, AssistantTurnSignalIssuer signals, TimeProvider clock)
 {
     internal Task<Result<AssistantTurnPreparation>> PrepareAsync(Guid? conversationId, CancellationToken ct) => preparation.BuildAsync(conversationId, ct);
 
@@ -67,7 +66,7 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         turns.Add(AssistantTurnWork.Create(turn.Id, actor.OwnerUserId, actor.Access, actor.TenantId, actor.TenantKind,
             actor.Culture, actor.TimeZoneId, actor.SessionStartedAtUtc, config.Model.Id, config.Model.ProviderModelId,
             config.Effort.ToString(), reserved.Value.Funding, nowUtc, nowUtc.Add(prepared.TurnTimeout), offered.Count > 0));
-        await messageQueue.SendAsync(new ExecuteAssistantTurn(turn.Id), ct);
+        await signals.EnqueueAsync(turn.Id, actor.OwnerUserId, ct);
         return new AssistantTurnAdmission(reference with { Id = binding.Id }, turn.Id);
     }
 
@@ -84,6 +83,7 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         {
             work.RequestStop();
             admission.NotifyStopAfterCommit(turnId);
+            signals.StageNotice(work.OwnerUserId, turnId);
         }
         return Result.Success();
     }

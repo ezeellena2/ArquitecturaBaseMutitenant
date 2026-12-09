@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using System.Security.Cryptography;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
@@ -21,6 +23,7 @@ internal sealed class BusinessOrganizationCreator(
     TenantProvisioner provisioner,
     IPersonalSpaceProvisioner defaults,
     LegalConsentRecorder consent,
+    ILiveNoticeOutbox liveNotices,
     TimeProvider timeProvider)
 {
     internal async Task<Result<BusinessSignupResponse>> CreateAsync(Guid userId, Guid tenantId,
@@ -56,6 +59,8 @@ internal sealed class BusinessOrganizationCreator(
             cancellationToken, firstCompany.Value.Id);
         if (provisioned.IsFailure) return provisioned.Error;
         await users.RememberBusinessTenantAsync(userId, tenant.Id, cancellationToken);
+        if (requiresApproval)
+            liveNotices.Add(LiveNoticeAddress.Platform, new LiveNotice(LiveNoticeKind.PlatformOrganization, tenant.Id));
         return Response(tenant, firstCompany.Value.Id, requiresApproval, account.PrimaryEmail);
     }
 

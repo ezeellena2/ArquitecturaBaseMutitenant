@@ -20,6 +20,18 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistenc
 internal sealed class WhatsAppConversationReader(ApplicationDbContext context, ITenantContext tenant, TimeProvider clock)
     : IWhatsAppConversationReader
 {
+    public async Task<IReadOnlyList<WhatsAppLiveNoticeRouteRow>> ListLiveNoticeRoutesAsync(
+        IReadOnlyCollection<Guid> chatIds, CancellationToken ct)
+    {
+        if (chatIds.Count == 0) return [];
+        var organizationId = tenant.RequiredTenantId;
+        var ids = chatIds.ToArray();
+        return await (from chat in context.Set<WhatsAppChat>().AsNoTracking()
+                      join channel in context.Set<WhatsAppChannel>().AsNoTracking() on chat.ChannelId equals channel.Id
+                      where chat.TenantId == organizationId && channel.OrganizationId == organizationId && ids.Contains(chat.Id)
+                      select new WhatsAppLiveNoticeRouteRow(chat.Id, chat.Inbox, channel.CompanyId)).ToArrayAsync(ct);
+    }
+
     public async Task<PagedResult<WhatsAppConversationRow>> ListAsync(WhatsAppInbox? inbox, WhatsAppConversationListRequest request, Guid userId,
         CancellationToken ct)
     {

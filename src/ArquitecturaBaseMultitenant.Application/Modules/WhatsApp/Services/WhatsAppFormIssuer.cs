@@ -23,7 +23,7 @@ internal sealed class WhatsAppFormIssuer(
     WhatsAppFormSendPolicy sendPolicy,
     WhatsAppFlowSessionBuilder sessionBuilder,
     WhatsAppSettingsResolver settings,
-    WhatsAppConversationLinkWriter links,
+    WhatsAppConversationMessageWriter messages,
     IOutbox outbox)
 {
     internal async Task<Result<WhatsAppLockedFormSend>> LockAndVerifyAsync(WhatsAppInbox inbox, Guid conversationId, CancellationToken ct)
@@ -100,16 +100,8 @@ internal sealed class WhatsAppFormIssuer(
             built.Session.Id,
             nowUtc);
 
-        chats.Add(message);
-        locked.Chat.RecordOutboundForm(nowUtc, message.Id);
-        await links.CopyFormSentAsync(
-            locked.Chat.Id,
-            built.Session.Id,
-            built.Session.FormName,
-            built.Session.VersionNumber,
-            built.BodyText,
-            nowUtc,
-            ct);
+        await messages.SaveSentFormAsync(locked.Chat, message, built.Session.FormName, built.Session.VersionNumber,
+            built.BodyText, nowUtc, ct);
 
         return new SendWhatsAppFormResponse(built.Session.Id, message.Id);
     }

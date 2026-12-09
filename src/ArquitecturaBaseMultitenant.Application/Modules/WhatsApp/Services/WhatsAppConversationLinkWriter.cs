@@ -17,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// activa con espacio personal; lo que entra y lo que sale solo se copian mientras el número siga verificado en esa cuenta.
 /// </summary>
 internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRepository links, IUserTenantAccessReader accesses,
-    ITenantSettingsReader settings, IWhatsAppChannelRepository channels, IUserLookup accounts)
+    ITenantSettingsReader settings, IWhatsAppChannelRepository channels, IUserLookup accounts, WhatsAppLiveNoticeIssuer liveNotices)
 {
     /// <summary>Si a quien escribe se le puede ofrecer vincular esta conversación: es la dueña verificada y no está vinculada.</summary>
     internal async Task<bool> CanLinkAsync(WhatsAppChat chat, WhatsAppInboundContext context, CancellationToken ct) =>
@@ -31,7 +31,9 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
         var organization = (await settings.FindCurrentAsync(ct))?.TenantName;
         var channel = await channels.GetAsync(chat.ChannelId, ct);
         if (string.IsNullOrWhiteSpace(organization) || channel?.DisplayNumber is not { } number) return false;
-        links.Add(WhatsAppConversationLink.Create(personal, chat.Id, account, context.OriginalAccount!.DisplayName, organization, number, nowUtc));
+        var link = WhatsAppConversationLink.Create(personal, chat.Id, account, context.OriginalAccount!.DisplayName, organization, number, nowUtc);
+        links.Add(link);
+        liveNotices.Personal(link.AccountId, link.Id);
         return true;
     }
 
@@ -45,6 +47,7 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
         if (link is null) return;
         links.Add(WhatsAppLinkedMessage.Copy(link, direction, text, mediaKind, atUtc));
         link.RecordMessage(atUtc, text);
+        liveNotices.Personal(link.AccountId, link.Id);
     }
 
     /// <summary>Copia el envío de un formulario a la conversación vinculada (E14, B10 y ADR 0065).</summary>
@@ -69,6 +72,7 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
             id => WhatsAppLinkedFormCard.Serialize(id, card),
             atUtc));
         link.RecordMessage(atUtc, bodyText);
+        liveNotices.Personal(link.AccountId, link.Id);
     }
 
     /// <summary>Copia la tarjeta con las respuestas propias de la persona en «Mensajes» al completarse la captura (E14, T16, B10 y ADR 0065).</summary>
@@ -84,6 +88,7 @@ internal sealed class WhatsAppConversationLinkWriter(IWhatsAppConversationLinkRe
             id => WhatsAppLinkedFormCard.Serialize(id, savedCard),
             atUtc));
         link.RecordFormReply(atUtc, card.FormName);
+        liveNotices.Personal(link.AccountId, link.Id);
     }
 
     private async Task<WhatsAppConversationLink?> FindVerifiedInboundLinkAsync(Guid chatId, Guid? senderAccountId, CancellationToken ct) =>

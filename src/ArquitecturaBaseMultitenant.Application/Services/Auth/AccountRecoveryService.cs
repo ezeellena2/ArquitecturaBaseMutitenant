@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -25,7 +24,7 @@ internal sealed class AccountRecoveryService(
     AccountRecoveryNotifier messenger,
     IAccountRecoveryRepository recoveries,
     LoginDestinationResolver destinations,
-    IMessageQueue messageQueue,
+    AccountRecoverySignalIssuer signals,
     IRequestValidator validator,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
@@ -120,13 +119,14 @@ internal sealed class AccountRecoveryService(
                 var valid = await guard.CheckNewAsync(destination, ct);
                 if (valid.IsFailure) return valid.Error;
                 var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
-                recoveries.Add(LoginDestinationResolver.Type(destination) == LoginMethodType.Email
+                var recovery = LoginDestinationResolver.Type(destination) == LoginMethodType.Email
                     ? AccountRecoveryRequest.Submit(code.Id, type, value, Domain.ValueObjects.Email.Create(destination.Value).Value, userId, nowUtc)
                     : AccountRecoveryRequest.Submit(code.Id, type, value,
-                        Domain.ValueObjects.PhoneNumber.Create(destination.Value).Value, userId, nowUtc));
+                        Domain.ValueObjects.PhoneNumber.Create(destination.Value).Value, userId, nowUtc);
+                recoveries.Add(recovery);
                 // El aviso a la cuenta encontrada sale al momento por Wolverine (NotifyAccountRecovery), en esta misma UoW.
                 await messenger.NotifyReceivedAsync(destination, ct);
-                await messageQueue.SendAsync(new NotifyAccountRecovery(null), ct);
+                await signals.StageAsync(recovery.Id, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken);
         });

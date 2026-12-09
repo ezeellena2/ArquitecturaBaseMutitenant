@@ -24,7 +24,7 @@ internal sealed class PlatformPermissionService(IUserRepository users, IPlatform
 
     public async Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken)
     {
-        var result = await OperationLog.RunAsync(logger, timeProvider, "HasPlatformPermission", async () =>
+        var result = await OperationLog.RunQuietAsync(logger, timeProvider, "HasPlatformPermission", async () =>
         {
             var permissions = await ReadAsync(userId, cancellationToken);
             return Result.Success(permissions.Value.Contains(permission, StringComparer.Ordinal));

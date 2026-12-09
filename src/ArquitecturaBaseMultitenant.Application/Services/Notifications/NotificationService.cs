@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -19,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Notifications;
 /// </summary>
 internal sealed partial class NotificationService(IEnumerable<INotificationSource> sources, INotificationReadReader reads,
     INotificationReadRepository readWrites, IPermissionService permissions, IPlatformPermissionService platformPermissions,
-    ICurrentUser currentUser, IUnitOfWork unitOfWork, TimeProvider timeProvider, ILogger<NotificationService> logger)
+    ICurrentUser currentUser, ILiveNoticeOutbox liveNotices, IUnitOfWork unitOfWork, TimeProvider timeProvider, ILogger<NotificationService> logger)
     : INotificationService
 {
     internal const int CleanupBatchSize = 1000;
@@ -47,7 +48,11 @@ internal sealed partial class NotificationService(IEnumerable<INotificationSourc
                 return await unitOfWork.ExecuteInTransactionAsync(async ct =>
                 {
                     if (!await reads.ExistsAsync(context.UserId, id, ct))
-                        readWrites.Add(NotificationRead.Mark(context.UserId, id, timeProvider.GetUtcNow().UtcDateTime));
+                    {
+                        var mark = NotificationRead.Mark(context.UserId, id, timeProvider.GetUtcNow().UtcDateTime);
+                        readWrites.Add(mark);
+                        liveNotices.Add(LiveNoticeAddress.User(context.UserId), new LiveNotice(LiveNoticeKind.Account, mark.Id));
+                    }
                     return Result.Success();
                 }, CommitPolicy.OnSuccess, cancellationToken);
             }

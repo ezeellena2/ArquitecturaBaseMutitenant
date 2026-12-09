@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using System.Runtime.CompilerServices;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
@@ -164,8 +165,11 @@ public sealed class WhatsAppAttentionParityUnitTests
         var teamReader = new RecordingTeamReader(unitOfWork);
         var teamGuard = new WhatsAppTeamGuard(new RecordingTeamRepository(unitOfWork),
             new RecordingPlatformTeamRepository(unitOfWork), teamReader);
+        var stagedNotices = new RecordingWhatsAppLiveNoticeOutbox();
+        var notices = new WhatsAppLiveNoticeIssuer(stagedNotices, null!, reader);
+        var messageWriter = new WhatsAppConversationMessageWriter(null!, platformChats, null!, notices);
         var editor = new WhatsAppConversationEditor(null!, platformChats, teamGuard, responses, null!,
-            null!, attendance, new FixedUser(actorId), fixture.TimeProvider);
+            messageWriter, attendance, new FixedUser(actorId), fixture.TimeProvider);
         var service = new PlatformWhatsAppConversationService(editor, null!, responses, unitOfWork, fixture.Validator,
             fixture.TimeProvider, fixture.Logger);
 
@@ -176,6 +180,7 @@ public sealed class WhatsAppAttentionParityUnitTests
         Assert.Equal((1, 0, 1), (unitOfWork.Transactions, unitOfWork.Commits, unitOfWork.Rollbacks));
         Assert.Equal(1, platformChats.OperatorLocks);
         Assert.Null(chat.AssigneeUserId);
+        Assert.Empty(stagedNotices.Items);
 
         var accepted = await service.TransferAsync(null, chat.Id, new(null, attendOperator, 0), Ct);
 
@@ -184,6 +189,8 @@ public sealed class WhatsAppAttentionParityUnitTests
         Assert.Equal(2, platformChats.OperatorLocks);
         Assert.Equal(2, platformPermissions.AttendChecksInsideTransaction);
         Assert.Equal(attendOperator, chat.AssigneeUserId);
+        Assert.Equal((LiveNoticeAddress.Platform, new LiveNotice(LiveNoticeKind.WhatsAppPlatform, chat.Id)),
+            Assert.Single(stagedNotices.Items));
     }
 
     /// <summary>Todas las cuentas activas: el permiso de atender es lo que decide en esta prueba.</summary>
@@ -458,6 +465,9 @@ public sealed class WhatsAppAttentionParityUnitTests
 
     private sealed class StubConversationReader(PlatformWhatsAppChat chat) : IWhatsAppConversationReader
     {
+        public Task<IReadOnlyList<WhatsAppLiveNoticeRouteRow>> ListLiveNoticeRoutesAsync(IReadOnlyCollection<Guid> chatIds, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<WhatsAppConversationRow?> FindAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
             Task.FromResult(id == chat.Id
                 ? new WhatsAppConversationRow(chat.Id, null, null, null, [], null, chat.WaId, chat.LastMessagePreview,

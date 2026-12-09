@@ -15,7 +15,7 @@ internal sealed partial class AssistantTurnWriter
         var call = await usage.BeginCallAsync(Binding, id, sequence, false, ct);
         if (call.IsFailure) return call.Error;
         if (!call.Value.IsNew) return AssistantErrors.TurnInProgress;
-        work.BeginCall(sequence); work.Renew(clock.GetUtcNow().UtcDateTime, options.Value.LeaseDuration);
+        work.BeginCall(sequence); work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
         return Result.Success();
     }
     internal async Task<Result<AssistantTitleCall?>> BeginTitleAsync(Guid id, Guid lease, CancellationToken ct)
@@ -32,7 +32,7 @@ internal sealed partial class AssistantTurnWriter
         var call = await usage.BeginCallAsync(Binding, id, work.CallSequence + 1, true, ct);
         if (call.IsFailure) return call.Error;
         if (!call.Value.IsNew) return Result.Success<AssistantTitleCall?>(null);
-        work.BeginCall(work.CallSequence + 1); work.Renew(clock.GetUtcNow().UtcDateTime, options.Value.LeaseDuration);
+        work.BeginCall(work.CallSequence + 1); work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
         var rows = await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.UserMessageId, turn.AssistantMessageId]);
         var system = Resources.AssistantTexts.ResourceManager.GetString("Runtime.TitlePrompt", System.Globalization.CultureInfo.GetCultureInfo(work.Culture))!;
         return new AssistantTitleCall(new AssistantChatBinding(work.Funding == AssistantKeyFunding.OwnKey ? AssistantMode.OwnKey : AssistantMode.PlatformKey,
@@ -49,7 +49,7 @@ internal sealed partial class AssistantTurnWriter
             var recorded = await usage.RecordUsageAsync(Binding, id, work.CallSequence, counts, ct);
             if (recorded.IsFailure) return recorded;
         }
-        work.EndCall(); work.Renew(clock.GetUtcNow().UtcDateTime, options.Value.LeaseDuration);
+        work.EndCall(); work.Renew(clock.GetUtcNow().UtcDateTime, signals.LeaseDuration);
         var conversation = await turns.GetConversationAsync(Owner, Access, turn.ConversationId, null, ct);
         var normalized = title?.Trim().Trim('"');
         if (string.IsNullOrWhiteSpace(normalized) || normalized.Length > Domain.Common.TextLimits.AssistantTitle)

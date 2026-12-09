@@ -34,6 +34,7 @@ internal static class AuthRegistration
             provider.GetRequiredService<IAccountRecoveryNoticeService>());
         services.AddSingleton<IQueuedMessageContributor, AuthQueuedMessageContributor>();
         services.AddScoped<AccountRecoveryNotifier>();
+        services.AddScoped<AccountRecoverySignalIssuer>();
         services.AddScoped<AccountRecoveryGuard>();
         services.AddScoped<LoginDestinationResolver>();
         services.AddScoped<LoginCodeRequester>();

@@ -45,6 +45,7 @@ internal static class CachingRegistration
         });
         services.AddSingleton<CacheMetrics>();
         services.AddSingleton<SharedCache>();
+        services.AddSingleton<IRequestCacheGenerations>(provider => provider.GetRequiredService<SharedCache>());
         services.AddSingleton<CacheTagInvalidator>();
         services.AddSingleton(provider => new Lazy<CacheTagInvalidator>(provider.GetRequiredService<CacheTagInvalidator>));
         services.AddScoped<PendingCacheTags>();

@@ -4,6 +4,10 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messag
 public interface IOutboxDeliveryObserver
 {
     string Key { get; }
+    /// <summary>El canal necesita observar el asentamiento ya confirmado, en el alcance de la fila.</summary>
+    bool ObservesSettlements => false;
+    Task RecordSettlementAsync(Guid messageId, CancellationToken cancellationToken) => Task.CompletedTask;
+
     Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc,
         CancellationToken cancellationToken);
     Task RecordRejectedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime rejectedAtUtc,

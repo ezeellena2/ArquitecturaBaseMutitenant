@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
@@ -13,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Identity;
 /// cuenta, destino del código; se toman antes de releer propiedad. Nunca abre una transacción.
 /// </summary>
 internal sealed class LoginMethodLinker(IExternalLoginLock identities, ILoginMethodRepository methods,
-    IUserRepository users, IUserLookup lookup, LoginMethodDomainLinker emailDomains, IEnumerable<IPhoneLinkObserver>? phoneObservers = null)
+    IUserRepository users, IUserLookup lookup, LoginMethodDomainLinker emailDomains, ILiveNoticeOutbox liveNotices, IEnumerable<IPhoneLinkObserver>? phoneObservers = null)
 {
     internal Task LockDestinationAsync(LoginCodeDestination destination, CancellationToken ct) =>
         destination.Channel == LoginCodeChannel.Email ? identities.LockEmailAsync(Email.Create(destination.Value).Value, ct)
@@ -25,6 +27,7 @@ internal sealed class LoginMethodLinker(IExternalLoginLock identities, ILoginMet
 
     internal async Task RemovedAsync(LoginMethod method, CancellationToken ct)
     {
+        StageChanged(method);
         if (method.Type == LoginMethodType.Phone)
             foreach (var observer in phoneObservers ?? []) await observer.RemovedAsync(method.UserId, method.Id, PhoneNumber.Create(method.Value).Value, ct);
     }
@@ -64,8 +67,12 @@ internal sealed class LoginMethodLinker(IExternalLoginLock identities, ILoginMet
             }
         if (method.Type == LoginMethodType.Phone && !wasVerified)
             foreach (var observer in phoneObservers ?? []) await observer.VerifiedAsync(method.UserId, method.Id, PhoneNumber.Create(method.Value).Value, ct);
+        if (!wasVerified) StageChanged(method);
         return Result.Success();
     }
+
+    private void StageChanged(LoginMethod method) =>
+        liveNotices.Add(LiveNoticeAddress.User(method.UserId), new LiveNotice(LiveNoticeKind.Account, method.Id));
 
     internal Task SynchronizePrimaryAsync(LoginMethod method, CancellationToken ct) =>
         users.SetPrimaryContactAsync(method.UserId,

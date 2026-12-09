@@ -19,7 +19,7 @@ public sealed record WhatsAppInboundContext(WhatsAppMessage Message, WhatsAppCon
 public sealed record WhatsAppInboundClaim(Guid MessageId, Guid LeaseId, Guid? OrganizationId = null, bool IsFlowReply = false);
 /// <summary>El número que recibió la entrada; la organización es null en el de Plataforma.</summary>
 public sealed record WhatsAppInboundChannel(Guid Id, Guid? OrganizationId, string PhoneNumberId, WhatsAppNumberStatus Status,
-    bool ConsultationsEnabled, string UsageTimeZoneId);
+    bool ConsultationsEnabled, string UsageTimeZoneId, Guid? CompanyId = null);
 public sealed record WhatsAppInboundHint(Guid MessageId, string? WaId, Guid? OriginalUserId, Guid? OriginalMethodId)
 {
     public override string ToString() => nameof(WhatsAppInboundHint);

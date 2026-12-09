@@ -178,7 +178,7 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
             ? context.Set<WhatsAppChannel>().AsNoTracking().Where(value => value.Id == id)
             : Active().Where(value => value.PhoneNumberId == phoneNumberId && value.OrganizationId == null))
         .Select(value => new WhatsAppInboundChannel(value.Id, value.OrganizationId, value.PhoneNumberId, value.Status,
-            value.ConsultationsEnabled, value.UsageTimeZoneId))
+            value.ConsultationsEnabled, value.UsageTimeZoneId, value.CompanyId))
         .SingleOrDefaultAsync(ct);
 
     public Task<WhatsAppSendingChannelRow?> FindSendingAsync(Guid? channelId, string phoneNumberId, CancellationToken ct) =>

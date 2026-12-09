@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 /// </summary>
 internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProvider clock,
     IOptions<OutboxOptions> options, IAfterCommit afterCommit, OutboxMetrics metrics,
-    OutboxFairnessCursor fairness) : IOutboxDispatchStore
+    OutboxFairnessCursor fairness, OutboxSettlementNotifier? settlements = null) : IOutboxDispatchStore
 {
     private static readonly OutboxPriority[] ClaimOrder = [OutboxPriority.Reply, OutboxPriority.Notice];
 
@@ -157,6 +157,8 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
                 fairness.Record(message.Priority, message.TenantId);
                 return new OutboxDispatchClaim(message.Id, message.LeaseId!.Value, message.Channel, message.EncryptedPayload);
             }
+            if (claimed is OutboxClaimResult.Interrupted or OutboxClaimResult.Exhausted)
+                settlements?.Schedule(message);
             skipped.Add(message.Id);
         }
         return null;
@@ -170,6 +172,7 @@ internal sealed class OutboxDispatchStore(ApplicationDbContext context, TimeProv
                 options.Value.MaxAttemptsFor(message.Channel), receipt.DeferDelay)) return null;
         var channel = message.Channel;
         if (receipt.IsAccepted) afterCommit.Add(() => metrics.Sent(channel));
+        if (message.NextAttemptAtUtc is null) settlements?.Schedule(message);
         return channel;
     }
 

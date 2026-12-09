@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Notifications;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Dns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -118,11 +119,30 @@ public sealed class OrganizationDomainsTests(ApiFactory factory)
         using var missingTxtProblem = JsonDocument.Parse(await missingTxt.Content.ReadAsStringAsync(Ct));
         Assert.Equal(TenantDomainErrors.TxtNotFoundCode, missingTxtProblem.RootElement.GetProperty("code").GetString());
 
+        using var beforeVerification = await client.GetAsync("/api/notifications", Ct);
+        Assert.Equal(HttpStatusCode.OK, beforeVerification.StatusCode);
+        using var beforeNotifications = JsonDocument.Parse(await beforeVerification.Content.ReadAsStringAsync(Ct));
+        Assert.DoesNotContain(beforeNotifications.RootElement.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("kind").GetString() == "personalLoginMethod");
+        using var stream = await LiveNoticesMultiCopyTests.OpenAsync(client);
+        using var reader = await LiveNoticesMultiCopyTests.ReaderAsync(stream);
+
         dns.Set(domain, txtValue);
         using var verified = await AccountJourney.PostAsync(client,
             $"/api/organization/settings/domains/{domainId:D}/verify", new { }, Ct);
         Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
         await AssertManagedEmailAsync(owner.UserId, ownerEmail, tenantId, tenantId);
+
+        Assert.Equal("event: notice", await LiveNoticesMultiCopyTests.LineAsync(reader));
+        using var notice = await LiveNoticesMultiCopyTests.DataAsync(reader);
+        Assert.Equal("notifications", notice.RootElement.GetProperty("topic").GetString());
+        using var afterVerification = await client.GetAsync("/api/notifications", Ct);
+        Assert.Equal(HttpStatusCode.OK, afterVerification.StatusCode);
+        using var afterNotifications = JsonDocument.Parse(await afterVerification.Content.ReadAsStringAsync(Ct));
+        var personalMethod = Assert.Single(afterNotifications.RootElement.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("kind").GetString() == "personalLoginMethod");
+        Assert.Equal($"personalLoginMethod:{notice.RootElement.GetProperty("id").GetGuid():N}",
+            personalMethod.GetProperty("id").GetString());
 
         using var colleagueClient = host.CreateClient(new WebApplicationFactoryClientOptions
         {

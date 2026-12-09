@@ -374,15 +374,17 @@ public sealed class WhatsAppFormSendServiceTests
                 Users,
                 new AttendantRoles(OperatorUserId),
                 new NoPlatformPermissions());
+            var notices = new WhatsAppLiveNoticeIssuer(new RecordingWhatsAppLiveNoticeOutbox(), tenantContext, ConversationReader);
             var linkWriter = new WhatsAppConversationLinkWriter(
-                new NoConversationLinks(), new NoAccesses(), TenantSettings, Channels, new NoUserLookup());
+                new NoConversationLinks(), new NoAccesses(), TenantSettings, Channels, new NoUserLookup(), notices);
+            var messageWriter = new WhatsAppConversationMessageWriter(Chats, null!, linkWriter, notices);
             var settingsResolver = new WhatsAppSettingsResolver(
                 SettingsReader,
                 new DummyChannelSettings(),
                 new ModuleLimitResolver([new WhatsAppModuleLimitContributor(SettingsReader)]),
                 tenantContext);
             var issuer = new WhatsAppFormIssuer(
-                Chats, Sessions, attendance, sendPolicy, sessionBuilder, settingsResolver, linkWriter, Outbox);
+                Chats, Sessions, attendance, sendPolicy, sessionBuilder, settingsResolver, messageWriter, Outbox);
 
             Service = new WhatsAppFormSendService(
                 FormSource, Bindings, cultureResolver, sendPolicy, issuer,
@@ -464,6 +466,11 @@ public sealed class WhatsAppFormSendServiceTests
 
     private sealed class FakeConversationReader(WhatsAppChat internalChat, WhatsAppChat customerChat, WhatsAppChannel channel) : IWhatsAppConversationReader
     {
+        public Task<IReadOnlyList<WhatsAppLiveNoticeRouteRow>> ListLiveNoticeRoutesAsync(IReadOnlyCollection<Guid> chatIds, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<WhatsAppLiveNoticeRouteRow>>([.. new[] { internalChat, customerChat }
+                .Where(chat => chatIds.Contains(chat.Id))
+                .Select(chat => new WhatsAppLiveNoticeRouteRow(chat.Id, chat.Inbox, channel.CompanyId))]);
+
         public bool HasPendingOutbound { get; set; }
 
         public Task<WhatsAppConversationRow?> FindAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct)

@@ -42,6 +42,7 @@ internal static class MessagingRegistration
             }
         });
         services.AddSingleton<IValidateOptions<OutboxOptions>, OutboxOptionsValidator>();
+        services.AddScoped<OutboxSettlementNotifier>();
         services.AddScoped<IOutboxDispatchStore, OutboxDispatchStore>();
         services.AddScoped<IOutboxRetentionRepository, OutboxRetentionRepository>();
         services.AddScoped<OutboxDeliveryProcessor>();

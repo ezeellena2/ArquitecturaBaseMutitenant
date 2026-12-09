@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnService(AssistantTurnWriter writer, AssistantTurnBuilder builder, AssistantTurnToolBuilder tools,
     IAssistantTurnNotifier notifier, AssistantRequestTimeBuilder requestTime, ICapabilityReadOnlyScope readOnly,
-    AssistantToolResultWriter results, AssistantTurnLeaseIssuer leaseIssuer, IUnitOfWork unitOfWork, TimeProvider clock,
+    AssistantToolResultWriter results, AssistantTurnSignalIssuer signals, IUnitOfWork unitOfWork, TimeProvider clock,
     ILogger<AssistantTurnService> logger) : IAssistantTurnService
 {
     public Task<Result<AssistantTurnExecution>> ClaimAsync(Guid id, Guid lease, CancellationToken ct) =>
@@ -23,7 +23,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             var result = await unitOfWork.ExecuteInTransactionAsync(async c =>
             {
                 var claimed = await writer.ClaimAsync(id, lease, c);
-                if (claimed.IsSuccess) await leaseIssuer.ScheduleGuardAsync(id, c);
+                if (claimed.IsSuccess) await signals.ScheduleGuardAsync(id, c);
                 return claimed;
             }, CommitPolicy.OnSuccess, ct);
             if (result.IsFailure || result.Value.RecoverOnly) return result;
@@ -98,7 +98,7 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
         OperationLog.RunAsync(logger, clock, "AssistantTurnHeartbeat", () => unitOfWork.ExecuteInTransactionAsync(async c =>
         {
             var renewed = await writer.HeartbeatAsync(id, lease, c);
-            if (renewed.IsSuccess) await leaseIssuer.ScheduleGuardAsync(id, c);
+            if (renewed.IsSuccess) await signals.ScheduleGuardAsync(id, c);
             return renewed;
         }, CommitPolicy.OnSuccess, ct));
     public Task<Result> RecordToolAsync(Guid id, Guid lease, string key, AssistantToolState state, CancellationToken ct) =>

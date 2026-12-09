@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -32,7 +33,8 @@ public sealed class WhatsAppConversationLinkTests(ApiFactory factory)
     [Fact]
     public async Task A_verified_customer_links_reads_only_what_came_after_and_a_recycled_number_never_adds_to_it()
     {
-        await using var host = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        var notices = new WhatsAppNoticeCapture();
+        await using var host = notices.Attach(WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud());
         using var owner = WhatsAppAttentionJourney.Client(host);
         await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
         var phoneNumberId = WhatsAppAttentionJourney.NewNumberId();
@@ -70,6 +72,11 @@ public sealed class WhatsAppConversationLinkTests(ApiFactory factory)
         Assert.Contains("Te respondo", texts);
         Assert.DoesNotContain("Hola antes de vincular", texts);
 
+        var personal = (LiveNoticeAddress.User(account.UserId), new LiveNotice(LiveNoticeKind.WhatsAppPersonal, linkId));
+        var originalNotices = notices.Items.Where(item => item.Notice.Kind == LiveNoticeKind.WhatsAppPersonal).ToArray();
+        Assert.True(originalNotices.Length >= 3);
+        Assert.All(originalNotices, item => Assert.Equal(personal, item));
+
         // El número pasa a otra cuenta sin quitar el vínculo previo (vínculo huérfano): ni lo entrante ni lo saliente se copian.
         using var next = WhatsAppAttentionJourney.Client(host);
         var nextAccount = await AccountJourney.RegisterAsync(host, next, Ct);
@@ -87,9 +94,12 @@ public sealed class WhatsAppConversationLinkTests(ApiFactory factory)
         using (var foreignUnlink = await next.DeleteAsync($"/api/me/whatsapp/conversations/{linkId}/link", Ct))
             Assert.Equal(HttpStatusCode.NotFound, foreignUnlink.StatusCode);
 
+        Assert.Equal(originalNotices, notices.Items.Where(item => item.Notice.Kind == LiveNoticeKind.WhatsAppPersonal));
+
         using (var unlinked = await person.DeleteAsync($"/api/me/whatsapp/conversations/{linkId}/link", Ct))
             Assert.Equal(HttpStatusCode.NoContent, unlinked.StatusCode);
         Assert.Equal(0, (await JsonAsync(await person.GetAsync("/api/me/whatsapp/conversations", Ct))).GetProperty("totalCount").GetInt32());
+        Assert.Equal([.. originalNotices, personal], notices.Items.Where(item => item.Notice.Kind == LiveNoticeKind.WhatsAppPersonal));
         var after = await JsonAsync(await owner.GetAsync("/api/organization/whatsapp/customers/conversations", Ct));
         Assert.False(Assert.Single(after.GetProperty("conversations").GetProperty("items").EnumerateArray()).GetProperty("linkedToAccount").GetBoolean());
     }

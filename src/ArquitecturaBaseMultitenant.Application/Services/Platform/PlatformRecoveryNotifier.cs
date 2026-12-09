@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -15,8 +16,11 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// un solo aviso. Rechazado sale en la cultura por defecto y sin cuenta, para no delatar ninguna.
 /// </summary>
 internal sealed class PlatformRecoveryNotifier(IEnumerable<IAccountNoticeChannel> channels, UserCultureResolver cultures,
-    IPublicOrigin origin, LoginMethodNotifier loginMethods)
+    IPublicOrigin origin, LoginMethodNotifier loginMethods, ILiveNoticeOutbox liveNotices)
 {
+    internal void StageChanged(Guid id) =>
+        liveNotices.Add(LiveNoticeAddress.Platform, new LiveNotice(LiveNoticeKind.PlatformRecovery, id));
+
     public async Task ApprovedAsync(UserAccountRow account, LoginMethod added, IReadOnlyList<LoginMethod> methods,
         CancellationToken ct)
     {

@@ -14,6 +14,8 @@ internal sealed class PlatformLiveNoticeSessionAttribute : Attribute;
 /// <summary>La cookie de Plataforma autentica exclusivamente la ruta marcada de avisos en vivo.</summary>
 internal sealed class PlatformLiveNoticeSessionMiddleware(RequestDelegate next)
 {
+    internal static readonly object CookieExpiryKey = new();
+
     public async Task InvokeAsync(HttpContext context, IPublicOrigin origin, IPlatformSessionService sessions)
     {
         // Conserva un bearer de otro acceso para que AccessFilter aplique el rechazo normal.
@@ -45,6 +47,7 @@ internal sealed class PlatformLiveNoticeSessionMiddleware(RequestDelegate next)
                         new Claim(BrowserSessionKeys.PlatformSessionId, session.Value.ToString("D", CultureInfo.InvariantCulture)),
                     };
                     context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, BrowserSessionKeys.PlatformScheme));
+                    context.Items[CookieExpiryKey] = cookie.Properties.ExpiresUtc;
                 }
             }
         }

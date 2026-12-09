@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -11,13 +12,30 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// esa cola.
 /// </summary>
 internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository messages, IWhatsAppChatRepository chats,
-    IPlatformWhatsAppChatRepository platformChats, IWhatsAppBroadcastRepository broadcasts, TimeProvider clock)
+    IPlatformWhatsAppChatRepository platformChats, IWhatsAppBroadcastRepository broadcasts, WhatsAppLiveNoticeIssuer liveNotices,
+    ITenantContext tenant, TimeProvider clock)
 {
     internal async Task RecordPlatformStatusAsync(Guid outboxMessageId, WhatsAppMessageStatus status, string? wamid, string? failureReason,
-        CancellationToken ct)
+        CancellationToken ct, bool notify = true)
     {
-        if (await platformChats.GetOutboundAsync(outboxMessageId, ct) is { } message)
-            message.ConsolidateOutbox(WhatsAppDeliveryStatusPolicy.ToChatStatus(status), wamid, failureReason);
+        if (await platformChats.GetOutboundAsync(outboxMessageId, ct) is { } message
+            && message.ConsolidateOutbox(WhatsAppDeliveryStatusPolicy.ToChatStatus(status), wamid, failureReason) && notify)
+        {
+            liveNotices.Platform(message.ChatId);
+        }
+    }
+
+    internal async Task RecordSettlementAsync(Guid outboxMessageId, CancellationToken ct)
+    {
+        if (tenant.TenantId is null)
+        {
+            if (await platformChats.GetOutboundAsync(outboxMessageId, ct) is { } message)
+                liveNotices.Platform(message.ChatId);
+            return;
+        }
+
+        if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } outbound)
+            await liveNotices.OrganizationAsync([outbound.ChatId], ct);
     }
 
     internal async Task RecordOrganizationAsync(WhatsAppMessage statusEvent, CancellationToken ct)
@@ -46,8 +64,11 @@ internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository me
         // Entregado y leído del mismo mensaje son dos filas de la cola que dos copias pueden tomar a la vez: con el lock del mensaje
         // (el mismo del webhook) se anotan en serie, y un entregado que llega segundo ya no pisa el leído que lee.
         await messages.LockStreamAsync(statusEvent.PhoneNumberId, statusEvent.Wamid, ct);
-        if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } message)
-            message.ApplyDelivery(WhatsAppDeliveryStatusPolicy.ToChatStatus(resolvedStatus), statusEvent.Wamid, reason);
+        if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } message
+            && message.ApplyDelivery(WhatsAppDeliveryStatusPolicy.ToChatStatus(resolvedStatus), statusEvent.Wamid, reason))
+        {
+            await liveNotices.OrganizationAsync([message.ChatId], ct);
+        }
         // La respuesta y la baja no toman el lock del mensaje: el destinatario se lee con su fila bloqueada, así una que se
         // confirmó en el medio no queda debajo de la entrega (el dominio no la pisa) y una posterior espera a esta.
         if (await broadcasts.GetByOutboxMessageForUpdateAsync(outboxMessageId, ct) is not { } recipient) return;

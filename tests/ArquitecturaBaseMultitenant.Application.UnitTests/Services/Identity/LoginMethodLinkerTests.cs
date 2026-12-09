@@ -82,7 +82,7 @@ public sealed class LoginMethodLinkerTests
         verified.Verify(NowUtc);
         store.Methods.AddRange([own, pending, verified]);
         var observer = new PhoneObserver(own);
-        var linker = new LoginMethodLinker(store, store, store, store, new LoginMethodDomainLinker(store, store), [observer]);
+        var linker = new LoginMethodLinker(store, store, store, store, new LoginMethodDomainLinker(store, store), new FakeLiveNoticeOutbox(), [observer]);
 
         var result = await linker.VerifyAsync(own, NowUtc, Ct);
 
@@ -147,7 +147,7 @@ public sealed class LoginMethodLinkerTests
         store.Users.Add(id, new UserAccountRow(id, null, "es-AR", "America/Argentina/Buenos_Aires", UserStatus.Active, false, null, null));
         var phone = LoginMethod.CreatePhone(id, PhoneNumber.Create("+5491134567890").Value);
         var observer = new PhoneObserver(phone);
-        var linker = new LoginMethodLinker(store, store, store, store, new LoginMethodDomainLinker(store, store), [observer]);
+        var linker = new LoginMethodLinker(store, store, store, store, new LoginMethodDomainLinker(store, store), new FakeLiveNoticeOutbox(), [observer]);
         Assert.True((await linker.VerifyAsync(phone, NowUtc, Ct)).IsSuccess);
         store.Methods.Add(phone);
         Assert.True((await linker.VerifyAsync(phone, NowUtc, Ct)).IsSuccess);
@@ -176,5 +176,5 @@ public sealed class LoginMethodLinkerTests
     }
 
     private static LoginMethodLinker Linker(IdentityTestStore store) =>
-        new(store, store, store, store, new LoginMethodDomainLinker(store, store));
+        new(store, store, store, store, new LoginMethodDomainLinker(store, store), new FakeLiveNoticeOutbox());
 }

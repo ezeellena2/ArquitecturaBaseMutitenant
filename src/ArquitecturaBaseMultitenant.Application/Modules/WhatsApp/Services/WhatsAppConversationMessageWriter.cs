@@ -1,0 +1,65 @@
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+
+/// <summary>Guarda mensajes dentro de la UoW del chat, actualiza su vista y avisa a las conexiones autorizadas.</summary>
+internal sealed class WhatsAppConversationMessageWriter(
+    IWhatsAppChatRepository chats,
+    IPlatformWhatsAppChatRepository platformChats,
+    WhatsAppConversationLinkWriter links,
+    WhatsAppLiveNoticeIssuer liveNotices)
+{
+    internal Task NoticeAsync(WhatsAppChatBase chat, CancellationToken ct) => liveNotices.ChatAsync(chat, ct);
+
+    internal async Task<WhatsAppChatMessageBase> AddNoteAsync(WhatsAppChatBase chat, Guid authorId, string? authorName,
+        string text, DateTime nowUtc, CancellationToken ct)
+    {
+        WhatsAppChatMessageBase message;
+        if (chat is WhatsAppChat)
+        {
+            var note = WhatsAppChatMessage.Note(chat.Id, authorId, authorName, text, nowUtc);
+            chats.Add(note);
+            message = note;
+        }
+        else
+        {
+            var note = PlatformWhatsAppChatMessage.Note(chat.Id, authorId, authorName, text, nowUtc);
+            platformChats.Add(note);
+            message = note;
+        }
+
+        await liveNotices.ChatAsync(chat, ct);
+        return message;
+    }
+
+    internal async Task<WhatsAppChatMessageBase> AddOutboundAsync(WhatsAppChatBase chat, WhatsAppChatMessageKind kind, Guid authorId,
+        string? authorName, string text, Guid outboxMessageId, Guid? templateId, DateTime nowUtc, CancellationToken ct)
+    {
+        if (chat is WhatsAppChat)
+        {
+            var message = WhatsAppChatMessage.Outbound(chat.Id, kind, authorId, authorName, text, outboxMessageId, templateId, nowUtc);
+            chats.Add(message);
+            chat.RecordOutbound(nowUtc, text);
+            await links.CopyAsync(chat.Id, WhatsAppMessageDirection.Outbound, text, null, nowUtc, null, ct);
+            await liveNotices.ChatAsync(chat, ct);
+            return message;
+        }
+
+        var platformMessage = PlatformWhatsAppChatMessage.Outbound(chat.Id, kind, authorId, authorName, text, outboxMessageId,
+            templateId, nowUtc);
+        platformChats.Add(platformMessage);
+        chat.RecordOutbound(nowUtc, text);
+        liveNotices.Platform(chat.Id);
+        return platformMessage;
+    }
+
+    internal async Task SaveSentFormAsync(WhatsAppChat chat, WhatsAppChatMessage message, string formName, int versionNumber,
+        string bodyText, DateTime nowUtc, CancellationToken ct)
+    {
+        chats.Add(message);
+        chat.RecordOutboundForm(nowUtc, message.Id);
+        await links.CopyFormSentAsync(chat.Id, message.FlowSessionId!.Value, formName, versionNumber, bodyText, nowUtc, ct);
+        await liveNotices.ChatAsync(chat, ct);
+    }
+}

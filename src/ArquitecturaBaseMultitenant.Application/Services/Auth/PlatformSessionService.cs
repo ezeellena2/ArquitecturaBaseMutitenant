@@ -31,7 +31,7 @@ internal sealed class PlatformSessionService(IPlatformFactorReader reader, ISecu
         });
 
     public Task<Result> CheckSessionAsync(Guid userId, Guid platformSessionId, CancellationToken cancellationToken) =>
-        OperationLog.RunAsync(logger, clock, "CheckPlatformSession", async () =>
+        OperationLog.RunQuietAsync(logger, clock, "CheckPlatformSession", async () =>
         {
             var session = await reader.FindSessionAsync(platformSessionId, cancellationToken);
             return session is not null && session.UserId == userId

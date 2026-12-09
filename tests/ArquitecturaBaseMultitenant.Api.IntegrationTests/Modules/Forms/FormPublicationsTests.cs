@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Notifications;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
@@ -264,6 +265,44 @@ public sealed class FormPublicationsTests(ApiFactory factory)
         var readerNotifications = await readerOnly.GetFromJsonAsync<JsonElement>("/api/notifications", Ct);
         Assert.DoesNotContain(readerNotifications.GetProperty("items").EnumerateArray(),
             item => item.GetProperty("kind").GetString() == "formPublicationFailed");
+    }
+
+    [Fact]
+    public async Task A_publication_failure_refreshes_the_bell_on_another_replica()
+    {
+        var channel = new FakeFormChannel
+        {
+            NextPublish = _ => new StructuredPublicationResult(StructuredPublicationState.Failed, RequiresReview: false,
+                FlowName: "Visita · v1", ErrorCode: "WhatsApp.Flow.AccountUnavailable", Issues: []),
+        };
+        using var publisher = CreateHost(channel, await StartClockAsync(2));
+        var (client, tenantId, _) = await FormsTestData.BusinessAsync(factory, publisher, "Campana de publicaciones");
+        using var owner = client;
+        var formId = await CreatePublishableFormAsync(owner, "Visita");
+        var hash = (await CheckAsync(owner, formId)).GetProperty("contentHash").GetString()!;
+        using var viewer = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.Publish);
+        using var stream = await LiveNoticesMultiCopyTests.OpenAsync(viewer);
+        using var events = await LiveNoticesMultiCopyTests.ReaderAsync(stream);
+
+        using var accepted = await PostPublicationAsync(owner, formId, hash);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var publicationId = (await ReadJsonAsync(accepted)).GetProperty("publicationId").GetGuid();
+        await RunWorkerIterationAsync(publisher.Services);
+
+        // La aceptación, la preparación y el resultado también actualizan el seguimiento de la publicación.
+        var topics = new List<string>();
+        for (var index = 0; index < 4; index++)
+        {
+            Assert.Equal("event: notice", await LiveNoticesMultiCopyTests.LineAsync(events));
+            using var notice = await LiveNoticesMultiCopyTests.DataAsync(events);
+            Assert.Equal(publicationId, notice.RootElement.GetProperty("id").GetGuid());
+            topics.Add(notice.RootElement.GetProperty("topic").GetString()!);
+        }
+        Assert.Equal(3, topics.Count(topic => topic == "forms"));
+        Assert.Single(topics, topic => topic == "notifications");
+        var bell = await viewer.GetFromJsonAsync<JsonElement>("/api/notifications", Ct);
+        Assert.Contains(bell.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("id").GetString() == $"formPublicationFailed:{publicationId:D}");
     }
 
     [Fact]

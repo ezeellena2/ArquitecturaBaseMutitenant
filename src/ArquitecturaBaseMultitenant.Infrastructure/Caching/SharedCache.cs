@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,7 @@ internal sealed class SharedCache(
     HybridCache cache,
     IServiceScopeFactory scopes,
     CacheMetrics metrics,
-    IHttpContextAccessor? httpContextAccessor = null)
+    IHttpContextAccessor? httpContextAccessor = null) : IRequestCacheGenerations
 {
     internal const int SchemaVersion = 1;
     private const string SchemaPrefix = "v1";
@@ -97,6 +98,8 @@ internal sealed class SharedCache(
     /// <summary>La clave física, sin el prefijo de la aplicación y el ambiente que agrega Redis.</summary>
     internal static string Key(CacheEntry entry, string generations) =>
         SchemaPrefix + ":" + entry.Key + ":g" + generations;
+
+    void IRequestCacheGenerations.RefreshOnNextRead() => ClearRequestGenerations(httpContextAccessor?.HttpContext);
 
     /// <summary>Descarta las generaciones agrupadas del pedido HTTP actual cuando la propia petición confirma cambios.</summary>
     internal static void ClearRequestGenerations(HttpContext? httpContext) =>

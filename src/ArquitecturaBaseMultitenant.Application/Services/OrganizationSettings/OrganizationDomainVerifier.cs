@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Dns;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -12,7 +14,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
 /// verificados bajo la versión bloqueada del dominio.
 /// </summary>
 internal sealed class OrganizationDomainVerifier(ITenantDomainRepository domains,
-    ILoginMethodRepository loginMethods, IDnsTxtLookup dns, IAuditLog auditLog, TimeProvider timeProvider)
+    ILoginMethodRepository loginMethods, IDnsTxtLookup dns, IAuditLog auditLog, TimeProvider timeProvider,
+    ILiveNoticeOutbox liveNotices)
 {
     internal async Task<Result> PrepareAsync(OrganizationDomainRow pending, CancellationToken cancellationToken)
     {
@@ -35,7 +38,15 @@ internal sealed class OrganizationDomainVerifier(ITenantDomainRepository domains
         if (verified.IsFailure) return verified.Error;
         domains.MarkUpdated(domain);
         var associated = await loginMethods.ListVerifiedByEmailDomainAsync(organizationDomain.Value, cancellationToken);
-        foreach (var method in associated) method.AssignManagedByOrganization(domain.OrganizationId);
+        foreach (var method in associated)
+        {
+            var wasPersonalBackup = method.IsPersonalBackup;
+            method.AssignManagedByOrganization(domain.OrganizationId);
+            if (wasPersonalBackup)
+            {
+                liveNotices.Add(LiveNoticeAddress.User(method.UserId), new LiveNotice(LiveNoticeKind.Account, method.Id));
+            }
+        }
         auditLog.Record(AuditAction.Updated, nameof(TenantDomain), domain.Id,
             new Dictionary<string, object?> { ["domain"] = domain.Domain, ["status"] = domain.Status.ToString() });
         return domain;

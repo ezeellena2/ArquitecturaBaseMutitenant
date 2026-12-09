@@ -15,6 +15,7 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
     IWhatsAppTeamReader teams,
     IWhatsAppConversationReader conversations,
     IMessageQueue messageQueue,
+    WhatsAppLiveNoticeIssuer liveNotices,
     TimeProvider clock)
 {
     public async Task ScheduleForChangeAsync(bool platform, WhatsAppChatBase chat, Guid? previousTeamId,
@@ -67,6 +68,15 @@ internal sealed class WhatsAppWaitingNoticeTriggerIssuer(
 
     public async Task ScheduleForReleasedChatsAsync(bool platform, IReadOnlyCollection<WhatsAppChatBase> chats, CancellationToken ct)
     {
+        if (platform)
+        {
+            foreach (var chat in chats) liveNotices.Platform(chat.Id);
+        }
+        else
+        {
+            await liveNotices.OrganizationAsync([.. chats.Select(chat => chat.Id)], ct);
+        }
+
         // Las consultas sin seguimiento todavía ven la asignación anterior. Usá los chats modificados en esta transacción.
         var waitingByTeam = chats.Where(chat => chat.TeamId.HasValue && !chat.IsTaken && chat.WaitingSinceUtc.HasValue)
             .GroupBy(chat => chat.TeamId!.Value)

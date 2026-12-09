@@ -17,12 +17,16 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
     WhatsAppTeamGuard teamGuard, WhatsAppConversationResponseBuilder responses, WhatsAppReplyIssuer replies,
-    WhatsAppConversationLinkWriter links, WhatsAppAttendancePolicy attendance, ICurrentUser user, TimeProvider clock)
+    WhatsAppConversationMessageWriter messages, WhatsAppAttendancePolicy attendance, ICurrentUser user, TimeProvider clock)
 {
-    internal async Task<Result> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct) =>
-        await GetForTakeAsync(inbox, id, ct) is { } chat
-            ? await TakeAsync(inbox, chat, ct)
-            : Result.Failure(WhatsAppErrors.ConversationNotFound);
+    internal async Task<Result> TakeAsync(WhatsAppInbox? inbox, Guid id, CancellationToken ct)
+    {
+        if (await GetForTakeAsync(inbox, id, ct) is not { } chat) return Result.Failure(WhatsAppErrors.ConversationNotFound);
+        var previousAssigneeId = chat.AssigneeUserId;
+        var result = await TakeAsync(inbox, chat, ct);
+        if (result.IsSuccess && chat.AssigneeUserId != previousAssigneeId) await messages.NoticeAsync(chat, ct);
+        return result;
+    }
 
     internal async Task<Result<WhatsAppChatMessageResponse>> SendAsync(WhatsAppInbox? inbox, Guid id, SendWhatsAppMessageRequest request,
         CancellationToken ct)
@@ -33,7 +37,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         if (taken.IsFailure) return taken.Error;
         var issued = await replies.IssueAsync(chat, text, ct);
         if (issued.IsFailure) return issued.Error;
-        var message = await AddOutboundAsync(inbox, chat, WhatsAppChatMessageKind.Text, text, issued.Value, null, ct);
+        var message = await AddOutboundAsync(chat, WhatsAppChatMessageKind.Text, text, issued.Value, null, ct);
         return WhatsAppConversationResponseBuilder.Response(message);
     }
 
@@ -41,19 +45,9 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         CancellationToken ct)
     {
         if (await GetForUpdateAsync(inbox, id, null, ct) is not { } chat) return WhatsAppErrors.ConversationNotFound;
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var authorName = await MyNameAsync(ct);
-        var text = request.Text!.Trim();
-        if (inbox is not null)
-        {
-            var note = WhatsAppChatMessage.Note(chat.Id, Me, authorName, text, nowUtc);
-            chats.Add(note);
-            return WhatsAppConversationResponseBuilder.Response(note);
-        }
-
-        var platformNote = PlatformWhatsAppChatMessage.Note(chat.Id, Me, authorName, text, nowUtc);
-        platformChats.Add(platformNote);
-        return WhatsAppConversationResponseBuilder.Response(platformNote);
+        var note = await messages.AddNoteAsync(chat, Me, await MyNameAsync(ct), request.Text!.Trim(),
+            clock.GetUtcNow().UtcDateTime, ct);
+        return WhatsAppConversationResponseBuilder.Response(note);
     }
 
     internal async Task<Result> TransferAsync(WhatsAppInbox? inbox, Guid id, TransferWhatsAppConversationRequest request, CancellationToken ct)
@@ -94,6 +88,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         var previousWaitingSinceUtc = chat.WaitingSinceUtc;
         chat.Transfer(request.TeamId, assigneeUserId, clock.GetUtcNow().UtcDateTime);
         await teamGuard.ScheduleWaitingNoticeAsync(inbox is null, chat, previousTeamId, previousWaitingSinceUtc, ct);
+        await messages.NoticeAsync(chat, ct);
         return Result.Success();
     }
 
@@ -106,19 +101,20 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         if (taken.IsFailure) return taken.Error;
         var issued = await replies.IssueTemplateAsync(chat, inbox is null, request.TemplateId!.Value, variables, ct);
         if (issued.IsFailure) return issued.Error;
-        var message = await AddOutboundAsync(inbox, chat, WhatsAppChatMessageKind.Template, issued.Value.Text,
+        var message = await AddOutboundAsync(chat, WhatsAppChatMessageKind.Template, issued.Value.Text,
             issued.Value.OutboxMessageId, issued.Value.TemplateId, ct);
         return WhatsAppConversationResponseBuilder.Response(message);
     }
 
     internal async Task<Result> ReviewAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct)
     {
-        if (await GetForUpdateAsync(inbox, id, null, ct) is null || await GetMessageAsync(inbox, id, messageId, ct) is not { } message)
+        if (await GetForUpdateAsync(inbox, id, null, ct) is not { } chat || await GetMessageAsync(inbox, id, messageId, ct) is not { } message)
             return Result.Failure(WhatsAppErrors.ConversationNotFound);
         if (message.ReviewedAtUtc is not null) return Result.Success();
         if ((await responses.MessageAsync(inbox, id, messageId, ct))?.Status != WhatsAppChatMessageStatus.Uncertain)
             return Result.Failure(WhatsAppErrors.MessageNotUncertain);
         message.MarkReviewed(Me, await MyNameAsync(ct), clock.GetUtcNow().UtcDateTime);
+        await messages.NoticeAsync(chat, ct);
         return Result.Success();
     }
 
@@ -139,25 +135,10 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         return Result.Failure(WhatsAppErrors.ConversationTakenByOther(await responses.NameAsync(taker, ct) ?? string.Empty));
     }
 
-    private async Task<WhatsAppChatMessageBase> AddOutboundAsync(WhatsAppInbox? inbox, WhatsAppChatBase chat, WhatsAppChatMessageKind kind,
-        string text, Guid outboxMessageId, Guid? templateId, CancellationToken ct)
-    {
-        var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var authorName = await MyNameAsync(ct);
-        if (inbox is not null)
-        {
-            var message = WhatsAppChatMessage.Outbound(chat.Id, kind, Me, authorName, text, outboxMessageId, templateId, nowUtc);
-            chats.Add(message);
-            chat.RecordOutbound(nowUtc, text);
-            await links.CopyAsync(chat.Id, WhatsAppMessageDirection.Outbound, text, null, nowUtc, null, ct);
-            return message;
-        }
-
-        var platformMessage = PlatformWhatsAppChatMessage.Outbound(chat.Id, kind, Me, authorName, text, outboxMessageId, templateId, nowUtc);
-        platformChats.Add(platformMessage);
-        chat.RecordOutbound(nowUtc, text);
-        return platformMessage;
-    }
+    private async Task<WhatsAppChatMessageBase> AddOutboundAsync(WhatsAppChatBase chat, WhatsAppChatMessageKind kind,
+        string text, Guid outboxMessageId, Guid? templateId, CancellationToken ct) =>
+        await messages.AddOutboundAsync(chat, kind, Me, await MyNameAsync(ct), text, outboxMessageId, templateId,
+            clock.GetUtcNow().UtcDateTime, ct);
 
     /// <summary>
     /// La conversación con su lock para tomarla (responder o mandar una plantilla también la toman). Antes, el lock de quien la

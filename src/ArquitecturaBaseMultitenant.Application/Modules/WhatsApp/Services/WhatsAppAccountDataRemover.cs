@@ -7,21 +7,27 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// escribió (respuestas y notas) y en lo que revisó, las conversaciones que tenía tomadas y sus vínculos con las copias de los mensajes.
 /// </summary>
 internal sealed class WhatsAppAccountDataRemover(IWhatsAppChatRepository chats, IPlatformWhatsAppChatRepository platformChats,
-    IWhatsAppConversationLinkRepository links, IWhatsAppFlowSessionRepository flowSessions)
+    IWhatsAppConversationLinkRepository links, IWhatsAppFlowSessionRepository flowSessions, WhatsAppLiveNoticeIssuer liveNotices)
 {
     internal async Task ForgetOrganizationAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
         // El mismo lock de la persona que «Pasar» (KAN-286): un pase en curso termina antes de esta lectura, y uno posterior
         // relee la membresía ya quitada y la rechaza. Así ningún chat queda tomado por la cuenta borrada.
         await chats.LockAssigneesAsync([userId], ct);
-        foreach (var chat in await chats.ListTakenByAsync([userId], ct)) chat.Transfer(null, null, nowUtc);
+        var taken = await chats.ListTakenByAsync([userId], ct);
+        foreach (var chat in taken) chat.Transfer(null, null, nowUtc);
+        await liveNotices.OrganizationAsync([.. taken.Select(chat => chat.Id)], ct);
         foreach (var message in await chats.ListAuthoredByAsync(userId, ct)) message.ForgetAuthor(userId);
         foreach (var session in await flowSessions.ListInvolvingUserAsync(userId, ct)) session.ForgetUser(userId);
     }
 
     internal async Task ForgetPlatformAuthorAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
     {
-        foreach (var chat in await platformChats.ListTakenByAsync(userId, ct)) chat.Transfer(null, null, nowUtc);
+        foreach (var chat in await platformChats.ListTakenByAsync(userId, ct))
+        {
+            chat.Transfer(null, null, nowUtc);
+            liveNotices.Platform(chat.Id);
+        }
         foreach (var message in await platformChats.ListAuthoredByAsync(userId, ct)) message.ForgetAuthor(userId);
     }
 

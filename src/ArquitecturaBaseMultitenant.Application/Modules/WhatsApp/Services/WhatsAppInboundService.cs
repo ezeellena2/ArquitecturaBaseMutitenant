@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages, WhatsAppInboundGuard guard,
     IWhatsAppInboundSettings settings, IEnumerable<IWhatsAppInboundConsumer> consumers, WhatsAppModulePolicy module,
-    WhatsAppWaitingNoticeTriggerIssuer waitingNoticeTriggers, IUnitOfWork unitOfWork,
+    WhatsAppWaitingNoticeTriggerIssuer waitingNoticeTriggers, WhatsAppLiveNoticeIssuer liveNotices, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<WhatsAppInboundService> logger) : IWhatsAppInboundService
 {
     public Task<Result<WhatsAppInboundClaim?>> ClaimAsync(CancellationToken ct) =>
@@ -42,9 +42,12 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
                 var context = await guard.LockAsync(claim, c);
                 if (context is null) return Result.Success();
                 foreach (var consumer in consumers) await consumer.ConsumeAsync(context, c);
-                if (context.WaitingChange is { } change)
-                    await waitingNoticeTriggers.ScheduleForChangeAsync(context.Channel?.OrganizationId is null,
+                if (context.WaitingChange is { } change && context.Channel is { } channel)
+                {
+                    await waitingNoticeTriggers.ScheduleForChangeAsync(channel.OrganizationId is null,
                         change.Chat, change.PreviousTeamId, change.PreviousWaitingSinceUtc, c);
+                    liveNotices.Inbound(change.Chat, channel);
+                }
                 // La fila sigue bloqueada, pero el consumidor también puede agotar el lease.
                 if (!context.Message.Complete(claim.LeaseId, clock.GetUtcNow().UtcDateTime))
                     return Result.Failure(Domain.WhatsApp.WhatsAppErrors.LeaseExpired);

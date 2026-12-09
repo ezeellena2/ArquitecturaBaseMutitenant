@@ -47,6 +47,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
     public async Task<Result<WhatsAppFlowReplyClaimResult>> WriteClaimAsync(
         WhatsAppInboundClaim claim,
         Guid organizationId,
+        WhatsAppLiveNoticeIssuer liveNotices,
         CancellationToken ct)
     {
         var context = await guard.LockAsync(claim, ct);
@@ -104,7 +105,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             || session.State != WhatsAppFlowSessionState.Pending
             || (session.ResponseMessageId is { } boundMsgId && boundMsgId != existingChatMessage?.Id))
         {
-            await WriteUnrecognizedReplyAsync(channel, waId, message, existingChatMessage, clampedOccurredAtUtc, nowUtc, ct);
+            await WriteUnrecognizedReplyAsync(channel, waId, message, existingChatMessage, clampedOccurredAtUtc, nowUtc, liveNotices, ct);
             return CompleteMessageOrExpire(message, claim.LeaseId, nowUtc);
         }
 
@@ -129,6 +130,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         }
 
         session.AttachResponse(chatMessage.Id);
+        await liveNotices.OrganizationAsync([sessionChat.Id], ct);
 
         // El vencimiento siempre compara la hora firmada por Meta contra ExpiresAtUtc (§6.7 y §14).
         if (message.OccurredAtUtc > session.ExpiresAtUtc)
@@ -208,7 +210,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             capture));
     }
 
-    public async Task RejectExhaustedSessionAsync(
+    public async Task<Guid?> RejectExhaustedSessionAsync(
         WhatsAppMessage message,
         Guid organizationId,
         DateTime nowUtc,
@@ -221,27 +223,28 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             if (bound is { State: WhatsAppFlowSessionState.Pending })
             {
                 bound.Reject(existingChatMessage.Id, WhatsAppErrors.FlowProviderRejectedCode);
+                return existingChatMessage.ChatId;
             }
 
-            return;
+            return null;
         }
 
-        if (message.ProtectedFlowResponse is null) return;
+        if (message.ProtectedFlowResponse is null) return null;
 
         var rawJson = protector.TryUnprotect(message.ProtectedFlowResponse, organizationId);
         if (!WhatsAppFlowReplyVerifier.TryExtractFlowToken(rawJson, out var flowToken, out _))
         {
-            return;
+            return null;
         }
 
         var session = await sessions.GetByTokenHashForUpdateAsync(tokens.Hash(flowToken!), ct);
         if (session is not { State: WhatsAppFlowSessionState.Pending, ResponseMessageId: null })
         {
-            return;
+            return null;
         }
 
         var chat = await chats.GetByIdForUpdateAsync(session.ConversationId, ct);
-        if (chat is null) return;
+        if (chat is null) return null;
 
         var clampedOccurredAtUtc = message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc;
         var effectiveOccurredAtUtc = AlignReplyTimestamp(clampedOccurredAtUtc, session.SentAtUtc, chat.LastMessageAtUtc);
@@ -249,6 +252,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         chats.Add(chatMessage);
         chat.RecordInboundForm(effectiveOccurredAtUtc, chatMessage.Id);
         session.Reject(chatMessage.Id, WhatsAppErrors.FlowProviderRejectedCode);
+        return chat.Id;
     }
 
     private async Task WriteUnrecognizedReplyAsync(
@@ -258,6 +262,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
         WhatsAppChatMessage? existingChatMessage,
         DateTime occurredAtUtc,
         DateTime nowUtc,
+        WhatsAppLiveNoticeIssuer liveNotices,
         CancellationToken ct)
     {
         var memberUserId = await members.FindMemberUserIdAsync(waId, ct);
@@ -284,6 +289,7 @@ internal sealed class WhatsAppFlowReplyClaimWriter(
             var unrecognized = WhatsAppChatMessage.InboundForm(chat.Id, message.Wamid, flowSessionId: null, effectiveOccurredAtUtc);
             chats.Add(unrecognized);
             chat.RecordInboundForm(effectiveOccurredAtUtc, unrecognized.Id);
+            liveNotices.Inbound(chat, channel);
         }
     }
 

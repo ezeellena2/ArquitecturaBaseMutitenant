@@ -24,6 +24,7 @@ internal sealed class FormLifecycleWriter(
     IStructuredFormChannel channel,
     IAuditLog auditLog,
     ICurrentUser currentUser,
+    FormVersionCreator versionCreator,
     TimeProvider clock)
 {
     /// <summary>
@@ -37,6 +38,8 @@ internal sealed class FormLifecycleWriter(
     /// que activa la versión nueva de un formulario dado de baja.
     /// </summary>
     internal const string ReactivatedAuditKey = "Reactivated";
+
+    internal void StageBellNotice(Guid formId) => versionCreator.StageBellNotice(formId);
 
     /// <summary>
     /// Da de baja el formulario: bloquea la fila de estado y, bajo ese bloqueo, rechaza una publicación abierta
@@ -96,6 +99,7 @@ internal sealed class FormLifecycleWriter(
         if (await publications.FindOpenIdAsync(formId, ct) is { } openId) return FormPublicationErrors.InProgress(openId);
 
         definitions.Remove(definition);
+        StageBellNotice(formId);
         if ((await reader.ListVersionIdsAsync(formId, ct)).Count > 0)
         {
             await channel.ScheduleRetirementCheckAsync(ct);

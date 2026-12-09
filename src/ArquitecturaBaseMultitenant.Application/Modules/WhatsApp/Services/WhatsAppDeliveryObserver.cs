@@ -8,10 +8,15 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messages, WhatsAppChannelUsageWriter usage,
-    IWhatsAppChannelCache cache, IAfterCommit afterCommit, IPlatformWhatsAppChatRepository platformChats,
+    IWhatsAppChannelCache cache, IAfterCommit afterCommit, WhatsAppDeliveryStatusWriter deliveryStatuses,
     IWhatsAppChannelRepository channels, IMessageQueue messageQueue, WhatsAppOutboxRetentionWriter retention) : IOutboxDeliveryObserver
 {
     public string Key => "whatsapp";
+    public bool ObservesSettlements => true;
+
+    public Task RecordSettlementAsync(Guid messageId, CancellationToken cancellationToken) =>
+        deliveryStatuses.RecordSettlementAsync(messageId, cancellationToken);
+
     public async Task RecordAcceptedAsync(Guid messageId, OutboxDeliveryReceipt receipt, DateTime acceptedAtUtc, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(receipt.ProviderMessageId) || string.IsNullOrWhiteSpace(receipt.ProviderScope)) return;
@@ -34,12 +39,9 @@ internal sealed class WhatsAppDeliveryObserver(IWhatsAppMessageRepository messag
             if (message.ApplyDeliveryStatus(callback.Status, callback.OccurredAtUtc) && callback.Status == WhatsAppMessageStatus.Failed)
                 replayedFailure = callback.FailureReason;
         messages.Add(message);
-        if (await platformChats.GetOutboundAsync(messageId, cancellationToken) is { } platformChat)
-        {
-            var chatStatus = WhatsAppDeliveryStatusPolicy.ToChatStatus(message.Status);
-            var failureReason = chatStatus == WhatsAppChatMessageStatus.Failed ? replayedFailure ?? WhatsAppSendFailures.Rejected : null;
-            platformChat.ConsolidateOutbox(chatStatus, receipt.ProviderMessageId, failureReason);
-        }
+        var failureReason = message.Status == WhatsAppMessageStatus.Failed ? replayedFailure ?? WhatsAppSendFailures.Rejected : null;
+        await deliveryStatuses.RecordPlatformStatusAsync(messageId, message.Status, receipt.ProviderMessageId, failureReason,
+            cancellationToken, notify: false);
         if (message.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read or WhatsAppMessageStatus.Failed
             && await channels.GetActiveAsync(receipt.ProviderScope, cancellationToken) is { OrganizationId: not null } channel)
         {

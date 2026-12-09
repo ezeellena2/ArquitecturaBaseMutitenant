@@ -80,6 +80,8 @@ public static class WhatsAppModule
         services.AddScoped<IPlatformWhatsAppTeamService, PlatformWhatsAppTeamService>();
         services.AddScoped<WhatsAppTeamWriter>();
         services.AddScoped<WhatsAppTeamGuard>();
+        services.AddScoped<WhatsAppConversationMessageWriter>();
+        services.AddScoped<WhatsAppLiveNoticeIssuer>();
         services.AddScoped<WhatsAppConversationEditor>();
         services.AddScoped<WhatsAppTransferOptionsBuilder>();
         services.AddScoped<WhatsAppAttendancePolicy>();

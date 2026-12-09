@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.Notifications;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.Hosting;
@@ -43,6 +44,7 @@ public static class DependencyInjection
             options.HeaderName = "RequestVerificationToken";
         });
         services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddSingleton<LiveNoticeStreamAuthorizer>();
         services.AddScoped<OpenIdPrincipalFactory>();
         services.AddScoped<PendingDeletionCookie>();
         services.AddScoped<IRequestInfo, RequestInfo>();

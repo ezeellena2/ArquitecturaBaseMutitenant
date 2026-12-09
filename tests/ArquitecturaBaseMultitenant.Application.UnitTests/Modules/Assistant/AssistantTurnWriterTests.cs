@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -139,7 +140,7 @@ public sealed class AssistantTurnWriterTests
             var privacy = new AssistantSnapshotPrivacyGuard(identities);
 
             Writer = new AssistantTurnWriter(Turns, durable, conversationPolicy, usageWriter, Finance, identityResolver,
-                privacy, Options.Create(new AssistantOptions()), clock);
+                privacy, new AssistantTurnSignalIssuer(null!, Options.Create(new AssistantOptions()), new FakeLiveNoticeOutbox()), clock);
         }
     }
 

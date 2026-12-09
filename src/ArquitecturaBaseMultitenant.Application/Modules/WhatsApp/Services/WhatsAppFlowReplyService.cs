@@ -22,6 +22,7 @@ internal sealed partial class WhatsAppFlowReplyService(
     WhatsAppConversationLinkWriter links,
     WhatsAppModulePolicy module,
     IWhatsAppInboundSettings settings,
+    WhatsAppLiveNoticeIssuer liveNotices,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ILogger<WhatsAppFlowReplyService> logger) : IWhatsAppFlowReplyService
@@ -51,7 +52,7 @@ internal sealed partial class WhatsAppFlowReplyService(
                     return Result.Success(WhatsAppFlowReplyClaimResult.NoOp);
                 }
 
-                return await claimWriter.WriteClaimAsync(claim, organizationId, c);
+                return await claimWriter.WriteClaimAsync(claim, organizationId, liveNotices, c);
             }, CommitPolicy.OnSuccess, ct);
         });
 
@@ -101,6 +102,9 @@ internal sealed partial class WhatsAppFlowReplyService(
                         session.Reject(pending.ChatMessageId, captureResult.Error.Code, fieldLabel);
                     }
                 }
+
+                if (session is not null)
+                    await liveNotices.OrganizationAsync([pending.ConversationId], c);
 
                 if (!message.Complete(pending.Claim.LeaseId, nowUtc))
                 {
@@ -152,7 +156,8 @@ internal sealed partial class WhatsAppFlowReplyService(
                 message.RescheduleFlowReply(claim.LeaseId, nowUtc, nextDelay: null, WhatsAppMessageStatus.Failed);
                 if (claim.OrganizationId is { } organizationId)
                 {
-                    await claimWriter.RejectExhaustedSessionAsync(message, organizationId, nowUtc, c);
+                    var chatId = await claimWriter.RejectExhaustedSessionAsync(message, organizationId, nowUtc, c);
+                    if (chatId is { } id) await liveNotices.OrganizationAsync([id], c);
                 }
 
                 return Result.Success();

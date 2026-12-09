@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Options;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
@@ -14,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// </summary>
 internal sealed partial class AssistantTurnWriter(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
     AssistantConversationPolicy policy, AssistantUsageWriter usage, IAssistantFinanceRepository finance,
-    AssistantExecutionIdentityResolver identity, AssistantSnapshotPrivacyGuard privacy, IOptions<AssistantOptions> options, TimeProvider clock)
+    AssistantExecutionIdentityResolver identity, AssistantSnapshotPrivacyGuard privacy, AssistantTurnSignalIssuer signals, TimeProvider clock)
 {
     private Guid Owner => identity.Owner;
     private Domain.Users.Access Access => identity.Access;

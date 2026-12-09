@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Infrastructure.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Dns;
@@ -76,6 +78,10 @@ public static class DependencyInjection
         services.AddSingleton<IInvitationTokenProtector, InvitationTokenProtector>();
         services.AddSingleton<IPlatformFactorSecrets, PlatformFactorSecrets>();
         services.AddCaching(configuration);
+        services.AddSingleton<RedisLiveNoticeHub>();
+        services.AddSingleton<ILiveNoticeFeed>(provider => provider.GetRequiredService<RedisLiveNoticeHub>());
+        services.AddScoped<ILiveNoticeOutbox, LiveNoticeOutbox>();
+        services.AddScoped<ILiveNoticeTokenReader, LiveNoticeTokenReader>();
 
         services.AddPersistence(configuration);
         services.AddFeatures(configuration);

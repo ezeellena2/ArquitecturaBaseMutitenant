@@ -56,6 +56,15 @@ internal sealed class OutboxDispatchService(IUnitOfWork unitOfWork, IOutboxDispa
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct));
 
+    public Task<Result> RecordSettlementAsync(string channel, Guid messageId, CancellationToken ct) =>
+        OperationLog.RunQuietAsync(logger, clock, "RecordOutboxSettlement", () =>
+            unitOfWork.ExecuteInTransactionAsync(async c =>
+            {
+                foreach (var observer in observers.Where(value => value.Key == channel && value.ObservesSettlements))
+                    await observer.RecordSettlementAsync(messageId, c);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, ct));
+
     public Task<Result> ReleaseAsync(Guid messageId, Guid leaseId, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "ReleaseOutbox", () =>
             unitOfWork.ExecuteInTransactionAsync(async c =>

@@ -299,6 +299,7 @@ internal sealed partial class FormPublicationService(
         repository.Add(created.Value.Publication);
         repository.AddWork(created.Value.Work);
         await versionCreator.EnqueuePublicationAsync(created.Value.Publication.Id, ct);
+        versionCreator.StageNotice(created.Value.Publication.Id);
 
         return new FormPublicationAcceptedResponse(created.Value.Publication.Id, created.Value.Publication.State);
     }
@@ -323,12 +324,15 @@ internal sealed partial class FormPublicationService(
             {
                 publication.Fail(null, null, nowUtc);
                 work.Fail();
+                versionCreator.StageNotice(publication.Id);
+                versionCreator.StageBellNotice(publication.Id);
                 LogPublicationFailedWithoutPermission(logger, publication.DefinitionId, publication.Id);
                 return Result.Success<FormPublicationExecution?>(null);
             }
 
             var begun = publication.BeginPreparing();
             if (begun.IsFailure) return begun.Error;
+            versionCreator.StageNotice(publication.Id);
         }
 
         if (publication.State == FormPublicationState.Preparing)
@@ -339,6 +343,8 @@ internal sealed partial class FormPublicationService(
             {
                 publication.Fail(null, null, nowUtc);
                 work.Fail();
+                versionCreator.StageNotice(publication.Id);
+                versionCreator.StageBellNotice(publication.Id);
                 return Result.Success<FormPublicationExecution?>(null);
             }
 
@@ -386,6 +392,7 @@ internal sealed partial class FormPublicationService(
         if (claimLeaseExpiresAtUtc is null && work?.IsLeasedAt(nowUtc) == true) return true;
 
         publication.SetFlowName(outcome.FlowName);
+        versionCreator.StageNotice(publication.Id);
 
         switch (outcome.State)
         {
@@ -431,6 +438,7 @@ internal sealed partial class FormPublicationService(
                     var failed = publication.Fail(outcome.ErrorCode, issuesJson, nowUtc);
                     if (failed.IsFailure) return failed.Error;
                     work?.Fail();
+                    versionCreator.StageBellNotice(publication.Id);
                     await channel.ScheduleRetirementCheckAsync(ct);
                     LogPublicationFailed(logger, publication.DefinitionId, publication.Id, outcome.ErrorCode ?? "none");
                     return true;
@@ -450,9 +458,14 @@ internal sealed partial class FormPublicationService(
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var resolved = versionCreator.Activate(state, () => publication.Resolve(published, state, userId, nowUtc));
         if (resolved.IsFailure) return resolved;
+        versionCreator.StageNotice(publication.Id);
 
         if (published) work?.Complete();
-        else work?.Fail();
+        else
+        {
+            work?.Fail();
+            versionCreator.StageBellNotice(publication.Id);
+        }
         await channel.ScheduleRetirementCheckAsync(ct);
         return Result.Success();
     }
@@ -469,6 +482,8 @@ internal sealed partial class FormPublicationService(
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var discarded = publication.Discard(userId, nowUtc);
         if (discarded.IsFailure) return discarded;
+        versionCreator.StageNotice(publication.Id);
+        versionCreator.StageBellNotice(publication.Id);
 
         work?.Fail();
         await channel.ScheduleRetirementCheckAsync(ct);
@@ -486,6 +501,8 @@ internal sealed partial class FormPublicationService(
         {
             publication.Fail(null, null, nowUtc);
             work.Fail();
+            versionCreator.StageNotice(publication.Id);
+            versionCreator.StageBellNotice(publication.Id);
             LogPublicationFailedWithoutPermission(logger, publication.DefinitionId, publication.Id);
             return Result.Success();
         }
@@ -494,6 +511,7 @@ internal sealed partial class FormPublicationService(
         {
             var review = publication.RequireReview(publication.ErrorCode);
             if (review.IsFailure) return review;
+            versionCreator.StageNotice(publication.Id);
         }
 
         work.Complete();

@@ -74,6 +74,7 @@ internal sealed class PlatformRecoveryDecisionService(
                     StatusChange(AccountRecoveryStatus.Approved));
                 await notifier.ApprovedAsync(account, method,
                     [.. await methods.ListByUserIdAsync(userId, work), method], work);
+                notifier.StageChanged(recovery.Id);
                 return recovery;
             }, CommitPolicy.OnSuccess, ct);
             return VersionResponse.Of(saved);
@@ -95,6 +96,7 @@ internal sealed class PlatformRecoveryDecisionService(
                 audit.RecordRecovery(recovery.UserId, SecurityEventType.AccountRecoveryRejected, request.Reason!,
                     StatusChange(AccountRecoveryStatus.Rejected));
                 await notifier.RejectedAsync(recovery.NewMethodType, recovery.NewMethodValue, work);
+                notifier.StageChanged(recovery.Id);
                 return recovery;
             }, CommitPolicy.OnSuccess, ct);
             return VersionResponse.Of(saved);

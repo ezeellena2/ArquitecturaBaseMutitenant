@@ -1,3 +1,5 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -22,7 +24,9 @@ internal sealed class FormVersionCreator(
     IFormCatalogRepository catalogRepository,
     IExecutionActorFactory actors,
     IAuditLog auditLog,
-    IMessageQueue messageQueue)
+    IMessageQueue messageQueue,
+    ITenantContext tenant,
+    ILiveNoticeOutbox liveNotices)
 {
     public Task LockDraftCatalogsAsync(FormDraft draft, CancellationToken ct)
     {
@@ -50,6 +54,13 @@ internal sealed class FormVersionCreator(
 
         return new CreatedFormPublication(sealedVersion.Value, publication, work);
     }
+
+    public void StageNotice(Guid publicationId) =>
+        liveNotices.Add(LiveNoticeAddress.Tenant(tenant.RequiredTenantId), new LiveNotice(LiveNoticeKind.Forms, publicationId));
+
+    public void StageBellNotice(Guid resourceId) =>
+        liveNotices.Add(LiveNoticeAddress.Tenant(tenant.RequiredTenantId),
+            new LiveNotice(LiveNoticeKind.FormPublicationNotification, resourceId));
 
     public Task EnqueuePublicationAsync(Guid publicationId, CancellationToken ct) =>
         messageQueue.SendAsync(new ExecuteFormPublication(publicationId), ct);

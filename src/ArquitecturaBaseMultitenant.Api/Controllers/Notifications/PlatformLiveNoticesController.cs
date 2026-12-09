@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.Notifications;
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
@@ -17,13 +18,9 @@ public sealed class PlatformLiveNoticesController : ControllerBase
     [HttpGet]
     [DisableRequestTimeout]
     [PlatformLiveNoticeSession]
-    [ProducesResponseType<string>(StatusCodes.Status200OK, LiveNoticesController.MediaType)]
+    [ProducesResponseType<string>(StatusCodes.Status200OK, LiveNoticeStreamResult.MediaType)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status429TooManyRequests)]
-    public IActionResult Stream()
-    {
-        Response.Headers.CacheControl = "no-store";
-        return Content(": connected\n\n", LiveNoticesController.MediaType);
-    }
+    public IActionResult Stream() => new LiveNoticeStreamResult();
 }

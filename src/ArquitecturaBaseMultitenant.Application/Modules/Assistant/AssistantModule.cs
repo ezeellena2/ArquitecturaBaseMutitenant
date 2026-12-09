@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
@@ -47,7 +48,8 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnPreparationBuilder>();
         services.AddScoped<AssistantTurnRequester>();
         services.AddScoped<AssistantTurnAdmissionGuard>();
-        services.AddScoped<AssistantTurnLeaseIssuer>();
+        services.AddScoped<AssistantTurnSignalIssuer>();
+        services.AddScoped<ILiveNoticeTopicGuard, AssistantLiveNoticeGuard>();
         services.AddScoped<AssistantTurnWriter>();
         services.AddScoped<AssistantExecutionIdentityResolver>();
         services.AddScoped<AssistantTurnBuilder>();

@@ -57,7 +57,7 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
         });
 
     public Task<bool> HasPermissionAsync(Guid userId, string permission, CancellationToken cancellationToken) =>
-        OperationLog.RunValueAsync(logger, timeProvider, "HasPermission", async () =>
+        OperationLog.RunQuietValueAsync(logger, timeProvider, "HasPermission", async () =>
             (await OrganizationAsync(userId, cancellationToken)).Contains(permission, StringComparer.Ordinal)
             // Sólo un permiso que se proyecta desde una empresa consulta las empresas.
             || Permissions.OrganizationProjectedFromCompany.Contains(permission, StringComparer.Ordinal)
@@ -66,7 +66,7 @@ internal sealed class PermissionService(IRolePermissionCache cache, ITenantConte
 
     public Task<bool> HasCompanyPermissionAsync(Guid userId, Guid companyId, string permission,
         CancellationToken cancellationToken) =>
-        OperationLog.RunValueAsync(logger, timeProvider, "HasCompanyPermission", async () =>
+        OperationLog.RunQuietValueAsync(logger, timeProvider, "HasCompanyPermission", async () =>
             (await CompanyAsync(userId, companyId, cancellationToken)).Contains(permission, StringComparer.Ordinal));
 
     // Lo mismo que CompanyFromAsync sin releer: ByCompany ya trae la unión de cada empresa donde es miembro con alguno, y

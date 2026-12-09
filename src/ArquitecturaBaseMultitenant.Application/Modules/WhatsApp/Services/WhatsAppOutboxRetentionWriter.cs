@@ -25,15 +25,17 @@ internal sealed class WhatsAppOutboxRetentionWriter(
     IWhatsAppBroadcastRepository broadcasts,
     IWhatsAppChannelRepository channels,
     ITenantContext tenantContext,
+    WhatsAppLiveNoticeIssuer liveNotices,
     TimeProvider clock)
 {
     internal const string WhatsAppOutboxChannel = "whatsapp";
 
     internal async Task ConsolidateExpiredAsync(Guid outboxMessageId, DateTime expiredAtUtc, CancellationToken ct)
     {
-        if (await platformChats.GetOutboundAsync(outboxMessageId, ct) is { } platformChat)
+        if (await platformChats.GetOutboundAsync(outboxMessageId, ct) is { } platformChat
+            && platformChat.ConsolidateOutbox(WhatsAppChatMessageStatus.Failed, wamid: null, OutboxMessage.ExpiredCode))
         {
-            platformChat.ConsolidateOutbox(WhatsAppChatMessageStatus.Failed, wamid: null, OutboxMessage.ExpiredCode);
+            liveNotices.Platform(platformChat.ChatId);
         }
 
         if (tenantContext.TenantId is null)
@@ -41,9 +43,10 @@ internal sealed class WhatsAppOutboxRetentionWriter(
             return;
         }
 
-        if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } chatMessage)
+        if (await chats.GetOutboundAsync(outboxMessageId, ct) is { } chatMessage
+            && chatMessage.ConsolidateOutbox(WhatsAppChatMessageStatus.Failed, wamid: null, OutboxMessage.ExpiredCode))
         {
-            chatMessage.ConsolidateOutbox(WhatsAppChatMessageStatus.Failed, wamid: null, OutboxMessage.ExpiredCode);
+            await liveNotices.OrganizationAsync([chatMessage.ChatId], ct);
         }
 
         if (await broadcasts.GetByOutboxMessageForUpdateAsync(outboxMessageId, ct) is { } recipient)

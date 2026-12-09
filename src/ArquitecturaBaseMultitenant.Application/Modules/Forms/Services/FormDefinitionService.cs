@@ -234,8 +234,11 @@ internal sealed partial class FormDefinitionService(
         var filters = await draftEditor.DecideRecipientFiltersAsync(request.Questions, request.Audience!.Value, currentDraft, ct);
         if (filters.IsFailure) return filters.Error;
 
+        var previousName = definition.Name;
         var saved = draftEditor.Save(definition, request, isPrefixLocked, publishedFieldIds, filters.Value);
         if (saved.IsFailure) return saved.Error;
+        if (!string.Equals(previousName, definition.Name, StringComparison.Ordinal))
+            lifecycle.StageBellNotice(definition.Id);
 
         // Los nombres de los filtros salen de lo que se leyó con los catálogos bloqueados, como el resto de la respuesta.
         var described = await details.DescribeRecipientFiltersAsync(saved.Value.Questions, ct);

@@ -37,6 +37,7 @@ internal sealed partial class AssistantTurnWriter
         var completed = await usage.CompleteAsync(Binding, id, ct);
         if (completed.IsFailure) return completed;
         work.Finish(status);
+        signals.StageNotice(work.OwnerUserId, id);
         // Deletion can race a provider callback; no deleted content is reconstructed.
         if (!mayWriteContent) return Result.Success();
         var safe = await privacy.CheckAsync(Owner, [], ct);
@@ -97,6 +98,7 @@ internal sealed partial class AssistantTurnWriter
         var completed = await usage.CompleteAsync(binding, id, ct);
         if (completed.IsFailure) return completed;
         work.Finish("Failed");
+        signals.StageNotice(work.OwnerUserId, id);
         var turn = await turns.GetAsync(work.OwnerUserId, work.Access, id, true, ct);
         if (turn is not null)
         {

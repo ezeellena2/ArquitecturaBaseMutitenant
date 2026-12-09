@@ -18,7 +18,7 @@ internal sealed class FeatureService(IFeatureManager manager, IFeatureCatalog ca
 
     public async Task<bool> IsEnabledAsync(string key, CancellationToken cancellationToken)
     {
-        var result = await OperationLog.RunAsync<bool>(logger, timeProvider, "IsFeatureEnabled", async () =>
+        var result = await OperationLog.RunQuietAsync<bool>(logger, timeProvider, "IsFeatureEnabled", async () =>
             await IsEnabledCoreAsync(key, cancellationToken));
         return result.Value;
     }

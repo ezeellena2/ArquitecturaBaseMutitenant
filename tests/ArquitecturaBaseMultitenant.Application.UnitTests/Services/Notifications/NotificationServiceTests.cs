@@ -234,7 +234,7 @@ public sealed class NotificationServiceTests
         using var fixture = new ServiceFixture<NotificationService>();
         var source = new ProbeSource();
         var service = new NotificationService([source], new FakeReads(), new FakeReads(), new FakePermissions(),
-            new FakePlatformPermissions(), new CurrentUser(null, null), new FakeUnitOfWork(), fixture.TimeProvider,
+            new FakePlatformPermissions(), new CurrentUser(null, null), new FakeLiveNoticeOutbox(), new FakeUnitOfWork(), fixture.TimeProvider,
             fixture.Logger);
 
         var list = await service.ListAsync(Ct);
@@ -252,7 +252,7 @@ public sealed class NotificationServiceTests
         var reads = new FakeReads();
         var unitOfWork = new FakeUnitOfWork();
         var service = new NotificationService([], reads, reads, new FakePermissions(), new FakePlatformPermissions(),
-            new CurrentUser(null, null), unitOfWork, fixture.TimeProvider, fixture.Logger);
+            new CurrentUser(null, null), new FakeLiveNoticeOutbox(), unitOfWork, fixture.TimeProvider, fixture.Logger);
 
         var result = await service.CleanupExpiredReadsAsync(Ct);
 
@@ -286,7 +286,7 @@ public sealed class NotificationServiceTests
     {
         reads ??= new FakeReads();
         return new NotificationService(sources, reads, reads, permissions ?? new FakePermissions(), new FakePlatformPermissions(),
-            new CurrentUser(UserId, access), unitOfWork ?? new FakeUnitOfWork(), fixture.TimeProvider, fixture.Logger);
+            new CurrentUser(UserId, access), new FakeLiveNoticeOutbox(), unitOfWork ?? new FakeUnitOfWork(), fixture.TimeProvider, fixture.Logger);
     }
 
     private static NotificationItem Item(string id, DateTime occurredAtUtc) =>
