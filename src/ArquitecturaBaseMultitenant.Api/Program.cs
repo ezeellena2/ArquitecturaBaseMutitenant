@@ -96,8 +96,9 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseMiddleware<InstalledModuleRouteMiddleware>();
 
-app.UseWhen(context => !IntegrationCredentialEndpoint.IsPost(context), branch => branch.UseAuthentication());
 app.UseWhen(IntegrationCredentialEndpoint.IsPost, branch => branch.UseMiddleware<IntegrationCredentialMiddleware>());
+// Registrarlo en el pipeline principal conserva los encabezados de las respuestas que emite OpenIddict.
+app.UseAuthentication();
 app.UseWhen(context => context.GetEndpoint()?.Metadata.GetMetadata<PlatformLiveNoticeSessionAttribute>() is not null,
     branch => branch.UseMiddleware<PlatformLiveNoticeSessionMiddleware>());
 app.UseOpsDashboard();

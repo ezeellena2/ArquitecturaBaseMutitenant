@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using Microsoft.AspNetCore.Authentication;
 using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Protocol;
+using OpenIddict.Validation.AspNetCore;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 
@@ -12,6 +13,10 @@ internal static class McpRegistration
     {
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, IntegrationCredentialAuthenticationHandler>(
             IntegrationCredentialEndpoint.SchemeName, _ => { });
+        // El middleware MCP autentica después de la cuota IP. La autenticación general reutiliza ese resultado.
+        services.Configure<OpenIddictValidationAspNetCoreOptions>(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme,
+            options => options.ForwardDefaultSelector = context => IntegrationCredentialEndpoint.IsPost(context)
+                ? IntegrationCredentialEndpoint.SchemeName : null);
         return services;
     }
 
