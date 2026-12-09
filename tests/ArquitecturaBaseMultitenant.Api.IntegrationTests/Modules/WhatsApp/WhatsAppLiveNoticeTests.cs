@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Notifications;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
@@ -14,6 +15,40 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed class WhatsAppLiveNoticeTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task An_inbound_message_refreshes_the_authorized_chat_on_another_replica()
+    {
+        await using var writer = WhatsAppAttentionJourney.Host(factory, new FakeGraph()).WithFakeCloud();
+        await using var replica = factory.WithWebHostBuilder(_ => { });
+        using var owner = WhatsAppAttentionJourney.Client(writer);
+        using var webhook = WhatsAppAttentionJourney.Client(writer);
+        using var viewer = WhatsAppAttentionJourney.Client(replica);
+        await WhatsAppAttentionJourney.OrganizationAsync(factory, writer, owner, Ct);
+        viewer.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
+        var companyId = await OrganizationJourney.CreateCompanyAsync(owner, "Atención en dos réplicas", Ct);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct, companyId: companyId);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        const string conversations = "/api/organization/whatsapp/customers/conversations";
+        using var before = await viewer.GetAsync(conversations, Ct);
+        var initialList = await WhatsAppAttentionJourney.JsonAsync(before, Ct);
+        Assert.Empty(initialList.GetProperty("conversations").GetProperty("items").EnumerateArray());
+        using var stream = await LiveNoticesMultiCopyTests.OpenAsync(viewer);
+        using var events = await LiveNoticesMultiCopyTests.ReaderAsync(stream);
+
+        await WhatsAppAttentionJourney.ReceiveAsync(writer, webhook, number, WhatsAppAttentionJourney.NewPhone(), "Consulta real por HTTP", Ct);
+
+        Assert.Equal("event: notice", await LiveNoticesMultiCopyTests.LineAsync(events));
+        using var notice = await LiveNoticesMultiCopyTests.DataAsync(events);
+        Assert.Equal("whatsapp", notice.RootElement.GetProperty("topic").GetString());
+        Assert.Equal(companyId, notice.RootElement.GetProperty("companyId").GetGuid());
+        using var after = await viewer.GetAsync(conversations, Ct);
+        var refreshedList = await WhatsAppAttentionJourney.JsonAsync(after, Ct);
+        var chat = Assert.Single(refreshedList.GetProperty("conversations").GetProperty("items").EnumerateArray());
+        Assert.Equal(chat.GetProperty("id").GetGuid(), notice.RootElement.GetProperty("id").GetGuid());
+    }
 
     [Fact]
     public async Task Inbound_take_send_and_outbox_settlement_use_the_number_company()

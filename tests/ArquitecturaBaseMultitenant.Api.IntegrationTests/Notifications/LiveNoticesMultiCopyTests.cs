@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -12,6 +13,7 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using StackExchange.Redis;
+using Testcontainers.Redis;
 using Role = ArquitecturaBaseMultitenant.Domain.Authorization.Role;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Notifications;
@@ -186,6 +189,62 @@ public sealed class LiveNoticesMultiCopyTests(ApiFactory factory) : IClassFixtur
     }
 
     [Fact]
+    public async Task An_open_stream_resyncs_while_redis_is_stopped_and_receives_notices_again_after_reconnection()
+    {
+        // Docker reasigna los puertos aleatorios al reiniciar. El stream debe volver al mismo endpoint.
+        using var reservation = new TcpListener(IPAddress.Loopback, 0);
+        reservation.Start();
+        var hostPort = ((IPEndPoint)reservation.LocalEndpoint).Port;
+        reservation.Stop();
+        await using var redis = new RedisBuilder("redis:8.6").WithPortBinding(hostPort, 6379).Build();
+        await redis.StartAsync(Ct);
+        await factory.Services.SeedDatabaseAsync(Ct);
+        var endpoint = redis.GetConnectionString();
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        await using var writer = factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:cache", endpoint));
+        await using var replica = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:cache", endpoint);
+            builder.ConfigureTestServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(clock)));
+        });
+        using var receiver = Browser(replica);
+        var viewer = await AccountJourney.RegisterAsync(replica, receiver, Ct);
+        var address = LiveNoticeAddress.User(viewer.UserId);
+        using var response = await OpenAsync(receiver);
+        using var reader = await ReaderAsync(response);
+        await AssertNoticeAsync(reader, writer.Services, address);
+
+        var connection = await replica.Services.GetRequiredService<RedisConnection>().GetAsync();
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        connection.ConnectionFailed += (_, eventArgs) =>
+        {
+            if (eventArgs.ConnectionType == ConnectionType.Subscription) disconnected.TrySetResult();
+        };
+        connection.ConnectionRestored += (_, eventArgs) =>
+        {
+            if (eventArgs.ConnectionType == ConnectionType.Subscription) reconnected.TrySetResult();
+        };
+
+        await redis.StopAsync(Ct);
+        await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal("event: resync", await LineAsync(reader));
+        using (var resync = await DataAsync(reader))
+            Assert.Empty(resync.RootElement.EnumerateObject());
+
+        await redis.StartAsync(Ct);
+        Assert.Equal(endpoint, redis.GetConnectionString());
+        await reconnected.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        clock.Advance(TimeSpan.FromSeconds(30));
+        Assert.Null(await LineAsync(reader));
+
+        using var recovered = await OpenAsync(receiver);
+        using var recoveredReader = await ReaderAsync(recovered);
+        await AssertNoticeAsync(recoveredReader, writer.Services, address);
+    }
+
+    [Fact]
     public async Task Platform_stream_accepts_the_operator_cookie_and_rejects_a_bearer_without_that_cookie()
     {
         using var browser = Browser(factory);
@@ -234,9 +293,19 @@ public sealed class LiveNoticesMultiCopyTests(ApiFactory factory) : IClassFixtur
         return JsonDocument.Parse(line![6..]);
     }
 
-    private async Task PublishAsync(LiveNoticeAddress address, LiveNotice notice, bool commit)
+    private async Task AssertNoticeAsync(StreamReader reader, IServiceProvider writer, LiveNoticeAddress address)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
+        var id = Guid.CreateVersion7();
+        await PublishAsync(address, new LiveNotice(LiveNoticeKind.Account, id), commit: true, writer);
+        Assert.Equal("event: notice", await LineAsync(reader));
+        using var data = await DataAsync(reader);
+        Assert.Equal("notifications", data.RootElement.GetProperty("topic").GetString());
+        Assert.Equal(id, data.RootElement.GetProperty("id").GetGuid());
+    }
+
+    private async Task PublishAsync(LiveNoticeAddress address, LiveNotice notice, bool commit, IServiceProvider? writer = null)
+    {
+        await using var scope = (writer ?? factory.Services).CreateAsyncScope();
         var services = scope.ServiceProvider;
         var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
