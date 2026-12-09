@@ -12,7 +12,9 @@ internal static class FeaturesRegistration
     public static IServiceCollection AddFeatures(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<IFeatureCatalog, FeatureCatalog>();
-        services.AddScoped<IFeatureService, FeatureService>();
+        services.AddScoped<FeatureService>();
+        services.AddScoped<IFeatureService>(provider => provider.GetRequiredService<FeatureService>());
+        services.AddScoped<IPlatformTenantFeatureAvailability>(provider => provider.GetRequiredService<FeatureService>());
         services.AddScopedFeatureManagement().AddFeatureFilter<TenantFeatureFilter>();
         // Resolve the contributed catalog after Api has composed every installed module.
         services.AddSingleton<IFeatureDefinitionProvider>(provider =>

@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotenc
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Idempotency;
 
@@ -45,7 +46,8 @@ internal sealed class DurableIdempotencyWriter(
         }
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        if (tenantContext.TenantId is not null)
+        // El operador entra temporalmente a la organización; la reserva y el replay siguen siendo de Plataforma.
+        if (tenantContext.TenantId is not null && currentUser.Access != Access.Platform)
         {
             repository.Add(DurableIdempotencyBinding.Create(
                 ownerUserId,

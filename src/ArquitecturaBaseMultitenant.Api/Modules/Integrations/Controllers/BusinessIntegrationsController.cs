@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -20,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Controllers;
 [Access(Access.Business)]
 [FeatureGate(IntegrationsFeature.Key)]
 [HasPermission(Permissions.Integrations.Manage)]
-public sealed class BusinessIntegrationsController : ControllerBase
+public sealed class BusinessIntegrationsController(IIntegrationCredentialService service) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<PagedResult<IntegrationCredentialRow>>(StatusCodes.Status200OK)]
@@ -28,21 +29,21 @@ public sealed class BusinessIntegrationsController : ControllerBase
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult List([FromQuery] IntegrationCredentialListHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> List([FromQuery] IntegrationCredentialListHttpQuery query, CancellationToken ct) =>
+        (await service.ListAsync(null, query.ToModel(), ct))
+            .ToActionResult(this, value => value.Map(IntegrationCredentialHttpModels.ToContract));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<IntegrationCredentialDetail>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult Get([FromRoute] Guid id) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Get([FromRoute] Guid id, CancellationToken ct) =>
+        (await service.GetAsync(id, ct)).ToActionResult(this, IntegrationCredentialHttpModels.ToContract);
 
     [HttpPost]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
+    [IdempotencyDurable]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType<IntegrationCredentialCreated>(StatusCodes.Status201Created)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
@@ -51,9 +52,9 @@ public sealed class BusinessIntegrationsController : ControllerBase
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     [ProducesProblem(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult Create([FromBody] CreateIntegrationCredentialHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Create([FromBody] CreateIntegrationCredentialHttpRequest request, CancellationToken ct) =>
+        IntegrationCredentialHttpModels.ToContract(await service.CreateAsync(null, null, request.ToModel(), ct))
+            .ToCreatedResult(this, nameof(Get), value => new { value.Id });
 
     [HttpPut("{id:guid}")]
     [ProducesResponseType<IntegrationCredentialDetail>(StatusCodes.Status200OK)]
@@ -63,12 +64,13 @@ public sealed class BusinessIntegrationsController : ControllerBase
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     [ProducesProblem(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult Update([FromRoute] Guid id, [FromBody] UpdateIntegrationCredentialHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Update([FromRoute] Guid id, [FromBody] UpdateIntegrationCredentialHttpRequest request,
+        CancellationToken ct) =>
+        (await service.UpdateAsync(request.ToModel(id), ct)).ToActionResult(this, IntegrationCredentialHttpModels.ToContract);
 
     [HttpPost("{id:guid}/rotate")]
     [Idempotent(Mode = IdempotencyMode.DurableReference)]
+    [IdempotencyDurable]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType<IntegrationCredentialCreated>(StatusCodes.Status200OK)]
     [ProducesProblem(StatusCodes.Status400BadRequest)]
@@ -77,9 +79,10 @@ public sealed class BusinessIntegrationsController : ControllerBase
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     [ProducesProblem(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult Rotate([FromRoute] Guid id, [FromBody] RotateIntegrationCredentialHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Rotate([FromRoute] Guid id, [FromBody] RotateIntegrationCredentialHttpRequest request,
+        CancellationToken ct) =>
+        (await service.RotateAsync(null, null, new(id, request.ExpiresInDays, request.Version), ct))
+            .ToActionResult(this, IntegrationCredentialHttpModels.ToContract);
 
     [HttpPost("{id:guid}/revoke")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -88,9 +91,9 @@ public sealed class BusinessIntegrationsController : ControllerBase
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult Revoke([FromRoute] Guid id, [FromBody] RevokeIntegrationCredentialHttpRequest request) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> Revoke([FromRoute] Guid id, [FromBody] RevokeIntegrationCredentialHttpRequest request,
+        CancellationToken ct) =>
+        (await service.RevokeAsync(null, null, new(id, request.Version), ct)).ToActionResult(this);
 
     [HttpGet("{id:guid}/feedback")]
     [ProducesResponseType<PagedResult<IntegrationFeedbackRow>>(StatusCodes.Status200OK)]
@@ -108,9 +111,9 @@ public sealed class BusinessIntegrationsController : ControllerBase
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult ListCompanies([FromQuery] IntegrationCompanyListHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListCompanies([FromQuery] IntegrationCompanyListHttpQuery query, CancellationToken ct) =>
+        (await service.ListCompaniesAsync(null, query.ToModel(), ct))
+            .ToActionResult(this, value => value.Map(IntegrationCredentialHttpModels.ToContract));
 
     [HttpGet("roles")]
     [ProducesResponseType<PagedResult<IntegrationRoleOption>>(StatusCodes.Status200OK)]
@@ -118,7 +121,7 @@ public sealed class BusinessIntegrationsController : ControllerBase
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult ListRoles([FromQuery] IntegrationRoleListHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListRoles([FromQuery] IntegrationRoleListHttpQuery query, CancellationToken ct) =>
+        (await service.ListRolesAsync(null, query.ToModel(), ct))
+            .ToActionResult(this, value => value.Map(IntegrationCredentialHttpModels.ToContract));
 }

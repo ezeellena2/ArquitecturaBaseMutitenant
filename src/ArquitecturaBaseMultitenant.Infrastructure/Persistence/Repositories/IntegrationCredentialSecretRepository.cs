@@ -31,10 +31,12 @@ internal sealed class IntegrationCredentialSecretRepository(ApplicationDbContext
         context.RequireTransaction();
         var tenantId = tenantContext.RequiredTenantId;
         var beforeUtc = utcNow.AddHours(-1);
-        return context.Set<IntegrationCredentialSecret>()
-            .Where(row => row.TenantId == tenantId && row.CredentialId == credentialId && row.Prefix == prefix
-                && row.RevokedAtUtc == null && row.ExpiresAtUtc > utcNow
-                && (row.LastUsedAtUtc == null || row.LastUsedAtUtc <= beforeUtc))
-            .ExecuteUpdateAsync(update => update.SetProperty(row => row.LastUsedAtUtc, utcNow), cancellationToken);
+        return context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE identity."IntegrationCredentialSecrets"
+            SET "LastUsedAtUtc" = {utcNow}
+            WHERE "TenantId" = {tenantId} AND "CredentialId" = {credentialId} AND "Prefix" = {prefix}
+              AND "RevokedAtUtc" IS NULL AND "ExpiresAtUtc" > {utcNow}
+              AND ("LastUsedAtUtc" IS NULL OR "LastUsedAtUtc" <= {beforeUtc})
+            """, cancellationToken);
     }
 }

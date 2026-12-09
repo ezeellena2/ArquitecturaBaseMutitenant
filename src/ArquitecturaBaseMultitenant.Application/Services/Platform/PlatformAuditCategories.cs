@@ -22,7 +22,9 @@ internal static class PlatformAuditCategories
             or SecurityEventType.OrganizationProvisioningRetried or SecurityEventType.PlatformTenantEntered
             or SecurityEventType.TenantFeaturesChanged or SecurityEventType.PublicPageUnpublished
             or SecurityEventType.PublicPagePublicationAllowed or SecurityEventType.OrganizationDomainVerified
-            or SecurityEventType.OrganizationDomainRemoved or SecurityEventType.OrganizationMembershipEnded => Organizations,
+            or SecurityEventType.OrganizationDomainRemoved or SecurityEventType.OrganizationMembershipEnded
+            or SecurityEventType.IntegrationCredentialCreatedByOperator or SecurityEventType.IntegrationCredentialRotatedByOperator
+            or SecurityEventType.IntegrationCredentialRevokedByOperator => Organizations,
         // Los automáticos del segundo factor (E9) son ingresos, como en el tablero; el restablecimiento es de una cuenta.
         SecurityEventType.PlatformAuthenticatorConfigured or SecurityEventType.PlatformReauthenticated
             or SecurityEventType.PlatformRecoveryCodeUsed => SignIns,

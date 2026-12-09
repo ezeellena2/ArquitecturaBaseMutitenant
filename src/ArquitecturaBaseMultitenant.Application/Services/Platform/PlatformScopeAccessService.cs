@@ -18,11 +18,12 @@ internal sealed class PlatformScopeAccessService(ICurrentUser currentUser, IPlat
     ISecurityEventRepository events, IUnitOfWork unitOfWork, TimeProvider clock,
     IRequestInfo requestInfo, ILogger<PlatformScopeAccessService> logger) : IPlatformScopeAccessService
 {
-    public Task<Result<Guid>> AuthorizeAsync(Guid tenantId, string reason, CancellationToken cancellationToken) =>
+    public Task<Result<Guid>> AuthorizeAsync(Guid tenantId, string reason, CancellationToken cancellationToken,
+        string permission = PlatformPermissions.Tenants.Manage) =>
         OperationLog.RunAsync<Guid>(logger, clock, "AuthorizePlatformTenantScope", async () =>
         {
             if (currentUser.Access != Access.Platform || currentUser.UserId is not { } actorId
-                || !await permissions.HasPermissionAsync(actorId, PlatformPermissions.Tenants.Manage, cancellationToken))
+                || !await permissions.HasPermissionAsync(actorId, permission, cancellationToken))
                 return AccessErrors.Wrong;
             if (tenantId == Guid.Empty) return TenantErrors.NotFound;
             if (string.IsNullOrWhiteSpace(reason)) return FieldErrors.Validation("reason", ValidationTexts.Required);

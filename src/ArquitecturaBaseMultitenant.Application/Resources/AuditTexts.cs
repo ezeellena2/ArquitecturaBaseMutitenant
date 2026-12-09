@@ -64,6 +64,7 @@ public static class AuditTexts
     public static string OrganizationRetryReason() => Get("Platform.OrganizationRetryReason");
     public static string PublicPageMetadataReadReason() => Get("Platform.PublicPageMetadataReadReason");
     public static string DomainMetadataReadReason() => Get("Platform.DomainMetadataReadReason");
+    public static string IntegrationReadReason() => Get("Platform.IntegrationReadReason");
     public static string OperatorInvitationReason() => Get("Platform.OperatorInvitationReason");
     public static string OperatorInvitationResendReason() => Get("Platform.OperatorInvitationResendReason");
     public static string OperatorInvitationRevokeReason() => Get("Platform.OperatorInvitationRevokeReason");

@@ -26,21 +26,7 @@ public sealed class ClosedStageNo501ContractTests
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal);
     private static readonly HashSet<string> Kan341Temporary501Routes =
     [
-        "GET /api/organization/integrations",
-        "GET /api/organization/integrations/{id}",
-        "POST /api/organization/integrations",
-        "PUT /api/organization/integrations/{id}",
-        "POST /api/organization/integrations/{id}/rotate",
-        "POST /api/organization/integrations/{id}/revoke",
         "GET /api/organization/integrations/{id}/feedback",
-        "GET /api/organization/integrations/companies",
-        "GET /api/organization/integrations/roles",
-        "GET /api/platform/tenants/{tenantId}/integrations",
-        "POST /api/platform/tenants/{tenantId}/integrations",
-        "POST /api/platform/tenants/{tenantId}/integrations/{id}/rotate",
-        "POST /api/platform/tenants/{tenantId}/integrations/{id}/revoke",
-        "GET /api/platform/tenants/{tenantId}/integrations/companies",
-        "GET /api/platform/tenants/{tenantId}/integrations/roles",
     ];
 
     [Fact]

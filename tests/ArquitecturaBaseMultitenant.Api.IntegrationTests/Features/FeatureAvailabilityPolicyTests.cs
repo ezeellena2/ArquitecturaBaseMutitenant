@@ -1,5 +1,7 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Caching;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -48,7 +50,12 @@ public sealed class FeatureAvailabilityPolicyTests
         IReadOnlyList<IFeatureAvailabilityPolicy> policies, bool emergency = false, bool businessOnly = false) =>
         new(manager, new Catalog(businessOnly), new Tenant(kind), new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["FeatureManagement:own"] = emergency ? "false" : null }).Build(),
-            TimeProvider.System, NullLogger<FeatureService>.Instance, new User(access), policies);
+            TimeProvider.System, NullLogger<FeatureService>.Instance, new User(access), policies, new EmptyGrants());
+    private sealed class EmptyGrants : ITenantFeatureCache
+    {
+        public Task<IReadOnlyList<TenantFeatureRow>> ListAsync(Guid tenantId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<TenantFeatureRow>>([]);
+    }
     private sealed record User(Access? Access) : ICurrentUser { public Guid? UserId => Guid.Empty; }
     private sealed record Tenant(TenantKind? TenantKind) : ITenantContext { public Guid? TenantId => TenantKind is null ? null : Guid.Empty; public Guid RequiredTenantId => TenantId!.Value; }
     private sealed class Catalog(bool businessOnly) : IFeatureCatalog
