@@ -13,6 +13,7 @@ public enum LiveNoticeKind
     Assistant,
     Forms,
     FormPublicationNotification,
+    IntegrationCredentialExpiry,
 }
 
 public enum LiveNoticeAudience

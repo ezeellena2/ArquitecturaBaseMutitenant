@@ -3497,6 +3497,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("ExpiryNoticeForUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<byte[]>("Hash")
                         .IsRequired()
                         .HasColumnType("bytea");
@@ -3522,8 +3525,16 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_IntegrationCredentialSecrets_Prefix");
 
+                    b.HasIndex("ExpiresAtUtc", "TenantId")
+                        .HasDatabaseName("IX_IntegrationCredentialSecrets_ExpiryDiscovery")
+                        .HasFilter("\"RevokedAtUtc\" IS NULL");
+
                     b.HasIndex("TenantId", "CredentialId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "ExpiresAtUtc", "CredentialId")
+                        .HasDatabaseName("IX_IntegrationCredentialSecrets_ExpiryWindow")
+                        .HasFilter("\"RevokedAtUtc\" IS NULL");
 
                     b.ToTable("IntegrationCredentialSecrets", "identity", t =>
                         {

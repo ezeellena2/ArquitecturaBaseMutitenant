@@ -15,5 +15,6 @@ public static class IntegrationsRegistration
             .AddScoped<IntegrationCredentialScopeGuard>()
             .AddScoped<IntegrationCredentialWriter>()
             .AddScoped<IIntegrationCredentialService, IntegrationCredentialService>()
-            .AddScoped<IDurableIdempotencyContributor, IntegrationCredentialReplayContributor>();
+            .AddScoped<IDurableIdempotencyContributor, IntegrationCredentialReplayContributor>()
+            .AddIntegrationExpiry();
 }

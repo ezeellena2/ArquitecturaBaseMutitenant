@@ -20,6 +20,8 @@ public sealed class IntegrationCredentialSecret : Entity
     public DateTime? RevokedAtUtc { get; private set; }
     // El pulso de uso no modifica el xmin de la ficha que se edita, y se conserva al rotar.
     public DateTime? LastUsedAtUtc { get; private set; }
+    // La fecha de vencimiento que ya generó un aviso sigue registrada aunque roten la credencial.
+    public DateTime? ExpiryNoticeForUtc { get; private set; }
 
     public static IntegrationCredentialSecret Create(Guid tenantId, Guid credentialId, string prefix, byte[] hash,
         DateTime expiresAtUtc)
@@ -42,4 +44,11 @@ public sealed class IntegrationCredentialSecret : Entity
     }
 
     public void Revoke(DateTime utcNow) => RevokedAtUtc = utcNow;
+
+    public bool RecordExpiryNotice()
+    {
+        if (ExpiryNoticeForUtc == ExpiresAtUtc) return false;
+        ExpiryNoticeForUtc = ExpiresAtUtc;
+        return true;
+    }
 }

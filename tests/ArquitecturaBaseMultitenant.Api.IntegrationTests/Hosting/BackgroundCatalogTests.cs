@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Models.Auth;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,7 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
         new(BackgroundSafetyNetJob.Id, BackgroundSafetyNetJob.Cron, typeof(BackgroundSafetyNetJob)),
         new(IdempotencyCleanupJob.Id, IdempotencyCleanupJob.Cron, typeof(IdempotencyCleanupJob)),
         new(IdentityRetentionJob.Id, IdentityRetentionJob.Cron, typeof(IdentityRetentionJob)),
+        new(IntegrationCredentialExpiryJob.Id, IntegrationCredentialExpiryJob.Cron, typeof(IntegrationCredentialExpiryJob)),
         new(InvitationExpiryJob.Id, InvitationExpiryJob.Cron, typeof(InvitationExpiryJob)),
         new(InvitationRetentionJob.Id, InvitationRetentionJob.Cron, typeof(InvitationRetentionJob)),
         new(NotificationReadCleanupJob.Id, NotificationReadCleanupJob.Cron, typeof(NotificationReadCleanupJob)),

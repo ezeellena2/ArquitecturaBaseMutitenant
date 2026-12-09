@@ -120,6 +120,9 @@ public sealed partial class TenantScopeUsageTests
     }
 
     private const string TenantResolutionMiddleware = "ArquitecturaBaseMultitenant.Api.Tenancy.TenantResolutionMiddleware";
+    // El MCP fija la organización de la credencial autenticada, sin leer el tenant del pedido.
+    private const string IntegrationCredentialMiddleware =
+        "ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.IntegrationCredentialMiddleware";
     private const string LiveNoticeStreamAuthorizer = "ArquitecturaBaseMultitenant.Api.Notifications.LiveNoticeStreamAuthorizer";
     private const string RolePermissionCache = "ArquitecturaBaseMultitenant.Infrastructure.Caching.RolePermissionCache";
     // ADR 0068 §5 y 0074: el alcance de solo lectura de las capacidades copia en su scope propio la organización que fijó el
@@ -132,7 +135,11 @@ public sealed partial class TenantScopeUsageTests
     private static readonly HashSet<string> AccessInitializers = CreateAccessInitializers();
     private static HashSet<string> CreateAccessInitializers()
     {
-        var declared = new HashSet<string>(StringComparer.Ordinal) { TenantResolutionMiddleware, LiveNoticeStreamAuthorizer, RolePermissionCache, CapabilityReadOnlyScope };
+        var declared = new HashSet<string>(StringComparer.Ordinal)
+        {
+            TenantResolutionMiddleware, IntegrationCredentialMiddleware, LiveNoticeStreamAuthorizer,
+            RolePermissionCache, CapabilityReadOnlyScope,
+        };
         ContributeAccessInitializerCallers(declared);
         return declared;
     }
@@ -163,6 +170,8 @@ public sealed partial class TenantScopeUsageTests
 
     private const string InvitationExpiryJob =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationExpiryJob";
+    private const string IntegrationCredentialExpiryJob =
+        "ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.BackgroundJobs.IntegrationCredentialExpiryJob";
     private const string InvitationRetentionJob =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.InvitationRetentionJob";
     private const string OutboxRetentionJob =
@@ -183,6 +192,7 @@ public sealed partial class TenantScopeUsageTests
         var declared = new HashSet<string>(StringComparer.Ordinal)
         {
             InvitationExpiryJob,
+            IntegrationCredentialExpiryJob,
             InvitationRetentionJob,
             OutboxRetentionJob,
             OutboxDeliveryProcessor,

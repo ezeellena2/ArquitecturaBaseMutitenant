@@ -7,6 +7,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Integrations;
 public sealed class IntegrationCredential : Entity, ITenantOwned, IAuditable, IVersioned
 {
     public const int NameMaxLength = 80;
+    public const int ExpiryNoticeDays = 7;
 
     private IntegrationCredential() { }
 

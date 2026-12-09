@@ -17,6 +17,12 @@ internal sealed class IntegrationCredentialSecretConfiguration : IEntityTypeConf
             .UseCollation("C");
         builder.HasIndex(row => row.Prefix).IsUnique()
             .HasDatabaseName(UniqueKeys.IntegrationCredentialPrefix);
+        builder.HasIndex(row => new { row.ExpiresAtUtc, row.TenantId })
+            .HasDatabaseName("IX_IntegrationCredentialSecrets_ExpiryDiscovery")
+            .HasFilter("\"RevokedAtUtc\" IS NULL");
+        builder.HasIndex(row => new { row.TenantId, row.ExpiresAtUtc, row.CredentialId })
+            .HasDatabaseName("IX_IntegrationCredentialSecrets_ExpiryWindow")
+            .HasFilter("\"RevokedAtUtc\" IS NULL");
         builder.HasOne<IntegrationCredential>().WithOne()
             .HasForeignKey<IntegrationCredentialSecret>(row => new { row.TenantId, row.CredentialId })
             .OnDelete(DeleteBehavior.Cascade);
