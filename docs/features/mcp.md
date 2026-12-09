@@ -2,11 +2,23 @@
 
 Una organización con el módulo Integraciones puede darles a sistemas externos credenciales con roles propios. Desde Configuración › Integraciones, quien tiene permiso puede crear, editar, rotar y dar de baja las credenciales. Los operadores de Plataforma las administran a pedido de la organización y registran un motivo en cada escritura.
 
+## Administrar credenciales
+
+En Configuración › Integraciones, `integrations.manage` permite administrar credenciales y leer sus comentarios cuando el módulo está habilitado. La credencial tiene sus propios roles de organización o empresa. Desde la organización se pueden asignar solo permisos propios. Una credencial jamás recibe el rol Dueño ni el permiso efectivo `integrations.manage`.
+
+Al crear o rotar se elige un vencimiento de 30, 90, 180 o 365 días. La campana avisa en los siete días previos. La baja es definitiva. En Plataforma, `platform.integrations.read` abre el listado y `platform.integrations.manage` permite escribir con motivo obligatorio. Cada operación registra su evento en la organización correspondiente.
+
 ## Conectar un cliente
 
-`POST /mcp` acepta MCP Streamable HTTP sin sesión en el servidor. Configurá el cliente con la dirección HTTPS de la instalación terminada en `/mcp` y el encabezado `Authorization: Bearer <secreto>`. Guardá el secreto cuando lo copies al crear o rotar la credencial. La rotación corta el acceso con el secreto anterior.
+`POST /mcp` acepta MCP Streamable HTTP sin sesión en el servidor. Configurá el cliente con la dirección HTTPS de la instalación terminada en `/mcp` y el encabezado `Authorization: Bearer <secreto>`. Guardá el secreto cuando lo copies al crear o rotar la credencial. Desde que se confirma una rotación, los pedidos nuevos con el secreto anterior reciben 401.
 
 El servidor enumera las herramientas disponibles en cada llamada según los roles, las empresas y los módulos habilitados. Esas condiciones se comprueban también cuando se pide ejecutar una herramienta.
+
+## Cuotas y auditoría
+
+Después del límite por IP, cada pedido autenticado aplica las cuotas de la organización y de la credencial. La cuota `integrationCall` se administra desde Configuración de Plataforma. De entrada permite 120 pedidos por credencial en 60 segundos. Un 429 informa `Retry-After`.
+
+La API verifica el secreto contra su huella guardada. Los cambios quedan atribuidos a la integración o al operador de Plataforma que los confirmó. Las escrituras MCP pasan por las mismas reglas y servicios de negocio que usa la web. Para las operaciones que llevan clave de idempotencia, el recibo de una escritura confirmada se puede recuperar aunque la respuesta se haya perdido.
 
 ## Herramientas
 
@@ -112,15 +124,15 @@ Llamada `{"name":"roles_remove_v1","arguments":{"target":"00000000-0000-4000-800
 
 ### `users_invite_v1`
 
-Invita a una persona con `users.invite`. Pide `email` e `idempotencyKey`, y admite `roles` o `companyId` con `companyRoles`.
+Invita a una persona con `users.invite`. Pide `email` e `idempotencyKey`, y admite `roles` o `companyId` con `companyRoles`. Los roles se indican por nombre exacto.
 
 Llamada `{"name":"users_invite_v1","arguments":{"email":"ana@example.com","idempotencyKey":"00000000-0000-4000-8000-000000000002"}}`. Respuesta `{"invitationId":"00000000-0000-4000-8000-000000000001"}`.
 
 ### `users_edit_v1`
 
-Edita las asignaciones de una persona con `users.manage`. Recibe `target`, `version`, `roles` o `companyId` con `companyRoles`.
+Edita las asignaciones de una persona con `users.manage`. Recibe `target`, `version`, `roles` o `companyId` con `companyRoles`. Los roles se indican por nombre exacto.
 
-Llamada `{"name":"users_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"roles":["00000000-0000-4000-8000-000000000003"]}}`. Respuesta `{"version":8}`.
+Llamada `{"name":"users_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"roles":["Lectura operativa"]}}`. Respuesta `{"version":8}`.
 
 ### `users_remove_v1`
 
@@ -130,9 +142,9 @@ Llamada `{"name":"users_remove_v1","arguments":{"target":"00000000-0000-4000-800
 
 ### `catalogoptions_edit_v1`
 
-Edita opciones de un catálogo con Formularios habilitado y `formcatalogs.manage`. Recibe `target`, `version` y `options` con operaciones `add`, `change` o `remove`. Indica `key` al cambiar o quitar, y `row` al agregar o cambiar según las columnas del catálogo.
+Edita opciones de un catálogo con Formularios habilitado y `formcatalogs.manage`. Recibe `target`, `version` y `options` con operaciones `add`, `change` o `remove`. Indica `key` al cambiar o quitar, y `row` al agregar o cambiar según las columnas del catálogo. La clave identifica la opción por su código o texto exacto.
 
-Llamada `{"name":"catalogoptions_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"options":[{"op":"remove","key":"00000000-0000-4000-8000-000000000003"}]}}`. Respuesta `{"version":8}`.
+Llamada `{"name":"catalogoptions_edit_v1","arguments":{"target":"00000000-0000-4000-8000-000000000001","version":7,"options":[{"op":"remove","key":"AZUL"}]}}`. Respuesta `{"version":8}`.
 
 ### `submit_feedback_v1`
 
@@ -149,3 +161,19 @@ Llamada `{"name":"submit_feedback_v1","arguments":{"kind":"unclear","tool":"org_
 Dejá `integrations` apagado en el primer despliegue que incorpora el actor de integración. Habilitalo después de desplegar una versión que ya conviva con esos lectores en todas las copias, incluida la imagen disponible para la vuelta atrás. [ADR 0060](../decisions/0060-dos-versiones-conviven.md)
 
 Las invitaciones hechas por una credencial se presentan al destinatario a nombre de la organización. La auditoría conserva qué integración invitó. La migración se niega a borrar ese dato al volver al esquema anterior.
+
+## Carpetas
+
+| Carpeta | Responsabilidad |
+|---|---|
+| `src/ArquitecturaBaseMultitenant.Api/Modules/Integrations` | Contrato HTTP, autenticación, transporte y catálogo MCP |
+| `src/ArquitecturaBaseMultitenant.Application/Modules/Integrations` | Gestión de credenciales, autorización, comentarios y avisos |
+| `src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Integrations` | Persistencia, políticas RLS, trabajo diario y métricas |
+| `src/ArquitecturaBaseMultitenant.Domain/Integrations` | Credenciales, asignaciones, vencimiento y comentarios |
+| `src/modules/integrations` del front | Listado, editores, secreto de un solo uso y comentarios |
+
+## Lo verifica
+
+- `IntegrationCredentialManagementTests`, `IntegrationCredentialIsolationTests` e `IntegrationRolePermissionTests` comprueban administración, rotación, aislamiento, permisos y escrituras.
+- `IntegrationCredentialExpiryJobTests`, `IntegrationFeedbackTests` y `McpIpAdmissionTests` comprueban avisos entre réplicas, retención y cuotas.
+- `CapabilityCoverageTests` cruza las escrituras HTTP de Empresa con las del MCP. `McpDocumentationTests` cruza el catálogo público con los nombres documentados acá.

@@ -118,6 +118,10 @@ Las fuentes del núcleo:
 
 `NotificationServiceTests`, `NotificationSourceTests` y `NotificationsTests` (por HTTP, con los tres accesos, el aislamiento entre cuentas, las fuentes de Plataforma, dos «leído» a la vez contra la base real, la baja y la limpieza) la verifican. El `Down` de su migración se niega si alguien ya leyó un aviso.
 
+## Actor de integración
+
+Una [integración MCP](mcp.md) autentica una credencial ligada a una organización. El esquema acepta ese secreto en `POST /mcp` y emite un principal de Empresa con el identificador de la credencial, sin cuenta humana. Los permisos salen de los roles de la credencial en la organización y en sus empresas. En la auditoría figura «Integración» y su nombre. Las invitaciones creadas por una credencial siguen vigentes al rotarla o darla de baja.
+
 ## Invitaciones
 
 El ingreso con código acepta todas las invitaciones vigentes sin usar sus enlaces (ADR 0047). El enlace conserva el flujo y su consentimiento explícito anterior. `identity.LoginInvitations` es una proyección técnica mínima por destino, mantenida por triggers; el runtime sólo la lee. `LoginInvitationResolver` resuelve las reservas antes de la UoW. El servicio entra una vez a la organización de preferencias antes de abrirla; después de probar el código, `LoginInvitationRepository` habilita políticas RLS nominales únicamente para las claves compuestas exactas de esas invitaciones y sus miembros. No cambia `tenant_id` durante la transacción ni habilita Settings, Companies, roles o lectura de auditoría de otras organizaciones. `AuditTrailInterceptor` permite auditar exclusivamente esas reservas y sus miembros, con el mecanismo de contrapartes existente. Se valida el conjunto antes de escribir; la cuenta, el método verificado, todas las activaciones y su auditoría se confirman juntos. `InvitedLoginCodeTests` verifica puertas, términos sin consentimiento, varias organizaciones, estados, doble verificación y límites de RLS.

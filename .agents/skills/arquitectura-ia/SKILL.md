@@ -27,8 +27,8 @@ Guardián de **solo lectura** (no modifica archivos ni corre procesos pesados) p
    - **Pilar 2 · Consultas de negocio y reportes a pedido (`IAssistantTool` + `IReportDatasetSource`):**
      - Listar las herramientas de lectura en `Modules/Assistant/` y las fuentes `IReportDatasetSource` registradas.
      - Verificar que toda entidad operativa consultable por la organización tenga lectura puntual y, cuando corresponda a listados/métricas cruzables, su dataset semántico con dimensiones/métricas cerradas, `FORCE RLS`, permiso vivo y moneda explícita en `Money`.
-   - **Pilar 3 · Servidor MCP e Integraciones externas (`IMcpCapabilitySource` + credenciales por organización):**
-     - Verificar el estado del módulo/borde MCP, credenciales `ITenantOwned` con `ADR 0061` («nadie da lo que no tiene»), cuotas dedicadas, `Idempotency-Key`, auditoría por credencial y la existencia del test `CapabilityCoverageTests` en `ArchitectureTests`.
+   - **Pilar 3 · Servidor MCP e Integraciones externas (catálogo neutral y credenciales por organización):**
+     - Verificar `Api/Modules/Integrations/Mcp/`, las credenciales `ITenantOwned` con ADR 0061, la cuota `integrationCall`, la idempotencia y la auditoría por credencial. Usar `CapabilityCoverageTests` para cruzar las escrituras Business con los `IMcpActionWriter` y su lista cerrada de pendientes. Usar `McpDocumentationTests` para cruzar la ficha `docs/features/mcp.md` con las lecturas, reportes, acciones y feedback del catálogo.
 
 3. **Cruzar documentación viva y trazabilidad (anti-olvido):**
    - Cada área tocada debe tener actualizada su ficha en `docs/features/<área>.md` (secciones `Carpetas` y `Lo verifica`), sin enlaces rotos ni documentos huérfanos.

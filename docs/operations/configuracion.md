@@ -123,6 +123,7 @@ Un tope, un plazo, un cupo, una espera o un valor por defecto de una regla de ne
 | Valor | Dónde vive | Respaldo hasta el despliegue siguiente |
 |---|---|---|
 | Los plazos del ingreso: auditoría (12 meses), códigos (30 días) e invitaciones cerradas (30 días) (272) | Plataforma › Configuración, «Privacidad y retención» | ninguno: sin fila, los de defecto |
+| Los comentarios de agentes MCP externos (90 días de entrada) | Plataforma › Configuración, «Privacidad y retención» | ninguno: la purga diaria aplica el plazo guardado incluso con Integraciones apagado |
 | El plazo de los chats de WhatsApp (90 días) y el máximo de las organizaciones (272) | la configuración de WhatsApp de Plataforma y la de cada organización | ninguno: sin fila, los de defecto |
 | Los países que reciben códigos (270) | la configuración de WhatsApp de Plataforma | `WhatsApp:AllowedCountries` |
 | El nombre de la app, el remitente y el logo de los correos y del bot (273) | Plataforma › Configuración, «Nombre y correos» | `Email:AppName`, `Email:Smtp:FromName` y `Email:LogoUrl` |
