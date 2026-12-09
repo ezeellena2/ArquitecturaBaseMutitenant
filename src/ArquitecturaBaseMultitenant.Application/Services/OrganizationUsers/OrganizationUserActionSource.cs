@@ -49,7 +49,7 @@ internal sealed class OrganizationUserActionSource(
     DelegationPermissionsResolver delegation,
     IEnumerable<IValidator<InviteOrganizationUserRequest>> inviteValidators,
     IEnumerable<IValidator<UpdateOrganizationUserRequest>> updateValidators,
-    ICurrentUser currentUser) : IAssistantActionSaveSource
+    ICurrentUser currentUser) : IAssistantActionPreparationSource
 {
     internal const string EmailField = "email";
     internal const string RolesField = "roles";
@@ -178,9 +178,7 @@ internal sealed class OrganizationUserActionSource(
         Guid? companyId = null;
         if (inputs.TryGetValue(CompanyField, out var companyInput))
         {
-            var company = companyInput.Value.ValueKind == JsonValueKind.String
-                ? await companies.ResolveAsync(held, companyInput.Value.GetString(), draft.CompanyId, cancellationToken)
-                : CompanyErrors.NotFound;
+            var company = await companies.ResolveValueAsync(held, companyInput, draft.CompanyId, cancellationToken);
             if (company.IsFailure)
             {
                 if (draft.RequireExactReferences) return company.Error;
@@ -188,8 +186,8 @@ internal sealed class OrganizationUserActionSource(
             }
             else
             {
-                companyId = company.Value.Company.Id;
-                values.Add(new(CompanyField, companyInput.Value, JsonSerializer.SerializeToElement(companyId.Value.ToString("D")), company.Value.Doubt));
+                companyId = company.Value.Id;
+                values.Add(company.Value.Resolved);
             }
         }
 
@@ -276,14 +274,7 @@ internal sealed class OrganizationUserActionSource(
     /// Arma el pedido de la pantalla con lo resuelto (al editar, las operaciones sobre lo que la persona tiene ahora), corre su
     /// validador y la <see cref="OrganizationDelegationPolicy"/> con lo que la ruta da, quita y vuelve a dar, sin guardar.
     /// </summary>
-    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) =>
-        await PrepareSaveAsync(resolution, null, writing: false, cancellationToken);
-
-    Task<Result<AssistantActionSaveRequest>> IAssistantActionSaveSource.ValidateAsync(AssistantActionResolution resolution,
-        uint? expectedVersion, CancellationToken cancellationToken) =>
-        PrepareSaveAsync(resolution, expectedVersion, writing: true, cancellationToken);
-
-    private async Task<Result<AssistantActionSaveRequest>> PrepareSaveAsync(AssistantActionResolution resolution,
+    async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution resolution,
         uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolution);

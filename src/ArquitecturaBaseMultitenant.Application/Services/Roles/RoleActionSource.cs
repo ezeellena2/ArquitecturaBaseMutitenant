@@ -43,7 +43,7 @@ internal sealed class RoleActionSource(
     CompanyActionResolver companies,
     DelegationPermissionsResolver delegation,
     IEnumerable<IValidator<CreateRoleRequest>> createValidators,
-    IEnumerable<IValidator<UpdateRoleRequest>> updateValidators) : IAssistantActionSaveSource
+    IEnumerable<IValidator<UpdateRoleRequest>> updateValidators) : IAssistantActionPreparationSource
 {
     internal const string NameField = "name";
     internal const string DescriptionField = "description";
@@ -185,9 +185,7 @@ internal sealed class RoleActionSource(
         if (inputs.TryGetValue(CompanyField, out var companyInput))
         {
             var company = scope is not (null or RoleScope.SpecificCompany) ? RoleErrors.CompanyNotAllowed
-                : companyInput.Value.ValueKind == JsonValueKind.String
-                    ? await companies.ResolveAsync(held, companyInput.Value.GetString(), draft.CompanyId, cancellationToken)
-                    : CompanyErrors.NotFound;
+                : await companies.ResolveValueAsync(held, companyInput, draft.CompanyId, cancellationToken);
             if (company.IsFailure)
             {
                 if (draft.RequireExactReferences) return company.Error;
@@ -195,8 +193,8 @@ internal sealed class RoleActionSource(
             }
             else
             {
-                companyId = company.Value.Company.Id;
-                values.Add(new(CompanyField, companyInput.Value, JsonSerializer.SerializeToElement(companyId.Value.ToString("D")), company.Value.Doubt));
+                companyId = company.Value.Id;
+                values.Add(company.Value.Resolved);
             }
         }
         else if (action.Kind == AssistantActionKind.Create && scope == RoleScope.SpecificCompany) errors[CompanyField] = [RoleErrors.CompanyRequiredCode];
@@ -268,14 +266,7 @@ internal sealed class RoleActionSource(
     /// su alcance y su empresa), corre su validador, las reglas del rol, el nombre repetido y la
     /// <see cref="OrganizationDelegationPolicy"/> con lo que entra y sale, sin guardar.
     /// </summary>
-    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) =>
-        await PrepareSaveAsync(resolution, null, writing: false, cancellationToken);
-
-    Task<Result<AssistantActionSaveRequest>> IAssistantActionSaveSource.ValidateAsync(AssistantActionResolution resolution,
-        uint? expectedVersion, CancellationToken cancellationToken) =>
-        PrepareSaveAsync(resolution, expectedVersion, writing: true, cancellationToken);
-
-    private async Task<Result<AssistantActionSaveRequest>> PrepareSaveAsync(AssistantActionResolution resolution,
+    async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(AssistantActionResolution resolution,
         uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolution);

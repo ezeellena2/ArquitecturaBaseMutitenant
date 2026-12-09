@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Companies;
@@ -38,13 +39,17 @@ internal sealed class CompanyActionResolver(ICompanyReader companies)
     }
 
     /// <summary>Resuelve una empresa por su id exacto o por el nombre de una propuesta.</summary>
-    internal async Task<Result<(CompanyRow Company, string? Doubt)>> ResolveAsync(PermissionsByPlace held, string? text,
+    internal async Task<Result<(Guid Id, AssistantActionResolvedValue Resolved)>> ResolveValueAsync(PermissionsByPlace held, AssistantActionInput input,
         Guid? companyId, CancellationToken cancellationToken)
     {
-        if (companyId is null) return await MatchAsync(held, text, cancellationToken);
-        return await FindActiveAsync(held, companyId, cancellationToken) is { } company
-            ? (company, (string?)null)
-            : CompanyErrors.NotFound;
+        if (input.Value.ValueKind != JsonValueKind.String) return CompanyErrors.NotFound;
+        Result<(CompanyRow Company, string? Doubt)> match = companyId is null
+            ? await MatchAsync(held, input.Value.GetString(), cancellationToken)
+            : await FindActiveAsync(held, companyId, cancellationToken) is { } company ? (company, null) : CompanyErrors.NotFound;
+        if (match.IsFailure) return match.Error;
+
+        var id = match.Value.Company.Id;
+        return (id, new AssistantActionResolvedValue(input.Field, input.Value, JsonSerializer.SerializeToElement(id), match.Value.Doubt));
     }
 
     /// <summary>La empresa activa de una propuesta guardada, por su id; sin el permiso, null, como si ya no estuviera.</summary>
