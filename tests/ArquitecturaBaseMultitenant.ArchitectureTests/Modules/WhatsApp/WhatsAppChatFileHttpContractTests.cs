@@ -47,19 +47,26 @@ public sealed class WhatsAppChatFileHttpContractTests
     [Fact]
     public void Personal_projection_omits_file_metadata_even_if_the_inbox_message_has_it()
     {
+        var formMessage = new WhatsAppChatMessageFormResponse(Guid.Empty, "Form", 1, WhatsAppMessageFormState.Receiving,
+            null, null, null, null, true)
+        {
+            FormId = Guid.Empty, RecordId = Guid.Empty, Files = [], FileCount = 1, Retrying = true,
+        };
         var messages = new WhatsAppChatMessageResponse(Guid.Empty, WhatsAppChatMessageKind.Media, WhatsAppMessageDirection.Inbound,
             null, null, WhatsAppMediaKind.Image, WhatsAppChatMessageStatus.Received, null, default)
         {
             File = new WhatsAppChatFileResponse(Guid.Empty, "private.jpg", WhatsAppChatFileKind.Image, "image/jpeg", 1, WhatsAppChatFileState.Stored, true),
-            Form = new WhatsAppChatMessageFormResponse(Guid.Empty, "Form", 1, WhatsAppMessageFormState.Saved, null, null, null, null, true)
-            {
-                FormId = Guid.Empty, RecordId = Guid.Empty, Files = [], FileCount = 1,
-            },
+            Form = formMessage,
         };
+        var operational = JsonSerializer.SerializeToElement(formMessage, WebJson);
+        Assert.True(operational.GetProperty("retrying").GetBoolean());
+        var current = JsonSerializer.SerializeToElement(formMessage with { Retrying = null }, WebJson);
+        Assert.False(current.TryGetProperty("retrying", out _));
+
         var personal = JsonSerializer.SerializeToElement(messages.WithoutFiles(), WebJson);
         Assert.False(personal.TryGetProperty("file", out _));
         var form = personal.GetProperty("form");
-        foreach (var name in new[] { "formId", "recordId", "files", "fileCount" })
+        foreach (var name in new[] { "formId", "recordId", "files", "fileCount", "retrying" })
             Assert.False(form.TryGetProperty(name, out _));
     }
 
@@ -76,8 +83,16 @@ public sealed class WhatsAppChatFileHttpContractTests
         var formReference = Assert.Single(properties.GetProperty("form").GetProperty("oneOf").EnumerateArray(),
             item => item.TryGetProperty("$ref", out _));
         var form = Resolve(schemas, formReference).GetProperty("properties");
-        foreach (var name in new[] { "formId", "recordId", "files", "fileCount" })
+        foreach (var name in new[] { "formId", "recordId", "files", "fileCount", "retrying" })
             Assert.False(form.TryGetProperty(name, out _));
+
+        var operationalForm = schemas.GetProperty("WhatsAppChatMessageFormResponse");
+        Assert.DoesNotContain(operationalForm.GetProperty("required").EnumerateArray(), field => field.GetString() == "retrying");
+        Assert.Equal("boolean", operationalForm.GetProperty("properties").GetProperty("retrying").GetProperty("type").GetString());
+        var valueTypes = schemas.GetProperty("WhatsAppFormValueType").GetProperty("enum").EnumerateArray()
+            .Select(value => value.GetString()).ToArray();
+        Assert.Contains("Photo", valueTypes);
+        Assert.Contains("Document", valueTypes);
     }
 
     private static JsonElement Resolve(JsonElement schemas, JsonElement reference) =>

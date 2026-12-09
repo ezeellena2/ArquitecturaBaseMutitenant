@@ -11,6 +11,10 @@ internal sealed partial class WhatsAppAttentionContractContributor
 
     private static void DescribeFormSchemas(IDictionary<string, IOpenApiSchema> schemas)
     {
+        // El DTO usa null para omitir el indicador. En JSON, cuando está presente, es un booleano.
+        if (Property(schemas, "WhatsAppChatMessageFormResponse", "retrying") is { } retrying)
+            retrying.Type = JsonSchemaType.Boolean;
+
         if (Property(schemas, "WhatsAppFormValueResponse", "value") is { } formValue)
         {
             formValue.Type = null;

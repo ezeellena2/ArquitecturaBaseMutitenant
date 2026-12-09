@@ -24,7 +24,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
             || !schemas.TryGetValue("PagedResultOfWhatsAppChatMessageResponse", out var pageSchema) || pageSchema is not OpenApiSchema page)
             return;
 
-        schemas[personalForm] = WithoutFileProperties(form, "formId", "recordId", "files", "fileCount");
+        schemas[personalForm] = WithoutFileProperties(form, "formId", "recordId", "files", "fileCount", "retrying");
         var personalMessageSchema = WithoutFileProperties(message, "file");
         personalMessageSchema.Properties!["form"] = new OpenApiSchema
         {

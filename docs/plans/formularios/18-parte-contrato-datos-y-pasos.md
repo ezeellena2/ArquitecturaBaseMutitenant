@@ -41,6 +41,10 @@
 
 Los mensajes de la conversación suman `file?{id, name, kind, mediaType, size, state, hasThumbnail}`, con `kind` `Image`, `Audio`, `Video` o `Document`, `size` en bytes, `name` de descarga y `state` `Pending` (también mientras reintenta), `Stored`, `Failed` o `Skipped` («Mandó un documento», sin descarga). La lista de chats nunca trae nombres de archivos y `lastForm` muestra `Receiving` como `Saving`. La tarjeta `form` suma `formId?`, `recordId?`, `files[]`, `fileCount?` (anunciados mientras `Receiving`), `state: Receiving` y, en un rechazo de archivo, `errorCode` y `errorFieldLabel`.
 
+En las bandejas de la organización y de Plataforma, `form.retrying?: boolean` se publica en K1 y se informa desde B5. Vale `true` cuando `Receiving` espera un reintento programado del mensaje entrante; se omite en los demás casos, incluido el acceso Personal. F4 muestra «Reintentando» con ese indicador y recibe las actualizaciones por los avisos SSE. `errorCode` y `errorFieldLabel` se reservan para el rechazo.
+
+K1 agrega `Photo` y `Document` a `WhatsAppFormValueType`. B12 devuelve en `form.values` la identidad `fieldId` y la etiqueta `label` de esas preguntas, con `value: null` y sin datos de catálogo. F4 asocia cada archivo con su etiqueta por `fieldId`. Personal omite esas filas de `form.values`, además de los archivos y su indicador de reintento.
+
 **Puertos:**
 - `StructuredQuestionType` suma `Photo` y `Document`; `StructuredFormQuestion`, `PhotoSource`, `MinFiles` y `MaxFiles`; `StructuredFormVersion`, `MaxFileBytes` (B3).
 - `StructuredRecordCapture` suma `Files[FieldId, Position, File]` (archivo verificado por `IFileIntake`), y `StructuredRecordCard` suma `DefinitionId` y `Files`.

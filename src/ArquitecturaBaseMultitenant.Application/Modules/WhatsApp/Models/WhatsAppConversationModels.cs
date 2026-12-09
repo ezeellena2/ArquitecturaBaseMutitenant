@@ -171,7 +171,14 @@ public sealed record WhatsAppChatMessageFormResponse(Guid? SessionId, string? Fo
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? FileCount { get; init; }
 
-    public WhatsAppChatMessageFormResponse WithoutFiles() => this with { FormId = null, RecordId = null, Files = null, FileCount = null };
+    /// <summary>Solo en las bandejas, <c>true</c> durante <c>Receiving</c> si la descarga espera un reintento programado. En los demás estados se omite.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Retrying { get; init; }
+
+    public WhatsAppChatMessageFormResponse WithoutFiles() => this with
+    {
+        FormId = null, RecordId = null, Files = null, FileCount = null, Retrying = null,
+    };
 
     public override string ToString() => nameof(WhatsAppChatMessageFormResponse);
 }

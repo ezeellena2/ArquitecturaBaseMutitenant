@@ -147990,6 +147990,10 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "retrying": {
+            "type": "boolean",
+            "description": "Solo en las bandejas, `true` durante `Receiving` si la descarga espera un reintento programado. En los demás estados se omite."
           }
         },
         "description": "La tarjeta de un formulario en el hilo del chat (E14, K1): al salir (`Waiting`, `Answered` o `Unanswered`) y al\nllegar (`Saving`, `Receiving`, `Saved`, `Rejected`, `Late` o `Unrecognized`). Sin `formrecords.read`,\nbool WhatsAppChatMessageFormResponse.CanReadValues es `false` y IReadOnlyList&lt;WhatsAppFormValueResponse&gt;? WhatsAppChatMessageFormResponse.Values va en `null`."
@@ -148688,7 +148692,9 @@
           "Date",
           "YesNo",
           "Choice",
-          "MultiChoice"
+          "MultiChoice",
+          "Photo",
+          "Document"
         ],
         "type": "string",
         "description": "El tipo de cada valor de una tarjeta de respuesta en el chat, sin acoplar WhatsApp al módulo de Formularios (E14, §5)."
