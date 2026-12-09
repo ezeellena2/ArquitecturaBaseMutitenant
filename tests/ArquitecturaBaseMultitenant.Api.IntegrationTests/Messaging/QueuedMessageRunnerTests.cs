@@ -305,6 +305,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         Assert.Contains(unknownType, deadLetter.ExceptionMessage, StringComparison.Ordinal);
         Assert.Contains("UnknownMessageType", deadLetter.ExceptionMessage, StringComparison.Ordinal);
         Assert.True(deadLetter.ElapsedBeforeDeadLetter >= TimeSpan.FromSeconds(1.2));
+        Assert.NotNull(deadLetter.FailedAtUtc);
     }
 
     private WebApplicationFactory<Program> CreateRunnerHost(
@@ -408,7 +409,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         return id;
     }
 
-    private async Task<(string ExceptionType, string ExceptionMessage, TimeSpan ElapsedBeforeDeadLetter, DateTimeOffset? ExpiresUtc)> WaitForDeadLetterAsync(
+    private async Task<(string ExceptionType, string ExceptionMessage, TimeSpan ElapsedBeforeDeadLetter, DateTimeOffset? ExpiresUtc, DateTimeOffset? FailedAtUtc)> WaitForDeadLetterAsync(
         string messageType,
         CancellationToken cancellationToken)
     {
@@ -420,7 +421,7 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
         while (started.Elapsed < deadline)
         {
             await using var command = new NpgsqlCommand("""
-                SELECT coalesce(exception_type, ''), coalesce(exception_message, ''), expires
+                SELECT coalesce(exception_type, ''), coalesce(exception_message, ''), expires, failed_at
                 FROM messaging.wolverine_dead_letters
                 WHERE message_type = @messageType
                 ORDER BY failed_at DESC NULLS LAST
@@ -432,7 +433,8 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
             if (await reader.ReadAsync(cancellationToken))
             {
                 return (reader.GetString(0), reader.GetString(1), started.Elapsed,
-                    reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2));
+                    reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
+                    reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3));
             }
 
             await reader.CloseAsync();

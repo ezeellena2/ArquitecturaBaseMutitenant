@@ -65,6 +65,10 @@ public sealed class QueueOptions : IValidatableObject
     [Range(1, 90)]
     public int DeadLetterRetentionDays { get; init; } = 14;
 
+    /// <summary>Ventana de fallas recientes que degrada la salud de la cola de muertos.</summary>
+    [Range(1, 90 * 24 * 60)]
+    public int DeadLetterHealthWindowMinutes { get; init; } = 15;
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (!Enum.IsDefined(TypeLoadMode))

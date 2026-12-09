@@ -10,6 +10,7 @@ using JasperFx.RuntimeCompiler;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Wolverine;
 using Wolverine.Postgresql;
@@ -124,6 +125,16 @@ public static class QueuesRegistration
         services.AddSingleton<IMissingHandler, QueuedMessageMissingHandler>();
         services.AddScoped<IMessageQueue, WolverineMessageQueue>();
         services.AddWolverineExtension<QueuedMessageContributorsExtension>();
+        services.AddSingleton<DeadLetterHealthSampler>();
+        services.AddSingleton<IHealthCheckPublisher>(provider => provider.GetRequiredService<DeadLetterHealthSampler>());
+        services.AddHealthChecks().AddCheck<DeadLetterHealthCheck>(DeadLetterHealthCheck.Name, HealthStatus.Degraded);
+        services.Configure<HealthCheckPublisherOptions>(options =>
+        {
+            options.Period = TimeSpan.FromSeconds(60);
+            options.Timeout = TimeSpan.FromSeconds(5);
+            // Solo ejecuta el muestreador. Los checks de HTTP se siguen evaluando a pedido.
+            options.Predicate = static _ => false;
+        });
 
         // Wolverine se configura antes de que exista el contenedor, así que lee aquí las mismas secciones que Application
         // inscribe y valida al arrancar; el singleton DatabaseConnections de DI sigue resolviéndose perezosamente en
