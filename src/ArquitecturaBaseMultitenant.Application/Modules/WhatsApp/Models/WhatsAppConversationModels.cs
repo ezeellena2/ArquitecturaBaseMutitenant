@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
@@ -70,7 +72,8 @@ public sealed record WhatsAppConversationListRequest : PagedRequest
 }
 
 /// <summary>
-/// Un mensaje de la conversación. Las notas nunca salen a Meta; los archivos se informan sin descarga hasta la E14. Un
+/// Un mensaje de la conversación. Las notas nunca salen a Meta. En las bandejas, los archivos se describen
+/// por separado del contenido del mensaje. Un
 /// mensaje saliente sin author es la respuesta automática del bot, salvo que tenga SentFromPhone.
 /// </summary>
 public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKind Kind, Domain.WhatsApp.WhatsAppMessageDirection Direction,
@@ -90,6 +93,11 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
 
     /// <summary>La tarjeta de un formulario enviado o recibido en la conversación (E14, K1); <c>null</c> en los demás mensajes.</summary>
     public WhatsAppChatMessageFormResponse? Form { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppChatFileResponse? File { get; init; }
+
+    public WhatsAppChatMessageResponse WithoutFiles() => this with { File = null, Form = Form?.WithoutFiles() };
 }
 
 /// <summary>La conversación y sus mensajes: la página 1 trae los más recientes, en orden descendente.</summary>
@@ -144,13 +152,27 @@ public sealed record WhatsAppConversationLastFormResponse(string? FormName, What
 
 /// <summary>
 /// La tarjeta de un formulario en el hilo del chat (E14, K1): al salir (<c>Waiting</c>, <c>Answered</c> o <c>Unanswered</c>) y al
-/// llegar (<c>Saving</c>, <c>Saved</c>, <c>Rejected</c>, <c>Late</c> o <c>Unrecognized</c>). Sin <c>formrecords.read</c>,
+/// llegar (<c>Saving</c>, <c>Receiving</c>, <c>Saved</c>, <c>Rejected</c>, <c>Late</c> o <c>Unrecognized</c>). Sin <c>formrecords.read</c>,
 /// <see cref="CanReadValues"/> es <c>false</c> y <see cref="Values"/> va en <c>null</c>.
 /// </summary>
 public sealed record WhatsAppChatMessageFormResponse(Guid? SessionId, string? FormName, int? VersionNumber,
     WhatsAppMessageFormState State, string? ErrorCode, string? ErrorFieldLabel, string? DisplayNumber,
     IReadOnlyList<WhatsAppFormValueResponse>? Values, bool CanReadValues)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? FormId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? RecordId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<StructuredRecordFileResponse>? Files { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? FileCount { get; init; }
+
+    public WhatsAppChatMessageFormResponse WithoutFiles() => this with { FormId = null, RecordId = null, Files = null, FileCount = null };
+
     public override string ToString() => nameof(WhatsAppChatMessageFormResponse);
 }
 

@@ -23,7 +23,37 @@ public sealed class ClosedStageNo501ContractTests
     // Rutas temporales publicadas en la K1 de una etapa abierta (clave: "VERBO /api/..." -> número de etapa).
     // Apenas la etapa entra en HarnessStage.ClosedStages (o apenas el método deja de devolver ContractErrors.NotImplemented),
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
-    private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal)
+    {
+        ["GET /api/organization/forms/settings"] = 18,
+        ["PUT /api/organization/forms/settings"] = 18,
+        ["GET /api/platform/forms/settings"] = 18,
+        ["PUT /api/platform/forms/settings"] = 18,
+        ["GET /api/organization/forms/{id}/records/{recordId}/files/{fileId}/thumbnail"] = 18,
+        ["GET /api/organization/forms/{id}/records/{recordId}/files/{fileId}/content"] = 18,
+        ["POST /api/organization/whatsapp/customers/conversations/{id}/attachments"] = 18,
+        ["GET /api/organization/whatsapp/customers/conversations/{id}/files/{fileId}/thumbnail"] = 18,
+        ["GET /api/organization/whatsapp/customers/conversations/{id}/files/{fileId}/content"] = 18,
+        ["POST /api/organization/whatsapp/internal/conversations/{id}/attachments"] = 18,
+        ["GET /api/organization/whatsapp/internal/conversations/{id}/files/{fileId}/thumbnail"] = 18,
+        ["GET /api/organization/whatsapp/internal/conversations/{id}/files/{fileId}/content"] = 18,
+        ["POST /api/platform/whatsapp/conversations/{id}/attachments"] = 18,
+        ["GET /api/platform/whatsapp/conversations/{id}/files/{fileId}/thumbnail"] = 18,
+        ["GET /api/platform/whatsapp/conversations/{id}/files/{fileId}/content"] = 18,
+    };
+
+    private static readonly Lazy<HashSet<string>> TemporaryPlaceholderKeys = new(() =>
+    {
+        var api = typeof(ControllerResultExtensions).Assembly;
+        var actions = ControllerActions(api).Where(Declares501Response).ToArray();
+        return TemporaryPlaceholderOperationKeys(api, actions, OpenStageTemporary501Routes, HarnessStage.ClosedStages.ToHashSet());
+    });
+
+    internal static bool IsTemporaryPlaceholder(MethodInfo action) =>
+        Declares501Response(action) && TemporaryPlaceholderKeys.Value.Contains(FormatControllerOperationKey(action));
+
+    internal static IEnumerable<string> TemporaryPlaceholdersWithoutLeadingSlash() =>
+        TemporaryPlaceholderKeys.Value.Select(key => key.Replace(" /", " ", StringComparison.Ordinal));
 
     [Fact]
     public void Connected_controller_actions_never_declare_501_NotImplemented()
@@ -119,12 +149,38 @@ public sealed class ClosedStageNo501ContractTests
         Assert.Equal(["GET /api/organization/whatsapp/conversations/{id}/forms"], violations);
     }
 
+    [Fact]
+    public void Only_real_stubs_on_the_open_stage_list_are_temporarily_exempt()
+    {
+        var connected = typeof(FixtureController).GetMethod(nameof(FixtureController.ConnectedResidual501))!;
+        var stub = typeof(FixtureController).GetMethod(nameof(FixtureController.PendingPlaceholder501))!;
+        var inheritedStub = typeof(InheritedFixtureController).GetMethod(nameof(InheritedFixtureController.Get))!;
+        var entries = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["GET /api/fixtures/connected-residual"] = 99,
+            ["GET /api/fixtures/pending"] = 99,
+            ["GET /api/fixtures/inherited/{id}"] = 99,
+        };
+
+        var actual = TemporaryPlaceholderOperationKeys(typeof(FixtureController).Assembly, [connected, stub, inheritedStub], entries, new HashSet<int>());
+        Assert.Equal(["GET /api/fixtures/inherited/{id}", "GET /api/fixtures/pending"], actual.Order(StringComparer.Ordinal));
+        Assert.Empty(TemporaryPlaceholderOperationKeys(typeof(FixtureController).Assembly, [stub, inheritedStub], entries, new HashSet<int> { 99 }));
+    }
+
     private static MethodInfo[] ControllerActions(Assembly apiAssembly) =>
         apiAssembly.GetTypes()
             .Where(type => type is { IsAbstract: false } && type.IsSubclassOf(typeof(ControllerBase)))
             .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Public))
             .Where(method => method.GetCustomAttributes<HttpMethodAttribute>(inherit: true).Any())
             .ToArray();
+
+    private static HashSet<string> TemporaryPlaceholderOperationKeys(Assembly assembly, MethodInfo[] actions,
+        IReadOnlyDictionary<string, int> temporaryByOperation, IReadOnlySet<int> closedStages) =>
+        ActionsReachingNotImplementedError(assembly, actions)
+            .Where(Declares501Response)
+            .Select(FormatControllerOperationKey)
+            .Where(key => IsPermittedOpenStage501(key, temporaryByOperation, closedStages))
+            .ToHashSet(StringComparer.Ordinal);
 
     private static HashSet<MethodInfo> ActionsReachingNotImplementedError(
         Assembly assembly,
@@ -198,7 +254,7 @@ public sealed class ClosedStageNo501ContractTests
     {
         var httpAttribute = action.GetCustomAttributes<HttpMethodAttribute>(inherit: true).First();
         var verb = httpAttribute.HttpMethods.First().ToUpperInvariant();
-        var controllerRoute = action.DeclaringType?
+        var controllerRoute = action.ReflectedType?
             .GetCustomAttributes<RouteAttribute>(inherit: true)
             .FirstOrDefault()?.Template?.Trim('/') ?? string.Empty;
         var actionRoute = httpAttribute.Template?.Trim('/') ?? string.Empty;
@@ -292,4 +348,14 @@ public sealed class ClosedStageNo501ContractTests
         [ProducesResponseType(StatusCodes.Status200OK)]
         public OkResult ConnectedClean() => Ok();
     }
+
+    private abstract class FixtureControllerBase : ControllerBase
+    {
+        [HttpGet("{id:guid}")]
+        [ProducesProblem(StatusCodes.Status501NotImplemented)]
+        public IActionResult Get() => Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    }
+
+    [Route("api/fixtures/inherited")]
+    private sealed class InheritedFixtureController : FixtureControllerBase;
 }

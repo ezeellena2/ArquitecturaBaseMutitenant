@@ -2,10 +2,12 @@ using System.Globalization;
 using System.Resources;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.OpenApi;
 
@@ -35,6 +37,7 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
         ("WhatsAppSendableFormResponse", "optionCounts", WhatsAppFeature.MaxFlowQuestions),
         ("WhatsAppSendableFormResponse", "offerProblems", WhatsAppFeature.MaxFlowQuestions + 1),
         ("WhatsAppChatMessageFormResponse", "values", WhatsAppFeature.MaxFlowQuestions),
+        ("WhatsAppChatMessageFormResponse", "files", StructuredRecordFileResponse.MaxFilesPerResponse),
     ];
 
     private static readonly (string Schema, string Property, int MaxLength)[] Lengths =
@@ -65,14 +68,18 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
             DescribeUncertain(schemas);
             DescribeSettings(schemas);
             DescribeFormSchemas(schemas);
+            DescribePersonalMessagesWithoutFiles(document, schemas);
         }
 
         foreach (var (path, item) in document.Paths.Where(pair => IsOwnPath(pair.Key)))
             foreach (var (method, operation) in item.Operations ?? [])
             {
+                var errors = Errors(path, method);
+                if (operation.Responses?.ContainsKey("501") == true)
+                    errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
                 HttpContractDocumentation.Describe(document, path, method,
                     "Atención por WhatsApp (ADR 0038). La organización sale del token y el número de Meta; nunca del cuerpo.",
-                    Errors(path, method), idempotent: method == HttpMethod.Post && IsCreation(path), authenticated: true);
+                    errors, idempotent: method == HttpMethod.Post && IsCreation(path), authenticated: true);
                 Append(operation, Description(path));
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
                 operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(path.StartsWith("/api/me/", StringComparison.Ordinal) ? "consumer"
@@ -81,6 +88,7 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
                 operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(path.StartsWith("/api/platform/", StringComparison.Ordinal)
                     ? "installed-management" : "feature:" + WhatsAppFeature.Key)!);
                 LimitTags(operation);
+                DescribeChatFiles(operation, path, method);
             }
 
         DescribeCrossModuleFormErrors(document);
@@ -130,6 +138,7 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
             if (method == HttpMethod.Post || method == HttpMethod.Put) Add(409, WhatsAppErrors.TeamNameTakenCode, "name");
         }
         AddConversationErrors(path, Add);
+        AddChatFileErrors(path, errors, Add);
         AddConversationFormErrors(path, method, errors, Add);
         AddSettingsAndContactErrors(path, method, errors, Add);
         if (path.Contains("/templates", StringComparison.Ordinal) && !path.Contains("/conversations/", StringComparison.Ordinal))

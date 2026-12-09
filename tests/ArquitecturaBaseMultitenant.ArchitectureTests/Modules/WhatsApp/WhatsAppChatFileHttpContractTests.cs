@@ -1,0 +1,94 @@
+using System.Reflection;
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
+using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.ArchitectureTests;
+
+public sealed class WhatsAppChatFileHttpContractTests
+{
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
+    [Theory]
+    [InlineData("/api/organization/whatsapp/customers", "business", "whatsapp.customers", "feature:whatsapp")]
+    [InlineData("/api/organization/whatsapp/internal", "business", "whatsapp.internal", "feature:whatsapp")]
+    [InlineData("/api/platform/whatsapp", "platform", "platform.whatsapp.attend", "installed-management")]
+    public void Each_active_inbox_describes_multipart_and_binary_files(string scope, string access, string permission, string gate)
+    {
+        using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs/contracts/openapi.json")));
+        var paths = contract.RootElement.GetProperty("paths");
+        var conversation = scope + "/conversations/{id}";
+        var upload = paths.GetProperty(conversation + "/attachments").GetProperty("post");
+        var thumbnail = paths.GetProperty(conversation + "/files/{fileId}/thumbnail").GetProperty("get");
+        var file = paths.GetProperty(conversation + "/files/{fileId}/content").GetProperty("get");
+        foreach (var operation in new[] { upload, thumbnail, file })
+        {
+            Assert.Equal(access, operation.GetProperty("x-access").GetString());
+            Assert.Equal(permission, Assert.Single(operation.GetProperty("x-permissions").EnumerateArray()).GetString());
+            Assert.Equal(gate, operation.GetProperty("x-module-gate").GetString());
+        }
+
+        Assert.Equal("DurableReference", upload.GetProperty("x-idempotency-mode").GetString());
+        Assert.Equal("application/json", Assert.Single(upload.GetProperty("responses").GetProperty("202").GetProperty("content").EnumerateObject()).Name);
+        var multipart = upload.GetProperty("requestBody").GetProperty("content").GetProperty("multipart/form-data").GetProperty("schema");
+        Assert.Equal("file", Assert.Single(multipart.GetProperty("required").EnumerateArray()).GetString());
+        var properties = multipart.GetProperty("properties");
+        Assert.Equal("binary", properties.GetProperty("file").GetProperty("format").GetString());
+        Assert.Equal(1024, properties.GetProperty("text").GetProperty("maxLength").GetInt32());
+        Assert.Equal("binary", thumbnail.GetProperty("responses").GetProperty("200").GetProperty("content")
+            .GetProperty("image/jpeg").GetProperty("schema").GetProperty("format").GetString());
+        Assert.True(file.GetProperty("responses").TryGetProperty("206", out _));
+        Assert.DoesNotContain(paths.EnumerateObject(), path => path.Name.StartsWith("/api/me/whatsapp/", StringComparison.Ordinal)
+            && (path.Name.EndsWith("/attachments", StringComparison.Ordinal) || path.Name.Contains("/files/", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Personal_projection_omits_file_metadata_even_if_the_inbox_message_has_it()
+    {
+        var messages = new WhatsAppChatMessageResponse(Guid.Empty, WhatsAppChatMessageKind.Media, WhatsAppMessageDirection.Inbound,
+            null, null, WhatsAppMediaKind.Image, WhatsAppChatMessageStatus.Received, null, default)
+        {
+            File = new WhatsAppChatFileResponse(Guid.Empty, "private.jpg", WhatsAppChatFileKind.Image, "image/jpeg", 1, WhatsAppChatFileState.Stored, true),
+            Form = new WhatsAppChatMessageFormResponse(Guid.Empty, "Form", 1, WhatsAppMessageFormState.Saved, null, null, null, null, true)
+            {
+                FormId = Guid.Empty, RecordId = Guid.Empty, Files = [], FileCount = 1,
+            },
+        };
+        var personal = JsonSerializer.SerializeToElement(messages.WithoutFiles(), WebJson);
+        Assert.False(personal.TryGetProperty("file", out _));
+        var form = personal.GetProperty("form");
+        foreach (var name in new[] { "formId", "recordId", "files", "fileCount" })
+            Assert.False(form.TryGetProperty(name, out _));
+    }
+
+    [Fact]
+    public void Personal_schema_does_not_offer_the_file_metadata_of_the_operational_conversation()
+    {
+        using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(SolutionRoot.FullPath, "docs/contracts/openapi.json")));
+        var schemas = contract.RootElement.GetProperty("components").GetProperty("schemas");
+        var messagePage = Resolve(schemas, schemas.GetProperty("PersonalWhatsAppConversationDetailResponse")
+            .GetProperty("properties").GetProperty("messages"));
+        var messages = Resolve(schemas, messagePage.GetProperty("properties").GetProperty("items").GetProperty("items"));
+        var properties = messages.GetProperty("properties");
+        Assert.False(properties.TryGetProperty("file", out _));
+        var formReference = Assert.Single(properties.GetProperty("form").GetProperty("oneOf").EnumerateArray(),
+            item => item.TryGetProperty("$ref", out _));
+        var form = Resolve(schemas, formReference).GetProperty("properties");
+        foreach (var name in new[] { "formId", "recordId", "files", "fileCount" })
+            Assert.False(form.TryGetProperty(name, out _));
+    }
+
+    private static JsonElement Resolve(JsonElement schemas, JsonElement reference) =>
+        schemas.GetProperty(reference.GetProperty("$ref").GetString()!.Split('/')[^1]);
+
+    [Fact]
+    public void The_upload_stub_does_not_bind_the_request_body()
+    {
+        var attachment = typeof(WhatsAppConversationsControllerBase).GetMethod(nameof(WhatsAppConversationsControllerBase.SendAttachment));
+        Assert.NotNull(attachment);
+        var temporary = attachment.GetCustomAttributes<ProducesProblemAttribute>().Any(value => value.StatusCode == 501);
+        if (temporary) Assert.Empty(attachment.GetParameters());
+    }
+}

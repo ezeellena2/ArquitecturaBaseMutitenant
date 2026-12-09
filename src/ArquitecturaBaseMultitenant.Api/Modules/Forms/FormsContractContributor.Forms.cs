@@ -5,14 +5,18 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.OpenApi;
 using FormsPermissions = ArquitecturaBaseMultitenant.Domain.Authorization.Permissions.Forms;
+using PlatformPermissions = ArquitecturaBaseMultitenant.Domain.Authorization.PlatformPermissions;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
 
 internal sealed partial class FormsContractContributor
 {
     private const string FormsPrefix = "/api/organization/forms";
+    private const string OrganizationSettings = FormsPrefix + "/settings";
+    private const string PlatformSettings = "/api/platform/forms/settings";
     private const string PrefixPattern = "^[A-Z][A-Z0-9]{0,11}$";
 
     private static readonly string[] WhatsAppFormSendPaths =
@@ -55,6 +59,26 @@ internal sealed partial class FormsContractContributor
             searchPageSize.Enum = [.. PagedRequest.AllowedPageSizes.Select(size => (JsonNode)JsonValue.Create(size)!), null!];
         if (Property(schemas, "FormRecordFacetOptionsHttpRequest", "pageSize") is { } facetPageSize)
             facetPageSize.Enum = [.. PagedRequest.AllowedPageSizes.Select(size => (JsonNode)JsonValue.Create(size)!), null!];
+        DescribeFileSettingsSchema(schemas);
+    }
+
+    private static void DescribeFileSettingsSchema(IDictionary<string, IOpenApiSchema> schemas)
+    {
+        const string requestName = "UpdateFormSettingsHttpRequest";
+        if (!schemas.TryGetValue(requestName, out var candidate) || candidate is not OpenApiSchema settings) return;
+        settings.Required = new HashSet<string>(StringComparer.Ordinal) { "maxFileMiB", "version" };
+        if (Property(schemas, requestName, "maxFileMiB") is { } maxFileMiB)
+        {
+            maxFileMiB.Type = JsonSchemaType.Integer;
+            maxFileMiB.Minimum = "1";
+            maxFileMiB.Maximum = "25";
+        }
+        if (Property(schemas, requestName, "version") is { } version)
+        {
+            version.Type = JsonSchemaType.Integer;
+            version.Minimum = "0";
+            version.Maximum = "4294967295";
+        }
     }
 
     private static void DescribeFormsProblemProperties(OpenApiDocument document, IDictionary<string, IOpenApiSchema> properties)
@@ -80,18 +104,23 @@ internal sealed partial class FormsContractContributor
 
     private static void DescribeFormsOperations(OpenApiDocument document)
     {
-        foreach (var (path, item) in document.Paths.Where(pair => IsFormDefinitionPath(pair.Key)))
+        foreach (var (path, item) in document.Paths.Where(pair => IsFormDefinitionPath(pair.Key) || pair.Key == PlatformSettings))
             foreach (var (method, operation) in item.Operations ?? [])
             {
+                var platform = path == PlatformSettings;
                 var idempotent = IsFormsIdempotent(path, method);
+                var errors = FormErrors(path, method);
+                if (operation.Responses?.ContainsKey("501") == true)
+                    errors.Add(HttpContractDocumentation.CoreError(501, ContractErrors.NotImplementedCode));
+                var context = platform
+                    ? "Configuración de Formularios de Plataforma."
+                    : "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404.";
                 HttpContractDocumentation.Describe(document, path, method,
-                    "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404. "
-                    + FormDescription(path, method),
-                    FormErrors(path, method), idempotent: idempotent, authenticated: true);
+                    context + " " + FormDescription(path, method), errors, idempotent: idempotent, authenticated: true);
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
-                operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create("business")!);
+                operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(platform ? "platform" : "business")!);
                 operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray(JsonValue.Create(FormPermission(path, method))));
-                operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create("feature:forms")!);
+                operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(platform ? "installed-management" : "feature:forms")!);
                 if (idempotent) operation.Extensions["x-idempotency-mode"] = new JsonNodeExtension(JsonValue.Create("BufferedJson")!);
                 if (path.EndsWith("/preview", StringComparison.Ordinal)
                     && operation.Responses?.TryGetValue("200", out var previewResponse) == true
@@ -108,6 +137,8 @@ internal sealed partial class FormsContractContributor
                     && operation.Responses?.TryGetValue("200", out var exportResponse) == true
                     && exportResponse is OpenApiResponse file)
                     DescribeFileHeaders(file);
+                if (IsRecordFilePath(path))
+                    HttpFileContractDocumentation.Describe(operation, thumbnail: path.EndsWith("/thumbnail", StringComparison.Ordinal));
                 foreach (var response in operation.Responses?.Values.AsEnumerable() ?? [])
                     if (response.Content?.ContainsKey("application/json") == true)
                     { response.Content.Remove("text/plain"); response.Content.Remove("text/json"); }
@@ -157,12 +188,21 @@ internal sealed partial class FormsContractContributor
         path == FormsPrefix || path.StartsWith(FormsPrefix + "/", StringComparison.Ordinal)
             && !path.StartsWith(Prefix, StringComparison.Ordinal) && !IsPersonDataPath(path);
 
+    private static bool IsRecordFilePath(string path) => path.Contains("/records/{recordId}/files/{fileId}/", StringComparison.Ordinal);
+
     /// <summary>Solo los POST con 201 o 202 llevan Idempotency-Key (el alta, publicar y copiar, E17); las búsquedas y lecturas de respuestas (E15), publication-checks/check/resolution/discard y dar de baja (E17) responden 200 y no la llevan.</summary>
     private static bool IsFormsIdempotent(string path, HttpMethod method) =>
         method == HttpMethod.Post && (path == FormsPrefix || path.EndsWith("/publications", StringComparison.Ordinal)
             || path.EndsWith("/copies", StringComparison.Ordinal));
 
-    private static string FormPermission(string path, HttpMethod method) =>
+    private static string FormPermission(string path, HttpMethod method) => path switch
+    {
+        PlatformSettings => PlatformPermissions.Settings.Manage,
+        OrganizationSettings when method == HttpMethod.Put => FormsPermissions.Manage,
+        _ => FormDefinitionPermission(path, method),
+    };
+
+    private static string FormDefinitionPermission(string path, HttpMethod method) =>
         path.EndsWith("/records/export", StringComparison.Ordinal)
             ? FormsPermissions.RecordsExport
             : path == FormsPrefix + "/overview"
@@ -217,7 +257,6 @@ internal sealed partial class FormsContractContributor
         var remove = method == HttpMethod.Delete;
         var copy = path.EndsWith("/copies", StringComparison.Ordinal);
         var filteredRecords = recordSearch || recordFacets || recordFacetOptions || recordNavigation || recordExport || recordDashboard;
-        var withId = path.Contains("{id}", StringComparison.Ordinal);
 
         if (list || overview || create || updateDraft || createPublication || resolvePublication || filteredRecords || updateDashboardSettings || copy)
             errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
@@ -226,7 +265,7 @@ internal sealed partial class FormsContractContributor
             errors.AddRange([HttpContractDocumentation.CoreError(400, "Request.IdempotencyKeyRequired"),
                 HttpContractDocumentation.CoreError(422, "Request.IdempotencyKeyReused"), HttpContractDocumentation.CoreError(409, "Request.InProgress")]);
         if (updateDraft || remove) errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
-        if (withId) Add(404, FormDefinitionErrors.NotFoundCode);
+        AddFileSettingsErrors(path, method, createPublication, errors);
         if (create || updateDraft)
         {
             errors.Add(HttpContractDocumentation.CoreError(413, ApiErrorCodes.InvalidRequest));
@@ -293,6 +332,23 @@ internal sealed partial class FormsContractContributor
         return errors;
     }
 
+    private static void AddFileSettingsErrors(string path, HttpMethod method, bool createPublication, List<HttpContractError> errors)
+    {
+        if (path.Contains("{id}", StringComparison.Ordinal))
+            errors.Add(FormTextError(404, IsRecordFilePath(path) ? FormRecordErrors.FileNotFoundCode : FormDefinitionErrors.NotFoundCode));
+        if ((path == OrganizationSettings || path == PlatformSettings) && method == HttpMethod.Put)
+        {
+            errors.Add(HttpContractDocumentation.CoreError(400, "Validation.Failed"));
+            errors.Add(HttpContractDocumentation.CoreError(409, "General.ConcurrencyConflict", "version"));
+            errors.Add(FormTextError(400, FormSettingsErrors.InvalidCode, "maxFileMiB"));
+        }
+        if (createPublication || path.EndsWith("/publication-checks", StringComparison.Ordinal) && method == HttpMethod.Post)
+        {
+            errors.Add(FormTextError(400, FormDraftErrors.TooManyFilesCode, "questions"));
+            errors.Add(FormTextError(503, FormPublicationErrors.FilesUnavailableCode));
+        }
+    }
+
     private static HttpContractError FormTextError(int status, string code, string? field = null) =>
         new(status, code, field,
             Resources.GetString(code, CultureInfo.GetCultureInfo("es")) ?? code,
@@ -305,6 +361,12 @@ internal sealed partial class FormsContractContributor
             : "Alta con el primer borrador y Location; sin prefix, el servidor propone uno libre a partir del nombre.";
         if (path == FormsPrefix + "/overview")
             return "Listado paginado de formularios publicados para quien tiene formrecords.read sin forms.read (E15, 79): devuelve el nombre de la versión activa y sort por name, recordCount, lastRecordNumber o lastRecordAtUtc, con - delante el otro sentido. status es Active por omisión o Deactivated, y cada fila suma deactivatedAtUtc (E17).";
+        if (path == PlatformSettings || path == OrganizationSettings) return method == HttpMethod.Get
+            ? "Devuelve el máximo por archivo en MiB y su versión. Sin fila, versión 0. En la organización también devuelve el máximo de Plataforma."
+            : "Guarda maxFileMiB con la versión leída y devuelve la versión nueva. Un cambio concurrente devuelve 409.";
+        if (IsRecordFilePath(path)) return path.EndsWith("/thumbnail", StringComparison.Ordinal)
+            ? "Miniatura JPEG en línea de un archivo de una respuesta."
+            : "Original de un archivo de una respuesta, en línea si es foto y como adjunto si es documento.";
         if (path.EndsWith("/filter-counts", StringComparison.Ordinal)) return "{all, deactivated}: los activos y los dados de baja que dice el resumen del listado (262, E17).";
         if (path.EndsWith("/draft", StringComparison.Ordinal)) return "Guarda el borrador con concurrencia optimista (version) y devuelve la versión nueva y las identidades emitidas en el mismo orden. Una pregunta «De un catálogo» puede traer recipientFilters (E16): {fieldId, mode, personDataId?, value?}, con mode fixed o recipient; al leerla vuelven con fieldName, personDataName y valueLabel.";
         if (path.EndsWith("/publication-checks", StringComparison.Ordinal)) return "Comprueba qué se publica en el diálogo sin escribir nada (T8 y T25): devuelve contentHash, canPublish, nextVersionNumber, issues, changes y warnings (E16): MaxOptionsPerRecipient (solo si pasa el límite) y NoOptionsForRecipients (si da cero, 157) con max y maxLabel, PeopleWithoutData con people y dataName, y NotForCustomers. Un cambio de filtro cuenta como una pregunta cambiada en changes. nextRecordNumber es la próxima respuesta, armada como displayNumber (E17), y sobre un formulario dado de baja no hay NothingToPublish: publicarlo es reactivarlo, y reactivates lo dice.";

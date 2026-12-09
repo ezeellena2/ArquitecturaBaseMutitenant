@@ -191,4 +191,10 @@
   <data name="Forms.PersonData.InUse" xml:space="preserve"><value>A form uses it: you can't change its type or catalog or deactivate it.</value></data>
   <data name="Forms.PersonData.ValueRemovalNotConfirmed" xml:space="preserve"><value>Confirm that the values will be deleted.</value></data>
   <data name="Forms.PersonData.ValueInvalid" xml:space="preserve"><value>This value isn't valid.</value></data>
+  <data name="Forms.Record.FileNotFound" xml:space="preserve"><value>We couldn't find the file.</value></data>
+  <data name="Forms.Draft.TooManyFiles" xml:space="preserve"><value>WhatsApp accepts 10 files per response.</value></data>
+  <data name="Forms.Publication.FilesUnavailable" xml:space="preserve"><value>File storage isn't set up yet.</value></data>
+  <data name="Forms.Record.FileRejected" xml:space="preserve"><value>A file isn't what it claims to be.</value></data>
+  <data name="Forms.Record.FileDownloadFailed" xml:space="preserve"><value>A file couldn't be downloaded from WhatsApp.</value></data>
+  <data name="Forms.Settings.Invalid" xml:space="preserve"><value>Choose a size between 1 and {0} MB.</value></data>
 </root>

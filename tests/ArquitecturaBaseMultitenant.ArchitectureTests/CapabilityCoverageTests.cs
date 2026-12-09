@@ -26,7 +26,9 @@ public sealed class CapabilityCoverageTests
         Assert.All(exemptions, entry => Assert.False(string.IsNullOrWhiteSpace(entry.Value)));
         Assert.Empty(exemptions.Keys.Intersect(covered, Routes));
         Assert.Empty(exemptions.Keys.Except(business, Routes));
-        var gaps = business.Except(covered, Routes).Except(exemptions.Keys, Routes).Order(Routes).ToArray();
+        var gaps = business.Except(covered, Routes).Except(exemptions.Keys, Routes)
+            .Except(ClosedStageNo501ContractTests.TemporaryPlaceholdersWithoutLeadingSlash(), Routes)
+            .Order(Routes).ToArray();
         Assert.True(gaps.Length == 0, string.Join(Environment.NewLine, gaps));
     }
 

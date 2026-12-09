@@ -10,4 +10,13 @@ public enum FormQuestionType
     YesNo,
     Choice,
     MultiChoice,
+    Photo,
+    Document,
+}
+
+/// <summary>Origen permitido de la foto que responde a una pregunta.</summary>
+public enum FormPhotoSource
+{
+    CameraOrGallery,
+    CameraOnly,
 }

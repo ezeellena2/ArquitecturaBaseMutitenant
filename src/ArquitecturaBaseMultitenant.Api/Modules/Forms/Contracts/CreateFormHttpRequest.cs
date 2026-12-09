@@ -21,7 +21,8 @@ public sealed record CreateFormHttpRequest(string? Name, string? Prefix, FormAud
 public sealed record FormQuestionHttpInput(Guid? FieldId, FormQuestionType? Type, string? Label, string? Help, bool? Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentationHttpInput? Presentation, IReadOnlyList<FormChoiceHttpInput>? Options,
-    IReadOnlyList<FormRecipientFilterHttpInput>? RecipientFilters = null)
+    IReadOnlyList<FormRecipientFilterHttpInput>? RecipientFilters = null,
+    FormPhotoSource? PhotoSource = null, int? MinFiles = null, int? MaxFiles = null)
 {
     public override string ToString() => nameof(FormQuestionHttpInput);
 }

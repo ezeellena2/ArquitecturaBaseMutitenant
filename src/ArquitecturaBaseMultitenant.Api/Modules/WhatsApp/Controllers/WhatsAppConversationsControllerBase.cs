@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.AspNetCore.Mvc;
 
@@ -85,6 +86,47 @@ public abstract class WhatsAppConversationsControllerBase(IWhatsAppConversationS
     public async Task<IActionResult> Send([FromRoute] Guid id, [FromBody] SendWhatsAppMessageHttpRequest request, CancellationToken cancellationToken) =>
         (await service.SendAsync(Inbox, id, new SendWhatsAppMessageRequest(request.Text), cancellationToken))
         .ToCreatedResult(this, nameof(Get), _ => new { id });
+
+    // K1 describe el multipart sin enlazarlo. B11 instala la barrera de subida antes de enlazar o leer el cuerpo.
+    [HttpPost("conversations/{id:guid}/attachments")]
+    [Consumes("multipart/form-data")]
+    [Idempotent(Mode = IdempotencyMode.DurableReference)]
+    [ProducesResponseType<WhatsAppChatAttachmentAcceptedResponse>(202, "application/json")]
+    [ProducesProblem(400)]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(409)]
+    [ProducesProblem(413)]
+    [ProducesProblem(415)]
+    [ProducesProblem(422)]
+    [ProducesProblem(429)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult SendAttachment() =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("conversations/{id:guid}/files/{fileId:guid}/thumbnail")]
+    [ProducesResponseType<byte[]>(200, "image/jpeg")]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetFileThumbnail([FromRoute] Guid id, [FromRoute] Guid fileId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("conversations/{id:guid}/files/{fileId:guid}/content")]
+    [ProducesResponseType<byte[]>(200, "application/octet-stream")]
+    [ProducesResponseType<byte[]>(206, "application/octet-stream")]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(416)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetFileContent([FromRoute] Guid id, [FromRoute] Guid fileId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
 
     [HttpPost("conversations/{id:guid}/notes")]
     [Idempotent]

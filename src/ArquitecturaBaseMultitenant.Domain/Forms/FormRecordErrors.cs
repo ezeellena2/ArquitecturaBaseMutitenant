@@ -5,6 +5,10 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// <summary>Errores al capturar o consultar una respuesta de un formulario (E14 y E15); los textos están en FormsTexts.</summary>
 public static class FormRecordErrors
 {
+    public const string FileNotFoundCode = "Forms.Record.FileNotFound";
+    public const string FileRejectedCode = "Forms.Record.FileRejected";
+    public const string FileDownloadFailedCode = "Forms.Record.FileDownloadFailed";
+
     public const string NotFoundCode = "Forms.Record.NotFound";
     public static readonly Error NotFound = Error.NotFound(NotFoundCode, "We couldn't find that response.");
 

@@ -5,6 +5,8 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// <summary>Errores del borrador de un formulario y sus preguntas (E14, §4, y sus filtros, E16); los textos están en FormsTexts.</summary>
 public static class FormDraftErrors
 {
+    public const string TooManyFilesCode = "Forms.Draft.TooManyFiles";
+
     public const string QuestionInvalidCode = "Forms.Draft.QuestionInvalid";
     public static Error QuestionInvalid(int index) =>
         Field(QuestionInvalidCode, "Check this question.", $"questions.{index}", ErrorType.Validation);

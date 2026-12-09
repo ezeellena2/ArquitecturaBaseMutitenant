@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
 /// <summary>
@@ -28,6 +30,9 @@ public sealed record FormRetirementResponse(FormRetirementState State, DateTime?
 public sealed record FormLifecycleResponse(int OpenSends, DateTime? LastExpiresAtUtc, int? RecordCount,
     FormRetirementResponse? Retirement)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? HasFiles { get; init; }
+
     public override string ToString() => nameof(FormLifecycleResponse);
 }
 

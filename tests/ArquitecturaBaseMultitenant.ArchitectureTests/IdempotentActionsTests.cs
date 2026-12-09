@@ -49,9 +49,10 @@ public sealed class IdempotentActionsTests
     public void Durable_posts_declare_a_concrete_verifier()
     {
         var violations = typeof(ControllerResultExtensions).Assembly.GetTypes()
-            .Where(type => type.IsSubclassOf(typeof(ControllerBase)))
+            .Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(ControllerBase)))
             .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Public))
             .Where(method => !DeclaresDurableVerifier(method))
+            .Where(method => !ClosedStageNo501ContractTests.IsTemporaryPlaceholder(method))
             .Select(method => $"{method.DeclaringType?.Name}.{method.Name}");
 
         Assert.Empty(violations);

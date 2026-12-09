@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.OpenApi;
@@ -58,6 +59,7 @@ internal sealed partial class FormsContractContributor : IHttpContractContributo
         ("ExportFormRecordsHttpRequest", "visibleKeys", FormLimits.MaxVisibleColumnKeys),
         ("UpdateFormDashboardSettingsHttpRequest", "hiddenCards", FormLimits.MaxDashboardSettingKeys),
         ("FormRecordValueResponseFormRecordChoicesValueResponse", "choices", FormLimits.MaxMultiChoiceOptions),
+        ("FormRecordValueResponseFormRecordFilesValueResponse", "files", StructuredRecordFileResponse.MaxFilesPerResponse),
         ("FormRecordChoicesValueResponse", "choices", FormLimits.MaxMultiChoiceOptions),
         ("FormRecordChoiceResponse", "fields", FormCatalogLimits.MaxFields),
         ("FormRecordFacetsResponse", "dimensions", FormLimits.MaxFacetDimensions),

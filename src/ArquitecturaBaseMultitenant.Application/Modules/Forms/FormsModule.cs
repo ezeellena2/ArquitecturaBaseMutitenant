@@ -21,6 +21,7 @@ public static class FormsModule
             .Validate(FormsOptions.IsValid, "Forms needs at least one file operation per organization, room for one organization in the installation and time limits within the barrier's life.")
             .ValidateOnStart();
         services.AddSingleton<IFeatureDefinitionContributor, FormsFeatureDefinitionContributor>();
+        services.AddScoped<IModuleCapabilityContributor, FormsCapabilityContributor>();
         services.AddScoped<IModuleActivationObserver, FormsModuleActivationObserver>();
         services.AddSingleton<IErrorTextSource, FormsErrorTextSource>();
         services.AddScoped<IFormCatalogService, FormCatalogService>();

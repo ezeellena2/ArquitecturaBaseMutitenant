@@ -5,6 +5,8 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// <summary>Errores de publicar un formulario, consultar a Meta y abrir la vista oficial (E14, §4); los textos están en FormsTexts.</summary>
 public static class FormPublicationErrors
 {
+    public const string FilesUnavailableCode = "Forms.Publication.FilesUnavailable";
+
     public const string IncompleteCode = "Forms.Publication.Incomplete";
     public static Error Incomplete(IReadOnlyDictionary<string, string[]> errors) =>
         new ValidationError(IncompleteCode, "This is missing.", errors, ErrorType.Validation);

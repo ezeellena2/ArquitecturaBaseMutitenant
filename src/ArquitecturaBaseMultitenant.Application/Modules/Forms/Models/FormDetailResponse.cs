@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -13,6 +14,9 @@ public sealed record FormDetailResponse(Guid Id, string Name, string Prefix, boo
     bool HasConnectedNumber, DateTime ModifiedAtUtc, string? ModifiedBy, uint Version,
     FormDeactivatedResponse? Deactivated, bool HasRecords, FormRetirementResponse? Retirement)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxFileMiB { get; init; }
+
     public override string ToString() => nameof(FormDetailResponse);
 }
 
@@ -26,6 +30,15 @@ public sealed record FormQuestionResponse(Guid FieldId, FormQuestionType Type, s
     FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceResponse> Options,
     IReadOnlyList<FormRecipientFilterResponse>? RecipientFilters = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormPhotoSource? PhotoSource { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MinFiles { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxFiles { get; init; }
+
     public override string ToString() => nameof(FormQuestionResponse);
 }
 

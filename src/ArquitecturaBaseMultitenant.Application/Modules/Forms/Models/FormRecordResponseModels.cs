@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -78,6 +79,7 @@ public sealed record FormRecordCompanyResponse(Guid Id, string Name)
 [JsonDerivedType(typeof(FormRecordDateValueResponse), "date")]
 [JsonDerivedType(typeof(FormRecordBoolValueResponse), "bool")]
 [JsonDerivedType(typeof(FormRecordChoicesValueResponse), "choices")]
+[JsonDerivedType(typeof(FormRecordFilesValueResponse), "files")]
 public abstract record FormRecordValueResponse
 {
     public override string ToString() => GetType().Name;
@@ -111,6 +113,12 @@ public sealed record FormRecordBoolValueResponse(bool Bool) : FormRecordValueRes
 public sealed record FormRecordChoicesValueResponse(IReadOnlyList<FormRecordChoiceResponse> Choices) : FormRecordValueResponse
 {
     public override string ToString() => nameof(FormRecordChoicesValueResponse);
+}
+
+/// <summary>Archivos de una pregunta, en el orden de la respuesta.</summary>
+public sealed record FormRecordFilesValueResponse(IReadOnlyList<StructuredRecordFileResponse> Files) : FormRecordValueResponse
+{
+    public override string ToString() => nameof(FormRecordFilesValueResponse);
 }
 
 /// <summary>Una opción sellada en una pregunta de selección, con sus datos de catálogo si aplica (E15, precisión 5).</summary>

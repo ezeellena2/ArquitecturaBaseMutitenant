@@ -61,9 +61,10 @@ public sealed class DurableIdempotencyArchitectureTests
     public void DurableReference_endpoints_use_DurableIdempotencyAdapter_or_the_two_frozen_historical_adapters()
     {
         var violations = typeof(ControllerResultExtensions).Assembly.GetTypes()
-            .Where(type => type.IsSubclassOf(typeof(ControllerBase)))
+            .Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(ControllerBase)))
             .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Public))
             .Where(HasDisallowedDurableReferenceVerifier)
+            .Where(method => !ClosedStageNo501ContractTests.IsTemporaryPlaceholder(method))
             .Select(method => $"{method.DeclaringType?.FullName}.{method.Name}")
             .Order(StringComparer.Ordinal)
             .ToArray();

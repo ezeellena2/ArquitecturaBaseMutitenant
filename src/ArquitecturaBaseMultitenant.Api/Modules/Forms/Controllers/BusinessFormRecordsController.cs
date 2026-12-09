@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -102,6 +103,28 @@ public sealed class BusinessFormRecordsController(IFormRecordQueryService record
     [ProducesProblem(500)]
     public async Task<IActionResult> GetRecord([FromRoute] Guid id, [FromRoute] Guid recordId, CancellationToken cancellationToken) =>
         (await records.GetRecordAsync(id, recordId, cancellationToken)).ToActionResult(this);
+
+    [HttpGet("{id:guid}/records/{recordId:guid}/files/{fileId:guid}/thumbnail")]
+    [HasPermission(Permissions.Forms.RecordsRead)]
+    [ProducesResponseType<byte[]>(200, "image/jpeg")]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetFileThumbnail([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+
+    [HttpGet("{id:guid}/records/{recordId:guid}/files/{fileId:guid}/content")]
+    [HasPermission(Permissions.Forms.RecordsRead)]
+    [ProducesResponseType<byte[]>(200, "application/octet-stream")]
+    [ProducesProblem(401)]
+    [ProducesProblem(403)]
+    [ProducesProblem(404)]
+    [ProducesProblem(500)]
+    [ProducesProblem(501)]
+    public IActionResult GetFileContent([FromRoute] Guid id, [FromRoute] Guid recordId, [FromRoute] Guid fileId) =>
+        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
 
     [HttpPost("{id:guid}/records/{recordId:guid}/navigation")]
     [HasPermission(Permissions.Forms.RecordsRead)]

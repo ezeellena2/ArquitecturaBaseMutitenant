@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
@@ -9,10 +10,13 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Forms;
 /// <summary>Las rutas de Formularios (E12), detrás de la funcionalidad <c>forms</c>.</summary>
 public static class FormsApiModule
 {
+    internal const string ManagementRoute = "Forms.Management";
+
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
         services.AddSingleton<IHttpContractContributor, FormsContractContributor>();
         services.AddScoped<IMcpActionWriter, FormCatalogMcpWriter>();
+        services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();
         services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<FormsOptions>>((timeouts, forms) =>
             timeouts.AddPolicy(FormCatalogFileSlotAttribute.TimeoutPolicy, new RequestTimeoutPolicy
             {
@@ -20,5 +24,11 @@ public static class FormsApiModule
                 TimeoutStatusCode = StatusCodes.Status408RequestTimeout,
             }));
         return services;
+    }
+
+    private sealed class ManagementAvailability : IInstalledModuleRouteAvailability
+    {
+        public string Key => ManagementRoute;
+        public bool IsAvailable => true;
     }
 }

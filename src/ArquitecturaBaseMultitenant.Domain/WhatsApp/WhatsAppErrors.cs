@@ -3,6 +3,14 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 public static class WhatsAppErrors
 {
+    public const string FlowTooManyFilesCode = "WhatsApp.Flow.TooManyFiles";
+    public const string ChatFileNotFoundCode = "WhatsApp.Chat.FileNotFound";
+    public const string ChatFileTooLargeCode = "WhatsApp.Chat.FileTooLarge";
+    public const string ChatFileUnsupportedCode = "WhatsApp.Chat.FileUnsupported";
+    public const string ChatUploadBusyCode = "WhatsApp.Chat.UploadBusy";
+    public const string ChatUploadQueueFullCode = "WhatsApp.Chat.UploadQueueFull";
+    public const string ChatUploadTimedOutCode = "WhatsApp.Chat.UploadTimedOut";
+
     public const string CountryNotAllowedCode = "WhatsApp.Phone.CountryNotAllowed";
     public const string WebhookTooManyRequestsCode = "WhatsApp.Webhook.TooManyRequests";
     public static readonly Error CountryNotAllowed = Error.Validation(CountryNotAllowedCode, "WhatsApp is not enabled for that country.");

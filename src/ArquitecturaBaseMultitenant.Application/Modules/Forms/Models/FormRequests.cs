@@ -64,7 +64,8 @@ public sealed record UpdateFormDraftRequest(Guid FormId, string? Name, string? P
 public sealed record FormQuestionInput(Guid? FieldId, FormQuestionType? Type, string? Label, string? Help, bool? Required,
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceInput>? Options,
-    IReadOnlyList<FormRecipientFilterInput>? RecipientFilters = null)
+    IReadOnlyList<FormRecipientFilterInput>? RecipientFilters = null,
+    FormPhotoSource? PhotoSource = null, int? MinFiles = null, int? MaxFiles = null)
 {
     public override string ToString() => nameof(FormQuestionInput);
 }

@@ -694,4 +694,12 @@
   <data name="Report.whatsapp_chats@1.Column.count" xml:space="preserve"><value>Cantidad</value></data>
   <data name="Report.whatsapp_chats@1.Value.inbox.Customers" xml:space="preserve"><value>Clientes</value></data>
   <data name="Report.whatsapp_chats@1.Value.inbox.Internal" xml:space="preserve"><value>Internos</value></data>
+  <data name="WhatsApp.Flow.TooManyFiles" xml:space="preserve"><value>La respuesta trae más de 10 archivos o más de 100 MiB.</value></data>
+  <data name="WhatsApp.Chat.FileNotFound" xml:space="preserve"><value>No encontramos el archivo.</value></data>
+  <data name="WhatsApp.Chat.FileTooLarge" xml:space="preserve"><value>El archivo pasa el tope de WhatsApp para su tipo.</value></data>
+  <data name="WhatsApp.Chat.FileUnsupported" xml:space="preserve"><value>WhatsApp no acepta este tipo de archivo.</value></data>
+  <data name="WhatsApp.Chat.UploadBusy" xml:space="preserve"><value>Ya estás subiendo un archivo. Esperá a que termine.</value></data>
+  <data name="WhatsApp.Chat.UploadQueueFull" xml:space="preserve"><value>Hay muchos archivos subiéndose ahora. Probá de nuevo en un momento.</value></data>
+  <data name="WhatsApp.Chat.UploadTimedOut" xml:space="preserve"><value>El archivo tardó demasiado en subir. Probá de nuevo.</value></data>
+  <data name="Flow.ResendMessage" xml:space="preserve"><value>No me llegó tu respuesta al formulario «{0}». Completalo de nuevo, por favor.</value></data>
 </root>

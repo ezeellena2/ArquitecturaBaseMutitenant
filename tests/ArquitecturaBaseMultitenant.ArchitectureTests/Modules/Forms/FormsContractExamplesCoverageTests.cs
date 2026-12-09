@@ -15,6 +15,7 @@ namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 public sealed class FormsContractExamplesCoverageTests
 {
     private const string Prefix = "/api/organization/forms";
+    private const string PlatformSettings = "/api/platform/forms/settings";
     private const string ExamplesFile = "forms.json";
 
     /// <summary>
@@ -27,6 +28,18 @@ public sealed class FormsContractExamplesCoverageTests
         ["PUT /api/organization/forms/{id}/draft 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["Forms.Draft.RecipientFilterForCustomers"] = "E16 B7: filtro según quien lo recibe en un formulario solo para clientes (K1 publica el código)",
+        ["GET /api/organization/forms/settings 200"] = "E18 B13: lectura del tope de archivo de la organización",
+        ["PUT /api/organization/forms/settings 200"] = "E18 B13: guardado del tope de archivo de la organización",
+        ["GET /api/platform/forms/settings 200"] = "E18 B13: lectura del tope de archivo de Plataforma",
+        ["PUT /api/platform/forms/settings 200"] = "E18 B13: guardado del tope de archivo de Plataforma",
+        ["PUT /api/organization/forms/settings 400 Validation.Failed"] = "E18 B13: cuerpo inválido con el tope de la organización",
+        ["PUT /api/platform/forms/settings 400 Validation.Failed"] = "E18 B13: cuerpo inválido con el tope de Plataforma",
+        ["PUT /api/organization/forms/settings 409 General.ConcurrencyConflict"] = "E18 B13: versión vieja de la configuración de la organización",
+        ["PUT /api/platform/forms/settings 409 General.ConcurrencyConflict"] = "E18 B13: versión vieja de la configuración de Plataforma",
+        ["Forms.Settings.Invalid"] = "E18 B13: tope inválido para el máximo efectivo",
+        ["Forms.Record.FileNotFound"] = "E18 B13: archivo ajeno o inexistente",
+        ["Forms.Draft.TooManyFiles"] = "E18 B13: más de diez archivos en la suma de máximos",
+        ["Forms.Publication.FilesUnavailable"] = "E18 B13: el formulario requiere almacenamiento y no está configurado",
     };
 
     [Fact]
@@ -123,7 +136,7 @@ public sealed class FormsContractExamplesCoverageTests
         }
         var missing = new List<string>();
         foreach (var path in openApi.GetProperty("paths").EnumerateObject()
-                     .Where(path => path.Name == Prefix || path.Name.StartsWith(Prefix + "/", StringComparison.Ordinal)))
+                     .Where(path => path.Name == Prefix || path.Name == PlatformSettings || path.Name.StartsWith(Prefix + "/", StringComparison.Ordinal)))
             foreach (var operation in path.Value.EnumerateObject())
             {
                 var method = operation.Name.ToUpperInvariant();

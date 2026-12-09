@@ -132,7 +132,9 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
     private static Result<FormDraftQuestion> BuildQuestion(int index, FormDraftQuestionInput input,
         FormDraftQuestion? previous, IReadOnlySet<Guid>? publishedFieldIds)
     {
-        if (!Enum.IsDefined(input.Type)) return FormDraftErrors.QuestionInvalid(index);
+        // K1 solo publica los tipos de archivo. B2 valida sus opciones antes de permitir guardar un borrador con ellos.
+        if (input.Type is FormQuestionType.Photo or FormQuestionType.Document || !Enum.IsDefined(input.Type))
+            return FormDraftErrors.QuestionInvalid(index);
 
         var label = (input.Label ?? string.Empty).Trim();
         var help = string.IsNullOrWhiteSpace(input.Help) ? null : input.Help.Trim();
