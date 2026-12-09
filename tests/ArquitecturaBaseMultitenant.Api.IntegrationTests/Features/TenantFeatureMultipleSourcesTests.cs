@@ -125,8 +125,12 @@ public sealed class TenantFeatureMultipleSourcesTests
     {
         await using var isolated = new ApiFactory();
         await isolated.InitializeAsync();
+        var activation = new ActivationProbe();
         using var host = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()))));
+        {
+            services.Replace(ServiceDescriptor.Singleton<IFeatureCatalog>(new TestFeatureCatalog()));
+            services.AddSingleton<IModuleActivationObserver>(activation);
+        }));
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(isolated, client, Ct);
         await SampleAccountsFixture.SeedAsync(host.Services, account.Email.Value, Ct);
@@ -166,6 +170,19 @@ public sealed class TenantFeatureMultipleSourcesTests
         Assert.Equal(subscription, await ReadRowAsync(host.Services, tenantId, TenantFeatureSource.Subscription));
         var manual = await ReadRowAsync(host.Services, tenantId, TenantFeatureSource.Manual);
         Assert.Equal((false, manualVersion), (manual.Enabled, manual.Version));
+        // La suscripción ya lo mantenía activo, por lo que extender la prueba no vuelve a despertar el módulo.
+        Assert.Empty(activation.Calls);
+    }
+
+    private sealed class ActivationProbe : IModuleActivationObserver
+    {
+        public List<(Guid TenantId, string FeatureKey)> Calls { get; } = [];
+
+        public Task OnModuleActivatedAsync(Guid tenantId, string featureKey, CancellationToken cancellationToken)
+        {
+            Calls.Add((tenantId, featureKey));
+            return Task.CompletedTask;
+        }
     }
 
     private static async Task AssertBusinessModuleAsync(HttpClient client, bool enabled)

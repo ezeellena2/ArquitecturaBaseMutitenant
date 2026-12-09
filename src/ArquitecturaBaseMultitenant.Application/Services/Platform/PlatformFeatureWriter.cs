@@ -25,7 +25,8 @@ internal sealed class PlatformFeatureWriter(ITenantReader tenants, ITenantFeatur
         if (tenant is not { Kind: TenantKind.Business }) return TenantErrors.NotFound;
         if (definition is null) return TenantFeatureErrors.NotFound;
         if (!definition.Supports(tenant.Kind)) return TenantFeatureErrors.InvalidScope;
-        var feature = await features.GetForUpdateAsync(tenantId, key, request.Version!.Value, ct);
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var (feature, isEnabled) = await features.GetForUpdateAsync(tenantId, key, request.Version!.Value, nowUtc, ct);
         DateTime? expiresAtUtc = null;
         if (request.ExpiresOn is { } expiresOn)
         {
@@ -53,7 +54,7 @@ internal sealed class PlatformFeatureWriter(ITenantReader tenants, ITenantFeatur
             features.MarkUpdated(feature);
         }
         audit.RecordFeatures(tenantId, request.Reason!, changes);
-        if (feature.IsEnabledAt(clock.GetUtcNow().UtcDateTime))
+        if (!(isEnabled ?? definition.DefaultEnabled) && feature.IsEnabledAt(nowUtc))
         {
             foreach (var observer in activationObservers)
             {

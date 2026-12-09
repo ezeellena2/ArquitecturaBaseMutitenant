@@ -11,7 +11,8 @@ internal sealed class TenantFeatureRepository(ApplicationDbContext context) : IT
     public Task LockAsync(Guid tenantId, string key, CancellationToken cancellationToken) =>
         context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.TenantFeature(tenantId, key)], cancellationToken);
 
-    public async Task<TenantFeature?> GetForUpdateAsync(Guid tenantId, string key, uint expectedVersion, CancellationToken cancellationToken)
+    public async Task<(TenantFeature? PlatformGrant, bool? IsEnabled)> GetForUpdateAsync(Guid tenantId, string key,
+        uint expectedVersion, DateTime nowUtc, CancellationToken cancellationToken)
     {
         context.RequireTransaction();
         // Plataforma edita solo su fila (Plan, Manual o Trial), nunca la de otro origen (ADR 0069); si hubiera varias, la más
@@ -22,7 +23,7 @@ internal sealed class TenantFeatureRepository(ApplicationDbContext context) : IT
             .OrderByDescending(row => row.ModifiedAtUtc ?? row.CreatedAtUtc).ThenBy(row => row.Source.ToString(), StringComparer.Ordinal)
             .FirstOrDefault();
         if (feature is not null) context.Entry(feature).Property(row => row.Version).OriginalValue = expectedVersion;
-        return feature;
+        return (feature, rows.Count == 0 ? null : rows.Any(row => row.IsEnabledAt(nowUtc)));
     }
 
     public void Add(TenantFeature feature)
