@@ -1,0 +1,223 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Api.Mcp;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
+using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
+
+public sealed class McpActionInvokerTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private static readonly Guid TenantId = Guid.NewGuid();
+    private static readonly Guid CredentialId = Guid.NewGuid();
+    private static readonly Guid TargetId = Guid.NewGuid();
+    private static readonly Guid Key = Guid.NewGuid();
+    private static readonly Guid CompanyId = Guid.NewGuid();
+
+    [Theory]
+    [InlineData("users.invite", "POST api/users/invitations", AssistantActionKind.Create, AssistantActionEffect.SendsMessage)]
+    [InlineData("users.edit", "PUT api/users/{memberId}", AssistantActionKind.Edit, AssistantActionEffect.None)]
+    [InlineData("users.remove", "DELETE api/users/{memberId}", AssistantActionKind.Remove, AssistantActionEffect.SendsMessage)]
+    [InlineData("roles.create", "POST api/roles", AssistantActionKind.Create, AssistantActionEffect.None)]
+    [InlineData("roles.edit", "PUT api/roles/{id}", AssistantActionKind.Edit, AssistantActionEffect.None)]
+    [InlineData("roles.remove", "DELETE api/roles/{id}", AssistantActionKind.Remove, AssistantActionEffect.None)]
+    [InlineData("catalogoptions.edit", "PUT api/organization/forms/catalogs/{id}", AssistantActionKind.Edit, AssistantActionEffect.None)]
+    public async Task A_failed_action_validation_never_calls_the_service_writer(string id, string route,
+        AssistantActionKind kind, AssistantActionEffect effect)
+    {
+        var definition = Action(id, route, kind, effect);
+        var source = new Source(definition) { ValidationError = TestValidationError };
+        var writer = new Writer(route);
+        var invoker = Create(source, writer, new Store());
+        var arguments = ArgumentsOf(definition);
+
+        var result = await invoker.InvokeAsync(source, definition, ToolName(definition), arguments, new Caller(), Ct);
+
+        Assert.Equal(TestValidationError, result.Error);
+        Assert.Equal(1, source.ValidationCalls);
+        Assert.Equal(0, writer.Writes);
+    }
+
+    [Fact]
+    public async Task A_role_company_cannot_borrow_the_permission_held_in_another_company()
+    {
+        var definition = Action("roles.edit", "PUT api/roles/{id}", AssistantActionKind.Edit, AssistantActionEffect.None);
+        var source = new Source(definition) { Company = CompanyId };
+        var writer = new Writer(definition.SaveRoute);
+        var invoker = Create(source, writer, new Store());
+        var caller = new Caller() { AllowedCompany = Guid.NewGuid() };
+
+        var result = await invoker.InvokeAsync(source, definition, ToolName(definition), ArgumentsOf(definition), caller, Ct);
+
+        Assert.Equal(CompanyErrors.NotFound, result.Error);
+        Assert.Equal(0, writer.Writes);
+    }
+
+    [Fact]
+    public async Task Replaying_a_success_uses_only_the_technical_reference_and_does_not_call_the_writer_twice()
+    {
+        var definition = Action("roles.create", "POST api/roles", AssistantActionKind.Create, AssistantActionEffect.None);
+        var source = new Source(definition);
+        var writer = new Writer(definition.SaveRoute);
+        var store = new Store();
+        var invoker = Create(source, writer, store);
+        var arguments = ArgumentsOf(definition);
+
+        var first = await invoker.InvokeAsync(source, definition, ToolName(definition), arguments, new Caller(), Ct);
+        var replay = await invoker.InvokeAsync(source, definition, ToolName(definition), arguments, new Caller(), Ct);
+
+        Assert.True(first.IsSuccess);
+        Assert.True(replay.IsSuccess);
+        Assert.Equal(JsonSerializer.Serialize(first.Value), JsonSerializer.Serialize(replay.Value));
+        Assert.Equal(((Guid?)TenantId, CredentialId, Key, "mcp:roles_create_v1"), store.Scope);
+        Assert.Equal(1, writer.Writes);
+        Assert.Equal(1, source.ValidationCalls);
+    }
+
+    [Fact]
+    public async Task A_stale_version_leaves_the_writer_uninvoked()
+    {
+        var definition = Action("roles.edit", "PUT api/roles/{id}", AssistantActionKind.Edit, AssistantActionEffect.None);
+        var source = new Source(definition);
+        var writer = new Writer(definition.SaveRoute);
+        var invoker = Create(source, writer, new Store());
+
+        var result = await invoker.InvokeAsync(source, definition, ToolName(definition),
+            JsonSerializer.SerializeToElement(new { target = TargetId, version = 17 }), new Caller(), Ct);
+
+        Assert.Equal("General.ConcurrencyConflict", result.Error.Code);
+        Assert.Equal(0, writer.Writes);
+    }
+
+    private static readonly Error TestValidationError = new ValidationError(new Dictionary<string, string[]>
+    {
+        ["name"] = [ValidationError.ErrorCode],
+    });
+
+    private static McpActionInvoker Create(Source source, Writer writer, Store store) =>
+        new([writer], new ReadOnly(source), store, new CurrentIntegration(), new CurrentTenant());
+
+    private static AssistantActionDefinition Action(string id, string route, AssistantActionKind kind, AssistantActionEffect effect) =>
+        new()
+        {
+            Id = id, Version = 1, SaveRoute = route, Kind = kind, Effect = effect, Screen = AssistantActionScreen.RoleEditor,
+            Confirmation = AssistantActionConfirmation.Page, Requirement = AssistantActionRequirement.Organization("roles.manage"),
+            Target = kind == AssistantActionKind.Create ? null : new("GET api/roles/{id}"),
+        };
+
+    private static JsonElement ArgumentsOf(AssistantActionDefinition action)
+    {
+        var fields = new Dictionary<string, object>();
+        if (action.Target is not null)
+        {
+            fields["target"] = TargetId;
+            fields["version"] = 19;
+        }
+        if (action.Kind == AssistantActionKind.Create || action.Effect != AssistantActionEffect.None)
+            fields["idempotencyKey"] = Key;
+        return JsonSerializer.SerializeToElement(fields);
+    }
+
+    private static string ToolName(AssistantActionDefinition definition) => definition.Id.Replace('.', '_') + "_v1";
+
+    private sealed class Caller : ICapabilityCaller
+    {
+        internal Guid? AllowedCompany { get; init; }
+        public Access? Access => Domain.Users.Access.Business;
+        public Task<bool> CanInvokeAsync(Access? access, IReadOnlyList<string> permissions, string? module, Guid? companyId,
+            CancellationToken cancellationToken) => Task.FromResult(companyId is null || companyId == AllowedCompany);
+    }
+
+    private sealed class ReadOnly(Source source) : ICapabilityReadOnlyScope
+    {
+        public Task<TResult> RunAsync<TService, TResult>(Func<TService, CancellationToken, Task<TResult>> work,
+            CancellationToken cancellationToken) where TService : notnull =>
+            work((TService)(object)new IAssistantActionSource[] { source }, cancellationToken);
+        public bool IsStatementTimeout(Exception exception) => false;
+    }
+
+    private sealed class CurrentIntegration : ICurrentUser
+    {
+        public Guid? UserId => null;
+        public Access? Access => Domain.Users.Access.Business;
+        public Guid? IntegrationCredentialId => CredentialId;
+    }
+
+    private sealed class CurrentTenant : ITenantContext
+    {
+        public Guid? TenantId => McpActionInvokerTests.TenantId;
+        public Guid RequiredTenantId => McpActionInvokerTests.TenantId;
+        public TenantKind? TenantKind => Domain.Tenancy.TenantKind.Business;
+    }
+
+    private sealed class Source(AssistantActionDefinition definition) : IAssistantActionSaveSource
+    {
+        internal Guid? Company { get; init; }
+        internal Error? ValidationError { get; init; }
+        internal int ValidationCalls { get; private set; }
+        public IReadOnlyList<AssistantActionDefinition> Definitions { get; } = [definition];
+
+        public Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken ct) =>
+            Task.FromResult(Result.Success(new AssistantActionResolution(definition, draft.TargetId, 19, []) { CompanyId = Company }));
+
+        public Task<Result<AssistantActionSaveRequest>> ValidateAsync(AssistantActionResolution resolution, uint? expectedVersion, CancellationToken ct)
+        {
+            ValidationCalls++;
+            return Task.FromResult(ValidationError is { } error
+                ? Result.Failure<AssistantActionSaveRequest>(error)
+                : Result.Success(new AssistantActionSaveRequest(new object(), Company)));
+        }
+
+        public Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    private sealed class Writer(string route) : IMcpActionWriter
+    {
+        public IReadOnlyList<string> SaveRoutes { get; } = [route];
+        internal int Writes { get; private set; }
+        public Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken ct)
+        {
+            Writes++;
+            return Task.FromResult<Result<McpActionWriteResult>>(
+                McpActionWriteResult.FromReference(new("mcp.role", TargetId, 201, null)));
+        }
+    }
+
+    private sealed class Store : IIdempotencyStore
+    {
+        private IdempotentReference? _reference;
+        internal (Guid? Tenant, Guid Actor, Guid Key, string Route) Scope { get; private set; }
+
+        public Task<IdempotencyReservation> ReserveAsync(Guid? tenantId, Guid userId, Guid key, string bodyHash, string route,
+            CancellationToken ct)
+        {
+            Scope = (tenantId, userId, key, route);
+            return Task.FromResult(_reference is { } reference
+                ? new IdempotencyReservation(Key, IdempotencyReservationState.Replay, reference.StatusCode, Reference: reference)
+                : new IdempotencyReservation(Key, IdempotencyReservationState.Reserved));
+        }
+
+        public Task CompleteReferenceAsync(Guid id, IdempotentReference reference, CancellationToken cancellationToken)
+        {
+            _reference = reference;
+            return Task.CompletedTask;
+        }
+
+        public Task CompleteAsync(Guid id, int statusCode, string responseBody, string? responseLocation, CancellationToken ct) =>
+            throw new InvalidOperationException("The global store cannot hold tool output.");
+        public Task ReleaseAsync(Guid id, CancellationToken ct) => Task.CompletedTask;
+        public Task<int> CleanupExpiredAsync(CancellationToken ct) => throw new NotSupportedException();
+    }
+}

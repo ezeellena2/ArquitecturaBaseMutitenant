@@ -146,6 +146,14 @@ El usuario pidió, con sus palabras, que cuando la IA pueda crear, editar o elim
     - **Límites:** una propuesta por turno, dentro de las 5 llamadas; 20 opciones por página, 40 campos y 16 KiB por propuesta; el cupo diario y el tope mensual de siempre.
     - **Calificación:** una acción se ofrece recién cuando sus casos pasan la calificación contra cada modelo con el que se ofrece (268), y su presupuesto es el costo medido ahí. Mientras tanto queda registrada y sin ofrecer.
 
+### Enmienda de KAN-341 · Guardado por MCP
+
+Una credencial de integración explícitamente autorizada puede guardar por MCP. Antes de ejecutar se comprueban el acceso firmado, el módulo y el permiso efectivo de la ruta, en su empresa cuando corresponde. La fuente del área corre en un alcance de solo lectura y pasa por `ResolveAsync` y `ValidateAsync`. La edición y la baja exigen la versión elegida por el cliente. El destino se resuelve por su id dentro de la organización y las referencias ambiguas detienen la escritura.
+
+Cada `McpWriter` adapta el pedido validado de su `SaveRoute` y llama al mismo servicio que el controller. El adaptador del área quitable se registra en ese módulo mediante el puerto `IMcpActionWriter` de la Api. La fuente conserva la validación y el servicio conserva las reglas transaccionales, el permiso de delegación y la auditoría. La confirmación en la pantalla sigue siendo parte de las acciones del Asistente.
+
+Crear o producir un efecto requiere `idempotencyKey`. El borde reserva la clave por organización y credencial, para la ruta `mcp:<herramienta>`. Después del commit completa la reserva con una referencia técnica. Una repetición devuelve el mismo recibo y conserva la autorización vigente. Solo se guardan los datos técnicos necesarios para reconstruir el recibo.
+
 ## Modelo de amenazas
 
 | Amenaza | Qué la frena |

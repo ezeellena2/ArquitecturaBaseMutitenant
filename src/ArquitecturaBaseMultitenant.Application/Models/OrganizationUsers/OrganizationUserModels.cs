@@ -76,3 +76,5 @@ public sealed record UpdateOrganizationUserRequest(Guid MemberId, IReadOnlyColle
     IReadOnlyCollection<InviteCompanyRolesRequest>? Companies, uint? Version, bool? IsActive = null);
 
 public sealed record ChangeOrganizationUserStatusRequest(Guid MemberId, bool? IsActive, uint? Version);
+
+public sealed record RemoveOrganizationUserRequest(Guid MemberId, uint? Version);

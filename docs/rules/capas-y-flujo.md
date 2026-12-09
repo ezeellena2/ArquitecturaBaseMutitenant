@@ -36,6 +36,7 @@
 | `PendingItems` | Aporta los pendientes de un área a «Para resolver» (`IPendingItemSource`, ADR 0040). |
 | `NotificationSource` | Aporta los avisos de un área a la campana (`INotificationSource`, base de la 12). |
 | `ActionSource` | Declara las acciones de un área, y las resuelve y valida sin escribir (`IAssistantActionSource`, [0068](../decisions/0068-acciones-del-asistente.md)). |
+| `McpWriter` | Adaptador de `IMcpActionWriter` en la Api para una `SaveRoute` del catálogo. Recibe el pedido preparado en solo lectura por `ResolveAsync` y `ValidateAsync`, y llama al mismo servicio del controller. El módulo dueño registra sus propios adaptadores mediante el puerto neutral de la Api ([0068](../decisions/0068-acciones-del-asistente.md#enmienda-de-kan-341--guardado-por-mcp)). |
 | `Invoker` | Autoriza y ejecuta una capacidad del catálogo, igual para todos los canales (`CapabilityInvoker`, [0074](../decisions/0074-ia-integral-reportes-y-mcp.md)). |
 Scheduler/Canceller/Processor/Activator son los pasos nominales de baja y activación; no se amplían sin actualizar esta ficha. La tabla lista solo sufijos en uso: la E23 suma `ConversationAction`, una acción del menú del canal de WhatsApp ([0070](../decisions/0070-motor-que-contesta-whatsapp.md)), con su primer helper.
 - El actor background usa IExecutionActorContext/Scope/Factory neutrales y ExecutionActor (binding, cultura, zona, TenantKind y SessionStartedAtUtc opcionales).

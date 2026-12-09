@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
@@ -35,6 +36,21 @@ public sealed record AssistantActionField
 
     /// <summary>En un <c>Items</c>, los campos de cada fila: de esta misma lista, pero nunca otro <c>Items</c>.</summary>
     public IReadOnlyList<AssistantActionField>? ItemFields { get; init; }
+
+    /// <summary>Comprueba el tipo y los límites de entrada. La fuente resuelve las referencias y valida sus reglas.</summary>
+    public bool Accepts(JsonElement value) => Type switch
+    {
+        AssistantActionFieldType.WholeNumber => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var whole) && InRange(whole),
+        AssistantActionFieldType.DecimalNumber => value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number) && InRange(number),
+        AssistantActionFieldType.Boolean => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+        AssistantActionFieldType.Money => value.ValueKind is JsonValueKind.Object or JsonValueKind.Number or JsonValueKind.String,
+        AssistantActionFieldType.Choices or AssistantActionFieldType.Items =>
+            value.ValueKind == JsonValueKind.Array && (MaxItems is not { } max || value.GetArrayLength() <= max),
+        _ => value.ValueKind == JsonValueKind.String && value.GetString()!.Length <= (MaxLength ?? AssistantActionLimits.TextLength),
+    };
+
+    private bool InRange(decimal value) =>
+        (Minimum is not { } minimum || value >= minimum) && (Maximum is not { } maximum || value <= maximum);
 }
 
 /// <summary>

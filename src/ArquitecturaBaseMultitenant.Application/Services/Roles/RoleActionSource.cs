@@ -43,7 +43,7 @@ internal sealed class RoleActionSource(
     CompanyActionResolver companies,
     DelegationPermissionsResolver delegation,
     IEnumerable<IValidator<CreateRoleRequest>> createValidators,
-    IEnumerable<IValidator<UpdateRoleRequest>> updateValidators) : IAssistantActionSource
+    IEnumerable<IValidator<UpdateRoleRequest>> updateValidators) : IAssistantActionSaveSource
 {
     internal const string NameField = "name";
     internal const string DescriptionField = "description";
@@ -148,9 +148,17 @@ internal sealed class RoleActionSource(
         RoleRow? target = null;
         if (action.Target is not null)
         {
-            var found = await MatchTargetAsync(draft.Target, cancellationToken);
-            if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
-            target = found.Value;
+            if (draft.TargetId is { } targetId)
+            {
+                target = await FindTargetAsync(targetId, cancellationToken);
+                if (target is null) return RoleErrors.NotFound;
+            }
+            else
+            {
+                var found = await MatchTargetAsync(draft.Target, cancellationToken);
+                if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
+                target = found.Value;
+            }
         }
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -173,21 +181,33 @@ internal sealed class RoleActionSource(
         }
         else if (action.Kind == AssistantActionKind.Create) errors[ScopeField] = [RoleErrors.InvalidScopeCode];
 
+        Guid? companyId = target?.CompanyId;
         if (inputs.TryGetValue(CompanyField, out var companyInput))
         {
             var company = scope is not (null or RoleScope.SpecificCompany) ? RoleErrors.CompanyNotAllowed
-                : companyInput.Value.ValueKind == JsonValueKind.String ? await companies.MatchAsync(held, companyInput.Value.GetString(), cancellationToken)
-                : CompanyErrors.NotFound;
-            if (company.IsFailure) errors[CompanyField] = [company.Error.Code];
-            else values.Add(new(CompanyField, companyInput.Value, JsonSerializer.SerializeToElement(company.Value.Company.Id.ToString("D")), company.Value.Doubt));
+                : companyInput.Value.ValueKind == JsonValueKind.String
+                    ? await companies.ResolveAsync(held, companyInput.Value.GetString(), draft.CompanyId, cancellationToken)
+                    : CompanyErrors.NotFound;
+            if (company.IsFailure)
+            {
+                if (draft.RequireExactReferences) return company.Error;
+                errors[CompanyField] = [company.Error.Code];
+            }
+            else
+            {
+                companyId = company.Value.Company.Id;
+                values.Add(new(CompanyField, companyInput.Value, JsonSerializer.SerializeToElement(companyId.Value.ToString("D")), company.Value.Doubt));
+            }
         }
         else if (action.Kind == AssistantActionKind.Create && scope == RoleScope.SpecificCompany) errors[CompanyField] = [RoleErrors.CompanyRequiredCode];
 
         if (inputs.TryGetValue(PermissionsField, out var permissions) && scope is { } place)
             ResolvePermissions(permissions, place, target?.Permissions ?? [], action.Kind, held, values, errors);
 
+        if (draft.RequireExactReferences && errors.Values.Any(codes => codes.Contains(RoleErrors.PermissionsNotHeldCode, StringComparer.Ordinal)))
+            return RoleErrors.PermissionsNotHeld;
         if (errors.Count > 0) return new ValidationError(errors);
-        return new AssistantActionResolution(action, target?.Id, target?.Version, values);
+        return new AssistantActionResolution(action, target?.Id, target?.Version, values) { CompanyId = companyId };
     }
 
     // Sus campos son fijos: ninguna de sus acciones arma los campos desde su destino.
@@ -248,7 +268,15 @@ internal sealed class RoleActionSource(
     /// su alcance y su empresa), corre su validador, las reglas del rol, el nombre repetido y la
     /// <see cref="OrganizationDelegationPolicy"/> con lo que entra y sale, sin guardar.
     /// </summary>
-    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
+    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) =>
+        await PrepareSaveAsync(resolution, null, writing: false, cancellationToken);
+
+    Task<Result<AssistantActionSaveRequest>> IAssistantActionSaveSource.ValidateAsync(AssistantActionResolution resolution,
+        uint? expectedVersion, CancellationToken cancellationToken) =>
+        PrepareSaveAsync(resolution, expectedVersion, writing: true, cancellationToken);
+
+    private async Task<Result<AssistantActionSaveRequest>> PrepareSaveAsync(AssistantActionResolution resolution,
+        uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolution);
         var action = resolution.Action;
@@ -257,9 +285,11 @@ internal sealed class RoleActionSource(
         if (action.Target is not null)
         {
             target = await FindTargetAsync(resolution.TargetId, cancellationToken);
-            if (target is null) return Invalid(TargetPath, RoleErrors.NotFoundCode);
+            if (target is null) return writing ? RoleErrors.NotFound : Invalid(TargetPath, RoleErrors.NotFoundCode);
+            if (expectedVersion is { } version && target.Version != version) return RequestErrors.ConcurrencyConflict;
         }
-        if (action.Kind == AssistantActionKind.Remove) return Result.Success();
+        if (action.Kind == AssistantActionKind.Remove)
+            return new AssistantActionSaveRequest(new DeleteRoleRequest(target!.Id, expectedVersion ?? target.Version), target.CompanyId);
 
         var name = TextOf(resolution, NameField) ?? target?.Name;
         var description = TextOf(resolution, DescriptionField) is { } written
@@ -273,19 +303,22 @@ internal sealed class RoleActionSource(
         // Como guarda la ruta: lo pedido más lo que incluye (260).
         string[] after = [.. Permissions.Inclusions.WithIncluded(AssistantActionInputs.Apply(before, OpsOf(resolution))).Order(StringComparer.Ordinal)];
 
-        var failure = target is null
-            ? await RequestValidator.ValidateAsync(new CreateRoleRequest(name, description, scope, companyId, after), createValidators, cancellationToken)
-            : await RequestValidator.ValidateAsync(new UpdateRoleRequest(target.Id, name, description, target.Scope, target.CompanyId, after, target.Version), updateValidators, cancellationToken);
+        var create = new CreateRoleRequest(name, description, scope, companyId, after);
+        var edit = target is null ? null
+            : new UpdateRoleRequest(target.Id, name, description, target.Scope, target.CompanyId, after, expectedVersion ?? target.Version);
+        var failure = edit is null
+            ? await RequestValidator.ValidateAsync(create, createValidators, cancellationToken)
+            : await RequestValidator.ValidateAsync(edit, updateValidators, cancellationToken);
         if (failure is not null) return AssistantActionInputs.OnActionFields(failure, FieldOfProperty);
 
         // Las reglas del rol que corre la ruta (dónde vale, su empresa y el catálogo de su alcance), en memoria.
         var role = Role.Create(name, description, scope!.Value, companyId, after);
         if (role.IsFailure) return Invalid(FieldOfCode(role.Error.Code), role.Error.Code);
         if (await roles.ExistsByNameAsync(role.Value.Name, companyId, target?.Id, cancellationToken))
-            return Invalid(NameField, RoleErrors.AlreadyExistsCode);
-        return OrganizationDelegationPolicy.CanChangePermissions(held, before, after)
-            ? Result.Success()
-            : Invalid(PermissionsField, RoleErrors.PermissionsNotHeldCode);
+            return writing ? RoleErrors.AlreadyExists : Invalid(NameField, RoleErrors.AlreadyExistsCode);
+        if (!OrganizationDelegationPolicy.CanChangePermissions(held, before, after))
+            return writing ? RoleErrors.PermissionsNotHeld : Invalid(PermissionsField, RoleErrors.PermissionsNotHeldCode);
+        return new AssistantActionSaveRequest((object?)edit ?? create, companyId);
     }
 
     private static void ResolveText(Dictionary<string, AssistantActionInput> inputs, string field, string invalidCode,

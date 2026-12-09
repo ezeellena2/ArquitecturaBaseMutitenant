@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persisten
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using FluentValidation;
@@ -38,7 +39,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormCatalogActionSource(
     IFormCatalogReader catalogs,
     IEnumerable<IValidator<UpdateFormCatalogRequest>> updateValidators,
-    FormCatalogFieldOptionPolicy fieldOptions) : IAssistantActionSource
+    FormCatalogFieldOptionPolicy fieldOptions) : IAssistantActionSaveSource
 {
     internal const string OptionsField = "options";
     internal const string CodeField = "code";
@@ -68,6 +69,7 @@ internal sealed class FormCatalogActionSource(
             Screen = AssistantActionScreen.CatalogEditor,
             Target = new("GET api/organization/forms/catalogs/{id}"),
             FieldsFromTarget = true,
+            DynamicItemsField = new() { Name = OptionsField, Type = AssistantActionFieldType.Items, Required = true, MaxItems = FormCatalogLimits.MaxDeleteItems },
         },
     ];
 
@@ -100,9 +102,18 @@ internal sealed class FormCatalogActionSource(
     public async Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        var found = await MatchTargetAsync(draft.Target, cancellationToken);
-        if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
-        var catalog = found.Value;
+        FormCatalogStoredRow catalog;
+        if (draft.TargetId is { } targetId)
+        {
+            if (await FindTargetAsync(targetId, cancellationToken) is not { } target) return FormCatalogErrors.NotFound;
+            catalog = target;
+        }
+        else
+        {
+            var found = await MatchTargetAsync(draft.Target, cancellationToken);
+            if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
+            catalog = found.Value;
+        }
         var fields = await TargetFieldsAsync(catalog.Id, cancellationToken);
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -152,10 +163,20 @@ internal sealed class FormCatalogActionSource(
     /// quitado en <c>deleteItems</c>), corre su validador, las reglas de cada opción en memoria, el tope y el código único entre lo
     /// propuesto y lo guardado que queda, sin guardar.
     /// </summary>
-    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
+    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) =>
+        await PrepareSaveAsync(resolution, null, writing: false, cancellationToken);
+
+    Task<Result<AssistantActionSaveRequest>> IAssistantActionSaveSource.ValidateAsync(AssistantActionResolution resolution,
+        uint? expectedVersion, CancellationToken cancellationToken) =>
+        PrepareSaveAsync(resolution, expectedVersion, writing: true, cancellationToken);
+
+    private async Task<Result<AssistantActionSaveRequest>> PrepareSaveAsync(AssistantActionResolution resolution,
+        uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolution);
-        if (await FindTargetAsync(resolution.TargetId, cancellationToken) is not { } catalog) return Invalid(TargetPath, FormCatalogErrors.NotFoundCode);
+        if (await FindTargetAsync(resolution.TargetId, cancellationToken) is not { } catalog)
+            return writing ? FormCatalogErrors.NotFound : Invalid(TargetPath, FormCatalogErrors.NotFoundCode);
+        if (expectedVersion is { } version && catalog.Version != version) return RequestErrors.ConcurrencyConflict;
         var ops = OpsOf(resolution);
         var saved = await SavedAsync(catalog.Id, ops, cancellationToken);
         if (ops.Any(op => op.Id is { } id && !saved.ContainsKey(id))) return Invalid(OptionsField, FormCatalogErrors.ItemNotFoundCode);
@@ -174,7 +195,7 @@ internal sealed class FormCatalogActionSource(
         }
         Guid[] deleted = [.. ops.Where(op => op.Op == AssistantActionInputs.Remove).Select(op => op.Id!.Value)];
         var request = new UpdateFormCatalogRequest(catalog.Id, catalog.Name, catalog.Description, catalog.IsActive,
-            resolution.BaseVersion ?? catalog.Version, [.. items.Select(item => item.Input)], null, null, deleted, null, null, null);
+            expectedVersion ?? resolution.BaseVersion ?? catalog.Version, [.. items.Select(item => item.Input)], null, null, deleted, null, null, null);
         var failure = await RequestValidator.ValidateAsync(request, updateValidators, cancellationToken);
         if (failure is not null) return AssistantActionInputs.OnActionFields(failure, FieldOfProperty);
 
@@ -186,11 +207,13 @@ internal sealed class FormCatalogActionSource(
             if (item.IsFailure) return Invalid($"{OptionsField}[{index}].{FieldOfCode(item.Error.Code)}", item.Error.Code);
         }
         var values = await CheckFieldValuesAsync(items, saved, fields, cancellationToken);
-        if (values.IsFailure) return values;
+        if (values.IsFailure) return values.Error;
         var added = items.Count(item => item.Input.ItemId is null);
         if (FormCatalogItemsPolicy.CheckCapacity(catalog.TotalItems, deleted.Length, added).IsFailure)
             return Invalid(OptionsField, FormCatalogErrors.TooManyItemsCode);
-        return await CheckCodesAsync(catalog.Id, items, deleted, cancellationToken);
+        var codes = await CheckCodesAsync(catalog.Id, items, deleted, cancellationToken);
+        if (codes.IsFailure) return codes.Error;
+        return new AssistantActionSaveRequest(request);
     }
 
     // El delta de los campos de una fila por la identidad de cada campo, como lo manda el editor: una clave que ya no es de un campo

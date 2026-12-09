@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.Authentication;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Services.Integrations;
 using Microsoft.AspNetCore.Authentication;
 using ModelContextProtocol.AspNetCore;
@@ -22,6 +23,7 @@ internal static class McpRegistration
         services.AddScoped<IntegrationCapabilityCaller>();
         services.AddScoped<McpCapabilityCatalog>();
         services.AddScoped<McpToolEndpoint>();
+        services.AddMcpActionWriters();
         services.AddMcpServer(options => options.ServerInfo = new Implementation
         {
             Name = "ArquitecturaBaseMultitenant",

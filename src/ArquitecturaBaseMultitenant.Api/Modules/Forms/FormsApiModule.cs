@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using Microsoft.AspNetCore.Http.Timeouts;
@@ -11,6 +12,7 @@ public static class FormsApiModule
     public static IServiceCollection AddFormsModule(this IServiceCollection services)
     {
         services.AddSingleton<IHttpContractContributor, FormsContractContributor>();
+        services.AddScoped<IMcpActionWriter, FormCatalogMcpWriter>();
         services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<FormsOptions>>((timeouts, forms) =>
             timeouts.AddPolicy(FormCatalogFileSlotAttribute.TimeoutPolicy, new RequestTimeoutPolicy
             {

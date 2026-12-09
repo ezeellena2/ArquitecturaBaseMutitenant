@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Companies;
 using ArquitecturaBaseMultitenant.Application.Services.Roles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -48,7 +49,7 @@ internal sealed class OrganizationUserActionSource(
     DelegationPermissionsResolver delegation,
     IEnumerable<IValidator<InviteOrganizationUserRequest>> inviteValidators,
     IEnumerable<IValidator<UpdateOrganizationUserRequest>> updateValidators,
-    ICurrentUser currentUser) : IAssistantActionSource
+    ICurrentUser currentUser) : IAssistantActionSaveSource
 {
     internal const string EmailField = "email";
     internal const string RolesField = "roles";
@@ -149,10 +150,19 @@ internal sealed class OrganizationUserActionSource(
         OrganizationUserRow? target = null;
         if (action.Target is not null)
         {
-            var found = await members.MatchAsync(draft.Target, cancellationToken);
-            if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
-            target = found.Value;
-            if (!await CanActOnAsync(held, action, target, cancellationToken)) return Invalid(TargetPath, MemberErrors.HasMorePermissionsCode);
+            if (draft.TargetId is { } targetId)
+            {
+                target = await members.FindAsync(targetId, cancellationToken);
+                if (target is null) return MemberErrors.NotFound;
+            }
+            else
+            {
+                var found = await members.MatchAsync(draft.Target, cancellationToken);
+                if (found.IsFailure) return Invalid(TargetPath, found.Error.Code);
+                target = found.Value;
+            }
+            if (!await CanActOnAsync(held, action, target, cancellationToken))
+                return draft.RequireExactReferences ? MemberErrors.HasMorePermissions : Invalid(TargetPath, MemberErrors.HasMorePermissionsCode);
         }
 
         var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -169,9 +179,13 @@ internal sealed class OrganizationUserActionSource(
         if (inputs.TryGetValue(CompanyField, out var companyInput))
         {
             var company = companyInput.Value.ValueKind == JsonValueKind.String
-                ? await companies.MatchAsync(held, companyInput.Value.GetString(), cancellationToken)
+                ? await companies.ResolveAsync(held, companyInput.Value.GetString(), draft.CompanyId, cancellationToken)
                 : CompanyErrors.NotFound;
-            if (company.IsFailure) errors[CompanyField] = [company.Error.Code];
+            if (company.IsFailure)
+            {
+                if (draft.RequireExactReferences) return company.Error;
+                errors[CompanyField] = [company.Error.Code];
+            }
             else
             {
                 companyId = company.Value.Company.Id;
@@ -190,8 +204,13 @@ internal sealed class OrganizationUserActionSource(
                     context, cancellationToken);
         }
 
+        if (draft.RequireExactReferences && errors.Values.Any(codes => codes.Contains(MemberErrors.RolesNotHeldCode, StringComparer.Ordinal)))
+            return MemberErrors.RolesNotHeld;
         if (errors.Count > 0) return new ValidationError(errors);
-        return MemberActionResolver.WithSubject(new AssistantActionResolution(action, target?.MemberId, target?.Version, values), target);
+        return MemberActionResolver.WithSubject(new AssistantActionResolution(action, target?.MemberId, target?.Version, values)
+        {
+            CompanyId = companyId,
+        }, target);
     }
 
     // Sus campos son fijos: ninguna de sus acciones arma los campos desde su destino.
@@ -257,7 +276,15 @@ internal sealed class OrganizationUserActionSource(
     /// Arma el pedido de la pantalla con lo resuelto (al editar, las operaciones sobre lo que la persona tiene ahora), corre su
     /// validador y la <see cref="OrganizationDelegationPolicy"/> con lo que la ruta da, quita y vuelve a dar, sin guardar.
     /// </summary>
-    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken)
+    public async Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) =>
+        await PrepareSaveAsync(resolution, null, writing: false, cancellationToken);
+
+    Task<Result<AssistantActionSaveRequest>> IAssistantActionSaveSource.ValidateAsync(AssistantActionResolution resolution,
+        uint? expectedVersion, CancellationToken cancellationToken) =>
+        PrepareSaveAsync(resolution, expectedVersion, writing: true, cancellationToken);
+
+    private async Task<Result<AssistantActionSaveRequest>> PrepareSaveAsync(AssistantActionResolution resolution,
+        uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(resolution);
         var action = resolution.Action;
@@ -266,20 +293,26 @@ internal sealed class OrganizationUserActionSource(
         if (action.Target is not null)
         {
             target = await members.FindAsync(resolution.TargetId, cancellationToken);
-            if (target is null) return Invalid(TargetPath, MemberErrors.NotFoundCode);
-            if (!await CanActOnAsync(held, action, target, cancellationToken)) return Invalid(TargetPath, MemberErrors.HasMorePermissionsCode);
+            if (target is null) return writing ? MemberErrors.NotFound : Invalid(TargetPath, MemberErrors.NotFoundCode);
+            if (expectedVersion is { } version && target.Version != version) return RequestErrors.ConcurrencyConflict;
+            if (!await CanActOnAsync(held, action, target, cancellationToken))
+                return writing ? MemberErrors.HasMorePermissions : Invalid(TargetPath, MemberErrors.HasMorePermissionsCode);
         }
-        if (action.Kind == AssistantActionKind.Remove) return Result.Success();
+        if (action.Kind == AssistantActionKind.Remove)
+            return new AssistantActionSaveRequest(new RemoveOrganizationUserRequest(target!.MemberId, expectedVersion ?? target.Version));
 
         var companyId = AssistantActionInputs.IdOf(AssistantActionInputs.ResolvedOf(resolution, CompanyField));
         if (companyId is not null && await companies.FindActiveAsync(held, companyId, cancellationToken) is null)
-            return Invalid(CompanyField, CompanyErrors.NotFoundCode);
+            return writing ? CompanyErrors.NotFound : Invalid(CompanyField, CompanyErrors.NotFoundCode);
         var companyOps = AssistantActionInputs.OpsOf<Guid>(resolution, CompanyRolesField);
         var desired = Desired(target, AssistantActionInputs.OpsOf<Guid>(resolution, RolesField), companyId, companyOps);
 
-        var failure = target is null
-            ? await RequestValidator.ValidateAsync(new InviteOrganizationUserRequest(EmailOf(resolution), [.. desired.Organization], desired.Companies), inviteValidators, cancellationToken)
-            : await RequestValidator.ValidateAsync(new UpdateOrganizationUserRequest(target.MemberId, [.. desired.Organization], desired.Companies, target.Version), updateValidators, cancellationToken);
+        var invite = new InviteOrganizationUserRequest(EmailOf(resolution), [.. desired.Organization], desired.Companies);
+        var edit = target is null ? null
+            : new UpdateOrganizationUserRequest(target.MemberId, [.. desired.Organization], desired.Companies, expectedVersion ?? target.Version);
+        var failure = edit is null
+            ? await RequestValidator.ValidateAsync(invite, inviteValidators, cancellationToken)
+            : await RequestValidator.ValidateAsync(edit, updateValidators, cancellationToken);
         if (failure is not null) return AssistantActionInputs.OnActionFields(failure, FieldOf);
 
         // La regla del Guard de la ruta (0061): cada rol que se da, se quita o vuelve, lo tiene quien pide donde se da.
@@ -288,10 +321,10 @@ internal sealed class OrganizationUserActionSource(
             desired.Companies.Select(row => row.CompanyId).ToArray(), target is null || IsInvited(target));
         (Guid RoleId, Guid? CompanyId)[] changed = [.. changes.Granted, .. changes.Removed, .. changes.Revived];
         var permissions = await roles.ListPermissionsAsync(changed.Select(row => row.RoleId), cancellationToken);
-        return OrganizationDelegationPolicy.CanChangeRoles(held,
-                changed.Select(row => new RoleGrant(permissions.GetValueOrDefault(row.RoleId) ?? [], row.CompanyId)))
-            ? Result.Success()
-            : Invalid(companyOps.Length > 0 ? CompanyRolesField : RolesField, MemberErrors.RolesNotHeldCode);
+        if (!OrganizationDelegationPolicy.CanChangeRoles(held,
+                changed.Select(row => new RoleGrant(permissions.GetValueOrDefault(row.RoleId) ?? [], row.CompanyId))))
+            return writing ? MemberErrors.RolesNotHeld : Invalid(companyOps.Length > 0 ? CompanyRolesField : RolesField, MemberErrors.RolesNotHeldCode);
+        return new AssistantActionSaveRequest((object?)edit ?? invite, companyId);
     }
 
     // Lo que pide la pantalla: sus roles de organización y, por cada empresa activa donde está, los de esa empresa, con las

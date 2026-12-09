@@ -209,7 +209,7 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
         foreach (var value in proposal.Values)
         {
             var field = fields.SingleOrDefault(item => item.Name == value.Field);
-            if (field is null || field.Type == AssistantActionFieldType.Consent || !seen.Add(value.Field) || !Fits(field, value.Value))
+            if (field is null || field.Type == AssistantActionFieldType.Consent || !seen.Add(value.Field) || !field.Accepts(value.Value))
                 errors.Add(new(value.Field, AssistantErrors.ActionInvalidCode));
         }
         if (action.Kind == AssistantActionKind.Create)
@@ -217,22 +217,6 @@ internal sealed class AssistantActionTools(AssistantActionCatalog catalog)
                 .Select(field => new AssistantActionToolError(field.Name, AssistantErrors.ActionInvalidCode)));
         return errors;
     }
-
-    // El esquema de cada tipo: lo que el modelo escribe es texto, un número, un sí o no, o una lista con su tope. Resolver y
-    // validar quedan en la fuente.
-    private static bool Fits(AssistantActionField field, JsonElement value) => field.Type switch
-    {
-        AssistantActionFieldType.WholeNumber => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var whole) && InRange(field, whole),
-        AssistantActionFieldType.DecimalNumber => value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number) && InRange(field, number),
-        AssistantActionFieldType.Boolean => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
-        AssistantActionFieldType.Money => value.ValueKind is JsonValueKind.Object or JsonValueKind.Number or JsonValueKind.String,
-        AssistantActionFieldType.Choices or AssistantActionFieldType.Items =>
-            value.ValueKind == JsonValueKind.Array && (field.MaxItems is not { } max || value.GetArrayLength() <= max),
-        _ => value.ValueKind == JsonValueKind.String && value.GetString()!.Length <= (field.MaxLength ?? TargetLength),
-    };
-
-    private static bool InRange(AssistantActionField field, decimal value) =>
-        (field.Minimum is not { } minimum || value >= minimum) && (field.Maximum is not { } maximum || value <= maximum);
 
     private AssistantActionToolRow[] Rows(IReadOnlyList<AssistantActionDefinition> actions, CultureInfo culture) =>
         actions.Select(action => new AssistantActionToolRow(action.Key, Text(action, ActionTexts.NameKey(action), culture))).ToArray();

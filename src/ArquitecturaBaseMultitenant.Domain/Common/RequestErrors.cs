@@ -4,6 +4,9 @@ namespace ArquitecturaBaseMultitenant.Domain.Common;
 
 public static class RequestErrors
 {
+    public const string ConcurrencyConflictCode = "General.ConcurrencyConflict";
+    public static readonly Error ConcurrencyConflict = Error.Conflict(ConcurrencyConflictCode, "The record changed.");
+
     public const string InProgressCode = "Request.InProgress";
     public static readonly Error InProgress = Error.Conflict(InProgressCode, "The request is still being processed.");
     public const string IdempotencyKeyReusedCode = "Request.IdempotencyKeyReused";

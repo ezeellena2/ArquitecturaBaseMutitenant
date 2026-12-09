@@ -36,6 +36,10 @@ public sealed record AssistantActionDefinition
     /// <summary>Los campos salen de la definición del destino (lo armado como dato, 0068 «Consecuencias»): no hay campos fijos.</summary>
     public bool FieldsFromTarget { get; init; }
 
+    /// <summary>El campo exterior de una edición con columnas que la fuente resuelve según el destino.</summary>
+    [JsonIgnore]
+    public AssistantActionField? DynamicItemsField { get; init; }
+
     public IReadOnlyList<AssistantActionField> Fields { get; init; } = [];
 
     /// <summary>El id con versión, como <c>users.invite@1</c>: sella la acción y arma sus textos.</summary>

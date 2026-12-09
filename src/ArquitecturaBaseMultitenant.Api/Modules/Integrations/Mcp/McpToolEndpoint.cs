@@ -1,8 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Application.Services.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ModelContextProtocol;
@@ -13,7 +15,7 @@ using MvcJsonOptions = Microsoft.AspNetCore.Mvc.JsonOptions;
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 
 internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContextAccessor accessor,
-    IOptions<MvcJsonOptions> jsonOptions)
+    IOptions<MvcJsonOptions> jsonOptions, McpActionInvoker actions, IntegrationCapabilityCaller caller)
 {
     private static readonly JsonSerializerOptions ArgumentsJson = new(JsonSerializerDefaults.Web)
     {
@@ -26,7 +28,7 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
 
     public async ValueTask<CallToolResult> CallAsync(CallToolRequestParams? request, CancellationToken ct)
     {
-        var entry = (await catalog.ListAsync(ct)).SingleOrDefault(item => item.Tool.Name == request?.Name);
+        var entry = request?.Name is { Length: > 0 } name ? (await catalog.ListAsync(ct, name)).SingleOrDefault() : null;
         if (entry is null)
             throw new McpProtocolException(McpTexts.Get("ToolNotFound"), McpErrorCode.InvalidParams)
             {
@@ -40,7 +42,13 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
             ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal));
         if (entry.Read is { } read)
         {
-            var result = await entry.Invoker.InvokeAsync(read, arguments, ct);
+            var result = await entry.Invoker!.InvokeAsync(read, arguments, ct);
+            return result.IsSuccess ? Success(result.Value) : Error(result.Error);
+        }
+
+        if (entry.Action is { } action)
+        {
+            var result = await actions.InvokeAsync(action.Source, action.Definition, entry.Tool.Name, arguments, caller, ct);
             return result.IsSuccess ? Success(result.Value) : Error(result.Error);
         }
 
@@ -63,7 +71,7 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
 
         var query = new ReportQuery(dataset.Key, dataset.Version, input.Filters ?? [], input.GroupBy ?? [], input.Metrics,
             input.Sort ?? []);
-        var result = await entry.Invoker.InvokeReportAsync(dataset, query, ct);
+        var result = await entry.Invoker!.InvokeReportAsync(dataset, query, ct);
         if (result.IsFailure) return Error(result.Error);
         return Success(new { result.Value.Columns, result.Value.Rows, result.Value.TotalRows, result.Value.Truncated });
     }

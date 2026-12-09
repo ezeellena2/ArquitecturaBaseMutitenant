@@ -37,6 +37,16 @@ internal sealed class CompanyActionResolver(ICompanyReader companies)
         return (found.Item, found.Doubt);
     }
 
+    /// <summary>Resuelve una empresa por su id exacto o por el nombre de una propuesta.</summary>
+    internal async Task<Result<(CompanyRow Company, string? Doubt)>> ResolveAsync(PermissionsByPlace held, string? text,
+        Guid? companyId, CancellationToken cancellationToken)
+    {
+        if (companyId is null) return await MatchAsync(held, text, cancellationToken);
+        return await FindActiveAsync(held, companyId, cancellationToken) is { } company
+            ? (company, (string?)null)
+            : CompanyErrors.NotFound;
+    }
+
     /// <summary>La empresa activa de una propuesta guardada, por su id; sin el permiso, null, como si ya no estuviera.</summary>
     internal async Task<CompanyRow?> FindActiveAsync(PermissionsByPlace held, Guid? companyId, CancellationToken cancellationToken) =>
         CanRead(held) && companyId is { } id && await companies.FindByIdAsync(id, cancellationToken) is { Status: CompanyStatus.Active } company

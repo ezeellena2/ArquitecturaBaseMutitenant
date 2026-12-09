@@ -6,7 +6,15 @@ namespace ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 public sealed record AssistantActionInput(string Field, JsonElement Value);
 
 /// <summary>Una acción sin resolver: la acción, el destino como lo escribió el modelo y sus valores.</summary>
-public sealed record AssistantActionDraft(AssistantActionDefinition Action, string? Target, IReadOnlyList<AssistantActionInput> Values);
+public sealed record AssistantActionDraft(AssistantActionDefinition Action, string? Target, IReadOnlyList<AssistantActionInput> Values)
+{
+    /// <summary>El MCP usa ids exactos para el destino y la empresa, en vez de buscarlos por nombre.</summary>
+    public Guid? TargetId { get; init; }
+    public Guid? CompanyId { get; init; }
+
+    /// <summary>Una acción de MCP requiere referencias inequívocas porque se ejecuta directamente.</summary>
+    public bool RequireExactReferences { get; init; }
+}
 
 /// <summary>Un campo resuelto: lo que escribió el modelo, el id permitido y la duda («Revisá»), nunca un nombre.</summary>
 public sealed record AssistantActionResolvedValue(string Field, JsonElement Written, JsonElement? Resolved, string? Doubt);
@@ -19,6 +27,8 @@ public sealed record AssistantActionResolution(
     /// Las cuentas de las personas que nombra (el destino o un <c>Record</c> de una persona): quedan como sujetos del mensaje, y
     /// si una se da de baja, la propuesta queda «ya no disponible» (ADR 0068 §8). Las conoce solo la fuente.
     /// </summary>
+    public Guid? CompanyId { get; init; }
+
     public IReadOnlyList<Guid> SubjectUserIds { get; init; } = [];
     public IReadOnlyList<AssistantActionSubjectLabel> SubjectLabels { get; init; } = [];
 }
