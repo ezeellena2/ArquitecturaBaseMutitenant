@@ -103,9 +103,9 @@ internal sealed class ScheduledJobLocks(string connectionString, TimeSpan? watch
         {
             try
             {
-                using var timer = new PeriodicTimer(_watchInterval);
-                while (await timer.WaitForNextTickAsync(_stopWatch.Token).ConfigureAwait(false))
+                while (!_stopWatch.IsCancellationRequested)
                 {
+                    await Task.Delay(_watchInterval, _stopWatch.Token).ConfigureAwait(false);
                     if (Volatile.Read(ref _released) != 0)
                     {
                         return;

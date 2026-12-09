@@ -79,9 +79,9 @@ internal static class RecorridoHost
         var reports = new ReportsCommand(app.Services);
         await using (var marker = new FileStream(readyFile, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             await marker.FlushAsync(ct);
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
-        while (await timer.WaitForNextTickAsync(ct))
+        while (!ct.IsCancellationRequested)
         {
+            await Task.Delay(TimeSpan.FromMilliseconds(250), ct);
             // B-4: una orden que falla le contesta su rechazo a quien la pidió; el host y la API siguen.
             await PrivateCommandGuard.RunAsync(readyFile, "legal", () => LegalVersionCommand.TryExecuteAsync(app.Services, readyFile, ct), ct);
             await PrivateCommandGuard.RunAsync(readyFile, "invitations",

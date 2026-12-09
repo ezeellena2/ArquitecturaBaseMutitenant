@@ -18,4 +18,4 @@ El contrato HTTP es transversal: no representa un módulo de negocio ni una capa
 
 ## Lo verifica
 
-La igualdad del exportado la comprueban `OpenApiContractTests` (E1); las formas de contacto, enlaces consumer, errores bilingües y ausencia de metadata temporal en E8, `Etapa8ContractTests` (E8).
+La igualdad del exportado la comprueban `OpenApiContractTests` (E1); las formas de contacto, enlaces consumer, errores bilingües y ausencia de metadata temporal en E8, `Etapa8ContractTests` (E8); la ausencia de respuestas `501` residuales en rutas conectadas y en etapas cerradas, `ClosedStageNo501ContractTests` (KAN-459).

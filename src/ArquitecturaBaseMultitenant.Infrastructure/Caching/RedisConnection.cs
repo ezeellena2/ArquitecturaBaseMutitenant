@@ -35,7 +35,10 @@ internal sealed class RedisConnection(IOptions<CacheOptions> options) : IDisposa
     public async ValueTask DisposeAsync()
     {
         if (_connection.IsValueCreated && _connection.Value.IsCompletedSuccessfully)
-            await _connection.Value.Result.DisposeAsync();
+        {
+            var connection = await _connection.Value.ConfigureAwait(false);
+            await connection.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     internal async Task<string?> TryPublishLiteralAsync(string channel, string payload)

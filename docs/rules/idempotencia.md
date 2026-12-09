@@ -30,8 +30,8 @@
 - `Api/Idempotency/IdempotencyFilter.cs` (E2) · front `../ArquitecturaBaseMutitenantFront/src/shared/api/useIdempotentMutation.ts` (E1).
 
 ## Lo verifica
-- `IdempotentActionsTests` (E1; desde la E9 también exige el verificador concreto del modo durable)
-- `IdempotencyTests` (E2) e `IdempotencyRequestDigestTests` (E13, KAN-60): el multipart, con otro boundary y otro orden, y lo que no se vuelve a leer
+- `IdempotentActionsTests` (E1; desde la E9 también exige el verificador concreto del modo durable) y `DurableIdempotencyArchitectureTests` (E18)
+- `IdempotencyTests` (E2), `DurableIdempotencyTests` (E18) e `IdempotencyRequestDigestTests` (E13, KAN-60): el multipart, con otro boundary y otro orden, y lo que no se vuelve a leer
 - `IdempotencyCleanupTests` (E13, KAN-122): las vencidas por lotes, sin esperar una fila tomada y sin tocar las vigentes
 
 ## Detalle

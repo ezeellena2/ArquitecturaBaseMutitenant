@@ -32,6 +32,7 @@
 - `Domain/ValueObjects/PhoneNumber.cs` (E1), que solo verifica el E.164 (interpretar lo que escribe la persona es trabajo del parser) · `Infrastructure/Phones/LibPhoneNumberDisplayFormatter.cs` (E1) presenta con libphonenumber tras `IPhoneNumberDisplayFormatter` · `Infrastructure/Phones/LibPhoneNumberParser.cs` (E3), el parser de entrada con `PhoneUsage`; lo usa la página pública para su teléfono de contacto.
 
 ## Lo verifica
+- `PhonePropertyTests` (E18): ningún teléfono persiste como `string` crudo fuera del espejo de Identity.
 - `HarnessTests` (E0): formato y referencias de la ficha.
 
 ## Detalle

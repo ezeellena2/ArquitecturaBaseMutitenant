@@ -82,10 +82,10 @@ try
     await using (var marker = new FileStream(readyFile, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         await marker.FlushAsync(cancellationToken);
     // El proceso conserva únicamente la conexión de la base efímera para la publicación legal del recorrido.
-    using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250),
-        services.GetRequiredService<TimeProvider>());
-    while (await timer.WaitForNextTickAsync(cancellationToken))
+    var clock = services.GetRequiredService<TimeProvider>();
+    while (!cancellationToken.IsCancellationRequested)
     {
+        await Task.Delay(TimeSpan.FromMilliseconds(250), clock, cancellationToken);
         // B-4: como en el host del recorrido, una orden que falla contesta su rechazo y el preparador sigue.
         await PrivateCommandGuard.RunAsync(readyFile, "legal", () => LegalVersionCommand.TryExecuteAsync(host.Services, readyFile, cancellationToken), cancellationToken);
         await PrivateCommandGuard.RunAsync(readyFile, "invitations",
