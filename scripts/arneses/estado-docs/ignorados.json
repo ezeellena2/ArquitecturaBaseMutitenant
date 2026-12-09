@@ -133,5 +133,10 @@
     "id": "estados|back|docs/plans/formularios/outbox-vigencia-y-despertadores.md|por-retirar|retiro",
     "motivo": "La spec cerrada de la Parte 2 se conserva como referencia de los cambios del outbox, despertadores y salud de la cola. La verificación está en el backlog.",
     "fecha": "2026-12-09"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/rendimiento-y-avisos-sse.md|por-retirar|retiro",
+    "motivo": "La spec cerrada de la Parte 3 se conserva como referencia del contrato SSE y las medidas de rendimiento. El backlog enlaza la verificación.",
+    "fecha": "2026-12-09"
   }
 ]

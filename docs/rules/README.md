@@ -16,6 +16,7 @@ Una ficha por tema, todas con el mismo formato: **Regla · Cómo se hace · Proh
 | [numeros-y-moneda](numeros-y-moneda.md) | `decimal`, `Money`, porcentajes, redondeo, formato |
 | [telefonos](telefonos.md) | E.164, `IPhoneNumberParser`, `PhoneUsage`, el 9 argentino |
 | [paginado-y-busqueda](paginado-y-busqueda.md) | por páginas, por cursor, orden, búsqueda, conteos |
+| [rendimiento](rendimiento.md) | consultas `O(1)` con índice, sin escaneo JSON ni sync-over-async, lotes de 1.000, selectores diferidos y avisos SSE sin polling (E18) |
 | [textos-y-traducciones](textos-y-traducciones.md) | resources es/en, voseo, cultura |
 | [persistencia-ef](persistencia-ef.md) | entidades, configuraciones, migraciones, readers |
 | [auditoria](auditoria.md) | marcas, rastro de cambios, eventos de seguridad |

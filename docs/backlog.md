@@ -427,3 +427,11 @@ Corre sobre una copia del corte cerrado. La [spec](plans/formularios/outbox-vige
 
 - **Rearmar el aviso de espera al vaciar un equipo en la misma transacción.** El despertador revisa el estado confirmado al tomar o responder un chat. Si entra otro chat entre el vaciado y la ejecución del despertador, el consumidor puede observar un equipo que ya quedó ocupado de nuevo y mantener el aviso del ciclo anterior. Para eliminar esa ventana, registrar el cambio de ciclo con el mismo lock que protege el aviso en `WhatsAppWaitingNoticeService`.
 - **Acotar las publicaciones que se despiertan al habilitar Formularios.** `FormsModuleActivationObserver` encola todos los trabajos abiertos de la organización dentro de la edición de la funcionalidad. Si quedaron muchas publicaciones pendientes, paginar con cursor para reducir el tiempo de la transacción de Plataforma.
+
+## Verificación de la etapa 2026-12-08-rendimiento-y-avisos-sse
+
+La [spec](plans/formularios/rendimiento-y-avisos-sse.md) describe el corte de los dos repos. La etapa usa las pantallas existentes.
+
+- **Contrato.** Comprobar el stream de Persona y Empresa con bearer y el de Plataforma con cookie. Cambiar de organización o acceso en una pestaña y comprobar que la conexión anterior se cierra.
+- **Operación.** En dos réplicas, comprobar la actualización de un chat y de la campana, la revocación de acceso, el respaldo cada 30 s al desconectar Redis y el refresco al recuperar la conexión.
+- **Datos y volumen.** Verificar el backfill con datos existentes, la convivencia de escritores durante el despliegue y los planes SQL de catálogos, formularios y respuestas.
