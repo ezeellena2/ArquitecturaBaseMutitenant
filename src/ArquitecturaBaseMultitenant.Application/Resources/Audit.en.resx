@@ -162,4 +162,5 @@
   <data name="SecurityEvent.IntegrationCredentialCreatedByOperator" xml:space="preserve"><value>Created an integration on request</value></data>
   <data name="SecurityEvent.IntegrationCredentialRotatedByOperator" xml:space="preserve"><value>Rotated an integration secret</value></data>
   <data name="SecurityEvent.IntegrationCredentialRevokedByOperator" xml:space="preserve"><value>Revoked an integration</value></data>
+  <data name="Field.integrationFeedbackRetentionDays" xml:space="preserve"><value>Integration feedback retention</value></data>
 </root>

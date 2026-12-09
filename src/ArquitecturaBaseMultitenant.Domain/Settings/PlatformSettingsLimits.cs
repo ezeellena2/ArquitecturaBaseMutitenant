@@ -16,6 +16,8 @@ public static class PlatformSettingsLimits
 
     public const int DefaultClosedInvitationRetentionDays = 30;
     public const int DefaultIntegrationFeedbackRetentionDays = 90;
+    public const int MinIntegrationFeedbackRetentionDays = 1;
+    public const int MaxIntegrationFeedbackRetentionDays = 3650;
     public const int MinClosedInvitationRetentionDays = 7;
     public const int MaxClosedInvitationRetentionDays = 3650;
 

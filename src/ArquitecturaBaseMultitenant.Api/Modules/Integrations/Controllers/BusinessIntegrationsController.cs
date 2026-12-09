@@ -6,9 +6,9 @@ using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ListIntegrationFeedbackRequest = ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models.ListIntegrationFeedbackRequest;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Integrations;
-using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -21,7 +21,7 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Controllers;
 [Access(Access.Business)]
 [FeatureGate(IntegrationsFeature.Key)]
 [HasPermission(Permissions.Integrations.Manage)]
-public sealed class BusinessIntegrationsController(IIntegrationCredentialService service) : ControllerBase
+public sealed class BusinessIntegrationsController(IIntegrationCredentialService service, IIntegrationFeedbackService feedback) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<PagedResult<IntegrationCredentialRow>>(StatusCodes.Status200OK)]
@@ -101,9 +101,13 @@ public sealed class BusinessIntegrationsController(IIntegrationCredentialService
     [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
-    [ProducesProblem(StatusCodes.Status501NotImplemented)]
-    public IActionResult ListFeedback([FromRoute] Guid id, [FromQuery] IntegrationFeedbackListHttpQuery query) =>
-        Result.Failure(ContractErrors.NotImplemented).ToActionResult(this);
+    public async Task<IActionResult> ListFeedback([FromRoute] Guid id, [FromQuery] IntegrationFeedbackListHttpQuery query,
+        CancellationToken ct) => (await feedback.ListAsync(id, new ListIntegrationFeedbackRequest
+        {
+            Page = query.Page ?? PagedRequest.DefaultPage,
+            PageSize = query.PageSize ?? PagedRequest.DefaultPageSize,
+        }, ct)).ToActionResult(this, value => value.Map(row => new IntegrationFeedbackRow(row.Id, row.Kind, row.Tool,
+            row.Detail, row.TraceId, row.CreatedAtUtc)));
 
     [HttpGet("companies")]
     [ProducesResponseType<PagedResult<IntegrationCompanyOption>>(StatusCodes.Status200OK)]

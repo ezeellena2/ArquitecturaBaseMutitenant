@@ -24,6 +24,8 @@ internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<P
             .HasDefaultValue(PlatformSettingsLimits.DefaultLoginCodeRetentionDays);
         builder.Property(settings => settings.ClosedInvitationRetentionDays)
             .HasDefaultValue(PlatformSettingsLimits.DefaultClosedInvitationRetentionDays);
+        builder.Property(settings => settings.IntegrationFeedbackRetentionDays)
+            .HasDefaultValue(PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays);
         builder.Property(settings => settings.AppName).HasMaxLength(PlatformSettingsLimits.NameMaxLength);
         builder.Property(settings => settings.SenderName).HasMaxLength(PlatformSettingsLimits.NameMaxLength);
         builder.Property(settings => settings.EmailLogoUrl).HasMaxLength(PlatformSettingsLimits.LogoUrlMaxLength);

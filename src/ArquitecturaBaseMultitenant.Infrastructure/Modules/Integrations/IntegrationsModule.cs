@@ -18,5 +18,6 @@ public static class IntegrationsModule
         .AddScoped<IIntegrationCredentialRepository, IntegrationCredentialRepository>()
         .AddScoped<IIntegrationPermissionReader, IntegrationPermissionReader>()
         .AddScoped<IIntegrationAuditActorReader, IntegrationAuditActorReader>()
-        .AddIntegrationExpiry();
+        .AddIntegrationExpiry()
+        .AddIntegrationFeedbackStorage();
 }

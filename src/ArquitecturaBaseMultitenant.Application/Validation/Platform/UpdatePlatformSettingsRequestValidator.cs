@@ -30,6 +30,10 @@ internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator
         RuleFor(request => request.ClosedInvitationRetentionDays)
             .InclusiveBetween(PlatformSettingsLimits.MinClosedInvitationRetentionDays, PlatformSettingsLimits.MaxClosedInvitationRetentionDays)
             .WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.IntegrationFeedbackRetentionDays)
+            .InclusiveBetween(PlatformSettingsLimits.MinIntegrationFeedbackRetentionDays,
+                PlatformSettingsLimits.MaxIntegrationFeedbackRetentionDays)
+            .WithMessage(_ => ValidationTexts.NumberRange);
         When(request => request.AppName is not null, () => RuleFor(request => request.AppName).Required().MaxLength(PlatformSettingsLimits.NameMaxLength));
         When(request => request.SenderName is not null, () => RuleFor(request => request.SenderName).Required().MaxLength(PlatformSettingsLimits.NameMaxLength));
         RuleFor(request => request.EmailLogoUrl)

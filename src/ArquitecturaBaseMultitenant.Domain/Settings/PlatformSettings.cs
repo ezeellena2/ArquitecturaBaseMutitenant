@@ -28,6 +28,7 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
     public int LoginAuditRetentionMonths { get; private set; } = PlatformSettingsLimits.DefaultLoginAuditRetentionMonths;
     public int LoginCodeRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultLoginCodeRetentionDays;
     public int ClosedInvitationRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultClosedInvitationRetentionDays;
+    public int IntegrationFeedbackRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
     /// <summary>
     /// «Nombre y correos» (decisión 273): null mientras Plataforma no los guarda, y entonces valen <c>Email:AppName</c> y
     /// <c>Email:Smtp:FromName</c> (0060). El logo es null mientras no se guarda (vale <c>Email:LogoUrl</c>) y vacío si Plataforma lo
@@ -97,7 +98,7 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
     /// un logo vacío lo quita (queda vacío, no null). Nada cambia si un valor está fuera de sus cotas.
     /// </summary>
     public Result UpdateRules(int? loginAuditRetentionMonths, int? loginCodeRetentionDays, int? closedInvitationRetentionDays,
-        string? appName, string? senderName, string? emailLogoUrl)
+        string? appName, string? senderName, string? emailLogoUrl, int? integrationFeedbackRetentionDays = null)
     {
         if (loginAuditRetentionMonths is < PlatformSettingsLimits.MinLoginAuditRetentionMonths
                 or > PlatformSettingsLimits.MaxLoginAuditRetentionMonths
@@ -105,6 +106,8 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
                 or > PlatformSettingsLimits.MaxLoginCodeRetentionDays
             || closedInvitationRetentionDays is < PlatformSettingsLimits.MinClosedInvitationRetentionDays
                 or > PlatformSettingsLimits.MaxClosedInvitationRetentionDays
+            || integrationFeedbackRetentionDays is < PlatformSettingsLimits.MinIntegrationFeedbackRetentionDays
+                or > PlatformSettingsLimits.MaxIntegrationFeedbackRetentionDays
             || appName is not null && (string.IsNullOrWhiteSpace(appName) || appName.Length > PlatformSettingsLimits.NameMaxLength)
             || senderName is not null && (string.IsNullOrWhiteSpace(senderName) || senderName.Length > PlatformSettingsLimits.NameMaxLength)
             || !string.IsNullOrEmpty(emailLogoUrl) && !IsSecureUrl(emailLogoUrl))
@@ -112,6 +115,7 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
         LoginAuditRetentionMonths = loginAuditRetentionMonths ?? LoginAuditRetentionMonths;
         LoginCodeRetentionDays = loginCodeRetentionDays ?? LoginCodeRetentionDays;
         ClosedInvitationRetentionDays = closedInvitationRetentionDays ?? ClosedInvitationRetentionDays;
+        IntegrationFeedbackRetentionDays = integrationFeedbackRetentionDays ?? IntegrationFeedbackRetentionDays;
         AppName = appName?.Trim() ?? AppName;
         SenderName = senderName?.Trim() ?? SenderName;
         EmailLogoUrl = emailLogoUrl ?? EmailLogoUrl;

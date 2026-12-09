@@ -26665,16 +26665,6 @@
               }
             }
           },
-          "501": {
-            "description": "Not Implemented",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "500": {
             "description": "Internal Server Error",
             "content": {
@@ -27106,6 +27096,1778 @@
           "integrations.manage"
         ],
         "x-module-gate": "feature:integrations"
+      }
+    },
+    "/api/platform/tenants/{tenantId}/integrations": {
+      "get": {
+        "tags": [
+          "Integraciones de Plataforma"
+        ],
+        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "enum": [
+                10,
+                20,
+                50,
+                100
+              ],
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/IntegrationCredentialStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationCredentialRow"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationCredentialRow"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationCredentialRow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Integrations.ModuleDisabled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.ModuleDisabled.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El módulo Integraciones está apagado para esta organización.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.ModuleDisabled.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The Integrations module is turned off for this organization.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 409,
+            "code": "Integrations.ModuleDisabled",
+            "field": null,
+            "es": "El módulo Integraciones está apagado para esta organización.",
+            "en": "The Integrations module is turned off for this organization."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.integrations.read"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Integraciones de Plataforma"
+        ],
+        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente. El secreto se entrega una sola vez. Reintentar la operación no vuelve a mostrarlo.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID por operación. Reusar la misma key y cuerpo para reintentar; otra key representa otra operación.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlatformIntegrationCredentialHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlatformIntegrationCredentialHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlatformIntegrationCredentialHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Request.IdempotencyKeyRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.IdempotencyKeyRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Falta la clave para identificar esta solicitud.",
+                      "code": "Request.IdempotencyKeyRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.IdempotencyKeyRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "A key identifying this request is required.",
+                      "code": "Request.IdempotencyKeyRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Auth.Platform.ReauthenticationRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Confirmá que sos vos para continuar.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Auth.Platform.ReauthenticationRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Confirm it's you to continue.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Integrations.ModuleDisabled; Integrations.Credential.NameTaken; Integrations.Credential.SecretAlreadyIssued",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.ModuleDisabled.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El módulo Integraciones está apagado para esta organización.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.ModuleDisabled.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The Integrations module is turned off for this organization.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.NameTaken.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "Ya hay una integración activa con ese nombre.",
+                      "code": "Integrations.Credential.NameTaken",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.NameTaken.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "An active integration already uses that name.",
+                      "code": "Integrations.Credential.NameTaken",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.SecretAlreadyIssued.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.",
+                      "code": "Integrations.Credential.SecretAlreadyIssued",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.SecretAlreadyIssued.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The secret has already been shown. If you did not save it, generate a new one.",
+                      "code": "Integrations.Credential.SecretAlreadyIssued",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity; Integrations.Credential.OwnerRoleNotAllowed; Request.IdempotencyKeyReused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.Credential.OwnerRoleNotAllowed.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 422,
+                      "detail": "Una integración no puede tener el rol Dueño.",
+                      "code": "Integrations.Credential.OwnerRoleNotAllowed",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "roles": [
+                          "Una integración no puede tener el rol Dueño."
+                        ]
+                      }
+                    }
+                  },
+                  "Integrations.Credential.OwnerRoleNotAllowed.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 422,
+                      "detail": "An integration cannot have the Owner role.",
+                      "code": "Integrations.Credential.OwnerRoleNotAllowed",
+                      "traceId": "example-trace-id",
+                      "errors": {
+                        "roles": [
+                          "An integration cannot have the Owner role."
+                        ]
+                      }
+                    }
+                  },
+                  "Request.IdempotencyKeyReused.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 422,
+                      "detail": "Esta clave ya se usó para otra solicitud.",
+                      "code": "Request.IdempotencyKeyReused",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.IdempotencyKeyReused.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 422,
+                      "detail": "This key was already used for another request.",
+                      "code": "Request.IdempotencyKeyReused",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 409,
+            "code": "Integrations.ModuleDisabled",
+            "field": null,
+            "es": "El módulo Integraciones está apagado para esta organización.",
+            "en": "The Integrations module is turned off for this organization."
+          },
+          {
+            "status": 409,
+            "code": "Integrations.Credential.NameTaken",
+            "field": null,
+            "es": "Ya hay una integración activa con ese nombre.",
+            "en": "An active integration already uses that name."
+          },
+          {
+            "status": 422,
+            "code": "Integrations.Credential.OwnerRoleNotAllowed",
+            "field": "roles",
+            "es": "Una integración no puede tener el rol Dueño.",
+            "en": "An integration cannot have the Owner role."
+          },
+          {
+            "status": 400,
+            "code": "Request.IdempotencyKeyRequired",
+            "field": null,
+            "es": "Falta la clave para identificar esta solicitud.",
+            "en": "A key identifying this request is required."
+          },
+          {
+            "status": 422,
+            "code": "Request.IdempotencyKeyReused",
+            "field": null,
+            "es": "Esta clave ya se usó para otra solicitud.",
+            "en": "This key was already used for another request."
+          },
+          {
+            "status": 409,
+            "code": "Integrations.Credential.SecretAlreadyIssued",
+            "field": null,
+            "es": "El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.",
+            "en": "The secret has already been shown. If you did not save it, generate a new one."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 403,
+            "code": "Auth.Platform.ReauthenticationRequired",
+            "field": null,
+            "es": "Confirmá que sos vos para continuar.",
+            "en": "Confirm it's you to continue."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.integrations.manage"
+        ],
+        "x-idempotency-mode": "DurableReference",
+        "x-recent-authentication": true
+      }
+    },
+    "/api/platform/tenants/{tenantId}/integrations/{id}/rotate": {
+      "post": {
+        "tags": [
+          "Integraciones de Plataforma"
+        ],
+        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente. El secreto se entrega una sola vez. Reintentar la operación no vuelve a mostrarlo.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID por operación. Reusar la misma key y cuerpo para reintentar; otra key representa otra operación.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotatePlatformIntegrationCredentialHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotatePlatformIntegrationCredentialHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotatePlatformIntegrationCredentialHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request; Request.IdempotencyKeyRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.IdempotencyKeyRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 400,
+                      "detail": "Falta la clave para identificar esta solicitud.",
+                      "code": "Request.IdempotencyKeyRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.IdempotencyKeyRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 400,
+                      "detail": "A key identifying this request is required.",
+                      "code": "Request.IdempotencyKeyRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Auth.Platform.ReauthenticationRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Confirmá que sos vos para continuar.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Auth.Platform.ReauthenticationRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Confirm it's you to continue.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Integrations.Credential.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.Credential.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos la integración.",
+                      "code": "Integrations.Credential.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "The integration was not found.",
+                      "code": "Integrations.Credential.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Integrations.ModuleDisabled; Integrations.Credential.AlreadyRevoked; Integrations.Credential.SecretAlreadyIssued",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.ModuleDisabled.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El módulo Integraciones está apagado para esta organización.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.ModuleDisabled.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The Integrations module is turned off for this organization.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.AlreadyRevoked.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La integración ya se dio de baja.",
+                      "code": "Integrations.Credential.AlreadyRevoked",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.AlreadyRevoked.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "This integration was already revoked.",
+                      "code": "Integrations.Credential.AlreadyRevoked",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.SecretAlreadyIssued.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.",
+                      "code": "Integrations.Credential.SecretAlreadyIssued",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.SecretAlreadyIssued.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The secret has already been shown. If you did not save it, generate a new one.",
+                      "code": "Integrations.Credential.SecretAlreadyIssued",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity; Request.IdempotencyKeyReused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Request.IdempotencyKeyReused.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 422,
+                      "detail": "Esta clave ya se usó para otra solicitud.",
+                      "code": "Request.IdempotencyKeyReused",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Request.IdempotencyKeyReused.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 422,
+                      "detail": "This key was already used for another request.",
+                      "code": "Request.IdempotencyKeyReused",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 409,
+            "code": "Integrations.ModuleDisabled",
+            "field": null,
+            "es": "El módulo Integraciones está apagado para esta organización.",
+            "en": "The Integrations module is turned off for this organization."
+          },
+          {
+            "status": 404,
+            "code": "Integrations.Credential.NotFound",
+            "field": null,
+            "es": "No encontramos la integración.",
+            "en": "The integration was not found."
+          },
+          {
+            "status": 409,
+            "code": "Integrations.Credential.AlreadyRevoked",
+            "field": null,
+            "es": "La integración ya se dio de baja.",
+            "en": "This integration was already revoked."
+          },
+          {
+            "status": 400,
+            "code": "Request.IdempotencyKeyRequired",
+            "field": null,
+            "es": "Falta la clave para identificar esta solicitud.",
+            "en": "A key identifying this request is required."
+          },
+          {
+            "status": 422,
+            "code": "Request.IdempotencyKeyReused",
+            "field": null,
+            "es": "Esta clave ya se usó para otra solicitud.",
+            "en": "This key was already used for another request."
+          },
+          {
+            "status": 409,
+            "code": "Integrations.Credential.SecretAlreadyIssued",
+            "field": null,
+            "es": "El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.",
+            "en": "The secret has already been shown. If you did not save it, generate a new one."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 403,
+            "code": "Auth.Platform.ReauthenticationRequired",
+            "field": null,
+            "es": "Confirmá que sos vos para continuar.",
+            "en": "Confirm it's you to continue."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.integrations.manage"
+        ],
+        "x-idempotency-mode": "DurableReference",
+        "x-recent-authentication": true
+      }
+    },
+    "/api/platform/tenants/{tenantId}/integrations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Integraciones de Plataforma"
+        ],
+        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokePlatformIntegrationCredentialHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokePlatformIntegrationCredentialHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokePlatformIntegrationCredentialHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Auth.Platform.ReauthenticationRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Confirmá que sos vos para continuar.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Auth.Platform.ReauthenticationRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Confirm it's you to continue.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found; Integrations.Credential.NotFound",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.Credential.NotFound.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 404,
+                      "detail": "No encontramos la integración.",
+                      "code": "Integrations.Credential.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.NotFound.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 404,
+                      "detail": "The integration was not found.",
+                      "code": "Integrations.Credential.NotFound",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Integrations.ModuleDisabled; Integrations.Credential.AlreadyRevoked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.ModuleDisabled.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El módulo Integraciones está apagado para esta organización.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.ModuleDisabled.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The Integrations module is turned off for this organization.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.AlreadyRevoked.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "La integración ya se dio de baja.",
+                      "code": "Integrations.Credential.AlreadyRevoked",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.Credential.AlreadyRevoked.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "This integration was already revoked.",
+                      "code": "Integrations.Credential.AlreadyRevoked",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 409,
+            "code": "Integrations.ModuleDisabled",
+            "field": null,
+            "es": "El módulo Integraciones está apagado para esta organización.",
+            "en": "The Integrations module is turned off for this organization."
+          },
+          {
+            "status": 404,
+            "code": "Integrations.Credential.NotFound",
+            "field": null,
+            "es": "No encontramos la integración.",
+            "en": "The integration was not found."
+          },
+          {
+            "status": 409,
+            "code": "Integrations.Credential.AlreadyRevoked",
+            "field": null,
+            "es": "La integración ya se dio de baja.",
+            "en": "This integration was already revoked."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 403,
+            "code": "Auth.Platform.ReauthenticationRequired",
+            "field": null,
+            "es": "Confirmá que sos vos para continuar.",
+            "en": "Confirm it's you to continue."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.integrations.manage"
+        ],
+        "x-recent-authentication": true
+      }
+    },
+    "/api/platform/tenants/{tenantId}/integrations/companies": {
+      "get": {
+        "tags": [
+          "Integraciones de Plataforma"
+        ],
+        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "enum": [
+                10,
+                20,
+                50,
+                100
+              ],
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationCompanyOption"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationCompanyOption"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationCompanyOption"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Integrations.ModuleDisabled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.ModuleDisabled.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El módulo Integraciones está apagado para esta organización.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.ModuleDisabled.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The Integrations module is turned off for this organization.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 409,
+            "code": "Integrations.ModuleDisabled",
+            "field": null,
+            "es": "El módulo Integraciones está apagado para esta organización.",
+            "en": "The Integrations module is turned off for this organization."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.integrations.manage"
+        ]
+      }
+    },
+    "/api/platform/tenants/{tenantId}/integrations/roles": {
+      "get": {
+        "tags": [
+          "Integraciones de Plataforma"
+        ],
+        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente.",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "enum": [
+                10,
+                20,
+                50,
+                100
+              ],
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "companyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationRoleOption"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationRoleOption"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfIntegrationRoleOption"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict; Integrations.ModuleDisabled",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Integrations.ModuleDisabled.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 409,
+                      "detail": "El módulo Integraciones está apagado para esta organización.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Integrations.ModuleDisabled.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 409,
+                      "detail": "The Integrations module is turned off for this organization.",
+                      "code": "Integrations.ModuleDisabled",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ],
+        "x-error-codes": [
+          {
+            "status": 409,
+            "code": "Integrations.ModuleDisabled",
+            "field": null,
+            "es": "El módulo Integraciones está apagado para esta organización.",
+            "en": "The Integrations module is turned off for this organization."
+          },
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ],
+        "x-access": "platform",
+        "x-permissions": [
+          "platform.integrations.manage"
+        ]
       }
     },
     "/api/organization/forms/catalogs": {
@@ -91641,1778 +93403,6 @@
         "x-recent-authentication": true
       }
     },
-    "/api/platform/tenants/{tenantId}/integrations": {
-      "get": {
-        "tags": [
-          "Integraciones de Plataforma"
-        ],
-        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente.",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "enum": [
-                10,
-                20,
-                50,
-                100
-              ],
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/IntegrationCredentialStatus"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationCredentialRow"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationCredentialRow"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationCredentialRow"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict; Integrations.ModuleDisabled",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.ModuleDisabled.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "El módulo Integraciones está apagado para esta organización.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.ModuleDisabled.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The Integrations module is turned off for this organization.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Security.RateLimit.Exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Security.RateLimit.Exceeded.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Security.RateLimit.Exceeded.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "You made too many requests in a row. Wait a moment and try again.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ],
-        "x-error-codes": [
-          {
-            "status": 409,
-            "code": "Integrations.ModuleDisabled",
-            "field": null,
-            "es": "El módulo Integraciones está apagado para esta organización.",
-            "en": "The Integrations module is turned off for this organization."
-          },
-          {
-            "status": 429,
-            "code": "Security.RateLimit.Exceeded",
-            "field": null,
-            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-            "en": "You made too many requests in a row. Wait a moment and try again."
-          }
-        ],
-        "x-access": "platform",
-        "x-permissions": [
-          "platform.integrations.read"
-        ]
-      },
-      "post": {
-        "tags": [
-          "Integraciones de Plataforma"
-        ],
-        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente. El secreto se entrega una sola vez. Reintentar la operación no vuelve a mostrarlo.",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "description": "UUID por operación. Reusar la misma key y cuerpo para reintentar; otra key representa otra operación.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePlatformIntegrationCredentialHttpRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePlatformIntegrationCredentialHttpRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePlatformIntegrationCredentialHttpRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request; Request.IdempotencyKeyRequired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Request.IdempotencyKeyRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 400,
-                      "detail": "Falta la clave para identificar esta solicitud.",
-                      "code": "Request.IdempotencyKeyRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Request.IdempotencyKeyRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 400,
-                      "detail": "A key identifying this request is required.",
-                      "code": "Request.IdempotencyKeyRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Auth.Platform.ReauthenticationRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Confirmá que sos vos para continuar.",
-                      "code": "Auth.Platform.ReauthenticationRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Auth.Platform.ReauthenticationRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Confirm it's you to continue.",
-                      "code": "Auth.Platform.ReauthenticationRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict; Integrations.ModuleDisabled; Integrations.Credential.NameTaken; Integrations.Credential.SecretAlreadyIssued",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.ModuleDisabled.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "El módulo Integraciones está apagado para esta organización.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.ModuleDisabled.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The Integrations module is turned off for this organization.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.NameTaken.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "Ya hay una integración activa con ese nombre.",
-                      "code": "Integrations.Credential.NameTaken",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.NameTaken.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "An active integration already uses that name.",
-                      "code": "Integrations.Credential.NameTaken",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.SecretAlreadyIssued.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.",
-                      "code": "Integrations.Credential.SecretAlreadyIssued",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.SecretAlreadyIssued.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The secret has already been shown. If you did not save it, generate a new one.",
-                      "code": "Integrations.Credential.SecretAlreadyIssued",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity; Integrations.Credential.OwnerRoleNotAllowed; Request.IdempotencyKeyReused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.Credential.OwnerRoleNotAllowed.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 422,
-                      "detail": "Una integración no puede tener el rol Dueño.",
-                      "code": "Integrations.Credential.OwnerRoleNotAllowed",
-                      "traceId": "example-trace-id",
-                      "errors": {
-                        "roles": [
-                          "Una integración no puede tener el rol Dueño."
-                        ]
-                      }
-                    }
-                  },
-                  "Integrations.Credential.OwnerRoleNotAllowed.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 422,
-                      "detail": "An integration cannot have the Owner role.",
-                      "code": "Integrations.Credential.OwnerRoleNotAllowed",
-                      "traceId": "example-trace-id",
-                      "errors": {
-                        "roles": [
-                          "An integration cannot have the Owner role."
-                        ]
-                      }
-                    }
-                  },
-                  "Request.IdempotencyKeyReused.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 422,
-                      "detail": "Esta clave ya se usó para otra solicitud.",
-                      "code": "Request.IdempotencyKeyReused",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Request.IdempotencyKeyReused.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 422,
-                      "detail": "This key was already used for another request.",
-                      "code": "Request.IdempotencyKeyReused",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Security.RateLimit.Exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Security.RateLimit.Exceeded.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Security.RateLimit.Exceeded.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "You made too many requests in a row. Wait a moment and try again.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ],
-        "x-error-codes": [
-          {
-            "status": 409,
-            "code": "Integrations.ModuleDisabled",
-            "field": null,
-            "es": "El módulo Integraciones está apagado para esta organización.",
-            "en": "The Integrations module is turned off for this organization."
-          },
-          {
-            "status": 409,
-            "code": "Integrations.Credential.NameTaken",
-            "field": null,
-            "es": "Ya hay una integración activa con ese nombre.",
-            "en": "An active integration already uses that name."
-          },
-          {
-            "status": 422,
-            "code": "Integrations.Credential.OwnerRoleNotAllowed",
-            "field": "roles",
-            "es": "Una integración no puede tener el rol Dueño.",
-            "en": "An integration cannot have the Owner role."
-          },
-          {
-            "status": 400,
-            "code": "Request.IdempotencyKeyRequired",
-            "field": null,
-            "es": "Falta la clave para identificar esta solicitud.",
-            "en": "A key identifying this request is required."
-          },
-          {
-            "status": 422,
-            "code": "Request.IdempotencyKeyReused",
-            "field": null,
-            "es": "Esta clave ya se usó para otra solicitud.",
-            "en": "This key was already used for another request."
-          },
-          {
-            "status": 409,
-            "code": "Integrations.Credential.SecretAlreadyIssued",
-            "field": null,
-            "es": "El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.",
-            "en": "The secret has already been shown. If you did not save it, generate a new one."
-          },
-          {
-            "status": 429,
-            "code": "Security.RateLimit.Exceeded",
-            "field": null,
-            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-            "en": "You made too many requests in a row. Wait a moment and try again."
-          },
-          {
-            "status": 403,
-            "code": "Auth.Platform.ReauthenticationRequired",
-            "field": null,
-            "es": "Confirmá que sos vos para continuar.",
-            "en": "Confirm it's you to continue."
-          }
-        ],
-        "x-access": "platform",
-        "x-permissions": [
-          "platform.integrations.manage"
-        ],
-        "x-idempotency-mode": "DurableReference",
-        "x-recent-authentication": true
-      }
-    },
-    "/api/platform/tenants/{tenantId}/integrations/{id}/rotate": {
-      "post": {
-        "tags": [
-          "Integraciones de Plataforma"
-        ],
-        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente. El secreto se entrega una sola vez. Reintentar la operación no vuelve a mostrarlo.",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "description": "UUID por operación. Reusar la misma key y cuerpo para reintentar; otra key representa otra operación.",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RotatePlatformIntegrationCredentialHttpRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RotatePlatformIntegrationCredentialHttpRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/RotatePlatformIntegrationCredentialHttpRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrationCredentialCreated"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request; Request.IdempotencyKeyRequired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Request.IdempotencyKeyRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 400,
-                      "detail": "Falta la clave para identificar esta solicitud.",
-                      "code": "Request.IdempotencyKeyRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Request.IdempotencyKeyRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 400,
-                      "detail": "A key identifying this request is required.",
-                      "code": "Request.IdempotencyKeyRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Auth.Platform.ReauthenticationRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Confirmá que sos vos para continuar.",
-                      "code": "Auth.Platform.ReauthenticationRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Auth.Platform.ReauthenticationRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Confirm it's you to continue.",
-                      "code": "Auth.Platform.ReauthenticationRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found; Integrations.Credential.NotFound",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.Credential.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos la integración.",
-                      "code": "Integrations.Credential.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "The integration was not found.",
-                      "code": "Integrations.Credential.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict; Integrations.ModuleDisabled; Integrations.Credential.AlreadyRevoked; Integrations.Credential.SecretAlreadyIssued",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.ModuleDisabled.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "El módulo Integraciones está apagado para esta organización.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.ModuleDisabled.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The Integrations module is turned off for this organization.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.AlreadyRevoked.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "La integración ya se dio de baja.",
-                      "code": "Integrations.Credential.AlreadyRevoked",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.AlreadyRevoked.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "This integration was already revoked.",
-                      "code": "Integrations.Credential.AlreadyRevoked",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.SecretAlreadyIssued.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.",
-                      "code": "Integrations.Credential.SecretAlreadyIssued",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.SecretAlreadyIssued.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The secret has already been shown. If you did not save it, generate a new one.",
-                      "code": "Integrations.Credential.SecretAlreadyIssued",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity; Request.IdempotencyKeyReused",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Request.IdempotencyKeyReused.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 422,
-                      "detail": "Esta clave ya se usó para otra solicitud.",
-                      "code": "Request.IdempotencyKeyReused",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Request.IdempotencyKeyReused.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 422,
-                      "detail": "This key was already used for another request.",
-                      "code": "Request.IdempotencyKeyReused",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Security.RateLimit.Exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Security.RateLimit.Exceeded.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Security.RateLimit.Exceeded.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "You made too many requests in a row. Wait a moment and try again.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ],
-        "x-error-codes": [
-          {
-            "status": 409,
-            "code": "Integrations.ModuleDisabled",
-            "field": null,
-            "es": "El módulo Integraciones está apagado para esta organización.",
-            "en": "The Integrations module is turned off for this organization."
-          },
-          {
-            "status": 404,
-            "code": "Integrations.Credential.NotFound",
-            "field": null,
-            "es": "No encontramos la integración.",
-            "en": "The integration was not found."
-          },
-          {
-            "status": 409,
-            "code": "Integrations.Credential.AlreadyRevoked",
-            "field": null,
-            "es": "La integración ya se dio de baja.",
-            "en": "This integration was already revoked."
-          },
-          {
-            "status": 400,
-            "code": "Request.IdempotencyKeyRequired",
-            "field": null,
-            "es": "Falta la clave para identificar esta solicitud.",
-            "en": "A key identifying this request is required."
-          },
-          {
-            "status": 422,
-            "code": "Request.IdempotencyKeyReused",
-            "field": null,
-            "es": "Esta clave ya se usó para otra solicitud.",
-            "en": "This key was already used for another request."
-          },
-          {
-            "status": 409,
-            "code": "Integrations.Credential.SecretAlreadyIssued",
-            "field": null,
-            "es": "El secreto ya se mostró. Si no lo guardaste, generá uno nuevo.",
-            "en": "The secret has already been shown. If you did not save it, generate a new one."
-          },
-          {
-            "status": 429,
-            "code": "Security.RateLimit.Exceeded",
-            "field": null,
-            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-            "en": "You made too many requests in a row. Wait a moment and try again."
-          },
-          {
-            "status": 403,
-            "code": "Auth.Platform.ReauthenticationRequired",
-            "field": null,
-            "es": "Confirmá que sos vos para continuar.",
-            "en": "Confirm it's you to continue."
-          }
-        ],
-        "x-access": "platform",
-        "x-permissions": [
-          "platform.integrations.manage"
-        ],
-        "x-idempotency-mode": "DurableReference",
-        "x-recent-authentication": true
-      }
-    },
-    "/api/platform/tenants/{tenantId}/integrations/{id}/revoke": {
-      "post": {
-        "tags": [
-          "Integraciones de Plataforma"
-        ],
-        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente.",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RevokePlatformIntegrationCredentialHttpRequest"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RevokePlatformIntegrationCredentialHttpRequest"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/RevokePlatformIntegrationCredentialHttpRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Auth.Platform.ReauthenticationRequired.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 403,
-                      "detail": "Confirmá que sos vos para continuar.",
-                      "code": "Auth.Platform.ReauthenticationRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Auth.Platform.ReauthenticationRequired.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 403,
-                      "detail": "Confirm it's you to continue.",
-                      "code": "Auth.Platform.ReauthenticationRequired",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found; Integrations.Credential.NotFound",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.Credential.NotFound.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 404,
-                      "detail": "No encontramos la integración.",
-                      "code": "Integrations.Credential.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.NotFound.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 404,
-                      "detail": "The integration was not found.",
-                      "code": "Integrations.Credential.NotFound",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict; Integrations.ModuleDisabled; Integrations.Credential.AlreadyRevoked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.ModuleDisabled.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "El módulo Integraciones está apagado para esta organización.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.ModuleDisabled.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The Integrations module is turned off for this organization.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.AlreadyRevoked.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "La integración ya se dio de baja.",
-                      "code": "Integrations.Credential.AlreadyRevoked",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.Credential.AlreadyRevoked.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "This integration was already revoked.",
-                      "code": "Integrations.Credential.AlreadyRevoked",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Security.RateLimit.Exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Security.RateLimit.Exceeded.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Security.RateLimit.Exceeded.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "You made too many requests in a row. Wait a moment and try again.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ],
-        "x-error-codes": [
-          {
-            "status": 409,
-            "code": "Integrations.ModuleDisabled",
-            "field": null,
-            "es": "El módulo Integraciones está apagado para esta organización.",
-            "en": "The Integrations module is turned off for this organization."
-          },
-          {
-            "status": 404,
-            "code": "Integrations.Credential.NotFound",
-            "field": null,
-            "es": "No encontramos la integración.",
-            "en": "The integration was not found."
-          },
-          {
-            "status": 409,
-            "code": "Integrations.Credential.AlreadyRevoked",
-            "field": null,
-            "es": "La integración ya se dio de baja.",
-            "en": "This integration was already revoked."
-          },
-          {
-            "status": 429,
-            "code": "Security.RateLimit.Exceeded",
-            "field": null,
-            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-            "en": "You made too many requests in a row. Wait a moment and try again."
-          },
-          {
-            "status": 403,
-            "code": "Auth.Platform.ReauthenticationRequired",
-            "field": null,
-            "es": "Confirmá que sos vos para continuar.",
-            "en": "Confirm it's you to continue."
-          }
-        ],
-        "x-access": "platform",
-        "x-permissions": [
-          "platform.integrations.manage"
-        ],
-        "x-recent-authentication": true
-      }
-    },
-    "/api/platform/tenants/{tenantId}/integrations/companies": {
-      "get": {
-        "tags": [
-          "Integraciones de Plataforma"
-        ],
-        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente.",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "enum": [
-                10,
-                20,
-                50,
-                100
-              ],
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationCompanyOption"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationCompanyOption"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationCompanyOption"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict; Integrations.ModuleDisabled",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.ModuleDisabled.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "El módulo Integraciones está apagado para esta organización.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.ModuleDisabled.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The Integrations module is turned off for this organization.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Security.RateLimit.Exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Security.RateLimit.Exceeded.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Security.RateLimit.Exceeded.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "You made too many requests in a row. Wait a moment and try again.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ],
-        "x-error-codes": [
-          {
-            "status": 409,
-            "code": "Integrations.ModuleDisabled",
-            "field": null,
-            "es": "El módulo Integraciones está apagado para esta organización.",
-            "en": "The Integrations module is turned off for this organization."
-          },
-          {
-            "status": 429,
-            "code": "Security.RateLimit.Exceeded",
-            "field": null,
-            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-            "en": "You made too many requests in a row. Wait a moment and try again."
-          }
-        ],
-        "x-access": "platform",
-        "x-permissions": [
-          "platform.integrations.manage"
-        ]
-      }
-    },
-    "/api/platform/tenants/{tenantId}/integrations/roles": {
-      "get": {
-        "tags": [
-          "Integraciones de Plataforma"
-        ],
-        "description": "Administra integraciones de la organización solicitada. Las escrituras piden motivo y prueba reciente.",
-        "parameters": [
-          {
-            "name": "tenantId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "schema": {
-              "enum": [
-                10,
-                20,
-                50,
-                100
-              ],
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "companyId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationRoleOption"
-                }
-              },
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationRoleOption"
-                }
-              },
-              "text/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PagedResultOfIntegrationRoleOption"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict; Integrations.ModuleDisabled",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Integrations.ModuleDisabled.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 409,
-                      "detail": "El módulo Integraciones está apagado para esta organización.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  },
-                  "Integrations.ModuleDisabled.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 409,
-                      "detail": "The Integrations module is turned off for this organization.",
-                      "code": "Integrations.ModuleDisabled",
-                      "traceId": "example-trace-id"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Security.RateLimit.Exceeded",
-            "headers": {
-              "Retry-After": {
-                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                },
-                "examples": {
-                  "Security.RateLimit.Exceeded.es": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Solicitud rechazada",
-                      "status": 429,
-                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  },
-                  "Security.RateLimit.Exceeded.en": {
-                    "value": {
-                      "type": "about:blank",
-                      "title": "Request rejected",
-                      "status": 429,
-                      "detail": "You made too many requests in a row. Wait a moment and try again.",
-                      "code": "Security.RateLimit.Exceeded",
-                      "traceId": "example-trace-id",
-                      "retryAfter": 60
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": [ ]
-          }
-        ],
-        "x-error-codes": [
-          {
-            "status": 409,
-            "code": "Integrations.ModuleDisabled",
-            "field": null,
-            "es": "El módulo Integraciones está apagado para esta organización.",
-            "en": "The Integrations module is turned off for this organization."
-          },
-          {
-            "status": 429,
-            "code": "Security.RateLimit.Exceeded",
-            "field": null,
-            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
-            "en": "You made too many requests in a row. Wait a moment and try again."
-          }
-        ],
-        "x-access": "platform",
-        "x-permissions": [
-          "platform.integrations.manage"
-        ]
-      }
-    },
     "/api/platform/legal-documents": {
       "get": {
         "tags": [
@@ -139706,6 +139696,8 @@
             "description": "Vacío o una dirección https://; vacío quita el logo."
           },
           "integrationFeedbackRetentionDays": {
+            "maximum": 3650,
+            "minimum": 1,
             "type": [
               "null",
               "integer"
@@ -142977,6 +142969,9 @@
       "name": "Integraciones de la organización"
     },
     {
+      "name": "Integraciones de Plataforma"
+    },
+    {
       "name": "Forms Catalogs"
     },
     {
@@ -143017,9 +143012,6 @@
     },
     {
       "name": "Módulos de Plataforma"
-    },
-    {
-      "name": "Integraciones de Plataforma"
     },
     {
       "name": "Documentos legales de Plataforma"

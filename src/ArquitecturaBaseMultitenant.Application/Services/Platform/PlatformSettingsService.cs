@@ -28,7 +28,10 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                     settings.LoginAuditRetentionMonths, settings.LoginCodeRetentionDays, settings.ClosedInvitationRetentionDays,
                     // Sin nombre ni logo guardados, los de la configuración de arranque (273, 0060): lo que llega en los correos.
                     settings.AppName ?? branding.AppName, settings.SenderName ?? branding.SenderName,
-                    PlatformSettings.EffectiveLogoUrl(settings.EmailLogoUrl, branding.LogoUrl), branding.SenderAddress);
+                    PlatformSettings.EffectiveLogoUrl(settings.EmailLogoUrl, branding.LogoUrl), branding.SenderAddress)
+                {
+                    IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
+                };
         });
 
     public Task<Result<PlatformContactResponse>> GetContactAsync(CancellationToken cancellationToken) =>
@@ -68,7 +71,8 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                     request.MaxOwnedOrganizations!.Value, salesEmail.Value, supportEmail.Value, rateLimits);
                 if (changed.IsFailure) return changed.Error;
                 changed = settings.UpdateRules(request.LoginAuditRetentionMonths, request.LoginCodeRetentionDays,
-                    request.ClosedInvitationRetentionDays, request.AppName, request.SenderName, request.EmailLogoUrl);
+                    request.ClosedInvitationRetentionDays, request.AppName, request.SenderName, request.EmailLogoUrl,
+                    request.IntegrationFeedbackRetentionDays);
                 if (changed.IsFailure) return changed.Error;
                 repository.MarkUpdated(settings);
                 audit.Record(request.Reason!, changes);
@@ -87,6 +91,8 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
             changes.AddCount("loginCodeRetentionDays", settings.LoginCodeRetentionDays, codeDays);
         if (request.ClosedInvitationRetentionDays is { } invitationDays)
             changes.AddCount("closedInvitationRetentionDays", settings.ClosedInvitationRetentionDays, invitationDays);
+        if (request.IntegrationFeedbackRetentionDays is { } feedbackDays)
+            changes.AddCount("integrationFeedbackRetentionDays", settings.IntegrationFeedbackRetentionDays, feedbackDays);
         if (request.AppName is not null && request.AppName.Trim() != settings.AppName) changes.AddBoolean("appNameChanged", false, true);
         if (request.SenderName is not null && request.SenderName.Trim() != settings.SenderName)
             changes.AddBoolean("senderNameChanged", false, true);

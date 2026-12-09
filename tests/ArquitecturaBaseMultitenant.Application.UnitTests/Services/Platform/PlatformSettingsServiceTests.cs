@@ -206,6 +206,7 @@ public sealed class PlatformSettingsServiceTests
             LoginAuditRetentionMonths = 120,
             LoginCodeRetentionDays = 1,
             ClosedInvitationRetentionDays = 7,
+            IntegrationFeedbackRetentionDays = 45,
             AppName = " Mi App ",
             SenderName = "Equipo",
             EmailLogoUrl = "https://cdn.example.test/logo.png",
@@ -213,11 +214,15 @@ public sealed class PlatformSettingsServiceTests
 
         var saved = repository.Settings!;
         Assert.Equal(new IdentityRetentionPeriods(120, 1, 7), saved.RetentionPeriods);
+        Assert.Equal(45, saved.IntegrationFeedbackRetentionDays);
         Assert.Equal(("Mi App", "Equipo", "https://cdn.example.test/logo.png"), (saved.AppName, saved.SenderName, saved.EmailLogoUrl));
         using (var changes = JsonDocument.Parse(audit.Items[^1].Changes))
         {
             Assert.Equal(12, changes.RootElement.GetProperty("loginAuditRetentionMonths").GetProperty("before").GetInt32());
             Assert.Equal(120, changes.RootElement.GetProperty("loginAuditRetentionMonths").GetProperty("after").GetInt32());
+            var feedback = changes.RootElement.GetProperty("integrationFeedbackRetentionDays");
+            Assert.Equal(90, feedback.GetProperty("before").GetInt32());
+            Assert.Equal(45, feedback.GetProperty("after").GetInt32());
             Assert.True(changes.RootElement.TryGetProperty("appNameChanged", out _));
         }
 
@@ -226,6 +231,7 @@ public sealed class PlatformSettingsServiceTests
         { EmailLogoUrl = "" }, Ct)).IsSuccess);
 
         Assert.Equal(new IdentityRetentionPeriods(120, 1, 7), saved.RetentionPeriods);
+        Assert.Equal(45, saved.IntegrationFeedbackRetentionDays);
         // El logo quitado queda vacío, no null: así no vuelve el de arranque (Email:LogoUrl).
         Assert.Equal(("Mi App", "Equipo", string.Empty), (saved.AppName, saved.SenderName, saved.EmailLogoUrl));
     }

@@ -76,6 +76,7 @@ public static class Extensions
                     .AddMeter("ArquitecturaBaseMultitenant.Cache")
                     // Enviados y descartados de la cola, por canal (ADR 0066).
                     .AddMeter("ArquitecturaBaseMultitenant.Messaging")
+                    .AddMeter("ArquitecturaBaseMultitenant.Integrations")
                     // Mensajería interna sobre PostgreSQL, sin etiquetas de organización (ADR 0076 §9).
                     .AddMeter("Wolverine:ArquitecturaBaseMultitenant");
             })

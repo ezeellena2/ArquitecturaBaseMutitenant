@@ -25,8 +25,8 @@ internal sealed partial class IntegrationCredentialExpiryJob(IServiceScopeFactor
             var nowUtc = clock.GetUtcNow().UtcDateTime;
             expiring = await discovery.ServiceProvider.GetRequiredService<IIntegrationCredentialExpiryRepository>()
                 .ListOrganizationsAsync(nowUtc, nowUtc.AddDays(IntegrationCredential.ExpiryNoticeDays), cancellationToken);
-            var feedbackWork = discovery.ServiceProvider.GetService<IIntegrationFeedbackRetentionJobWork>();
-            withFeedback = feedbackWork is null ? [] : await feedbackWork.ListOrganizationIdsAsync(cancellationToken);
+            var feedbackWork = discovery.ServiceProvider.GetRequiredService<IIntegrationFeedbackRetentionJobWork>();
+            withFeedback = await feedbackWork.ListOrganizationIdsAsync(cancellationToken);
         }
 
         await runner.RunAsync(expiring, (services, ct) => DrainAsync(

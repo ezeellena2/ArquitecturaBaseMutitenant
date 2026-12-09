@@ -24,10 +24,6 @@ public sealed class ClosedStageNo501ContractTests
     // Apenas la etapa entra en HarnessStage.ClosedStages (o apenas el método deja de devolver ContractErrors.NotImplemented),
     // este test falla automáticamente hasta retirar el 501 y regenerar openapi.json.
     private static readonly Dictionary<string, int> OpenStageTemporary501Routes = new(StringComparer.Ordinal);
-    private static readonly HashSet<string> Kan341Temporary501Routes =
-    [
-        "GET /api/organization/integrations/{id}/feedback",
-    ];
 
     [Fact]
     public void Connected_controller_actions_never_declare_501_NotImplemented()
@@ -62,10 +58,8 @@ public sealed class ClosedStageNo501ContractTests
             .Where(Declares501Response)
             .Select(FormatControllerOperationKey)
             .ToArray();
-        Assert.Empty(Kan341Temporary501Routes.Except(actionsWith501, StringComparer.Ordinal));
         var blockedActions = actionsWith501
-            .Where(operationKey => !IsPermittedOpenStage501(operationKey, OpenStageTemporary501Routes, closedStages)
-                && !Kan341Temporary501Routes.Contains(operationKey))
+            .Where(operationKey => !IsPermittedOpenStage501(operationKey, OpenStageTemporary501Routes, closedStages))
             .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Empty(blockedActions);
@@ -73,7 +67,7 @@ public sealed class ClosedStageNo501ContractTests
         var openApiPath = Path.Combine(SolutionRoot.FullPath, "docs", "contracts", "openapi.json");
         var openApiJson = File.ReadAllText(openApiPath);
         var contractViolations = FindDisallowedOpenApi501Operations(openApiJson, OpenStageTemporary501Routes, closedStages);
-        Assert.Empty(contractViolations.Except(Kan341Temporary501Routes, StringComparer.Ordinal));
+        Assert.Empty(contractViolations);
     }
 
     [Fact]

@@ -38,6 +38,7 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 settings.LoginAuditRetentionMonths,
                 settings.LoginCodeRetentionDays,
                 settings.ClosedInvitationRetentionDays,
+                settings.IntegrationFeedbackRetentionDays,
                 settings.AppName,
                 settings.SenderName,
                 settings.EmailLogoUrl,
@@ -49,6 +50,7 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 LoginAuditRetentionMonths = direct.LoginAuditRetentionMonths,
                 LoginCodeRetentionDays = direct.LoginCodeRetentionDays,
                 ClosedInvitationRetentionDays = direct.ClosedInvitationRetentionDays,
+                IntegrationFeedbackRetentionDays = direct.IntegrationFeedbackRetentionDays,
                 AppName = direct.AppName,
                 SenderName = direct.SenderName,
                 EmailLogoUrl = direct.EmailLogoUrl,
@@ -58,7 +60,10 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 settings.BusinessSignup, settings.MaxOwnedOrganizations, settings.AccountDeletionGraceDays,
                 settings.Version, settings.SalesEmail, settings.SupportEmail, settings.RateLimits,
                 settings.LoginAuditRetentionMonths, settings.LoginCodeRetentionDays, settings.ClosedInvitationRetentionDays,
-                settings.AppName, settings.SenderName, settings.EmailLogoUrl))
+                settings.AppName, settings.SenderName, settings.EmailLogoUrl)
+                {
+                    IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
+                })
             .SingleOrDefaultAsync(cancellationToken);
     }
 

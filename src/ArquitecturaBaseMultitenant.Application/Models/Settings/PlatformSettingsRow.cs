@@ -18,7 +18,10 @@ public sealed record PlatformSettingsRow(
     int ClosedInvitationRetentionDays = PlatformSettingsLimits.DefaultClosedInvitationRetentionDays,
     string? AppName = null,
     string? SenderName = null,
-    string? EmailLogoUrl = null);
+    string? EmailLogoUrl = null)
+{
+    public int IntegrationFeedbackRetentionDays { get; init; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
+}
 
 /// <summary>
 /// «Nombre y correos» de Plataforma (decisión 273) como lo usan los correos y las respuestas del bot: lo guardado o, lo que

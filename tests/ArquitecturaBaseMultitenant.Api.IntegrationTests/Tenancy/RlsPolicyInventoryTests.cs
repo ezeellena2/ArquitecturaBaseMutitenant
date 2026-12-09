@@ -352,6 +352,7 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
             case ("tenant.AssistantFileCleanups", "assistant_retention_discovery"):
             case ("tenant.Invitations", "invitation_discovery"):
             case ("tenant.DurableIdempotencyBindings", "durable_idempotency_cleanup_discovery"):
+            case ("tenant.IntegrationFeedback", "integration_feedback_retention_discovery"):
             case ("tenant.WhatsAppFlowSessions", "whatsapp_flow_session_cleanup_discovery"):
             case ("tenant.WhatsAppOrganizationSettings", "whatsapp_chat_retention_discovery"):
             case ("tenant.WhatsAppChatMessages", "whatsapp_chat_retention_discovery"):
