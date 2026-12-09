@@ -17,6 +17,7 @@ public sealed partial class ModuleControllersTests
     private static readonly HashSet<string> CoreAreas =
     [
         "ArquitecturaBaseMultitenant.Api.Controllers.Account",
+        "ArquitecturaBaseMultitenant.Api.Controllers.Notifications",
         "ArquitecturaBaseMultitenant.Api.Controllers.Auth",
         "ArquitecturaBaseMultitenant.Api.Controllers.ReferenceData",
         "ArquitecturaBaseMultitenant.Api.Controllers.Organization",

@@ -9,12 +9,17 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantLiveNoticeGuard(IAssistantTurnRepository turns, AssistantConversationPolicy policy)
     : ILiveNoticeTopicGuard
 {
-    public LiveNoticeKind Topic => LiveNoticeKind.Assistant;
+    public bool Handles(LiveNoticeKind topic) => topic == LiveNoticeKind.Assistant;
 
-    public async Task<bool> IsVisibleAsync(Guid userId, Access access, Guid? tenantId, LiveNotice notice,
+    public async Task<bool> IsVisibleAsync(Guid userId, Access access, Guid? tenantId, LiveNoticeDelivery delivery,
         CancellationToken cancellationToken)
     {
-        var work = await turns.GetWorkAsync(notice.Id, false, cancellationToken);
+        if (delivery.Address.Audience != LiveNoticeAudience.User)
+        {
+            return false;
+        }
+
+        var work = await turns.GetWorkAsync(delivery.Notice.Id, false, cancellationToken);
         return work is not null && work.OwnerUserId == userId && work.Access == access && work.ScopeTenantId == tenantId
             && (await policy.AuthorizeAsync(cancellationToken)).IsSuccess;
     }

@@ -71,6 +71,7 @@ Con las carpetas del módulo se van sus namespaces, y del catálogo sale su grup
 | `ArchitectureTests/ModuleLimitControlProbe.cs` | Sacás `ChatRetentionKey`, `ChatRetention`, `ChatRetentionLimit` y su `using`. En `ModuleLimitArchitectureTests` salen la fila `whatsapp.chatRetentionDays` de `Maximums`, los tres `Assert` de WhatsApp del control y la fila `Domain.WhatsApp` de la teoría. Si retirás también el Asistente, seguí [su guía](quitar-asistente.md#lo-que-usa-al-asistente-desde-afuera). |
 | `Domain.UnitTests/Common/IdentifierNormalizerTests.cs` | Sacás los `Assert` de `WhatsAppTemplateBase` y `WhatsAppTeamBase`, sus `<see cref>` del resumen y el `using`. |
 | `tools/ArquitecturaBaseMultitenant.RealE2ESetup/FormsCommand.cs` | Sacás la orden `contactInbound` (le escribe al número de WhatsApp de la organización), con `ContactInboundAsync` y su `using`. |
+| `Api.IntegrationTests/Notifications/LiveNoticesMultiCopyTests.cs` | Sacás los casos de permiso por empresa y revocación de rol de WhatsApp, su doble `CompanyPermissions` y el `using` del módulo. Conservá los casos de Persona, Plataforma y respaldo sin Redis. |
 | `Api.IntegrationTests/Contracts/Etapa9ContractTests.cs` | Sacás `PlatformPermissions.WhatsApp.Attend` de la condición que exime de la prueba reciente; si retirás también el Asistente, sale ese `foreach` entero. |
 | `tools/ArquitecturaBaseMultitenant.RealE2ESetup/Program.cs` y `tools/ArquitecturaBaseMultitenant.RealE2ESetup/RecorridoHost.cs` | Lo de la lista de arriba. |
 

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.AspNetCore.Http.Features;
@@ -12,7 +13,7 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 namespace ArquitecturaBaseMultitenant.Api.Notifications;
 
 /// <summary>Entrega invalidaciones sin guardar datos de negocio ni mantener un scope de base abierto durante la espera.</summary>
-internal sealed class LiveNoticeStreamResult : IActionResult
+internal sealed class LiveNoticeStreamResult(ILiveNoticeService notices) : IActionResult
 {
     internal const string MediaType = "text/event-stream";
     private const string Resync = "event: resync\ndata: {}\n\n";
@@ -46,7 +47,7 @@ internal sealed class LiveNoticeStreamResult : IActionResult
 
         try
         {
-            await using var subscription = services.GetRequiredService<ILiveNoticeFeed>().Subscribe(viewer.Addresses);
+            await using var subscription = await notices.SubscribeAsync(viewer.Addresses);
             var connected = await subscription.EnsureConnectedAsync(ct);
             context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
             context.Response.ContentType = MediaType;

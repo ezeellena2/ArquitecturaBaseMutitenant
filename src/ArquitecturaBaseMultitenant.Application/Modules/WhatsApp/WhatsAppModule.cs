@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Servic
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Resources;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -82,6 +83,7 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppTeamGuard>();
         services.AddScoped<WhatsAppConversationMessageWriter>();
         services.AddScoped<WhatsAppLiveNoticeIssuer>();
+        services.AddScoped<ILiveNoticeTopicGuard, WhatsAppLiveNoticeGuard>();
         services.AddScoped<WhatsAppConversationEditor>();
         services.AddScoped<WhatsAppTransferOptionsBuilder>();
         services.AddScoped<WhatsAppAttendancePolicy>();

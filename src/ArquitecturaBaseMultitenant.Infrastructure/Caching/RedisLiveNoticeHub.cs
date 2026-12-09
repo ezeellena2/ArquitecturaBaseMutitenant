@@ -3,12 +3,11 @@ using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
-using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
-namespace ArquitecturaBaseMultitenant.Infrastructure.Notifications;
+namespace ArquitecturaBaseMultitenant.Infrastructure.Caching;
 
 /// <summary>Una suscripción Redis por alcance activo, compartida por todas las conexiones de esta copia.</summary>
 internal sealed partial class RedisLiveNoticeHub(TimeProvider clock, ILogger<RedisLiveNoticeHub> logger,

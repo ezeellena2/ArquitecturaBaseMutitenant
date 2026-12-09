@@ -6,7 +6,7 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifi
 /// <summary>El módulo dueño de un aviso comprueba los datos privados que conoce para entregarlo.</summary>
 public interface ILiveNoticeTopicGuard
 {
-    LiveNoticeKind Topic { get; }
+    bool Handles(LiveNoticeKind topic);
 
-    Task<bool> IsVisibleAsync(Guid userId, Access access, Guid? tenantId, LiveNotice notice, CancellationToken cancellationToken);
+    Task<bool> IsVisibleAsync(Guid userId, Access access, Guid? tenantId, LiveNoticeDelivery delivery, CancellationToken cancellationToken);
 }

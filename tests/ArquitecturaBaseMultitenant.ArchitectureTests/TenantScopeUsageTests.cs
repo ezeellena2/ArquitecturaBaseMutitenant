@@ -120,18 +120,19 @@ public sealed partial class TenantScopeUsageTests
     }
 
     private const string TenantResolutionMiddleware = "ArquitecturaBaseMultitenant.Api.Tenancy.TenantResolutionMiddleware";
+    private const string LiveNoticeStreamAuthorizer = "ArquitecturaBaseMultitenant.Api.Notifications.LiveNoticeStreamAuthorizer";
     private const string RolePermissionCache = "ArquitecturaBaseMultitenant.Infrastructure.Caching.RolePermissionCache";
     // ADR 0068 §5 y 0074: el alcance de solo lectura de las capacidades copia en su scope propio la organización que fijó el
     // acceso de la petición; nunca entra con Enter.
     private const string CapabilityReadOnlyScope = "ArquitecturaBaseMultitenant.Infrastructure.Capabilities.CapabilityReadOnlyScope";
 
     // Fijan la organización y su clase (Business o Personal) al inicializar un scope propio con SetFromAccess: la
-    // petición autenticada y los workers que escriben datos compartidos (engagement), mientras Enter(Guid) deja la
+    // petición autenticada, el stream antes de revalidar permisos y los workers que escriben datos compartidos (engagement). Enter(Guid) deja la
     // clase en null y Enter(Guid, TenantKind) tiene su propia lista controlada arriba (multitenancy.md).
     private static readonly HashSet<string> AccessInitializers = CreateAccessInitializers();
     private static HashSet<string> CreateAccessInitializers()
     {
-        var declared = new HashSet<string>(StringComparer.Ordinal) { TenantResolutionMiddleware, RolePermissionCache, CapabilityReadOnlyScope };
+        var declared = new HashSet<string>(StringComparer.Ordinal) { TenantResolutionMiddleware, LiveNoticeStreamAuthorizer, RolePermissionCache, CapabilityReadOnlyScope };
         ContributeAccessInitializerCallers(declared);
         return declared;
     }
@@ -168,6 +169,8 @@ public sealed partial class TenantScopeUsageTests
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.OutboxRetentionJob";
     private const string OutboxDeliveryProcessor =
         "ArquitecturaBaseMultitenant.Infrastructure.Messaging.OutboxDeliveryProcessor";
+    private const string OutboxSettlementNotifier =
+        "ArquitecturaBaseMultitenant.Infrastructure.Messaging.OutboxSettlementNotifier";
     private const string IdempotencyCleanupJob =
         "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.IdempotencyCleanupJob";
 
@@ -183,6 +186,7 @@ public sealed partial class TenantScopeUsageTests
             InvitationRetentionJob,
             OutboxRetentionJob,
             OutboxDeliveryProcessor,
+            OutboxSettlementNotifier,
             IdempotencyCleanupJob,
             QueuedMessageRunner,
         };

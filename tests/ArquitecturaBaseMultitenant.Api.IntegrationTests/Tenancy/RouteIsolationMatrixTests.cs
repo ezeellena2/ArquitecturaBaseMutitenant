@@ -520,7 +520,21 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             _ => JsonContent.Create(body),
         };
         if (method == "POST") request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
-        using var response = await client.SendAsync(request, Ct);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct);
+        if (response.Content.Headers.ContentType?.MediaType == "text/event-stream")
+        {
+            // La matriz inspecciona el primer marco de una conexión SSE y después la cierra.
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(Ct));
+            var firstFrame = new List<string>();
+            for (var index = 0; index < 8; index++)
+            {
+                var line = await reader.ReadLineAsync(Ct).AsTask().WaitAsync(TimeSpan.FromSeconds(10), Ct);
+                if (string.IsNullOrEmpty(line)) break;
+                firstFrame.Add(line);
+            }
+            return (response.StatusCode, string.Join('\n', firstFrame));
+        }
+
         return (response.StatusCode, await response.Content.ReadAsStringAsync(Ct));
     }
 

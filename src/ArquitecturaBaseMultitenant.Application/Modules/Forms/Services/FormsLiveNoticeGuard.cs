@@ -1,0 +1,24 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Notifications;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Users;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+
+internal sealed class FormsLiveNoticeGuard(IFeatureService features, IPermissionService permissions) : ILiveNoticeTopicGuard
+{
+    public bool Handles(LiveNoticeKind topic) => topic is LiveNoticeKind.Forms or LiveNoticeKind.FormPublicationNotification;
+
+    public async Task<bool> IsVisibleAsync(Guid userId, Access access, Guid? tenantId, LiveNoticeDelivery delivery, CancellationToken ct)
+    {
+        if (delivery.Address.Audience != LiveNoticeAudience.Tenant || delivery.Notice.CompanyId is not null
+            || !await features.IsEnabledAsync("forms", ct))
+        {
+            return false;
+        }
+
+        var permission = delivery.Notice.Kind == LiveNoticeKind.Forms ? Permissions.Forms.Read : Permissions.Forms.Publish;
+        return await permissions.HasPermissionAsync(userId, permission, ct);
+    }
+}
