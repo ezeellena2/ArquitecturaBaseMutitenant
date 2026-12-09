@@ -1,0 +1,95 @@
+using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
+
+public sealed class PlatformOperatorIntegrationUpgradeTests
+{
+    private const string Reason = "Platform operator integration permissions upgrade";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Upgrade_grants_only_missing_permissions_to_operator_administrators_and_preserves_later_revocations()
+    {
+        await using var designTime = new DesignTimeApplicationDbContextFactory().CreateDbContext([]);
+        var migrations = designTime.Database.GetMigrations().ToArray();
+        var upgrade = Assert.Single(migrations, id => id.EndsWith("_PlatformOperatorIntegrationPermissions", StringComparison.Ordinal));
+        var previous = migrations[Array.IndexOf(migrations, upgrade) - 1];
+
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        var admin = await RegisterAsync(factory, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage]);
+        var partial = await RegisterAsync(factory, [PlatformPermissions.Operators.Manage, PlatformPermissions.Integrations.Read]);
+        var reader = await RegisterAsync(factory, [PlatformPermissions.Accounts.Read]);
+        var complete = await RegisterAsync(factory, [PlatformPermissions.Operators.Manage, PlatformPermissions.Integrations.Read,
+            PlatformPermissions.Integrations.Manage]);
+
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(factory.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new TenantContext());
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(previous, Ct);
+        await migrator.MigrateAsync(upgrade, Ct);
+
+        await AssertPermissionsAsync(db, admin, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage,
+            PlatformPermissions.Integrations.Read, PlatformPermissions.Integrations.Manage]);
+        await AssertPermissionsAsync(db, partial, [PlatformPermissions.Operators.Manage, PlatformPermissions.Integrations.Read,
+            PlatformPermissions.Integrations.Manage]);
+        await AssertPermissionsAsync(db, reader, [PlatformPermissions.Accounts.Read]);
+        await AssertPermissionsAsync(db, complete, [PlatformPermissions.Operators.Manage, PlatformPermissions.Integrations.Read,
+            PlatformPermissions.Integrations.Manage]);
+
+        await migrator.MigrateAsync(previous, Ct);
+        await migrator.MigrateAsync(upgrade, Ct);
+        var events = await db.SecurityEvents.AsNoTracking().Where(row => row.Reason == Reason).ToArrayAsync(Ct);
+        Assert.Equal(2, events.Length);
+        AssertAudit(Assert.Single(events, row => row.TargetAccountId == admin),
+            [PlatformPermissions.Integrations.Manage, PlatformPermissions.Integrations.Read]);
+        AssertAudit(Assert.Single(events, row => row.TargetAccountId == partial), [PlatformPermissions.Integrations.Manage]);
+
+        await PlatformOperators.GrantAsync(factory.Services, admin, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage,
+            PlatformPermissions.Integrations.Read], Ct);
+        await factory.Services.SeedDatabaseAsync(Ct);
+        using var restart = factory.WithWebHostBuilder(_ => { });
+        await restart.Services.SeedDatabaseAsync(Ct);
+        await AssertPermissionsAsync(db, admin, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage,
+            PlatformPermissions.Integrations.Read]);
+        Assert.Equal(2, await db.SecurityEvents.CountAsync(row => row.Reason == Reason, Ct));
+    }
+
+    private static async Task<Guid> RegisterAsync(ApiFactory factory, string[] permissions)
+    {
+        using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var account = await AccountJourney.RegisterAsync(factory, client, Ct);
+        await PlatformOperators.GrantAsync(factory.Services, account.UserId, permissions, Ct);
+        return account.UserId;
+    }
+
+    private static async Task AssertPermissionsAsync(ApplicationDbContext db, Guid userId, string[] expected)
+    {
+        var row = await db.PlatformPermissionAssignments.AsNoTracking().SingleAsync(value => value.UserId == userId, Ct);
+        Assert.Equal(expected, row.Permissions);
+    }
+
+    private static void AssertAudit(SecurityEvent entry, string[] permissions)
+    {
+        Assert.Equal(SecurityEventType.PlatformOperatorPermissionsChanged, entry.Type);
+        Assert.Equal(AuditActorKind.System, entry.ActorKind);
+        Assert.Equal(Guid.Empty, entry.ActorId);
+        using var changes = JsonDocument.Parse(entry.Changes);
+        Assert.Equal(permissions, changes.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        foreach (var permission in permissions)
+        {
+            var change = changes.RootElement.GetProperty(permission);
+            Assert.False(change.GetProperty("before").GetBoolean());
+            Assert.True(change.GetProperty("after").GetBoolean());
+        }
+    }
+}

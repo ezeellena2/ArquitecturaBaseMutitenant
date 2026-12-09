@@ -12,12 +12,12 @@ Trabajá en copias descartables de los dos `HEAD` dentro de `.local/`, con una b
 
 ## Permisos y referencias externas
 
-En `Domain/Authorization/Permissions.cs`, sacá `Integrations` y su entrada en `OrganizationScoped`. En `Domain/Authorization/PlatformPermissions.cs`, sacá `Integrations`, sus entradas en `All`, `Includes` y `RequiringRecentProof`, y retirales las claves `Area.integrations`, `Area.platformIntegrations`, `Permission.*` y `PermissionDescription.*` a ambos `Permissions*.resx`. En `DropIntegrations` quitá el permiso `integrations.manage` de los roles bajo el alcance RLS de cada organización, preservando los demás códigos, las asignaciones y la generación `t:<organización>:roles`. Retirá las asignaciones persistidas de `platform.integrations.read` y `platform.integrations.manage` y actualizá las generaciones de permisos de Plataforma según las rutas de modificación existentes.
+En `Domain/Authorization/Permissions.cs`, sacá `Integrations`, su entrada en `OrganizationScoped` y `IntegrationEffective`. En `Domain/Authorization/PlatformPermissions.cs`, sacá `Integrations`, sus entradas en `All`, `Includes` y `RequiringRecentProof`, y retirales las claves `Area.integrations`, `Area.platformIntegrations`, `Permission.*` y `PermissionDescription.*` a ambos `Permissions*.resx`. En `DropIntegrations` quitá el permiso `integrations.manage` de los roles bajo el alcance RLS de cada organización, preservando los demás códigos, las asignaciones y la generación `t:<organización>:roles`. Retirá de los operadores los códigos `platform.integrations.read` y `platform.integrations.manage`, incluyendo los otorgados por `PlatformOperatorIntegrationPermissions`, que conserva su auditoría histórica.
 
 | Qué queda afuera | Qué hacés |
 |---|---|
 | `Api/Program.cs` | Aplicá el paso de composición. |
-| `Application/Services/Roles/PermissionService.cs` | Retirá el filtro de `Permissions.Integrations.Manage` y la proyección exclusiva para credenciales de integración si se queda sin consumidores. |
+| `Application/Services/Roles/PermissionService.cs` y `Application/Services/Roles/DelegationPermissionsResolver.cs` | Retirá la proyección de permisos para credenciales de integración y sus llamadas a `Permissions.IntegrationEffective`. |
 | `ArchitectureTests/ModuleControllersTests.cs`, `ArchitectureTests/TenantScopeUsageTests.cs` | Retirá el registro del módulo en los datos de prueba y las entradas de alcance específicas de `IntegrationCredentialMiddleware` e `IntegrationCredentialExpiryJob`. |
 | `Application.UnitTests/Resources/ResourceParityTests.cs` | El inventario deja de esperar `IntegrationsTexts` al retirar `IntegrationsRegistration`. |
 | `Api.IntegrationTests/Hosting/BackgroundCatalogTests.cs` | Retirá el import y las aserciones del job de Integraciones. |
