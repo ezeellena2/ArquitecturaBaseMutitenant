@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
-using ArquitecturaBaseMultitenant.Application.Services.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using ModelContextProtocol.Protocol;
 

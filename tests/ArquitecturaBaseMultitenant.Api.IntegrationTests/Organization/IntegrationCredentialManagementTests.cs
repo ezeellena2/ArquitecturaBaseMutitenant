@@ -1,9 +1,10 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Models.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Features;

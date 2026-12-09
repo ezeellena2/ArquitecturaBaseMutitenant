@@ -25,7 +25,6 @@ internal static class OpenApiExtensions
         services.AddSingleton<IHttpContractContributor, SecurityContractContributor>();
         // Segunda parte de la base de la 12: delegación, topes de correo, entrega de invitaciones y plazos de Plataforma.
         services.AddSingleton<IHttpContractContributor, AdministrationContractContributor>();
-        services.AddSingleton<IHttpContractContributor, IntegrationsContractContributor>();
         services.AddSingleton<SharedContractRules>();
         services.AddOpenApi(options =>
         {

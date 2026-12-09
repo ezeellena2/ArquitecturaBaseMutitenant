@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api;
 using ArquitecturaBaseMultitenant.Api.Hosting;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.Localization;
@@ -11,6 +12,8 @@ using ArquitecturaBaseMultitenant.Api.RequestContext;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Infrastructure;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -37,7 +40,7 @@ ArquitecturaBaseMultitenant.Api.Modules.Assistant.AssistantApiModule.AddAssistan
         ArquitecturaBaseMultitenant.Application.Modules.Assistant.AssistantModule.AddAssistantModule(builder.Services)));
 
 builder.Services.AddRequestTimeouts();
-builder.Services.AddIntegrationCredentialAuthentication().AddIntegrationsMcp();
+builder.Services.AddIntegrations().AddIntegrationsModule().AddIntegrationsApiModule();
 
 ArquitecturaBaseMultitenant.Api.Modules.Forms.FormsApiModule.AddFormsModule(
     ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.FormsModule.AddFormsModule(

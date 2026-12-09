@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.RateLimiting;

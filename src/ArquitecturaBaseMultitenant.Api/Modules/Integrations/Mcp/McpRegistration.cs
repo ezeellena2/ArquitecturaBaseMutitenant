@@ -1,6 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
-using ArquitecturaBaseMultitenant.Application.Services.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using Microsoft.AspNetCore.Authentication;
 using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Protocol;

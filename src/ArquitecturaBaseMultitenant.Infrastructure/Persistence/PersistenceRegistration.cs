@@ -141,13 +141,8 @@ internal static class PersistenceRegistration
         services.AddScoped<ILoginInvitationReader, LoginInvitationReader>();
         services.AddScoped<ILoginInvitationRepository, LoginInvitationRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
-        services.AddScoped<IIntegrationCredentialSecretRepository, IntegrationCredentialSecretRepository>();
-        services.AddScoped<IIntegrationCredentialSecretReader, IntegrationCredentialSecretReader>();
-        services.AddScoped<IIntegrationCredentialReader, IntegrationCredentialReader>();
-        services.AddScoped<IIntegrationCredentialRepository, IntegrationCredentialRepository>();
         services.AddScoped<IRoleAssignmentRepository, RoleAssignmentRepository>();
         services.AddScoped<IRoleReader, RoleReader>();
-        services.AddScoped<IIntegrationPermissionReader, IntegrationPermissionReader>();
         services.AddScoped<ITenantAdminLock, TenantAdminLock>();
         services.AddScoped<UserTenantAccessReader>();
         services.AddScoped<IUserTenantAccessReader>(provider => provider.GetRequiredService<UserTenantAccessReader>());

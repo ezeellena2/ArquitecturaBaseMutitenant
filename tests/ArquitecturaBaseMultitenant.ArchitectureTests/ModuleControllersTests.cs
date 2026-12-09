@@ -1,7 +1,8 @@
 using ArquitecturaBaseMultitenant.Api.Features;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Api.Authorization;
-using ArquitecturaBaseMultitenant.Application.Services.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Routing;
@@ -38,7 +39,7 @@ public sealed partial class ModuleControllersTests
         AddWhatsAppControllers(registrations);
         AddAssistantControllers(registrations);
         AddFormsControllers(registrations);
-        registrations.AddIntegrations();
+        registrations.AddIntegrations().AddIntegrationsApiModule();
         using var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(registrations);
         var contributors = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetServices<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IFeatureDefinitionContributor>(provider);
         var keys = Domain.Features.Features.All.Concat(contributors.SelectMany(value => value.Definitions)).Select(definition => definition.Key).ToHashSet(StringComparer.Ordinal);

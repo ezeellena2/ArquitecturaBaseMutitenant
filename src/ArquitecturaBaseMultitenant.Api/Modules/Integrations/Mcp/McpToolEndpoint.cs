@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Resources;
-using ArquitecturaBaseMultitenant.Application.Services.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Services;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ModelContextProtocol;

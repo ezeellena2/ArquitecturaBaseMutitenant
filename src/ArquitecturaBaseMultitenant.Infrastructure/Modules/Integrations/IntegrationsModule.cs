@@ -1,0 +1,18 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.Persistence.Readers;
+using ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.Persistence.Repositories;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations;
+
+public static class IntegrationsModule
+{
+    public static IServiceCollection AddIntegrationsModule(this IServiceCollection services) => services
+        .AddScoped<IIntegrationCredentialSecretRepository, IntegrationCredentialSecretRepository>()
+        .AddScoped<IIntegrationCredentialSecretReader, IntegrationCredentialSecretReader>()
+        .AddScoped<IIntegrationCredentialReader, IntegrationCredentialReader>()
+        .AddScoped<IIntegrationCredentialRepository, IntegrationCredentialRepository>()
+        .AddScoped<IIntegrationPermissionReader, IntegrationPermissionReader>()
+        .AddScoped<IIntegrationAuditActorReader, IntegrationAuditActorReader>();
+}

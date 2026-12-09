@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Persistence;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Claims;
@@ -6,8 +7,7 @@ using System.Text.Encodings.Web;
 using ArquitecturaBaseMultitenant.Api.Authentication;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Models.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 

@@ -8,7 +8,6 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Invitations;
-using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -18,7 +17,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 
-internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITenantContext tenantContext)
+internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITenantContext tenantContext,
+    IEnumerable<IIntegrationAuditActorReader> integrationActors)
     : IOrganizationAuditReader
 {
 
@@ -104,10 +104,9 @@ internal sealed class OrganizationAuditReader(ApplicationDbContext context, ITen
             .Select(entry => entry.ActorId!.Value).Distinct().ToArray();
         if (credentialIds.Length > 0)
         {
-            var credentials = await context.Set<IntegrationCredential>().AsNoTracking()
-                .Where(credential => credential.TenantId == tenantId && credentialIds.Contains(credential.Id))
-                .Select(credential => new { credential.Id, credential.Name }).ToArrayAsync(cancellationToken);
-            foreach (var credential in credentials) actors[credential.Id] = credential.Name;
+            foreach (var reader in integrationActors)
+                foreach (var (id, name) in await reader.NamesAsync(credentialIds, cancellationToken))
+                    actors[id] = name;
         }
         var memberActorIds = actorIds.Length == 0
             ? []

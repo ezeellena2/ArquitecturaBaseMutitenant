@@ -1,11 +1,11 @@
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Api.Authorization;
-using ArquitecturaBaseMultitenant.Api.Contracts.Integrations;
+using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Contracts;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Idempotency;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Api.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Integrations;
 using ArquitecturaBaseMultitenant.Domain.Results;
