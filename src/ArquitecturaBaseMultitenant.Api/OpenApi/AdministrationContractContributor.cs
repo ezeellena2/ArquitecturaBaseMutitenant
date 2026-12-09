@@ -106,15 +106,22 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
     {
         const string Settings = "/api/platform/settings";
         Append(document, Settings, HttpMethod.Get,
-            "Plazos (272): loginAuditRetentionMonths, loginCodeRetentionDays y closedInvitationRetentionDays. Nombre y correos (273): appName y senderName (sin guardar, los de la configuración de arranque), emailLogoUrl (null sin logo) y senderAddress, la dirección del «De» que fija la instalación y no se edita (null sin configurar).");
+            "Plazos (272): loginAuditRetentionMonths, loginCodeRetentionDays y closedInvitationRetentionDays. Nombre y correos (273): appName y senderName (sin guardar, los de la configuración de arranque), emailLogoUrl (null sin logo) y senderAddress, la dirección del «De» que fija la instalación y no se edita (null sin configurar). outboxValidity trae las cinco vigencias máximas de los nuevos envíos (270).");
         Append(document, Settings, HttpMethod.Put,
-            "Los plazos (272) y appName, senderName y emailLogoUrl (273) son opcionales: si faltan se conserva lo guardado. Fuera de su mínimo o su máximo, 400 de validación en su campo; emailLogoUrl va vacío o con https://.");
+            "Los plazos (272) y appName, senderName y emailLogoUrl (273) son opcionales: si faltan se conserva lo guardado. Fuera de su mínimo o su máximo, 400 de validación en su campo; emailLogoUrl va vacío o con https://. Si se envía outboxValidity, tienen que venir sus cinco plazos; al omitirlo se conservan los vigentes.");
     }
 
     private static void DescribeSchemas(OpenApiDocument document)
     {
         if (document.Components?.Schemas is not { } schemas) return;
         Require(schemas, "RoleResponse", "grantable");
+        Require(schemas, "PlatformSettingsResponse", "outboxValidity");
+        foreach (var field in new[] { "botAutoReplyMinutes", "chatAndTemplatesHours", "broadcastsHours",
+            "accountNoticesAndAlertsHours", "mandatoryLegalNoticesHours" })
+        {
+            Require(schemas, "OutboxValidityInput", field);
+            if (Property(schemas, "OutboxValidityInput", field) is { } input) input.Type = JsonSchemaType.Integer;
+        }
         // La auditoría de Plataforma sigue siendo una página por cursor: como mucho, el límite del cursor.
         if (Property(schemas, "PlatformAuditListResponse", "items") is { } page) page.MaxItems = CursorRequest.MaxLimit;
         foreach (var (schema, property, minimum, maximum) in new[]

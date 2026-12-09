@@ -3,6 +3,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Settings;
 using ArquitecturaBaseMultitenant.Application.Resources;
@@ -482,6 +483,9 @@ public sealed class EmailTemplateTests
         public Task<PlatformRateLimits?> FindRateLimitsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<IdentityRetentionPeriods> FindRetentionPeriodsAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<OutboxValidityResponse> FindOutboxValidityAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 

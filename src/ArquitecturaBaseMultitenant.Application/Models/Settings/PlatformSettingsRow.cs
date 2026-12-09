@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
@@ -21,6 +22,7 @@ public sealed record PlatformSettingsRow(
     string? EmailLogoUrl = null)
 {
     public int IntegrationFeedbackRetentionDays { get; init; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
+    public OutboxValidityResponse OutboxValidity { get; init; } = OutboxValidityResponse.Default;
 }
 
 /// <summary>

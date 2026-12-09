@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 
@@ -27,12 +28,12 @@ public sealed record OutboxValidityPeriods(
     TimeSpan AccountNoticesAndAlerts,
     TimeSpan MandatoryLegalNotices)
 {
-    public static OutboxValidityPeriods Default { get; } = new(
-        BotAutoReply: TimeSpan.FromMinutes(15),
-        ChatAndTemplates: TimeSpan.FromHours(24),
-        Broadcasts: TimeSpan.FromHours(24),
-        AccountNoticesAndAlerts: TimeSpan.FromHours(24),
-        MandatoryLegalNotices: TimeSpan.FromHours(72));
+    public static OutboxValidityPeriods Default { get; } = From(OutboxValidityResponse.Default);
+
+    public static OutboxValidityPeriods From(OutboxValidityResponse settings) =>
+        new(TimeSpan.FromMinutes(settings.BotAutoReplyMinutes), TimeSpan.FromHours(settings.ChatAndTemplatesHours),
+            TimeSpan.FromHours(settings.BroadcastsHours), TimeSpan.FromHours(settings.AccountNoticesAndAlertsHours),
+            TimeSpan.FromHours(settings.MandatoryLegalNoticesHours));
 
     public TimeSpan For(OutboxValidityCategory category) => category switch
     {

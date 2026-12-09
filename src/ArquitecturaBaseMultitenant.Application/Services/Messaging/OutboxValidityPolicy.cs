@@ -1,15 +1,24 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Messaging;
 
 /// <summary>
-/// Provee las cinco vigencias aprobadas por defecto de la cola de salida (ADR 0066, enmienda 2026-12-08, KAN-471) hasta que
-/// Configuración de Plataforma conecte su edición visual en <c>KAN-475</c> (regla 270).
+/// Lee las vigencias de Plataforma cuando el emisor calcula el vencimiento de una fila nueva.
 /// </summary>
 internal sealed class OutboxValidityPolicy : IOutboxValidityPolicy
 {
-    public static OutboxValidityPolicy Default { get; } = new();
+    private readonly IPlatformSettingsReader? settings;
 
-    public ValueTask<OutboxValidityPeriods> GetPeriodsAsync(CancellationToken cancellationToken) =>
-        ValueTask.FromResult(OutboxValidityPeriods.Default);
+    public OutboxValidityPolicy(IPlatformSettingsReader settings) =>
+        this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+
+    private OutboxValidityPolicy() { }
+
+    /// <summary>Los valores iniciales en pruebas unitarias de emisores, sin abrir una base.</summary>
+    internal static IOutboxValidityPolicy Default { get; } = new OutboxValidityPolicy();
+
+    public async ValueTask<OutboxValidityPeriods> GetPeriodsAsync(CancellationToken cancellationToken) =>
+        settings is null ? OutboxValidityPeriods.Default
+            : OutboxValidityPeriods.From(await settings.FindOutboxValidityAsync(cancellationToken));
 }

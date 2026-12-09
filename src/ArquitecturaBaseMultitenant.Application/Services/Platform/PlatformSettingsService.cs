@@ -31,6 +31,7 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                     PlatformSettings.EffectiveLogoUrl(settings.EmailLogoUrl, branding.LogoUrl), branding.SenderAddress)
                 {
                     IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
+                    OutboxValidity = settings.OutboxValidity,
                 };
         });
 
@@ -74,6 +75,8 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                     request.ClosedInvitationRetentionDays, request.AppName, request.SenderName, request.EmailLogoUrl,
                     request.IntegrationFeedbackRetentionDays);
                 if (changed.IsFailure) return changed.Error;
+                changed = UpdateOutboxValidity(changes, settings, request.OutboxValidity);
+                if (changed.IsFailure) return changed.Error;
                 repository.MarkUpdated(settings);
                 audit.Record(request.Reason!, changes);
                 return settings;
@@ -108,5 +111,19 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
             changes.AddCount(key + ".permitLimit", before.For(profile).PermitLimit, after.For(profile).PermitLimit);
             changes.AddCount(key + ".windowSeconds", before.For(profile).WindowSeconds, after.For(profile).WindowSeconds);
         }
+    }
+
+    private static Result UpdateOutboxValidity(SecurityEventChanges changes, PlatformSettings settings, OutboxValidityInput? input)
+    {
+        if (input is null) return Result.Success();
+        var saved = input.ToSettings();
+        changes.AddCount("outboxValidity.botAutoReplyMinutes", settings.OutboxBotAutoReplyMinutes, saved.BotAutoReplyMinutes);
+        changes.AddCount("outboxValidity.chatAndTemplatesHours", settings.OutboxChatAndTemplatesHours, saved.ChatAndTemplatesHours);
+        changes.AddCount("outboxValidity.broadcastsHours", settings.OutboxBroadcastsHours, saved.BroadcastsHours);
+        changes.AddCount("outboxValidity.accountNoticesAndAlertsHours", settings.OutboxAccountNoticesAndAlertsHours,
+            saved.AccountNoticesAndAlertsHours);
+        changes.AddCount("outboxValidity.mandatoryLegalNoticesHours", settings.OutboxMandatoryLegalNoticesHours,
+            saved.MandatoryLegalNoticesHours);
+        return settings.UpdateOutboxValidity(saved);
     }
 }

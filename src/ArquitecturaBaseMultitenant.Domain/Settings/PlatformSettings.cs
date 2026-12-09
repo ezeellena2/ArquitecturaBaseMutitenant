@@ -29,6 +29,11 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
     public int LoginCodeRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultLoginCodeRetentionDays;
     public int ClosedInvitationRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultClosedInvitationRetentionDays;
     public int IntegrationFeedbackRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
+    public int OutboxBotAutoReplyMinutes { get; private set; } = PlatformOutboxValidity.DefaultBotAutoReplyMinutes;
+    public int OutboxChatAndTemplatesHours { get; private set; } = PlatformOutboxValidity.DefaultStandardHours;
+    public int OutboxBroadcastsHours { get; private set; } = PlatformOutboxValidity.DefaultStandardHours;
+    public int OutboxAccountNoticesAndAlertsHours { get; private set; } = PlatformOutboxValidity.DefaultStandardHours;
+    public int OutboxMandatoryLegalNoticesHours { get; private set; } = PlatformOutboxValidity.DefaultMandatoryLegalNoticesHours;
     /// <summary>
     /// «Nombre y correos» (decisión 273): null mientras Plataforma no los guarda, y entonces valen <c>Email:AppName</c> y
     /// <c>Email:Smtp:FromName</c> (0060). El logo es null mientras no se guarda (vale <c>Email:LogoUrl</c>) y vacío si Plataforma lo
@@ -92,6 +97,18 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
     /// <summary>Los plazos de retención del núcleo que usan las purgas de la ADR 0062.</summary>
     public IdentityRetentionPeriods RetentionPeriods =>
         new(LoginAuditRetentionMonths, LoginCodeRetentionDays, ClosedInvitationRetentionDays);
+
+    public Result UpdateOutboxValidity(PlatformOutboxValidity validity)
+    {
+        ArgumentNullException.ThrowIfNull(validity);
+        if (!validity.IsValid()) return SettingsErrors.InvalidPlatformConfiguration;
+        OutboxBotAutoReplyMinutes = validity.BotAutoReplyMinutes;
+        OutboxChatAndTemplatesHours = validity.ChatAndTemplatesHours;
+        OutboxBroadcastsHours = validity.BroadcastsHours;
+        OutboxAccountNoticesAndAlertsHours = validity.AccountNoticesAndAlertsHours;
+        OutboxMandatoryLegalNoticesHours = validity.MandatoryLegalNoticesHours;
+        return Result.Success();
+    }
 
     /// <summary>
     /// Los plazos (272) y el nombre, el remitente y el logo de los correos (273): lo que falta (null) conserva lo guardado, y

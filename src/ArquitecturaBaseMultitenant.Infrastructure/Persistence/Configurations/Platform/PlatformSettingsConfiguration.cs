@@ -26,6 +26,11 @@ internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<P
             .HasDefaultValue(PlatformSettingsLimits.DefaultClosedInvitationRetentionDays);
         builder.Property(settings => settings.IntegrationFeedbackRetentionDays)
             .HasDefaultValue(PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays);
+        builder.Property(settings => settings.OutboxBotAutoReplyMinutes).HasDefaultValue(PlatformOutboxValidity.DefaultBotAutoReplyMinutes);
+        builder.Property(settings => settings.OutboxChatAndTemplatesHours).HasDefaultValue(PlatformOutboxValidity.DefaultStandardHours);
+        builder.Property(settings => settings.OutboxBroadcastsHours).HasDefaultValue(PlatformOutboxValidity.DefaultStandardHours);
+        builder.Property(settings => settings.OutboxAccountNoticesAndAlertsHours).HasDefaultValue(PlatformOutboxValidity.DefaultStandardHours);
+        builder.Property(settings => settings.OutboxMandatoryLegalNoticesHours).HasDefaultValue(PlatformOutboxValidity.DefaultMandatoryLegalNoticesHours);
         builder.Property(settings => settings.AppName).HasMaxLength(PlatformSettingsLimits.NameMaxLength);
         builder.Property(settings => settings.SenderName).HasMaxLength(PlatformSettingsLimits.NameMaxLength);
         builder.Property(settings => settings.EmailLogoUrl).HasMaxLength(PlatformSettingsLimits.LogoUrlMaxLength);

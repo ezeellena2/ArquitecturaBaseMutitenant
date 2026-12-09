@@ -98195,7 +98195,7 @@
         "tags": [
           "Configuración de Plataforma"
         ],
-        "description": "rateLimits (E9): los trece perfiles cerrados de cuotas compartidas, con ventanas fijas UTC y sin cola. Plazos (272): loginAuditRetentionMonths, loginCodeRetentionDays y closedInvitationRetentionDays. Nombre y correos (273): appName y senderName (sin guardar, los de la configuración de arranque), emailLogoUrl (null sin logo) y senderAddress, la dirección del «De» que fija la instalación y no se edita (null sin configurar).",
+        "description": "rateLimits (E9): los trece perfiles cerrados de cuotas compartidas, con ventanas fijas UTC y sin cola. Plazos (272): loginAuditRetentionMonths, loginCodeRetentionDays y closedInvitationRetentionDays. Nombre y correos (273): appName y senderName (sin guardar, los de la configuración de arranque), emailLogoUrl (null sin logo) y senderAddress, la dirección del «De» que fija la instalación y no se edita (null sin configurar). outboxValidity trae las cinco vigencias máximas de los nuevos envíos (270).",
         "responses": {
           "200": {
             "description": "OK",
@@ -98318,7 +98318,7 @@
         "tags": [
           "Configuración de Plataforma"
         ],
-        "description": "rateLimits (E9) es opcional: omitirlo conserva las cuotas guardadas y enviarlo exige los doce perfiles previos completos y permite omitir integrationCall si conserva su valor, permitLimit entre 1 y 1.000.000 y windowSeconds entre 1 y 86.400, sin cero para apagar una cuota. Conserva version, reason, la respuesta {version} y el permiso; además pide prueba reciente. Los plazos (272) y appName, senderName y emailLogoUrl (273) son opcionales: si faltan se conserva lo guardado. Fuera de su mínimo o su máximo, 400 de validación en su campo; emailLogoUrl va vacío o con https://.",
+        "description": "rateLimits (E9) es opcional: omitirlo conserva las cuotas guardadas y enviarlo exige los doce perfiles previos completos y permite omitir integrationCall si conserva su valor, permitLimit entre 1 y 1.000.000 y windowSeconds entre 1 y 86.400, sin cero para apagar una cuota. Conserva version, reason, la respuesta {version} y el permiso; además pide prueba reciente. Los plazos (272) y appName, senderName y emailLogoUrl (273) son opcionales: si faltan se conserva lo guardado. Fuera de su mínimo o su máximo, 400 de validación en su campo; emailLogoUrl va vacío o con https://. Si se envía outboxValidity, tienen que venir sus cinco plazos; al omitirlo se conservan los vigentes.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -132623,6 +132623,82 @@
         ],
         "type": "string"
       },
+      "OutboxValidityInput": {
+        "required": [
+          "mandatoryLegalNoticesHours",
+          "accountNoticesAndAlertsHours",
+          "broadcastsHours",
+          "chatAndTemplatesHours",
+          "botAutoReplyMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "botAutoReplyMinutes": {
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "chatAndTemplatesHours": {
+            "maximum": 72,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "broadcastsHours": {
+            "maximum": 72,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "accountNoticesAndAlertsHours": {
+            "maximum": 72,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "mandatoryLegalNoticesHours": {
+            "maximum": 168,
+            "minimum": 24,
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Cuando llega el grupo, requiere los cinco plazos. Sin grupo se conserva lo guardado."
+      },
+      "OutboxValidityResponse": {
+        "required": [
+          "botAutoReplyMinutes",
+          "chatAndTemplatesHours",
+          "broadcastsHours",
+          "accountNoticesAndAlertsHours",
+          "mandatoryLegalNoticesHours"
+        ],
+        "type": "object",
+        "properties": {
+          "botAutoReplyMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "chatAndTemplatesHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "broadcastsHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accountNoticesAndAlertsHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mandatoryLegalNoticesHours": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Vigencias efectivas en las mismas unidades que edita Plataforma."
+      },
       "PagedRequest": {
         "type": "object",
         "properties": {
@@ -136544,7 +136620,8 @@
           "closedInvitationRetentionDays",
           "appName",
           "senderName",
-          "integrationFeedbackRetentionDays"
+          "integrationFeedbackRetentionDays",
+          "outboxValidity"
         ],
         "type": "object",
         "properties": {
@@ -136618,6 +136695,9 @@
           "integrationFeedbackRetentionDays": {
             "type": "integer",
             "format": "int32"
+          },
+          "outboxValidity": {
+            "$ref": "#/components/schemas/OutboxValidityResponse"
           }
         },
         "description": "La configuración de Plataforma. Los plazos de retención del núcleo (decisión 272) y el nombre, el remitente y el logo de\nlos correos (decisión 273) valen para todas las organizaciones; sin logo, `EmailLogoUrl` es null. `SenderAddress`\nes la dirección del «De», que fija la instalación y no se edita: la muestra «Así llega»; null si no está configurada."
@@ -139703,6 +139783,16 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "outboxValidity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OutboxValidityInput"
+              }
+            ]
           }
         },
         "description": "Sin `rateLimits` se conservan las cuotas guardadas; con ellas, van los doce perfiles completos (E9). Los plazos (272) y\nel nombre, el remitente y el logo de los correos (273) que faltan conservan lo guardado."

@@ -34,6 +34,19 @@ internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator
             .InclusiveBetween(PlatformSettingsLimits.MinIntegrationFeedbackRetentionDays,
                 PlatformSettingsLimits.MaxIntegrationFeedbackRetentionDays)
             .WithMessage(_ => ValidationTexts.NumberRange);
+        When(request => request.OutboxValidity is not null, () =>
+        {
+            RuleFor(request => request.OutboxValidity!.BotAutoReplyMinutes).ValidOutboxValidity(
+                PlatformOutboxValidity.MinBotAutoReplyMinutes, PlatformOutboxValidity.MaxBotAutoReplyMinutes);
+            RuleFor(request => request.OutboxValidity!.ChatAndTemplatesHours).ValidOutboxValidity(
+                PlatformOutboxValidity.MinStandardHours, PlatformOutboxValidity.MaxStandardHours);
+            RuleFor(request => request.OutboxValidity!.BroadcastsHours).ValidOutboxValidity(
+                PlatformOutboxValidity.MinStandardHours, PlatformOutboxValidity.MaxStandardHours);
+            RuleFor(request => request.OutboxValidity!.AccountNoticesAndAlertsHours).ValidOutboxValidity(
+                PlatformOutboxValidity.MinStandardHours, PlatformOutboxValidity.MaxStandardHours);
+            RuleFor(request => request.OutboxValidity!.MandatoryLegalNoticesHours).ValidOutboxValidity(
+                PlatformOutboxValidity.MinMandatoryLegalNoticesHours, PlatformOutboxValidity.MaxMandatoryLegalNoticesHours);
+        });
         When(request => request.AppName is not null, () => RuleFor(request => request.AppName).Required().MaxLength(PlatformSettingsLimits.NameMaxLength));
         When(request => request.SenderName is not null, () => RuleFor(request => request.SenderName).Required().MaxLength(PlatformSettingsLimits.NameMaxLength));
         RuleFor(request => request.EmailLogoUrl)
@@ -78,4 +91,11 @@ internal static class RateLimitQuotaRules
 {
     public static void Quota<T>(this IRuleBuilderInitial<T, RateLimitQuotaInput?> rule, RateLimitQuotaInputValidator quota) =>
         rule.NotNull().WithMessage(_ => ValidationTexts.Required).SetValidator(quota!);
+}
+
+internal static class OutboxValidityRules
+{
+    public static void ValidOutboxValidity<T>(this IRuleBuilderInitial<T, int?> rule, int minimum, int maximum) =>
+        rule.NotNull().WithMessage(_ => ValidationTexts.Required)
+            .InclusiveBetween(minimum, maximum).WithMessage(_ => ValidationTexts.NumberRange);
 }

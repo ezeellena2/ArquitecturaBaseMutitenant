@@ -364,6 +364,9 @@ public sealed class PlatformSettingsServiceTests
         public Task<IdentityRetentionPeriods> FindRetentionPeriodsAsync(CancellationToken ct) =>
             Task.FromResult(IdentityRetentionPeriods.Default);
 
+        public Task<OutboxValidityResponse> FindOutboxValidityAsync(CancellationToken ct) =>
+            Task.FromResult(row?.OutboxValidity ?? OutboxValidityResponse.Default);
+
         public Task<PlatformBrandingRow> FindBrandingAsync(CancellationToken ct) => Task.FromResult(new PlatformBrandingRow("Arquitectura Base", "Arquitectura Base", null));
     }
 

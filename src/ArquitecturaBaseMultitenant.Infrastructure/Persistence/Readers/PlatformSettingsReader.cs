@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Models.Settings;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
@@ -39,6 +40,9 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 settings.LoginCodeRetentionDays,
                 settings.ClosedInvitationRetentionDays,
                 settings.IntegrationFeedbackRetentionDays,
+                OutboxValidity = new OutboxValidityResponse(settings.OutboxBotAutoReplyMinutes,
+                    settings.OutboxChatAndTemplatesHours, settings.OutboxBroadcastsHours,
+                    settings.OutboxAccountNoticesAndAlertsHours, settings.OutboxMandatoryLegalNoticesHours),
                 settings.AppName,
                 settings.SenderName,
                 settings.EmailLogoUrl,
@@ -51,6 +55,7 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 LoginCodeRetentionDays = direct.LoginCodeRetentionDays,
                 ClosedInvitationRetentionDays = direct.ClosedInvitationRetentionDays,
                 IntegrationFeedbackRetentionDays = direct.IntegrationFeedbackRetentionDays,
+                OutboxValidity = direct.OutboxValidity,
                 AppName = direct.AppName,
                 SenderName = direct.SenderName,
                 EmailLogoUrl = direct.EmailLogoUrl,
@@ -63,6 +68,9 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 settings.AppName, settings.SenderName, settings.EmailLogoUrl)
                 {
                     IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
+                    OutboxValidity = new OutboxValidityResponse(settings.OutboxBotAutoReplyMinutes,
+                        settings.OutboxChatAndTemplatesHours, settings.OutboxBroadcastsHours,
+                        settings.OutboxAccountNoticesAndAlertsHours, settings.OutboxMandatoryLegalNoticesHours),
                 })
             .SingleOrDefaultAsync(cancellationToken);
     }
@@ -72,6 +80,13 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
             .Select(settings => new IdentityRetentionPeriods(settings.LoginAuditRetentionMonths,
                 settings.LoginCodeRetentionDays, settings.ClosedInvitationRetentionDays))
             .SingleOrDefaultAsync(cancellationToken) ?? IdentityRetentionPeriods.Default;
+
+    public async Task<OutboxValidityResponse> FindOutboxValidityAsync(CancellationToken cancellationToken) =>
+        await Singleton(context)
+            .Select(settings => new OutboxValidityResponse(settings.OutboxBotAutoReplyMinutes,
+                settings.OutboxChatAndTemplatesHours, settings.OutboxBroadcastsHours,
+                settings.OutboxAccountNoticesAndAlertsHours, settings.OutboxMandatoryLegalNoticesHours))
+            .SingleOrDefaultAsync(cancellationToken) ?? OutboxValidityResponse.Default;
 
     public async Task<PlatformBrandingRow> FindBrandingAsync(CancellationToken cancellationToken)
     {
