@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -156,6 +157,7 @@ public sealed class PlatformAuditOrganizationsTests(ApiFactory factory)
     [Fact]
     public async Task Periods_use_the_operator_day_and_the_same_rolling_boundaries_as_the_list()
     {
+        await factory.Services.SeedDatabaseAsync(Ct);
         var initialUtc = factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         initialUtc = initialUtc.AddTicks(-(initialUtc.Ticks % TimeSpan.TicksPerMicrosecond));
         var clock = new FakeTimeProvider(new DateTimeOffset(initialUtc));
