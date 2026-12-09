@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
@@ -11,6 +13,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
@@ -159,6 +162,43 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
+    public async Task An_unready_key_ring_defers_the_outbox_and_the_scheduled_signal_delivers_when_it_is_ready()
+    {
+        const string channel = "ring-drain-probe";
+        const string payload = "held-until-the-ring-is-ready";
+        var sender = new NotifyingChannelSender(channel);
+        var keyRing = new SwitchableKeyRing();
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var host = isolated.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Messaging:Outbox:DrainInBackground", "true");
+            builder.UseSetting("Queues:KeyRingRetrySeconds", "3");
+            builder.UseSetting("Queues:ScheduledPollSeconds", "1");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IChannelSender>();
+                services.AddScoped<IChannelSender>(_ => sender);
+                services.RemoveAll<IKeyRingReadiness>();
+                services.AddSingleton<IKeyRingReadiness>(keyRing);
+            });
+        });
+        using var _ = host.CreateClient();
+
+        // Ya había un mensaje guardado al empezar el pase, como al arrancar una nueva réplica.
+        await EnqueuePayloadAsync(host.Services, channel, payload, enqueueSignal: false);
+        var delivery = sender.WaitForPayloadAsync(payload);
+        await host.Services.GetRequiredService<IOutboxDrain>().DrainAsync(Ct);
+
+        await keyRing.ScheduledCheck.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.False(delivery.IsCompleted);
+
+        // El sobre que agendó el drenaje despierta la entrega sin otro pedido.
+        keyRing.MarkReady();
+        await delivery.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+    }
+
+    [Fact]
     public async Task Future_due_beyond_ten_seconds_schedules_once_per_replica_unless_an_earlier_due_arrives()
     {
         var isolatedChannel = $"sched-{Guid.NewGuid():N}"[..24];
@@ -206,11 +246,15 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
         IServiceProvider rootServices,
         string channel,
         string payload,
-        DateTime? notBeforeUtc = null)
+        DateTime? notBeforeUtc = null,
+        bool enqueueSignal = true)
     {
         await using var scope = rootServices.CreateAsyncScope();
         var outbox = scope.ServiceProvider.GetRequiredService<IOutbox>();
-        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var unitOfWork = enqueueSignal
+            ? scope.ServiceProvider.GetRequiredService<IUnitOfWork>()
+            : ActivatorUtilities.CreateInstance<UnitOfWork>(scope.ServiceProvider,
+                Options.Create(new OutboxOptions { DrainInBackground = false }));
 
         var nowUtc = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var result = await unitOfWork.ExecuteInTransactionAsync(_ =>
@@ -233,6 +277,28 @@ public sealed class OutboxDrainSignalTests(ApiFactory factory) : IClassFixture<A
                  + (SELECT count(*) FROM messaging.wolverine_queue_work_scheduled WHERE message_type = 'messaging.drain-outbox')
             """, connection);
         return (long)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    private sealed class SwitchableKeyRing : IKeyRingReadiness
+    {
+        private readonly TaskCompletionSource _scheduledCheck = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _checks;
+
+        public Task ScheduledCheck => _scheduledCheck.Task;
+
+        public void MarkReady() => _ready.TrySetResult();
+
+        public async Task<bool> MatchesAsync(CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref _checks) == 2)
+            {
+                _scheduledCheck.TrySetResult();
+                await _ready.Task.WaitAsync(cancellationToken);
+            }
+
+            return _ready.Task.IsCompletedSuccessfully;
+        }
     }
 
     private sealed class RecordingMessageQueue : IMessageQueue

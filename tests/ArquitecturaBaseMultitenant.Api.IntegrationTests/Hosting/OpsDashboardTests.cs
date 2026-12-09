@@ -34,6 +34,7 @@ public sealed partial class OpsDashboardTests(ApiFactory factory) : IDisposable
     [Fact]
     public async Task Operator_with_audit_read_views_dashboard_without_connection_string_or_relaxed_csp()
     {
+        await host.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
         var operatorAccount = await CreateOperatorAsync([PlatformPermissions.Audit.Read]);
         using var browser = CreateClient("localhost");
         await PlatformLoginAsync(browser, operatorAccount);
@@ -53,6 +54,13 @@ public sealed partial class OpsDashboardTests(ApiFactory factory) : IDisposable
             Assert.DoesNotContain("mt_owner", html, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Password=", html, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(factory.DatabaseName, html, StringComparison.OrdinalIgnoreCase);
+
+            if (path == "/ops/hangfire/recurring")
+            {
+                var safetyNet = Assert.Single(html.Split("</tr>", StringSplitOptions.RemoveEmptyEntries),
+                    row => row.Contains("platform.background-safety-net", StringComparison.Ordinal));
+                Assert.Contains("*/15 * * * *", WebUtility.HtmlDecode(safetyNet), StringComparison.Ordinal);
+            }
 
             var csp = Assert.Single(response.Headers.GetValues("Content-Security-Policy"));
             Assert.Equal(baselineCsp, csp);
