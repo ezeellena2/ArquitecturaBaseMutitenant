@@ -82,7 +82,8 @@ internal sealed class AssistantTurnTestSession : IAsyncDisposable
         }
     }
 
-    internal WebApplicationFactory<Program> Replica() => CreateHost(Factory, Provider);
+    internal WebApplicationFactory<Program> Replica(Action<IWebHostBuilder>? configure = null) =>
+        CreateHost(Factory, Provider, configure: configure);
 
     /// <summary>La zona del perfil de las cuentas de prueba y de sus organizaciones (las de su país).</summary>
     internal const string TestTimeZoneId = "America/Argentina/Buenos_Aires";

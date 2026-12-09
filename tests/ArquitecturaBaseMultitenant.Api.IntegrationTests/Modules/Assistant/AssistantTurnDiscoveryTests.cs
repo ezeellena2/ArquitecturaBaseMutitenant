@@ -204,13 +204,14 @@ public sealed class AssistantTurnDiscoveryTests
         using var client = host.CreateClient();
         await using var scope = host.Services.CreateAsyncScope();
 
-        var rescue = scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnRescueJob>();
-        await rescue.RunAsync(Ct);
+        var safetyNet = scope.ServiceProvider.GetRequiredService<ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.BackgroundSafetyNetJob>();
+        await safetyNet.RunAsync(Ct);
 
         Assert.DoesNotContain(logs.Entries, entry =>
             (entry.Category == typeof(AssistantTurnDiscoveryService).FullName
              || entry.Category == typeof(AssistantTurnExecutionService).FullName
-             || entry.Category == typeof(ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnRescueJob).FullName)
+             || entry.Category == typeof(ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.AssistantTurnSafetyNetParticipant).FullName
+             || entry.Category == typeof(ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.BackgroundSafetyNetJob).FullName)
             && entry.Level == LogLevel.Information);
     }
 

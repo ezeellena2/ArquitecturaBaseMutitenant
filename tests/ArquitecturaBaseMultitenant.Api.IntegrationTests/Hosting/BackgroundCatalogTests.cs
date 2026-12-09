@@ -22,13 +22,12 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
     private static readonly ExpectedScheduledJob[] CoreScheduledJobs =
     [
         new(AccountDeletionJob.Id, AccountDeletionJob.Cron, typeof(AccountDeletionJob)),
-        new(AccountRecoveryNoticeJob.Id, AccountRecoveryNoticeJob.Cron, typeof(AccountRecoveryNoticeJob)),
+        new(BackgroundSafetyNetJob.Id, BackgroundSafetyNetJob.Cron, typeof(BackgroundSafetyNetJob)),
         new(IdempotencyCleanupJob.Id, IdempotencyCleanupJob.Cron, typeof(IdempotencyCleanupJob)),
         new(IdentityRetentionJob.Id, IdentityRetentionJob.Cron, typeof(IdentityRetentionJob)),
         new(InvitationExpiryJob.Id, InvitationExpiryJob.Cron, typeof(InvitationExpiryJob)),
         new(InvitationRetentionJob.Id, InvitationRetentionJob.Cron, typeof(InvitationRetentionJob)),
         new(NotificationReadCleanupJob.Id, NotificationReadCleanupJob.Cron, typeof(NotificationReadCleanupJob)),
-        new(OutboxRescueJob.Id, OutboxRescueJob.Cron, typeof(OutboxRescueJob)),
         new(OutboxRetentionJob.Id, OutboxRetentionJob.Cron, typeof(OutboxRetentionJob)),
         new(RateLimitCounterCleanupJob.Id, RateLimitCounterCleanupJob.Cron, typeof(RateLimitCounterCleanupJob)),
     ];

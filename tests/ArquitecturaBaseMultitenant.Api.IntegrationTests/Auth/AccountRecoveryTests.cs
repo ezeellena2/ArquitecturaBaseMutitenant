@@ -289,9 +289,12 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
             request => (request.NewMethodValue == forAccount || request.NewMethodValue == forNobody)
                 && !db.AccountRecoveryNotices.Any(notice => notice.Id == request.Id), Ct));
 
-        // El rescate por minuto posterior no repite el aviso.
+        // La red de seguridad posterior no repite el aviso.
         var afterFirstPass = await OutboxIdsAsync();
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
+        await using (var safetyScope = factory.Services.CreateAsyncScope())
+        {
+            await safetyScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+        }
         Assert.Empty(await EmailsToAsync(services, account.Email.Value, afterFirstPass));
     }
 
@@ -372,11 +375,17 @@ public sealed class AccountRecoveryTests(ApiFactory factory)
         Assert.Equal(request.Version, await db.AccountRecoveryRequests.Where(item => item.Id == request.Id)
             .Select(item => item.Version).SingleAsync(Ct));
 
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
+        await using (var retryScope = factory.Services.CreateAsyncScope())
+        {
+            await retryScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+        }
         Assert.True(await db.AccountRecoveryNotices.AnyAsync(notice => notice.Id == request.Id, Ct));
         Assert.Single(await EmailsToAsync(scope.ServiceProvider, account.Email.Value, before));
         var afterRetry = await OutboxIdsAsync();
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
+        await using (var repeatScope = factory.Services.CreateAsyncScope())
+        {
+            await repeatScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+        }
         Assert.Equal(afterRetry.Order(), (await OutboxIdsAsync()).Order());
     }
 

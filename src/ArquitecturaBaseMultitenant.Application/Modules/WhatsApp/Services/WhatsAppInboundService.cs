@@ -12,7 +12,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// procesador antes de llamar (decisión 4 de la E11); con el módulo apagado no se procesa ni se descarta.
 /// </summary>
 internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages, WhatsAppInboundGuard guard,
-    IWhatsAppInboundSettings settings, IEnumerable<IWhatsAppInboundConsumer> consumers, WhatsAppModulePolicy module, IUnitOfWork unitOfWork,
+    IWhatsAppInboundSettings settings, IEnumerable<IWhatsAppInboundConsumer> consumers, WhatsAppModulePolicy module,
+    WhatsAppWaitingNoticeTriggerIssuer waitingNoticeTriggers, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<WhatsAppInboundService> logger) : IWhatsAppInboundService
 {
     public Task<Result<WhatsAppInboundClaim?>> ClaimAsync(CancellationToken ct) =>
@@ -41,6 +42,8 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
                 var context = await guard.LockAsync(claim, c);
                 if (context is null) return Result.Success();
                 foreach (var consumer in consumers) await consumer.ConsumeAsync(context, c);
+                if (!context.Message.IsDeliveryStatus && !context.Message.IsEcho)
+                    await waitingNoticeTriggers.ScheduleDueForScopeAsync(context.Channel?.OrganizationId is null, c);
                 // La fila sigue bloqueada, pero el consumidor también puede agotar el lease.
                 if (!context.Message.Complete(claim.LeaseId, clock.GetUtcNow().UtcDateTime))
                     return Result.Failure(Domain.WhatsApp.WhatsAppErrors.LeaseExpired);

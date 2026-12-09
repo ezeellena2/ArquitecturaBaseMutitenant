@@ -2,7 +2,6 @@ using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
-using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,21 +9,18 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Rescate por minuto del outbox persistente (ADR 0076 §5, KAN-401): con <c>Messaging:Outbox:DrainInBackground</c>
-/// prendido hace una sola consulta de lectura y, si hay alguna fila vencida sin reclamar, encola <c>DrainOutbox</c>
-/// desde Plataforma. En reposo no abre transacción ni emite registros informativos.
+/// Participante de la red de seguridad para el outbox persistente (KAN-401, KAN-472): con <c>Messaging:Outbox:DrainInBackground</c>
+/// prendido hace una única consulta de lectura y, si hay alguna fila vencida sin reclamar, encola <c>DrainOutbox</c>. En reposo no
+/// abre transacción ni escribe registros informativos.
 /// </summary>
-internal sealed partial class OutboxRescueJob(
+internal sealed partial class OutboxSafetyNetParticipant(
     IServiceScopeFactory scopes,
     IOptions<OutboxOptions> options,
-    ILogger<OutboxRescueJob> logger) : IScheduledJob
+    ILogger<OutboxSafetyNetParticipant> logger) : IBackgroundSafetyNetParticipant
 {
-    public static string Id => "messaging.outbox-rescue";
-
-    public static string Cron => "* * * * *";
-
-    public async Task RunAsync(CancellationToken ct)
+    public async Task RunAsync(bool isStartup, CancellationToken cancellationToken)
     {
+        _ = isStartup;
         if (!options.Value.DrainInBackground)
         {
             return;
@@ -40,19 +36,19 @@ internal sealed partial class OutboxRescueJob(
         }
 
         var store = scope.ServiceProvider.GetRequiredService<IOutboxDispatchStore>();
-        if (!await store.HasDueAsync(channels, ct))
+        if (!await store.HasDueAsync(channels, cancellationToken))
         {
             return;
         }
 
         var enqueued = await scope.ServiceProvider.GetRequiredService<IOutboxDrainService>()
-            .EnqueueSignalAsync(delay: null, ct);
+            .EnqueueSignalAsync(delay: null, cancellationToken);
         if (enqueued.IsFailure)
         {
             LogFailed(logger, enqueued.Error.Code);
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Outbox rescue failed: {Failure}")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Outbox safety net wakeup failed: {Failure}")]
     private static partial void LogFailed(ILogger logger, string failure);
 }

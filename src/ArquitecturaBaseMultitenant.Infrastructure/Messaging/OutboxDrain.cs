@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Configuration.Background;
 using ArquitecturaBaseMultitenant.Application.Configuration.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
@@ -10,20 +11,23 @@ using Microsoft.Extensions.Options;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Messaging;
 
 /// <summary>
-/// Drena <c>OutboxMessages</c> despertado por <c>DrainOutbox</c> o por rescate (ADR 0076, KAN-401 y KAN-422).
+/// Drena <c>OutboxMessages</c> despertado por <c>DrainOutbox</c> o por la red de seguridad (ADR 0076, KAN-401, KAN-422 y KAN-472).
 /// Usa una compuerta única por réplica (<see cref="DrainGate"/>) con corte a los 30 s, espera interna cuando el próximo
-/// vencimiento cae en 10 s o menos (que corta una señal nueva) y agendado deduplicado por réplica cuando cae más lejos.
+/// vencimiento cae en 10 s o menos (que corta una señal nueva) y agendado deduplicado por réplica cuando cae más lejos o cuando
+/// todavía falta el anillo de claves.
 /// </summary>
 internal sealed class OutboxDrain(
     IServiceScopeFactory scopeFactory,
     TimeProvider clock,
     IOptions<OutboxOptions> options,
-    IEnumerable<IKeyRingReadiness> keyRings) : IOutboxDrain
+    IEnumerable<IKeyRingReadiness> keyRings,
+    IOptions<QueueOptions>? queueOptions = null) : IOutboxDrain
 {
     internal const int MaxBatchesPerPass = 100;
     internal static readonly TimeSpan ShortWaitThreshold = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan MinWakeupDelay = TimeSpan.FromMilliseconds(250);
 
+    private readonly QueueOptions _queueOptions = queueOptions?.Value ?? new QueueOptions();
     private readonly DrainGate _gate = new();
     private readonly Lock _scheduleLock = new();
     private DateTime? _scheduledDueAtUtc;
@@ -58,8 +62,12 @@ internal sealed class OutboxDrain(
 
     private async Task<bool> RunPassAsync(Func<bool> shouldCutOff, CancellationToken ct)
     {
+        var entryUtc = clock.GetUtcNow().UtcDateTime;
+        ClearElapsedSchedule(entryUtc);
         if (!await keyRings.AllMatchAsync(ct))
         {
+            var retryDelay = TimeSpan.FromSeconds(_queueOptions.KeyRingRetrySeconds);
+            await ScheduleEarlierSignalAsync(entryUtc + retryDelay, entryUtc, retryDelay, ct);
             return false;
         }
 

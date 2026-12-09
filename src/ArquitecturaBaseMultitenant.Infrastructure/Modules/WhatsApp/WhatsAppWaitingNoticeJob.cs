@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
 
 /// <summary>
-/// El correo «Chats esperando» (D6) cada minuto (ADR 0076 §5, KAN-419): descubre en una sola consulta qué organizaciones
+/// Respaldo cada 15 minutos del correo «Chats esperando» (ADR 0076, KAN-472): descubre en una sola consulta qué organizaciones
 /// tienen un aviso vencido o por rearmar, entra con <see cref="TenantJobRunner"/> únicamente a esas y consulta aparte si
 /// Plataforma tiene trabajo pendiente antes de abrir su unidad de trabajo.
 /// </summary>
@@ -18,7 +18,7 @@ internal sealed class WhatsAppWaitingNoticeJob(
 {
     public static string Id => "whatsapp.waiting-notice";
 
-    public static string Cron => "* * * * *";
+    public static string Cron => "*/15 * * * *";
 
     public Task RunAsync(CancellationToken cancellationToken) => RunOnceAsync(cancellationToken);
 

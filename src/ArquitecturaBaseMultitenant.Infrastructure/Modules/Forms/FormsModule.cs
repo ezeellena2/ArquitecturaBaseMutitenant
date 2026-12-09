@@ -2,13 +2,13 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Forms.Persistence.Repositories;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using ArquitecturaBaseMultitenant.Infrastructure.Reports;
-using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -45,7 +45,7 @@ public static class FormsModule
             static provider => provider.GetRequiredService<IOptions<FormsOptions>>().Value.PublicationWorkerEnabled);
         services.AddSingleton<FormPublicationRunner>();
         services.AddSingleton<IFormPublicationRunner>(provider => provider.GetRequiredService<FormPublicationRunner>());
-        services.AddScheduledJob<FormPublicationRescueJob>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, FormPublicationSafetyNetParticipant>();
         services.AddSingleton<IFormCatalogSpreadsheet, FormCatalogSpreadsheet>();
         services.AddSingleton<IFormRecordSpreadsheet, FormRecordSpreadsheet>();
         // La barrera abre su propia conexión, fuera de la transacción del servicio, como la reserva idempotente.

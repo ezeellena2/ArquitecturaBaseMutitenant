@@ -15,7 +15,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// en una lectura. Si el cliente esperaba respuesta, el chat vuelve a esperar desde su último mensaje. Bajo ese lock relee si la
 /// cuenta sigue sin estar activa: un suelte que llega tarde, con la cuenta reactivada, no le saca lo que tomó después.
 /// </summary>
-internal sealed class WhatsAppAccountSuspensionService(IWhatsAppChatRepository chats, IUserStatusReader accounts, IUnitOfWork unitOfWork,
+internal sealed class WhatsAppAccountSuspensionService(IWhatsAppChatRepository chats, IUserStatusReader accounts,
+    WhatsAppWaitingNoticeTriggerIssuer waitingNoticeTriggers, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<WhatsAppAccountSuspensionService> logger) : IWhatsAppAccountSuspensionService
 {
     public Task<Result> ReleaseTakenChatsAsync(Guid userId, CancellationToken cancellationToken) =>
@@ -25,7 +26,9 @@ internal sealed class WhatsAppAccountSuspensionService(IWhatsAppChatRepository c
                 await chats.LockAssigneesAsync([userId], ct);
                 if (await accounts.GetStatusAsync(userId, ct) == UserStatus.Active) return Result.Success();
                 var nowUtc = clock.GetUtcNow().UtcDateTime;
-                foreach (var chat in await chats.ListTakenByAsync([userId], ct)) chat.Transfer(null, null, nowUtc);
+                var taken = await chats.ListTakenByAsync([userId], ct);
+                foreach (var chat in taken) chat.Transfer(null, null, nowUtc);
+                if (taken.Count > 0) await waitingNoticeTriggers.ScheduleDueForScopeAsync(platform: false, ct);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, cancellationToken));
 }

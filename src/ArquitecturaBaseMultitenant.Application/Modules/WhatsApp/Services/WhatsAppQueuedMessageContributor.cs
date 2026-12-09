@@ -32,5 +32,9 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             DefaultRetries,
             requiresKeyRing: true,
             executionTimeout: TimeSpan.FromMinutes(2)),
+        QueuedMessageDefinition.For<CheckWhatsAppWaitingNotices>(
+            "whatsapp.check-waiting-notices",
+            DefaultRetries,
+            requiresKeyRing: true),
     ];
 }

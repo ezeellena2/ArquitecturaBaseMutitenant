@@ -7,8 +7,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// Toma el lock consultivo del equipo y relee su existencia vigente o en la bandeja esperada dentro de la transacción.
 /// </summary>
 internal sealed class WhatsAppTeamGuard(IWhatsAppTeamRepository teams, IPlatformWhatsAppTeamRepository platformTeams,
-    IWhatsAppTeamReader reader)
+    IWhatsAppTeamReader reader, WhatsAppWaitingNoticeTriggerIssuer? waitingNoticeTriggers = null)
 {
+    internal Task ScheduleWaitingNoticeAsync(bool platform, WhatsAppChatBase chat, CancellationToken ct) =>
+        waitingNoticeTriggers is null ? Task.CompletedTask : waitingNoticeTriggers.ScheduleForChatAsync(platform, chat, ct);
+
     internal Task<IReadOnlyList<WhatsAppTeamMemberRow>> ListActiveMembersAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken ct) =>
         reader.ListActiveMembersAsync(memberIds, ct);
 

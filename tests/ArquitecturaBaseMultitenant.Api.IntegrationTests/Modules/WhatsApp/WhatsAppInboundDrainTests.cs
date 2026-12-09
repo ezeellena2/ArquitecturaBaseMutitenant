@@ -190,10 +190,10 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         });
         using var _ = host.CreateClient();
 
-        var rescueJob = host.Services.GetRequiredService<WhatsAppInboundRescueJob>();
+        var safetyParticipant = ActivatorUtilities.CreateInstance<WhatsAppInboundSafetyNetParticipant>(host.Services);
 
         // En reposo (sin filas reclamables a esta hora): 0 señales.
-        await rescueJob.RunAsync(Ct);
+        await safetyParticipant.RunAsync(isStartup: false, Ct);
         Assert.Equal(0, recordingQueue.Signals);
 
         // Fila con lease vigente: todavía no es reclamable -> 0 señales.
@@ -206,18 +206,18 @@ public sealed class WhatsAppInboundDrainTests(ApiFactory factory)
         }
 
         clock.Advance(TimeSpan.FromSeconds(30));
-        await rescueJob.RunAsync(Ct);
+        await safetyParticipant.RunAsync(isStartup: false, Ct);
         Assert.Equal(0, recordingQueue.Signals);
 
         // Lease vencido: ahora sí es reclamable -> encola 1 señal DrainWhatsAppInbound, y tras drenar vuelve a silencio.
         clock.Advance(TimeSpan.FromMinutes(3));
-        await rescueJob.RunAsync(Ct);
+        await safetyParticipant.RunAsync(isStartup: false, Ct);
         Assert.Equal(1, recordingQueue.Signals);
 
         Assert.Equal(1, await host.Services.GetRequiredService<IWhatsAppInboundDrain>().ProcessPendingAsync(Ct));
         Assert.Equal(1, consumer.Counts[seededId]);
 
-        await rescueJob.RunAsync(Ct);
+        await safetyParticipant.RunAsync(isStartup: false, Ct);
         Assert.Equal(1, recordingQueue.Signals);
     }
 

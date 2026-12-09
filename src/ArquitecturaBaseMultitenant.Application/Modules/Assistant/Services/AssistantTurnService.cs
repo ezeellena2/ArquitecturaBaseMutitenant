@@ -14,12 +14,18 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 internal sealed class AssistantTurnService(AssistantTurnWriter writer, AssistantTurnBuilder builder, AssistantTurnToolBuilder tools,
     IAssistantTurnNotifier notifier, AssistantRequestTimeBuilder requestTime, ICapabilityReadOnlyScope readOnly,
-    AssistantToolResultWriter results, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<AssistantTurnService> logger) : IAssistantTurnService
+    AssistantToolResultWriter results, AssistantTurnLeaseIssuer leaseIssuer, IUnitOfWork unitOfWork, TimeProvider clock,
+    ILogger<AssistantTurnService> logger) : IAssistantTurnService
 {
     public Task<Result<AssistantTurnExecution>> ClaimAsync(Guid id, Guid lease, CancellationToken ct) =>
         OperationLog.RunAsync<AssistantTurnExecution>(logger, clock, "AssistantTurnClaim", async () =>
         {
-            var result = await unitOfWork.ExecuteInTransactionAsync(c => writer.ClaimAsync(id, lease, c), CommitPolicy.OnSuccess, ct);
+            var result = await unitOfWork.ExecuteInTransactionAsync(async c =>
+            {
+                var claimed = await writer.ClaimAsync(id, lease, c);
+                if (claimed.IsSuccess) await leaseIssuer.ScheduleGuardAsync(id, c);
+                return claimed;
+            }, CommitPolicy.OnSuccess, ct);
             if (result.IsFailure || result.Value.RecoverOnly) return result;
             var messages = result.Value.Messages.ToList();
             var context = result.Value.ContextMessages ?? [];
@@ -89,7 +95,12 @@ internal sealed class AssistantTurnService(AssistantTurnWriter writer, Assistant
             return saved;
         });
     public Task<Result> HeartbeatAsync(Guid id, Guid lease, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "AssistantTurnHeartbeat", () => unitOfWork.ExecuteInTransactionAsync(c => writer.HeartbeatAsync(id, lease, c), CommitPolicy.OnSuccess, ct));
+        OperationLog.RunAsync(logger, clock, "AssistantTurnHeartbeat", () => unitOfWork.ExecuteInTransactionAsync(async c =>
+        {
+            var renewed = await writer.HeartbeatAsync(id, lease, c);
+            if (renewed.IsSuccess) await leaseIssuer.ScheduleGuardAsync(id, c);
+            return renewed;
+        }, CommitPolicy.OnSuccess, ct));
     public Task<Result> RecordToolAsync(Guid id, Guid lease, string key, AssistantToolState state, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "AssistantTurnToolState", async () =>
         {

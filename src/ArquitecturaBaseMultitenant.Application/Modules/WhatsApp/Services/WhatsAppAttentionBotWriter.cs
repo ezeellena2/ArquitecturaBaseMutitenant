@@ -35,7 +35,10 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         if (customer is null)
         {
             if (newConversation && bot.EmployeesTeamId is { } team && await teamGuard.LockAndExistsAsync(platform: false, team, ct))
+            {
                 chat.RouteToTeam(team);
+                await teamGuard.ScheduleWaitingNoticeAsync(platform: false, chat, ct);
+            }
             return;
         }
         var turn = new Turn(channel, chat, await resolver.OrganizationCultureAsync(ct), window, nowUtc);
@@ -64,7 +67,11 @@ internal sealed class WhatsAppAttentionBotWriter(IWhatsAppBotRepository bots, Wh
         {
             if (option.Action == WhatsAppBotAction.Team && option.TeamId is { } teamId)
             {
-                if (await teamGuard.LockAndExistsAsync(platform: false, teamId, ct)) chat.RouteToTeam(teamId);
+                if (await teamGuard.LockAndExistsAsync(platform: false, teamId, ct))
+                {
+                    chat.RouteToTeam(teamId);
+                    await teamGuard.ScheduleWaitingNoticeAsync(platform: false, chat, ct);
+                }
             }
             else await SendAsync(turn, option.Reply!, ct);
             await FinishAsync(turn, bot, customer, context, ct);

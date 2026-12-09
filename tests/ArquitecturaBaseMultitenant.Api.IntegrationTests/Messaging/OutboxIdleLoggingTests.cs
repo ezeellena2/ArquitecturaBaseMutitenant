@@ -36,12 +36,17 @@ public sealed class OutboxIdleLoggingTests(ApiFactory factory)
         var ct = TestContext.Current.CancellationToken;
         var drain = host.Services.GetRequiredService<IOutboxDrain>();
         Assert.Equal(0, await drain.ProcessOnceAsync([new UnusedSender()], ct));
-        await ActivatorUtilities.CreateInstance<OutboxRescueJob>(host.Services).RunAsync(ct);
+        await using (var safetyScope = host.Services.CreateAsyncScope())
+        {
+            await safetyScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(ct);
+        }
 
         Assert.DoesNotContain(logs.Entries, entry =>
             (entry.Category == typeof(OutboxDispatchService).FullName
              || entry.Category == typeof(OutboxDrainService).FullName
-             || entry.Category == typeof(OutboxRescueJob).FullName)
+             || entry.Category == typeof(OutboxSafetyNetParticipant).FullName
+             || entry.Category == typeof(AccountRecoverySafetyNetParticipant).FullName
+             || entry.Category == typeof(BackgroundSafetyNetJob).FullName)
             && entry.Level == LogLevel.Information);
     }
 

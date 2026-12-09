@@ -47,6 +47,7 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnPreparationBuilder>();
         services.AddScoped<AssistantTurnRequester>();
         services.AddScoped<AssistantTurnAdmissionGuard>();
+        services.AddScoped<AssistantTurnLeaseIssuer>();
         services.AddScoped<AssistantTurnWriter>();
         services.AddScoped<AssistantExecutionIdentityResolver>();
         services.AddScoped<AssistantTurnBuilder>();

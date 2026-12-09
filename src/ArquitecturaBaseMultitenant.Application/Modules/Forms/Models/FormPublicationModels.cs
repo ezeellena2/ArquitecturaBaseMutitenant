@@ -51,6 +51,9 @@ public sealed record FormPreviewLinkResponse(string Url, DateTime ExpiresAtUtc)
 /// <summary>Trabajo técnico listo en <c>platform.FormPublicationWorks</c> para el worker de publicación (E14, B5).</summary>
 public sealed record FormPublicationWorkRow(Guid PublicationId, ExecutionActor Actor);
 
+/// <summary>Publicación abierta de una organización por reencolar al habilitar el módulo <c>forms</c> (KAN-427, KAN-472).</summary>
+public sealed record FormPublicationOpenWorkRow(Guid Id, DateTime? NextCheckAtUtc);
+
 /// <summary>
 /// Lo que reclama una fase del worker de publicación antes de hablar con el canal fuera de toda UoW (E14, §6.4):
 /// cuando <see cref="IsCheckOnly"/> es <c>true</c>, solo verifica el estado (<c>GetPublicationAsync</c>) sin repetir un POST.

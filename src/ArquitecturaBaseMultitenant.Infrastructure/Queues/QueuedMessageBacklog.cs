@@ -5,8 +5,8 @@ using Npgsql;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Queues;
 
 /// <summary>
-/// Dice si una cola de Wolverine tiene sobres esperando consumidor (<c>messaging.wolverine_queue_&lt;cola&gt;</c>). El rescate
-/// por minuto de una cola dedicada lo pregunta antes de reencolar: con sobres esperando, lo que rescataría ya está en la fila o
+/// Dice si una cola de Wolverine tiene sobres esperando consumidor (<c>messaging.wolverine_queue_&lt;cola&gt;</c>). La red de
+/// seguridad lo pregunta antes de reencolar en una cola dedicada: con sobres esperando, lo que rescataría ya está en la fila o
 /// llega detrás de ella, y reencolarlo solo suma duplicados; con el consumidor apagado en todas las copias, la fila crecería sin
 /// límite y después demoraría lo nuevo.
 /// </summary>

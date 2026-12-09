@@ -94,8 +94,9 @@ public static class DependencyInjection
         services.AddEmail(configuration, environment);
         services.AddBackgroundJobs();
         services.AddScheduling(configuration, environment);
+        services.AddScoped<IBackgroundSafetyNetParticipant, AccountRecoverySafetyNetParticipant>();
+        services.AddScheduledJob<BackgroundSafetyNetJob>();
         services.AddScheduledJob<AccountDeletionJob>();
-        services.AddScheduledJob<AccountRecoveryNoticeJob>();
         services.AddScheduledJob<IdentityRetentionJob>();
         services.AddScheduledJob<InvitationExpiryJob>();
         services.AddScheduledJob<InvitationRetentionJob>();
@@ -130,6 +131,11 @@ public static class DependencyInjection
                 TimeSpan.FromHours(
                     provider.GetRequiredService<IOptions<Application.Configuration.Security.IdempotencyOptions>>().Value.ValidityHours)));
             services.AddScheduledJob<IdempotencyCleanupJob>();
+            services.TryAddSingleton<BackgroundWakeupBootstrap>();
+            if (!environment.IsEnvironment("Testing"))
+            {
+                services.AddHostedService(provider => provider.GetRequiredService<BackgroundWakeupBootstrap>());
+            }
         }
 
         return services;

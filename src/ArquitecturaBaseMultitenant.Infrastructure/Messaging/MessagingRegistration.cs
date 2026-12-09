@@ -53,7 +53,7 @@ internal static class MessagingRegistration
         if (DatabaseConnections.IsConfigured(configuration))
         {
             services.AddScheduledJob<OutboxRetentionJob>();
-            services.AddScheduledJob<OutboxRescueJob>();
+            services.AddScoped<IBackgroundSafetyNetParticipant, OutboxSafetyNetParticipant>();
         }
         return services;
     }

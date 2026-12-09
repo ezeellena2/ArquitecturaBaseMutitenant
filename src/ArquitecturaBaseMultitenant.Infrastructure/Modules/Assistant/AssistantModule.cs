@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persistence.R
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Http;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Queues;
@@ -38,7 +39,7 @@ public static class AssistantModule
             provider.GetService<Caching.RedisConnection>()));
         services.AddSingleton<AssistantTurnRunner>();
         services.AddSingleton<IAssistantTurnRunner>(provider => provider.GetRequiredService<AssistantTurnRunner>());
-        services.AddScheduledJob<AssistantTurnRescueJob>();
+        services.AddScoped<IBackgroundSafetyNetParticipant, AssistantTurnSafetyNetParticipant>();
         services.AddScoped<IAssistantConversationReader, AssistantConversationReader>();
         services.AddScoped<IAssistantNoticeReader, AssistantNoticeReader>();
         services.AddScoped<IAssistantNoticeRepository, AssistantNoticeRepository>();

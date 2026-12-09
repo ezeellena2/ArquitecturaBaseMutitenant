@@ -11,7 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// igual. Toma el lock de cada persona antes de leer sus chats, el mismo que toma «Transferir», y lee los de todas en una
 /// consulta: una transferencia que pasó su control antes espera a este cambio, y una que llega después ya no la ve habilitada.
 /// </summary>
-internal sealed class WhatsAppMemberAccessObserver(IWhatsAppChatRepository chats, TimeProvider clock) : IMemberAccessObserver
+internal sealed class WhatsAppMemberAccessObserver(IWhatsAppChatRepository chats, WhatsAppWaitingNoticeTriggerIssuer waitingNoticeTriggers,
+    TimeProvider clock) : IMemberAccessObserver
 {
     public async Task AccessChangedAsync(IReadOnlyDictionary<Guid, IReadOnlyCollection<string>> effectivePermissionsByUser,
         CancellationToken ct)
@@ -22,11 +23,16 @@ internal sealed class WhatsAppMemberAccessObserver(IWhatsAppChatRepository chats
         if (limited.Length == 0) return;
         await chats.LockAssigneesAsync(limited, ct);
         var nowUtc = clock.GetUtcNow().UtcDateTime;
+        var releasedAny = false;
         foreach (var chat in await chats.ListTakenByAsync(limited, ct))
         {
             if (chat.AssigneeUserId is { } userId && !CanAttend(effectivePermissionsByUser[userId], chat.Inbox))
+            {
                 chat.Transfer(null, null, nowUtc);
+                releasedAny = true;
+            }
         }
+        if (releasedAny) await waitingNoticeTriggers.ScheduleDueForScopeAsync(platform: false, ct);
     }
 
     /// <summary>La misma regla que para tomar un chat: «whatsapp.customers» o «whatsapp.internal», según la bandeja.</summary>

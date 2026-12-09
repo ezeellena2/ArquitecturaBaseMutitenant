@@ -26,8 +26,8 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 /// B11 y B12 (KAN-427, ADR 0076 §4 y §5): comprueba que la publicación de Formularios corra por el mensaje durable
 /// <see cref="ExecuteFormPublication"/> en la cola dedicada <c>forms</c> sin worker de sondeo, que dos mensajes de la misma
 /// publicación llamen a Meta una sola vez, que el próximo chequeo quede agendado a su hora en el almacén durable de Wolverine,
-/// que con el módulo apagado la fila quede lista sin reclamarse ni reencolarse en el rescate, y que al volver a prender el
-/// módulo el rescate (<see cref="FormPublicationRescueJob"/>) la reencole y publique.
+/// que con el módulo apagado la fila quede lista sin reclamarse ni reencolarse en la red de seguridad, y que al volver a prender
+/// el módulo en Plataforma (<c>IModuleActivationObserver</c>) salga de inmediato sin esperar ningún rescate periódico.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class FormPublicationExecutionTests(ApiFactory factory)
@@ -46,7 +46,7 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         var publicationId = await CreateAndStartPublicationAsync(http, "Formulario por cola");
         await WaitForWorkStatusAsync(host.Services, publicationId, FormPublicationWorkStatus.Completed);
 
-        Assert.Equal([publicationId], channel.PublishCalls.ToArray());
+        Assert.Single(channel.PublishCalls, id => id == publicationId);
 
         await using var verifyScope = host.Services.CreateAsyncScope();
         using var _ = verifyScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(tenantId);
@@ -211,11 +211,8 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
         await using var consumer = CreateHost(channel, workerEnabled: true);
         using var _ = consumer.CreateClient();
 
-        // Con forms apagado para la organización, el rescate no encola nada.
-        await using (var offRescueScope = producer.Services.CreateAsyncScope())
-        {
-            await offRescueScope.ServiceProvider.GetRequiredService<FormPublicationRescueJob>().RunAsync(Ct);
-        }
+        // Con forms apagado para la organización, la red de seguridad no encola nada.
+        await RunRescueAsync(producer.Services);
 
         await Task.Delay(250, Ct);
         Assert.Empty(channel.PublishCalls);
@@ -228,12 +225,24 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
             Assert.Equal(0, queuedWhileOff);
         }
 
-        // Al volver a prender forms en la organización, la siguiente vuelta del rescate la reencola y se publica en Meta.
-        await SetFormsEnabledAsync(producer.Services, tenantId, enabled: true);
-        await using (var onRescueScope = producer.Services.CreateAsyncScope())
+        // Al volver a prender forms desde Plataforma, IModuleActivationObserver la despierta en la misma UoW y se publica sola sin correr rescate.
+        using var platform = producer.CreateClient(new WebApplicationFactoryClientOptions
         {
-            await onRescueScope.ServiceProvider.GetRequiredService<FormPublicationRescueJob>().RunAsync(Ct);
-        }
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false,
+        });
+        var op = await AccountJourney.RegisterAsync(factory, platform, Ct);
+        await PlatformOperators.GrantAsync(producer.Services, op.UserId, PlatformOperators.All, Ct);
+        await AccountJourney.AuthorizeAsync(platform, "platform", Ct);
+
+        var featuresDoc = await platform.GetFromJsonAsync<JsonElement>($"/api/platform/tenants/{tenantId:D}/features", Ct);
+        var disabledVersion = featuresDoc.EnumerateArray()
+            .Single(row => row.GetProperty("key").GetString() == "forms")
+            .GetProperty("version").GetUInt32();
+
+        using var reenabledRes = await platform.PutAsJsonAsync($"/api/platform/tenants/{tenantId:D}/features/forms",
+            new { enabled = true, source = "Manual", version = disabledVersion, reason = "Reactivar Formularios (KAN-427)" }, Ct);
+        await SavedVersion.ReadAsync(reenabledRes, Ct);
 
         await WaitForWorkStatusAsync(consumer.Services, publicationId, FormPublicationWorkStatus.Completed);
         Assert.Equal([publicationId], channel.PublishCalls.ToArray());
@@ -283,7 +292,8 @@ public sealed class FormPublicationExecutionTests(ApiFactory factory)
     private static async Task RunRescueAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<FormPublicationRescueJob>().RunAsync(Ct);
+        await ActivatorUtilities.CreateInstance<FormPublicationSafetyNetParticipant>(scope.ServiceProvider)
+            .RunAsync(isStartup: false, Ct);
     }
 
     private static async Task<long> CountQueuedAsync(IServiceProvider services)

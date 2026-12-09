@@ -91,6 +91,7 @@ internal sealed class WhatsAppConversationEditor(IWhatsAppChatRepository chats, 
         if (request.TeamId is { } teamId && !await teamGuard.ExistsInScopeAsync(inbox, teamId, ct))
             return Result.Failure(WhatsAppErrors.TeamNotFound);
         chat.Transfer(request.TeamId, assigneeUserId, clock.GetUtcNow().UtcDateTime);
+        await teamGuard.ScheduleWaitingNoticeAsync(inbox is null, chat, ct);
         return Result.Success();
     }
 

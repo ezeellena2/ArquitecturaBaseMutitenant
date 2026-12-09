@@ -61,6 +61,7 @@ public static class WhatsAppModule
         services.AddSingleton<IErrorTextSource, WhatsAppErrorTextSource>();
         services.AddSingleton<IAuditTextSource, WhatsAppAuditTextSource>();
         services.AddSingleton<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IFeatureDefinitionContributor, WhatsAppFeatureDefinitionContributor>();
+        services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IModuleActivationObserver, WhatsAppModuleActivationObserver>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features.IFeatureAvailabilityPolicy, WhatsAppAvailabilityPolicy>();
         services.AddScoped<IWhatsAppChannelBootstrapService, WhatsAppChannelBootstrapService>();
         services.AddScoped<WhatsAppChannelAuditWriter>();
@@ -110,6 +111,10 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppConversationLinkWriter>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Engagement.IConsumerInteractionSource, WhatsAppConsumerInteractionSource>();
         services.AddScoped<IWhatsAppWaitingNoticeService, WhatsAppWaitingNoticeService>();
+        services.AddScoped<WhatsAppWaitingNoticeTriggerIssuer>();
+        services.AddScoped<IWhatsAppWaitingNoticeTriggerService, WhatsAppWaitingNoticeTriggerService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.CheckWhatsAppWaitingNotices>>(provider =>
+            provider.GetRequiredService<IWhatsAppWaitingNoticeTriggerService>());
         services.AddScoped<IWhatsAppContactService, WhatsAppContactService>();
         services.AddScoped<IWhatsAppTemplateService, WhatsAppTemplateService>();
         services.AddScoped<IPlatformWhatsAppTemplateService, PlatformWhatsAppTemplateService>();

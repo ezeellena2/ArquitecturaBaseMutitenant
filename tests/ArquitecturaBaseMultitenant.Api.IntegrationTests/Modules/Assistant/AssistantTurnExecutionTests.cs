@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantTurns;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -16,9 +17,9 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 /// <summary>
 /// B9 y B10 (KAN-426, ADR 0076 §4 y §5): comprueba que un turno creado corra de punta a punta por el mensaje durable
 /// <see cref="ExecuteAssistantTurn"/> sobre la cola dedicada <c>assistant</c> sin worker de sondeo, que dos mensajes del
-/// mismo turno lo ejecuten una sola vez, que un turno de la organización A corra bajo el actor de A, y que el rescate por
-/// minuto (<see cref="AssistantTurnRescueJob"/>) vuelva a correr un turno <c>Pending</c> varado y uno <c>Running</c> con
-/// lease vencido de más de un minuto.
+/// mismo turno lo ejecuten una sola vez, que un turno de la organización A corra bajo el actor de A, que el reclamo del
+/// lease agende en la misma UoW un mensaje de guardia a <c>LeaseDuration</c> que recupera un turno huérfano, y que la red de
+/// seguridad vuelva a correr turnos varados.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class AssistantTurnExecutionTests
@@ -186,16 +187,100 @@ public sealed class AssistantTurnExecutionTests
         await Task.Delay(200, Ct);
         Assert.Equal(0, session.Provider.Calls);
 
-        // El rescate corre desde una réplica con TurnWorkerEnabled=false y vuelve a encolar ambos turnos hacia la cola compartida.
+        // La red de seguridad corre desde una réplica con TurnWorkerEnabled=false y vuelve a encolar ambos turnos hacia la cola compartida.
         await using (var rescueScope = session.Host.Services.CreateAsyncScope())
         {
-            await rescueScope.ServiceProvider.GetRequiredService<AssistantTurnRescueJob>().RunAsync(Ct);
+            await ActivatorUtilities.CreateInstance<AssistantTurnSafetyNetParticipant>(rescueScope.ServiceProvider)
+                .RunAsync(isStartup: false, Ct);
         }
 
         await WaitForTurnCompleteAsync(consumerReplica.Services, pendingTurnId);
         await WaitForTurnCompleteAsync(consumerReplica.Services, expiredLeaseTurnId);
 
         Assert.Equal(2, session.Provider.Calls);
+    }
+
+    [Fact]
+    public async Task Claiming_a_turn_schedules_a_lease_guard_in_the_same_uow_that_recovers_an_orphaned_turn()
+    {
+        static void ConfigureShortLease(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+        {
+            builder.UseSetting("Assistant:LeaseDuration", "00:00:02");
+            builder.UseSetting("Assistant:LeaseHeartbeatInterval", "00:00:01");
+            builder.UseSetting("Assistant:ReservationLeaseDuration", "00:00:01");
+            builder.UseSetting("Queues:ScheduledPollSeconds", "1");
+        }
+
+        await using var session = await AssistantTurnTestSession.CreateAsync(
+            access: "business",
+            workerEnabled: false,
+            configure: ConfigureShortLease);
+
+        session.Provider.Release();
+        var conversation = await session.ConversationAsync();
+        using var send = AssistantTurnTestSession.Request(
+            HttpMethod.Post,
+            session.Path + $"/conversations/{conversation.Id:D}/messages",
+            AssistantTurnTestSession.Body(conversation, "Turno con guardia de lease"),
+            Guid.NewGuid());
+        using var response = await session.OpenStreamAsync(send, Ct);
+        using var stream = await AssistantSseTestReader.OpenAsync(response, Ct);
+        Assert.Equal("start", (await stream.NextAsync(Ct)).Event);
+
+        Guid turnId = Guid.Empty;
+        await using (var claimScope = session.Host.Services.CreateAsyncScope())
+        {
+            var db = claimScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var uow = claimScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            // Borra la señal inicial inmediata para dejar únicamente la guardia que agenda ClaimAsync a LeaseDuration (2 s).
+            var messageType = "assistant.execute-turn";
+            var cleared = await uow.ExecuteInTransactionAsync(async ct =>
+            {
+                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_assistant;", ct);
+                await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_incoming_envelopes WHERE message_type = {messageType};", ct);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(cleared.IsSuccess);
+
+            var work = await db.Set<AssistantTurnWork>().AsNoTracking()
+                .SingleAsync(row => row.OwnerUserId == session.Account.UserId, Ct);
+            turnId = work.Id;
+
+            var discovery = await claimScope.ServiceProvider.GetRequiredService<IAssistantTurnDiscoveryService>()
+                .ReserveAsync(turnId, Ct);
+            Assert.True(discovery.IsSuccess);
+            Assert.NotNull(discovery.Value);
+
+            var actor = await claimScope.ServiceProvider
+                .GetRequiredService<Application.Interfaces.Integrations.Request.IExecutionActorFactory>()
+                .RevalidateAsync(discovery.Value!.Actor, Ct);
+            Assert.True(actor.IsSuccess);
+            using var entered = claimScope.ServiceProvider
+                .GetRequiredService<Application.Interfaces.Integrations.Request.IExecutionActorScope>()
+                .Enter(actor.Value);
+
+            // Simula una réplica que reclama el lease (agendando la guardia en la misma UoW) y muere antes de llamar al proveedor.
+            var claimed = await claimScope.ServiceProvider.GetRequiredService<IAssistantTurnService>()
+                .ClaimAsync(turnId, discovery.Value.LeaseId!.Value, Ct);
+            Assert.True(claimed.IsSuccess, claimed.IsFailure ? claimed.Error.Code : string.Empty);
+
+            const string scheduledStatus = "Scheduled";
+            var scheduledCount = await db.Database
+                .SqlQuery<long>($"""
+                    SELECT (SELECT count(*) FROM messaging.wolverine_queue_assistant_scheduled WHERE message_type = {messageType})
+                         + (SELECT count(*) FROM messaging.wolverine_incoming_envelopes
+                            WHERE message_type = {messageType} AND status = {scheduledStatus}) AS "Value"
+                    """)
+                .SingleAsync(Ct);
+            Assert.Equal(1, scheduledCount);
+        }
+
+        // Levanta una réplica consumidora: sin señal inicial ni cron de rescate, la guardia agendada a los 2 s retoma y completa el turno.
+        await using var consumerReplica = session.Replica(ConfigureShortLease);
+        using var _ = consumerReplica.CreateClient();
+
+        await WaitForTurnCompleteAsync(consumerReplica.Services, turnId);
+        Assert.Equal(1, session.Provider.Calls);
     }
 
     private static async Task WaitForTurnCompleteAsync(IServiceProvider services, Guid turnId)

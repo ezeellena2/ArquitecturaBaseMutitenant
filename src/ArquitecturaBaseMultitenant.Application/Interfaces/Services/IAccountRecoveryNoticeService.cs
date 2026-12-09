@@ -6,7 +6,7 @@ namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 
 /// <summary>
 /// El aviso a la cuenta encontrada por un pedido de «Recuperar mi cuenta» (ADR 0043 y 0076 §4): corre al momento como
-/// consumidor de <see cref="NotifyAccountRecovery"/> y por minuto desde <c>AccountRecoveryNoticeJob</c> como rescate.
+/// consumidor de <see cref="NotifyAccountRecovery"/> y desde la red de seguridad de 15 minutos como respaldo.
 /// </summary>
 public interface IAccountRecoveryNoticeService : IQueuedMessageConsumer<NotifyAccountRecovery>
 {

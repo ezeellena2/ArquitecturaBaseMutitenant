@@ -54,6 +54,11 @@ internal sealed class FormVersionCreator(
     public Task EnqueuePublicationAsync(Guid publicationId, CancellationToken ct) =>
         messageQueue.SendAsync(new ExecuteFormPublication(publicationId), ct);
 
+    public Task ScheduleLeaseGuardAsync(Guid publicationId, TimeSpan delay, CancellationToken ct) =>
+        delay > TimeSpan.Zero
+            ? messageQueue.SendAsync(new ExecuteFormPublication(publicationId), delay, ct)
+            : messageQueue.SendAsync(new ExecuteFormPublication(publicationId), ct);
+
     public async Task ScheduleNextCheckAsync(FormPublicationWork? work, DateTime nowUtc, DateTime? explicitNextCheckAtUtc, CancellationToken ct)
     {
         if (work is null)

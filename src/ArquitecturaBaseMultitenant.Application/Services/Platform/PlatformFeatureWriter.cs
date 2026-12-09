@@ -11,7 +11,8 @@ using ArquitecturaBaseMultitenant.Domain.Settings;
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
 internal sealed class PlatformFeatureWriter(ITenantReader tenants, ITenantFeatureRepository features,
-    IFeatureCatalog catalog, PlatformAuditWriter audit, ITenantSettingsRepository settings, ITimeZoneService timeZones)
+    IFeatureCatalog catalog, PlatformAuditWriter audit, ITenantSettingsRepository settings, ITimeZoneService timeZones,
+    IEnumerable<IModuleActivationObserver> activationObservers, TimeProvider clock)
 {
     internal async Task<Result<TenantFeature>> UpdateAsync(Guid tenantId, string key, UpdatePlatformFeatureRequest request,
         CancellationToken ct)
@@ -52,6 +53,13 @@ internal sealed class PlatformFeatureWriter(ITenantReader tenants, ITenantFeatur
             features.MarkUpdated(feature);
         }
         audit.RecordFeatures(tenantId, request.Reason!, changes);
+        if (feature.IsEnabledAt(clock.GetUtcNow().UtcDateTime))
+        {
+            foreach (var observer in activationObservers)
+            {
+                await observer.OnModuleActivatedAsync(tenantId, definition.Key, ct);
+            }
+        }
         return feature;
     }
 }

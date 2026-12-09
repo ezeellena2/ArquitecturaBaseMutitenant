@@ -146,7 +146,10 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         var decisionNotice = Assert.Single(await EmailsAsync(scope.ServiceProvider, newEmail, before));
         Assert.Equal(approved ? "Recuperaste tu cuenta" : "No pudimos recuperar tu cuenta", decisionNotice.Subject);
 
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
+        await using (var safetyScope = factory.Services.CreateAsyncScope())
+        {
+            await safetyScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+        }
         var afterNotice = await RowAsync(firstOperator, newEmail);
         Assert.Equal(savedVersion, afterNotice.GetProperty("version").GetUInt32());
         Assert.True(await db.AccountRecoveryNotices.AnyAsync(notice => notice.Id == id, Ct));
@@ -280,7 +283,10 @@ public sealed class PlatformRecoveryTests(ApiFactory factory)
         var version = row.GetProperty("version").GetUInt32();
 
         var beforeAccountNotice = await OutboxIdsAsync();
-        await ActivatorUtilities.CreateInstance<AccountRecoveryNoticeJob>(factory.Services).RunAsync(Ct);
+        await using (var safetyScope = factory.Services.CreateAsyncScope())
+        {
+            await safetyScope.ServiceProvider.GetRequiredService<BackgroundSafetyNetJob>().RunAsync(Ct);
+        }
         Assert.Equal(version, (await RowAsync(platform, newEmail)).GetProperty("version").GetUInt32());
         await using (var noticeScope = factory.Services.CreateAsyncScope())
         {

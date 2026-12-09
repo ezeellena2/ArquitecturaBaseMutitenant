@@ -41,6 +41,18 @@ internal sealed class FormPublicationRepository(
             .ToArrayAsync(ct);
     }
 
+    public async Task<IReadOnlyList<FormPublicationOpenWorkRow>> ListOpenWorksForTenantAsync(Guid tenantId, DateTime nowUtc, CancellationToken ct) =>
+        await context.Set<FormPublicationWork>().AsNoTracking()
+            .Where(work => work.TenantId == tenantId
+                && (work.Status == FormPublicationWorkStatus.Pending
+                    || (work.Status == FormPublicationWorkStatus.Running && work.LeaseExpiresAtUtc <= nowUtc)))
+            .OrderBy(work => work.NextCheckAtUtc ?? DateTime.MinValue)
+            .ThenBy(work => work.Id)
+            .Select(work => new FormPublicationOpenWorkRow(
+                work.Id,
+                work.Status == FormPublicationWorkStatus.Pending ? work.NextCheckAtUtc : null))
+            .ToArrayAsync(ct);
+
     /// <summary>
     /// Las publicaciones listas para tomar de una organización con <c>forms</c> habilitado: pendientes con el chequeo vencido a
     /// <paramref name="checkDueBeforeUtc"/>, o en curso con el lease vencido. <see cref="ClaimWorkAsync"/> repite en SQL el criterio

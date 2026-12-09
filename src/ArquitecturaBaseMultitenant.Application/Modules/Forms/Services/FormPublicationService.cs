@@ -219,7 +219,17 @@ internal sealed partial class FormPublicationService(
     public Task<Result<DateTime?>> RenewLeaseAsync(Guid publicationId, DateTime leaseExpiresAtUtc, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<DateTime?>(logger, clock, "RenewFormPublicationLease", () =>
             unitOfWork.ExecuteInTransactionAsync(
-                async ct => Result.Success(await repository.RenewWorkAsync(publicationId, leaseExpiresAtUtc, clock.GetUtcNow().UtcDateTime, ct)),
+                async ct =>
+                {
+                    var nowUtc = clock.GetUtcNow().UtcDateTime;
+                    var renewed = await repository.RenewWorkAsync(publicationId, leaseExpiresAtUtc, nowUtc, ct);
+                    if (renewed is { } expiresAtUtc)
+                    {
+                        await versionCreator.ScheduleLeaseGuardAsync(publicationId, expiresAtUtc - nowUtc, ct);
+                    }
+
+                    return Result.Success(renewed);
+                },
                 CommitPolicy.OnSuccess,
                 cancellationToken));
 
@@ -332,10 +342,12 @@ internal sealed partial class FormPublicationService(
                 return Result.Success<FormPublicationExecution?>(null);
             }
 
+            await versionCreator.ScheduleLeaseGuardAsync(work.Id, work.LeaseExpiresAtUtc!.Value - nowUtc, ct);
             return Result.Success<FormPublicationExecution?>(new FormPublicationExecution(publication.Id, IsCheckOnly: false,
                 FormStructuredVersionBuilder.ToStructuredVersion(version, definition.Prefix), work.LeaseExpiresAtUtc!.Value));
         }
 
+        await versionCreator.ScheduleLeaseGuardAsync(work.Id, work.LeaseExpiresAtUtc!.Value - nowUtc, ct);
         return Result.Success<FormPublicationExecution?>(
             new FormPublicationExecution(publication.Id, IsCheckOnly: true, Version: null, work.LeaseExpiresAtUtc!.Value));
     }

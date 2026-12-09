@@ -19,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class PlatformWhatsAppTeamService(WhatsAppTeamWriter writer, WhatsAppTeamResponseBuilder responses,
     PlatformWhatsAppOperatorResolver operators, PlatformWhatsAppAuditWriter audit, IUnitOfWork unitOfWork,
-    IRequestValidator validator, TimeProvider clock, ILogger<PlatformWhatsAppTeamService> logger) : IPlatformWhatsAppTeamService
+    IRequestValidator validator, TimeProvider clock, ILogger<PlatformWhatsAppTeamService> logger,
+    WhatsAppWaitingNoticeTriggerIssuer? waitingNoticeTriggers = null) : IPlatformWhatsAppTeamService
 {
     public Task<Result<PagedResult<WhatsAppTeamResponse>>> ListAsync(WhatsAppTeamListRequest request, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<PagedResult<WhatsAppTeamResponse>>(logger, clock, "PlatformWhatsAppTeamList", async () =>
@@ -36,7 +37,8 @@ internal sealed class PlatformWhatsAppTeamService(WhatsAppTeamWriter writer, Wha
         OperationLog.RunAsync<WhatsAppTeamResponse>(logger, clock, "PlatformWhatsAppTeamCreate", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var saved = await SaveAsync("WhatsApp platform team created", ct => writer.CreateAsync(null, request, ct), cancellationToken);
+            var saved = await SaveAsync("WhatsApp platform team created", request.NotifyAfterMinutes,
+                ct => writer.CreateAsync(null, request, ct), cancellationToken);
             return saved.IsFailure ? saved.Error : await responses.ResponseAsync(platform: true, saved.Value.Id, cancellationToken);
         });
 
@@ -44,7 +46,8 @@ internal sealed class PlatformWhatsAppTeamService(WhatsAppTeamWriter writer, Wha
         OperationLog.RunAsync<WhatsAppTeamResponse>(logger, clock, "PlatformWhatsAppTeamUpdate", async () =>
         {
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
-            var saved = await SaveAsync("WhatsApp platform team changed", ct => writer.UpdateAsync(platform: true, id, request, ct), cancellationToken);
+            var saved = await SaveAsync("WhatsApp platform team changed", request.NotifyAfterMinutes,
+                ct => writer.UpdateAsync(platform: true, id, request, ct), cancellationToken);
             return saved.IsFailure ? saved.Error : await responses.ResponseAsync(platform: true, id, cancellationToken);
         });
 
@@ -76,7 +79,7 @@ internal sealed class PlatformWhatsAppTeamService(WhatsAppTeamWriter writer, Wha
         audit.Record(reason, changes);
     }
 
-    private async Task<Result<WhatsAppTeamChange>> SaveAsync(string reason,
+    private async Task<Result<WhatsAppTeamChange>> SaveAsync(string reason, int? notifyAfterMinutes,
         Func<CancellationToken, Task<Result<WhatsAppTeamChange>>> work, CancellationToken ct)
     {
         try
@@ -84,7 +87,12 @@ internal sealed class PlatformWhatsAppTeamService(WhatsAppTeamWriter writer, Wha
             return await unitOfWork.ExecuteInTransactionAsync(async innerCt =>
             {
                 var changed = await work(innerCt);
-                if (changed.IsSuccess) Record(reason, changed.Value.Before, changed.Value.After);
+                if (changed.IsSuccess)
+                {
+                    Record(reason, changed.Value.Before, changed.Value.After);
+                    if (waitingNoticeTriggers is not null)
+                        await waitingNoticeTriggers.ScheduleForTeamAsync(platform: true, changed.Value.Id, notifyAfterMinutes, innerCt);
+                }
                 return changed;
             }, CommitPolicy.OnSuccess, ct);
         }

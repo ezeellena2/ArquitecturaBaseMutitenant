@@ -39,6 +39,10 @@ internal sealed class AccountRecoveryRepository(ApplicationDbContext context) : 
             """).SingleOrDefaultAsync(cancellationToken);
     }
 
+    public Task<bool> HasAwaitingAccountNoticeAsync(CancellationToken cancellationToken) =>
+        context.AccountRecoveryRequests.AsNoTracking()
+            .AnyAsync(request => !context.AccountRecoveryNotices.Any(notice => notice.Id == request.Id), cancellationToken);
+
     public async Task<IReadOnlyList<AccountRecoveryRequest>> ListAwaitingAccountNoticeAsync(int limit,
         CancellationToken cancellationToken)
     {
