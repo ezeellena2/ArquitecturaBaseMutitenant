@@ -66,6 +66,10 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                 }, Action: new McpAction(source, action)));
             }
 
+        if ((toolName is null or McpFeedbackTool.Name)
+            && await caller.CanInvokeAsync(Access.Business, [], null, null, ct))
+            list.Add(new McpCapability(McpFeedbackTool.Describe()));
+
         return list.OrderBy(entry => entry.Tool.Name, StringComparer.Ordinal).ToArray();
     }
 

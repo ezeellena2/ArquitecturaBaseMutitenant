@@ -23,6 +23,7 @@ internal static class McpRegistration
         services.AddScoped<IntegrationCapabilityCaller>();
         services.AddScoped<McpCapabilityCatalog>();
         services.AddScoped<McpToolEndpoint>();
+        services.AddScoped<McpFeedbackTool>();
         services.AddMcpActionWriters();
         services.AddMcpServer(options => options.ServerInfo = new Implementation
         {

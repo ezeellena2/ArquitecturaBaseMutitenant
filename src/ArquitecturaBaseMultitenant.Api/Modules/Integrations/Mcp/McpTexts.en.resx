@@ -14,4 +14,5 @@
   <data name="Read.org_role_members" xml:space="preserve"><value>Lists people assigned to a role.</value></data>
   <data name="Read.org_audit" xml:space="preserve"><value>Reads the organization’s audit entries.</value></data>
   <data name="ToolNotFound" xml:space="preserve"><value>The tool is unavailable.</value></data>
+  <data name="Feedback" xml:space="preserve"><value>Use this tool if a capability was missing, a result was unexpected, or a description was unclear. Avoid copying personal data and send feedback only when it affected the task.</value></data>
 </root>

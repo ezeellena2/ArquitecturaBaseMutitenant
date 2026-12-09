@@ -15,7 +15,7 @@ using MvcJsonOptions = Microsoft.AspNetCore.Mvc.JsonOptions;
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp;
 
 internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContextAccessor accessor,
-    IOptions<MvcJsonOptions> jsonOptions, McpActionInvoker actions, IntegrationCapabilityCaller caller)
+    IOptions<MvcJsonOptions> jsonOptions, McpActionInvoker actions, IntegrationCapabilityCaller caller, McpFeedbackTool feedback)
 {
     private static readonly JsonSerializerOptions ArgumentsJson = new(JsonSerializerDefaults.Web)
     {
@@ -50,6 +50,12 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
         {
             var result = await actions.InvokeAsync(action.Source, action.Definition, entry.Tool.Name, arguments, caller, ct);
             return result.IsSuccess ? Success(result.Value) : Error(result.Error);
+        }
+
+        if (entry.Tool.Name == McpFeedbackTool.Name)
+        {
+            var result = await feedback.SubmitAsync(arguments, ArgumentsJson, ct);
+            return result.IsSuccess ? Success(new { received = true }) : Error(result.Error);
         }
 
         return await ReportAsync(entry, arguments, ct);

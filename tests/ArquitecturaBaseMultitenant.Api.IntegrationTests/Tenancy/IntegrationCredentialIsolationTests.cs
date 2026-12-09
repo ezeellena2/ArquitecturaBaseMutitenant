@@ -163,6 +163,33 @@ public sealed class IntegrationCredentialIsolationTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Mcp_feedback_accepts_a_visible_tool_and_rejects_out_of_scope_tools_and_blank_details()
+    {
+        const string prefix = "kan341F8";
+        var token = IntegrationCredentialToken.Compose(prefix, new string('D', ISecureTokenGenerator.TokenLength));
+        var tenant = await SeedAsync("MCP comentarios", prefix, token);
+        await EnableMcpAsync(tenant.Id);
+        using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
+        foreach (var (tool, detail, expected) in new[]
+        {
+            ("org_audit_v1", "Una capacidad no disponible", "Validation.Failed"),
+            ("org_users_v1", "", "Validation.Failed"),
+            ("org_users_v1", "Agreguen un ejemplo de estado", "received"),
+        })
+        {
+            using var request = PostMcp(token, "tools/call", new
+            {
+                name = "submit_feedback_v1",
+                arguments = new { kind = "unclear", tool, detail },
+            });
+            using var result = await client.SendAsync(request, Ct);
+            Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+            var body = await result.Content.ReadAsStringAsync(Ct);
+            Assert.Contains(expected, body, StringComparison.Ordinal);
+        }
+    }
+
     private async Task EnableMcpAsync(Guid tenantId)
     {
         await using var scope = factory.Services.CreateAsyncScope();
