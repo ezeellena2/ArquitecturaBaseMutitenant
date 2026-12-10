@@ -19,6 +19,9 @@ public sealed class CapabilityArguments(JsonElement json)
     public T? EnumValue<T>(string key) where T : struct, Enum => Text(key) is { } value ? Enum.Parse<T>(value) : null;
     public DateTime? Instant(string key) => Text(key) is { } value
         ? DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).UtcDateTime : null;
+    public CapabilityArguments? Nested(string key) => Json.TryGetProperty(key, out var value) ? new(value) : null;
+    public T[]? Items<T>(string key, Func<JsonElement, T> read) =>
+        Json.TryGetProperty(key, out var value) ? [.. value.EnumerateArray().Select(read)] : null;
 
     /// <summary>El id que nombra un pedido aunque el resto no cumpla el esquema; null si no está o no es un uuid.</summary>
     public static Guid? NamedId(JsonElement json, string key) =>
@@ -29,6 +32,13 @@ public sealed class CapabilityArguments(JsonElement json)
     public static bool IsValid(JsonElement json, IReadOnlyList<CapabilityParameter> parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);
+        if (!MatchesObject(json, parameters)) return false;
+        var arguments = new CapabilityArguments(json);
+        return arguments.Instant("fromUtc") is not { } start || arguments.Instant("toUtc") is not { } end || start < end;
+    }
+
+    private static bool MatchesObject(JsonElement json, IReadOnlyList<CapabilityParameter> parameters)
+    {
         if (json.ValueKind != JsonValueKind.Object) return false;
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var field in json.EnumerateObject())
@@ -36,16 +46,18 @@ public sealed class CapabilityArguments(JsonElement json)
             var parameter = parameters.SingleOrDefault(item => item.Name == field.Name);
             if (parameter is null || !names.Add(field.Name) || !IsValidValue(parameter, field.Value)) return false;
         }
-        if (parameters.Any(parameter => parameter.Required && !names.Contains(parameter.Name))) return false;
-        var arguments = new CapabilityArguments(json);
-        return arguments.Instant("fromUtc") is not { } start || arguments.Instant("toUtc") is not { } end || start < end;
+        return !parameters.Any(parameter => parameter.Required && !names.Contains(parameter.Name));
     }
 
     private static bool IsValidValue(CapabilityParameter parameter, JsonElement value)
     {
+        if (parameter.Type == "object") return MatchesObject(value, parameter.Fields!);
+        if (parameter.Type == "array")
+            return value.ValueKind == JsonValueKind.Array && value.GetArrayLength() <= parameter.MaxItems!.Value
+                && value.EnumerateArray().All(item => IsValidValue(parameter.Item!, item));
         if (parameter.Type == "integer")
             return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number >= 1
-                && (parameter.Name == "pageSize" ? number is CapabilityLimits.SmallPageRows or CapabilityLimits.PageRows : number <= CapabilityLimits.MaxInteger);
+                && (parameter.Name == "pageSize" ? number is CapabilityLimits.SmallPageRows or CapabilityLimits.PageRows : number <= CapabilitySchema.MaxInteger(parameter));
         if (value.ValueKind != JsonValueKind.String) return false;
         var text = value.GetString()!;
         if (parameter.Required && string.IsNullOrWhiteSpace(text)) return false;

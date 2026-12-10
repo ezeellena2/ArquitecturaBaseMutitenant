@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
 /// </summary>
 public sealed class ReadCapabilityCatalogTests
 {
-    private static readonly string[] ParameterTypes = ["integer", "uuid", "utc", "month", "string"];
+    private static readonly string[] ParameterTypes = ["integer", "uuid", "utc", "month", "string", "object", "array"];
 
     [Fact]
     public void Every_read_source_is_registered_once_and_no_source_is_left_out()
@@ -48,7 +48,7 @@ public sealed class ReadCapabilityCatalogTests
         {
             Assert.Equal(1, capability.Version);
             Assert.Equal(capability.Parameters.Count, capability.Parameters.Select(parameter => parameter.Name).Distinct(StringComparer.Ordinal).Count());
-            Assert.All(capability.Parameters, parameter => Assert.Contains(parameter.Type, ParameterTypes));
+            Assert.All(capability.Parameters, AssertParameter);
             var schema = CapabilitySchema.Of(capability.Parameters);
             Assert.False(schema.GetProperty("additionalProperties").GetBoolean());
             var fields = schema.GetProperty("properties");
@@ -64,6 +64,22 @@ public sealed class ReadCapabilityCatalogTests
             Assert.Equal("forms", capability.Module);
             Assert.Equal([capability.Key.Contains("record", StringComparison.Ordinal) ? "formrecords.read" : "forms.read"], capability.Permissions);
         });
+    }
+
+    private static void AssertParameter(CapabilityParameter parameter)
+    {
+        Assert.Contains(parameter.Type, ParameterTypes);
+        Assert.DoesNotContain(parameter.Name, new[] { "userId", "tenantId", "url", "sql" });
+        if (parameter.Type == "object")
+        {
+            Assert.NotEmpty(parameter.Fields!);
+            Assert.All(parameter.Fields!, AssertParameter);
+        }
+        if (parameter.Type == "array")
+        {
+            Assert.True(parameter.MaxItems > 0);
+            AssertParameter(Assert.IsType<CapabilityParameter>(parameter.Item));
+        }
     }
 
     private static ServiceDescriptor[] Registered() =>

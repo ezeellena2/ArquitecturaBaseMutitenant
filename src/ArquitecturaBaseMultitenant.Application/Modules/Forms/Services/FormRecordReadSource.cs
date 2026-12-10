@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
@@ -19,6 +20,23 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
     internal const string Get = "org_form_record";
 
     private static readonly CapabilityParameter FormId = new("formId", "uuid", true);
+    private static readonly CapabilityParameter RecordFilters = CapabilityParameter.WithFields("filters",
+    [
+        new("search", "string") { TextLimit = PagedRequest.MaxSearchLength },
+        CapabilityParameter.Array("companies", new("company", "string", true), FormLimits.MaxRecordFilterValues),
+        CapabilityParameter.Array("respondents", CapabilityParameter.WithFields("respondent",
+            [new("kind", "string", true, Enum.GetNames<FormRespondentKind>()), new("id", "uuid", true)]), FormLimits.MaxRecordFilterValues),
+        CapabilityParameter.Array("versions", new("version", "integer") { IntegerLimit = int.MaxValue }, FormLimits.MaxRecordFilterValues),
+        CapabilityParameter.WithFields("received",
+            [new("preset", "string", Values: Enum.GetNames<FormRecordReceivedPreset>()), new("fromUtc", "utc"), new("toUtc", "utc")]),
+        CapabilityParameter.Array("conditions", CapabilityParameter.WithFields("condition",
+        [
+            new("fieldId", "uuid", true),
+            new("operator", "string", true, [.. Enum.GetValues<FormQuestionType>().SelectMany(FormRecordCondition.OperatorsOf)
+                .Distinct(StringComparer.Ordinal)]),
+            CapabilityParameter.Array("values", new("value", "string") { TextLimit = FormsTextLimits.RecordTextValue }, FormLimits.MaxRecordFilterValues),
+        ]), FormLimits.MaxRecordFilterConditions),
+    ]);
 
     public IReadOnlyList<ReadCapability> Capabilities { get; } =
     [
@@ -26,7 +44,9 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
             new("status", "string", Values: Enum.GetNames<FormOverviewStatusFilter>())]),
         Define(Columns, [FormId]),
         Define(Search, [FormId, CapabilityParameter.Page, CapabilityParameter.PageSize, new("search", "string"),
-            new("submittedFromUtc", "utc"), new("submittedToUtc", "utc")]),
+            new("submittedFromUtc", "utc"), new("submittedToUtc", "utc"), RecordFilters,
+            new("sort", "string", Values: [.. SearchFormRecordsRequest.SortableFields.SelectMany(field => new[] { field, "-" + field })]),
+            new("sortFieldId", "uuid"), new("sortCatalogFieldId", "uuid")]),
         Define(Get, [FormId, new("recordId", "uuid", true)]),
     ];
 
@@ -104,16 +124,35 @@ internal sealed class FormRecordReadSource(IFormDefinitionService definitions, I
 
     private static SearchFormRecordsRequest SearchOf(CapabilityArguments arguments)
     {
-        var from = arguments.Instant("submittedFromUtc");
-        var to = arguments.Instant("submittedToUtc");
-        var received = from is not null || to is not null ? new FormRecordReceivedInput(null, from, to) : null;
+        var filters = arguments.Nested("filters");
+        var received = filters?.Nested("received");
+        var fromUtc = arguments.Instant("submittedFromUtc");
+        var toUtc = arguments.Instant("submittedToUtc");
         return new SearchFormRecordsRequest
         {
             Page = arguments.Page,
             PageSize = arguments.PageSize,
-            Filters = new FormRecordFiltersInput(arguments.Text("search"), null, null, null, received, null),
+            Sort = arguments.Text("sort"),
+            SortFieldId = arguments.Id("sortFieldId"),
+            SortCatalogFieldId = arguments.Id("sortCatalogFieldId"),
+            Filters = new FormRecordFiltersInput(filters?.Text("search") ?? arguments.Text("search"),
+                filters?.Items("companies", value => value.GetString()!),
+                filters?.Items("respondents", value => RespondentOf(new CapabilityArguments(value))),
+                filters?.Items("versions", value => value.GetInt32()),
+                received is not null ? new FormRecordReceivedInput(received.EnumValue<FormRecordReceivedPreset>("preset"),
+                    received.Instant("fromUtc"), received.Instant("toUtc")) : LegacyReceived(fromUtc, toUtc),
+                filters?.Items<FormRecordConditionInput?>("conditions", value => ConditionOf(new CapabilityArguments(value)))),
         };
     }
+
+    private static FormRecordReceivedInput? LegacyReceived(DateTime? fromUtc, DateTime? toUtc) =>
+        fromUtc is not null || toUtc is not null ? new(null, fromUtc, toUtc) : null;
+
+    private static FormRecordRespondentInput RespondentOf(CapabilityArguments value) =>
+        new(value.EnumValue<FormRespondentKind>("kind"), value.Id("id"));
+
+    private static FormRecordConditionInput ConditionOf(CapabilityArguments value) =>
+        new(value.Id("fieldId"), value.Text("operator"), value.Items("values", item => item.GetString()!));
 
     private static ReadCapability Define(string key, IReadOnlyList<CapabilityParameter> parameters) =>
         new(key, 1, Access.Business, [Permissions.Forms.RecordsRead], "forms", parameters);

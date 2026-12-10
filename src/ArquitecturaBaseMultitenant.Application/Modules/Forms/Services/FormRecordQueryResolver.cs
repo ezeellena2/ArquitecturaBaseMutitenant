@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// mira cuando hace falta. Lo comparten la planilla, los conteos, el detalle, la navegación y el Excel. No escribe.
 /// </summary>
 internal sealed class FormRecordQueryResolver(IFormRecordReader reader, FormRecordFiltersPolicy filtersPolicy, IProfileService profiles,
-    IPermissionService permissions, ICurrentUser user)
+    IPermissionService permissions, ICurrentUser user, ITenantSettingsReader tenantSettings)
 {
     /// <summary>
     /// El esquema del formulario, o <c>null</c> si no existe en la organización activa. Uno que nunca se publicó solo tiene el
@@ -46,6 +47,8 @@ internal sealed class FormRecordQueryResolver(IFormRecordReader reader, FormReco
     private async Task<Result<string?>> ViewerTimeZoneAsync(bool wanted, CancellationToken ct)
     {
         if (!wanted) return Result.Success<string?>(null);
+        if (user.IntegrationCredentialId is not null)
+            return (await tenantSettings.FindCurrentAsync(ct))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
         var profile = await profiles.GetAsync(ct);
         return profile.IsFailure ? profile.Error : profile.Value.TimeZoneId;
     }

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -87,9 +88,10 @@ public sealed partial class FormRecordsTests
         return [.. body.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetGuid())];
     }
 
-    private async Task<LogicWorld> SeedLogicAsync(string name)
+    private async Task<LogicWorld> SeedLogicAsync(string name, bool withCompany = false)
     {
         var (client, tenantId, ownerId) = await FormsTestData.BusinessAsync(factory, name);
+        Guid? company = withCompany ? await OrganizationJourney.CreateCompanyAsync(client, "Empresa de los ítems", Ct) : null;
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
@@ -134,12 +136,12 @@ public sealed partial class FormRecordsTests
             Guid.NewGuid(), Guid.NewGuid());
         var current = questions[2];
         var data = new LogicWorld(world, current[1].FieldId, current[2].FieldId, current[3].FieldId, current[4].FieldId,
-            current[5].FieldId, current[6].FieldId);
+            current[5].FieldId, current[6].FieldId) { Company = company };
         var inserted = await unitOfWork.ExecuteInTransactionAsync(_ =>
         {
             var old = NewLogicRecord(world, 1, versionIds[1]);
             var split = NewLogicRecord(world, 2, versionIds[2]);
-            var same = NewLogicRecord(world, 3, versionIds[2]);
+            var same = NewLogicRecord(world, 3, versionIds[2], company);
             split.SetHiddenFields([data.Conditional]);
             db.AddRange(old, split, same);
             db.AddRange(FormRecordValue.ForRows(split.Id, data.Block, 2), FormRecordValue.ForRows(same.Id, data.Block, 3));
@@ -157,8 +159,9 @@ public sealed partial class FormRecordsTests
         return data;
     }
 
-    private static FormRecord NewLogicRecord(World world, int number, Guid versionId) => FormRecord.CreateMember(world.FormId,
-        versionId, number, Guid.NewGuid().ToString("D"), "whatsapp", world.OwnerId, [], StartUtc.AddHours(number), StartUtc.AddHours(number));
+    private static FormRecord NewLogicRecord(World world, int number, Guid versionId, Guid? company = null) => FormRecord.CreateMember(world.FormId,
+        versionId, number, Guid.NewGuid().ToString("D"), "whatsapp", world.OwnerId, company is { } id ? [id] : [],
+        StartUtc.AddHours(number), StartUtc.AddHours(number));
 
     private static void AddLogicItem(ApplicationDbContext db, LogicWorld data, FormDraftChoice choice, Guid recordId, short item,
         decimal quantity, string text) => db.AddRange(
@@ -172,5 +175,6 @@ public sealed partial class FormRecordsTests
         public Guid Old { get; init; }
         public Guid SplitItems { get; init; }
         public Guid SameItem { get; init; }
+        public Guid? Company { get; init; }
     }
 }

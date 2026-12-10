@@ -132,7 +132,9 @@ Llamada `{"name":"org_form_record_columns_v1","arguments":{"formId":"00000000-00
 
 ### `org_form_record_search_v1`
 
-Busca en la planilla de respuestas con `formrecords.read`. Admite texto y rango de recepción UTC con fin exclusivo. Los adjuntos devuelven cantidad y si se respondieron.
+Busca en la planilla de respuestas con `formrecords.read`. En `filters` admite `search`, `companies` (ids o `none`), `respondents` (tipo `Member` o `Contact` e id), `versions`, `received` y `conditions`. Las condiciones de preguntas de un mismo bloque se cumplen en un mismo ítem. `received` admite un rango UTC con fin exclusivo o `preset` (`Today`, `Last7Days`, `ThisMonth`) en la zona de la organización. Si faltan `filters.search` o `filters.received`, se usan respectivamente los argumentos anteriores `search` y `submittedFromUtc`/`submittedToUtc`.
+
+`sort` admite `number`, `submittedAtUtc`, `respondentKind`, `channel`, `field` (con `sortFieldId`) y `catalogField` (con `sortFieldId` y `sortCatalogFieldId`). El prefijo `-` invierte el orden. Los adjuntos devuelven cantidad y si se respondieron.
 
 Llamada `{"name":"org_form_record_search_v1","arguments":{"formId":"00000000-0000-0000-0000-000000000001","page":1,"pageSize":10}}`. Respuesta `{"value":{"items":[],"totalCount":0}}`.
 
