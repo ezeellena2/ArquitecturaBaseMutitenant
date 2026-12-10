@@ -52,6 +52,7 @@ Con las carpetas del módulo se van sus namespaces y sus archivos, y del catálo
 | `Application.UnitTests/Services/Roles/PlatformPermissionServiceTests.cs` | En `An_operator_holds_what_its_permissions_include` sacás el par `PlatformPermissions.Assistant.Configure` y `Read` de la asignación y de lo esperado: el de `Accounts` sigue probando la inclusión. |
 | `Api.IntegrationTests/Contracts/Etapa9ContractTests.cs` | Sacás `PlatformPermissions.Assistant.Use` de la condición que exime de la prueba reciente; si retirás también WhatsApp, sale ese `foreach` entero. |
 | `Api.IntegrationTests/Tenancy/ReportDatasetJourney.cs` y `Api.IntegrationTests/Tenancy/SemanticReportIsolationTests.cs` | Reemplazás `AssistantTestData.Client` por `factory.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false })` y sacás el `using` del módulo. Conservás las pruebas de aislamiento de reportes. |
+| `Api.IntegrationTests/Modules/Forms/FormRecordsTests.ReportPrecision.cs` | Sacás las dos importaciones de `Modules.Assistant` y el armado y la comprobación del CSV del Asistente. Conservás las comprobaciones de precisión del motor y del JSON de Formularios. |
 
 Estos tests del núcleo compilan sin el módulo, pero nombran sus archivos, sus tipos o sus permisos y fallan sin él:
 
