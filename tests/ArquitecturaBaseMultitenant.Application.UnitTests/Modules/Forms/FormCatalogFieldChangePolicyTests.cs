@@ -233,6 +233,25 @@ public sealed class FormCatalogFieldChangePolicyTests
         Assert.Equal([FormCatalogErrors.FieldUsedByPresentation], (IReadOnlyList<string>)removed.Metadata!["uses"]!);
     }
 
+    [Fact]
+    public void A_formula_blocks_removing_or_retyping_its_catalog_field_without_revealing_other_forms()
+    {
+        var (baseField, _) = FilterFields();
+        var price = baseField with { Type = FormCatalogFieldType.DecimalNumber };
+        var total = new FormCatalogFieldUsage(Guid.NewGuid(), "Pedido", Guid.NewGuid(), "Total", FormCatalogFieldUsageVersion.Active);
+        FormCatalogFieldUsageRow[] usages = [new(price.Id, total, ByCalculation: true)];
+
+        var changed = FormCatalogFieldChangePolicy.CheckNotInUse([price], [price with { Type = FormCatalogFieldType.Text }], usages, true);
+        Assert.Equal(FormCatalogErrors.FieldInUseCode, changed.Error.Code);
+        Assert.Equal([FormCatalogErrors.FieldUsedByCalculations], (IReadOnlyList<string>)changed.Error.Metadata!["uses"]!);
+        Assert.Equal([total], (IReadOnlyList<FormCatalogFieldUsage>)changed.Error.Metadata["forms"]!);
+
+        var removed = FormCatalogFieldChangePolicy.CheckNotInUse([price], [], usages, false);
+        Assert.Equal(FormCatalogErrors.FieldInUseCode, removed.Error.Code);
+        Assert.Null(removed.Error.Metadata!["forms"]);
+        Assert.True(FormCatalogFieldChangePolicy.CheckNotInUse([price], [price with { Name = "Precio de lista" }], usages, true).IsSuccess);
+    }
+
     /// <summary>«CUIT», un dato, y «Zona», un filtro «De un catálogo» de Zonas, guardados en ese orden.</summary>
     private static (FormCatalogField Cuit, FormCatalogField Zone) FilterFields() =>
         (new FormCatalogField(Guid.NewGuid(), "cuit", "CUIT", FormCatalogFieldType.Text, null, false, false, null, null, null, 0, true),

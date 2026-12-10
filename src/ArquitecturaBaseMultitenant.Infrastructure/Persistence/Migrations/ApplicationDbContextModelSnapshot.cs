@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("platform")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -2615,6 +2615,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActiveVersion")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ByCalculation")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("QuestionLabel")
                         .IsRequired()
                         .HasColumnType("text");
@@ -3216,6 +3221,12 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DefinitionId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<Guid[]>("HiddenFieldIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasDefaultValueSql("ARRAY[]::uuid[]");
+
                     b.Property<int>("Number")
                         .HasColumnType("integer");
 
@@ -3341,6 +3352,86 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormRecordRowValue", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BlockFieldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<short>("RowPosition")
+                        .HasColumnType("smallint");
+
+                    b.Property<Guid>("FieldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("BoolValue")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("CatalogId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChoiceCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ChoiceDetail")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ChoiceFields")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("ChoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChoiceLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ChoiceValue")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Currency")
+                        .HasColumnType("character(3)");
+
+                    b.Property<DateOnly?>("DateValue")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("NumberValue")
+                        .HasPrecision(28, 10)
+                        .HasColumnType("numeric(28,10)");
+
+                    b.Property<string>("TextValue")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("TenantId", "RecordId", "BlockFieldId", "RowPosition", "FieldId");
+
+                    b.HasIndex("TenantId", "CatalogId", "ChoiceId");
+
+                    b.ToTable("FormRecordRowValues", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_FormRecordRowValues_AllowedType", " \"Type\" IN ('ShortText', 'LongText', 'Number', 'Date', 'YesNo', 'Choice', 'Calculation') ");
+
+                            t.HasCheckConstraint("CK_FormRecordRowValues_Currency", "(\"Currency\" IS NULL OR (\"Type\" = 'Calculation' AND \"Currency\" ~ '^[A-Z]{3}$')) AND (\"Type\" <> 'Calculation' OR \"NumberValue\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_FormRecordRowValues_Position", " \"RowPosition\" BETWEEN 0 AND 99 AND \"BlockFieldId\" <> \"FieldId\" ");
+
+                            t.HasCheckConstraint("CK_FormRecordRowValues_SingleValue", "num_nonnulls(\"TextValue\", \"NumberValue\", \"DateValue\", \"BoolValue\", \"ChoiceId\") = 1 AND (\"NumberValue\" IS NULL OR \"NumberValue\" <> 'NaN') AND ((\"ChoiceId\" IS NOT NULL) = (\"ChoiceLabel\" IS NOT NULL)) AND (\"ChoiceId\" IS NOT NULL OR (\"CatalogId\" IS NULL AND \"ChoiceCode\" IS NULL AND \"ChoiceDetail\" IS NULL AND \"ChoiceValue\" IS NULL AND \"ChoiceFields\" IS NULL))");
+                        });
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormRecordValue", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -3383,6 +3474,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<string>("Currency")
+                        .HasColumnType("character(3)");
+
                     b.Property<DateOnly?>("DateValue")
                         .HasColumnType("date");
 
@@ -3411,6 +3505,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.ToTable("FormRecordValues", "tenant", t =>
                         {
+                            t.HasCheckConstraint("CK_FormRecordValues_LogicValue", "(\"Currency\" IS NULL OR (\"Type\" = 'Calculation' AND \"Currency\" ~ '^[A-Z]{3}$')) AND (\"Type\" <> 'Calculation' OR \"NumberValue\" IS NOT NULL) AND (\"Type\" <> 'Rows' OR (\"NumberValue\" IS NOT NULL AND \"NumberValue\" BETWEEN 1 AND 100 AND \"NumberValue\" = trunc(\"NumberValue\")))");
+
                             t.HasCheckConstraint("CK_FormRecordValues_SingleValue", "num_nonnulls(\"TextValue\", \"NumberValue\", \"DateValue\", \"BoolValue\", \"ChoiceId\") = 1 AND (\"NumberValue\" IS NULL OR \"NumberValue\" <> 'NaN') AND ((\"ChoiceId\" IS NOT NULL) = (\"ChoiceLabel\" IS NOT NULL)) AND (\"ChoiceId\" IS NOT NULL OR (\"CatalogId\" IS NULL AND \"ChoiceCode\" IS NULL AND \"ChoiceDetail\" IS NULL AND \"ChoiceValue\" IS NULL AND \"ChoiceFields\" IS NULL)) AND \"Position\" >= 0 AND (\"Type\" = 'MultiChoice' OR \"Position\" = 0)");
                         });
                 });
@@ -10669,6 +10765,15 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId", "RecordId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Forms.FormRecordRowValue", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Forms.FormRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

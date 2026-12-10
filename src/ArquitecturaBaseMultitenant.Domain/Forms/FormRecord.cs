@@ -29,6 +29,7 @@ public sealed class FormRecord : Entity, ITenantOwned
     public Guid? RespondentUserId { get; private set; }
     public Guid? RespondentContactId { get; private set; }
     public Guid[] RespondentCompanyIds { get; private set; } = [];
+    public Guid[] HiddenFieldIds { get; private set; } = [];
     public DateTime SubmittedAtUtc { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
 
@@ -53,6 +54,12 @@ public sealed class FormRecord : Entity, ITenantOwned
     }
 
     public void ForgetRespondent() => RespondentUserId = null;
+
+    public void SetHiddenFields(IEnumerable<Guid> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        HiddenFieldIds = [.. fields.Distinct().Order()];
+    }
 
     public static string FormatDisplayNumber(string prefix, int number)
     {

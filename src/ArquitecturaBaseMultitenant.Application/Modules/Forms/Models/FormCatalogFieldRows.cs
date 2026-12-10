@@ -19,7 +19,8 @@ public sealed record FormCatalogFieldSourceRow(Guid Id, string Name, FormCatalog
 /// Uso de un campo de opciones de un catálogo en la presentación propia de una pregunta de formulario (E14, §5 y T22) o, con
 /// <see cref="ByFilter"/>, en uno de sus filtros por destinatario (E16).
 /// </summary>
-public sealed record FormCatalogFieldUsageRow(Guid CatalogFieldId, FormCatalogFieldUsage Usage, bool ByFilter = false)
+public sealed record FormCatalogFieldUsageRow(Guid CatalogFieldId, FormCatalogFieldUsage Usage, bool ByFilter = false,
+    bool ByCalculation = false)
 {
     public override string ToString() => nameof(FormCatalogFieldUsageRow);
 }

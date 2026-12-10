@@ -67,8 +67,8 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
     /// <summary>
     /// Lección 1 (E16): el primero de <see cref="GuardedByForms"/> que usa un formulario es <see cref="FormCatalogErrors.FieldInUse"/>
     /// en <c>fields.{lugar}</c>, su lugar entre los activos guardados. Uno que se quita lo frenan la presentación de una pregunta y un
-    /// filtro (<c>uses</c>, en ese orden); uno que cambia de papel, tipo o fuente, solo un filtro, porque dejaría sin envío a la
-    /// pregunta. En <c>forms</c> van primero las preguntas de los filtros, hasta tres y sin repetir, y <c>null</c> sin
+    /// filtro o un cálculo; uno que cambia de papel, tipo o fuente, un filtro o un cálculo. En <c>forms</c> van primero las
+    /// preguntas de los filtros y después las de los cálculos, hasta tres y sin repetir, y <c>null</c> sin
     /// <paramref name="exposeForms"/>.
     /// </summary>
     /// <param name="before">Los campos como estaban guardados.</param>
@@ -84,11 +84,13 @@ internal sealed class FormCatalogFieldChangePolicy(IFormCatalogReader reader, Fo
         foreach (var field in GuardedByForms(before, after))
         {
             var removed = !kept.Contains(field.Id);
-            var rows = byField[field.Id].Where(row => removed || row.ByFilter).OrderByDescending(row => row.ByFilter).ToList();
+            var rows = byField[field.Id].Where(row => removed || row.ByFilter || row.ByCalculation)
+                .OrderByDescending(row => row.ByFilter).ThenByDescending(row => row.ByCalculation).ToList();
             if (rows.Count == 0) continue;
-            var uses = new List<string>(2);
-            if (rows.Exists(row => !row.ByFilter)) uses.Add(FormCatalogErrors.FieldUsedByPresentation);
+            var uses = new List<string>(3);
+            if (rows.Exists(row => !row.ByFilter && !row.ByCalculation)) uses.Add(FormCatalogErrors.FieldUsedByPresentation);
             if (rows.Exists(row => row.ByFilter)) uses.Add(FormCatalogErrors.FieldUsedByFilters);
+            if (rows.Exists(row => row.ByCalculation)) uses.Add(FormCatalogErrors.FieldUsedByCalculations);
             IReadOnlyList<FormCatalogFieldUsage>? forms = exposeForms
                 ? [.. rows.Select(row => row.Usage).Distinct().Take(FormCatalogLimits.MaxFieldUsages)]
                 : null;

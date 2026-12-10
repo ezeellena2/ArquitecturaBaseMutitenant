@@ -30,6 +30,83 @@ public sealed class FormCatalogsMigrationTests
     private const string BeforeReferences = "20261209131212_DeadLetterHealthIndex";
 
     [Fact]
+    public async Task Formula_references_are_backfilled_from_the_sealed_version_and_guard_a_rollback()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        using var client = isolated.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(isolated, client, ct);
+        var tenantId = await OrganizationJourney.StageAsync(isolated, owner, "Fórmulas " + Guid.NewGuid().ToString("N")[..8], ct);
+
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrations = db.Database.GetMigrations().ToArray();
+        var first = Assert.Single(migrations, id => id.EndsWith("_FormLogic", StringComparison.Ordinal));
+        var before = migrations[Array.IndexOf(migrations, first) - 1];
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(before, ct);
+        Assert.DoesNotContain(first, await db.Database.GetAppliedMigrationsAsync(ct));
+
+        var catalogId = Guid.NewGuid();
+        await InTenantAsync(isolated, tenantId, """
+            WITH definition AS (
+                INSERT INTO tenant."FormDefinitions" ("Id", "TenantId", "CreatedAtUtc", "Name", "Prefix", "Audience", "Draft")
+                VALUES (gen_random_uuid(), @tenant, now(), 'Pedido', 'PED', 'Both',
+                    jsonb_build_object('questions', jsonb_build_array(jsonb_build_object('catalogId', @id::uuid, 'fieldId', @id::uuid,
+                        'label', 'Producto', 'presentation', jsonb_build_object('title', jsonb_build_array('field:' || @id::uuid::text))))))
+                RETURNING "Id"
+            ), version AS (
+                INSERT INTO tenant."FormVersions" ("Id", "TenantId", "DefinitionId", "Number", "Name", "Audience", "Questions",
+                    "SubmitLabel", "ContentHash", "CreatedAtUtc", "CreatedByUserId")
+                SELECT gen_random_uuid(), @tenant, "Id", 1, 'Pedido', 'Both',
+                    jsonb_build_array(jsonb_build_object('type', 'Choice', 'catalogId', @id::uuid, 'fieldId', @id::uuid),
+                        jsonb_build_object('type', 'Calculation', 'fieldId', gen_random_uuid(), 'label', 'Total sellado',
+                            'calculation', jsonb_build_object('tokens', jsonb_build_array(
+                                jsonb_build_object('kind', 'CatalogField', 'fieldId', @id::uuid, 'catalogFieldId', @id::uuid))))),
+                    'Enviar', 'hash', now(), gen_random_uuid() FROM definition RETURNING "Id", "DefinitionId"
+            )
+            INSERT INTO tenant."FormDefinitionStates" ("TenantId", "DefinitionId", "ActiveVersionId", "LastRecordNumber")
+            SELECT @tenant, "DefinitionId", "Id", 0 FROM version RETURNING 1;
+            """, catalogId, ct);
+
+        await migrator.MigrateAsync(cancellationToken: ct);
+        const string calculate = """
+            SELECT count(*) FROM tenant."FormCatalogFieldReferences"
+            WHERE "CatalogId" = @id AND "CatalogFieldId" = @id AND "ByCalculation"
+                AND NOT "ByFilter" AND "IsActiveVersion" AND "QuestionLabel" = 'Total sellado'
+            """;
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, calculate, catalogId, ct));
+        Assert.Equal(0L, await InTenantAsync(isolated, Guid.NewGuid(), calculate, catalogId, ct));
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
+            SELECT count(*) FROM tenant."FormCatalogFieldReferences"
+            WHERE "CatalogId" = @id AND NOT "ByFilter" AND NOT "ByCalculation" AND NOT "IsActiveVersion"
+            """, catalogId, ct));
+
+        // Reemplazar el borrador mantiene la referencia de la versión activa y proyecta la fórmula del borrador.
+        await InTenantAsync(isolated, tenantId, """
+            UPDATE tenant."FormDefinitions" SET "Draft" = jsonb_build_object('questions', jsonb_build_array(
+                jsonb_build_object('catalogId', @id::uuid, 'fieldId', @id::uuid),
+                jsonb_build_object('type', 'Calculation', 'fieldId', gen_random_uuid(), 'label', 'Borrador',
+                    'calculation', jsonb_build_object('tokens', jsonb_build_array(
+                        jsonb_build_object('kind', 'CatalogField', 'fieldId', @id::uuid, 'catalogFieldId', @id::uuid))))))
+            WHERE "Prefix" = 'PED' RETURNING 1;
+            """, catalogId, ct);
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, calculate, catalogId, ct));
+        Assert.Equal(1L, await InTenantAsync(isolated, tenantId, """
+            SELECT count(*) FROM tenant."FormCatalogFieldReferences"
+            WHERE "CatalogId" = @id AND "ByCalculation" AND NOT "IsActiveVersion"
+            """, catalogId, ct));
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(before, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Contains(first, await db.Database.GetAppliedMigrationsAsync(ct));
+        Assert.True(await RlsForcedAsync(isolated, "FormRecordRowValues", ct));
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
     public async Task References_and_option_counters_backfill_and_track_writes_from_the_previous_release()
     {
         var ct = TestContext.Current.CancellationToken;

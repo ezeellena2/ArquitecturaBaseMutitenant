@@ -153,6 +153,61 @@ public sealed class FormDefinitionIsolationTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Row_values_are_private_and_an_empty_item_still_counts_in_the_block()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (ownerA, tenantA) = await OrganizationAsync(ct);
+        var (_, tenantB) = await OrganizationAsync(ct);
+        var formId = await SeedFullFormAggregateAsync(factory, tenantA, ownerA, "ROW", ct);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantA);
+        var blockId = Guid.NewGuid();
+        var fieldId = Guid.NewGuid();
+        var catalogId = Guid.NewGuid();
+        var choiceId = Guid.NewGuid();
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async _ =>
+        {
+            var record = await db.Set<FormRecord>().SingleAsync(row => row.DefinitionId == formId, ct);
+            record.SetHiddenFields([fieldId]);
+            db.Add(FormRecordValue.ForRows(record.Id, blockId, 2));
+            var value = FormRecordValue.ForChoice(record.Id, fieldId, FormQuestionType.Choice, 0, choiceId, "Tubo", catalogId);
+            db.Add(FormRecordRowValue.From(blockId, 1, value));
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, ct);
+
+        Assert.Equal(2m, await db.Set<FormRecordValue>().Where(value => value.FieldId == blockId).Select(value => value.NumberValue).SingleAsync(ct));
+        var stored = await db.Set<FormRecordRowValue>().AsNoTracking().SingleAsync(ct);
+        Assert.Equal((short)1, stored.RowPosition);
+        Assert.Equal(choiceId, stored.ChoiceId);
+        var hidden = await db.Set<FormRecord>().Where(row => row.DefinitionId == formId).Select(row => row.HiddenFieldIds).SingleAsync(ct);
+        Assert.Equal([fieldId], hidden);
+
+        var formReader = services.GetRequiredService<Application.Modules.Forms.Interfaces.Persistence.IFormReader>();
+        Assert.Equal([choiceId], await formReader.ListCatalogItemsUsedByRecordsAsync(catalogId, [choiceId], ct));
+
+        Assert.True(await RlsForcedAsync(factory, "FormRecordRowValues", ct));
+        await using var runtime = new NpgsqlConnection(factory.RuntimeConnectionString);
+        await runtime.OpenAsync(ct);
+        Assert.Equal(1L, await CountRowsAsTenantAsync(runtime, tenantA, "FormRecordRowValues", ct));
+        Assert.Equal(0L, await CountRowsAsTenantAsync(runtime, tenantB, "FormRecordRowValues", ct));
+        Assert.Equal(0L, await CountRowsAsTenantAsync(runtime, null, "FormRecordRowValues", ct));
+
+        await EnterTenantAsync(runtime, tenantA, ct);
+        await using var invalidCurrency = new NpgsqlCommand("""
+            INSERT INTO tenant."FormRecordValues" ("TenantId", "RecordId", "FieldId", "Position", "Type", "TextValue", "Currency")
+            VALUES (@tenant, @record, gen_random_uuid(), 0, 'Calculation', 'texto', 'USD')
+            """, runtime);
+        invalidCurrency.Parameters.AddWithValue("tenant", tenantA);
+        invalidCurrency.Parameters.AddWithValue("record", stored.RecordId);
+        var rejected = await Assert.ThrowsAsync<PostgresException>(() => invalidCurrency.ExecuteNonQueryAsync(ct));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, rejected.SqlState);
+        Assert.Equal("CK_FormRecordValues_LogicValue", rejected.ConstraintName);
+    }
+
+    [Fact]
     public async Task Migration_down_refuses_to_lose_a_form_and_roundtrips_cleanly_when_empty()
     {
         var ct = TestContext.Current.CancellationToken;

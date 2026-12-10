@@ -15,8 +15,11 @@ internal sealed class FormRecordValueConfiguration : IEntityTypeConfiguration<Fo
     public void Configure(EntityTypeBuilder<FormRecordValue> builder)
     {
         builder.ToTable("FormRecordValues", Schemas.Tenant, table =>
+        {
             table.HasCheckConstraint("CK_FormRecordValues_SingleValue",
-                $"num_nonnulls(\"TextValue\", \"NumberValue\", \"DateValue\", \"BoolValue\", \"ChoiceId\") = 1 AND (\"NumberValue\" IS NULL OR \"NumberValue\" <> 'NaN') AND ((\"ChoiceId\" IS NOT NULL) = (\"ChoiceLabel\" IS NOT NULL)) AND (\"ChoiceId\" IS NOT NULL OR (\"CatalogId\" IS NULL AND \"ChoiceCode\" IS NULL AND \"ChoiceDetail\" IS NULL AND \"ChoiceValue\" IS NULL AND \"ChoiceFields\" IS NULL)) AND \"Position\" >= 0 AND (\"Type\" = '{nameof(FormQuestionType.MultiChoice)}' OR \"Position\" = 0)"));
+                $"{FormRecordValueConstraints.SingleValue} AND \"Position\" >= 0 AND (\"Type\" = '{nameof(FormQuestionType.MultiChoice)}' OR \"Position\" = 0)");
+            table.HasCheckConstraint("CK_FormRecordValues_LogicValue", FormRecordValueConstraints.LogicValue);
+        });
         builder.HasKey(val => new { val.TenantId, val.RecordId, val.FieldId, val.Position });
         builder.HasOne<Domain.Tenancy.Tenant>().WithMany().HasForeignKey(val => val.TenantId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -26,6 +29,7 @@ internal sealed class FormRecordValueConfiguration : IEntityTypeConfiguration<Fo
         builder.Property(val => val.TextValue).HasMaxLength(FormsTextLimits.RecordTextValue);
         builder.Property(val => val.NumberValue).HasPrecision(
             FormCatalogItem.MaxIntegerDigits + FormCatalogItem.MaxDecimalDigits, FormCatalogItem.MaxDecimalDigits);
+        builder.Property(val => val.Currency).HasColumnType("character(3)");
         builder.Property(val => val.ChoiceLabel).HasMaxLength(FormsTextLimits.ChoiceLabel);
         builder.Property(val => val.ChoiceCode).HasMaxLength(FormsTextLimits.OptionCode);
         builder.Property(val => val.ChoiceDetail).HasMaxLength(FormsTextLimits.OptionDetail);

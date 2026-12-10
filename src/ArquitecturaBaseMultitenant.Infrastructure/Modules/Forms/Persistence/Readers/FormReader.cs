@@ -283,40 +283,42 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         var tenantId = tenantContext.RequiredTenantId;
         var everyField = fieldIds is null;
         Guid[] wanted = [.. (fieldIds ?? []).Distinct()];
-        // Los filtros van primero. Para una presentación repetida en las dos versiones se conserva el borrador.
+        // Primero filtros y cálculos. Para otros usos repetidos en las dos versiones se conserva el borrador.
         var rows = await context.Database.SqlQuery<CatalogFieldUsageProjection>($"""
             SELECT fields.field_id AS "CatalogFieldId", picked."FormId", picked."FormName", picked."FieldId",
-                   picked."QuestionLabel", picked."IsActiveVersion", kind.by_filter AS "ByFilter"
+                   picked."QuestionLabel", picked."IsActiveVersion", kind.by_filter AS "ByFilter",
+                   kind.by_calculation AS "ByCalculation"
             FROM (
                 SELECT requested.field_id FROM unnest({wanted}::uuid[]) AS requested(field_id)
                 UNION ALL
                 SELECT DISTINCT r."CatalogFieldId" FROM tenant."FormCatalogFieldReferences" AS r
                 WHERE {everyField} AND r."TenantId" = {tenantId} AND r."CatalogId" = {catalogId}
             ) AS fields
-            CROSS JOIN (VALUES (true), (false)) AS kind(by_filter)
+            CROSS JOIN (VALUES (true, false), (false, true), (false, false)) AS kind(by_filter, by_calculation)
             CROSS JOIN LATERAL (
                 SELECT r."FormId", d."Name" AS "FormName", r."QuestionFieldId" AS "FieldId",
                        r."QuestionLabel", r."QuestionPosition", r."IsActiveVersion"
                 FROM tenant."FormCatalogFieldReferences" AS r
                 INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = r."TenantId" AND d."Id" = r."FormId"
                 WHERE r."TenantId" = {tenantId} AND r."CatalogId" = {catalogId} AND r."CatalogFieldId" = fields.field_id
-                  AND r."ByFilter" = kind.by_filter AND NOT d."IsDeleted"
+                  AND r."ByFilter" = kind.by_filter AND r."ByCalculation" = kind.by_calculation AND NOT d."IsDeleted"
                   AND (kind.by_filter OR NOT r."IsActiveVersion" OR NOT EXISTS (
                       SELECT 1 FROM tenant."FormCatalogFieldReferences" AS draft
                       WHERE draft."TenantId" = r."TenantId" AND draft."CatalogId" = r."CatalogId"
-                        AND draft."CatalogFieldId" = r."CatalogFieldId" AND draft."ByFilter" = false
+                        AND draft."CatalogFieldId" = r."CatalogFieldId" AND NOT draft."ByFilter"
+                        AND draft."ByCalculation" = r."ByCalculation"
                         AND draft."FormId" = r."FormId" AND draft."QuestionFieldId" = r."QuestionFieldId"
                         AND draft."IsActiveVersion" = false
                   ))
                 ORDER BY d."Name", r."FormId", r."IsActiveVersion", r."QuestionPosition", r."QuestionFieldId"
                 LIMIT {maxPerField}
             ) AS picked
-            ORDER BY kind.by_filter DESC, fields.field_id, picked."FormName", picked."FormId", picked."IsActiveVersion",
+            ORDER BY kind.by_filter DESC, kind.by_calculation DESC, fields.field_id, picked."FormName", picked."FormId", picked."IsActiveVersion",
                      picked."QuestionPosition", picked."FieldId"
             """).ToListAsync(ct);
         return [.. rows.Select(row => new FormCatalogFieldUsageRow(row.CatalogFieldId, new FormCatalogFieldUsage(row.FormId, row.FormName,
             row.FieldId, row.QuestionLabel, row.IsActiveVersion ? FormCatalogFieldUsageVersion.Active : FormCatalogFieldUsageVersion.Draft),
-            row.ByFilter))];
+            row.ByFilter, row.ByCalculation))];
     }
 
     public async Task<IReadOnlyList<Guid>> ListCatalogItemsUsedByRecordsAsync(Guid catalogId,
@@ -331,6 +333,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
             FROM unnest({wanted}) AS probe(item_id)
             WHERE EXISTS (
                 SELECT 1 FROM tenant."FormRecordValues" AS v
+                WHERE v."TenantId" = {tenantId} AND v."CatalogId" = {catalogId} AND v."ChoiceId" = probe.item_id
+                UNION ALL
+                SELECT 1 FROM tenant."FormRecordRowValues" AS v
                 WHERE v."TenantId" = {tenantId} AND v."CatalogId" = {catalogId} AND v."ChoiceId" = probe.item_id
             )
             """).ToListAsync(ct);
@@ -839,5 +844,6 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         public string QuestionLabel { get; init; } = string.Empty;
         public bool IsActiveVersion { get; init; }
         public bool ByFilter { get; init; }
+        public bool ByCalculation { get; init; }
     }
 }

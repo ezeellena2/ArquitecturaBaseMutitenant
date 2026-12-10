@@ -36,6 +36,7 @@ public sealed class FormsPersonalDataPurgeTests
         ["tenant.FormPublications"] = Kept("la publicación del formulario (E14): conserva los ids de quién la pidió o resolvió, como la auditoría"),
         ["tenant.FormRecords"] = Kept("la respuesta del formulario se conserva (decisión 23); FormsAccountDeletionParticipant deja RespondentUserId en null en la baja de cuenta (B11, junto con la captura en B9)"),
         ["tenant.FormRecordValues"] = Kept("los valores de la respuesta del formulario se conservan con la respuesta (decisión 23), incluido ChoiceLabel cuando proviene de un catálogo de miembros (§6.9)"),
+        ["tenant.FormRecordRowValues"] = Kept("los valores sellados de los ítems se conservan con la respuesta del formulario (decisión 23)"),
         ["tenant.FormRecordFiles"] = Kept("los archivos de la respuesta se conservan junto con la respuesta (decisión 23)"),
         ["tenant.FormPersonDataValues"] = Purged("AccountDeletionJob", "los valores de los datos de una persona (E16, B5): los borra el fin de la membresía con FormsMembershipEndParticipant, al sacarla de la organización, al revocar la invitación de quien no entró y en la baja de la cuenta"),
         ["platform.FormPublicationWorks"] = Kept("el descubrimiento técnico de una publicación (E14): sin contenido de negocio, conserva el id del actor como la auditoría"),

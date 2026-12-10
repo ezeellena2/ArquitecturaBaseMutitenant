@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Domain.Forms;
 
@@ -6,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Domain.Forms;
 /// Un valor tipado de una <see cref="FormRecord"/> (E14, §3 y T11). Una pregunta opcional sin respuesta no tiene fila; en «Elegir
 /// varias» se guarda una fila por opción elegida con <see cref="Position"/> de 0 a 19 en el orden recibido.
 /// </summary>
-public sealed class FormRecordValue : ITenantOwned
+public sealed class FormRecordValue : FormRecordStoredValue, ITenantOwned
 {
     private FormRecordValue() { }
 
@@ -14,18 +15,6 @@ public sealed class FormRecordValue : ITenantOwned
     public Guid RecordId { get; private set; }
     public Guid FieldId { get; private set; }
     public short Position { get; private set; }
-    public FormQuestionType Type { get; private set; }
-    public string? TextValue { get; private set; }
-    public decimal? NumberValue { get; private set; }
-    public DateOnly? DateValue { get; private set; }
-    public bool? BoolValue { get; private set; }
-    public Guid? ChoiceId { get; private set; }
-    public string? ChoiceLabel { get; private set; }
-    public Guid? CatalogId { get; private set; }
-    public string? ChoiceCode { get; private set; }
-    public string? ChoiceDetail { get; private set; }
-    public string? ChoiceValue { get; private set; }
-    public string? ChoiceFields { get; private set; }
 
     public static FormRecordValue ForText(Guid recordId, Guid fieldId, FormQuestionType type, string value)
     {
@@ -39,7 +28,21 @@ public sealed class FormRecordValue : ITenantOwned
         return new FormRecordValue { RecordId = recordId, FieldId = fieldId, Position = 0, Type = type, TextValue = value };
     }
 
-    public static FormRecordValue ForNumber(Guid recordId, Guid fieldId, decimal value)
+    public static FormRecordValue ForNumber(Guid recordId, Guid fieldId, decimal value) =>
+        ForNumeric(recordId, fieldId, FormQuestionType.Number, value);
+
+    public static FormRecordValue ForCalculation(Guid recordId, Guid fieldId, decimal value, CurrencyCode? currency = null) =>
+        ForNumeric(recordId, fieldId, FormQuestionType.Calculation, value, currency);
+
+    public static FormRecordValue ForRows(Guid recordId, Guid fieldId, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, FormDraftLogic.MaxRows);
+        return ForNumeric(recordId, fieldId, FormQuestionType.Rows, count);
+    }
+
+    private static FormRecordValue ForNumeric(Guid recordId, Guid fieldId, FormQuestionType type, decimal value,
+        CurrencyCode? currency = null)
     {
         RequireIds(recordId, fieldId);
         var canonical = FormCatalogValueText.Number(value);
@@ -58,8 +61,9 @@ public sealed class FormRecordValue : ITenantOwned
             RecordId = recordId,
             FieldId = fieldId,
             Position = 0,
-            Type = FormQuestionType.Number,
+            Type = type,
             NumberValue = value,
+            Currency = currency?.Value,
         };
     }
 

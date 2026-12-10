@@ -135,6 +135,7 @@ public static class FormCatalogErrors
     /// papel, tipo o fuente.
     /// </summary>
     public const string FieldUsedByFilters = "filters";
+    public const string FieldUsedByCalculations = "calculations";
     /// <summary>
     /// Quitar un campo de las opciones que usa un formulario (E14, T22), o cambiarle el papel, el tipo o la fuente si lo usa un
     /// filtro (E16): <c>uses</c> dice dónde (<see cref="FieldUsedByPresentation"/> y, al final, <see cref="FieldUsedByFilters"/>)

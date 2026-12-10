@@ -25,5 +25,7 @@ internal sealed class FormCatalogFieldReferenceConfiguration : IEntityTypeConfig
             reference.TenantId, reference.CatalogId, reference.FormId, reference.IsActiveVersion,
         }).HasDatabaseName("IX_FormCatalogFieldReferences_FormVersion");
         builder.Property(reference => reference.QuestionLabel).IsRequired();
+        // En FormLogic, la pregunta de la fila es la del cálculo. Su tipo es excluyente con presentación y filtro.
+        builder.Property(reference => reference.ByCalculation).HasDefaultValue(false);
     }
 }

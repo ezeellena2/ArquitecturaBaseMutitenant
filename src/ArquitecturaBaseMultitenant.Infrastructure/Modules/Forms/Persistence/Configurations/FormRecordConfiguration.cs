@@ -31,6 +31,7 @@ internal sealed class FormRecordConfiguration : IEntityTypeConfiguration<FormRec
         builder.Property(record => record.Channel).HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(record => record.RespondentKind).HasConversion<string>().HasMaxLength(TextLimits.ShortName).IsRequired();
         builder.Property(record => record.RespondentCompanyIds).HasColumnType("uuid[]").IsRequired();
+        builder.Property(record => record.HiddenFieldIds).HasColumnType("uuid[]").HasDefaultValueSql("ARRAY[]::uuid[]").IsRequired();
         builder.HasIndex(record => new { record.TenantId, record.DefinitionId, record.Number })
             .IsUnique()
             .HasDatabaseName(FormsUniqueKeys.FormRecordNumber);
