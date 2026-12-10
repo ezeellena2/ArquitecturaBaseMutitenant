@@ -33,6 +33,8 @@ public sealed partial class FormRecordsTests
         ("POST", "/{id}/records/facets", RecordsRead, new { dimensions = new[] { "company" } }, new { filters = new { search = TooLongSearch } }),
         ("POST", "/{id}/records/facet-options", RecordsRead, new { dimension = "company" }, new { dimension = "company", pageSize = 7 }),
         ("GET", "/{id}/records/{recordId}", RecordsRead, null, null),
+        ("GET", "/{id}/records/{recordId}/files/{fileId}/thumbnail", RecordsRead, null, null),
+        ("GET", "/{id}/records/{recordId}/files/{fileId}/content", RecordsRead, null, null),
         ("POST", "/{id}/records/{recordId}/navigation", RecordsRead, new { }, new { filters = new { search = TooLongSearch } }),
         ("POST", "/{id}/records/export", RecordsExport, new { }, new { columns = "Visible" }),
         ("POST", "/{id}/records/dashboard", RecordsRead, new { }, new { filters = new { versions = new[] { 0 } } }),
@@ -64,9 +66,10 @@ public sealed partial class FormRecordsTests
                 && (route.Path == FormsTestData.Forms + "/overview" || route.Path.Contains("/records", StringComparison.Ordinal)
                     || route.Path.EndsWith("/dashboard-settings", StringComparison.Ordinal)))
             .SelectMany(route => route.Endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods
-                .Select(method => $"{method} {route.Path.Replace(":guid", "", StringComparison.Ordinal).Replace("recordid", "recordId", StringComparison.Ordinal)}"))
+                .Select(method => $"{method} {route.Path.Replace(":guid", "", StringComparison.Ordinal).ToLowerInvariant()}"))
             .Order(StringComparer.Ordinal);
-        Assert.Equal(Routes.Select(route => $"{route.Method} {FormsTestData.Forms}{route.Route}").Order(StringComparer.Ordinal), actual);
+        var expected = Routes.Select(route => $"{route.Method} {FormsTestData.Forms}{route.Route.ToLowerInvariant()}").Order(StringComparer.Ordinal);
+        Assert.Equal(expected, actual);
 
         var world = await SeedAsync("Rutas");
         using var without = await FormsTestData.MemberAsync(factory, world.TenantId, permission: null);
@@ -84,15 +87,18 @@ public sealed partial class FormRecordsTests
         foreach (var (method, route, permission, body, invalid) in Routes)
         {
             var path = FormsTestData.Forms + route.Replace("{id}", world.FormId.ToString("D"), StringComparison.Ordinal)
-                .Replace("{recordId}", world.Id(1).ToString("D"), StringComparison.Ordinal);
+                .Replace("{recordId}", world.Id(1).ToString("D"), StringComparison.Ordinal)
+                .Replace("{fileId}", Guid.NewGuid().ToString("D"), StringComparison.Ordinal);
+            // El vínculo legítimo y sus bytes se prueban en FormRecordIsolationTests. Acá se inventa un archivo.
+            var authorized = route.Contains("{fileId}", StringComparison.Ordinal) ? HttpStatusCode.NotFound : Success(method);
             var name = $"{method} {route}";
             await ExpectAsync(anonymous, HttpStatusCode.Unauthorized, "sin sesión");
             await ExpectAsync(off, HttpStatusCode.NotFound, "con Formularios apagado");
             await ExpectAsync(without, HttpStatusCode.Forbidden, "sin permisos");
             await ExpectAsync(formsReader, HttpStatusCode.Forbidden, $"solo con {Permissions.Forms.Read}");
-            await ExpectAsync(reader, permission == RecordsExport ? HttpStatusCode.Forbidden : Success(method), $"solo con {RecordsRead}");
-            await ExpectAsync(exporter, Success(method), $"solo con {RecordsExport}");
-            await ExpectAsync(world.Client, Success(method), "el dueño");
+            await ExpectAsync(reader, permission == RecordsExport ? HttpStatusCode.Forbidden : authorized, $"solo con {RecordsRead}");
+            await ExpectAsync(exporter, authorized, $"solo con {RecordsExport}");
+            await ExpectAsync(world.Client, authorized, "el dueño");
             if (invalid is null) continue;
             using var rejected = await SendAsync(world.Client, method, invalid is string query ? path + query : path,
                 invalid is string ? body : invalid);

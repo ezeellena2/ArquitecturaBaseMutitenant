@@ -339,6 +339,14 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
                 Assert.Equal(LoginInvitationMemberAcceptCheck, withCheck);
                 break;
 
+            case ("tenant.StoredFiles", "stored_file_cleanup_discovery"):
+                Assert.Equal("PERMISSIVE", policy.Permissive);
+                Assert.Equal("SELECT", policy.Command);
+                Assert.Equal(["mt_owner"], policy.Roles);
+                Assert.Equal("\"releasedatutc\" is not null", qual);
+                Assert.Null(withCheck);
+                break;
+
             case ("tenant.FormWorkLeases", "form_work_lease_capacity"):
             case ("tenant.WhatsAppTeams", "whatsapp_waiting_notice_discovery"):
             case ("tenant.WhatsAppChats", "whatsapp_waiting_notice_discovery"):
@@ -356,6 +364,7 @@ public sealed partial class RlsPolicyInventoryTests(ApiFactory factory)
             case ("tenant.WhatsAppFlowSessions", "whatsapp_flow_session_cleanup_discovery"):
             case ("tenant.WhatsAppOrganizationSettings", "whatsapp_chat_retention_discovery"):
             case ("tenant.WhatsAppChatMessages", "whatsapp_chat_retention_discovery"):
+            case ("tenant.WhatsAppChatFiles", "whatsapp_chat_file_retention_discovery"):
             case ("tenant.WhatsAppChats", "whatsapp_chat_retention_discovery"):
             case ("engagement.WhatsAppConversationLinks", "whatsapp_chat_retention_discovery"):
             case ("engagement.WhatsAppLinkedMessages", "whatsapp_chat_retention_discovery"):
