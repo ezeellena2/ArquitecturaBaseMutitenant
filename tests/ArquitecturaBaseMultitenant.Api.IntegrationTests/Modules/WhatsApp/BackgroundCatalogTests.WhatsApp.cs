@@ -36,6 +36,10 @@ public sealed partial class BackgroundCatalogTests
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
             runsAsPlatform: false,
             executionTimeout: TimeSpan.FromMinutes(2)));
+        messages.Add(ExpectedQueuedMessage.For<ResendLostFlowReply>(
+            "whatsapp.resend-lost-flow-reply",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            runsAsPlatform: false, allowsSystemRouting: true));
         messages.Add(ExpectedQueuedMessage.For<CheckWhatsAppWaitingNotices>(
             "whatsapp.check-waiting-notices",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],

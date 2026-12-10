@@ -15,6 +15,10 @@ public interface IStructuredFormSource
 
     Task<StructuredSendableForm?> FindSendableAsync(StructuredRecipient recipient, Guid definitionId, Guid versionId, CancellationToken ct);
 
+    /// <summary>Resuelve una versión todavía activa desde un trabajo de la organización, sin acceso de usuario.</summary>
+    Task<StructuredSendableForm?> FindSendableByVersionAsync(StructuredRecipient recipient, Guid versionId, CancellationToken ct) =>
+        Task.FromResult<StructuredSendableForm?>(null);
+
     /// <summary>
     /// De las versiones pedidas, las que ya no se usan y el canal puede retirar (E17): las reemplazadas, la de una publicación
     /// fallida y todas las de una definición dada de baja o borrada; nunca la activa ni nada de una definición con una publicación

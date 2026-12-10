@@ -42,6 +42,7 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
     public string? ErrorCode { get; private set; }
     public string? ErrorFieldLabel { get; private set; }
     public Guid? ResponseMessageId { get; private set; }
+    public Guid? ReplacedBySessionId { get; private set; }
     public int? ExpectedFileCount { get; private set; }
     public string? ProtectedOffer { get; private set; }
     public string? OfferHash { get; private set; }
@@ -84,6 +85,16 @@ public sealed class WhatsAppFlowSession : Entity, ITenantOwned
         if (recipientContactId == Guid.Empty) throw new ArgumentException("A recipient contact is required.", nameof(recipientContactId));
         return CreateCore(WhatsAppInbox.Customers, conversationId, null, recipientContactId, sentByUserId, versionId, versionNumber,
             bindingId, formName, culture, tokenHash, sentAtUtc, expiresAtUtc, protectedOffer, offerHash);
+    }
+
+    /// <summary>Registra un único reenvío. El formulario original todavía admite una respuesta tardía dentro de su plazo.</summary>
+    public void MarkReplacedBy(Guid replacementId)
+    {
+        if (replacementId == Guid.Empty || replacementId == Id)
+            throw new ArgumentException("A distinct replacement session is required.", nameof(replacementId));
+        if (State != WhatsAppFlowSessionState.Pending || ResponseMessageId is not null || ReplacedBySessionId is not null)
+            throw new InvalidOperationException("Only an open send without a reply or replacement can be resent.");
+        ReplacedBySessionId = replacementId;
     }
 
     /// <summary>La cuenta se eliminó (B11): olvida su usuario en quién envió y en quién recibió, sin perder la sesión.</summary>

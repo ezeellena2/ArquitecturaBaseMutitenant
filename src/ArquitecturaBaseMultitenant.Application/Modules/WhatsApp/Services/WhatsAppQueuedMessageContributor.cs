@@ -39,6 +39,11 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             DefaultRetries,
             requiresKeyRing: true,
             executionTimeout: TimeSpan.FromMinutes(2)),
+        QueuedMessageDefinition.For<ResendLostFlowReply>(
+            "whatsapp.resend-lost-flow-reply",
+            DefaultRetries,
+            requiresKeyRing: true,
+            allowsSystemRouting: true),
         QueuedMessageDefinition.For<CheckWhatsAppWaitingNotices>(
             "whatsapp.check-waiting-notices",
             DefaultRetries,

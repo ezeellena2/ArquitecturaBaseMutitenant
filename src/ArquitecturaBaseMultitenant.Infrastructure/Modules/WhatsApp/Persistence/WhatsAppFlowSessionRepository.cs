@@ -43,6 +43,28 @@ internal sealed class WhatsAppFlowSessionRepository(ApplicationDbContext context
         return await ReloadSingleAsync(rows, ct);
     }
 
+    public async Task<IReadOnlyList<WhatsAppFlowResendCandidate>> ListResendCandidatesAsync(Guid channelId, string waId,
+        DateTime lostAtUtc, DateTime nowUtc, (DateTime SentAtUtc, Guid Id)? after, int limit, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        var candidates = from chat in context.Set<WhatsAppChat>().AsNoTracking()
+                         join session in context.Set<WhatsAppFlowSession>().AsNoTracking()
+                             on new { chat.TenantId, ConversationId = chat.Id } equals new { session.TenantId, session.ConversationId }
+                         where chat.TenantId == tenantId && chat.ChannelId == channelId && chat.WaId == waId
+                             && session.State == WhatsAppFlowSessionState.Pending && session.SentByUserId != null
+                             && session.SentAtUtc < lostAtUtc && session.ExpiresAtUtc > nowUtc
+                             && session.ResponseMessageId == null && session.ReplacedBySessionId == null
+                         select session;
+        if (after is { } cursor)
+            candidates = candidates.Where(session => session.SentAtUtc > cursor.SentAtUtc
+                || (session.SentAtUtc == cursor.SentAtUtc && session.Id.CompareTo(cursor.Id) > 0));
+
+        return await candidates.OrderBy(session => session.SentAtUtc).ThenBy(session => session.Id).Take(limit)
+            .Select(session => new WhatsAppFlowResendCandidate(session.Id, session.SentByUserId!.Value, session.ConversationId,
+                session.SentAtUtc)).ToArrayAsync(ct);
+    }
+
     public async Task<WhatsAppFlowSession?> GetByResponseMessageForUpdateAsync(Guid responseMessageId, CancellationToken ct)
     {
         context.RequireTransaction();

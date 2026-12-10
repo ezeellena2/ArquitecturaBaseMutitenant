@@ -46,13 +46,28 @@ internal sealed class WhatsAppFormIssuer(
             : new WhatsAppLockedFormSend(chat, verified.Value, me);
     }
 
-    internal async Task<Result<SendWhatsAppFormResponse>> CommitAsync(
-        WhatsAppLockedFormSend locked,
-        StructuredSendableForm sendable,
-        WhatsAppFlowBindingRow binding,
-        string culture,
-        string? customText,
-        CancellationToken ct)
+    internal Task<Result<SendWhatsAppFormResponse>> CommitAsync(
+        WhatsAppLockedFormSend locked, StructuredSendableForm sendable, WhatsAppFlowBindingRow binding,
+        string culture, string? customText, CancellationToken ct) =>
+        CommitAsync(locked, sendable, binding, culture, customText, replacementOf: null, ct);
+
+    internal Task<Result<SendWhatsAppFormResponse>> ResendAsync(
+        WhatsAppChat chat, WhatsAppFlowSession original, Guid sender, StructuredSendableForm sendable,
+        WhatsAppFlowBindingRow binding, WhatsAppVerifiedFormSend verified, string body, CancellationToken ct) =>
+        CommitAsync(new WhatsAppLockedFormSend(chat, verified, sender), sendable, binding,
+            original.Culture, body, original, ct);
+
+    internal async Task<Result<WhatsAppVerifiedFormSend>> VerifyResendAsync(
+        WhatsAppChat chat, Guid originalSender, CancellationToken ct)
+    {
+        if (!await attendance.CanAttendAsync(originalSender, chat.Inbox, ct))
+            return WhatsAppErrors.ConversationNotFound;
+        return await sendPolicy.VerifyResendAsync(chat, originalSender, ct);
+    }
+
+    private async Task<Result<SendWhatsAppFormResponse>> CommitAsync(
+        WhatsAppLockedFormSend locked, StructuredSendableForm sendable, WhatsAppFlowBindingRow binding,
+        string culture, string? customText, WhatsAppFlowSession? replacementOf, CancellationToken ct)
     {
         if (!string.Equals(binding.WabaId, locked.Verified.Channel.WabaId, StringComparison.Ordinal))
         {
@@ -74,13 +89,18 @@ internal sealed class WhatsAppFormIssuer(
             effectiveHours,
             locked.Verified.ReplyExpiresAtUtc);
 
-        var taken = locked.Chat.Take(locked.SenderUserId, nowUtc);
-        if (taken.IsFailure)
+        if (replacementOf is null)
         {
-            return taken.Error;
+            var taken = locked.Chat.Take(locked.SenderUserId, nowUtc);
+            if (taken.IsFailure) return taken.Error;
+        }
+        else
+        {
+            replacementOf.MarkReplacedBy(built.Session.Id);
         }
 
         sessions.Add(built.Session);
+        Guid? author = replacementOf is null ? locked.SenderUserId : null;
         var discardAfterUtc = built.Outbound.ReplyExpiresAtUtc is { } windowExpiresAtUtc
             && windowExpiresAtUtc < built.Session.ExpiresAtUtc
                 ? windowExpiresAtUtc
@@ -88,12 +108,12 @@ internal sealed class WhatsAppFormIssuer(
         var outboxMessageId = outbox.Enqueue(
             "whatsapp",
             JsonSerializer.Serialize(built.Outbound),
-            locked.SenderUserId,
+            author,
             built.Outbound.QueueOptions(OutboxPriority.Reply, discardAfterUtc));
 
         var message = WhatsAppChatMessage.OutboundForm(
             locked.Chat.Id,
-            locked.SenderUserId,
+            author,
             locked.Verified.AuthorName,
             built.BodyText,
             outboxMessageId,

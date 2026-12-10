@@ -325,7 +325,7 @@ public sealed class FormDefinitionValidationAndPrefixTests
             throw new NotSupportedException();
 
         public Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
-            Guid formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct) =>
+            Guid? formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 }

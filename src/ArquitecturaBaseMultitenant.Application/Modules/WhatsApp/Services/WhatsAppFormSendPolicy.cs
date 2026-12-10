@@ -116,17 +116,24 @@ internal sealed class WhatsAppFormSendPolicy(
         return (null, recipient.Value);
     }
 
-    internal async Task<Result<WhatsAppVerifiedFormSend>> VerifyInsideTransactionAsync(WhatsAppChat chat, CancellationToken ct)
+    internal Task<Result<WhatsAppVerifiedFormSend>> VerifyInsideTransactionAsync(WhatsAppChat chat, CancellationToken ct) =>
+        VerifyAsync(chat, CurrentUserId, automatic: false, ct);
+
+    internal Task<Result<WhatsAppVerifiedFormSend>> VerifyResendAsync(WhatsAppChat chat, Guid originalSender, CancellationToken ct) =>
+        VerifyAsync(chat, originalSender, automatic: true, ct);
+
+    private async Task<Result<WhatsAppVerifiedFormSend>> VerifyAsync(
+        WhatsAppChat chat, Guid sender, bool automatic, CancellationToken ct)
     {
-        var me = CurrentUserId;
         var nowUtc = NowUtc;
-        if (chat.AssigneeUserId is { } taker && taker != me)
+        if (chat.AssigneeUserId is { } taker && taker != sender)
         {
             var takerName = (await names.FindAsync([taker], ct)).GetValueOrDefault(taker) ?? string.Empty;
             return WhatsAppErrors.ConversationTakenByOther(takerName);
         }
 
-        if (await conversations.ExistsPendingOutboundAsync(chat.Id, ct))
+        // El reenvío automático se deduplica por sesión y sale en el orden de la cola de la persona.
+        if (!automatic && await conversations.ExistsPendingOutboundAsync(chat.Id, ct))
         {
             return WhatsAppErrors.ChatSendPending;
         }
@@ -160,7 +167,7 @@ internal sealed class WhatsAppFormSendPolicy(
             return allowed.Error;
         }
 
-        var authorName = (await names.FindAsync([me], ct)).GetValueOrDefault(me);
+        var authorName = automatic ? null : (await names.FindAsync([sender], ct)).GetValueOrDefault(sender);
         return new WhatsAppVerifiedFormSend(channel!, allowed.Value, recipient, authorName);
     }
 

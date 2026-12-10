@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
@@ -693,6 +694,95 @@ public sealed class WhatsAppFormSendTests(ApiFactory factory)
         Assert.Contains(current, await adminDb.Database.GetAppliedMigrationsAsync(Ct));
         Assert.True(await IsRlsForcedAsync(isolated.AdminConnectionString));
         Assert.False(adminDb.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public async Task Replacement_column_roundtrips_and_preserves_a_link_in_a_private_session()
+    {
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        await using var host = CreateHost(isolated, new FakeGraph(), new PublishingFakeFlowClient());
+        using var webhook = WhatsAppAttentionJourney.Client(host);
+        using var client = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(isolated, host, client, Ct);
+        await FormsTestData.EnableAsync(isolated, tenantId);
+        var channel = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(client, channel, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+        var channelId = (await ReadJsonAsync(connected)).GetProperty("id").GetGuid();
+        var form = await CreateAndPublishFormAsync(client, host.Services, "Formulario de prueba", "FRP", "Both", catalogId: null);
+        var customer = WhatsAppAttentionJourney.NewPhone();
+        await ReceiveAndDrainAsync(host, webhook, channel, customer, "Hola");
+        var chatId = await FindChatIdAsync(client, CustomersInbox, customer);
+        using var sent = await WhatsAppAttentionJourney.PostAsync(client, $"{CustomersInbox}/conversations/{chatId}/forms",
+            new { definitionId = form.FormId, versionId = form.VersionId, text = (string?)null }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, sent.StatusCode);
+        var sessionId = (await ReadJsonAsync(sent)).GetProperty("sessionId").GetGuid();
+
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var admin = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrations = admin.Database.GetMigrations().ToArray();
+        var current = Assert.Single(migrations, name => name.EndsWith("_WhatsAppFlowSessionReplacement", StringComparison.Ordinal));
+        var previous = migrations[Array.IndexOf(migrations, current) - 1];
+        var migrator = admin.GetService<IMigrator>();
+        async Task ApplyAsync(string from, string to)
+        {
+            var script = migrator.GenerateScript(from, to, MigrationsSqlGenerationOptions.NoTransactions);
+            await using var connection = new NpgsqlConnection(isolated.AdminConnectionString);
+            await connection.OpenAsync(Ct);
+            await using var transaction = await connection.BeginTransactionAsync(Ct);
+            await using var command = new NpgsqlCommand(script, connection, transaction);
+            await command.ExecuteNonQueryAsync(Ct);
+            await transaction.CommitAsync(Ct);
+        }
+
+        await ApplyAsync(current, previous);
+        Assert.DoesNotContain(current, await admin.Database.GetAppliedMigrationsAsync(Ct));
+        await ApplyAsync(previous, current);
+        Assert.Contains(current, await admin.Database.GetAppliedMigrationsAsync(Ct));
+        Assert.Null((await ReadSessionAsync(host.Services, tenantId, sessionId)).ReplacedBySessionId);
+
+        Guid replacementId;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            using var organization = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+            var sessions = services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppFlowSession>();
+            var work = services.GetRequiredService<IUnitOfWork>();
+            var saved = await work.ExecuteInTransactionAsync(async token =>
+            {
+                var original = await sessions.SingleAsync(session => session.Id == sessionId, token);
+                var replacement = WhatsAppFlowSession.CreateForCustomer(original.ConversationId, original.RecipientContactId!.Value,
+                    original.SentByUserId!.Value, original.VersionId, original.VersionNumber, original.BindingId, original.FormName,
+                    original.Culture, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), original.SentAtUtc, original.ExpiresAtUtc,
+                    original.ProtectedOffer, original.OfferHash);
+                sessions.Add(replacement);
+                return Result.Success((replacement.Id, original.SentAtUtc));
+            }, CommitPolicy.OnSuccess, Ct);
+            replacementId = saved.Value.Id;
+            var linked = await work.ExecuteInTransactionAsync(async token =>
+            {
+                var repository = services.GetRequiredService<IWhatsAppFlowSessionRepository>();
+                var sentAt = saved.Value.SentAtUtc;
+                var first = Assert.Single(await repository.ListResendCandidatesAsync(channelId, customer, sentAt.AddSeconds(1),
+                    sentAt, after: null, limit: 1, token));
+                var second = Assert.Single(await repository.ListResendCandidatesAsync(channelId, customer, sentAt.AddSeconds(1),
+                    sentAt, (first.SentAtUtc, first.SessionId), limit: 1, token));
+                Assert.Equal(new[] { sessionId, replacementId }.Order(), new[] { first.SessionId, second.SessionId });
+
+                var original = Assert.IsType<WhatsAppFlowSession>(await repository.GetForUpdateAsync(sessionId, token));
+                original.MarkReplacedBy(replacementId);
+                return Result.Success();
+            }, CommitPolicy.OnSuccess, Ct);
+            Assert.True(linked.IsSuccess);
+        }
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => ApplyAsync(current, previous));
+        Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Contains(current, await admin.Database.GetAppliedMigrationsAsync(Ct));
+        Assert.True(await IsRlsForcedAsync(isolated.AdminConnectionString));
+        Assert.Equal(replacementId, (await ReadSessionAsync(host.Services, tenantId, sessionId)).ReplacedBySessionId);
     }
 
     private static WebApplicationFactory<Program> CreateHost(ApiFactory targetFactory, FakeGraph graph, PublishingFakeFlowClient flowClient,

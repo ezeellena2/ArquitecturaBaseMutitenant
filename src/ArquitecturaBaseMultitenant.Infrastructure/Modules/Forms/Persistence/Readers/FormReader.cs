@@ -487,7 +487,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
     }
 
     public Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
-        Guid formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct)
+        Guid? formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(audiences);
         if (audiences.Count == 0 || formId == Guid.Empty || versionId == Guid.Empty)
@@ -497,7 +497,7 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
 
         FormAudience[] allowed = [.. audiences.Distinct()];
         return FormAvailabilityQueryFilters.Available(context, tenantContext.RequiredTenantId)
-            .Where(row => row.Form.Id == formId && row.Version.Id == versionId && allowed.Contains(row.Version.Audience))
+            .Where(row => (formId == null || row.Form.Id == formId) && row.Version.Id == versionId && allowed.Contains(row.Version.Audience))
             .Select(AvailableVersionRow)
             .SingleOrDefaultAsync(ct);
     }

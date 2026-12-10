@@ -34,8 +34,13 @@ public sealed record WhatsAppWebhookMedia(string Id, string? MediaType, string? 
 
 /// <summary>Un estado de entrega con el precio que informó Meta (decisión 8) y, si falló, su código.</summary>
 public sealed record WhatsAppWebhookStatus(string PhoneNumberId, string Wamid, WhatsAppMessageStatus Status, DateTime OccurredAtUtc,
-    string? PricingCategory = null, string? PricingType = null, int? ErrorCode = null)
+    string? PricingCategory = null, string? PricingType = null, int? ErrorCode = null, string? RecipientWaId = null)
 {
+    public const int MediaNotDownloadedError = 131052;
+
+    public bool IsLostReplyCandidate =>
+        Status == WhatsAppMessageStatus.Failed && ErrorCode == MediaNotDownloadedError && RecipientWaId is not null;
+
     public override string ToString() => nameof(WhatsAppWebhookStatus);
 }
 

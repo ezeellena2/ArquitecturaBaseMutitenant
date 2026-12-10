@@ -11,6 +11,10 @@ public interface IWhatsAppFlowSessionRepository
 
     Task<WhatsAppFlowSession?> GetForUpdateAsync(Guid sessionId, CancellationToken ct);
 
+    /// <summary>Identidades de envíos abiertos candidatos en el canal y conversación de la persona, antes de tomar sus locks.</summary>
+    Task<IReadOnlyList<WhatsAppFlowResendCandidate>> ListResendCandidatesAsync(Guid channelId, string waId,
+        DateTime lostAtUtc, DateTime nowUtc, (DateTime SentAtUtc, Guid Id)? after, int limit, CancellationToken ct);
+
     Task<WhatsAppFlowSession?> GetByResponseMessageForUpdateAsync(Guid responseMessageId, CancellationToken ct);
 
     Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, CancellationToken ct);
@@ -19,3 +23,5 @@ public interface IWhatsAppFlowSessionRepository
 
     Task<IReadOnlyList<WhatsAppFlowSession>> ListInvolvingUserAsync(Guid userId, CancellationToken ct);
 }
+
+public sealed record WhatsAppFlowResendCandidate(Guid SessionId, Guid SenderUserId, Guid ConversationId, DateTime SentAtUtc);

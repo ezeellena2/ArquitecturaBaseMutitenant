@@ -6643,6 +6643,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<Guid?>("ReplacedBySessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ResponseMessageId")
                         .HasColumnType("uuid");
 
@@ -6688,6 +6691,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "ExpiresAtUtc", "Id")
                         .HasDatabaseName("IX_WhatsAppFlowSessions_ActiveOffer")
                         .HasFilter("\"ProtectedOffer\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ConversationId", "SentAtUtc", "Id")
+                        .HasDatabaseName("IX_WhatsAppFlowSessions_ResendCandidates")
+                        .HasFilter("\"State\" = 'Pending' AND \"SentByUserId\" IS NOT NULL AND \"ResponseMessageId\" IS NULL");
 
                     b.HasIndex(new[] { "TenantId", "BindingId" }, "IX_WhatsAppFlowSessions_OpenBinding")
                         .HasFilter("\"State\" IN ('Pending', 'Receiving')");

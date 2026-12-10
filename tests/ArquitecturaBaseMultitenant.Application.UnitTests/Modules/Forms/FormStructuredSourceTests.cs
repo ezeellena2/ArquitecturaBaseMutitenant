@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
@@ -10,6 +12,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Forms.Catalogs;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
+using ArquitecturaBaseMultitenant.Application.UnitTests.TestDoubles;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -74,7 +77,7 @@ public sealed class FormStructuredSourceTests
         var permissions = new FakePermissions();
         var users = new FakeUsers();
         var cultures = new FakeCultures();
-        var source = new FormStructuredSource(features, reader, offerHarness.Builder, permissions, users, cultures);
+        var source = CreateSource(features, reader, offerHarness.Builder, permissions, users, cultures);
 
         var memberId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
@@ -145,7 +148,7 @@ public sealed class FormStructuredSourceTests
         users.ActiveUserIds.Add(memberId);
         var permissions = new FakePermissions();
         permissions.AllowedUsers.Add(memberId);
-        var source = new FormStructuredSource(new FakeFeatureService { Enabled = true }, new FakeFormReader([.. rows]),
+        var source = CreateSource(new FakeFeatureService { Enabled = true }, new FakeFormReader([.. rows]),
             offerHarness.Builder, permissions, users, new FakeCultures());
 
         var list = await source.ListSendableAsync(StructuredRecipient.Member(memberId), new ListFormsRequest(), Ct);
@@ -185,7 +188,7 @@ public sealed class FormStructuredSourceTests
             // Borrado: todas, aunque la fila de estado conserve su versión activa.
             new FormVersionUsageRow(deleted, deleted, null, IsDeleted: true, HasOpenPublication: false),
         ]);
-        var source = new FormStructuredSource(new FakeFeatureService { Enabled = true }, reader, new FormOfferBuilderTests.OfferTestHarness().Builder,
+        var source = CreateSource(new FakeFeatureService { Enabled = true }, reader, new FormOfferBuilderTests.OfferTestHarness().Builder,
             new FakePermissions(), new FakeUsers(), new FakeCultures());
 
         var retired = await source.FilterRetiredAsync(
@@ -216,7 +219,7 @@ public sealed class FormStructuredSourceTests
             // Otro formulario, sin publicación abierta, no se suspende.
             new FormVersionUsageRow(otherReplaced, Guid.NewGuid(), null, IsDeleted: false, HasOpenPublication: false),
         ]);
-        var source = new FormStructuredSource(new FakeFeatureService { Enabled = true }, reader, new FormOfferBuilderTests.OfferTestHarness().Builder,
+        var source = CreateSource(new FakeFeatureService { Enabled = true }, reader, new FormOfferBuilderTests.OfferTestHarness().Builder,
             new FakePermissions(), new FakeUsers(), new FakeCultures());
 
         var retired = await source.FilterRetiredAsync([active, replaced, publishing, deactivated, reactivating, otherReplaced], Ct);
@@ -232,6 +235,57 @@ public sealed class FormStructuredSourceTests
             Task.FromResult<IReadOnlyList<string>>(Enabled ? ["forms"] : []);
     }
 
+    [Fact]
+    public async Task Resend_checks_module_audience_and_recipient_permission_in_the_technical_tenant_scope()
+    {
+        var tenant = new FakeTenantContext { TenantId = Guid.NewGuid() };
+        var roleId = Guid.NewGuid();
+        var memberId = Guid.NewGuid();
+        var users = new FakeUsers();
+        users.ActiveUserIds.Add(memberId);
+        var enabled = true;
+        var granted = false;
+        var availability = InterfaceStub.Of<IPlatformTenantFeatureAvailability>(new()
+        {
+            [nameof(IPlatformTenantFeatureAvailability.IsBusinessModuleEnabledAsync)] = args =>
+                Task.FromResult(enabled && Equals(args[0], tenant.RequiredTenantId) && Equals(args[1], "forms")),
+        });
+        var roles = InterfaceStub.Of<IRoleReader>(new()
+        {
+            [nameof(IRoleReader.ListOrganizationRoleIdsAsync)] = args =>
+                Task.FromResult<IReadOnlyList<Guid>>(Equals(args[0], memberId) ? [roleId] : []),
+            [nameof(IRoleReader.ListPermissionsByRoleAsync)] = _ =>
+                Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<string>>>(new Dictionary<Guid, IReadOnlyList<string>>
+                {
+                    [roleId] = granted ? [Permissions.Forms.RecordsCreate] : [],
+                }),
+        });
+        var version = new FormStoredPublishedVersionRow(Guid.NewGuid(), Guid.NewGuid(), 1, "EMP", "Parte interno",
+            FormAudience.Employees, "Enviar", "[]", null, new string('a', 64));
+        var source = new FormStructuredSource(new FakeFeatureService { Enabled = false }, new FakeFormReader(version),
+            new FormOfferBuilderTests.OfferTestHarness().Builder, new FakePermissions(), users, new FakeCultures(),
+            new FormStructuredResendPolicy(tenant, availability, users, roles));
+        var recipient = StructuredRecipient.Member(memberId);
+
+        Assert.Null(await source.FindSendableByVersionAsync(recipient, version.VersionId, Ct));
+        granted = true;
+        Assert.Equal(version.VersionId, (await source.FindSendableByVersionAsync(recipient, version.VersionId, Ct))?.Version.VersionId);
+        Assert.Null(await source.FindSendableByVersionAsync(StructuredRecipient.Contact(Guid.NewGuid()), version.VersionId, Ct));
+        Assert.Null(await source.FindSendableByVersionAsync(recipient, Guid.NewGuid(), Ct));
+        enabled = false;
+        Assert.Null(await source.FindSendableByVersionAsync(recipient, version.VersionId, Ct));
+    }
+
+    private static FormStructuredSource CreateSource(IFeatureService features, IFormReader reader, FormOfferBuilder offers,
+        IPermissionService permissions, IUserStatusReader users, IAccountCultureReader cultures)
+    {
+        var tenant = new FakeTenantContext();
+        var availability = InterfaceStub.Of<IPlatformTenantFeatureAvailability>([]);
+        var roles = InterfaceStub.Of<IRoleReader>([]);
+        return new FormStructuredSource(features, reader, offers, permissions, users, cultures,
+            new FormStructuredResendPolicy(tenant, availability, users, roles));
+    }
+
     private sealed class FakeFormReader(params FormStoredPublishedVersionRow[] rows) : IFormReader
     {
         public Task<PagedResult<FormStoredPublishedVersionRow>> ListActiveVersionsForAudienceAsync(
@@ -244,9 +298,9 @@ public sealed class FormStructuredSourceTests
         }
 
         public Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
-            Guid formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct) =>
+            Guid? formId, Guid versionId, IReadOnlyCollection<FormAudience> audiences, CancellationToken ct) =>
             Task.FromResult(rows.FirstOrDefault(row =>
-                row.DefinitionId == formId && row.VersionId == versionId && audiences.Contains(row.Audience)));
+                (formId == null || row.DefinitionId == formId) && row.VersionId == versionId && audiences.Contains(row.Audience)));
 
         public Task<PagedResult<FormSummaryResponse>> ListAsync(ListFormsRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<PagedResult<FormOverviewResponse>> ListOverviewAsync(ListFormOverviewRequest request, CancellationToken ct) => throw new NotSupportedException();

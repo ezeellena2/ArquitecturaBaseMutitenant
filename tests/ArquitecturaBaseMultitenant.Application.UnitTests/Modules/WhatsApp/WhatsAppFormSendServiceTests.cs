@@ -30,7 +30,7 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
 
-public sealed class WhatsAppFormSendServiceTests
+public sealed partial class WhatsAppFormSendServiceTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -336,6 +336,7 @@ public sealed class WhatsAppFormSendServiceTests
         public WhatsAppChat InternalChat { get; }
         public WhatsAppChat CustomerChat { get; }
         public WhatsAppFormSendService Service { get; }
+        public WhatsAppFormIssuer Issuer { get; }
 
         public Harness()
         {
@@ -383,11 +384,11 @@ public sealed class WhatsAppFormSendServiceTests
                 new DummyChannelSettings(),
                 new ModuleLimitResolver([new WhatsAppModuleLimitContributor(SettingsReader)]),
                 tenantContext);
-            var issuer = new WhatsAppFormIssuer(
+            Issuer = new WhatsAppFormIssuer(
                 Chats, Sessions, attendance, sendPolicy, sessionBuilder, settingsResolver, messageWriter, Outbox);
 
             Service = new WhatsAppFormSendService(
-                FormSource, Bindings, cultureResolver, sendPolicy, issuer,
+                FormSource, Bindings, cultureResolver, sendPolicy, Issuer,
                 Fixture.Validator, UnitOfWork, Fixture.TimeProvider, Fixture.Logger);
         }
     }
@@ -397,6 +398,7 @@ public sealed class WhatsAppFormSendServiceTests
         public bool Available { get; set; } = true;
         public List<StructuredFormChoice> Choices { get; set; } = [];
         public StructuredSendableForm? Sendable { get; set; }
+        public Dictionary<Guid, StructuredSendableForm> Resendable { get; } = [];
         public int FindSendableCalls { get; private set; }
 
         public Task<bool> IsAvailableAsync(CancellationToken ct) => Task.FromResult(Available);
@@ -409,6 +411,9 @@ public sealed class WhatsAppFormSendServiceTests
             FindSendableCalls++;
             return Task.FromResult(Sendable);
         }
+
+        public Task<StructuredSendableForm?> FindSendableByVersionAsync(StructuredRecipient recipient, Guid versionId, CancellationToken ct) =>
+            Task.FromResult(Available ? Resendable.GetValueOrDefault(versionId) : null);
 
         public Task<IReadOnlyList<Guid>> FilterRetiredAsync(IReadOnlyCollection<Guid> versionIds, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<Guid>>([]);
@@ -550,7 +555,8 @@ public sealed class WhatsAppFormSendServiceTests
         public Task LockWabasWithNumbersAsync(IReadOnlyCollection<string> wabaIds, CancellationToken ct) => Task.CompletedTask;
         public Task<WhatsAppChannel?> GetOrganizationAsync(Guid id, uint? expectedVersion, CancellationToken ct) => throw new NotSupportedException();
         public Task<WhatsAppChannel?> GetPlatformAsync(uint? expectedVersion, CancellationToken ct) => throw new NotSupportedException();
-        public Task<WhatsAppChannel?> GetActiveAsync(string phoneNumberId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppChannel?> GetActiveAsync(string phoneNumberId, CancellationToken ct) =>
+            Task.FromResult(Current?.PhoneNumberId == phoneNumberId ? Current : null);
         public Task<IReadOnlyList<WhatsAppChannel>> ListActiveByWabaAsync(string wabaId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppChannelOwnerRow>> ListOrganizationChannelsAsync(IReadOnlyCollection<string> phoneNumberIds, IReadOnlyCollection<Guid> channelIds, CancellationToken ct) => throw new NotSupportedException();
         public void Add(WhatsAppChannel channel) => throw new NotSupportedException();
@@ -583,11 +589,15 @@ public sealed class WhatsAppFormSendServiceTests
     private sealed class FakeChatRepository(params WhatsAppChat[] chats) : IWhatsAppChatRepository
     {
         public List<WhatsAppChatMessage> AddedMessages { get; } = [];
+        public int LockedChatReads { get; private set; }
 
         public Task LockAssigneesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken ct) => Task.CompletedTask;
 
-        public Task<WhatsAppChat?> GetForUpdateAsync(Guid id, WhatsAppInbox inbox, uint? expectedVersion, CancellationToken ct) =>
-            Task.FromResult(chats.FirstOrDefault(chat => chat.Id == id && chat.Inbox == inbox));
+        public Task<WhatsAppChat?> GetForUpdateAsync(Guid id, WhatsAppInbox inbox, uint? expectedVersion, CancellationToken ct)
+        {
+            LockedChatReads++;
+            return Task.FromResult(chats.FirstOrDefault(chat => chat.Id == id && chat.Inbox == inbox));
+        }
 
         public void Add(WhatsAppChatMessage message) => AddedMessages.Add(message);
 
@@ -610,10 +620,21 @@ public sealed class WhatsAppFormSendServiceTests
     private sealed class FakeSessionRepository : IWhatsAppFlowSessionRepository
     {
         public List<WhatsAppFlowSession> Added { get; } = [];
+        public List<WhatsAppFlowSession> Existing { get; } = [];
 
         public void Add(WhatsAppFlowSession session) => Added.Add(session);
         public Task<WhatsAppFlowSession?> GetByTokenHashForUpdateAsync(string tokenHash, CancellationToken ct) => throw new NotSupportedException();
-        public Task<WhatsAppFlowSession?> GetForUpdateAsync(Guid sessionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<WhatsAppFlowSession?> GetForUpdateAsync(Guid sessionId, CancellationToken ct) =>
+            Task.FromResult(Existing.SingleOrDefault(session => session.Id == sessionId));
+
+        public Task<IReadOnlyList<WhatsAppFlowResendCandidate>> ListResendCandidatesAsync(Guid channelId, string waId,
+            DateTime lostAtUtc, DateTime nowUtc, (DateTime SentAtUtc, Guid Id)? after, int limit, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<WhatsAppFlowResendCandidate>>(
+                [.. Existing.Where(session => after is not { } cursor || session.SentAtUtc > cursor.SentAtUtc
+                            || (session.SentAtUtc == cursor.SentAtUtc && session.Id.CompareTo(cursor.Id) > 0))
+                    .OrderBy(session => session.SentAtUtc).ThenBy(session => session.Id).Take(limit)
+                    .Select(session => new WhatsAppFlowResendCandidate(session.Id, session.SentByUserId!.Value,
+                        session.ConversationId, session.SentAtUtc))]);
         public Task<WhatsAppFlowSession?> GetByResponseMessageForUpdateAsync(Guid responseMessageId, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<Guid>> ListOrganizationIdsWithExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, CancellationToken ct) => throw new NotSupportedException();
         public Task<IReadOnlyList<WhatsAppFlowSession>> ListExpiredOffersAsync(DateTime nowUtc, DateTime abandonedBeforeUtc, int limit, CancellationToken ct) => throw new NotSupportedException();

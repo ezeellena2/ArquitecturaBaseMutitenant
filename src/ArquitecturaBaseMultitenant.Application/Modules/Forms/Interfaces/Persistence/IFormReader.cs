@@ -95,7 +95,7 @@ public interface IFormReader
     /// <paramref name="audiences"/> y el formulario pasa el filtro de disponibilidad (E14, B8, y E17, B2).
     /// </summary>
     Task<FormStoredPublishedVersionRow?> FindActiveVersionForAudienceAsync(
-        Guid formId, Guid versionId, IReadOnlyCollection<Domain.Forms.FormAudience> audiences, CancellationToken ct);
+        Guid? formId, Guid versionId, IReadOnlyCollection<Domain.Forms.FormAudience> audiences, CancellationToken ct);
 
     /// <summary>La respuesta ya capturada con <paramref name="sourceKey"/> en la organización activa, sin seguimiento (E14, B9).</summary>
     Task<FormStoredRecordSnapshotRow?> FindRecordBySourceKeyAsync(string sourceKey, CancellationToken ct);

@@ -7,6 +7,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Webhook;
@@ -161,7 +162,15 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             }
             if (WhatsAppMetaJson.TryArray(status, "errors", out var errors) && errors.GetArrayLength() > 0)
                 error = WhatsAppMetaJson.Int32(errors[0], "code");
-            statuses.Add(new(number, id, state.Value, time, category, pricingType, error));
+            string? recipientWaId = null;
+            if (state == WhatsAppMessageStatus.Failed && error == WhatsAppWebhookStatus.MediaNotDownloadedError
+                && Text(status, "recipient_id") is { Length: > 0 and <= PhoneNumber.MaxLength } recipient
+                && (recipient[0] == '+' ? recipient.Skip(1) : recipient).All(char.IsAsciiDigit))
+            {
+                var parsed = phones.Parse(null, WhatsAppMetaPhone.Normalize(recipient), PhoneUsage.Any);
+                if (parsed.IsSuccess) recipientWaId = parsed.Value.Value;
+            }
+            statuses.Add(new(number, id, state.Value, time, category, pricingType, error, recipientWaId));
         }
     }
     /// <summary>

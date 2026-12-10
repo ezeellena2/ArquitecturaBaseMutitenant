@@ -76,6 +76,42 @@ public sealed class WhatsAppWebhookReaderTests
     }
 
     [Fact]
+    public void Lost_reply_status_keeps_the_normalized_recipient_without_creating_an_inbound_message()
+    {
+        const string body = """
+            {
+              "object": "whatsapp_business_account",
+              "entry": [{ "changes": [{ "field": "messages", "value": {
+                "metadata": { "phone_number_id": "fixture-number" },
+                "statuses": [
+                  { "id": "wamid.lost", "status": "failed", "timestamp": "1791400000",
+                    "recipient_id": "5491134567890", "errors": [{ "code": 131052 }] },
+                  { "id": "wamid.bad", "status": "failed", "timestamp": "1791400000",
+                    "recipient_id": "x5491134567890", "errors": [{ "code": 131052 }] }
+                ]
+              }}]}]
+            }
+            """;
+        var reader = new WhatsAppWebhookReader(new LibPhoneNumberParser(), new FakeLogger<WhatsAppWebhookReader>());
+
+        var batch = reader.Read(Encoding.UTF8.GetBytes(body)).Value;
+
+        Assert.Empty(batch.Messages);
+        Assert.Collection(batch.Statuses,
+            status =>
+            {
+                Assert.Equal("+5491134567890", status.RecipientWaId);
+                Assert.True(status.IsLostReplyCandidate);
+            },
+            status =>
+            {
+                Assert.Equal(131052, status.ErrorCode);
+                Assert.Null(status.RecipientWaId);
+                Assert.False(status.IsLostReplyCandidate);
+            });
+    }
+
+    [Fact]
     public void Invalid_phones_and_missing_fields_are_skipped_and_logged_without_raw_phone_numbers()
     {
         const string invalidFrom = "54999999999999999";

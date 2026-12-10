@@ -40,7 +40,7 @@ public sealed class WhatsAppChatMessage : WhatsAppChatMessageBase, ITenantOwned
         return message;
     }
 
-    public static WhatsAppChatMessage OutboundForm(Guid chatId, Guid authorUserId, string? authorName, string text,
+    public static WhatsAppChatMessage OutboundForm(Guid chatId, Guid? authorUserId, string? authorName, string text,
         Guid outboxMessageId, Guid flowSessionId, DateTime nowUtc)
     {
         if (authorUserId == Guid.Empty) throw new ArgumentException("An author is required.", nameof(authorUserId));

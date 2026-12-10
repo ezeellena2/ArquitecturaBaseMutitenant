@@ -74,6 +74,7 @@ public static class FormsModule
         services.AddScoped<IFormPublicationService, FormPublicationService>();
         services.AddScoped<INotificationSource, FormPublicationNotificationSource>();
         services.AddScoped<ILiveNoticeTopicGuard, FormsLiveNoticeGuard>();
+        services.AddScoped<FormStructuredResendPolicy>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData.IStructuredFormSource,
             FormStructuredSource>();
         services.AddScoped<FormRecordNumberIssuer>();

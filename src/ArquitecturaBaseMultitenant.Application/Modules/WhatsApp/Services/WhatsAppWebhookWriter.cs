@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages, IPayloadProtector protector,
     WhatsAppChannelUsageWriter usage, WhatsAppDeliveryStatusWriter deliveryStatuses, WhatsAppModulePolicy module,
-    WhatsAppWebhookContactWriter contactWriter, TimeProvider clock)
+    WhatsAppWebhookContactWriter contactWriter, WhatsAppFlowReplyLossWriter replyLoss, TimeProvider clock)
 {
     internal async Task<Result> WriteAsync(WhatsAppWebhookBatch received, CancellationToken ct)
     {
@@ -25,6 +25,7 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
         };
         var phones = batch.Messages.Select(value => value.Sender)
             .Concat(batch.MessageEchoes.Select(value => value.Recipient))
+            .Concat(batch.Statuses.Where(value => value.IsLostReplyCandidate).Select(value => value.RecipientWaId!))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var owners = await contactWriter.LockAndFindOwnersAsync(phones, ct);
         var streams = batch.Messages.Select(value => (value.PhoneNumberId, value.Wamid))
@@ -46,12 +47,16 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
             if (!seen.Add((status.PhoneNumberId, status.Wamid, eventType))
                 || await messages.GetEventAsync(status.PhoneNumberId, status.Wamid, eventType, ct) is not null) continue;
             var accepted = await messages.GetEventAsync(status.PhoneNumberId, status.Wamid, "accepted", ct);
+            var lostContactId = accepted is null ? await replyLoss.FindContactIdAsync(status, channel, ct) : null;
             var callback = WhatsAppMessage.Create(status.PhoneNumberId, status.Wamid, eventType, WhatsAppMessageDirection.Outbound,
                 WhatsAppMessageKind.Delivery, status.Status, status.OccurredAtUtc, nowUtc,
-                outboxMessageId: accepted?.OutboxMessageId, originalUserId: accepted?.OriginalUserId);
+                contactId: lostContactId, outboxMessageId: accepted?.OutboxMessageId, originalUserId: accepted?.OriginalUserId,
+                channelId: lostContactId.HasValue ? channel.Id : null);
             var failureReason = status.Status == WhatsAppMessageStatus.Failed ? WhatsAppSendFailures.ForWebhookError(status.ErrorCode) : null;
             if (failureReason is not null) callback.RecordDeliveryFailureReason(failureReason);
             callback.MarkOutboundAccepted(nowUtc); messages.Add(callback);
+            if (lostContactId.HasValue && channel.OrganizationId is { } organizationId)
+                await replyLoss.ScheduleAsync(organizationId, callback.Id, ct);
             if (accepted?.ApplyDeliveryStatus(status.Status, status.OccurredAtUtc) == true
                 && status.Status is WhatsAppMessageStatus.Delivered or WhatsAppMessageStatus.Read or WhatsAppMessageStatus.Failed
                 && accepted.OutboxMessageId is { } outboxMessageId)

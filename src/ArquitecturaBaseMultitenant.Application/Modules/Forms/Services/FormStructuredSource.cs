@@ -24,7 +24,8 @@ internal sealed class FormStructuredSource(
     FormOfferBuilder offers,
     IPermissionService permissions,
     IUserStatusReader users,
-    IAccountCultureReader cultures) : IStructuredFormSource
+    IAccountCultureReader cultures,
+    FormStructuredResendPolicy resend) : IStructuredFormSource
 {
     private const string FeatureKey = "forms";
 
@@ -77,6 +78,24 @@ internal sealed class FormStructuredSource(
             return null;
         }
 
+        return await FindActiveSendableAsync(recipient, definitionId, versionId, ct);
+    }
+
+    public async Task<StructuredSendableForm?> FindSendableByVersionAsync(StructuredRecipient recipient, Guid versionId,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(recipient);
+        if (!await resend.CanRecipientAnswerAsync(recipient, ct))
+        {
+            return null;
+        }
+
+        return await FindActiveSendableAsync(recipient, null, versionId, ct);
+    }
+
+    private async Task<StructuredSendableForm?> FindActiveSendableAsync(StructuredRecipient recipient, Guid? definitionId,
+        Guid versionId, CancellationToken ct)
+    {
         var row = await forms.FindActiveVersionForAudienceAsync(definitionId, versionId, AudiencesFor(recipient.Kind), ct);
         if (row is null)
         {

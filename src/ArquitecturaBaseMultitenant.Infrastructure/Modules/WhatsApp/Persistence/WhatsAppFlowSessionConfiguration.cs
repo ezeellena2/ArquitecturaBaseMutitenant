@@ -61,6 +61,10 @@ internal sealed class WhatsAppFlowSessionConfiguration : IEntityTypeConfiguratio
 
         builder.HasIndex(row => new { row.TenantId, row.ConversationId });
 
+        builder.HasIndex(row => new { row.TenantId, row.ConversationId, row.SentAtUtc, row.Id })
+            .HasDatabaseName("IX_WhatsAppFlowSessions_ResendCandidates")
+            .HasFilter("\"State\" = 'Pending' AND \"SentByUserId\" IS NOT NULL AND \"ResponseMessageId\" IS NULL");
+
         builder.HasIndex(row => new { row.TenantId, row.BindingId });
 
         builder.HasIndex(row => new { row.TenantId, row.BindingId }, "IX_WhatsAppFlowSessions_OpenBinding")

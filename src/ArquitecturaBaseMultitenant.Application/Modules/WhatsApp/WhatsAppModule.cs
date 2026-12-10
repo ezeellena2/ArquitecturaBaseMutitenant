@@ -44,6 +44,11 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppBotReplyBuilder>();
         services.AddScoped<WhatsAppWebhookContactWriter>();
         services.AddScoped<WhatsAppWebhookWriter>();
+        services.AddScoped<WhatsAppFlowReplyLossWriter>();
+        services.AddScoped<WhatsAppFlowLossReceiptResolver>();
+        services.AddScoped<IWhatsAppFlowReplyLossService, WhatsAppFlowReplyLossService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.ResendLostFlowReply>>(provider =>
+            provider.GetRequiredService<IWhatsAppFlowReplyLossService>());
         services.AddScoped<IWhatsAppInboundService, WhatsAppInboundService>();
         services.AddScoped<WhatsAppInboundGuard>();
         services.AddScoped<ILoginCodeAdmission, WhatsAppCodeQuotaIssuer>();
