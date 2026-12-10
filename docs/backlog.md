@@ -433,3 +433,19 @@ Corre sobre una copia del corte, mientras se programa la siguiente, las costuras
 | Front | Contrato, TypeScript, lint y pruebas de Configuración. |
 | Diseño | 25 comparaciones con los tableros aprobados a 1440, 390 y 320 px. |
 | Aplicación | Recorrido real de los cinco campos, guardado con motivo, Auditoría y recuperación de un 409. Tres pasos en cada ancho, 1440 y 390 px. |
+
+## Verificación de la etapa 18-fotos-y-documentos
+
+Segundo hito (`verificar-etapa.js`, `clave: "18-fotos-y-documentos"`), sobre copia del corte mientras avanza la E19 en `main`; al cerrar pasa a `docs/backlog.md` («Verificación de la etapa 18-fotos-y-documentos»):
+
+- **E2E real** (`npm run test:e2e:real`, caso `F/scripts/test-e2e-real-fotos-y-documentos.mjs` con B14): respuesta con dos fotos, un PDF y opcional vacía vista en chat, planilla, detalle y visor con descarga íntegra; rechazo y «Mandar de nuevo» sin salto de número; pérdida `131052` que reenvía una sola vez; Configuración de Formularios reflejada en la (i) del editor; en Clientes, recibir foto y mandar PDF.
+- **Galería** (`node scripts/capturar-etapa.mjs --casos scripts/capturas/etapa-18.json`), a 1440, 390 y 320 contra los tableros de la spec (en `FRM-Config-Org` y `FRM-Config-Plat`, solo los estados de la E18).
+- **Recorrido** (`node scripts/recorrido-usuario.mjs --no-build --etapa=18-fotos-y-documentos` a 1440 y 390): `fotos-y-documentos` y `archivos-en-el-chat`, registrados en `stageJourneys`.
+- **Quitar el módulo:** una corrida con base vacía para [quitar Formularios](guides/quitar-formularios.md) y otra para [quitar WhatsApp](guides/quitar-whatsapp.md) (build, tests e ingreso).
+
+## Para después de la etapa 18-fotos-y-documentos
+
+- **Despliegue E10:** instalar el almacenamiento de nube y comprobar que Formularios y WhatsApp solo habiliten archivos cuando esté disponible. Incluir la inspección antivirus y verificar que en producción ninguna ruta de archivos use disco local como respaldo.
+- **Adjuntos grandes en E10:** medir con Meta el envío de un documento de 100 MB y el efecto sobre códigos de ingreso simultáneos. El plazo actual de entrega de 15 s cubre `/media` y `/messages`. Si hace falta ampliarlo, comprobar juntos el plazo de confirmación, el lease y el apagado del host. Evaluar preparar `/media` fuera del drenaje compartido si el ensayo afecta a los demás avisos.
+- **Avisos `131052` en E10:** guardar un ejemplo firmado de Meta y contrastar `recipient_id` y BSUID con la decisión 300. El consumidor resuelve por número conocido. Verificar también el caso de pérdida en el mismo segundo del envío. Con una marca de tiempo sin fracciones, hoy solo se reenvían sesiones inequívocamente anteriores.
+- **Carga y degradación:** medir el consumidor `131052` con más de 1.000 sesiones abiertas y un envío manual simultáneo. El descubrimiento ya pagina; una transacción sostiene los locks hasta confirmar el reenvío. Probar asimismo dos copias con Redis caído. PostgreSQL evita duplicar el archivo persistido; dos copias pueden repetir la lectura del medio.

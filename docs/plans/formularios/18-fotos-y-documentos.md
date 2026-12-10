@@ -1,6 +1,6 @@
 # E18 · Fotos y documentos (spec)
 
-**Estado:** pendiente · spec de la etapa 18 del bloque (decisiones 34, 48 y 78), con el [formato](plantilla.md) de las etapas. Corresponde a la etapa 2B de ArquitecturaBase, cerrada con Meta y Azure reales, más los archivos del chat, que allá no existen. **Rediseñada el 2026-12-07 y realineada el 2026-12-08** en su [plan](../2026-11-08-etapa-18-fotos-y-documentos.md) sobre la pieza de archivos del núcleo ([0075](../../decisions/0075-archivos-en-el-nucleo.md)), la mensajería y trabajos programados con Wolverine y Hangfire ([0076](../../decisions/0076-mensajeria-y-trabajos-programados.md), decisión 310 y migración `KAN-398`, decisión 314) y las costuras transversales previas a la E18 ([0077](../../decisions/0077-patrones-transversales-pre-e18.md)).
+**Estado:** cerrado · código listo el 2026-12-10 · spec de la etapa 18 del bloque (decisiones 34, 48 y 78), con el [formato](plantilla.md) de las etapas. Corresponde a la etapa 2B de ArquitecturaBase, cerrada con Meta y Azure reales, más los archivos del chat, que allá no existen. **Rediseñada el 2026-12-07 y realineada el 2026-12-08** en su plan ejecutable sobre la pieza de archivos del núcleo ([0075](../../decisions/0075-archivos-en-el-nucleo.md)), la mensajería y trabajos programados con Wolverine y Hangfire ([0076](../../decisions/0076-mensajeria-y-trabajos-programados.md), decisión 310 y migración `KAN-398`, decisión 314) y las costuras transversales previas a la E18 ([0077](../../decisions/0077-patrones-transversales-pre-e18.md)).
 
 **Partes.** Esta spec sigue en otro archivo con las secciones técnicas restantes:
 
@@ -143,6 +143,16 @@ Cada punto lleva su test durante la etapa:
 
 ## Cómo se cierra
 
+### Código listo el 2026-12-10
+
+| Comprobación | Resultado |
+|---|---|
+| Contrato | 15 operaciones activas, cero `501` y 376 ejemplos validados. |
+| Back | Build con cero advertencias. Dominio 690/690 y Aplicación 1.725/1.725 en la suite, más las pruebas dirigidas de los arreglos. Las 69 guardas seleccionadas pasaron después de corregir los casos de arquitectura que habían fallado. |
+| Integración | 3.333 de 3.349 en la pasada general. Pasaron después las 15 comprobaciones dirigidas. Sigue abierta la guarda de telemetría de Wolverine (`tenant.id=*DEFAULT*`) [registrada antes de E18](../../backlog.md#verificación-de-kan-341). |
+| Front | Build, TypeScript y lint en verde. La pasada general aprobó 5.031 de 5.042 pruebas y las comprobaciones dirigidas resolvieron las 11 restantes. |
+| Revisión | Uso, permisos, aislamiento, archivos, Meta, concurrencia, rendimiento y spec revisados. Las pruebas con el navegador y los dos retiros se controlan en la [verificación operativa](../../backlog.md#verificación-de-la-etapa-18-fotos-y-documentos). |
+
 Revisión y cierre con el conductor ([conducir una etapa](../../guides/conducir-una-etapa.md)), verificación sobre copia del corte (`verificar-etapa.js`) y, en la E10 (123), la **prueba real con Meta y el almacenamiento en la nube**:
 1. respuesta con cámara, un PDF y una pregunta de archivo opcional vacía;
 2. descargas íntegras con tamaño y SHA-256 iguales a los guardados;
@@ -154,7 +164,7 @@ Revisión y cierre con el conductor ([conducir una etapa](../../guides/conducir-
 
 - La E17 cerrada.
 - **Base de Wolverine y Hangfire** (310, [0076](../../decisions/0076-mensajeria-y-trabajos-programados.md)) y **migración de los 23 `PeriodicWorker`** (314, `KAN-398`, [cierre](../../decisions/0076-mensajeria-y-trabajos-programados.md#el-código-listo-de-la-migración-kan-398)).
-- **Costuras transversales previas a la E18** ([0077](../../decisions/0077-patrones-transversales-pre-e18.md), [plan](../2026-12-08-patrones-transversales-pre-e18.md) y [backlog](../../backlog.md#costuras-previas-a-la-e18), `KAN-455` a `KAN-459`).
+- **Costuras transversales previas a la E18:** [Parte 1 · Núcleo, cuotas y Redis](patrones-transversales-pre-e18.md) ([plan](../2026-12-08-patrones-transversales-pre-e18.md), `KAN-440`, `KAN-455` a `KAN-459` y `KAN-470`), [Parte 2 · Outbox y despertadores](outbox-vigencia-y-despertadores.md) (`KAN-471` y `KAN-472`) y [Parte 3 · Rendimiento y SSE](rendimiento-y-avisos-sse.md) (`KAN-473` y `KAN-474`). Los retoques de Diseño de los tableros aprobados son de `KAN-468`.
 - **De la E10:** el adaptador de nube de `IFileStore`; en desarrollo alcanza `LocalFileStore`.
 
 ## En el multitenant

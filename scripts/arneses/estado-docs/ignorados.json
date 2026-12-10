@@ -138,5 +138,15 @@
     "id": "estados|back|docs/plans/formularios/rendimiento-y-avisos-sse.md|por-retirar|retiro",
     "motivo": "La spec cerrada de la Parte 3 se conserva como referencia del contrato SSE y las medidas de rendimiento. El backlog enlaza la verificación.",
     "fecha": "2026-12-09"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/18-fotos-y-documentos.md|por-retirar|retiro",
+    "motivo": "La spec cerrada conserva las decisiones de producto, los tableros, la verificación y los cinco casos con Meta y nube pendientes para la E10.",
+    "fecha": "2026-12-10"
+  },
+  {
+    "id": "estados|back|docs/plans/formularios/18-parte-contrato-datos-y-pasos.md|por-retirar|retiro",
+    "motivo": "Parte de la spec cerrada de E18 con las rutas, los datos y la compatibilidad del primer despliegue.",
+    "fecha": "2026-12-10"
   }
 ]

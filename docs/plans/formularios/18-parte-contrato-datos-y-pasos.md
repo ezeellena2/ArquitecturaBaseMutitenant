@@ -1,6 +1,6 @@
 # E18 · Fotos y documentos: contrato, datos y pasos (spec, parte)
 
-**Estado:** pendiente · parte de la [spec de la E18](18-fotos-y-documentos.md), que dice qué leer y cómo se cierra.
+**Estado:** cerrado · código listo el 2026-12-10 · parte de la [spec de la E18](18-fotos-y-documentos.md), que dice qué leer y cómo se cierra.
 
 ## Contrato
 
@@ -38,6 +38,12 @@
 | `POST conversations/{id}/attachments` | multipart: archivo y `text?` (hasta 1024), con la barrera común de `Api/Uploads/` (`KAN-460`), `[Idempotent(Mode = IdempotencyMode.DurableReference)]` e `[IdempotencyDurable]` con el adaptador del núcleo y su contribuidor `whatsapp:chat-file` ([0077](../../decisions/0077-patrones-transversales-pre-e18.md), `KAN-457`) | 202 `{messageId}` |
 | `GET conversations/{id}/files/{fileId}/thumbnail` | — | 200 JPEG, en línea |
 | `GET conversations/{id}/files/{fileId}/content` | — | 200 el original (foto, audio y video en línea, audio/video con rangos; documento como adjunto) |
+
+| Bandeja | Subida | Miniatura | Original |
+| --- | --- | --- | --- |
+| Clientes | `POST /api/organization/whatsapp/customers/conversations/{id}/attachments` | `GET /api/organization/whatsapp/customers/conversations/{id}/files/{fileId}/thumbnail` | `GET /api/organization/whatsapp/customers/conversations/{id}/files/{fileId}/content` |
+| Internos | `POST /api/organization/whatsapp/internal/conversations/{id}/attachments` | `GET /api/organization/whatsapp/internal/conversations/{id}/files/{fileId}/thumbnail` | `GET /api/organization/whatsapp/internal/conversations/{id}/files/{fileId}/content` |
+| Plataforma | `POST /api/platform/whatsapp/conversations/{id}/attachments` | `GET /api/platform/whatsapp/conversations/{id}/files/{fileId}/thumbnail` | `GET /api/platform/whatsapp/conversations/{id}/files/{fileId}/content` |
 
 Los mensajes de la conversación suman `file?{id, name, kind, mediaType, size, state, hasThumbnail}`, con `kind` `Image`, `Audio`, `Video` o `Document`, `size` en bytes, `name` de descarga y `state` `Pending` (también mientras reintenta), `Stored`, `Failed` o `Skipped` («Mandó un documento», sin descarga). La lista de chats nunca trae nombres de archivos y `lastForm` muestra `Receiving` como `Saving`. La tarjeta `form` suma `formId?`, `recordId?`, `files[]`, `fileCount?` (anunciados mientras `Receiving`), `state: Receiving` y, en un rechazo de archivo, `errorCode` y `errorFieldLabel`.
 
@@ -111,7 +117,7 @@ Seis migraciones: `<fecha>_StoredFiles.cs`, `<fecha>_FormSettings.cs`, `<fecha>_
 
 La política de adjuntos del chat, aplicada tanto al recibir como al enviar, usa MB decimales: 5.000.000 bytes por foto, 16.000.000 por audio o video y 100.000.000 por documento. La captura de formularios tiene su propio límite.
 
-Sin columnas de idempotencia ni de lease/reintentos: el envío durable usa `DurableIdempotencyBindings` / `PlatformDurableIdempotencyBindings` (`IDurableIdempotencyWriter`, `KAN-457`) y los reintentos de descarga los lleva Wolverine en la cola dedicada `whatsapp` (`<fecha>_WhatsAppChatFiles.cs` crea `messaging.wolverine_queue_whatsapp` y `_scheduled` con `GRANT` DML a `mt_app` y guarda en `Down`, copiando `20261208035600_DedicatedQueues.cs`).
+El envío durable usa `DurableIdempotencyBindings` / `PlatformDurableIdempotencyBindings` (`IDurableIdempotencyWriter`, `KAN-457`) y Wolverine lleva los reintentos de descarga. La migración `WhatsAppChatFiles` crea `messaging.wolverine_queue_whatsapp` con `id`, `body`, `message_type`, `keep_until` y `timestamp`. Crea también `messaging.wolverine_queue_whatsapp_scheduled` con esas columnas y `execution_time`. Las dos reciben `GRANT` DML para `mt_app` y una guarda en `Down`, según `20261208035600_DedicatedQueues.cs`.
 
 **Otras columnas:** `WhatsAppFlowSessions` suma el estado `Receiving`, `ExpectedFileCount?` para mostrar la cantidad anunciada, el índice parcial `(TenantId, BindingId)` sobre `Pending` y `Receiving`, y `ReplacedBySessionId` (B16). `ListExpiredOffersAsync` y `tenant.list_whatsapp_organizations_with_expired_flow_offers` (`WhatsAppFlowSessionCleanupJob`, KAN-456) excluyen `Receiving` y conservan su `ProtectedOffer`. `WhatsAppMessages` sube `ProtectedFlowResponse` a 96 KiB y suma `MediaId`, `MediaMimeType`, `MediaSha256` y `EncryptedFileName` (`ClearText` y `ClearPersonalData` vacían el nombre, y `ListExpiredTextAsync` incluye mensajes que solo tienen nombre de archivo). En un recibo `failed` 131052 sin envío propio (B16), el webhook completa `ChannelId` y `ContactId` sobre `WhatsAppMessages`. `WhatsAppOutboundMessages` suma `OrganizationId?` (nulo en Plataforma) y `FileId?` para que `OutboxDrain` abra `StoredFiles` bajo `FORCE RLS` con `TenantJobRunner`. El diario de `IFileStore` usa una sola categoría y anota el dueño.
 

@@ -63,6 +63,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   └── ReferenceData/
 │   │   ├── ErrorHandling/
 │   │   ├── Features/
+│   │   ├── Files/  descarga HTTP de archivos privados
 │   │   ├── Hosting/
 │   │   ├── Idempotency/
 │   │   ├── Json/
@@ -85,7 +86,8 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Properties/
 │   │   ├── RateLimiting/
 │   │   ├── RequestContext/
-│   │   └── Tenancy/
+│   │   ├── Tenancy/
+│   │   └── Uploads/  admisión multipart compartida
 │   ├── ArquitecturaBaseMultitenant.AppHost/
 │   │   └── Properties/
 │   ├── ArquitecturaBaseMultitenant.Application/
@@ -201,6 +203,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Capabilities/  el invocador único y la política de los reportes (0074)
 │   │   │   ├── Companies/
 │   │   │   ├── Features/  los topes de los módulos (0069)
+│   │   │   ├── Files/  escritura, apertura y limpieza de archivos guardados
 │   │   │   ├── Home/
 │   │   │   ├── Identity/
 │   │   │   ├── Invitations/
@@ -240,6 +243,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   ├── Common/
 │   │   ├── Companies/
 │   │   ├── Features/
+│   │   ├── Files/  registros privados de Organización y Plataforma
 │   │   ├── Forms/
 │   │   ├── Invitations/
 │   │   ├── Legal/
@@ -389,6 +393,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   ├── Auth/
 │   │   │   ├── Companies/
 │   │   │   ├── Features/
+│   │   │   ├── Files/
 │   │   │   ├── Home/
 │   │   │   ├── Identity/
 │   │   │   ├── Invitations/
