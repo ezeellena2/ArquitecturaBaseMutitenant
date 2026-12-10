@@ -26,7 +26,7 @@ internal sealed class AssistantReportSheetBuilder(IAssistantReportSpreadsheet sh
         CancellationToken ct)
     {
         var timeZoneId = (await settings.FindCurrentAsync(ct))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
-        var headers = report.Columns.Select(column => ReportTexts.Column(definition, column.Key, CultureInfo.CurrentUICulture)).ToArray();
+        var headers = report.Columns.Select(column => column.Label ?? ReportTexts.Column(definition, column.Key, CultureInfo.CurrentUICulture)).ToArray();
         // Un enum, con su texto en la cultura de quien descarga («Clientes», no «Customers»).
         var rows = report.Rows.Select(row => row.Select((value, index) =>
             report.Columns[index].Type == ReportColumnType.Enum && value is string raw

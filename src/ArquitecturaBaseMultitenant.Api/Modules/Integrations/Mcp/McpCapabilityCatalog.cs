@@ -56,7 +56,7 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                 list.Add(new McpCapability(new Tool
                 {
                     Name = name,
-                    Description = ReportTexts.Name(report, CultureInfo.CurrentUICulture),
+                    Description = ReportDescription(report),
                     InputSchema = McpSchemas.Report(report),
                 }, liveInvoker, Report: report));
         }
@@ -81,6 +81,13 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
             list.Add(new McpCapability(McpFeedbackTool.Describe()));
 
         return list.OrderBy(entry => entry.Tool.Name, StringComparer.Ordinal).ToArray();
+    }
+
+    private static string ReportDescription(ReportDatasetDefinition report)
+    {
+        var culture = CultureInfo.CurrentUICulture;
+        var name = ReportTexts.Name(report, culture);
+        return ReportTexts.DynamicFields(report, culture) is { } fields ? $"{name}. {fields}" : name;
     }
 
     private static async Task<bool> CanDiscoverAsync(AssistantActionDefinition action, ICapabilityCaller organization,

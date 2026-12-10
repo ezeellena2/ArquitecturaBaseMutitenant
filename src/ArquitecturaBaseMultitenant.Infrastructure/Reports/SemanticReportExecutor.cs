@@ -24,15 +24,19 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(run.MaxRows);
-        var checkedQuery = policy.Check(query);
+        var catalog = policy.CheckShape(query);
+        if (catalog.IsFailure) return catalog.Error;
+        var definition = catalog.Value;
+        var source = queries.SingleOrDefault(candidate => candidate.DatasetId == definition.Id)
+            ?? throw new InvalidOperationException($"The dataset {definition.Id} has no registered base query.");
+        var resolved = await source.ResolveAsync(definition, query, cancellationToken);
+        if (resolved.IsFailure) return resolved.Error;
+        var checkedQuery = ReportQueryPolicy.CheckResolved(query, resolved.Value);
         if (checkedQuery.IsFailure) return checkedQuery.Error;
-        var dataset = checkedQuery.Value;
-        var source = queries.SingleOrDefault(candidate => candidate.DatasetId == dataset.Id)
-            ?? throw new InvalidOperationException($"The dataset {dataset.Id} has no registered base query.");
-        if (!await CompaniesAreOwnAsync(dataset, query, cancellationToken)) return CompanyErrors.NotFound;
+        if (!await CompaniesAreOwnAsync(definition, query, cancellationToken)) return CompanyErrors.NotFound;
 
         var timeZoneId = (await settings.FindCurrentAsync(cancellationToken))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
-        return await source.RunAsync(new ReportPlan(dataset, query, timeZoneId, run.MaxRows, day =>
+        return await source.RunAsync(new ReportPlan(checkedQuery.Value, query, timeZoneId, run.MaxRows, day =>
         {
             var range = zones.GetDayRangeUtc(day, timeZoneId);
             return (range.StartUtc, range.EndUtc);

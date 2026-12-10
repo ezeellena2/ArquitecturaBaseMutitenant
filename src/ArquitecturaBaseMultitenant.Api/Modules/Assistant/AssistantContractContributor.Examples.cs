@@ -153,6 +153,8 @@ internal sealed partial class AssistantContractContributor
             conversation["activeTurnId"] = null;
         if (schema is OpenApiSchemaReference { Reference.Id: "AssistantStateResponse" } && example is JsonObject state)
             state["monthlyBudgetProgress"] = null;
+        if (schema is OpenApiSchemaReference { Reference.Id: "AssistantReportResponse" } && example is JsonObject report)
+            report.Remove("canExport");
         if (schema is OpenApiSchemaReference { Reference.Id: "AssistantUsagePageResponse" } && example is JsonObject)
         {
             return BusinessDayUsageExample(document);

@@ -129740,6 +129740,12 @@
                 "$ref": "#/components/schemas/AssistantReportUnavailableReason"
               }
             ]
+          },
+          "canExport": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
         "description": "El reporte de un mensaje (ADR 0074, pilar 2), leído por id desde su tarjeta. El reporte guardado es solo la consulta: las filas\ny los nombres se calculan en cada lectura, con los permisos de ese momento, y van como mucho las primeras\nint AssistantTechnicalLimits.QuickRows. Con `Unavailable`, no hay columnas ni filas, y sin dataset tampoco título."

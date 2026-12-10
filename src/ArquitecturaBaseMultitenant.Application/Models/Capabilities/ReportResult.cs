@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 
 namespace ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 
@@ -16,10 +17,17 @@ public sealed record ReportRun(int MaxRows, bool WholeOnly = false, bool Named =
 /// pedido, el total y si quedó cortado. <see cref="SubjectUserIds"/> son las personas que proyecta la dimensión sujeto.
 /// </summary>
 public sealed record ReportResult(IReadOnlyList<ReportColumn> Columns, IReadOnlyList<IReadOnlyList<object?>> Rows, int TotalRows,
-    bool Truncated, IReadOnlyList<Guid> SubjectUserIds);
+    bool Truncated, IReadOnlyList<Guid> SubjectUserIds)
+{
+    /// <summary>Los clientes JSON pueden leer el decimal exacto. El Excel sigue usando los valores tipados de <see cref="Rows"/>.</summary>
+    public IReadOnlyList<IReadOnlyList<object?>> RowsForJson(ReportDatasetDefinition dataset) => !dataset.CanonicalNumericValues ? Rows
+        : [.. Rows.Select(row => (IReadOnlyList<object?>)[.. row.Select(value =>
+            value is decimal number ? VersionWireFormatter.FormatPlainDecimal(number) : value)])];
+}
 
 /// <summary>Una columna: una dimensión agrupada o una métrica, con la clave de su texto (<c>Report.&lt;dataset&gt;@&lt;v&gt;.Column.&lt;key&gt;</c>).</summary>
-public sealed record ReportColumn(string Key, ReportColumnType Type, string LabelKey);
+public sealed record ReportColumn(string Key, ReportColumnType Type, string LabelKey,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label = null);
 
 /// <summary>El tipo de una columna: el de su dimensión, o un número si es una métrica.</summary>
 public enum ReportColumnType

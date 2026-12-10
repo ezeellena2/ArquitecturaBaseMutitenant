@@ -79,7 +79,7 @@ internal sealed class McpToolEndpoint(McpCapabilityCatalog catalog, IHttpContext
             input.Sort ?? []);
         var result = await entry.Invoker!.InvokeReportAsync(dataset, query, ct);
         if (result.IsFailure) return Error(result.Error);
-        return Success(new { result.Value.Columns, result.Value.Rows, result.Value.TotalRows, result.Value.Truncated });
+        return Success(new { result.Value.Columns, Rows = result.Value.RowsForJson(dataset), result.Value.TotalRows, result.Value.Truncated });
     }
 
     private static readonly Error InvalidReport = Domain.Results.Error.Validation(ReportQueryErrors.InvalidValueCode,

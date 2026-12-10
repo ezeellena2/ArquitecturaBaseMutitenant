@@ -29,6 +29,11 @@ internal sealed class AssistantReportAvailabilityPolicy(ReportQueryPolicy datase
         return (definition, null);
     }
 
+    /// <summary>Disponibilidad de la descarga para la tarjeta; la ejecución revalida este permiso antes y después.</summary>
+    internal async Task<bool?> CanExportAsync(ReportDatasetDefinition definition, CancellationToken ct) =>
+        definition.ExportPermission is null ? null : await caller.CanInvokeAsync(definition.Access,
+            definition.ToCapability(export: true).Permissions, definition.Module, null, ct);
+
     /// <summary>
     /// Después de correr: la corrida de ahora puede proyectar personas que el turno no vio (más allá de sus filas, o que aparecieron
     /// después). Si alguna se dio de baja, el reporte deja de estar disponible igual que con las guardadas.

@@ -158,7 +158,8 @@ public sealed record AssistantReportToolData : AssistantToolData
 
 /// <summary>Un dataset de la lista precargada: su clave con versión, su nombre, sus dimensiones y sus métricas.</summary>
 public sealed record AssistantReportToolDataset(string Dataset, string Name, IReadOnlyList<AssistantReportToolDimension> Dimensions,
-    IReadOnlyList<AssistantReportToolMetric> Metrics);
+    IReadOnlyList<AssistantReportToolMetric> Metrics,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DynamicFields = null);
 public sealed record AssistantReportToolDimension(string Key, string Label, Application.Models.Capabilities.ReportDimensionType Type,
     IReadOnlyList<Application.Models.Capabilities.ReportFilterOperator> Operators, bool Groupable, bool Sortable);
 public sealed record AssistantReportToolMetric(string Key, string Label, Application.Models.Capabilities.ReportMetricKind Kind);

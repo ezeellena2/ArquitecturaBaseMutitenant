@@ -26,19 +26,23 @@ internal sealed partial class SemanticReportExecutor
     private const int MetricSlots = 5;
     private const int KeySlots = 3;
 
-    internal static async Task<Result<ReportResult>> RunAsync<TRow>(IQueryable<TRow> source,
-        IReadOnlyDictionary<string, LambdaExpression> fields, ReportPlan plan, CancellationToken ct)
+    internal static async Task<Result<ReportResult>> RunAsync<TRow>(
+        ReportQuerySource<TRow> source, ReportPlan plan, Action<IQueryable<TRow>> onRowsFiltered, CancellationToken ct)
     {
-        var filtered = source;
+        var filtered = source.Rows;
+        var fields = source.Fields;
         for (var index = 0; index < plan.Query.Filters.Count; index++)
         {
             var filter = plan.Query.Filters[index];
+            if (source.AppliedDimensions?.Contains(filter.Dimension) == true) continue;
             var applied = Filter(filtered, Field(fields, filter.Dimension), Dimension(plan, filter.Dimension).Type, filter, plan);
             if (applied is null) return InvalidValue($"filters.{index}");
             filtered = applied;
         }
 
-        var columns = Columns(plan);
+        if (plan.Named) onRowsFiltered(filtered);
+
+        var columns = Columns(plan, plan.Named ? source.ColumnLabels : null);
         IReadOnlyList<object?[]> rows;
         int total;
         if (plan.Query.GroupBy.Count == 0)
@@ -48,7 +52,8 @@ internal sealed partial class SemanticReportExecutor
         }
         else
         {
-            (rows, total) = await GroupAsync(filtered, fields, plan, ct);
+            var expanded = source.ExpandGroups?.Invoke(filtered) ?? filtered;
+            (rows, total) = await GroupAsync(expanded, fields, plan, ct);
         }
 
         var averages = plan.Query.GroupBy.Select(_ => false)
@@ -68,12 +73,19 @@ internal sealed partial class SemanticReportExecutor
         "The report query is not valid for its dataset.",
         new Dictionary<string, string[]>(StringComparer.Ordinal) { [path] = [ReportQueryErrors.InvalidValueCode] });
 
-    private static ReportColumn[] Columns(ReportPlan plan) =>
+    private static ReportColumn[] Columns(ReportPlan plan, IReadOnlyDictionary<string, string>? labels) =>
     [
         .. plan.Query.GroupBy.Select(group => new ReportColumn(group.Dimension,
-            Enum.Parse<ReportColumnType>(Dimension(plan, group.Dimension).Type.ToString()), Label(plan, group.Dimension))),
-        .. plan.Query.Metrics.Select(metric => new ReportColumn(metric.Key, ReportColumnType.Number, Label(plan, metric.Key))),
+            ColumnType(Dimension(plan, group.Dimension).Type), Label(plan, group.Dimension), labels?.GetValueOrDefault(group.Dimension))),
+        .. plan.Query.Metrics.Select(metric => new ReportColumn(metric.Key, ReportColumnType.Number, Label(plan, metric.Key),
+            labels?.GetValueOrDefault(metric.Key))),
     ];
+
+    private static ReportColumnType ColumnType(ReportDimensionType type) => type switch
+    {
+        ReportDimensionType.CivilDate => ReportColumnType.Date,
+        _ => Enum.Parse<ReportColumnType>(type.ToString()),
+    };
 
     private static string Label(ReportPlan plan, string key) => $"Report.{plan.Dataset.Id}.Column.{key}";
 
@@ -93,7 +105,7 @@ internal sealed partial class SemanticReportExecutor
 
     // ---- Filtros ----
 
-    private static IQueryable<TRow>? Filter<TRow>(IQueryable<TRow> query, LambdaExpression field, ReportDimensionType type,
+    internal static IQueryable<TRow>? Filter<TRow>(IQueryable<TRow> query, LambdaExpression field, ReportDimensionType type,
         ReportFilter filter, ReportPlan plan)
     {
         var row = field.Parameters[0];
@@ -105,7 +117,12 @@ internal sealed partial class SemanticReportExecutor
 
     private static Expression? ValuePredicate(Expression field, ReportDimensionType type, ReportFilter filter)
     {
-        var raw = filter.Op == ReportFilterOperator.In ? filter.Values! : [filter.Value!];
+        var raw = filter.Op switch
+        {
+            ReportFilterOperator.In => filter.Values!,
+            ReportFilterOperator.Between => [filter.From!, filter.To!],
+            _ => [filter.Value!],
+        };
         var values = raw.Select(value => Typed(field.Type, ReportFilterValue.Read(type, value)!)).ToArray();
         if (values.Any(value => value is null)) return null;
         if (filter.Op == ReportFilterOperator.In)
@@ -116,8 +133,19 @@ internal sealed partial class SemanticReportExecutor
         }
 
         var value = Parameter(values[0], field.Type);
-        return filter.Op == ReportFilterOperator.Neq ? Expression.NotEqual(field, value) : Expression.Equal(field, value);
+        return Compare(field, value, filter.Op, filter.Op == ReportFilterOperator.Between ? Parameter(values[1], field.Type) : null);
     }
+
+    private static BinaryExpression Compare(Expression field, Expression value, ReportFilterOperator op, Expression? ceiling) => op switch
+    {
+        ReportFilterOperator.Neq => Expression.NotEqual(field, value),
+        ReportFilterOperator.Gt => Expression.GreaterThan(field, value),
+        ReportFilterOperator.Gte => Expression.GreaterThanOrEqual(field, value),
+        ReportFilterOperator.Lt => Expression.LessThan(field, value),
+        ReportFilterOperator.Lte => Expression.LessThanOrEqual(field, value),
+        ReportFilterOperator.Between => Expression.AndAlso(Expression.GreaterThanOrEqual(field, value), Expression.LessThanOrEqual(field, ceiling!)),
+        _ => Expression.Equal(field, value),
+    };
 
     // El valor leído llevado al tipo del campo: un enum de C# por su nombre, sin distinguir mayúsculas; null si no existe.
     private static object? Typed(Type fieldType, object value)
@@ -221,24 +249,31 @@ internal sealed partial class SemanticReportExecutor
     private static Expression Key(Expression field, ReportDateBucket? bucket, ReportPlan plan)
     {
         if (bucket is not { } period) return field;
-        var nullable = field.Type == typeof(DateTime?);
-        var instant = nullable ? Expression.Property(field, nameof(Nullable<DateTime>.Value)) : field;
-        var local = Expression.Call(typeof(TimeZoneInfo), nameof(TimeZoneInfo.ConvertTimeBySystemTimeZoneId), null, instant,
-            Parameter(plan.TimeZoneId, typeof(string)));
-        Expression day = Expression.Call(typeof(DateOnly), nameof(DateOnly.FromDateTime), null, local);
-        day = period switch
-        {
-            ReportDateBucket.Week => AddDays(day, Expression.Negate(Expression.Modulo(Expression.Add(
-                Expression.Convert(Expression.Property(day, nameof(DateOnly.DayOfWeek)), typeof(int)), Expression.Constant(6)),
-                Expression.Constant(7)))),
-            ReportDateBucket.Month => AddDays(day, Expression.Subtract(Expression.Constant(1), Expression.Property(day, nameof(DateOnly.Day)))),
-            _ => day,
-        };
-        return nullable
+        var underlying = Nullable.GetUnderlyingType(field.Type);
+        var value = underlying is null ? field : Expression.Property(field, nameof(Nullable<DateOnly>.Value));
+        var day = value.Type == typeof(DateOnly) ? value : LocalDay(value, plan);
+        day = BucketDay(day, period);
+        return underlying is not null
             ? Expression.Condition(Expression.Equal(field, Expression.Constant(null, field.Type)), Expression.Constant(null, typeof(DateOnly?)),
                 Expression.Convert(day, typeof(DateOnly?)))
             : day;
     }
+
+    private static MethodCallExpression LocalDay(Expression instant, ReportPlan plan)
+    {
+        var local = Expression.Call(typeof(TimeZoneInfo), nameof(TimeZoneInfo.ConvertTimeBySystemTimeZoneId), null, instant,
+            Parameter(plan.TimeZoneId, typeof(string)));
+        return Expression.Call(typeof(DateOnly), nameof(DateOnly.FromDateTime), null, local);
+    }
+
+    private static Expression BucketDay(Expression day, ReportDateBucket period) => period switch
+    {
+        ReportDateBucket.Week => AddDays(day, Expression.Negate(Expression.Modulo(Expression.Add(
+            Expression.Convert(Expression.Property(day, nameof(DateOnly.DayOfWeek)), typeof(int)), Expression.Constant(6)),
+            Expression.Constant(7)))),
+        ReportDateBucket.Month => AddDays(day, Expression.Subtract(Expression.Constant(1), Expression.Property(day, nameof(DateOnly.Day)))),
+        _ => day,
+    };
 
     private static MethodCallExpression AddDays(Expression day, Expression days) =>
         Expression.Call(day, nameof(DateOnly.AddDays), null, days);
@@ -315,7 +350,19 @@ internal sealed partial class SemanticReportExecutor
     }
 
     private static async Task<decimal?> CountDistinctAsync<TRow, TValue>(IQueryable<TRow> query, Expression<Func<TRow, TValue>> of,
-        CancellationToken ct) => await query.Select(of).Distinct().CountAsync(ct);
+        CancellationToken ct)
+    {
+        var values = query.Select(of);
+        var type = typeof(TValue);
+        // COUNT(DISTINCT) excluye null al agrupar. El SELECT DISTINCT del total tiene que hacer lo mismo.
+        if (!type.IsValueType || Nullable.GetUnderlyingType(type) is not null)
+        {
+            var value = Expression.Parameter(type, "value");
+            var present = Expression.Lambda<Func<TValue, bool>>(Expression.NotEqual(value, Expression.Constant(null, type)), value);
+            values = values.Where(present);
+        }
+        return await values.Distinct().CountAsync(ct);
+    }
 
     private static Task<decimal?> TotalAsync<TRow>(IQueryable<TRow> query, Expression<Func<TRow, decimal?>> of, ReportMetricKind kind,
         CancellationToken ct) => kind switch

@@ -10,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 /// <see cref="AssistantTechnicalLimits.QuickRows"/>. Con <c>Unavailable</c>, no hay columnas ni filas, y sin dataset tampoco título.
 /// </summary>
 public sealed record AssistantReportResponse(Guid Id, string Dataset, int Version, string? Title, IReadOnlyList<AssistantReportColumnResponse> Columns,
-    IReadOnlyList<IReadOnlyList<JsonElement>> Rows, int TotalRows, AssistantReportUnavailableReason? Unavailable);
+    IReadOnlyList<IReadOnlyList<JsonElement>> Rows, int TotalRows, AssistantReportUnavailableReason? Unavailable,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? CanExport = null);
 
 /// <summary>Una columna de la tarjeta: su clave, su tipo y su nombre en la cultura de quien pide.</summary>
 public sealed record AssistantReportColumnResponse(string Key, ReportColumnType Type, string Label);

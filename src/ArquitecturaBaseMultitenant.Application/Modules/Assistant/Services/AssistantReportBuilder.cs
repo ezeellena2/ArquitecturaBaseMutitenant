@@ -27,7 +27,6 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// <summary>La llamada precargada al final del pedido: la lista de datasets es un dato, nunca una instrucción.</summary>
     internal const string PreloadCallId = "report-datasets-preload";
     private const int DatasetLength = AssistantReport.DatasetLength + 12;
-    private const int KeyLength = 80;
 
     private static readonly JsonElement NoArguments = JsonSerializer.SerializeToElement(new { });
     private static readonly JsonSerializerOptions QueryJson = new(JsonSerializerDefaults.Web)
@@ -85,7 +84,7 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
             Outcome = AssistantActionToolData.Accepted,
             ReportId = id,
             Columns = Columns(definition, report, culture),
-            Rows = report.Rows,
+            Rows = report.RowsForJson(definition),
             TotalRows = report.TotalRows,
             Truncated = report.Truncated,
             Draft = new AssistantReportDraft(id, definition.Key, definition.Version, Serialize(query), report.SubjectUserIds),
@@ -97,11 +96,13 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
     /// lectura que abrió quien llama: sin el acceso, el permiso o el módulo, <see cref="CapabilityErrors.NotAvailable"/>.
     /// </summary>
     internal Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, ReportQuery query, ReportRun run, CancellationToken ct) =>
-        invoker.InvokeAsync<ReportResult>(definition.ToCapability(), NoArguments, (_, inner) => executor.RunAsync(query, run, inner), ct);
+        invoker.InvokeAsync<ReportResult>(definition.ToCapability(export: run.WholeOnly), NoArguments,
+            (_, inner) => executor.RunAsync(query, run, inner), ct);
 
     /// <summary>Las columnas del resultado, con su nombre en <paramref name="culture"/>.</summary>
     internal static IReadOnlyList<AssistantReportColumnResponse> Columns(ReportDatasetDefinition definition, ReportResult report, CultureInfo culture) =>
-        [.. report.Columns.Select(column => new AssistantReportColumnResponse(column.Key, column.Type, ReportTexts.Column(definition, column.Key, culture)))];
+        [.. report.Columns.Select(column => new AssistantReportColumnResponse(column.Key, column.Type,
+            column.Label ?? ReportTexts.Column(definition, column.Key, culture)))];
 
     /// <summary>La consulta guardada de un reporte, tal como se aceptó.</summary>
     internal static ReportQuery Restore(AssistantReport report) =>
@@ -137,11 +138,12 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
         ReportTexts.Name(definition, culture),
         [.. definition.Dimensions.Select(dimension => new AssistantReportToolDimension(dimension.Key, ReportTexts.Column(definition, dimension.Key, culture),
             dimension.Type, dimension.FilterOperators, dimension.Groupable, dimension.Sortable))],
-        [.. definition.Metrics.Select(metric => new AssistantReportToolMetric(metric.Key, ReportTexts.Column(definition, metric.Key, culture), metric.Kind))]);
+        [.. definition.Metrics.Select(metric => new AssistantReportToolMetric(metric.Key, ReportTexts.Column(definition, metric.Key, culture), metric.Kind))],
+        ReportTexts.DynamicFields(definition, culture));
 
     private static JsonElement BuildSchema()
     {
-        var key = new { type = "string", maxLength = KeyLength };
+        var key = new { type = "string", maxLength = ReportQueryLimits.MaxKeyLength };
         var value = new { type = "string", maxLength = ReportQueryLimits.MaxValueLength };
         return JsonSerializer.SerializeToElement(new
         {

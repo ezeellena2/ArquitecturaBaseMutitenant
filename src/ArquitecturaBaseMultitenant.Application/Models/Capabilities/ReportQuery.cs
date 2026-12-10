@@ -41,6 +41,9 @@ public static class ReportQueryLimits
     public const int MaxMetrics = 5;
     public const int MaxSort = 3;
 
+    /// <summary>Una clave de columna, incluida la subcolumna sellada de una dimensión.</summary>
+    public const int MaxKeyLength = 96;
+
     /// <summary>Los valores de un filtro <c>in</c>.</summary>
     public const int MaxFilterValues = 50;
 

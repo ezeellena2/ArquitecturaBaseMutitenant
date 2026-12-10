@@ -20,6 +20,9 @@ public static class ReportTexts
     /// </summary>
     public static string Name(ReportDatasetDefinition dataset, CultureInfo culture) => Find(dataset, "Name", culture) ?? dataset.Id;
 
+    /// <summary>Explica cómo identificar las claves por recurso sin incluir el nombre ni valores de los recursos.</summary>
+    public static string? DynamicFields(ReportDatasetDefinition dataset, CultureInfo culture) => Find(dataset, "DynamicFields", culture);
+
     /// <summary>
     /// El nombre de un reporte: el del dataset y, si agrupa, por qué columnas («Chats de WhatsApp por Equipo y Esperando respuesta»).
     /// </summary>
@@ -28,8 +31,10 @@ public static class ReportTexts
         ArgumentNullException.ThrowIfNull(groupBy);
         var name = Name(dataset, culture);
         if (groupBy.Count == 0) return name;
-        var columns = string.Join(ResourceManager.GetString("Report.Title.And", culture) ?? " / ",
-            groupBy.Select(key => Column(dataset, key, culture).ToLower(culture)));
+        var names = groupBy.Select(key => Find(dataset, "Column." + key, culture) ?? (dataset.DynamicFields is null ? key : null))
+            .OfType<string>().Select(label => label.ToLower(culture)).ToArray();
+        if (names.Length == 0) return name;
+        var columns = string.Join(ResourceManager.GetString("Report.Title.And", culture) ?? " / ", names);
         // Sin string.Format: los textos no llevan números ni fechas, y el formato a mano solo va en DisplayFormatter.
         return (ResourceManager.GetString("Report.Title.By", culture) ?? "{0} ({1})")
             .Replace("{1}", columns, StringComparison.Ordinal)

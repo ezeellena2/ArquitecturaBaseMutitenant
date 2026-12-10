@@ -39,9 +39,11 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
                     ? Unavailable(report, definition, AssistantReportUnavailableReason.Permission)
                     : result.Error;
             if (await availability.LostSubjectAsync(report, result.Value, ct)) return Unavailable(report, definition, AssistantReportUnavailableReason.Subject);
-            var rows = result.Value.Rows.Select(row => (IReadOnlyList<JsonElement>)[.. row.Select(value => JsonSerializer.SerializeToElement(value, RowJson))]);
+            var rows = result.Value.RowsForJson(definition)
+                .Select(row => (IReadOnlyList<JsonElement>)[.. row.Select(value => JsonSerializer.SerializeToElement(value, RowJson))]);
+            var canExport = await availability.CanExportAsync(definition, ct);
             return new AssistantReportResponse(report.Id, report.Dataset, report.DatasetVersion, Title(definition, report),
-                AssistantReportBuilder.Columns(definition, result.Value, CultureInfo.CurrentUICulture), [.. rows], result.Value.TotalRows, null);
+                AssistantReportBuilder.Columns(definition, result.Value, CultureInfo.CurrentUICulture), [.. rows], result.Value.TotalRows, null, canExport);
         });
 
     public Task<Result<AssistantFileResponse>> ExportAsync(Guid reportId, AssistantReportExportFormat? format, CancellationToken ct) =>

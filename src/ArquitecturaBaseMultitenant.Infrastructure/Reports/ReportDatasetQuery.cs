@@ -10,6 +10,8 @@ internal interface IReportDatasetQuery
     /// <summary>La clave con versión del dataset que resuelve, como <c>members@1</c> (<see cref="ReportDatasetDefinition.Id"/>).</summary>
     string DatasetId { get; }
 
+    Task<Result<ReportDatasetDefinition>> ResolveAsync(ReportDatasetDefinition definition, ReportQuery query, CancellationToken cancellationToken);
+
     Task<Result<ReportResult>> RunAsync(ReportPlan plan, CancellationToken cancellationToken);
 }
 
@@ -34,6 +36,14 @@ internal abstract class ReportDatasetQuery<TRow> : IReportDatasetQuery where TRo
     /// <summary>La expresión de cada dimensión y de cada valor que mide una métrica, por su clave en la definición.</summary>
     protected abstract IReadOnlyDictionary<string, LambdaExpression> Fields { get; }
 
+    /// <summary>Resuelve únicamente campos tipados de la consulta actual, dentro del alcance autorizado de solo lectura.</summary>
+    protected virtual Task<Result<ReportDatasetDefinition>> ResolveAsync(ReportDatasetDefinition definition, ReportQuery query,
+        CancellationToken cancellationToken) => Task.FromResult(Result.Success(definition));
+
+    /// <summary>Prepara filas y expresiones después de validar la consulta con su definición concreta.</summary>
+    protected virtual Task<Result<ReportQuerySource<TRow>>> PrepareAsync(ReportPlan plan, CancellationToken cancellationToken) =>
+        Task.FromResult(Result.Success(new ReportQuerySource<TRow>(Query(), Fields)));
+
     /// <summary>Declara un campo con su tipo, para escribir <see cref="Fields"/> sin perderlo.</summary>
     protected static LambdaExpression Field<TValue>(Expression<Func<TRow, TValue>> field) => field;
 
@@ -44,10 +54,31 @@ internal abstract class ReportDatasetQuery<TRow> : IReportDatasetQuery where TRo
     protected virtual Task<IReadOnlyDictionary<Guid, string>?> NamesAsync(string dimension, IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) => Task.FromResult<IReadOnlyDictionary<Guid, string>?>(null);
 
+    /// <summary>El texto para una identidad ausente de esta dimensión, cuando el reporte lo está leyendo una persona.</summary>
+    protected virtual string? EmptyLabel(string dimension) => null;
+
+    /// <summary>Separa las cuentas de las otras identidades cuando la dimensión de personas contiene ambas.</summary>
+    protected virtual Task<IReadOnlyList<Guid>> SubjectsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken) => Task.FromResult(ids);
+
+    /// <summary>Conserva la consulta base filtrada para resolver etiquetas de la misma selección cuando lee una persona.</summary>
+    protected virtual void OnRowsFiltered(IQueryable<TRow> rows) { }
+
+    /// <summary>Adapta los valores agrupados que salen en una consulta sin nombres.</summary>
+    protected virtual ReportResult Mask(ReportPlan plan, ReportResult report) => report;
+
+    Task<Result<ReportDatasetDefinition>> IReportDatasetQuery.ResolveAsync(ReportDatasetDefinition definition, ReportQuery query,
+        CancellationToken cancellationToken) => ResolveAsync(definition, query, cancellationToken);
+
     async Task<Result<ReportResult>> IReportDatasetQuery.RunAsync(ReportPlan plan, CancellationToken cancellationToken)
     {
-        var result = await SemanticReportExecutor.RunAsync(Query(), Fields, plan, cancellationToken);
-        return result.IsFailure || !plan.Named ? result : await NameAsync(plan, result.Value, cancellationToken);
+        var prepared = await PrepareAsync(plan, cancellationToken);
+        if (prepared.IsFailure) return prepared.Error;
+        var result = await SemanticReportExecutor.RunAsync(prepared.Value, plan, OnRowsFiltered, cancellationToken);
+        if (result.IsFailure) return result.Error;
+        var value = result.Value;
+        if (value.SubjectUserIds.Count > 0)
+            value = value with { SubjectUserIds = await SubjectsAsync(value.SubjectUserIds, cancellationToken) };
+        return plan.Named ? await NameAsync(plan, value, cancellationToken) : Mask(plan, value);
     }
 
     // Las columnas agrupadas van primero, en el orden de groupBy: cada uuid que nombra algo se cambia por su nombre.
@@ -56,14 +87,27 @@ internal abstract class ReportDatasetQuery<TRow> : IReportDatasetQuery where TRo
         var rows = result.Rows.Select(row => row.ToArray()).ToArray();
         for (var index = 0; index < plan.Query.GroupBy.Count; index++)
         {
+            var dimension = plan.Query.GroupBy[index].Dimension;
             var ids = rows.Select(row => row[index]).OfType<Guid>().Distinct().ToArray();
-            if (ids.Length == 0 || await NamesAsync(plan.Query.GroupBy[index].Dimension, ids, ct) is not { } names) continue;
+            var names = ids.Length == 0 ? null : await NamesAsync(dimension, ids, ct);
+            var empty = EmptyLabel(dimension);
             foreach (var row in rows)
-                if (row[index] is Guid id) row[index] = names.TryGetValue(id, out var name) ? name : null;
+            {
+                if (row[index] is Guid id && names is not null) row[index] = names.GetValueOrDefault(id) ?? empty;
+                if (row[index] is null) row[index] = empty;
+            }
         }
         return result with { Rows = [.. rows.Select(row => (IReadOnlyList<object?>)row)] };
     }
 }
+
+/// <summary>
+/// Consulta tipada de una invocación. El área puede aplicar sus filtros compartidos sobre las filas base. La expansión, que pasa
+/// un valor múltiple a una fila por pertenencia, se usa exclusivamente al agrupar, tras filtrar las filas base.
+/// </summary>
+internal sealed record ReportQuerySource<TRow>(IQueryable<TRow> Rows, IReadOnlyDictionary<string, LambdaExpression> Fields,
+    IReadOnlySet<string>? AppliedDimensions = null, Func<IQueryable<TRow>, IQueryable<TRow>>? ExpandGroups = null,
+    IReadOnlyDictionary<string, string>? ColumnLabels = null);
 
 /// <summary>
 /// Una consulta ya validada contra su dataset, con la zona de la organización y el tope de filas; con <paramref name="WholeOnly"/>,

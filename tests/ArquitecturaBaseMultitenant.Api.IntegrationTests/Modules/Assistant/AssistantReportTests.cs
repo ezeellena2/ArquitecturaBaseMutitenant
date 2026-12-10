@@ -32,6 +32,7 @@ public sealed class AssistantReportTests
     private const string LockedDataset = "test_locked";
     private const string ManyDataset = "test_many";
     private const string LateSubjectDataset = "test_late_subject";
+    private const string ReadOnlyDataset = "test_read_without_export";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -138,6 +139,24 @@ public sealed class AssistantReportTests
         }
     }
 
+    [Fact]
+    public async Task An_additional_export_permission_hides_downloads_and_blocks_the_direct_route()
+    {
+        await using var session = await AssistantTurnTestSession.CreateAsync("business", configure: builder =>
+            builder.ConfigureTestServices(TestDatasets));
+        var conversation = await session.ConversationAsync();
+        var reportId = await SeedAsync(session, conversation.Id, ReadOnlyDataset, []);
+
+        var card = (await session.Client.GetFromJsonAsync<AssistantReportResponse>(session.Path + $"/reports/{reportId:D}",
+            AssistantTurnTestSession.Json, Ct))!;
+        Assert.Null(card.Unavailable);
+        Assert.False(card.CanExport);
+        Assert.NotEmpty(card.Rows);
+
+        using var export = await ExportAsync(session, reportId, "csv");
+        await AssistantTurnTestSession.AssertProblemAsync(export, HttpStatusCode.Conflict, AssistantErrors.ReportUnavailableCode);
+    }
+
     private static async Task AssertUnavailableAsync(AssistantTurnTestSession session, Guid reportId, string reason)
     {
         using (var card = await session.Client.GetAsync(session.Path + $"/reports/{reportId:D}", Ct))
@@ -179,7 +198,7 @@ public sealed class AssistantReportTests
         return report.Id;
     }
 
-    /// <summary>Dos datasets de prueba: uno con un permiso que nadie tiene y otro cuya consulta siempre pasa el tope de la descarga.</summary>
+    /// <summary>Datasets de prueba para permisos, privacidad y tope de descarga.</summary>
     private static void TestDatasets(IServiceCollection services)
     {
         services.AddScoped<IReportDatasetSource, TestDatasetSource>();
@@ -192,7 +211,7 @@ public sealed class AssistantReportTests
     private sealed class TestDatasetSource : IReportDatasetSource
     {
         public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } = [Dataset(LockedDataset, "test.nobody.has.it"), Dataset(ManyDataset, null),
-            Dataset(LateSubjectDataset, null)];
+            Dataset(LateSubjectDataset, null), Dataset(ReadOnlyDataset, null) with { ExportPermission = "test.nobody.has.export" }];
 
         private static ReportDatasetDefinition Dataset(string key, string? permission) => new()
         {
@@ -214,6 +233,7 @@ public sealed class AssistantReportTests
                     [.. Enumerable.Range(0, run.MaxRows).Select(index => (IReadOnlyList<object?>)[$"S{index}", 1L])], run.MaxRows + 1, true, []))),
                 // Una cuenta que no existe cuenta como baja.
                 LateSubjectDataset => Task.FromResult(Result.Success(new ReportResult(Columns, [["Active", 1L]], 1, false, [Guid.NewGuid()]))),
+                ReadOnlyDataset => Task.FromResult(Result.Success(new ReportResult(Columns, [["Active", 1L]], 1, false, []))),
                 _ => real.RunAsync(query, run, cancellationToken),
             };
 

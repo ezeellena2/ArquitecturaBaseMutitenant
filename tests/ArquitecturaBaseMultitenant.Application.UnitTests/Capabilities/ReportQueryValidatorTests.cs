@@ -163,6 +163,43 @@ public sealed class ReportQueryValidatorTests
     }
 
     [Fact]
+    public void A_resolved_schema_validates_canonical_decimals_and_civil_dates_without_changing_the_catalog()
+    {
+        const ReportDimensionType decimalType = ReportDimensionType.Number;
+        const ReportDimensionType civilDate = ReportDimensionType.CivilDate;
+        var definition = Sales with
+        {
+            Dimensions = [.. Sales.Dimensions,
+                new ReportDimension("amount", decimalType, [ReportFilterOperator.Between], Groupable: false, Sortable: false),
+                new ReportDimension("day", civilDate, [ReportFilterOperator.Between], Groupable: true, Sortable: true)],
+        };
+        var query = Query(filters:
+            [new("amount", ReportFilterOperator.Between, From: "-7.50", To: "1000.05"),
+                new("day", ReportFilterOperator.Between, From: "2026-11-02", To: "2026-11-03")],
+            groupBy: [new("day", ReportDateBucket.Week)]);
+        Assert.True(new ReportQueryPolicy([new Source(definition)]).Check(query).IsSuccess);
+        AssertRejected(_policy.Check(query), ReportQueryErrors.UnknownDimensionCode, "filters.0", "filters.1", "groupBy.0");
+
+        var reversed = query with { Filters = [query.Filters[0] with { From = "1000.06" }] };
+        AssertRejected(new ReportQueryPolicy([new Source(definition)]).Check(reversed), ReportQueryErrors.InvalidValueCode, "filters.0");
+        Assert.Null(ReportFilterValue.Read(decimalType, "1,500"));
+        Assert.Null(ReportFilterValue.Read(decimalType, "1e10"));
+    }
+
+    [Fact]
+    public void Json_can_preserve_the_decimal_text_without_changing_the_typed_excel_values()
+    {
+        var report = new ReportResult([new("total", ReportColumnType.Number, "total")],
+            [[12_345_678_901_234_567.89m], [0.0000000000000000001234m]], 2, false, []);
+        var exact = report.RowsForJson(Sales with { CanonicalNumericValues = true });
+
+        Assert.Equal("12345678901234567.89", exact[0][0]);
+        Assert.Equal("0.0000000000000000001234", exact[1][0]);
+        Assert.Same(report.Rows, report.RowsForJson(Sales));
+        Assert.IsType<decimal>(report.Rows[0][0]);
+    }
+
+    [Fact]
     public void More_than_the_limits_is_TooComplex()
     {
         var filters = Enumerable.Range(0, ReportQueryLimits.MaxFilters + 1)
@@ -197,8 +234,8 @@ public sealed class ReportQueryValidatorTests
         Assert.Equal(paths.Order(StringComparer.Ordinal), error.Errors.Keys.Order(StringComparer.Ordinal));
     }
 
-    private sealed class Source : IReportDatasetSource
+    private sealed class Source(ReportDatasetDefinition? definition = null) : IReportDatasetSource
     {
-        public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } = [Sales];
+        public IReadOnlyList<ReportDatasetDefinition> Datasets { get; } = [definition ?? Sales];
     }
 }

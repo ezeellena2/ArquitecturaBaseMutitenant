@@ -79,7 +79,7 @@ internal sealed class ReportQueryValidator : AbstractValidator<ReportQueryCheck>
     {
         if (Dimension(check, group.Dimension) is not { } dimension) return ReportQueryErrors.UnknownDimensionCode;
         if (!dimension.Groupable) return ReportQueryErrors.OperatorNotAllowedCode;
-        return (dimension.Type == ReportDimensionType.Date) == (group.Bucket is not null)
+        return ReportFilterValue.IsDate(dimension.Type) == (group.Bucket is not null)
             && (group.Bucket is null || Enum.IsDefined(group.Bucket.Value))
             && check.Query.GroupBy.Count(other => other.Dimension == group.Dimension) == 1 ? null : ReportQueryErrors.InvalidValueCode;
     }
@@ -112,11 +112,17 @@ internal sealed class ReportQueryValidator : AbstractValidator<ReportQueryCheck>
     {
         ReportFilterOperator.In => filter is { Value: null, From: null, To: null, Values.Count: > 0 }
             && filter.Values.All(value => ReportFilterValue.Read(type, value) is not null),
-        ReportFilterOperator.Between => filter is { Value: null, Values: null }
-            && ReportFilterValue.Read(type, filter.From) is DateOnly from && ReportFilterValue.Read(type, filter.To) is DateOnly to
-            && from <= to,
+        ReportFilterOperator.Between => filter is { Value: null, Values: null } && RangeIsOrdered(type, filter.From, filter.To),
         _ => filter is { Values: null, From: null, To: null } && ReportFilterValue.Read(type, filter.Value) is not null,
     };
+
+    private static bool RangeIsOrdered(ReportDimensionType type, string? from, string? to) =>
+        (ReportFilterValue.Read(type, from), ReportFilterValue.Read(type, to)) switch
+        {
+            (DateOnly start, DateOnly end) => start <= end,
+            (decimal floor, decimal ceiling) => floor <= ceiling,
+            _ => false,
+        };
 
     // Un sum, avg, min o max de un monto exige una sola moneda por fila: agrupar por ella o filtrarla con un único valor.
     private static bool SingleCurrency(ReportQueryCheck check, ReportMetric metric) =>

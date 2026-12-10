@@ -32,6 +32,15 @@ public sealed record ReportDatasetDefinition
 
     public required IReadOnlyList<ReportMetric> Metrics { get; init; }
 
+    /// <summary>Familias cerradas de claves que la consulta concreta resuelve después de autorizar el dataset.</summary>
+    public ReportDynamicFields? DynamicFields { get; init; }
+
+    /// <summary>El permiso del área que se suma a los de lectura al descargar el reporte generado.</summary>
+    public string? ExportPermission { get; init; }
+
+    /// <summary>Los números de precisión decimal se entregan como texto canónico a los clientes JSON.</summary>
+    public bool CanonicalNumericValues { get; init; }
+
     /// <summary>La dimensión que proyecta personas, de la que salen los <see cref="ReportResult.SubjectUserIds"/>.</summary>
     public string? SubjectDimension { get; init; }
 
@@ -43,7 +52,8 @@ public sealed record ReportDatasetDefinition
     /// La lectura con que <c>CapabilityInvoker</c> autoriza el dataset: su acceso, sus permisos y su módulo, sin parámetros
     /// (la consulta la valida <c>ReportQueryPolicy</c>). Igual para el Asistente, la descarga y el MCP.
     /// </summary>
-    public ReadCapability ToCapability() => new(Key, Version, Access, Permissions, Module, []);
+    public ReadCapability ToCapability(bool export = false) => new(Key, Version, Access,
+        export && ExportPermission is { } permission ? [.. Permissions, permission] : Permissions, Module, []);
 
     /// <summary>
     /// De dónde salen su nombre y sus columnas (<c>Report.&lt;dataset&gt;@&lt;versión&gt;.Name</c> y <c>.Column.&lt;key&gt;</c>, en es y en):
@@ -52,6 +62,9 @@ public sealed record ReportDatasetDefinition
     [JsonIgnore]
     public ResourceManager Texts { get; init; } = ReportTexts.ResourceManager;
 }
+
+/// <summary>Patrones anclados de las claves variables que admite el dataset. El esquema concreto se valida al ejecutar.</summary>
+public sealed record ReportDynamicFields(string DimensionPattern, string MetricPattern);
 
 /// <summary>Una dimensión de un dataset: por qué se puede filtrar, agrupar u ordenar.</summary>
 /// <param name="Key">La clave de la dimensión en el dataset.</param>
@@ -87,6 +100,10 @@ public enum ReportDimensionType
     [JsonStringEnumMemberName("bool")] Bool,
     /// <summary>La moneda ISO de un monto.</summary>
     [JsonStringEnumMemberName("currency")] Currency,
+    /// <summary>Un número decimal recibido como texto canónico.</summary>
+    [JsonStringEnumMemberName("number")] Number,
+    /// <summary>Una fecha civil ya almacenada, que no se convierte de zona horaria.</summary>
+    [JsonStringEnumMemberName("civilDate")] CivilDate,
 }
 
 /// <summary>Los operadores de un filtro, lista cerrada.</summary>
