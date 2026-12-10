@@ -436,12 +436,18 @@ Corre sobre una copia del corte, mientras se programa la siguiente, las costuras
 
 ## Verificación de la etapa 18-fotos-y-documentos
 
-Segundo hito (`verificar-etapa.js`, `clave: "18-fotos-y-documentos"`), sobre copia del corte mientras avanza la E19 en `main`; al cerrar pasa a `docs/backlog.md` («Verificación de la etapa 18-fotos-y-documentos»):
+**Verificada en main.** Las pruebas de navegador y de instalación corrieron en copias aisladas del corte.
 
-- **E2E real** (`npm run test:e2e:real`, caso `F/scripts/test-e2e-real-fotos-y-documentos.mjs` con B14): respuesta con dos fotos, un PDF y opcional vacía vista en chat, planilla, detalle y visor con descarga íntegra; rechazo y «Mandar de nuevo» sin salto de número; pérdida `131052` que reenvía una sola vez; Configuración de Formularios reflejada en la (i) del editor; en Clientes, recibir foto y mandar PDF.
-- **Galería** (`node scripts/capturar-etapa.mjs --casos scripts/capturas/etapa-18.json`), a 1440, 390 y 320 contra los tableros de la spec (en `FRM-Config-Org` y `FRM-Config-Plat`, solo los estados de la E18).
-- **Recorrido** (`node scripts/recorrido-usuario.mjs --no-build --etapa=18-fotos-y-documentos` a 1440 y 390): `fotos-y-documentos` y `archivos-en-el-chat`, registrados en `stageJourneys`.
-- **Quitar el módulo:** una corrida con base vacía para [quitar Formularios](guides/quitar-formularios.md) y otra para [quitar WhatsApp](guides/quitar-whatsapp.md) (build, tests e ingreso).
+| Comprobación | Resultado |
+|---|---|
+| Contrato y compilación | El OpenAPI regenerado coincide con el publicado y el front valida los 376 ejemplos. El back compiló con cero advertencias tras restaurar con la auditoría de NuGet activa. |
+| E2E | Respuesta con fotos y PDF, opcional vacía, visor y descarga íntegra. Pasaron el rechazo y reenvío sin hueco de numeración, un solo reenvío ante dos avisos `131052` y los adjuntos del chat. |
+| Galería | 122 comparaciones contra los tableros locales a 1440, 390 y 320 px. Verificados los arreglos de ayuda, reenvío móvil y vista previa al adjuntar. |
+| Recorrido | 20 de 20 pasos automatizados a 1440 y 390 px, con el entorno apagado al terminar. |
+| Retiro de Formularios | Instalación vacía, migración y reversión verificadas. Ingreso A2/A8 aprobado. WhatsApp conserva la descarga del PNG y el chat devuelve `available: false` para formularios. |
+| Retiro de WhatsApp | Instalación vacía, migración y reversión verificadas. Ingreso A8 aprobado y se conservan las piezas de Formularios y de archivos del núcleo. |
+
+La recepción con Meta real y el almacenamiento en la nube se prueban en la E10.
 
 ## Para después de la etapa 18-fotos-y-documentos
 
