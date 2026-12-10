@@ -42,6 +42,14 @@ public sealed class ReportQueryValidatorTests
 
     private readonly ReportQueryPolicy _policy = new([new Source()]);
 
+    [Fact]
+    public void A_null_metric_key_is_rejected_before_resolving_dataset_fields()
+    {
+        var query = Query(metrics: [new("count"), new(Key: null!)]);
+
+        AssertRejected(_policy.CheckShape(query), ReportQueryErrors.UnknownDimensionCode, "metrics.1");
+    }
+
     [Theory]
     [InlineData("status", ReportFilterOperator.Eq, "Active")]
     [InlineData("status", ReportFilterOperator.Neq, "Removed")]

@@ -79,7 +79,7 @@ internal sealed partial class FormSubmissionDatasetSource
         var contactIds = known.Select(record => record.RespondentContactId).OfType<Guid>().ToArray();
         var names = userIds.Length == 0
             ? new Dictionary<Guid, string>()
-            : new Dictionary<Guid, string>(await accounts.FindAsync(userIds, ct));
+            : new Dictionary<Guid, string>(await accounts.FindLabelsAsync(userIds, ct));
         if (contactIds.Length > 0)
         {
             foreach (var (id, label) in await contacts.ListNamesByIdAsync(contactIds, ct)) names.TryAdd(id, label);

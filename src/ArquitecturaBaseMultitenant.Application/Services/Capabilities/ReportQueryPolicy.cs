@@ -48,6 +48,15 @@ public sealed class ReportQueryPolicy(IEnumerable<IReportDatasetSource> sources)
             || query.Metrics.Any(item => item is null) || query.Sort.Any(item => item is null))
             return Whole(ReportQueryErrors.InvalidValueCode);
 
+        for (var index = 0; index < query.Metrics.Count; index++)
+        {
+            if (query.Metrics[index].Key is null)
+                return Rejected(ReportQueryErrors.UnknownDimensionCode, new Dictionary<string, string[]>(StringComparer.Ordinal)
+                {
+                    [$"metrics.{index}"] = [ReportQueryErrors.UnknownDimensionCode],
+                });
+        }
+
         return definition;
     }
 

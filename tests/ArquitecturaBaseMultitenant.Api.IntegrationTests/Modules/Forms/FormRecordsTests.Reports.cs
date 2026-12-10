@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -6,10 +7,12 @@ using ArquitecturaBaseMultitenant.Api.IntegrationTests.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
@@ -23,6 +26,46 @@ public sealed partial class FormRecordsTests
     [Fact]
     public Task Submission_dataset_declares_permissions_and_bilingual_columns() =>
         ReportDatasetJourney.AssertDeclaredAsync(factory, SubmissionId, [Permissions.Forms.RecordsRead], "forms");
+
+    [Fact]
+    public async Task Submission_report_distinguishes_unnamed_active_respondents_by_masked_email()
+    {
+        var world = await SeedAsync("Identidades de un reporte");
+        using var owner = world.Client;
+        using var firstClient = FormsTestData.Client(factory);
+        using var secondClient = FormsTestData.Client(factory);
+        var first = await AccountJourney.RegisterAsync(factory, firstClient, Ct, Email.Create($"al{Guid.NewGuid():N}@example.test").Value);
+        var second = await AccountJourney.RegisterAsync(factory, secondClient, Ct, Email.Create($"be{Guid.NewGuid():N}@example.test").Value);
+        await OrganizationJourney.AddActiveMemberAsync(factory, world.TenantId, first.UserId, Ct);
+        await OrganizationJourney.AddActiveMemberAsync(factory, world.TenantId, second.UserId, Ct);
+        var submittedAtUtc = StartUtc.AddDays(1);
+        FormRecord Answer(Guid userId, int number) => FormRecord.CreateMember(world.FormId, world.VersionIds[3], number,
+            $"whatsapp:{Guid.NewGuid():D}", "whatsapp", userId, [], submittedAtUtc, submittedAtUtc);
+
+        await ReportDatasetJourney.SeedAsync(factory, world.TenantId, db =>
+        {
+            var forgotten = Answer(world.OwnerId, 8);
+            forgotten.ForgetRespondent();
+            db.AddRange(Answer(first.UserId, 6), Answer(second.UserId, 7), forgotten);
+        });
+
+        var query = ReportDatasetJourney.Query(SubmissionDataset, [
+            new("form", ReportFilterOperator.Eq, Value: $"{world.FormId:D}"),
+            new("received", ReportFilterOperator.Gte, Value: "2026-12-02"),
+        ], ["respondent"]);
+        var named = await ReportDatasetJourney.RunAsync(factory, world.TenantId, query, named: true);
+        var labels = named.Rows.Select(row => Assert.IsType<string>(row[0])).ToArray();
+        Assert.Equal(3, labels.Length);
+        Assert.Contains(first.Email.MaskedDisplayValue, labels);
+        Assert.Contains(second.Email.MaskedDisplayValue, labels);
+        Assert.DoesNotContain(first.Email.Value, labels);
+        Assert.DoesNotContain(second.Email.Value, labels);
+        Assert.Contains(FormsTexts.ResourceManager.GetString("RecordExport.Respondent.Unknown", CultureInfo.CurrentUICulture), labels);
+
+        var structured = await ReportDatasetJourney.RunAsync(factory, world.TenantId, query);
+        Assert.Equal(new[] { first.UserId, second.UserId }.Order(), structured.Rows.Select(row => row[0]).OfType<Guid>().Order());
+        Assert.Single(structured.Rows, row => row[0] is null);
+    }
 
     [Fact]
     public async Task Submission_report_over_mcp_follows_live_record_permissions()

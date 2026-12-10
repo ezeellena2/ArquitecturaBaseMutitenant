@@ -41,6 +41,8 @@ Reportes armados por el Asistente sobre datasets declarados por cada área (KAN-
 | `form_catalogs@1` | Formularios | `formcatalogs.read` | `status`, `source`, `created_at`, `count`, `options` |
 | `form_submissions@1` | Respuestas de Formularios | `formrecords.read` y `formrecords.export` para descargar | `form`, `received`, `company`, `respondent`, `isCustomer`, `count`, `respondents`, `items` y campos sellados del formulario seleccionado |
 
+`form_submissions@1` compone en LINQ la proyección de subcolumnas selladas de la planilla de Formularios. En el lector compartido `FormRecordQueryFilters`, el SQL parametrizado por organización, pregunta y campo de catálogo extrae los valores del JSON sellado. La proyección expone los valores como tipos de .NET, incluidos `DateOnly` y `bool`.
+
 ## Cómo sumar un dataset (la receta para cada etapa)
 
 1. **La definición:** un `ReportDatasetDefinition` estático en la `DatasetSource` del área, con su clave, versión 1, acceso, los permisos de la pantalla que lista esos datos, el módulo (`null` en el núcleo), sus dimensiones y sus métricas. Si proyecta personas, `SubjectDimension`; si es por empresa, `CompanyDimension`. Si mide dinero, la métrica lleva `Money:` con su dimensión de moneda.
