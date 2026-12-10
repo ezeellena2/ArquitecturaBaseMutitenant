@@ -138,7 +138,7 @@ Llamada `{"name":"org_form_record_search_v1","arguments":{"formId":"00000000-000
 
 ### `org_form_record_v1`
 
-Consulta la respuesta sellada con `formrecords.read`. Las credenciales MCP reciben el detalle sin enlace a la conversación. Los adjuntos solo devuelven cantidad y si se respondieron.
+Consulta la respuesta sellada con `formrecords.read`. La conversación y su bandeja aparecen solo si WhatsApp está habilitado y la credencial tiene el permiso vigente de esa bandeja, `whatsapp.customers` o `whatsapp.internal`, en la organización. Los adjuntos solo devuelven cantidad y si se respondieron.
 
 Llamada `{"name":"org_form_record_v1","arguments":{"formId":"00000000-0000-0000-0000-000000000001","recordId":"00000000-0000-0000-0000-000000000002"}}`. Respuesta `{"value":{"displayNumber":"PED-000001","questions":[],"values":{}}}`.
 

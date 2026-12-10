@@ -10,7 +10,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>
 /// El origen de una respuesta que llegó por un formulario mandado desde una conversación (E15, B7, 267 y precisión 10): la clave
 /// <c>whatsapp:&lt;sesión&gt;</c> que deja la captura da quién lo mandó y cuándo. La conversación y su bandeja van solo si quien mira
-/// puede atender esa bandeja («whatsapp.customers» o «whatsapp.internal», la misma regla que para tomar un chat). Sin WhatsApp prendido
+/// puede atender esa bandeja («whatsapp.customers» o «whatsapp.internal», la misma regla que para tomar un chat). Para una credencial
+/// MCP, se leen los permisos vigentes de sus roles de organización. Sin WhatsApp prendido
 /// para la organización no hay origen: lo dice <see cref="IFeatureService"/>, como en los contactos.
 /// </summary>
 internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService features, IWhatsAppFlowSessionReader sessions,
@@ -34,7 +35,15 @@ internal sealed class WhatsAppStructuredRecordOriginSource(IFeatureService featu
         return new StructuredRecordOrigin(session.SentByUserId, session.SentAtUtc, inbox is null ? null : session.ConversationId, inbox);
     }
 
-    private async Task<bool> CanSeeAsync(WhatsAppInbox inbox, CancellationToken ct) =>
-        user.UserId is { } userId
-        && await permissions.HasPermissionAsync(userId, WhatsAppMemberAccessObserver.AttendPermission(inbox), ct);
+    private async Task<bool> CanSeeAsync(WhatsAppInbox inbox, CancellationToken ct)
+    {
+        var permission = WhatsAppMemberAccessObserver.AttendPermission(inbox);
+        if (user.IntegrationCredentialId is { } credentialId)
+        {
+            var granted = await permissions.GetIntegrationPermissionsAsync(credentialId, ct);
+            return granted.TenantId is not null && granted.Assigned.Contains(permission, StringComparer.Ordinal);
+        }
+
+        return user.UserId is { } userId && await permissions.HasPermissionAsync(userId, permission, ct);
+    }
 }
