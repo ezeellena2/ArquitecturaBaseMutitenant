@@ -1,6 +1,6 @@
 # E19 · Condiciones, cálculos y líneas (spec)
 
-**Estado:** cerrado · código listo el 2026-12-10 · spec de la etapa 19 del bloque (decisiones 53, 54, 78, 146, 168, 177, 178, 204, 206, 227, 232, 233, 235, 287 y 315), con el [formato](plantilla.md) de las etapas. De ArquitecturaBase se toman el cálculo en el bloque y su redondeo, no sus operaciones fijas (232 y 233). El bloque es lo que allá llaman «Renglones en los formularios». K2 validó y publicó siete Flows estáticos con la cuenta de prueba de Meta.
+**Estado:** cerrado · verificada · spec de la etapa 19 del bloque (decisiones 53, 54, 78, 146, 168, 177, 178, 204, 206, 227, 232, 233, 235, 287 y 315), con el [formato](plantilla.md) de las etapas. De ArquitecturaBase se toman el cálculo en el bloque y su redondeo, no sus operaciones fijas (232 y 233). El bloque es lo que allá llaman «Renglones en los formularios». K2 validó y publicó siete Flows estáticos con la cuenta de prueba de Meta.
 
 **Partes.** Esta spec no entra en un solo archivo, así que sigue en otro, con las mismas secciones. Lo que no está en la tabla está acá.
 
@@ -154,7 +154,16 @@ Redibujados y aprobados en el lienzo v189 (vigente v192, decisión 287), con el 
 | Front | Build, TypeScript y lint aprobados. Pasaron 5.048 de 5.085 en la pasada general. Se repitieron con éxito los 33 casos funcionales y se corrigieron las cuatro guardas restantes con pruebas dirigidas. |
 | Revisión | Incluyó visibilidad, cálculo, edición concurrente, captura, rendimiento, permisos vigentes, reportes, exportación y compatibilidad de despliegue. |
 
-La revisión, con su lista de control; el recorrido, en la prueba integral; y una **prueba real con Meta** con el número de una organización de prueba, abriendo cada variante en un celular:
+### Verificación operativa del 2026-12-10
+
+| Comprobación | Resultado |
+|---|---|
+| Build y contrato | Back sin advertencias, OpenAPI idéntico al publicado, 404 ejemplos validados y 38 comprobaciones de etapas cerradas. |
+| E2E | API, PostgreSQL y Chromium con Meta simulado. Publicación, recepción con tres ítems, monto oculto, total de 110 ARS, una fila por ítem en el Excel, copia del borrador y las tres salidas del bloque al final. |
+| Galería | 86 comparaciones de escritorio y teléfono contra los tableros aprobados. Detalle y chat comprobados a 320 px, sin desplazamiento horizontal. WhatsApp abre las respuestas completas en una hoja móvil y omite la pregunta oculta, como indica la spec. Los selectores de pregunta y de suma muestran la etiqueta de cada opción en una línea. |
+| Recorrido | 14/14 pasos aprobados a 1440 y 390 px, con el entorno apagado al terminar. |
+
+En la I1 de la E10 se abre cada variante en un celular con Meta y el número de una organización de prueba:
 1. «Monto» aparece solo si «¿Se concretó la venta?» es Sí; con No, la respuesta llega sin monto.
 2. Un pedido con 3 ítems (producto del catálogo y cantidad), con el «Importe» de cada ítem, Cantidad × el precio del catálogo, y el «Total» que suma los importes, en la tarjeta del chat.
 3. Un pedido con un ítem y «No» en «¿Agregás otro ítem?», y un bloque con mínimo 0 y «No» en «¿Agregás un ítem?»: los dos llegan enteros, sin cortar el formulario.
