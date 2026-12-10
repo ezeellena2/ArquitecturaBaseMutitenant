@@ -20,7 +20,8 @@ public sealed partial class BackgroundCatalogTests
 
         messages.Add(ExpectedQueuedMessage.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",
-            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)]));
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            executionTimeout: TimeSpan.FromMinutes(3)));
         messages.Add(ExpectedQueuedMessage.For<TriggerWhatsAppBroadcast>(
             "whatsapp.trigger-broadcast",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
