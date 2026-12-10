@@ -1,0 +1,70 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
+
+namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+public enum WhatsAppChatFileLinkState { Pending, Retrying, Stored, Failed, Skipped }
+
+/// <summary>Vínculo del mensaje con el único registro de archivos del núcleo.</summary>
+public abstract class WhatsAppChatFileBase : Entity
+{
+    public Guid ChatId { get; private set; }
+    public Guid MessageId { get; private set; }
+    public DateTime CreatedAtUtc { get; private set; }
+    public Guid? FileId { get; private set; }
+    public string? MetaMediaId { get; private set; }
+    public string? MediaType { get; private set; }
+    public string? Sha256 { get; private set; }
+    public string? DeclaredFileName { get; private set; }
+    public WhatsAppChatFileLinkState State { get; private set; }
+
+    public bool CanDownload => State is WhatsAppChatFileLinkState.Pending or WhatsAppChatFileLinkState.Retrying;
+
+    protected void Initialize(WhatsAppChatMessageBase message, string? mediaId, string? mediaType, string? sha256, string? declaredFileName)
+    {
+        ChatId = message.ChatId;
+        MessageId = message.Id;
+        CreatedAtUtc = message.CreatedAtUtc;
+        State = mediaId is null ? WhatsAppChatFileLinkState.Skipped : WhatsAppChatFileLinkState.Pending;
+        if (mediaId is null) return;
+        MetaMediaId = mediaId;
+        MediaType = mediaType;
+        Sha256 = sha256;
+        DeclaredFileName = declaredFileName;
+    }
+
+    public void ScheduleRetry()
+    {
+        if (CanDownload) State = WhatsAppChatFileLinkState.Retrying;
+    }
+
+    public void Fail()
+    {
+        if (!CanDownload) return;
+        State = WhatsAppChatFileLinkState.Failed;
+        ClearDownloadMetadata();
+    }
+
+    public void Skip()
+    {
+        if (!CanDownload) return;
+        State = WhatsAppChatFileLinkState.Skipped;
+        ClearDownloadMetadata();
+    }
+
+    public void Store(Guid fileId)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(fileId, Guid.Empty);
+        if (!CanDownload) throw new InvalidOperationException("The chat file is not awaiting download.");
+        FileId = fileId;
+        State = WhatsAppChatFileLinkState.Stored;
+        ClearDownloadMetadata();
+    }
+
+    private void ClearDownloadMetadata()
+    {
+        MetaMediaId = null;
+        MediaType = null;
+        Sha256 = null;
+        DeclaredFileName = null;
+    }
+}

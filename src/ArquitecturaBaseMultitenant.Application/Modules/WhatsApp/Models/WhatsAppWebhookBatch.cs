@@ -17,16 +17,21 @@ public sealed record WhatsAppWebhookTemplate(string WabaId, WhatsAppMetaTemplate
 /// <summary>Un mensaje recibido, con el nombre del perfil de WhatsApp del remitente si Meta lo mandó (C14 de la E12) y el <c>response_json</c> si es <c>nfm_reply</c> (E14, B9).</summary>
 public sealed record WhatsAppWebhookMessage(string PhoneNumberId, string Wamid, string Sender, WhatsAppMessageKind Kind,
     string? Text, string? ReplyId, DateTime OccurredAtUtc, string? ContentType = null, string? ProfileName = null,
-    string? FlowResponse = null)
+    string? FlowResponse = null, WhatsAppWebhookMedia? Media = null)
 {
     public override string ToString() => nameof(WhatsAppWebhookMessage);
 }
 /// <summary>Un mensaje enviado desde la app WhatsApp Business del celular en coexistencia (<c>smb_message_echoes</c>, B10).</summary>
 public sealed record WhatsAppWebhookEcho(string PhoneNumberId, string Wamid, string Recipient, WhatsAppMessageKind Kind,
-    string? Text, DateTime OccurredAtUtc, string? ContentType = null)
+    string? Text, DateTime OccurredAtUtc, string? ContentType = null, WhatsAppWebhookMedia? Media = null)
 {
     public override string ToString() => nameof(WhatsAppWebhookEcho);
 }
+public sealed record WhatsAppWebhookMedia(string Id, string? MediaType, string? Sha256, string? FileName)
+{
+    public override string ToString() => nameof(WhatsAppWebhookMedia);
+}
+
 /// <summary>Un estado de entrega con el precio que informó Meta (decisión 8) y, si falló, su código.</summary>
 public sealed record WhatsAppWebhookStatus(string PhoneNumberId, string Wamid, WhatsAppMessageStatus Status, DateTime OccurredAtUtc,
     string? PricingCategory = null, string? PricingType = null, int? ErrorCode = null)

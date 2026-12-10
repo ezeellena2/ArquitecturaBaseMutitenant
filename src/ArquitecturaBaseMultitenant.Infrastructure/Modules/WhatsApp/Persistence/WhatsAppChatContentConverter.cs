@@ -9,6 +9,7 @@ internal sealed class WhatsAppChatContentConverter : ValueConverter<string?, byt
 {
     internal const string ChatPurpose = "ArquitecturaBaseMultitenant.WhatsApp.ChatContent.v1";
     internal const string LinkedPurpose = "ArquitecturaBaseMultitenant.WhatsApp.LinkedContent.v1";
+    private const string ProvisionalFileNamePurpose = "ArquitecturaBaseMultitenant.WhatsApp.ProvisionalFileName.v1";
     internal const string PlatformSubpurpose = ScopedProtectedText.PlatformSubpurpose;
 
     private WhatsAppChatContentConverter(Expression<Func<string?, byte[]?>> protect, Expression<Func<byte[]?, string?>> unprotect)
@@ -18,6 +19,8 @@ internal sealed class WhatsAppChatContentConverter : ValueConverter<string?, byt
 
     public static WhatsAppChatContentConverter Organization { get; } = For(ChatPurpose, ProtectedTextScope.Organization);
     public static WhatsAppChatContentConverter Platform { get; } = For(ChatPurpose, ProtectedTextScope.Platform);
+    public static WhatsAppChatContentConverter OrganizationFileName { get; } = For(ProvisionalFileNamePurpose, ProtectedTextScope.Organization);
+    public static WhatsAppChatContentConverter PlatformFileName { get; } = For(ProvisionalFileNamePurpose, ProtectedTextScope.Platform);
     public static WhatsAppChatContentConverter Linked { get; } = For(LinkedPurpose, ProtectedTextScope.Shared);
 
     private static WhatsAppChatContentConverter For(string purpose, ProtectedTextScope scope) =>

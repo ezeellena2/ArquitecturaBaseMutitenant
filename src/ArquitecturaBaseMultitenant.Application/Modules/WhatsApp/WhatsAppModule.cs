@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Localization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
@@ -20,6 +21,12 @@ public static class WhatsAppModule
         services.AddScoped<IQueuedMessageConsumer<Models.DrainWhatsAppInbound>>(provider =>
             provider.GetRequiredService<IWhatsAppInboundDrainService>());
         services.AddScoped<IWhatsAppMessageRetentionService, WhatsAppMessageRetentionService>();
+        services.AddScoped<IWhatsAppChatFileService, WhatsAppChatFileService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.DownloadChatMedia>>(provider => provider.GetRequiredService<IWhatsAppChatFileService>());
+        services.AddScoped<WhatsAppInboundMediaWriter>();
+        services.AddScoped<WhatsAppChatMediaWriter>();
+        services.AddScoped<WhatsAppChatMediaResolver>();
+        services.AddSingleton<IFileUseContributor, WhatsAppChatFileUseContributor>();
         services.AddScoped<WhatsAppContactRemover>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppBotWriter>();
         services.AddScoped<Interfaces.Integrations.IWhatsAppInboundConsumer, WhatsAppOrganizationInboundWriter>();

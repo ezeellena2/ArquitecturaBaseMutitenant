@@ -247,6 +247,9 @@ public sealed class QueuedMessageTypeNaming : IMessageTypeNaming
 
 internal sealed class QueuedMessageRetryPolicy(QueuedMessageCatalog catalog) : IHandlerPolicy
 {
+    // Wolverine agrega los intentos al mismo match con Then y admite hasta 25 esperas por llamada a ScheduleRetry.
+    private const int ScheduleRetryBatchSize = 25;
+
     public void Apply(IReadOnlyList<HandlerChain> chains, GenerationRules rules, IServiceContainer container)
     {
         foreach (var chain in chains)
@@ -268,7 +271,11 @@ internal sealed class QueuedMessageRetryPolicy(QueuedMessageCatalog catalog) : I
 
             if (definition.RetryDelays.Count > 0)
             {
-                chain.OnAnyException().ScheduleRetry([.. definition.RetryDelays]);
+                IFailureActions retries = chain.OnAnyException();
+                foreach (var delays in definition.RetryDelays.Chunk(ScheduleRetryBatchSize))
+                {
+                    retries = retries.ScheduleRetry(delays).Then;
+                }
             }
             else
             {

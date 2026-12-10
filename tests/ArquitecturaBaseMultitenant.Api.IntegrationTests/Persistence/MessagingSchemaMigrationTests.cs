@@ -113,6 +113,42 @@ public sealed class MessagingSchemaMigrationTests
         }
     }
 
+    [Fact]
+    public async Task WhatsApp_attachment_migration_goes_back_only_when_the_dedicated_queue_is_empty()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var isolated = new ApiFactory();
+        await isolated.InitializeAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(isolated.AdminConnectionString);
+        options.UseOpenIddict<Guid>();
+        await using var db = new ApplicationDbContext(options.Options, new NoTenant());
+        var migrator = db.GetService<IMigrator>();
+        var migrations = db.GetService<IMigrationsAssembly>().Migrations.Keys.ToList();
+        var current = Assert.Single(migrations, migration => migration.EndsWith("_WhatsAppChatFiles", StringComparison.Ordinal));
+        var previous = migrations[migrations.IndexOf(current) - 1];
+
+        await migrator.MigrateAsync(current, ct);
+        var envelopeId = Guid.CreateVersion7();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO messaging.wolverine_queue_whatsapp_scheduled (id, body, message_type, execution_time)
+            VALUES ({envelopeId}, {new byte[] { 1 }}, 'whatsapp.download-chat-media', now() + interval '1 hour')
+            """, ct);
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous, ct));
+        Assert.Equal(PostgresErrorCodes.RaiseException, refused.SqlState);
+        Assert.Contains(current, await db.Database.GetAppliedMigrationsAsync(ct));
+        Assert.True(await HasScheduledQueueAsync());
+
+        Assert.Equal(1, await db.Database.ExecuteSqlAsync($"DELETE FROM messaging.wolverine_queue_whatsapp_scheduled WHERE id = {envelopeId}", ct));
+        await migrator.MigrateAsync(previous, ct);
+        Assert.False(await HasScheduledQueueAsync());
+        await migrator.MigrateAsync(current, ct);
+        Assert.True(await HasScheduledQueueAsync());
+
+        Task<bool> HasScheduledQueueAsync() => db.Database.SqlQuery<bool>($"""
+            SELECT to_regclass('messaging.wolverine_queue_whatsapp_scheduled') IS NOT NULL AS "Value"
+            """).SingleAsync(ct);
+    }
+
     private sealed class NoTenant : ITenantContext
     {
         public Guid? TenantId => null;

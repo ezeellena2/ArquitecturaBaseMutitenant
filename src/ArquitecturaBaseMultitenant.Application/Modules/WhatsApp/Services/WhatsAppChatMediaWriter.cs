@@ -1,0 +1,52 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Services.Files;
+using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+
+namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
+
+internal sealed class WhatsAppChatMediaWriter(IWhatsAppChatFileRepository links, StoredFileWriter stored, IFileIntake intake,
+    IAfterCommit afterCommit, WhatsAppLiveNoticeIssuer liveNotices)
+{
+    public async Task<int> PurgeExpiredAsync(DateTime beforeUtc, int limit, CancellationToken ct)
+    {
+        var (count, fileIds) = await links.RemoveExpiredAsync(beforeUtc, limit, ct);
+        await stored.ReleaseAsync(fileIds, ct);
+        return count;
+    }
+
+    public async Task<bool> RecordAsync(DownloadChatMedia message, WhatsAppChatFileLinkState state, string? mediaId, VerifiedFile? file,
+        CancellationToken ct)
+    {
+        var link = await links.FindForUpdateAsync(message.ChatId, message.MessageId, ct);
+        if (link is null || !link.CanDownload || mediaId is not null && mediaId != link.MetaMediaId) return false;
+
+        switch (state)
+        {
+            case WhatsAppChatFileLinkState.Retrying:
+                link.ScheduleRetry();
+                // La API sigue mostrando Pending. No hay un cambio visible para avisar.
+                return true;
+            case WhatsAppChatFileLinkState.Failed:
+                link.Fail();
+                break;
+            case WhatsAppChatFileLinkState.Skipped:
+                link.Skip();
+                break;
+            case WhatsAppChatFileLinkState.Stored when file is not null:
+                link.Store(stored.Add(file).Id);
+                afterCommit.Add(c => intake.ConfirmAsync(file, c));
+                break;
+            default:
+                throw new InvalidOperationException("The requested chat file transition is invalid.");
+        }
+
+        links.PersistClearedFileName(link);
+        if (message.TenantId is null) liveNotices.Platform(message.ChatId);
+        else await liveNotices.OrganizationAsync([message.ChatId], ct);
+        return true;
+    }
+}

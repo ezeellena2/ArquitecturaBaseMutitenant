@@ -18,7 +18,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository messages, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<WhatsAppMessageRetentionService> logger, IWhatsAppCodeQuotaRepository quotas,
     IWhatsAppChatRetentionRepository chats, WhatsAppSettingsResolver settings,
-    WhatsAppOutboxRetentionWriter retentionWriter) : IWhatsAppMessageRetentionService
+    WhatsAppOutboxRetentionWriter retentionWriter, WhatsAppChatMediaWriter attachments) : IWhatsAppMessageRetentionService
 {
     internal const int RetentionDays = 90;
     internal const int BatchSize = 100;
@@ -89,7 +89,8 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
             foreach (var link in links) link.ClearPreview();
             var copies = await chats.ListExpiredLinkedMessagesAsync(beforeUtc, BatchSize, c);
             foreach (var copy in copies) copy.ClearText();
-            return Result.Success(expired.Count + previews.Count + links.Count + copies.Count);
+            var removedFiles = await attachments.PurgeExpiredAsync(beforeUtc, BatchSize, c);
+            return Result.Success(expired.Count + previews.Count + links.Count + copies.Count + removedFiles);
         }, CommitPolicy.OnSuccess, ct));
 
     public Task<Result<int>> ClearExpiredPlatformChatsAsync(CancellationToken ct) =>
@@ -100,6 +101,7 @@ internal sealed class WhatsAppMessageRetentionService(IWhatsAppMessageRepository
             foreach (var message in expired) message.ClearContent();
             var previews = await chats.ListExpiredPlatformPreviewsAsync(beforeUtc, BatchSize, c);
             foreach (var chat in previews) chat.ClearPreview();
-            return Result.Success(expired.Count + previews.Count);
+            var removedFiles = await attachments.PurgeExpiredAsync(beforeUtc, BatchSize, c);
+            return Result.Success(expired.Count + previews.Count + removedFiles);
         }, CommitPolicy.OnSuccess, ct));
 }

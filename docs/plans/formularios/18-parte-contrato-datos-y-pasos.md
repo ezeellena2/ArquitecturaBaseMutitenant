@@ -100,6 +100,10 @@ Seis migraciones: `<fecha>_StoredFiles.cs`, `<fecha>_FormSettings.cs`, `<fecha>_
 | `MetaMediaId` | texto? | id de entrada de Meta, como texto |
 | `DeclaredFileName` | bytea? | nombre declarado por Meta, cifrado como el chat mientras no se guardó |
 | `State` | texto | `Pending`, `Retrying`, `Stored`, `Failed` o `Skipped` (`Retrying` sale como `Pending` en la API) |
+| `CreatedAtUtc` | fecha y hora UTC | hora del mensaje, indexada para que la retención encuentre los adjuntos sin texto ni autor |
+| `MediaType`, `Sha256` | texto? | declaraciones del webhook mientras espera la descarga. Se contrastan con los metadatos de Meta y se limpian al cerrar el vínculo. |
+
+La política de adjuntos del chat, aplicada tanto al recibir como al enviar, usa MB decimales: 5.000.000 bytes por foto, 16.000.000 por audio o video y 100.000.000 por documento. La captura de formularios tiene su propio límite.
 
 Sin columnas de idempotencia ni de lease/reintentos: el envío durable usa `DurableIdempotencyBindings` / `PlatformDurableIdempotencyBindings` (`IDurableIdempotencyWriter`, `KAN-457`) y los reintentos de descarga los lleva Wolverine en la cola dedicada `whatsapp` (`<fecha>_WhatsAppChatFiles.cs` crea `messaging.wolverine_queue_whatsapp` y `_scheduled` con `GRANT` DML a `mt_app` y guarda en `Down`, copiando `20261208035600_DedicatedQueues.cs`).
 

@@ -103,9 +103,10 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             if (flowResponse is null) text ??= Caption(message, type);
             // Solo identificadores de respuestas que ofrece el bot; nunca un token recibido.
             reply = BotButtons.IsKnown(reply) ? reply : null;
-            // Lo que no es texto ni respuesta se informa por su tipo, sin el archivo (D7 de la E11).
+            // Se conserva el tipo (D7). Solo los adjuntos admitidos llevan metadatos para descargar después.
             var contentType = kind == WhatsAppMessageKind.Unsupported ? Short(type) : null;
-            messages.Add(new(number, id, sender.Value.Value, kind, text, reply, time, contentType, profiles.GetValueOrDefault(from), flowResponse));
+            messages.Add(new(number, id, sender.Value.Value, kind, text, reply, time, contentType, profiles.GetValueOrDefault(from), flowResponse,
+                ReadMedia(message, contentType)));
         }
     }
 
@@ -135,9 +136,8 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
             var text = type == "text" && Property(item, "text", out var content)
                 ? Truncate(Text(content, "body"))
                 : Caption(item, type);
-            // Un archivo entra como hoy entra uno del cliente: el tipo, sin descarga hasta la E18.
             var contentType = kind == WhatsAppMessageKind.Unsupported ? Short(type) : null;
-            echoes.Add(new(number, id, recipient.Value.Value, kind, text, time, contentType));
+            echoes.Add(new(number, id, recipient.Value.Value, kind, text, time, contentType, ReadMedia(item, contentType)));
         }
     }
 
@@ -311,6 +311,21 @@ internal sealed partial class WhatsAppWebhookReader(IPhoneNumberParser phones, I
     /// <summary>Al tope del mensaje, sin partir un emoji en dos mitades.</summary>
     private static string? Truncate(string? value) => TextNormalizer.Truncate(value, WhatsAppTextLimits.MessageText);
     /// <summary>Solo claves técnicas cortas de Meta (por ejemplo «service», «regular»), nunca texto libre.</summary>
+    private static WhatsAppWebhookMedia? ReadMedia(JsonElement message, string? type)
+    {
+        var field = type == "voice" ? "audio" : type;
+        if (field is not ("image" or "audio" or "video" or "document") || !Property(message, field, out var item)
+            || WhatsAppMetaJson.NumericIdentifier(item) is not { } id)
+            return null;
+
+        var mime = Text(item, "mime_type");
+        var sha256 = Text(item, "sha256");
+        var name = Text(item, "filename");
+        return new(id, mime?.Length <= TextLimits.FileMediaType ? mime : null,
+            sha256?.Length <= TextLimits.FileSha256 ? sha256 : null,
+            name?.Length <= TextLimits.FileDownloadName ? name : null);
+    }
+
     private static string? Short(string? value) => value is { Length: > 0 and <= 40 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? value : null;
     private static string? Id(JsonElement element)
     {

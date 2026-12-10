@@ -33,6 +33,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Messaging;
 /// </summary>
 public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
+    private const int LongRetryCount = 27;
     private static readonly TimeSpan WaitDeadline = TimeSpan.FromSeconds(15);
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -224,23 +225,26 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task Exception_retries_calls_give_up_once_in_its_own_tenant_scope_and_sanitizes_dead_letter()
+    public async Task More_than_twenty_five_retries_respect_the_ring_call_give_up_once_and_sanitize_the_dead_letter()
     {
         var tenantId = Guid.NewGuid();
         var widgetId = await InsertWidgetAsync(tenantId, "widget-giveup");
 
+        var keyRing = new SwitchableKeyRing(initial: false);
         var state = new RunnerProbeState();
-        await using var host = CreateRunnerHost(state, scheduledPollSeconds: 1);
+        await using var host = CreateRunnerHost(state, extraKeyRing: keyRing, scheduledPollSeconds: 1, keyRingRetrySeconds: 1);
 
         var probeId = Guid.NewGuid();
         var giveUpWaiter = state.WaitGiveUpAsync(probeId);
 
         await EnqueueAsync(host.Services, new ThrowingProbeMessage(tenantId, probeId));
+        await keyRing.WaitForChecksAsync(2, WaitDeadline, Ct);
+        Assert.Equal(0, state.ThrowingConsumeCalls(probeId));
+        keyRing.SetMatches(true);
 
-        var giveUp = await giveUpWaiter.WaitAsync(WaitDeadline, Ct);
+        var giveUp = await giveUpWaiter.WaitAsync(TimeSpan.FromSeconds(55), Ct);
 
-        // 1 intento inicial + 2 reintentos cortos = 3 ejecuciones y 1 solo GiveUpAsync en un scope distinto con RLS activo.
-        Assert.Equal(3, state.ThrowingConsumeCalls(probeId));
+        Assert.Equal(1 + LongRetryCount, state.ThrowingConsumeCalls(probeId));
         Assert.Equal(1, state.ThrowingGiveUpCalls(probeId));
         Assert.True(giveUp.RanInDistinctScope);
         Assert.Equal(tenantId, giveUp.BoundTenantId);
@@ -480,7 +484,8 @@ public sealed class QueuedMessageRunnerTests(ApiFactory factory) : IClassFixture
                     [TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(150)]);
                 yield return QueuedMessageDefinition.For<ThrowingProbeMessage>(
                     ThrowingIdentity,
-                    [TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(150)]);
+                    [.. Enumerable.Repeat(TimeSpan.FromMilliseconds(150), LongRetryCount)],
+                    requiresKeyRing: true);
                 yield return QueuedMessageDefinition.For<PlatformActorProbeMessage>(
                     PlatformActorIdentity,
                     [],

@@ -78,7 +78,8 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
         var rows = await context.Set<WhatsAppMessage>().FromSqlInterpolated($"""
             SELECT *, xmin FROM identity."WhatsAppMessages"
             WHERE (("ProtectedFlowResponse" IS NULL AND ("EncryptedText" IS NOT NULL OR "EncryptedProfileName" IS NOT NULL))
-                OR ("ProtectedFlowResponse" IS NOT NULL AND "ProcessedAtUtc" IS NOT NULL))
+                OR ("ProtectedFlowResponse" IS NOT NULL AND "ProcessedAtUtc" IS NOT NULL)
+                OR "MediaId" IS NOT NULL)
               AND "ReceivedAtUtc" <= {beforeUtc}
             ORDER BY "ReceivedAtUtc", "Id" LIMIT {limit} FOR UPDATE SKIP LOCKED
             """).ToArrayAsync(ct);

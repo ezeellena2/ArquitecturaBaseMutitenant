@@ -88,12 +88,14 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
                 : null;
             var original = owners[inbound.Sender];
             var kind = inbound.Text is not null && text is null ? WhatsAppMessageKind.Authentication : inbound.Kind;
-            messages.Add(WhatsAppMessage.Create(inbound.PhoneNumberId, inbound.Wamid, WhatsAppMessage.InboundEventType, WhatsAppMessageDirection.Inbound,
+            var message = WhatsAppMessage.Create(inbound.PhoneNumberId, inbound.Wamid, WhatsAppMessage.InboundEventType, WhatsAppMessageDirection.Inbound,
                 kind, WhatsAppMessageStatus.Pending, inbound.OccurredAtUtc, nowUtc, contact.Id,
                 text is null ? null : protector.Protect(text), originalUserId: original?.UserId,
                 originalMethodId: original?.MethodId, replyId: inbound.ReplyId, channelId: route.Id, contentType: inbound.ContentType,
                 encryptedProfileName: profileName is null ? null : protector.Protect(profileName),
-                protectedFlowResponse: protectedFlowResponse));
+                protectedFlowResponse: protectedFlowResponse);
+            RecordMedia(message, inbound.Media, route.OrganizationId);
+            messages.Add(message);
         }
     }
 
@@ -107,10 +109,20 @@ internal sealed class WhatsAppWebhookWriter(IWhatsAppMessageRepository messages,
                 || await messages.GetEventAsync(echo.PhoneNumberId, echo.Wamid, WhatsAppMessage.EchoEventType, ct) is not null) continue;
             var contact = await contactWriter.ResolveAsync(echo.Recipient, resolved, owners, nowUtc, ct);
             var route = routes[echo.PhoneNumberId];
-            messages.Add(WhatsAppMessage.Create(echo.PhoneNumberId, echo.Wamid, WhatsAppMessage.EchoEventType, WhatsAppMessageDirection.Outbound,
+            var message = WhatsAppMessage.Create(echo.PhoneNumberId, echo.Wamid, WhatsAppMessage.EchoEventType, WhatsAppMessageDirection.Outbound,
                 echo.Kind, WhatsAppMessageStatus.Pending, echo.OccurredAtUtc, nowUtc, contact.Id,
-                echo.Text is null ? null : protector.Protect(echo.Text), channelId: route.Id, contentType: echo.ContentType));
+                echo.Text is null ? null : protector.Protect(echo.Text), channelId: route.Id, contentType: echo.ContentType);
+            RecordMedia(message, echo.Media, route.OrganizationId);
+            messages.Add(message);
         }
+    }
+
+    private void RecordMedia(WhatsAppMessage message, WhatsAppWebhookMedia? media, Guid? organizationId)
+    {
+        if (media is null) return;
+        var name = media.FileName is not { } fileName ? null
+            : organizationId is { } scope ? protector.Protect(fileName, scope) : protector.Protect(fileName);
+        message.RecordMedia(media.Id, media.MediaType, media.Sha256, name);
     }
 
     private async Task<IReadOnlyDictionary<string, WhatsAppChannel>> FilterEnabledRoutesAsync(

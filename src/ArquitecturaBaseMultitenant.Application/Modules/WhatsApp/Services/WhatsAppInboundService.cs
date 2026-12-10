@@ -48,6 +48,7 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
                         change.Chat, change.PreviousTeamId, change.PreviousWaitingSinceUtc, c);
                     liveNotices.Inbound(change.Chat, channel);
                 }
+                context.Message.ClearMedia();
                 // La fila sigue bloqueada, pero el consumidor también puede agotar el lease.
                 if (!context.Message.Complete(claim.LeaseId, clock.GetUtcNow().UtcDateTime))
                     return Result.Failure(Domain.WhatsApp.WhatsAppErrors.LeaseExpired);

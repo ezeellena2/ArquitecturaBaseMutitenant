@@ -41,6 +41,8 @@ public static class WhatsAppInfrastructureModule
         services.AddQueuedMessageCopySwitch<Application.Modules.WhatsApp.Models.CheckWhatsAppWaitingNotices>(
             static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
         services.AddScoped<IBackgroundSafetyNetParticipant, Inbound.WhatsAppInboundSafetyNetParticipant>();
+        services.AddQueuedMessageListener("whatsapp", maxParallelMessages: 2,
+            static provider => provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value.ProcessInboundInBackground);
         services.AddScheduledJob<Retention.WhatsAppMessageRetentionJob>();
         services.AddScheduledJob<WhatsAppFlowSessionCleanupJob>();
         services.AddScheduledJob<WhatsAppWaitingNoticeJob>();
@@ -71,6 +73,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
         services.AddScoped<IWhatsAppChannelPinReader, WhatsAppChannelPinReader>();
         services.AddScoped<IWhatsAppChatRepository, WhatsAppChatRepository>();
+        services.AddScoped<IWhatsAppChatFileRepository, WhatsAppChatFileRepository>();
         services.AddScoped<IPlatformWhatsAppChatRepository, PlatformWhatsAppChatRepository>();
         services.AddScoped<Application.Interfaces.Integrations.Platform.IAccountSuspensionObserver, WhatsAppAccountSuspensionObserver>();
         services.AddScoped<IWhatsAppCustomerRepository, WhatsAppCustomerRepository>();

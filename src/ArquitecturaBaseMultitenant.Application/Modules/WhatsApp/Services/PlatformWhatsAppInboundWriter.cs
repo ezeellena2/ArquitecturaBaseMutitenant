@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -13,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// entrada con la ventana de 24 horas cerrada empieza otra conversación y vuelve al bot, salvo que responda a una plantilla
 /// enviada por un operador en las últimas 24 horas y alguien la siga (B11, KAN-38).
 /// </summary>
-internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatRepository chats, IPayloadProtector protector,
+internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatRepository chats, WhatsAppInboundMediaWriter attachments,
     PlatformWhatsAppBotWriter bot, TimeProvider clock) : IWhatsAppInboundConsumer
 {
     public async Task ConsumeAsync(WhatsAppInboundContext context, CancellationToken ct)
@@ -25,7 +24,7 @@ internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatReposit
         var waId = PhoneNumber.Create(contact.WaId).Value;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var occurredAtUtc = message.OccurredAtUtc > nowUtc ? nowUtc : message.OccurredAtUtc;
-        var text = message.EncryptedText is { } cipher ? protector.Unprotect(cipher) : null;
+        var text = attachments.Unprotect(message.EncryptedText);
         await chats.LockAsync(channel.Id, waId.Value, ct);
         var chat = await chats.GetAsync(channel.Id, waId.Value, ct);
         var previousTeamId = chat?.TeamId;
@@ -40,8 +39,10 @@ internal sealed class PlatformWhatsAppInboundWriter(IPlatformWhatsAppChatReposit
             chats.Add(chat);
         }
         else if (startsWithBot) chat.RestartWithBot();
-        chats.Add(PlatformWhatsAppChatMessage.Inbound(chat.Id, message.Wamid, text,
-            WhatsAppOrganizationInboundWriter.MediaKind(message.ContentType), occurredAtUtc));
+        var received = PlatformWhatsAppChatMessage.Inbound(chat.Id, message.Wamid, text,
+            WhatsAppOrganizationInboundWriter.MediaKind(message.ContentType), occurredAtUtc);
+        chats.Add(received);
+        await attachments.RecordAsync(message, received, tenantId: null, ct);
         chat.RecordInbound(occurredAtUtc, text);
         await bot.RespondAsync(context, chat, startsWithBot, ct);
         context.WaitingChange = (chat, previousTeamId, previousWaitingSinceUtc);

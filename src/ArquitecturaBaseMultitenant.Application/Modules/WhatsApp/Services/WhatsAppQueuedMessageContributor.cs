@@ -5,7 +5,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>
-/// Declara los mensajes durables de WhatsApp en la cola <c>work</c> (ADR 0076 §4, KAN-423 y KAN-440).
+/// Declara el trabajo durable de WhatsApp y reserva su propia cola para las descargas de adjuntos (ADR 0076 §4).
 /// </summary>
 internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContributor
 {
@@ -18,6 +18,12 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
 
     public IEnumerable<QueuedMessageDefinition> Messages { get; } =
     [
+        QueuedMessageDefinition.For<DownloadChatMedia>(
+            "whatsapp.download-chat-media",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: true,
+            queue: "whatsapp",
+            executionTimeout: TimeSpan.FromMinutes(2)),
         QueuedMessageDefinition.For<DrainWhatsAppInbound>(
             "whatsapp.drain-inbound",
             DefaultRetries,

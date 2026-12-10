@@ -25,6 +25,9 @@ internal sealed class WhatsAppMessageConfiguration : IEntityTypeConfiguration<Wh
         builder.Property(value => value.ContentType).HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.FailureReason).HasMaxLength(TextLimits.ShortName);
         builder.Property(value => value.ProtectedFlowResponse);
+        builder.Property(value => value.MediaId).HasMaxLength(WhatsAppTextLimits.MetaIdentifier);
+        builder.Property(value => value.MediaMimeType).HasMaxLength(TextLimits.FileMediaType);
+        builder.Property(value => value.MediaSha256).HasMaxLength(TextLimits.FileSha256);
         builder.Ignore(value => value.IsEcho);
         builder.Ignore(value => value.IsDeliveryFailure);
         builder.Ignore(value => value.IsDeliveryStatus);

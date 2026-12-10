@@ -26,6 +26,8 @@ public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
 
     static partial void ContributeFormsQueues(List<string> queues);
 
+    static partial void ContributeWhatsAppQueues(List<string> queues);
+
     [Fact]
     public async Task Migrated_messaging_schema_matches_wolverine_configuration_and_runs_in_api_factory()
     {
@@ -33,6 +35,7 @@ public sealed partial class MessagingSchemaDriftTests(ApiFactory factory)
         var expectedDedicatedQueues = new List<string>();
         ContributeAssistantQueues(expectedDedicatedQueues);
         ContributeFormsQueues(expectedDedicatedQueues);
+        ContributeWhatsAppQueues(expectedDedicatedQueues);
 
         var declaredInFactory = factory.Services.GetRequiredService<QueuedMessageCatalog>()
             .Listeners

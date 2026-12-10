@@ -38,6 +38,10 @@ public sealed class WhatsAppMessage : Entity, IVersioned
     public string? EncryptedProfileName { get; private set; }
     /// <summary>El <c>response_json</c> cifrado de un <c>interactive.nfm_reply</c> (hasta 24 KiB, E14 §3 y B9); lo borra la retención tras procesarse.</summary>
     public string? ProtectedFlowResponse { get; private set; }
+    public string? MediaId { get; private set; }
+    public string? MediaMimeType { get; private set; }
+    public string? MediaSha256 { get; private set; }
+    public string? EncryptedFileName { get; private set; }
     public int Attempts { get; private set; }
     public Guid? LeaseId { get; private set; }
     public DateTime? LeaseUntilUtc { get; private set; }
@@ -207,8 +211,35 @@ public sealed class WhatsAppMessage : Entity, IVersioned
         FailureReason = TruncateReason(reason);
     }
     private static string TruncateReason(string reason) => reason.Length > TextLimits.ShortName ? reason[..TextLimits.ShortName] : reason;
-    public void ClearText() { EncryptedText = null; EncryptedProfileName = null; ProtectedFlowResponse = null; }
-    public void ClearPersonalData() { EncryptedText = null; EncryptedProfileName = null; ProtectedFlowResponse = null; ContactId = null; }
+    public void RecordMedia(string id, string? mediaType, string? sha256, string? encryptedFileName)
+    {
+        MediaId = id;
+        MediaMimeType = mediaType;
+        MediaSha256 = sha256;
+        EncryptedFileName = encryptedFileName;
+    }
+
+    public void ClearMedia()
+    {
+        MediaId = null;
+        MediaMimeType = null;
+        MediaSha256 = null;
+        EncryptedFileName = null;
+    }
+
+    public void ClearText()
+    {
+        EncryptedText = null;
+        EncryptedProfileName = null;
+        ProtectedFlowResponse = null;
+        ClearMedia();
+    }
+
+    public void ClearPersonalData()
+    {
+        ClearText();
+        ContactId = null;
+    }
     public void MarkOutboundAccepted(DateTime nowUtc)
     {
         if (Direction != WhatsAppMessageDirection.Outbound || nowUtc.Kind != DateTimeKind.Utc) throw new ArgumentException("Outbound UTC required.");

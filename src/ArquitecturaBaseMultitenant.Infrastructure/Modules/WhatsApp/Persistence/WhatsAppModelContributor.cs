@@ -16,6 +16,7 @@ internal sealed class WhatsAppModelContributor : IPersistenceModelContributor
         [typeof(WhatsAppChannelUsage)] = Schemas.Identity,
         [typeof(PlatformWhatsAppChat)] = Schemas.Platform,
         [typeof(PlatformWhatsAppChatMessage)] = Schemas.Platform,
+        [typeof(PlatformWhatsAppChatFile)] = Schemas.Platform,
         [typeof(PlatformWhatsAppBot)] = Schemas.Platform,
         [typeof(PlatformWhatsAppTeam)] = Schemas.Platform,
         [typeof(PlatformWhatsAppTeamNotice)] = Schemas.Platform,
