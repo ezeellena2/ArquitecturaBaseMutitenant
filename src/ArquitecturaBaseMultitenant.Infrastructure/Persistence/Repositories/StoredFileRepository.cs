@@ -43,13 +43,29 @@ internal sealed class StoredFileRepository(ApplicationDbContext context, ITenant
         return await context.Database.SqlQuery<Guid>(command).ToArrayAsync(ct);
     }
 
-    public async Task DeleteReleasedAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken ct)
+    public Task DeleteReleasedAsync(IReadOnlyCollection<Guid> fileIds, CancellationToken ct)
     {
         context.RequireTransaction();
+        if (fileIds.Count == 0) return Task.CompletedTask;
         var ids = fileIds.ToArray();
-        if (tenant.TenantId is null)
-            await context.Set<PlatformStoredFile>().Where(row => row.ReleasedAtUtc != null && ids.Contains(row.Id)).ExecuteDeleteAsync(ct);
-        else
-            await context.Set<StoredFile>().Where(row => row.ReleasedAtUtc != null && ids.Contains(row.Id)).ExecuteDeleteAsync(ct);
+        // La purga técnica toma los mismos locks que la liberación y nunca abre el nombre cifrado.
+        FormattableString command = tenant.TenantId is { } tenantId
+            ? (FormattableString)$"""
+                WITH locked AS (
+                    SELECT "Id" FROM tenant."StoredFiles"
+                    WHERE "TenantId" = {tenantId} AND "ReleasedAtUtc" IS NOT NULL AND "Id" = ANY({ids})
+                    ORDER BY "Id" FOR UPDATE)
+                DELETE FROM tenant."StoredFiles" AS file USING locked
+                WHERE file."TenantId" = {tenantId} AND file."Id" = locked."Id" AND file."ReleasedAtUtc" IS NOT NULL
+                """
+            : (FormattableString)$"""
+                WITH locked AS (
+                    SELECT "Id" FROM platform."PlatformStoredFiles"
+                    WHERE "ReleasedAtUtc" IS NOT NULL AND "Id" = ANY({ids})
+                    ORDER BY "Id" FOR UPDATE)
+                DELETE FROM platform."PlatformStoredFiles" AS file USING locked
+                WHERE file."Id" = locked."Id" AND file."ReleasedAtUtc" IS NOT NULL
+                """;
+        return context.Database.ExecuteSqlAsync(command, ct);
     }
 }

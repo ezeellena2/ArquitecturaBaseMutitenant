@@ -37,6 +37,8 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         var otherFile = Assert.Single(CreateFiles(store, other.Id, 1));
         var ownedIds = await AddAsync(host.Services, owner, ownerFiles);
         var otherId = Assert.Single(await AddAsync(host.Services, other, [otherFile]));
+        var releasedAtUtc = host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
+        await MarkAsync(host.Services, other.Id, [otherId], releasedAtUtc);
 
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -78,11 +80,21 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         store.FailOnDelete = null;
         Assert.True((await consumer.ConsumeAsync(message, Ct)).IsSuccess);
         Assert.True((await consumer.ConsumeAsync(message, Ct)).IsSuccess);
+        var repository = services.GetRequiredService<IStoredFileRepository>();
+        await work.ExecuteInTransactionAsync(async ct =>
+        {
+            await repository.DeleteReleasedAsync([ownedIds[1], otherId], ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct);
+
         var db = services.GetRequiredService<ApplicationDbContext>();
         Assert.False(await db.Set<StoredFile>().AnyAsync(file => file.Id == ownedIds[0], Ct));
         Assert.True(await db.Set<StoredFile>().AnyAsync(file => file.Id == ownedIds[1], Ct));
         Assert.Contains(ownerFiles[1].StorageKey, store.Objects);
         Assert.Contains(otherFile.StorageKey, store.Objects);
+        await using var otherScope = host.Services.CreateAsyncScope();
+        using var otherAccess = otherScope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(other.Id);
+        Assert.Equal(releasedAtUtc, await ReleasedAtAsync(otherScope.ServiceProvider, otherId));
     }
 
     [Fact]
@@ -133,8 +145,16 @@ public sealed class StoredFileLifecycleTests(ManualJobsFixture fixture)
         var organizationBatches = queue.Messages.Where(message => message.TenantId == suspended.Id).ToArray();
         Assert.Equal([StoredFileCleanupPolicy.BatchSize, 1], organizationBatches.Select(message => message.FileIds.Count));
         Assert.Equal(dueIds.Order(), organizationBatches.SelectMany(message => message.FileIds).Order());
-        Assert.Equal([platformId], Assert.Single(queue.Messages, message => message.TenantId is null).FileIds);
+        var platformBatch = Assert.Single(queue.Messages, message => message.TenantId is null);
+        Assert.Equal([platformId], platformBatch.FileIds);
         Assert.DoesNotContain(queue.Messages, message => message.TenantId == active.Id);
+
+        var consumer = services.GetRequiredService<IQueuedMessageConsumer<DeleteStoredFiles>>();
+        Assert.True((await consumer.ConsumeAsync(platformBatch, Ct)).IsSuccess);
+        Assert.DoesNotContain(platformFile.StorageKey, store.Objects);
+        Assert.DoesNotContain(platformFile.ThumbnailKey!, store.Objects);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        Assert.False(await db.Set<PlatformStoredFile>().AnyAsync(file => file.Id == platformId, Ct));
     }
 
     private WebApplicationFactory<Program> CreateHost(TestStore store, TestQueue queue) =>
