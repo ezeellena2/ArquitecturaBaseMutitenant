@@ -47,6 +47,9 @@ internal sealed class StoredFileCleanupService(IStoredFileCleanupReader reader, 
                 if (page.Count > 0)
                     await queue.SendAsync(new DeleteStoredFiles(tenant.TenantId, page.Select(file => file.Id).ToArray()), token);
 
-                return Result.Success<RetentionCursor?>(page.Count == StoredFileCleanupPolicy.BatchSize ? page[^1] : null);
+                var next = page.Count == StoredFileCleanupPolicy.BatchSize
+                    ? new RetentionCursor(page[^1].AtUtc, page[^1].Id)
+                    : null;
+                return Result.Success<RetentionCursor?>(next);
             }, CommitPolicy.OnSuccess, ct));
 }

@@ -5,7 +5,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Pe
 public interface IWhatsAppChatUploadReader
 {
     Task<bool> ExistsAsync(WhatsAppInbox? inbox, Guid chatId, CancellationToken ct);
-    Task<WhatsAppChatUploadTarget?> FindAsync(bool platform, Guid messageId, CancellationToken ct);
+    Task<WhatsAppChatUploadRow?> FindAsync(bool platform, Guid messageId, CancellationToken ct);
 }
 
-public sealed record WhatsAppChatUploadTarget(WhatsAppInbox? Inbox);
+public sealed record WhatsAppChatUploadRow(WhatsAppInbox? Inbox);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -68,6 +69,6 @@ internal sealed class FormSettingsService(IFormSettingsReader reader, IFormSetti
         });
 
     private static ValidationError InvalidSize(int maximum) => FieldErrors.On(FormSettingsErrors.Invalid,
-        nameof(UpdateFormSettingsRequest.MaxFileMiB), FormsTexts.Get("Forms.Settings.Invalid.Range")
-            .Replace("{0}", maximum.ToString(CultureInfo.CurrentCulture), StringComparison.Ordinal));
+        nameof(UpdateFormSettingsRequest.MaxFileMiB), DisplayFormatter.FormatResource(
+            FormsTexts.Get("Forms.Settings.Invalid.Range"), CultureInfo.CurrentCulture, maximum));
 }

@@ -1,9 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
-using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ArquitecturaBaseMultitenant.ArchitectureTests;
 
@@ -119,11 +119,15 @@ public sealed class WhatsAppChatFileHttpContractTests
         schemas.GetProperty(reference.GetProperty("$ref").GetString()!.Split('/')[^1]);
 
     [Fact]
-    public void The_upload_stub_does_not_bind_the_request_body()
+    public void The_multipart_limits_include_the_largest_file_and_its_overhead()
     {
         var attachment = typeof(WhatsAppConversationsControllerBase).GetMethod(nameof(WhatsAppConversationsControllerBase.SendAttachment));
         Assert.NotNull(attachment);
-        var temporary = attachment.GetCustomAttributes<ProducesProblemAttribute>().Any(value => value.StatusCode == 501);
-        if (temporary) Assert.Empty(attachment.GetParameters());
+        var requestLimit = Assert.Single(attachment.GetCustomAttributesData(), data => data.AttributeType == typeof(RequestSizeLimitAttribute));
+        var bytes = Assert.IsType<long>(requestLimit.ConstructorArguments[0].Value);
+        var formLimit = attachment.GetCustomAttribute<RequestFormLimitsAttribute>();
+        Assert.NotNull(formLimit);
+        Assert.Equal(WhatsAppChatFileBase.MaxBytes + 64L * 1024, bytes);
+        Assert.Equal(bytes, formLimit.MultipartBodyLengthLimit);
     }
 }

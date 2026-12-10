@@ -4,3 +4,5 @@ public sealed record ReleasedFileRow(Guid Id, string StorageKey, string? Thumbna
 {
     public override string ToString() => nameof(ReleasedFileRow);
 }
+
+public sealed record ReleasedFileCursorRow(DateTime AtUtc, Guid Id);

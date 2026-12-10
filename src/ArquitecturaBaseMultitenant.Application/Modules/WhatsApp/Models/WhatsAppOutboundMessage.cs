@@ -94,8 +94,11 @@ public sealed record WhatsAppOutboundMessage(string PhoneNumberId, string To, st
     /// Cómo se encola (ADR 0066): detrás de lo anterior del mismo chat (el número que manda y el que recibe, que la cola guarda
     /// solo como HMAC), con su turno (lo que contesta antes que los avisos) y su vencimiento obligatorio (<paramref name="discardAfterUtc"/>).
     /// </summary>
-    public OutboxEnqueueOptions QueueOptions(OutboxPriority priority, DateTime discardAfterUtc, DateTime? notBeforeUtc = null) =>
-        new(PhoneNumberId + "|" + To, priority, DiscardAfterUtc: discardAfterUtc, TenantId: OrganizationId ?? BroadcastOrganizationId, NotBeforeUtc: notBeforeUtc);
+    public OutboxEnqueueOptions QueueOptions(OutboxPriority priority, DateTime discardAfterUtc, DateTime? notBeforeUtc = null)
+    {
+        var organizationId = OrganizationId ?? BroadcastOrganizationId;
+        return new(PhoneNumberId + "|" + To, priority, DiscardAfterUtc: discardAfterUtc, TenantId: organizationId, NotBeforeUtc: notBeforeUtc);
+    }
 
     public override string ToString() => nameof(WhatsAppOutboundMessage);
 }

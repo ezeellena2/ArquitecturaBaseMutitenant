@@ -197,6 +197,7 @@ public sealed partial class TenantScopeUsageTests
             OutboxRetentionJob,
             OutboxDeliveryProcessor,
             OutboxSettlementNotifier,
+            "ArquitecturaBaseMultitenant.Infrastructure.Files.StoredFileSafetyNetJob",
             IdempotencyCleanupJob,
             QueuedMessageRunner,
         };

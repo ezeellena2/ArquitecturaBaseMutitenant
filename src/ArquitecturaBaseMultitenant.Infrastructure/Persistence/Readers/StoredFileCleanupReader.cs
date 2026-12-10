@@ -40,7 +40,7 @@ internal sealed class StoredFileCleanupReader(ApplicationDbContext context, ITen
         await context.Database.SqlQuery<Guid>(
             $"SELECT platform.find_organizations_with_released_files({cutoffUtc}) AS \"Value\"").ToArrayAsync(ct);
 
-    public async Task<IReadOnlyList<RetentionCursor>> ListReleasedPageAsync(DateTime cutoffUtc, RetentionCursor? after,
+    public async Task<IReadOnlyList<ReleasedFileCursorRow>> ListReleasedPageAsync(DateTime cutoffUtc, RetentionCursor? after,
         CancellationToken ct)
     {
         var afterAtUtc = after?.AtUtc ?? DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
@@ -59,7 +59,7 @@ internal sealed class StoredFileCleanupReader(ApplicationDbContext context, ITen
                 WHERE "ReleasedAtUtc" < {cutoffUtc} AND ("ReleasedAtUtc", "Id") > ({afterAtUtc}, {afterId})
                 ORDER BY "ReleasedAtUtc", "Id" LIMIT {limit}
                 """;
-        return await context.Database.SqlQuery<RetentionCursor>(query).ToArrayAsync(ct);
+        return await context.Database.SqlQuery<ReleasedFileCursorRow>(query).ToArrayAsync(ct);
     }
 
     private static Task<ReleasedFileRow[]> ReleasedAsync<T>(DbSet<T> set, Guid[] ids, CancellationToken ct) where T : StoredFileBase =>

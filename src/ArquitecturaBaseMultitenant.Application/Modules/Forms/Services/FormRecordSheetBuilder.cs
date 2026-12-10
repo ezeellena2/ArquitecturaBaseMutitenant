@@ -108,7 +108,8 @@ internal sealed class FormRecordSheetBuilder(DisplayFormatter formatter, ITimeZo
         FormRecordBoolValueResponse boolean => new FormRecordCell(null, Boolean: boolean.Bool),
         FormRecordChoicesValueResponse choices => Joined(choices.Choices.Select(choice => choice.Label)),
         FormRecordFilesValueResponse files => new FormRecordCell(
-            $"{files.Files.Count.ToString(texts.Profile.Culture)}: {string.Join(Separator, files.Files.Select(file => file.Name))}"),
+            DisplayFormatter.FormatResource("{0}: {1}", texts.Profile, files.Files.Count,
+                string.Join(Separator, files.Files.Select(file => file.Name)))),
         _ => FormRecordCell.Blank,
     };
 

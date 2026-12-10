@@ -20,7 +20,10 @@ public sealed class DisplayFormatter(
     TimeProvider clock)
 {
     internal static string FormatResource(string template, CultureProfile profile, params object[] args) =>
-        string.Format(profile.Culture, template, args);
+        FormatResource(template, profile.Culture, args);
+
+    internal static string FormatResource(string template, CultureInfo culture, params object[] args) =>
+        string.Format(culture, template, args);
 
     private static readonly (decimal Divisor, string Unit)[] CompactUnits =
     [
