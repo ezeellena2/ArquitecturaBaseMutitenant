@@ -191,6 +191,19 @@ public static class WhatsAppErrors
     public const string FlowValidationFailedCode = "WhatsApp.Flow.ValidationFailed";
     public static readonly Error FlowValidationFailed = Error.Failure(FlowValidationFailedCode, "WhatsApp didn't accept the form.");
 
+    public const string FlowConditionNotSupportedCode = "WhatsApp.Flow.ConditionNotSupported";
+    public static Error FlowConditionNotSupported(string reason) => Error.Validation(FlowConditionNotSupportedCode,
+        "WhatsApp can't show this condition.", new Dictionary<string, object?> { ["reason"] = reason });
+
+    public const string FlowRowsMinimumOverLimitCode = "WhatsApp.Flow.RowsMinimumOverLimit";
+    public static Error FlowRowsMinimumOverLimit(int limit, int minimum) => Error.Validation(FlowRowsMinimumOverLimitCode,
+        "This block requires more items than WhatsApp allows.",
+        new Dictionary<string, object?> { ["limit"] = limit, ["minimum"] = minimum });
+
+    public const string FlowValidationUnlocatedCode = "WhatsApp.Flow.ValidationUnlocated";
+    public static readonly Error FlowValidationUnlocated = Error.Failure(FlowValidationUnlocatedCode,
+        "WhatsApp didn't accept how the app built the form. It isn't a problem with your questions: if it happens again, contact support.");
+
     public const string FlowAccountUnavailableCode = "WhatsApp.Flow.AccountUnavailable";
     public static readonly Error FlowAccountUnavailable = Error.ServiceUnavailable(FlowAccountUnavailableCode, "The WhatsApp account isn't available.");
 

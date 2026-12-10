@@ -28,6 +28,15 @@ public sealed class FormsContractExamplesCoverageTests
         ["PUT /api/organization/forms/{id}/draft 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["POST /api/organization/forms/{id}/publications 400 Forms.Draft.RecipientFilterInvalid"] = "E16 B7: filtro de una pregunta que no sirve, en questions.{i}.recipientFilters.{j} (K1 publica el código)",
         ["Forms.Draft.RecipientFilterForCustomers"] = "E16 B7: filtro según quien lo recibe en un formulario solo para clientes (K1 publica el código)",
+        ["Forms.Draft.ConditionInvalid"] = "E19 B3: condición que el borrador no puede guardar. B10 graba el ejemplo.",
+        ["Forms.Draft.FormulaInvalid"] = "E19 B3: fórmula que el borrador no puede guardar. B10 graba el ejemplo.",
+        ["Forms.Draft.RowsInvalid"] = "E19 B3: configuración de bloque que el borrador no puede guardar. B10 graba el ejemplo.",
+        ["Forms.Draft.RowsEmpty"] = "E19 B3: bloque vacío en los problemas de publicación. B10 graba el ejemplo.",
+        ["WhatsApp.Flow.ConditionNotSupported"] = "E19 B4: condición fuera del perfil del canal en los problemas de publicación. B10 graba el ejemplo.",
+        ["WhatsApp.Flow.RowsMinimumOverLimit"] = "E19 B4: mínimo del bloque fuera del límite del canal en los problemas de publicación. B10 graba el ejemplo.",
+        ["WhatsApp.Flow.ValidationUnlocated"] = "E19 B4: rechazo del canal en el estado de publicación. B10 graba el ejemplo.",
+        ["Forms.Record.RowsInvalid"] = "E19 B6: captura rechazada en la tarjeta de la respuesta. B10 graba el ejemplo.",
+        ["Forms.RecordExport.TooManyRows"] = "E19 B8: exportación con más de 100.000 filas. B10 graba el ejemplo.",
     };
 
     [Fact]

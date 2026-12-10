@@ -65,6 +65,10 @@
   <data name="Forms.Definition.HasOpenSends" xml:space="preserve"><value>It has open sends and can&#x27;t be deleted.</value></data>
   <data name="Forms.Definition.Ambiguous" xml:space="preserve"><value>That name matches more than one form: say which one.</value></data>
   <data name="Forms.Draft.QuestionInvalid" xml:space="preserve"><value>Check this question.</value></data>
+  <data name="Forms.Draft.ConditionInvalid" xml:space="preserve"><value>Check this condition.</value></data>
+  <data name="Forms.Draft.FormulaInvalid" xml:space="preserve"><value>Check the formula and the data it uses.</value></data>
+  <data name="Forms.Draft.RowsInvalid" xml:space="preserve"><value>Check the block limits and its questions.</value></data>
+  <data name="Forms.Draft.RowsEmpty" xml:space="preserve"><value>Add at least one question to the block.</value></data>
   <data name="Forms.Draft.TooManyQuestions" xml:space="preserve"><value>Up to 40 questions.</value></data>
   <data name="Forms.Draft.TooManyOptions" xml:space="preserve"><value>Up to 50 options; 20 for several.</value></data>
   <data name="Forms.Draft.CatalogUnavailable" xml:space="preserve"><value>This catalog can&#x27;t be used.</value></data>
@@ -84,12 +88,14 @@
   <data name="Forms.Meta.TooManyCalls" xml:space="preserve"><value>We asked WhatsApp too many times in a row. Try again in a moment.</value></data>
   <data name="Forms.Preview.NotAvailable" xml:space="preserve"><value>This version has no official preview.</value></data>
   <data name="Forms.Record.InvalidResponse" xml:space="preserve"><value>The response doesn&#x27;t match.</value></data>
+  <data name="Forms.Record.RowsInvalid" xml:space="preserve"><value>We couldn&#x27;t save the items in the response.</value></data>
   <data name="Forms.Record.ReplayConflict" xml:space="preserve"><value>The response arrived again, different.</value></data>
   <data name="Forms.Record.NotAllowed" xml:space="preserve"><value>They can no longer answer forms.</value></data>
   <data name="Forms.Record.OptionWithdrawn" xml:space="preserve"><value>They chose a deactivated option.</value></data>
   <data name="Forms.Record.NotFound" xml:space="preserve"><value>We couldn't find that response.</value></data>
   <data name="Forms.RecordFilter.Invalid" xml:space="preserve"><value>This filter isn't valid.</value></data>
   <data name="Forms.RecordExport.TooMany" xml:space="preserve"><value>The limit is 10,000 responses. Narrow the table filters.</value></data>
+  <data name="Forms.RecordExport.TooManyRows" xml:space="preserve"><value>The Excel file would have more than 100,000 rows, one per item. Narrow the filters or remove the block from the columns.</value></data>
   <data name="Forms.RecordExport.Busy" xml:space="preserve"><value>You already have an export in progress. Wait for it to finish.</value></data>
   <data name="Forms.RecordExport.TimedOut" xml:space="preserve"><value>We couldn't build the file. Try again.</value></data>
   <data name="Forms.RecordExport.TooManyAtOnce" xml:space="preserve"><value>There are too many exports in progress. Try again in a moment.</value></data>

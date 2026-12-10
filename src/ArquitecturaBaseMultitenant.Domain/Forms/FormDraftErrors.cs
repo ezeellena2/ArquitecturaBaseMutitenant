@@ -16,6 +16,22 @@ public static class FormDraftErrors
     public static Error QuestionInvalid(int index) =>
         Field(QuestionInvalidCode, "Check this question.", $"questions.{index}", ErrorType.Validation);
 
+    public const string ConditionInvalidCode = "Forms.Draft.ConditionInvalid";
+    public static Error ConditionInvalid(int index, int conditionIndex) =>
+        Field(ConditionInvalidCode, "Check this condition.", $"questions.{index}.visibleIf.{conditionIndex}", ErrorType.Validation);
+
+    public const string FormulaInvalidCode = "Forms.Draft.FormulaInvalid";
+    public static Error FormulaInvalid(int index) =>
+        Field(FormulaInvalidCode, "Check the formula and the data it uses.", $"questions.{index}.calculation", ErrorType.Validation);
+
+    public const string RowsInvalidCode = "Forms.Draft.RowsInvalid";
+    public static Error RowsInvalid(int index) =>
+        Field(RowsInvalidCode, "Check the block limits and its questions.", $"questions.{index}.rows", ErrorType.Validation);
+
+    public const string RowsEmptyCode = "Forms.Draft.RowsEmpty";
+    public static Error RowsEmpty(int index) =>
+        Field(RowsEmptyCode, "Add at least one question to the block.", $"questions.{index}", ErrorType.Validation);
+
     public const string TooManyQuestionsCode = "Forms.Draft.TooManyQuestions";
     public static readonly Error TooManyQuestions =
         Field(TooManyQuestionsCode, "Up to 40 questions.", "questions", ErrorType.Validation);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using Microsoft.OpenApi;
@@ -9,6 +10,9 @@ internal sealed partial class WhatsAppAttentionContractContributor
 {
     private const string FormsPreviewPath = "/api/organization/forms/{id}/versions/{versionId}/preview";
 
+    private static readonly string[] UnsupportedConditionReasons =
+        ["number", "date", "multiple", "catalogValues", "chain", "unansweredConditional", "file"];
+
     private static void DescribeFormSchemas(IDictionary<string, IOpenApiSchema> schemas)
     {
         // El DTO usa null para omitir el indicador. En JSON, cuando está presente, es un booleano.
@@ -18,6 +22,7 @@ internal sealed partial class WhatsAppAttentionContractContributor
         if (Property(schemas, "WhatsAppFormValueResponse", "value") is { } formValue)
         {
             formValue.Type = null;
+            formValue.Description = "Un cálculo muestra su valor formateado con su moneda cuando aplica. Un bloque entrega un texto por ítem en su orden.";
             formValue.OneOf =
             [
                 new OpenApiSchema { Type = JsonSchemaType.String },
@@ -29,6 +34,25 @@ internal sealed partial class WhatsAppAttentionContractContributor
                 },
                 new OpenApiSchema { Type = JsonSchemaType.Null },
             ];
+        }
+        if (schemas.TryGetValue("WhatsAppFormValueType", out var type) && type is OpenApiSchema formValueType)
+            formValueType.Enum = [.. formValueType.Enum ?? [], JsonValue.Create("Calculation")!, JsonValue.Create("Rows")!];
+        if (Property(schemas, "FormPublicationResponse", "errorCode") is { } publicationCode)
+            publicationCode.Description += $" {WhatsAppErrors.FlowValidationUnlocatedCode} indica un rechazo de WhatsApp sin una pregunta asociada.";
+        if (schemas.TryGetValue("FormPublicationIssueResponse", out var issue) && issue is OpenApiSchema { Properties: { } properties })
+        {
+            properties["reason"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Enum = [.. UnsupportedConditionReasons.Select(reason => (JsonNode)JsonValue.Create(reason)!)],
+                Description = $"Motivo de {WhatsAppErrors.FlowConditionNotSupportedCode}.",
+            };
+            properties["minimum"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Format = "int32",
+                Description = $"Mínimo configurado en el bloque cuando se informa {WhatsAppErrors.FlowRowsMinimumOverLimitCode}.",
+            };
         }
     }
 

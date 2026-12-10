@@ -60,6 +60,7 @@ internal sealed partial class FormsContractContributor
         if (Property(schemas, "FormRecordFacetOptionsHttpRequest", "pageSize") is { } facetPageSize)
             facetPageSize.Enum = [.. PagedRequest.AllowedPageSizes.Select(size => (JsonNode)JsonValue.Create(size)!), null!];
         DescribeFileSettingsSchema(schemas);
+        DescribeLogicSchemas(document, schemas);
     }
 
     private static void DescribeFileSettingsSchema(IDictionary<string, IOpenApiSchema> schemas)
@@ -118,7 +119,8 @@ internal sealed partial class FormsContractContributor
                     ? "Configuración de Formularios de Plataforma."
                     : "Formularios y respuestas de la organización (E14, E15 y E17). La organización sale del token; un formulario o respuesta ajenos, borrados o con forms apagada responden 404.";
                 HttpContractDocumentation.Describe(document, path, method,
-                    context + " " + FormDescription(path, method), errors, idempotent: idempotent, authenticated: true);
+                    context + " " + FormDescription(path, method) + FormLogicDescription(path, method), errors,
+                    idempotent: idempotent, authenticated: true);
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
                 operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(platform ? "platform" : "business")!);
                 operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray(JsonValue.Create(FormPermission(path, method))));
@@ -280,6 +282,9 @@ internal sealed partial class FormsContractContributor
             Add(400, FormDraftErrors.CatalogUnavailableCode, "questions.{i}.catalogId");
             Add(400, FormDraftErrors.RecipientFilterInvalidCode, "questions.{i}.recipientFilters.{j}");
             Add(400, FormDraftErrors.RecipientFilterForCustomersCode, "questions.{i}");
+            Add(400, FormDraftErrors.ConditionInvalidCode, "questions.{i}.visibleIf.{j}");
+            Add(400, FormDraftErrors.FormulaInvalidCode, "questions.{i}.calculation");
+            Add(400, FormDraftErrors.RowsInvalidCode, "questions.{i}.rows");
         }
         if (createPublication)
         {
@@ -309,6 +314,7 @@ internal sealed partial class FormsContractContributor
         if (recordExport)
         {
             Add(409, FormRecordExportErrors.TooManyCode);
+            Add(409, FormRecordExportErrors.TooManyRowsCode);
             Add(409, FormRecordExportErrors.BusyCode);
             Add(429, FormRecordExportErrors.TooManyAtOnceCode);
             Add(503, FormRecordExportErrors.TimedOutCode);

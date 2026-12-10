@@ -81,6 +81,8 @@ internal sealed partial class WhatsAppAttentionContractContributor : IHttpContra
                     "Atención por WhatsApp (ADR 0038). La organización sale del token y el número de Meta; nunca del cuerpo.",
                     errors, idempotent: method == HttpMethod.Post && IsCreation(path), authenticated: true);
                 Append(operation, Description(path));
+                if (method == HttpMethod.Get && path.EndsWith("/forms", StringComparison.Ordinal))
+                    Append(operation, " En E19, optionCounts y offerProblems incluyen las preguntas de catálogo del bloque con sus filtros por destinatario.");
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
                 operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(path.StartsWith("/api/me/", StringComparison.Ordinal) ? "consumer"
                     : path.StartsWith("/api/organization/", StringComparison.Ordinal) ? "business" : "platform")!);

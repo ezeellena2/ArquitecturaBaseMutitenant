@@ -594,6 +594,15 @@
   <data name="WhatsApp.Flow.ProviderRejected" xml:space="preserve">
     <value>WhatsApp rechazó la publicación.</value>
   </data>
+  <data name="WhatsApp.Flow.ConditionNotSupported" xml:space="preserve">
+    <value>WhatsApp no puede mostrar esta condición.</value>
+  </data>
+  <data name="WhatsApp.Flow.RowsMinimumOverLimit" xml:space="preserve">
+    <value>En WhatsApp se cargan hasta {0} ítems; el mínimo es {1}.</value>
+  </data>
+  <data name="WhatsApp.Flow.ValidationUnlocated" xml:space="preserve">
+    <value>WhatsApp no aceptó cómo la app armó el formulario. No es un problema de tus preguntas: si vuelve a pasar, avisá a soporte.</value>
+  </data>
   <data name="WhatsApp.Flow.ValidationFailed" xml:space="preserve">
     <value>WhatsApp no aceptó el formulario.</value>
   </data>

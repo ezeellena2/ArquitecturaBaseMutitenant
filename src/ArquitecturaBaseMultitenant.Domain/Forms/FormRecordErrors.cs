@@ -16,6 +16,9 @@ public static class FormRecordErrors
     public const string InvalidResponseCode = "Forms.Record.InvalidResponse";
     public static readonly Error InvalidResponse = Error.Validation(InvalidResponseCode, "The response doesn't match.");
 
+    public const string RowsInvalidCode = "Forms.Record.RowsInvalid";
+    public static readonly Error RowsInvalid = Error.Validation(RowsInvalidCode, "We couldn't save the items in the response.");
+
     public const string ReplayConflictCode = "Forms.Record.ReplayConflict";
     public static readonly Error ReplayConflict = Error.Conflict(ReplayConflictCode, "The response arrived again, different.");
 
