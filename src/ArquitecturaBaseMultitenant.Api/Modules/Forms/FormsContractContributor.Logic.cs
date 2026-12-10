@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using Microsoft.OpenApi;
 
@@ -20,6 +21,11 @@ internal sealed partial class FormsContractContributor
         if (LogicSchema(schemas, "FormQuestionType") is not { } questionType) return;
         ExtendLogicEnum(questionType, "Calculation", "Rows");
         DescribeLogicDefinition(document, schemas);
+        // Las rutas ya reciben estos modelos, y conservan el contrato estricto de variantes publicado en K1.
+        schemas.Remove(nameof(FormLogicConditionInput));
+        schemas.Remove(nameof(FormCalculationInput));
+        schemas.Remove(nameof(FormFormulaTokenInput));
+        schemas.Remove(nameof(FormRowsInput));
         DescribeLogicPublication(schemas);
         DescribeLogicRecords(document, schemas);
         if (Property(schemas, "WhatsAppChatMessageFormResponse", "errorCode") is { } captureCode)
@@ -213,8 +219,12 @@ internal sealed partial class FormsContractContributor
     private static OpenApiSchema LogicEnum(params string[] values) =>
         new() { Type = JsonSchemaType.String, Enum = [.. values.Select(value => (JsonNode)JsonValue.Create(value)!)] };
 
-    private static void ExtendLogicEnum(OpenApiSchema schema, params string[] values) =>
-        schema.Enum = [.. schema.Enum ?? [], .. LogicEnum(values).Enum!];
+    private static void ExtendLogicEnum(OpenApiSchema schema, params string[] values)
+    {
+        var previous = schema.Enum ?? [];
+        var previousNames = previous.OfType<JsonValue>().Select(value => value.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        schema.Enum = [.. previous, .. values.Where(value => !previousNames.Contains(value)).Select(value => (JsonNode)JsonValue.Create(value)!)];
+    }
 
     private static OpenApiSchema LogicFieldId(string? description = null) =>
         new() { Type = JsonSchemaType.String, Format = "uuid", Description = description };

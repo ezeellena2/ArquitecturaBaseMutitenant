@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
@@ -37,7 +36,7 @@ internal sealed class FormPublicationPolicy(
     FormPublicationFiltersPolicy recipientFilters,
     FormFilePublicationPolicy files,
     IPermissionService permissions,
-    ICurrentUser currentUser)
+    FormLogicPolicy logic)
 {
     public static string ComputeContentHash(string name, FormDraft draft)
     {
@@ -102,19 +101,31 @@ internal sealed class FormPublicationPolicy(
             AppendCompletenessIssues(name, draft, issues);
         }
 
+        var logicError = AppendLogicIssues(draft, FormDraftLogic.FindPublicationIssues(draft.Questions), issues);
+        failure ??= logicError;
+        var externalLogicError = AppendLogicIssues(draft, await logic.FindCatalogPublicationIssuesAsync(draft, ct), issues);
+        failure ??= externalLogicError;
+
         var catalogError = await CheckCatalogQuestionsAsync(draft, scope, ct);
         failure ??= catalogError;
 
-        var structured = FormStructuredVersionBuilder.ToStructuredVersion(definitionId, Guid.Empty, Math.Max(1, nextVersionNumber), prefix, name, draft, contentHash);
-        var channelCheck = files.CheckChannel(structured);
-        if (!channelCheck.IsValid)
+        // Hasta que el canal pueda compilar y capturar la lógica E19, una versión con lógica nunca sale como r10.
+        if (draft.Questions.FirstOrDefault(RequiresLogicChannel) is { } logicQuestion)
         {
-            var mappedChannelIssues = channelCheck.Issues
-                .Take(FormLimits.MaxPublicationIssues)
-                .Select(FormStructuredVersionBuilder.ToIssueResponse)
-                .ToArray();
-            issues.AddRange(mappedChannelIssues);
-            failure ??= FormPublicationErrors.ChannelIssues(mappedChannelIssues);
+            if (failure is null)
+            {
+                var issue = new FormPublicationIssueResponse(logicQuestion.FieldId, null, null, "channel",
+                    FormPublicationErrors.ChannelIssuesCode, null, null);
+                issues.Add(issue);
+                failure = FormPublicationErrors.ChannelIssues(new[] { issue });
+            }
+        }
+        else
+        {
+            var structured = FormStructuredVersionBuilder.ToStructuredVersion(definitionId, Guid.Empty,
+                Math.Max(1, nextVersionNumber), prefix, name, draft, contentHash);
+            var channelError = AppendChannelIssues(files.CheckChannel(structured), issues);
+            failure ??= channelError;
         }
 
         var cappedIssues = issues.Count <= FormLimits.MaxPublicationIssues
@@ -128,8 +139,34 @@ internal sealed class FormPublicationPolicy(
     }
 
     /// <summary>Quien pidió publicar sigue con <c>forms.publish</c>: si lo perdió antes de tocar el canal, la publicación no sale (§6.4).</summary>
-    public async Task<bool> CanStillPublishAsync(CancellationToken ct) =>
-        currentUser.UserId is { } actorId && await permissions.HasPermissionAsync(actorId, Permissions.Forms.Publish, ct);
+    public Task<bool> CanStillPublishAsync(Guid? actorId, CancellationToken ct) => actorId is { } id
+        ? permissions.HasPermissionAsync(id, Permissions.Forms.Publish, ct)
+        : Task.FromResult(false);
+
+    private static bool RequiresLogicChannel(FormDraftQuestion question) =>
+        question.Type is FormQuestionType.Calculation or FormQuestionType.Rows || question.VisibleIf is { Count: > 0 };
+
+    private static Error? AppendLogicIssues(FormDraft draft, IReadOnlyList<FormDraftLogicIssue> source,
+        List<FormPublicationIssueResponse> issues)
+    {
+        foreach (var issue in source)
+        {
+            var path = issue.Error is ValidationError validation ? validation.Errors.Keys.First() : $"questions.{issue.QuestionIndex}";
+            issues.Add(new FormPublicationIssueResponse(draft.Questions[issue.QuestionIndex].FieldId, null, null,
+                path, issue.Error.Code, null, null));
+        }
+
+        return source.Count > 0 ? source[0].Error : null;
+    }
+
+    private static Error? AppendChannelIssues(StructuredFormCheck channelCheck, List<FormPublicationIssueResponse> issues)
+    {
+        if (channelCheck.IsValid) return null;
+        var mappedChannelIssues = channelCheck.Issues.Take(FormLimits.MaxPublicationIssues)
+            .Select(FormStructuredVersionBuilder.ToIssueResponse).ToArray();
+        issues.AddRange(mappedChannelIssues);
+        return FormPublicationErrors.ChannelIssues(mappedChannelIssues);
+    }
 
     private async Task<Error?> CheckCatalogQuestionsAsync(FormDraft draft, DraftCheckScope scope, CancellationToken ct)
     {
@@ -284,6 +321,7 @@ internal sealed class FormPublicationPolicy(
             }
         }
 
+        var titlePositions = draft.Questions.Count(question => question.RowsOf is null);
         for (var i = 0; i < draft.Titles.Count; i++)
         {
             var title = draft.Titles[i];
@@ -291,7 +329,7 @@ internal sealed class FormPublicationPolicy(
                 issues.Add(new FormPublicationIssueResponse(null, title.TitleId, null, $"titles.{i}.text", FormPublicationErrors.IncompleteCode, null, null));
 
             var nextStartsBeforeSameOrEarlier = i + 1 < draft.Titles.Count && draft.Titles[i + 1].Start <= title.Start;
-            if (title.Start < 0 || title.Start >= draft.Questions.Count || nextStartsBeforeSameOrEarlier)
+            if (title.Start < 0 || title.Start >= titlePositions || nextStartsBeforeSameOrEarlier)
                 issues.Add(new FormPublicationIssueResponse(null, title.TitleId, null, $"titles.{i}.start", FormPublicationErrors.IncompleteCode, null, null));
         }
     }

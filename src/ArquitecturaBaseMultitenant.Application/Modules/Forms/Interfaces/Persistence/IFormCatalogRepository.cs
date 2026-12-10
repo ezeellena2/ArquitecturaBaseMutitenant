@@ -20,7 +20,7 @@ public interface IFormCatalogRepository
     /// catálogos que son fuente uno del otro no se esperan en cruz. Las fuentes guardadas se leen antes del bloqueo; si cambiaron
     /// en el medio, también cambió la versión del catálogo, y el servicio la compara después (409).
     /// </summary>
-    Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct);
+    Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct, bool deletingItems = false);
 
     /// <summary>
     /// Toma en una sola llamada ordenada el bloqueo de cada catálogo de <paramref name="catalogIds"/> y el de las fuentes de sus campos

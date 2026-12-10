@@ -322,7 +322,7 @@ internal sealed partial class FormPublicationService(
         if (publication.State == FormPublicationState.Accepted)
         {
             // Si quien publicó perdió forms.publish antes de tocar Meta, la publicación termina Failed (§6.4).
-            if (!await publicationPolicy.CanStillPublishAsync(ct))
+            if (!await publicationPolicy.CanStillPublishAsync(currentUser.UserId, ct))
             {
                 publication.Fail(null, null, nowUtc);
                 work.Fail();

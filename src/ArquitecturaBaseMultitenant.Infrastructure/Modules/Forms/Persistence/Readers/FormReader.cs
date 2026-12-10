@@ -345,8 +345,9 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
         if (itemIds.Count == 0) return [];
         var tenantId = tenantContext.RequiredTenantId;
         var catalogText = catalogId.ToString("D");
-        string[] wanted = [.. itemIds.Distinct().Select(id => id.ToString("D"))];
-        return await context.Database.SqlQuery<Guid>($"""
+        Guid[] distinct = [.. itemIds.Distinct()];
+        string[] wanted = [.. distinct.Select(id => id.ToString("D"))];
+        var byRecipientFilters = await context.Database.SqlQuery<Guid>($"""
             SELECT DISTINCT used.value::uuid AS "Value"
             FROM (
                 SELECT lower(btrim(q ->> 'catalogId')) AS question_catalog, lower(btrim(f ->> 'fieldId')) AS field_id,
@@ -375,7 +376,37 @@ internal sealed class FormReader(ApplicationDbContext context, ITenantContext te
                 THEN c."FieldsJson" ELSE '[]'::jsonb END) AS field
             WHERE lower(field ->> 'id') = used.field_id AND lower(field ->> 'sourceCatalogId') = {catalogText}
             """).ToListAsync(ct);
+        var byConditions = await ListCatalogItemsUsedByConditionsAsync(tenantId, catalogId, distinct, ct);
+        return [.. byRecipientFilters.Union(byConditions)];
     }
+
+    private async Task<List<Guid>> ListCatalogItemsUsedByConditionsAsync(Guid tenantId, Guid catalogId,
+        Guid[] itemIds, CancellationToken ct) => await context.Database.SqlQuery<Guid>($"""
+        SELECT DISTINCT selected.id AS "Value"
+        FROM tenant."FormCatalogReferences" AS reference
+        INNER JOIN tenant."FormDefinitions" AS d ON d."TenantId" = reference."TenantId" AND d."Id" = reference."FormId"
+        LEFT JOIN tenant."FormDefinitionStates" AS state ON reference."IsActiveVersion"
+            AND state."TenantId" = reference."TenantId" AND state."DefinitionId" = reference."FormId"
+        LEFT JOIN tenant."FormVersions" AS version ON version."TenantId" = state."TenantId"
+            AND version."DefinitionId" = state."DefinitionId" AND version."Id" = state."ActiveVersionId"
+        CROSS JOIN LATERAL (SELECT CASE WHEN reference."IsActiveVersion" THEN version."Questions"
+            ELSE d."Draft" -> 'questions' END AS questions) AS source
+        CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(source.questions) = 'array'
+            THEN source.questions ELSE '[]'::jsonb END) AS question(value)
+        CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(question.value -> 'visibleIf') = 'array'
+            THEN question.value -> 'visibleIf' ELSE '[]'::jsonb END) AS condition(value)
+        CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(condition.value -> 'values') = 'array'
+            THEN condition.value -> 'values' ELSE '[]'::jsonb END) AS choice(value)
+        CROSS JOIN LATERAL (SELECT tenant.form_catalog_reference_uuid(choice.value) AS id) AS selected
+        WHERE reference."TenantId" = {tenantId} AND reference."CatalogId" = {catalogId} AND NOT d."IsDeleted"
+            AND condition.value ->> 'operator' IN ('in', 'anyOf') AND selected.id = ANY({itemIds})
+            AND EXISTS (
+                SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(source.questions) = 'array'
+                    THEN source.questions ELSE '[]'::jsonb END) AS referenced(value)
+                WHERE referenced.value ->> 'fieldId' = condition.value ->> 'fieldId'
+                    AND tenant.form_catalog_reference_uuid(referenced.value ->> 'catalogId') = {catalogId}
+            )
+        """).ToListAsync(ct);
 
     public Task<bool> ExistsAsync(Guid formId, CancellationToken ct)
     {

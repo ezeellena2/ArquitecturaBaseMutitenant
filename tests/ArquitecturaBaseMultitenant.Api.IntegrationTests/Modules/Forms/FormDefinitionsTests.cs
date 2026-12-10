@@ -26,6 +26,80 @@ public sealed class FormDefinitionsTests(ApiFactory factory)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Create_and_update_resolve_new_questions_options_rows_and_formulas_in_one_request()
+    {
+        var (owner, _, _) = await FormsTestData.BusinessAsync(factory, "Identidades temporales del borrador");
+        using var client = owner;
+        var (questions, aliases) = LogicQuestions();
+        using var post = await PostCreateAsync(client, new { name = "Pedido", prefix = "PED", audience = "Employees", questions });
+        var created = await ReadSuccessfulAsync(post, HttpStatusCode.Created);
+        AssertDraftLogic(created.GetProperty("questions"), aliases);
+
+        var formId = created.GetProperty("id").GetGuid();
+        var (nextQuestions, nextAliases) = LogicQuestions();
+        using var put = await client.PutAsJsonAsync($"{Root}/{formId}/draft", new
+        {
+            name = "Pedido", prefix = "PED", audience = "Employees", questions = nextQuestions,
+            version = created.GetProperty("version").GetUInt32(),
+        }, Ct);
+        var updated = await ReadSuccessfulAsync(put, HttpStatusCode.OK);
+        AssertDraftLogic(updated.GetProperty("questions"), nextAliases);
+
+        var read = await client.GetFromJsonAsync<JsonElement>($"{Root}/{formId}", Ct);
+        Assert.Equal(updated.GetProperty("questions").GetRawText(), read.GetProperty("questions").GetRawText());
+    }
+
+    private static (object[] Questions, Guid[] Aliases) LogicQuestions()
+    {
+        var field = Guid.NewGuid();
+        var option = Guid.NewGuid();
+        var block = Guid.NewGuid();
+        var item = Guid.NewGuid();
+        return ([
+            new
+            {
+                type = "Choice", label = "Estado", required = true, clientFieldId = field,
+                options = new[] { new { label = "Elegida", clientChoiceId = option } },
+            },
+            new
+            {
+                type = "ShortText", label = "Observación", required = false,
+                visibleIf = new[] { new { fieldId = field, @operator = "in", values = new[] { option.ToString("D") } } },
+            },
+            new { type = "Rows", label = "Productos", required = true, clientFieldId = block, rows = new { minRows = 1, maxRows = 3 } },
+            new { type = "Number", label = "Cantidad", required = true, rowsOf = block, clientFieldId = item },
+            new
+            {
+                type = "Calculation", label = "Total", required = false,
+                calculation = new { tokens = new[] { new { kind = "rowSum", fieldId = item } }, decimals = 0 },
+            },
+        ], [field, option, block, item]);
+    }
+
+    private static void AssertDraftLogic(JsonElement questions, Guid[] aliases)
+    {
+        var choice = questions[0].GetProperty("options")[0].GetProperty("choiceId").GetGuid();
+        var condition = questions[1].GetProperty("visibleIf")[0];
+        Assert.Equal(questions[0].GetProperty("fieldId").GetGuid(), condition.GetProperty("fieldId").GetGuid());
+        Assert.Equal(choice, condition.GetProperty("values")[0].GetGuid());
+        Assert.Equal(questions[2].GetProperty("fieldId").GetGuid(), questions[3].GetProperty("rowsOf").GetGuid());
+        var token = questions[4].GetProperty("calculation").GetProperty("tokens")[0];
+        Assert.Equal("rowSum", token.GetProperty("kind").GetString());
+        Assert.Equal(questions[3].GetProperty("fieldId").GetGuid(), token.GetProperty("fieldId").GetGuid());
+        foreach (var alias in aliases)
+            Assert.DoesNotContain(alias.ToString("D"), questions.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("clientFieldId", questions.GetRawText(), StringComparison.Ordinal);
+        Assert.DoesNotContain("clientChoiceId", questions.GetRawText(), StringComparison.Ordinal);
+    }
+
+    private static async Task<JsonElement> ReadSuccessfulAsync(HttpResponseMessage response, HttpStatusCode expected)
+    {
+        var json = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.StatusCode == expected, json);
+        return JsonSerializer.Deserialize<JsonElement>(json);
+    }
+
+    [Fact]
     public async Task Access_permissions_feature_gate_and_tenant_isolation_are_enforced_across_all_definition_routes()
     {
         var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Permisos formularios");

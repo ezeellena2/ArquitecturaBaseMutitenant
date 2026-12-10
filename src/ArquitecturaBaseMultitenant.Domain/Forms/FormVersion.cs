@@ -36,6 +36,8 @@ public sealed class FormVersion : Entity, ITenantOwned
         var draft = definition.ReadDraft();
         var completeness = CheckCompleteness(definition.Name, draft);
         if (completeness.IsFailure) return completeness.Error;
+        var logicIssues = FormDraftLogic.FindPublicationIssues(draft.Questions);
+        if (logicIssues.Count > 0) return logicIssues[0].Error;
 
         var questionsJson = JsonSerializer.Serialize(draft.Questions, FormDraft.JsonOptions);
         var titlesJson = draft.Titles.Count == 0 ? null : JsonSerializer.Serialize(draft.Titles, FormDraft.JsonOptions);
@@ -87,12 +89,13 @@ public sealed class FormVersion : Entity, ITenantOwned
             }
         }
 
+        var titlePositions = draft.Questions.Count(question => question.RowsOf is null);
         for (var i = 0; i < draft.Titles.Count; i++)
         {
             var title = draft.Titles[i];
             if (string.IsNullOrWhiteSpace(title.Text)) Add($"titles.{i}.text");
             var nextStartsBeforeSameOrEarlierQuestion = i + 1 < draft.Titles.Count && draft.Titles[i + 1].Start <= title.Start;
-            if (title.Start < 0 || title.Start >= draft.Questions.Count || nextStartsBeforeSameOrEarlierQuestion)
+            if (title.Start < 0 || title.Start >= titlePositions || nextStartsBeforeSameOrEarlierQuestion)
                 Add($"titles.{i}.start");
         }
 

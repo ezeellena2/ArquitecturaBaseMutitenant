@@ -80,7 +80,11 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         if (cleanSubmitLabel.Length > FormsTextLimits.SubmitLabel)
             throw new ArgumentException("The submit label exceeds its maximum length.", nameof(submitLabel));
 
-        if (questions.Count > MaxQuestions) return FormDraftErrors.TooManyQuestions;
+        if (questions.Count(question => question?.Type != FormQuestionType.Rows) > MaxQuestions)
+            return FormDraftErrors.TooManyQuestions;
+        // Deja pasar hasta un bloque adicional para que su segundo caso conserve el error de ubicación.
+        if (questions.Count > MaxQuestions + 1)
+            return FormDraftErrors.RowsInvalid(MaxQuestions + 1);
         if (titles.Count > MaxTitles)
             return InvalidField("Validation.Failed", "Too many section titles.", "titles");
 
@@ -105,6 +109,10 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
             builtQuestions.Add(builtQuestion.Value);
         }
 
+        var resolvedLogic = FormDraftLogic.Resolve(questions, builtQuestions, previousQuestions, publishedFieldIds);
+        if (resolvedLogic is not null) return resolvedLogic;
+        var titlePositions = builtQuestions.Count(question => question.RowsOf is null);
+
         var seenTitleIds = new HashSet<Guid>();
         var builtTitles = new List<FormDraftTitle>(titles.Count);
         var minStart = 0;
@@ -119,7 +127,7 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
             }
 
             var text = (input.Text ?? string.Empty).Trim();
-            if (text.Length > FormsTextLimits.SectionTitle || input.Start < minStart || input.Start > builtQuestions.Count)
+            if (text.Length > FormsTextLimits.SectionTitle || input.Start < minStart || input.Start > titlePositions)
                 return InvalidField("Validation.Failed", "Invalid section title.", $"titles.{index}");
 
             minStart = input.Start;
@@ -153,10 +161,14 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         if (CheckRecipientFilters(index, input) is { } invalidFilter) return invalidFilter;
         IReadOnlyList<FormRecipientFilter>? recipientFilters = input.RecipientFilters is { Count: > 0 } filters ? [.. filters] : null;
 
-        return new FormDraftQuestion(fieldId, input.Type, label, help, input.MinFiles is { } min ? min > 0 : input.Required,
+        return new FormDraftQuestion(fieldId, input.Type, label, help, IsRequired(input),
             input.MaxLength, decimals, minSelections, maxSelections, input.CatalogId, presentation, builtOptions.Value,
-            recipientFilters, input.PhotoSource, input.MinFiles, input.MaxFiles);
+            recipientFilters, input.PhotoSource, input.MinFiles, input.MaxFiles,
+            input.VisibleIf is { Count: > 0 } conditions ? [.. conditions] : null, input.Calculation, input.Rows, input.RowsOf);
     }
+
+    private static bool IsRequired(FormDraftQuestionInput input) =>
+        input.Rows is { } rows ? rows.MinRows > 0 : input.MinFiles is { } min ? min > 0 : input.Required;
 
     private static bool ValidateFileBounds(FormDraftQuestionInput input)
     {
@@ -194,6 +206,8 @@ public sealed record FormDraft(int Format, FormAudience Audience, string SubmitL
         IReadOnlySet<Guid>? publishedFieldIds) =>
         previous is null
         || previous.Type != input.Type
+        || previous.RowsOf != input.RowsOf
+        || previous.Calculation?.Currency != input.Calculation?.Currency
         || (previous.CatalogId != input.CatalogId && publishedFieldIds?.Contains(previous.FieldId) == true);
 
     private static Result<(int? Decimals, int? MinSelections, int? MaxSelections, FormCatalogPresentation? Presentation)>
@@ -338,7 +352,8 @@ public sealed record FormDraftQuestion(Guid FieldId, FormQuestionType Type, stri
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoice> Options,
     IReadOnlyList<FormRecipientFilter>? RecipientFilters = null, FormPhotoSource? PhotoSource = null,
-    int? MinFiles = null, int? MaxFiles = null);
+    int? MinFiles = null, int? MaxFiles = null, IReadOnlyList<FormLogicCondition>? VisibleIf = null,
+    FormCalculation? Calculation = null, FormRowsRange? Rows = null, Guid? RowsOf = null);
 
 /// <summary>Una opción propia de una pregunta de selección (E14, §3).</summary>
 public sealed record FormDraftChoice(Guid ChoiceId, string Label);
@@ -354,10 +369,11 @@ public sealed record FormDraftQuestionInput(Guid? FieldId, FormQuestionType Type
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentation? Presentation, IReadOnlyList<FormDraftChoiceInput>? Options,
     IReadOnlyList<FormRecipientFilter>? RecipientFilters = null, FormPhotoSource? PhotoSource = null,
-    int? MinFiles = null, int? MaxFiles = null);
+    int? MinFiles = null, int? MaxFiles = null, IReadOnlyList<FormLogicCondition>? VisibleIf = null,
+    FormCalculation? Calculation = null, FormRowsRange? Rows = null, Guid? RowsOf = null, Guid? ClientFieldId = null);
 
 /// <summary>Entrada al dominio para una opción propia; una nueva llega con <see cref="ChoiceId"/> en <c>null</c>.</summary>
-public sealed record FormDraftChoiceInput(Guid? ChoiceId, string? Label);
+public sealed record FormDraftChoiceInput(Guid? ChoiceId, string? Label, Guid? ClientChoiceId = null);
 
 /// <summary>Entrada al dominio para un título de sección; uno nuevo llega con <see cref="TitleId"/> en <c>null</c>.</summary>
 public sealed record FormDraftTitleInput(Guid? TitleId, string? Text, int Start);

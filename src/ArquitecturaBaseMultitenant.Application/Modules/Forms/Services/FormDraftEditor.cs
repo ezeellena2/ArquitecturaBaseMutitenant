@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 /// </summary>
 internal sealed class FormDraftEditor(
     IFormDefinitionRepository repository,
-    IFormCatalogRepository catalogRepository,
+    FormLogicPolicy logic,
     IFormCatalogReader catalogReader,
     IFormPersonDataRepository personData,
     IPermissionService permissions,
@@ -42,10 +42,7 @@ internal sealed class FormDraftEditor(
         Guid[] dataIds = [.. filters.Where(filter => filter.Mode == FormRecipientFilterMode.Recipient)
             .Select(filter => filter.PersonDataId).OfType<Guid>().Where(id => id != Guid.Empty).Distinct()];
         if (dataIds.Length > 0) await personData.LockDataAsync(dataIds, ct);
-        if (filters.Any(filter => filter.Mode == FormRecipientFilterMode.Fixed))
-            await catalogRepository.LockAllWithSourcesAsync(ids, ct);
-        else
-            await catalogRepository.LockAsync(ids, ct);
+        await logic.LockCatalogsAsync(ids, filters.Any(filter => filter.Mode == FormRecipientFilterMode.Fixed), ct);
     }
 
     /// <summary>
@@ -116,8 +113,10 @@ internal sealed class FormDraftEditor(
         if (request.Prefix is not null && !FormDefinition.IsValidPrefix(request.Prefix))
             return FormDefinitionErrors.PrefixInvalid;
 
+        var questions = ToDraftQuestions(request.Questions, recipientFilters: null);
+        if (questions.IsFailure) return questions.Error;
         var probe = FormDefinition.Create(request.Name, request.Prefix ?? FormDefinition.DefaultPrefixRoot,
-            request.Audience!.Value, request.SubmitLabel, ToDraftQuestions(request.Questions, recipientFilters: null), ToDraftTitles(request.Titles));
+            request.Audience!.Value, request.SubmitLabel, questions.Value, ToDraftTitles(request.Titles));
         return probe.IsFailure ? probe.Error : FormRecipientFilterPolicy.CheckShape(request.Questions);
     }
 
@@ -129,8 +128,10 @@ internal sealed class FormDraftEditor(
             return FormDefinitionErrors.PrefixInvalid;
 
         var questions = request.Questions ?? [];
-        if (questions.Count > FormDraft.MaxQuestions)
+        if (questions.Count(question => question?.Type != FormQuestionType.Rows) > FormDraft.MaxQuestions)
             return FormDraftErrors.TooManyQuestions;
+        if (questions.Count > FormDraft.MaxQuestions + 1)
+            return FormDraftErrors.RowsInvalid(FormDraft.MaxQuestions + 1);
 
         for (var index = 0; index < questions.Count; index++)
         {
@@ -164,24 +165,33 @@ internal sealed class FormDraftEditor(
         ArgumentNullException.ThrowIfNull(request);
         var prefix = await prefixes.ResolveForCreateAsync(request.Name, request.Prefix, ct);
         if (prefix.IsFailure) return prefix.Error;
+        var questions = await ReadQuestionsAsync(request.Questions, recipientFilters, previousDraft: null, ct);
+        if (questions.IsFailure) return questions.Error;
         var created = FormDefinition.Create(request.Name, prefix.Value, request.Audience!.Value, request.SubmitLabel,
-            ToDraftQuestions(request.Questions, recipientFilters), ToDraftTitles(request.Titles));
+            questions.Value, ToDraftTitles(request.Titles));
         if (created.IsFailure) return created.Error;
+        var invalid = await logic.CheckCatalogReferencesAsync(created.Value.ReadDraft(), null, CanReadCatalogsAsync, ct);
+        if (invalid is not null) return invalid;
 
         repository.Add(created.Value);
         repository.AddState(FormDefinitionState.Create(created.Value.Id));
         return created.Value;
     }
 
-    public Result<FormDraft> Save(FormDefinition definition, UpdateFormDraftRequest request, bool isPrefixLocked,
-        IReadOnlySet<Guid> publishedFieldIds, IReadOnlyList<IReadOnlyList<FormRecipientFilter>?> recipientFilters)
+    public async Task<Result<FormDraft>> SaveAsync(FormDefinition definition, UpdateFormDraftRequest request, bool isPrefixLocked,
+        IReadOnlySet<Guid> publishedFieldIds, IReadOnlyList<IReadOnlyList<FormRecipientFilter>?> recipientFilters, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(request);
 
+        var previous = definition.ReadDraft();
+        var questions = await ReadQuestionsAsync(request.Questions, recipientFilters, previous, ct);
+        if (questions.IsFailure) return questions.Error;
         var saved = definition.SaveDraft(request.Name, request.Prefix!, request.Audience!.Value, request.SubmitLabel,
-            ToDraftQuestions(request.Questions, recipientFilters), ToDraftTitles(request.Titles), isPrefixLocked, publishedFieldIds);
+            questions.Value, ToDraftTitles(request.Titles), isPrefixLocked, publishedFieldIds);
         if (saved.IsFailure) return saved.Error;
+        var invalid = await logic.CheckCatalogReferencesAsync(saved.Value.Draft, previous, CanReadCatalogsAsync, ct);
+        if (invalid is not null) return invalid;
 
         if (saved.Value.Changed) repository.MarkUpdated(definition);
         else repository.Touch(definition);
@@ -210,28 +220,51 @@ internal sealed class FormDraftEditor(
             PhotoSource = question.PhotoSource,
             MinFiles = question.MinFiles,
             MaxFiles = question.MaxFiles,
+            VisibleIf = question.VisibleIf is { Count: > 0 } conditions
+                ? [.. conditions.Select(condition => new FormLogicConditionInput(condition.FieldId, condition.Operator, condition.Values))]
+                : null,
+            Calculation = FormLogicPolicy.DescribeCalculation(question.Calculation),
+            Rows = question.Rows is { } rows ? new FormRowsInput(rows.MinRows, rows.MaxRows) : null,
+            RowsOf = question.RowsOf,
         })];
 
     public static IReadOnlyList<FormSectionTitleResponse> ToTitleResponses(IReadOnlyList<FormDraftTitle> titles) =>
         [.. titles.Select(title => new FormSectionTitleResponse(title.TitleId, title.Text, title.Start))];
 
-    private static IReadOnlyList<FormDraftQuestionInput> ToDraftQuestions(IReadOnlyList<FormQuestionInput>? questions,
-        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?>? recipientFilters) =>
-        questions is null ? [] : [.. questions.Select((question, index) => new FormDraftQuestionInput(
-            question.FieldId,
-            question.Type!.Value,
-            question.Label,
-            question.Help,
-            question.Required!.Value,
-            question.MaxLength,
-            question.Decimals,
-            question.MinSelections,
-            question.MaxSelections,
-            question.CatalogId,
-            question.Presentation is null ? null : new FormCatalogPresentation(question.Presentation.Title, question.Presentation.Description),
-            question.Options is null ? [] : [.. question.Options.Select(option => new FormDraftChoiceInput(option.ChoiceId, option.Label))],
-            recipientFilters is not null && index < recipientFilters.Count ? recipientFilters[index] : null,
-            question.PhotoSource, question.MinFiles, question.MaxFiles))];
+    private async Task<Result<IReadOnlyList<FormDraftQuestionInput>>> ReadQuestionsAsync(IReadOnlyList<FormQuestionInput>? questions,
+        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?>? recipientFilters, FormDraft? previousDraft, CancellationToken ct)
+    {
+        var mapped = ToDraftQuestions(questions, recipientFilters);
+        if (mapped.IsFailure) return mapped.Error;
+        return await logic.SealCurrenciesAsync(mapped.Value, previousDraft, ct);
+    }
+
+    private static Result<IReadOnlyList<FormDraftQuestionInput>> ToDraftQuestions(IReadOnlyList<FormQuestionInput>? questions,
+        IReadOnlyList<IReadOnlyList<FormRecipientFilter>?>? recipientFilters)
+    {
+        if (questions is null) return Result.Success<IReadOnlyList<FormDraftQuestionInput>>([]);
+        var result = new List<FormDraftQuestionInput>(questions.Count);
+        for (var index = 0; index < questions.Count; index++)
+        {
+            if (questions[index] is not { Type: { } type, Required: { } required } question)
+                return FormDraftErrors.QuestionInvalid(index);
+            var calculation = FormLogicPolicy.ReadCalculation(index, question.Calculation);
+            if (calculation.IsFailure) return calculation.Error;
+            var conditions = FormLogicPolicy.ReadConditions(index, question.VisibleIf);
+            if (conditions.IsFailure) return conditions.Error;
+            if (question.Rows is not null && question.Rows is not { MinRows: not null, MaxRows: not null })
+                return FormDraftErrors.RowsInvalid(index);
+            var rows = question.Rows is { MinRows: { } min, MaxRows: { } max } ? new FormRowsRange(min, max) : null;
+            var presentation = question.Presentation is { } own ? new FormCatalogPresentation(own.Title, own.Description) : null;
+            result.Add(new FormDraftQuestionInput(question.FieldId, type, question.Label, question.Help, required,
+                question.MaxLength, question.Decimals, question.MinSelections, question.MaxSelections, question.CatalogId, presentation,
+                question.Options is null ? [] : [.. question.Options.Select(option => new FormDraftChoiceInput(option.ChoiceId, option.Label, option.ClientChoiceId))],
+                recipientFilters is not null && index < recipientFilters.Count ? recipientFilters[index] : null,
+                question.PhotoSource, question.MinFiles, question.MaxFiles,
+                conditions.Value, calculation.Value, rows, question.RowsOf, question.ClientFieldId));
+        }
+        return Result.Success<IReadOnlyList<FormDraftQuestionInput>>(result);
+    }
 
     private static IReadOnlyList<FormDraftTitleInput> ToDraftTitles(IReadOnlyList<FormSectionTitleInput>? titles) =>
         titles is null ? [] : [.. titles.Select(title => new FormDraftTitleInput(title.TitleId, title.Text, title.Start!.Value))];

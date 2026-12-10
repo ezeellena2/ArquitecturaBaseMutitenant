@@ -291,8 +291,10 @@ public sealed class BusinessFormsController(IFormDefinitionService forms, IFormP
             question.MaxSelections,
             question.CatalogId,
             question.Presentation is null ? null : new FormCatalogPresentationDetail(question.Presentation.Title!, question.Presentation.Description!),
-            question.Options is null ? null : [.. question.Options.Select(option => option is null ? null! : new FormChoiceInput(option.ChoiceId, option.Label))],
-            FormRecipientFilterHttpInput.ToInputs(question.RecipientFilters), question.PhotoSource, question.MinFiles, question.MaxFiles))];
+            question.Options is null ? null : [.. question.Options.Select(option =>
+                option is null ? null! : new FormChoiceInput(option.ChoiceId, option.Label, option.ClientChoiceId))],
+            FormRecipientFilterHttpInput.ToInputs(question.RecipientFilters), question.PhotoSource, question.MinFiles, question.MaxFiles,
+            question.VisibleIf, question.Calculation, question.Rows, question.RowsOf, question.ClientFieldId))];
 
     private static IReadOnlyList<FormSectionTitleInput>? ToTitles(IReadOnlyList<FormSectionTitleHttpInput>? titles) =>
         titles is null ? null : [.. titles.Select(title => title is null ? null! : new FormSectionTitleInput(title.TitleId, title.Text, title.Start))];

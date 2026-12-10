@@ -37,6 +37,8 @@ public sealed class FormLogicHttpContractTests
                 && required.EnumerateArray().Any(value => value.GetString() == alias));
         }
         Assert.False(Properties(schemas, "FormQuestionResponse").TryGetProperty("clientFieldId", out _));
+        foreach (var name in new[] { "CreateFormHttpRequest", "UpdateFormDraftHttpRequest", "FormDetailResponse", "FormDraftUpdatedResponse" })
+            Assert.Equal(41, Properties(schemas, name).GetProperty("questions").GetProperty("maxItems").GetInt32());
         Assert.Equal(7, schemas.GetProperty("FormFormulaToken").GetProperty("oneOf").GetArrayLength());
         Assert.Equal("string", Properties(schemas, "FormFormulaNumberToken").GetProperty("value").GetProperty("type").GetString());
         Assert.Contains("movedToBlock", EnumValues(schemas.GetProperty("FormPublicationChangeKind")));

@@ -15,6 +15,8 @@ public sealed record MemberDirectoryQuery(int Limit)
     public IReadOnlyList<MemberDirectoryIdCondition> Companies { get; init; } = [];
     /// <summary>Si el miembro está activo; cada valor es una condición más.</summary>
     public IReadOnlyList<bool> Active { get; init; } = [];
+    /// <summary>Solo los miembros de estos identificadores, dentro de la organización del pedido.</summary>
+    public IReadOnlyList<Guid> IncludedMemberIds { get; init; } = [];
     /// <summary>El miembro que no entra, el de la muestra («Sin incluir a quien lo recibe» en vista previa).</summary>
     public Guid? ExcludedMemberId { get; init; }
     /// <summary>La cuenta del miembro destinatario que no entra al armar la oferta real («Sin incluir a quien lo recibe»).</summary>

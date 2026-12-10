@@ -235,7 +235,7 @@ internal sealed partial class FormDefinitionService(
         if (filters.IsFailure) return filters.Error;
 
         var previousName = definition.Name;
-        var saved = draftEditor.Save(definition, request, isPrefixLocked, publishedFieldIds, filters.Value);
+        var saved = await draftEditor.SaveAsync(definition, request, isPrefixLocked, publishedFieldIds, filters.Value, ct);
         if (saved.IsFailure) return saved.Error;
         if (!string.Equals(previousName, definition.Name, StringComparison.Ordinal))
             lifecycle.StageBellNotice(definition.Id);

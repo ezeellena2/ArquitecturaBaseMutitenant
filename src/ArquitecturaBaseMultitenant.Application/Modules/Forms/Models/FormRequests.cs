@@ -65,13 +65,15 @@ public sealed record FormQuestionInput(Guid? FieldId, FormQuestionType? Type, st
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentationDetail? Presentation, IReadOnlyList<FormChoiceInput>? Options,
     IReadOnlyList<FormRecipientFilterInput>? RecipientFilters = null,
-    FormPhotoSource? PhotoSource = null, int? MinFiles = null, int? MaxFiles = null)
+    FormPhotoSource? PhotoSource = null, int? MinFiles = null, int? MaxFiles = null,
+    IReadOnlyList<FormLogicConditionInput>? VisibleIf = null, FormCalculationInput? Calculation = null,
+    FormRowsInput? Rows = null, Guid? RowsOf = null, Guid? ClientFieldId = null)
 {
     public override string ToString() => nameof(FormQuestionInput);
 }
 
 /// <summary>Una opción propia recibida al crear o guardar un borrador; una nueva llega con <see cref="ChoiceId"/> en <c>null</c>.</summary>
-public sealed record FormChoiceInput(Guid? ChoiceId, string? Label)
+public sealed record FormChoiceInput(Guid? ChoiceId, string? Label, Guid? ClientChoiceId = null)
 {
     public override string ToString() => nameof(FormChoiceInput);
 }

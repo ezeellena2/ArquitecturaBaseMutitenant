@@ -52,6 +52,7 @@ public static class FormsModule
         services.AddScoped<FormSettingsResolver>();
         services.AddScoped<FormPrefixResolver>();
         services.AddScoped<FormDraftEditor>();
+        services.AddScoped<FormLogicPolicy>();
         services.AddScoped<FormRecipientFilterPolicy>();
         services.AddScoped<FormDetailBuilder>();
         services.AddScoped<FormListBuilder>();

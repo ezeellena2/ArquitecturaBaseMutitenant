@@ -21,10 +21,14 @@ internal sealed class FormCatalogRepository(ApplicationDbContext context, ITenan
         return context.AcquireAdvisoryLocksAsync(catalogIds.Select(catalogId => LockKey(tenantId, catalogId)), ct);
     }
 
-    public async Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct)
+    public async Task LockWithSourcesAsync(Guid catalogId, IReadOnlyCollection<Guid> requestedSourceIds, CancellationToken ct,
+        bool deletingItems = false)
     {
         ArgumentNullException.ThrowIfNull(requestedSourceIds);
         var tenantId = RequireTenant();
+        // Al borrar opciones, el bloqueo de definiciones de la E16 va antes que los de sus catálogos.
+        if (deletingItems)
+            await context.AcquireAdvisoryLocksAsync([FormPersonDataRepository.DefinitionsLockKey(tenantId)], ct);
         var fieldsJson = await context.Set<FormCatalog>().AsNoTracking()
             .Where(catalog => catalog.TenantId == tenantId && catalog.Id == catalogId)
             .Select(catalog => catalog.FieldsJson)

@@ -39,6 +39,18 @@ public sealed record FormQuestionResponse(Guid FieldId, FormQuestionType Type, s
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxFiles { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<FormLogicConditionInput>? VisibleIf { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormCalculationInput? Calculation { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FormRowsInput? Rows { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? RowsOf { get; init; }
+
     public override string ToString() => nameof(FormQuestionResponse);
 }
 

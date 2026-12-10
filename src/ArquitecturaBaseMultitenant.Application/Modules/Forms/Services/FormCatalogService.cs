@@ -149,7 +149,8 @@ internal sealed class FormCatalogService(IFormCatalogReader reader, IFormCatalog
     private async Task<Result<(FormCatalog Catalog, IReadOnlyList<FormCatalogItemIdentity> Identities,
         IReadOnlyList<FormCatalogFieldIdentity> FieldIdentities)>> UpdateCoreAsync(UpdateFormCatalogRequest request, CancellationToken ct)
     {
-        await repository.LockWithSourcesAsync(request.CatalogId, FormCatalogFieldEditor.SourcesOf(request.Fields), ct);
+        await repository.LockWithSourcesAsync(request.CatalogId, FormCatalogFieldEditor.SourcesOf(request.Fields), ct,
+            deletingItems: request.DeleteItems is { Count: > 0 });
         var catalog = await repository.GetByIdAsync(request.CatalogId, request.Version!.Value, ct);
         if (catalog is null) return FormCatalogErrors.NotFound;
         // Con una versión vieja, el 409 común antes de cualquier regla de las opciones: la pantalla abre el conflicto (concurrencia.md).

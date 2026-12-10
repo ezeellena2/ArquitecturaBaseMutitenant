@@ -22,7 +22,9 @@ public sealed record FormQuestionHttpInput(Guid? FieldId, FormQuestionType? Type
     int? MaxLength, int? Decimals, int? MinSelections, int? MaxSelections, Guid? CatalogId,
     FormCatalogPresentationHttpInput? Presentation, IReadOnlyList<FormChoiceHttpInput>? Options,
     IReadOnlyList<FormRecipientFilterHttpInput>? RecipientFilters = null,
-    FormPhotoSource? PhotoSource = null, int? MinFiles = null, int? MaxFiles = null)
+    FormPhotoSource? PhotoSource = null, int? MinFiles = null, int? MaxFiles = null,
+    IReadOnlyList<FormLogicConditionInput>? VisibleIf = null, FormCalculationInput? Calculation = null,
+    FormRowsInput? Rows = null, Guid? RowsOf = null, Guid? ClientFieldId = null)
 {
     public override string ToString() => nameof(FormQuestionHttpInput);
 }
@@ -42,7 +44,7 @@ public sealed record FormRecipientFilterHttpInput(Guid? FieldId, FormRecipientFi
 }
 
 /// <summary>Una opción propia de una pregunta de selección; una nueva viaja sin <c>choiceId</c>.</summary>
-public sealed record FormChoiceHttpInput(Guid? ChoiceId, string? Label)
+public sealed record FormChoiceHttpInput(Guid? ChoiceId, string? Label, Guid? ClientChoiceId = null)
 {
     public override string ToString() => nameof(FormChoiceHttpInput);
 }

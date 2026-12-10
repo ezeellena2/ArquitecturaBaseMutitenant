@@ -46,23 +46,33 @@ public sealed class FormFormula
     public static Result<FormFormula> Create(int questionIndex, IReadOnlyList<FormFormulaToken> tokens, int decimals, CurrencyCode? currency = null)
     {
         ArgumentNullException.ThrowIfNull(tokens);
-        var maxDecimals = currency is null ? FormDraft.MaxNumberDecimals : FormCatalogItem.MaxDecimalDigits;
-        if (decimals < 0 || decimals > maxDecimals) return FormDraftErrors.FormulaInvalid(questionIndex);
+        var output = new List<FormFormulaToken>(tokens.Count);
+        return ValidScale(decimals, currency) && Compile(tokens, output, allowIncomplete: false)
+            ? new FormFormula(output, decimals, currency)
+            : FormDraftErrors.FormulaInvalid(questionIndex);
+    }
 
+    internal static bool IsValidDraft(IReadOnlyList<FormFormulaToken> tokens, int decimals, CurrencyCode? currency) =>
+        ValidScale(decimals, currency) && Compile(tokens, new List<FormFormulaToken>(tokens.Count), allowIncomplete: true);
+
+    private static bool ValidScale(int decimals, CurrencyCode? currency) => decimals >= 0
+        && decimals <= (currency is null ? FormDraft.MaxNumberDecimals : FormCatalogItem.MaxDecimalDigits);
+
+    private static bool Compile(IReadOnlyList<FormFormulaToken> tokens, List<FormFormulaToken> output, bool allowIncomplete)
+    {
         // La pila de operadores evita recursión incluso con paréntesis muy anidados.
         var operators = new Stack<FormFormulaToken>();
-        var output = new List<FormFormulaToken>(tokens.Count);
         var expectsValue = true;
         foreach (var token in tokens)
         {
-            if (token is null) return FormDraftErrors.FormulaInvalid(questionIndex);
+            if (token is null) return false;
             switch (token.Kind)
             {
                 case FormFormulaTokenKind.Open when expectsValue && IsPunctuation(token) && token.Operator is null:
                     operators.Push(token);
                     break;
                 case FormFormulaTokenKind.Close when !expectsValue && IsPunctuation(token) && token.Operator is null:
-                    if (!CloseGroup(operators, output)) return FormDraftErrors.FormulaInvalid(questionIndex);
+                    if (!CloseGroup(operators, output)) return false;
                     break;
                 case FormFormulaTokenKind.Operator when !expectsValue && IsPunctuation(token)
                     && token.Operator is { } operation && Enum.IsDefined(operation):
@@ -73,7 +83,7 @@ public sealed class FormFormula
                     expectsValue = true;
                     break;
                 default:
-                    if (!expectsValue || !IsValue(token)) return FormDraftErrors.FormulaInvalid(questionIndex);
+                    if (!expectsValue || !IsValue(token)) return false;
                     output.Add(token);
                     expectsValue = false;
                     break;
@@ -81,10 +91,10 @@ public sealed class FormFormula
         }
 
         if (expectsValue || operators.Any(token => token.Kind == FormFormulaTokenKind.Open))
-            return FormDraftErrors.FormulaInvalid(questionIndex);
+            return allowIncomplete;
         while (operators.TryPop(out var pending)) output.Add(pending);
 
-        return new FormFormula(output, decimals, currency);
+        return true;
     }
 
     private static bool CloseGroup(Stack<FormFormulaToken> operators, List<FormFormulaToken> output)

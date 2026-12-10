@@ -12,6 +12,8 @@ public enum FormQuestionType
     MultiChoice,
     Photo,
     Document,
+    Calculation,
+    Rows,
 }
 
 /// <summary>Origen permitido de la foto que responde a una pregunta.</summary>

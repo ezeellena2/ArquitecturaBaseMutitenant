@@ -195,6 +195,11 @@ internal sealed class MemberDirectoryReader(ApplicationDbContext context, ITenan
         }
 
         foreach (var active in query.Active) members = members.Where(member => member.Active == active);
+        if (query.IncludedMemberIds.Count > 0)
+        {
+            var ids = query.IncludedMemberIds.ToArray();
+            members = members.Where(member => ids.Contains(member.MemberId));
+        }
         if (query.ExcludedMemberId is { } excluded) members = members.Where(member => member.MemberId != excluded);
         if (query.ExcludedUserId is { } excludedUser) members = members.Where(member => member.UserId != excludedUser);
         return members;

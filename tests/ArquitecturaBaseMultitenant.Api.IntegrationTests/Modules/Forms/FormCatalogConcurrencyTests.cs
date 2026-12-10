@@ -235,6 +235,59 @@ public sealed class FormCatalogConcurrencyTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task A_delete_waits_for_a_conditional_draft_and_rejects_the_catalog_item_it_uses()
+    {
+        var (ownerClient, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Condiciones y opciones a la vez");
+        using var owner = ownerClient;
+        using var second = await FormsTestData.MemberAsync(factory, tenantId, Permissions.Forms.CatalogsManage);
+        var zones = await FormsTestData.CreateManualAsync(factory, tenantId, "Zonas", ("N", "Norte"), ("S", "Sur"));
+        var path = $"{FormsTestData.Catalogs}/{zones.Id:D}";
+        var north = (await OptionsAsync(owner, path))[0].Id;
+        var alias = Guid.CreateVersion7();
+        using var draft = new HttpRequestMessage(HttpMethod.Post, FormsTestData.Forms)
+        {
+            Content = JsonContent.Create(new
+            {
+                name = "Inspección",
+                audience = "Employees",
+                submitLabel = "Enviar",
+                questions = new object[]
+                {
+                    new { type = "Choice", required = true, label = "Zona", catalogId = zones.Id, clientFieldId = alias },
+                    new { type = "ShortText", required = true, label = "Dirección", visibleIf = new[]
+                        { new { fieldId = alias, @operator = "in", values = new[] { north.ToString("D") } } } },
+                },
+            }),
+        };
+        draft.Headers.Add("Idempotency-Key", Guid.CreateVersion7().ToString("D"));
+
+        var key = AdvisoryLockKeys.For(tenantId, "forms-catalog", zones.Id);
+        var (connection, transaction) = await FormsTestData.HoldLockAsync(factory, key);
+        Task<HttpResponseMessage> saving, deleting;
+        await using (connection)
+        await using (transaction)
+        {
+            saving = owner.SendAsync(draft, Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, key, 1);
+            deleting = second.PutAsJsonAsync(path,
+                new { name = "Zonas", isActive = true, version = zones.Version, deleteItems = new[] { north } }, Ct);
+            await FormsTestData.WaitForLockWaitersAsync(factory, key, 2);
+            Assert.False(saving.IsCompleted || deleting.IsCompleted);
+            await transaction.CommitAsync(Ct);
+        }
+
+        using (var saved = await saving)
+            Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync(Ct));
+        using var rejected = await deleting;
+        var body = await rejected.Content.ReadAsStringAsync(Ct);
+        Assert.True(rejected.StatusCode == HttpStatusCode.Conflict, body);
+        using var problem = JsonDocument.Parse(body);
+        Assert.Equal(FormCatalogErrors.ItemInUseCode, problem.RootElement.GetProperty("code").GetString());
+        Assert.Equal([FormCatalogErrors.UsedByForms], problem.RootElement.GetProperty("uses").EnumerateArray().Select(use => use.GetString()));
+        Assert.Equal(["N", "S"], (await OptionsAsync(owner, path)).Select(zone => zone.Code));
+    }
+
+    [Fact]
     public async Task Applying_an_import_waits_for_its_source_lock_and_refuses_an_option_deleted_meanwhile()
     {
         var (first, tenantId, _) = await FormsTestData.BusinessAsync(factory, "Importar y fuente");
